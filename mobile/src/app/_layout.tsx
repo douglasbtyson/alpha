@@ -3,6 +3,7 @@ import { StatusBar } from "expo-status-bar";
 import { useColorScheme } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SettingsProvider } from "../lib/settings";
+import { ShareProvider } from "../lib/share";
 import { useColors } from "../lib/theme";
 
 export default function RootLayout() {
@@ -12,16 +13,22 @@ export default function RootLayout() {
   const theme = { ...base, colors: { ...base.colors, primary: c.accent, background: c.bg, card: c.surface, text: c.text, border: c.border } };
   return (
     <SafeAreaProvider>
-      <SettingsProvider>
-        <ThemeProvider value={theme}>
-          <StatusBar style="auto" />
-          <Stack screenOptions={{ headerTintColor: c.accent, headerTitleStyle: { color: c.text }, contentStyle: { backgroundColor: c.bg } }}>
-            <Stack.Screen name="index" options={{ title: "troonooz" }} />
-            <Stack.Screen name="report/[id]" options={{ title: "Check" }} />
-            <Stack.Screen name="settings" options={{ title: "Settings", presentation: "modal" }} />
-          </Stack>
-        </ThemeProvider>
-      </SettingsProvider>
+      {/* First, so a share from another app is picked up however troonooz was opened. */}
+      <ShareProvider>
+        <SettingsProvider>
+          <ThemeProvider value={theme}>
+            <StatusBar style="auto" />
+            <Stack screenOptions={{ headerTintColor: c.accent, headerTitleStyle: { color: c.text }, contentStyle: { backgroundColor: c.bg } }}>
+              <Stack.Screen name="index" options={{ title: "troonooz" }} />
+              <Stack.Screen name="report/[id]" options={{ title: "Check" }} />
+              <Stack.Screen name="settings" options={{ title: "Settings", presentation: "modal" }} />
+              <Stack.Screen name="backtap" options={{ title: "Set up" }} />
+              <Stack.Screen name="scan" options={{ title: "Checking" }} />
+              <Stack.Screen name="share" options={{ title: "Checking" }} />
+            </Stack>
+          </ThemeProvider>
+        </SettingsProvider>
+      </ShareProvider>
     </SafeAreaProvider>
   );
 }

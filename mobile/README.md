@@ -50,6 +50,17 @@ To update the app later, repeat steps 3 and 4 (the build number goes up by itsel
 
 If your troonooz server uses an API token, enter it in the app's Settings. It's kept in the iPhone's Keychain and only sent to that server.
 
+## Double-tap and Share
+
+Once troonooz is installed from TestFlight, there are two ways to check what's on screen without opening the app first:
+
+- **Double-tap the back of the iPhone (Back Tap).** In troonooz, tap **Set up** on the home screen (or **Settings → Set up Back Tap**) and follow the four steps. The shortcut is three actions: **Take Screenshot → Copy to Clipboard → Open URLs `troonooz://scan`**. troonooz reads the screenshot, sends it to your server, and opens the report, so the shortcut needs no server address and keeps working if the address changes. The first time, iOS asks whether troonooz may paste from Shortcuts: tap **Allow Paste** (or set **Paste from Other Apps → Allow** in troonooz's settings so it stops asking). Add `?mode=thorough` to the address for thorough checks.
+- **Share → Check with troonooz.** Take a screenshot (side button + volume up), tap the preview, tap Share, and choose **Check with troonooz**. The same works for photos, for links in Safari and other apps, and for text. This comes with the app; nothing to set up. (It needs the installed app; Expo Go doesn't include it.)
+
+**One-tap setup for other iPhones:** once your Back Tap shortcut works, open the Shortcuts app, touch and hold **Check with troonooz**, tap **Share → Copy iCloud Link**, and send the link to Claude. Claude adds it to `app.json` (`extra.backTapShortcutUrl`), and the setup screen then shows an **Add the troonooz shortcut** button instead of the manual steps. The shortcut contains no address or token, so it's safe to share with anyone who uses your troonooz.
+
+The older shortcut from the troonooz Phone page (Get Contents of URL → Get Dictionary Value) keeps working too; change its key from `open_url` to `app_url` to open results in the app.
+
 ## Automatic TestFlight builds
 
 Once the app is on TestFlight, Expo can build and send every new version by itself: when a change to the app (anything in `mobile/`) is pushed to GitHub, Expo builds it in the cloud and sends it to TestFlight, and the TestFlight app on your iPhone offers the update. Changes that only touch the server don't start a build, so they don't use up your builds. The workflow is `.eas/workflows/testflight.yml`.
@@ -77,6 +88,9 @@ Each run uses one of your plan's iPhone builds (15 a month on Expo's Free plan).
 | `src/lib/projection.ts` | The 3D maths: rotation, perspective, tap hit-testing |
 | `src/lib/api.ts`, `useCheck.ts` | Talking to the server; following a check until its report is ready |
 | `src/lib/settings.tsx`, `server.ts` | The server address (per-server tokens in the Keychain), view and mode preferences |
+| `src/app/backtap.tsx`, `scan.tsx` | Back Tap setup, and `troonooz://scan`, which sends the screenshot the shortcut copied |
+| `src/app/share.tsx`, `src/lib/share.tsx`, `src/app/+native-intent.tsx` | The Share sheet's **Check with troonooz** (the `expo-share-intent` extension) |
+| `src/lib/incoming.ts` | Turns shared items and system links into checks (unit-tested) |
 
 The map is drawn with ordinary views and real 3D maths (rotation and perspective projection), not WebGL, so it runs the same everywhere and its labels stay sharp.
 

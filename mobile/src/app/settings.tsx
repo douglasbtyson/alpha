@@ -1,4 +1,5 @@
 import Constants from "expo-constants";
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Body, Button, Card, SectionLabel, Segmented } from "../components/ui";
@@ -112,10 +113,9 @@ export default function SettingsScreen() {
         </Card>
 
         <Card style={styles.gap}>
-          <Text style={[styles.title, { color: c.text }]}>Open troonooz from the shortcut</Text>
-          <Body muted>
-            In the Shortcuts app, open your “Check with troonooz” shortcut. In the Get Dictionary Value action, change the key from open_url to app_url. The last action (Open URLs) then opens this app instead of Safari.
-          </Body>
+          <Text style={[styles.title, { color: c.text }]}>Double-tap to check</Text>
+          <Body muted>Set up Back Tap so a double-tap on the back of your iPhone checks whatever is on screen.</Body>
+          <Button title="Set up Back Tap" kind="secondary" onPress={() => router.push("/backtap")} style={styles.gap} />
         </Card>
 
         <View style={styles.footer}>

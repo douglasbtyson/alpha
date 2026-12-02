@@ -49,7 +49,7 @@ export default function Home() {
     try {
       const type = asset.mimeType ?? "image/jpeg";
       const ext = type.split("/")[1]?.replace("jpeg", "jpg") ?? "jpg";
-      const job = await client.check({ uri: asset.uri, name: asset.fileName ?? `photo.${ext}`, type }, mode);
+      const job = await client.check({ images: [{ uri: asset.uri, name: asset.fileName ?? `photo.${ext}`, type }] }, mode);
       router.push({ pathname: "/report/[id]", params: { id: job.id } });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Couldn't send the image. Try again.");
@@ -88,6 +88,14 @@ export default function Home() {
             {mode === "quick" ? "A lighter model and a few searches: usually under a minute." : "Verifies the key claims with several searches: usually 1–2 minutes."}
           </Body>
           <Button title="Check a screenshot or photo" onPress={pick} busy={uploading} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push("/backtap")}
+            style={({ pressed }) => [styles.setupRow, { borderTopColor: c.border, opacity: pressed ? 0.7 : 1 }]}
+          >
+            <Text style={[styles.setupText, { color: c.text }]}>Double-tap the back of your iPhone to check any screen</Text>
+            <Text style={{ color: c.accent, fontSize: 15, fontWeight: "600" }}>Set up {"\u203A"}</Text>
+          </Pressable>
         </Card>
       ) : null}
       {error ? (
@@ -166,6 +174,8 @@ const styles = StyleSheet.create({
   gap: { marginTop: 8, gap: 10 },
   gapSmall: { marginTop: 8 },
   hint: { fontSize: 14 },
+  setupRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 12, marginTop: 2, borderTopWidth: StyleSheet.hairlineWidth },
+  setupText: { flex: 1, fontSize: 15 },
   error: { fontSize: 15, marginTop: 6 },
   listTitle: { fontSize: 20, fontWeight: "700", marginTop: 14 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth },

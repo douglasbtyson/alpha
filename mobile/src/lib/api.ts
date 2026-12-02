@@ -71,17 +71,21 @@ export function makeClient(server: string, token: string | null) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ note }),
       }),
-    /** Upload a screenshot or photo from the library for a new check. */
-    async check(image: PickedImage, mode: CheckMode): Promise<JobLinks> {
+    /** Start a check of screenshots or photos (and any link or text that came with them). */
+    async check(input: { images: PickedImage[]; urls?: string[]; text?: string }, mode: CheckMode, source: "app" | "shortcut" = "app"): Promise<JobLinks> {
       const form = new FormData();
-      if (Platform.OS === "web") {
-        const blob = await (await fetch(image.uri)).blob();
-        form.append("files", blob, image.name);
-      } else {
-        // React Native's FormData takes a file reference and streams it from disk.
-        form.append("files", { uri: image.uri, name: image.name, type: image.type } as unknown as Blob);
+      for (const image of input.images) {
+        if (Platform.OS === "web") {
+          const blob = await (await fetch(image.uri)).blob();
+          form.append("files", blob, image.name);
+        } else {
+          // React Native's FormData takes a file reference and streams it from disk.
+          form.append("files", { uri: image.uri, name: image.name, type: image.type } as unknown as Blob);
+        }
       }
-      form.append("source", "app");
+      if (input.urls?.length) form.append("urls", JSON.stringify(input.urls));
+      if (input.text) form.append("text", input.text);
+      form.append("source", source);
       form.append("mode", mode);
       return request<JobLinks>("/api/analyze", { method: "POST", body: form }, 120_000);
     },

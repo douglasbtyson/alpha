@@ -71,6 +71,8 @@ Instead of opening results in Safari, the Shortcut can open them in the troonooz
 
 The app also shows live progress while a check runs (with the early verdict), lists recent checks, and can check a screenshot or photo from your library. It respects Reduce Motion and Dark Mode.
 
+With the app installed, Back Tap gets simpler: the app's **Set up** screen walks you through a three-action shortcut (Take Screenshot → Copy to Clipboard → Open `troonooz://scan`) that needs no server address, because the app sends the screenshot itself. And **Share → Check with troonooz** works from any app's Share button for screenshots, photos, links, and text.
+
 To use it with the Shortcut, change step 3 (Get Dictionary Value) from `open_url` to `app_url`. The first link the app opens tells it your server's address, so there's nothing to type. Building it and installing it through TestFlight is covered in [mobile/README.md](mobile/README.md); it needs an Apple Developer account, but no Mac.
 
 ### Start troonooz automatically on Windows

@@ -1,0 +1,75 @@
+import { Stack, router } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { Sending, type SendState } from "../components/Sending";
+import { ApiError } from "../lib/api";
+import { checkInputFromShare } from "../lib/incoming";
+import { useSettings } from "../lib/settings";
+import { useIncomingShare } from "../lib/share";
+
+/** How long to wait for the shared item before saying nothing arrived. */
+const WAIT_MS = 4000;
+
+/**
+ * The Share sheet's "Check with troonooz" opens this: it sends the shared screenshot, photo, link,
+ * or text for a check and shows the report.
+ */
+export default function ShareScreen() {
+  const { ready, client, mode } = useSettings();
+  const share = useIncomingShare();
+  const [state, setState] = useState<SendState>({ phase: "working", message: "Opening what you shared…" });
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (!ready || !share.ready || started.current) return;
+    if (!share.content) {
+      // The shared item can arrive a moment after the screen opens.
+      const timer = setTimeout(() => {
+        if (started.current) return;
+        setState({
+          phase: "problem",
+          title: "Nothing was shared",
+          message: share.error ?? "Share a screenshot, photo, link, or text to troonooz from the Share button in Photos, Safari, or most apps.",
+        });
+      }, WAIT_MS);
+      return () => clearTimeout(timer);
+    }
+    started.current = true;
+    const input = checkInputFromShare(share.content);
+    if (!input) {
+      share.reset();
+      setState({ phase: "problem", title: "troonooz can't check this", message: "Share a screenshot, photo, link, or text. Videos and other files aren't supported from the Share sheet yet." });
+      return;
+    }
+    if (!client) {
+      setState({
+        phase: "problem",
+        title: "Connect to your troonooz server first",
+        message: "Enter your server's address in Settings, then share again.",
+        action: { title: "Open Settings", onPress: () => router.replace("/settings") },
+      });
+      return;
+    }
+    setState({ phase: "working", message: mode === "thorough" ? "Starting a thorough check…" : "Starting a quick check…" });
+    client
+      .check(input, mode)
+      .then((job) => {
+        share.reset();
+        router.replace({ pathname: "/report/[id]", params: { id: job.id } });
+      })
+      .catch((err) => {
+        started.current = false;
+        setState({
+          phase: "problem",
+          title: "Couldn't start the check",
+          message: err instanceof ApiError ? err.message : "Something went wrong sending it. Try sharing again.",
+        });
+      });
+  }, [ready, share.ready, share.content, share.error, client, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <>
+      <Stack.Screen options={{ title: "Checking" }} />
+      <Sending state={state} />
+    </>
+  );
+}
