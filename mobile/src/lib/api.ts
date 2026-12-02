@@ -6,6 +6,8 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly code: string,
+    /** The low-level reason, for troubleshooting (for example "Network request failed"). */
+    readonly detail?: string,
   ) {
     super(message);
   }
@@ -40,6 +42,7 @@ export function makeClient(server: string, token: string | null) {
           : "Can't reach your troonooz server. Check that your computer is on, troonooz is running, and Tailscale is connected on this iPhone.",
         0,
         aborted ? "timeout" : "network",
+        (err as Error)?.message,
       );
     } finally {
       clearTimeout(timer);

@@ -18,7 +18,16 @@ export default function RootLayout() {
         <SettingsProvider>
           <ThemeProvider value={theme}>
             <StatusBar style="auto" />
-            <Stack screenOptions={{ headerTintColor: c.accent, headerTitleStyle: { color: c.text }, contentStyle: { backgroundColor: c.bg } }}>
+            <Stack
+              screenOptions={{
+                // iOS 26 makes the title bar see-through by default, which lets screens slide under it.
+                headerTransparent: false,
+                headerStyle: { backgroundColor: c.surface },
+                headerTintColor: c.accent,
+                headerTitleStyle: { color: c.text },
+                contentStyle: { backgroundColor: c.bg },
+              }}
+            >
               <Stack.Screen name="index" options={{ title: "troonooz" }} />
               <Stack.Screen name="report/[id]" options={{ title: "Check" }} />
               <Stack.Screen name="settings" options={{ title: "Settings", presentation: "modal" }} />

@@ -5,7 +5,7 @@ import { useColors } from "../lib/theme";
 
 export type SendState =
   | { phase: "working"; message: string }
-  | { phase: "problem"; title: string; message: string; action?: { title: string; onPress(): void } };
+  | { phase: "problem"; title: string; message: string; detail?: string; action?: { title: string; onPress(): void } };
 
 /** What the Back Tap and Share screens show while they hand content to the server, or why they couldn't. */
 export function Sending({ state }: { state: SendState }) {
@@ -27,6 +27,11 @@ export function Sending({ state }: { state: SendState }) {
         <Body muted style={{ marginTop: 6 }}>
           {state.message}
         </Body>
+        {state.detail ? (
+          <Text style={[styles.detail, { color: c.text3 }]} selectable>
+            Details: {state.detail}
+          </Text>
+        ) : null}
         {state.action ? <Button title={state.action.title} onPress={state.action.onPress} style={{ marginTop: 14 }} /> : null}
         <Button title="Go to troonooz home" kind="plain" onPress={() => router.replace("/")} style={{ marginTop: 4 }} />
       </Card>
@@ -39,4 +44,5 @@ const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center", gap: 14 },
   working: { fontSize: 17 },
   title: { fontSize: 20, fontWeight: "800" },
+  detail: { fontSize: 13, marginTop: 8 },
 });

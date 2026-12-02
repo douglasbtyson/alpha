@@ -61,6 +61,18 @@ Once troonooz is installed from TestFlight, there are two ways to check what's o
 
 The older shortcut from the troonooz Phone page (Get Contents of URL → Get Dictionary Value) keeps working too; change its key from `open_url` to `app_url` to open results in the app.
 
+## Quick updates (no rebuild)
+
+The app checks for updates each time it opens (Expo's EAS Update), so most changes don't need a new build and TestFlight round trip. From the `mobile` folder:
+
+```
+npx.cmd eas-cli@latest update --channel production --message "what changed"
+```
+
+It takes a minute or two. On the iPhone, open troonooz, wait a few seconds, then close it fully (swipe it away) and open it again: the update is in. Claude says whether a change can go out this way or needs a full build.
+
+A full build (and TestFlight) is still needed when a change adds iPhone features that need native code (like the Share option did) or changes `app.json`. For those, the app's `version` in `app.json` goes up, so quick updates for the old version never reach builds they don't fit.
+
 ## Automatic TestFlight builds
 
 Once the app is on TestFlight, Expo can build and send every new version by itself: when a change to the app (anything in `mobile/`) is pushed to GitHub, Expo builds it in the cloud and sends it to TestFlight, and the TestFlight app on your iPhone offers the update. Changes that only touch the server don't start a build, so they don't use up your builds. The workflow is `.eas/workflows/testflight.yml`.

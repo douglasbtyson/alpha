@@ -1,8 +1,8 @@
 import { Stack, router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Sending, type SendState } from "../components/Sending";
-import { ApiError } from "../lib/api";
 import { checkInputFromShare } from "../lib/incoming";
+import { localCopies, sendProblem, serverProblem } from "../lib/send";
 import { useSettings } from "../lib/settings";
 import { useIncomingShare } from "../lib/share";
 
@@ -49,21 +49,28 @@ export default function ShareScreen() {
       });
       return;
     }
-    setState({ phase: "working", message: mode === "thorough" ? "Starting a thorough check…" : "Starting a quick check…" });
-    client
-      .check(input, mode)
-      .then((job) => {
+    const what = input.images.length ? (input.images.length > 1 ? "images" : "image") : input.urls.length ? "link" : "text";
+    (async () => {
+      setState({ phase: "working", message: "Connecting to your troonooz server…" });
+      const unreachable = await serverProblem(client);
+      if (unreachable) {
+        started.current = false;
+        setState(unreachable);
+        return;
+      }
+      setState({ phase: "working", message: mode === "thorough" ? "Starting a thorough check…" : "Starting a quick check…" });
+      const copies = await localCopies(input.images);
+      try {
+        const job = await client.check({ ...input, images: copies.images }, mode);
         share.reset();
         router.replace({ pathname: "/report/[id]", params: { id: job.id } });
-      })
-      .catch((err) => {
+      } catch (err) {
         started.current = false;
-        setState({
-          phase: "problem",
-          title: "Couldn't start the check",
-          message: err instanceof ApiError ? err.message : "Something went wrong sending it. Try sharing again.",
-        });
-      });
+        setState(sendProblem(err, what));
+      } finally {
+        copies.cleanup();
+      }
+    })();
   }, [ready, share.ready, share.content, share.error, client, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

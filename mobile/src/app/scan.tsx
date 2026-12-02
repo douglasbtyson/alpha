@@ -5,8 +5,8 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { Sending, type SendState } from "../components/Sending";
-import { ApiError } from "../lib/api";
 import { modeParam } from "../lib/incoming";
+import { sendProblem, serverProblem } from "../lib/send";
 import { useSettings } from "../lib/settings";
 
 /**
@@ -36,6 +36,11 @@ export default function ScanScreen() {
     (async () => {
       let temp: File | null = null;
       try {
+        const unreachable = await serverProblem(client);
+        if (unreachable) {
+          setState(unreachable);
+          return;
+        }
         if (!(await Clipboard.hasImageAsync())) {
           setState({
             phase: "problem",
@@ -69,11 +74,7 @@ export default function ScanScreen() {
         const job = await client.check({ images: [{ uri, name: `iphone-screenshot-${stamp}.jpg`, type: "image/jpeg" }] }, mode, "shortcut");
         router.replace({ pathname: "/report/[id]", params: { id: job.id } });
       } catch (err) {
-        setState({
-          phase: "problem",
-          title: "Couldn't start the check",
-          message: err instanceof ApiError ? err.message : "Something went wrong sending the screenshot. Try again.",
-        });
+        setState(sendProblem(err, "screenshot"));
       } finally {
         try {
           temp?.delete();
