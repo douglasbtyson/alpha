@@ -661,7 +661,29 @@ export function createApp(deps: AppDeps): express.Express {
 
   app.get("/api/reports", requireAuth, (req, res) => {
     const limit = Math.min(200, Math.max(1, Number.parseInt(String(req.query.limit ?? "50"), 10) || 50));
-    res.json({ reports: store.list(limit) });
+    const reports = store.list(limit);
+    // ?thumbs=url keeps the list small: each preview image is fetched (and cached) on its own when shown.
+    if (req.query.thumbs === "url") {
+      res.json({
+        reports: reports.map((r) => ({ ...r, thumbnail: null, thumbnail_url: r.thumbnail ? `/api/reports/${r.id}/thumbnail` : null })),
+      });
+      return;
+    }
+    res.json({ reports });
+  });
+
+  /** A report's preview image. It never changes, so browsers and the app keep it. */
+  app.get("/api/reports/:id/thumbnail", requireAuth, (req, res) => {
+    const id = String(req.params.id);
+    const data = ID_RE.test(id) ? store.summary(id)?.thumbnail : null;
+    const m = data ? /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(data) : null;
+    if (!m) {
+      res.status(404).json({ error: "not_found", message: "This report has no preview image." });
+      return;
+    }
+    res.setHeader("Content-Type", m[1]!);
+    res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
+    res.send(Buffer.from(m[2]!, "base64"));
   });
 
   app.get("/api/reports/:id", requireAuth, async (req, res) => {

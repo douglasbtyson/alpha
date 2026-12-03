@@ -84,7 +84,7 @@ export default function ReportScreen() {
     case "running":
       return (
         <>
-          <Stack.Screen options={{ title: "Checking…" }} />
+          <Stack.Screen options={{ title: "Live check" }} />
           <ProgressView events={state.events} draft={state.draft} startedAt={state.startedAt} reconnecting={state.reconnecting} reduceMotion={settings.reduceMotion} />
         </>
       );

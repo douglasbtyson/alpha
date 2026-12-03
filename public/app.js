@@ -1,4 +1,4 @@
-import { api, ApiError, getToken, setToken, subscribe } from "./js/api.js";
+import { api, ApiError, getToken, imageUrl, setToken, subscribe } from "./js/api.js";
 import { fromTemplate, h, hostOf, timeAgo } from "./js/dom.js";
 import { extractFrames } from "./js/frames.js";
 import { CONTENT_TYPES, OVERALL, renderReport, scoreAria, scoreText, scoreTone, summaryText } from "./js/render.js";
@@ -476,7 +476,9 @@ async function renderHistory() {
           h(
             "a",
             { href: `#/report/${r.id}` },
-            r.thumbnail ? h("img", { class: "history-thumb", src: r.thumbnail, alt: "" }) : h("div", { class: "history-thumb" }),
+            r.thumbnail_url || r.thumbnail
+              ? h("img", { class: "history-thumb", src: r.thumbnail_url ? imageUrl(r.thumbnail_url) : r.thumbnail, alt: "", loading: "lazy" })
+              : h("div", { class: "history-thumb" }),
             h(
               "div",
               {},

@@ -136,6 +136,8 @@ export interface RecordSummary {
   content_type: string;
   platform: string;
   thumbnail: string | null;
+  /** Where to load the preview image from, when the list was asked for small payloads. */
+  thumbnail_url?: string | null;
   disputed: boolean;
 }
 

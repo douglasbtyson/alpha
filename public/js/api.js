@@ -1,5 +1,11 @@
 const TOKEN_KEY = "troonooz.token";
 
+/** An image address that works with or without an API token (images can't send headers). */
+export function imageUrl(path) {
+  const token = getToken() || memoryToken;
+  return token ? `${path}${path.includes("?") ? "&" : "?"}token=${encodeURIComponent(token)}` : path;
+}
+
 export function getToken() {
   try {
     return localStorage.getItem(TOKEN_KEY) ?? "";
@@ -63,7 +69,7 @@ export const api = {
   health: () => request("/api/health"),
   analyze: (formData) => request("/api/analyze", { method: "POST", body: formData }),
   report: (id) => request(`/api/reports/${encodeURIComponent(id)}`),
-  reports: () => request("/api/reports?limit=100"),
+  reports: () => request("/api/reports?limit=100&thumbs=url"),
   deleteReport: (id) => request(`/api/reports/${encodeURIComponent(id)}`, { method: "DELETE" }),
   job: (id) => request(`/api/jobs/${encodeURIComponent(id)}`),
   rerun: (id) => request(`/api/jobs/${encodeURIComponent(id)}/rerun`, { method: "POST" }),

@@ -131,13 +131,15 @@ export default function Home() {
         contentContainerStyle={styles.list}
         refreshControl={server ? <RefreshControl refreshing={refreshing} onRefresh={refresh} /> : undefined}
         ListEmptyComponent={server && reports ? <Body muted>No checks yet.</Body> : undefined}
-        renderItem={({ item }) => <ReportRow item={item} />}
+        renderItem={({ item }) => <ReportRow item={item} image={item.thumbnail_url && client ? client.image(item.thumbnail_url) : item.thumbnail ? { uri: item.thumbnail } : null} />}
+        initialNumToRender={8}
+        windowSize={5}
       />
     </>
   );
 }
 
-function ReportRow({ item }: { item: RecordSummary }) {
+function ReportRow({ item, image }: { item: RecordSummary; image: { uri: string; headers?: Record<string, string> } | null }) {
   const c = useColors();
   const tone = scoreTone(item.trust_score, item.rating);
   const [ratingLabel] = label(OVERALL, item.rating);
@@ -149,7 +151,7 @@ function ReportRow({ item }: { item: RecordSummary }) {
       onPress={() => router.push({ pathname: "/report/[id]", params: { id: item.id } })}
       style={({ pressed }) => [styles.row, { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.85 : 1 }]}
     >
-      {item.thumbnail ? <Image source={{ uri: item.thumbnail }} style={[styles.thumb, { backgroundColor: c.surface2 }]} /> : <View style={[styles.thumb, { backgroundColor: c.surface2 }]} />}
+      {image ? <Image source={image} style={[styles.thumb, { backgroundColor: c.surface2 }]} /> : <View style={[styles.thumb, { backgroundColor: c.surface2 }]} />}
       <View style={styles.rowText}>
         <Text style={[styles.rowHeadline, { color: c.text }]} numberOfLines={2}>
           {item.headline}

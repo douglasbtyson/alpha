@@ -154,6 +154,28 @@ describe("HTTP API", () => {
   });
 
   describe("iPhone app support", () => {
+    it("lists reports without inline images when asked, and serves each preview image separately", async () => {
+      const { app } = await makeApp();
+      const res = await request(app).post("/api/analyze").attach("files", await solidPng(300, 500), "post.png").expect(202);
+      await waitForJob(res.body.id);
+      const full = await request(app).get("/api/reports").expect(200);
+      expect(full.body.reports[0].thumbnail).toMatch(/^data:image\/jpeg;base64,/);
+      const small = await request(app).get("/api/reports?thumbs=url").expect(200);
+      expect(small.body.reports[0]).toMatchObject({ id: res.body.id, thumbnail: null, thumbnail_url: `/api/reports/${res.body.id}/thumbnail` });
+      expect(JSON.stringify(small.body).length).toBeLessThan(JSON.stringify(full.body).length);
+      const img = await request(app).get(small.body.reports[0].thumbnail_url).expect(200);
+      expect(img.headers["content-type"]).toBe("image/jpeg");
+      expect(img.headers["cache-control"]).toContain("immutable");
+      expect((await sharp(img.body).metadata()).format).toBe("jpeg");
+      await request(app).get("/api/reports/nope/thumbnail").expect(404);
+    });
+
+    it("protects preview images with the API token, which images can pass as ?token=", async () => {
+      const { app } = await makeApp({ apiToken: "s3cret" });
+      await request(app).get("/api/reports/abc/thumbnail").expect(401);
+      await request(app).get("/api/reports/abc/thumbnail?token=s3cret").expect(404);
+    });
+
     it("records checks the app uploads as coming from the app", async () => {
       const { app, store } = await makeApp();
       const res = await request(app).post("/api/analyze").attach("files", await solidPng(200, 300), "photo.png").field("source", "app").field("mode", "quick").expect(202);

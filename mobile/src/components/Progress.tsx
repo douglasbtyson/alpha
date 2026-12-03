@@ -60,7 +60,7 @@ export function ProgressView({ events, draft, startedAt, reconnecting, reduceMot
         <View style={styles.steps} accessibilityLiveRegion="polite">
           {steps.map((s, i) => (
             <View key={`${i}-${s.text}`} style={[styles.step, { opacity: i === steps.length - 1 ? 1 : 0.6 }]}>
-              <Text style={styles.stepIcon}>{s.icon}</Text>
+              <Text style={[styles.stepIcon, { color: c.text3 }]}>{s.icon}</Text>
               <Text style={[styles.stepText, { color: c.text2 }]} numberOfLines={2}>
                 {s.text}
               </Text>

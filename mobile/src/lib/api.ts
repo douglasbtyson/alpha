@@ -64,7 +64,10 @@ export function makeClient(server: string, token: string | null) {
   return {
     server,
     health: () => request<Health>("/api/health", {}, 8_000),
-    reports: (limit = 40) => request<{ reports: RecordSummary[] }>(`/api/reports?limit=${limit}`).then((r) => r.reports),
+    // Preview images come separately (thumbs=url), so the list stays a few kilobytes.
+    reports: (limit = 25) => request<{ reports: RecordSummary[] }>(`/api/reports?limit=${limit}&thumbs=url`).then((r) => r.reports),
+    /** An image source for a server path, with the API token when there is one. */
+    image: (path: string) => ({ uri: `${server}${path}`, headers: token ? { Authorization: `Bearer ${token}` } : undefined }),
     report: (id: string) => request<AnalysisRecord>(`/api/reports/${encodeURIComponent(id)}`),
     job: (id: string) => request<JobState>(`/api/jobs/${encodeURIComponent(id)}`),
     rerun: (id: string) => request<JobLinks>(`/api/jobs/${encodeURIComponent(id)}/rerun`, { method: "POST" }),
