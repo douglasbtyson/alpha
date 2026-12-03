@@ -9,26 +9,42 @@ import type { JobEvent, MatchInfo, ReportDraft } from "../lib/types";
 /** A slowly turning cube of cards while the check runs: a hint of the 3D report to come. */
 function Spinner({ reduceMotion }: { reduceMotion: boolean }) {
   const c = useColors();
-  const turn = useRef(new Animated.Value(0)).current;
+  const fan = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (reduceMotion) return;
-    const loop = Animated.loop(Animated.timing(turn, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }));
+    const ease = Easing.inOut(Easing.cubic);
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(fan, { toValue: 1, duration: 900, easing: ease, useNativeDriver: true }),
+        Animated.timing(fan, { toValue: 0, duration: 900, easing: ease, useNativeDriver: true }),
+      ]),
+    );
     loop.start();
     return () => loop.stop();
-  }, [turn, reduceMotion]);
+  }, [fan, reduceMotion]);
   if (reduceMotion) return <ActivityIndicator color={c.accent} />;
-  const rotateY = turn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
+  // Three cards fanning open and closed. Flat (2D) on purpose: a 3D-rotating view on iOS can stop
+  // the text next to it from being drawn.
   return (
     <View style={styles.spinBox} accessibilityLabel="Working">
-      {[0, 1, 2].map((i) => (
-        <Animated.View
-          key={i}
-          style={[
-            styles.spinCard,
-            { backgroundColor: [c.tone.good, c.accent, c.tone.caution][i], transform: [{ perspective: 400 }, { rotateY }, { translateX: (i - 1) * 9 }, { rotate: `${(i - 1) * 10}deg` }] },
-          ]}
-        />
-      ))}
+      {[0, 1, 2].map((i) => {
+        const side = i - 1;
+        return (
+          <Animated.View
+            key={i}
+            style={[
+              styles.spinCard,
+              {
+                backgroundColor: [c.tone.good, c.accent, c.tone.caution][i],
+                transform: [
+                  { translateX: fan.interpolate({ inputRange: [0, 1], outputRange: [side * 2, side * 10] }) },
+                  { rotate: fan.interpolate({ inputRange: [0, 1], outputRange: [`${side * 3}deg`, `${side * 18}deg`] }) },
+                ],
+              },
+            ]}
+          />
+        );
+      })}
     </View>
   );
 }
