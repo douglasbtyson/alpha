@@ -370,13 +370,22 @@ export function createApp(deps: AppDeps): express.Express {
     return info;
   };
 
-  /** Runs a check, then tells the iPhone app the verdict if the check came from it. */
+  /**
+   * Runs a check. If it came from the iPhone app, the phone gets a notification as it reaches each
+   * stage, then the verdict, all as one notification that keeps being replaced.
+   */
   const runJob = async (...args: Parameters<typeof runCheck>) => {
     const [job, input] = args;
-    await runCheck(...args);
-    if (deps.push && (input.source === "shortcut" || input.source === "app")) {
+    const push = input.source === "shortcut" || input.source === "app" ? deps.push : null;
+    const stages = push && config.pushStageSeconds > 0 ? push.followStages(job, config.pushStageSeconds * 1000) : null;
+    try {
+      await runCheck(...args);
+    } finally {
+      await stages?.stop();
+    }
+    if (push) {
       const message = finishedMessage(job, (id) => store.summary(id));
-      if (message) await deps.push.send(message);
+      if (message) await push.send({ ...message, replaces: job.id });
     }
   };
 

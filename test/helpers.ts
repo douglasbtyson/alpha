@@ -24,6 +24,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     knowledge: true,
     storyTriage: true,
     push: false,
+    pushStageSeconds: 0,
     triageModel: "claude-opus-5-5",
     dataDir: "data",
     apiToken: null,
