@@ -46,22 +46,90 @@ export interface StreamHooks {
  */
 export type Streamer = (params: MessageParams, hooks: StreamHooks) => Promise<BetaMessage>;
 
+/** A tool's input came back as JSON that couldn't be read even after repair; the turn should be re-run. */
+export class ToolInputError extends Error {}
+
+/**
+ * The first complete JSON object or array in `text`, ignoring anything after it. Tool input is
+ * streamed unvalidated (eager input streaming), and the model occasionally adds a stray character
+ * after an otherwise complete report. Undefined when there is no complete, valid value.
+ */
+export function leadingJson(text: string): unknown {
+  const start = text.search(/\S/);
+  if (start < 0 || (text[start] !== "{" && text[start] !== "[")) return undefined;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === "{" || ch === "[") depth++;
+    else if (ch === "}" || ch === "]") {
+      depth--;
+      if (depth === 0) {
+        try {
+          return JSON.parse(text.slice(start, i + 1));
+        } catch {
+          return undefined;
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
+function isToolInputParseError(err: unknown): boolean {
+  return err instanceof Anthropic.AnthropicError && !(err instanceof Anthropic.APIError) && /Unable to parse tool parameter JSON/.test(err.message);
+}
+
 export function anthropicStreamer(client: Anthropic): Streamer {
   return async (params, hooks) => {
     const stream = client.beta.messages.stream(params);
     // Track the tool block being written and pass its raw fragments on. (The SDK's own
     // "inputJson" event parses each snapshot and fails the stream if a fragment can't be parsed.)
     let tool: { index: number; name: string } | null = null;
+    // Every tool block's raw input, so a report with a stray trailing character can be repaired.
+    const raw = new Map<number, string>();
     stream.on("streamEvent", (event) => {
       if (event.type === "content_block_start") {
         hooks.onBlockStart?.(event.content_block);
         tool = event.content_block.type === "tool_use" ? { index: event.index, name: event.content_block.name } : null;
-      } else if (event.type === "content_block_delta" && event.delta.type === "input_json_delta" && tool?.index === event.index) {
-        hooks.onToolInputDelta?.(tool.name, event.delta.partial_json);
+        if (tool) raw.set(event.index, "");
+      } else if (event.type === "content_block_delta" && event.delta.type === "input_json_delta" && raw.has(event.index)) {
+        raw.set(event.index, raw.get(event.index)! + event.delta.partial_json);
+        if (tool?.index === event.index) hooks.onToolInputDelta?.(tool.name, event.delta.partial_json);
       }
     });
     stream.on("contentBlock", (block) => hooks.onBlock?.(block));
-    return await stream.finalMessage();
+    try {
+      return await stream.finalMessage();
+    } catch (err) {
+      if (!isToolInputParseError(err)) throw err;
+      // The SDK stops at the block whose input it couldn't parse. Rebuild the message from what
+      // arrived, keeping the first complete JSON value of each tool input.
+      const snapshot = stream.currentMessage;
+      if (!snapshot) throw new ToolInputError("The model's tool input could not be read.");
+      const content = snapshot.content.map((block, i) => {
+        if (block.type !== "tool_use" || !raw.has(i)) return block;
+        const text = raw.get(i)!;
+        let input: unknown;
+        try {
+          input = text.trim() ? JSON.parse(text) : {};
+        } catch {
+          input = leadingJson(text);
+        }
+        if (input === undefined || input === null || typeof input !== "object") throw new ToolInputError(`The model's input for ${block.name} was not valid JSON.`);
+        return { ...block, input };
+      });
+      // The tool block was complete (the error comes at its end), and it is the turn's last block.
+      return { ...snapshot, content, stop_reason: snapshot.stop_reason ?? "tool_use" } as BetaMessage;
+    }
   };
 }
 
@@ -142,6 +210,8 @@ function limitsFor(config: Config, mode: CheckMode): Limits {
 const MAX_TURNS = 16;
 const MAX_NUDGES = 2;
 const MAX_INVALID_REPORTS = 2;
+/** Turns re-run because a tool's input JSON was unreadable. */
+const MAX_BAD_JSON = 1;
 const MAX_TOKENS = 64_000;
 
 const SUBMIT_TOOL = "submit_report";
@@ -405,8 +475,20 @@ export async function analyze(
     };
   };
 
+  let badJson = 0;
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
-    const msg = await streamer({ ...baseParams, messages }, hooks);
+    let msg: BetaMessage;
+    try {
+      msg = await streamer({ ...baseParams, messages }, hooks);
+    } catch (err) {
+      // Garbled tool input there was no repairing: ask again once (there is no tool_use to answer).
+      if (!(err instanceof ToolInputError) || ++badJson > MAX_BAD_JSON) {
+        if (err instanceof ToolInputError) throw new AnalysisError("invalid_output", "The model's report came back garbled twice. Try the check again.");
+        throw err;
+      }
+      progress({ type: "status", message: "The report came back garbled; asking again" });
+      continue;
+    }
 
     usage.input_tokens += msg.usage.input_tokens;
     usage.output_tokens += msg.usage.output_tokens;

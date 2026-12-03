@@ -102,7 +102,9 @@ function friendlyError(err: unknown, model: string, configured: boolean): { code
   if (err instanceof Anthropic.AnthropicError) {
     // Raised by the SDK before or after the HTTP call, e.g. when no credentials can be resolved.
     const hint = configured ? "" : " Set ANTHROPIC_API_KEY on the server and restart it.";
-    return { code: "client", message: `Claude client error: ${err.message.replace(/\.?\s*$/, ".")}${hint}`, internal: false };
+    // Keep it readable: some client errors quote the model's whole output.
+    const text = err.message.length > 240 ? `${err.message.slice(0, 240).trimEnd()}\u2026` : err.message.replace(/\.?\s*$/, ".");
+    return { code: "client", message: `Claude client error: ${text}${hint}`, internal: false };
   }
   return { code: "internal", message: "Something went wrong while analyzing. Check the server log for details.", internal: true };
 }
