@@ -1,5 +1,7 @@
+import { File } from "expo-file-system";
 import { Platform } from "react-native";
 import type { ActiveJob, AnalysisRecord, Health, JobLinks, JobState, RecordSummary } from "./types";
+import { filePart } from "./upload";
 
 export class ApiError extends Error {
   constructor(
@@ -90,8 +92,8 @@ export function makeClient(server: string, token: string | null) {
           const blob = await (await fetch(image.uri)).blob();
           form.append("files", blob, image.name);
         } else {
-          // React Native's FormData takes a file reference and streams it from disk.
-          form.append("files", { uri: image.uri, name: image.name, type: image.type } as unknown as Blob);
+          // fetch reads the file while it builds the request (see filePart).
+          form.append("files", filePart(image, () => new File(image.uri).bytes()));
         }
       }
       if (input.urls?.length) form.append("urls", JSON.stringify(input.urls));
