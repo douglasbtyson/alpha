@@ -71,9 +71,9 @@ Instead of opening results in Safari, the Shortcut can open them in the troonooz
 
 The app also shows live progress while a check runs (with the early verdict), lists recent checks, and can check a screenshot or photo from your library. It respects Reduce Motion and Dark Mode.
 
-While a check runs, a status bar at the top of the app shows its progress ("Checking · 0:45 · Reading the material") and then the verdict; tap it to open the check. With notifications on, you don't need the app open at all: double-tap, keep scrolling, and the verdict arrives as a notification.
+While a check runs, a status bar at the top of the app shows its progress ("Checking · 0:45 · Reading the material") and then the verdict; tap it to open the check. With notifications on, you don't need the app open at all: double-tap, keep scrolling, and a notification pops up as the check reaches each stage ("Checking · 24s", "Searched: …"), then turns into the verdict. It's one notification that keeps being replaced; to keep it on screen until you swipe it away, set iPhone **Settings → Notifications → troonooz → Banner Style** to **Persistent**.
 
-With the app installed, Back Tap gets simpler: the app's **Set up** screen walks you through a three-action shortcut (Take Screenshot → Copy to Clipboard → Open `troonooz://scan`) that needs no server address, because the app sends the screenshot itself. And **Share → Check with troonooz** works from any app's Share button for screenshots, photos, links, and text.
+With the app installed, Back Tap gets simpler: the app's **Set up** screen has four steps, most of them one tap (notifications; a button to troonooz's page in Settings for Persistent banners; the shortcut; and where to find Back Tap, which iOS doesn't let apps open). The shortcut sends the screenshot straight to your server, so troonooz doesn't open. Once it works, copy its iCloud link in Shortcuts (Share → Copy iCloud Link) and tap **Save the copied link** on that screen: your server keeps it (`data/setup.json`), and adding the shortcut becomes one tap on any iPhone connected to it. The screen also has the version that opens troonooz to watch the check live (Take Screenshot → Copy to Clipboard → Open `troonooz://scan`). And **Share → Check with troonooz** works from any app's Share button for screenshots, photos, links, and text.
 
 To use it with the Shortcut, change step 3 (Get Dictionary Value) from `open_url` to `app_url`. The first link the app opens tells it your server's address, so there's nothing to type. Building it and installing it through TestFlight is covered in [mobile/README.md](mobile/README.md); it needs an Apple Developer account, but no Mac.
 
@@ -261,6 +261,7 @@ All settings are environment variables; `.env` is loaded automatically. See `.en
 | `TROONOOZ_KNOWLEDGE` | `on` | Shared knowledge: instant matches, earlier findings, and stories |
 | `TROONOOZ_STORY_TRIAGE` | `on` | Short pre-check that recognises a story already checked from a different screenshot |
 | `TROONOOZ_PUSH` | `on` | Notify the troonooz iPhone app when checks started from it finish (through Expo's push service) |
+| `TROONOOZ_PUSH_STAGE_SECONDS` | `5` | While such a check runs, its notification pops up again at each new stage, at most this often (0: only the verdict) |
 | `TROONOOZ_TRIAGE_MODEL` | `claude-opus-5-5` | Model for story triage (always low effort) |
 | `TROONOOZ_MAX_FILES` / `_MAX_FILE_MB` | `20` / `100` | Upload limits |
 | `TROONOOZ_MAX_IMAGES` | `40` | Images sent to Claude per check (after tiling and frame sampling) |
@@ -296,6 +297,7 @@ Other endpoints:
 - `POST /api/scan` is for one-tap clients such as the iPhone Shortcut. The body is a raw screenshot (or a shared link or text as `text/plain`, or the same form as `/api/analyze`). Options go in the query string: `mode` (default `quick`), `focus`, `web`, and `reuse`. It returns the same JSON as `/api/analyze`, including `open_url` and `app_url`.
 - `POST /api/jobs/:id/rerun` runs a fresh check on content from a matched job, without re-uploading it.
 - `POST /api/reports/:id/dispute` with `{"note": "..."}` flags a report as possibly wrong.
+- `GET /api/setup` returns `{"shortcut_url": …}`, the iCloud link to the Back Tap shortcut made for this server (or `null`), which the iPhone app's Set up screen turns into a one-tap button. `PUT /api/setup` with `{"shortcut_url": "https://www.icloud.com/shortcuts/…"}` saves it (`null` forgets it).
 - `GET /api/health` returns the server status, including knowledge-base counts.
 
 Example:
@@ -307,7 +309,7 @@ curl -F files=@post.png -F 'focus=["news"]' http://localhost:8787/api/analyze
 ## Privacy and security
 
 - Submitted content and screenshots go to the Anthropic API for analysis. With RDAP on, the domain names of submitted links also go to rdap.org.
-- When the iPhone app has notifications on, the verdict and headline of each check started from the iPhone pass through Expo's push service and Apple's to reach the phone. Turn this off with `TROONOOZ_PUSH=off`.
+- When the iPhone app has notifications on, the progress steps (such as search queries), verdict, and headline of each check started from the iPhone pass through Expo's push service and Apple's to reach the phone. Turn this off with `TROONOOZ_PUSH=off`.
 - Reports, including small thumbnails, are stored as JSON files in `TROONOOZ_DATA_DIR` on your server.
 - With shared knowledge on, one user's check can inform another user's result on the same server: instant matches show the earlier report, and findings (claims, sellers, accounts, media verdicts) are reused. The History page also lists every check on the server. Keep that in mind before letting people you don't know use one server.
 - The extension sends data only when you click one of its actions, and only to the server address you configured.

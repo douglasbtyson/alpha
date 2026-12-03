@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SHOW_FINISHED_MS, bannerFor } from "../src/lib/banner";
+import { SHOW_FINISHED_MS, bannerFor, keepLastLine } from "../src/lib/banner";
 import type { ActiveJob } from "../src/lib/types";
 
 const now = Date.parse("2026-12-03T12:00:00Z");
@@ -19,6 +19,18 @@ describe("check status banner", () => {
     const b = bannerFor([running("old", 80), running("new", 45, { type: "search", query: "shark highway" })], opts);
     expect(b).toEqual({ kind: "running", jobId: "new", others: 1, elapsed: "45s", step: "Searched: “shark highway”" });
     expect(bannerFor([running("x", 125)], opts)).toMatchObject({ elapsed: "2:05", step: null });
+  });
+
+  it("keeps the latest line while a search's result count is the newest event (older servers)", () => {
+    const search: ActiveJob["last_event"] = { type: "search", query: "shark highway" };
+    const kept = keepLastLine([running("r", 30, search)], [running("r", 30, { type: "results", count: 8 })]);
+    expect(bannerFor(kept, opts)).toMatchObject({ kind: "running", step: "Searched: “shark highway”" });
+    // The next line replaces it.
+    const next = keepLastLine(kept, [running("r", 30, { type: "fetch", url: "https://example.com/story" })]);
+    expect(bannerFor(next, opts)).toMatchObject({ step: "Reading example.com" });
+    // A check seen for the first time keeps what the server sent; finished checks pass through.
+    const fresh = [running("n", 5, { type: "results", count: 3 }), done("d", 5, { report_id: "d", rating: "mixed", trust_score: 55 })];
+    expect(keepLastLine(kept, fresh)).toEqual(fresh);
   });
 
   it("announces a finished check's verdict for a minute", () => {

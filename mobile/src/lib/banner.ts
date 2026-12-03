@@ -18,6 +18,19 @@ function elapsed(since: string, now: number): string {
 }
 
 /**
+ * Keeps each check's latest line between polls. Older troonooz servers send a search's result count
+ * as the newest event; it isn't a line of its own, so the line before it stays instead of the
+ * banner going back to "Starting…" after every search.
+ */
+export function keepLastLine(previous: ActiveJob[], latest: ActiveJob[]): ActiveJob[] {
+  return latest.map((job) => {
+    if (!job.last_event || stepFor(job.last_event)) return job;
+    const before = previous.find((p) => p.id === job.id)?.last_event;
+    return before && stepFor(before) ? { ...job, last_event: before } : job;
+  });
+}
+
+/**
  * The newest running check wins; otherwise the newest check that finished in the last minute.
  * Checks you're already looking at (`viewing`, a job or report id) or dismissed don't show.
  */

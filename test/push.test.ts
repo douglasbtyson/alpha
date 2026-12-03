@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { demoStreamer } from "../src/analysis/demo.js";
 import { createApp } from "../src/server/app.js";
 import { JobStore } from "../src/server/jobs.js";
-import { PushNotifier, finishedMessage, isPushToken, type FetchLike } from "../src/server/push.js";
+import { PushNotifier, finishedMessage, isPushToken, stageText, type FetchLike } from "../src/server/push.js";
 import { ReportStore } from "../src/server/store.js";
 import { solidPng, testConfig } from "./helpers.js";
 
@@ -26,7 +26,7 @@ afterEach(async () => {
 
 /** A stand-in for Expo's push service that records what was sent. */
 function fakeExpo(reply: (tokens: string[]) => unknown = (t) => ({ data: t.map(() => ({ status: "ok", id: "x" })) })) {
-  const sent: Array<{ to: string; title: string; body: string; data: unknown }> = [];
+  const sent: Array<{ to: string; title: string; body: string; data: unknown; sound?: string; collapseId?: string }> = [];
   const fetchImpl: FetchLike = async (url, init) => {
     expect(url).toBe("https://exp.host/--/api/v2/push/send");
     const messages = JSON.parse(init.body) as typeof sent;
@@ -39,6 +39,8 @@ function fakeExpo(reply: (tokens: string[]) => unknown = (t) => ({ data: t.map((
 async function waitFor(job: { status: string; once(e: string, f: (...a: unknown[]) => void): unknown }) {
   while (job.status === "running") await new Promise((r) => job.once("event", r));
 }
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe("push tokens", () => {
   it("accepts only Expo push tokens", () => {
@@ -66,6 +68,61 @@ describe("the notification for a finished check", () => {
     const failed = jobs.create();
     failed.fail("input", "No screenshot received.");
     expect(finishedMessage(failed, () => null)).toEqual({ title: "troonooz couldn't finish the check", body: "No screenshot received.", data: { jobId: failed.id } });
+  });
+});
+
+describe("notifications while a check runs", () => {
+  it("describes each stage the way the app's progress list does", () => {
+    expect(stageText({ type: "status", message: "Preparing 1 image" })).toBe("Preparing 1 image");
+    expect(stageText({ type: "search", query: "shark highway" })).toBe("Searched: “shark highway”");
+    expect(stageText({ type: "fetch", url: "https://www.example.com/story" })).toBe("Reading example.com");
+    expect(stageText({ type: "writing" })).toBe("Writing the report");
+    expect(stageText({ type: "results", count: 4 })).toBeNull();
+  });
+
+  it("keeps one quiet notification per check, replaced at each new stage, no more often than the gap", async () => {
+    const expo = fakeExpo();
+    const push = new PushNotifier(dir, expo.fetchImpl, () => {});
+    await push.add(TOKEN, "ios");
+    const job = jobs.create();
+    const stages = push.followStages(job, 200, 0);
+
+    job.progress({ type: "status", message: "Preparing 1 image" });
+    job.progress({ type: "results", count: 3 });
+    job.progress({ type: "search", query: "shark highway" });
+    await sleep(30);
+    // Events that arrive together become one update with the newest stage.
+    expect(expo.sent.map((m) => m.body)).toEqual(["Searched: “shark highway”"]);
+    expect(expo.sent[0]).toMatchObject({ to: TOKEN, data: { jobId: job.id }, collapseId: job.id });
+    expect(expo.sent[0]!.title).toMatch(/^Checking · \d+s$/);
+    expect(expo.sent[0]!.sound).toBeUndefined();
+
+    job.progress({ type: "search", query: "shark highway" });
+    job.progress({ type: "writing" });
+    await sleep(60);
+    expect(expo.sent).toHaveLength(1);
+    await sleep(200);
+    expect(expo.sent.map((m) => m.body)).toEqual(["Searched: “shark highway”", "Writing the report"]);
+
+    // A stage still waiting when the check ends is dropped: the verdict replaces the notification.
+    job.progress({ type: "thinking" });
+    job.done();
+    await stages.stop();
+    await sleep(250);
+    expect(expo.sent).toHaveLength(2);
+  });
+
+  it("sends no stage notification for a check that finishes right away", async () => {
+    const expo = fakeExpo();
+    const push = new PushNotifier(dir, expo.fetchImpl, () => {});
+    await push.add(TOKEN, "ios");
+    const job = jobs.create();
+    const stages = push.followStages(job, 5000);
+    job.progress({ type: "status", message: "Looking for earlier checks of the same content" });
+    job.done();
+    await stages.stop();
+    await sleep(20);
+    expect(expo.sent).toHaveLength(0);
   });
 });
 
@@ -104,6 +161,21 @@ describe("server: status banner and notifications", () => {
     return createApp({ config, streamer: demoStreamer({ delayMs: 0 }), store, jobs, push, log: () => {} });
   }
 
+  it("keeps the shared Back Tap shortcut's link for the app's one-tap setup", async () => {
+    const link = "https://www.icloud.com/shortcuts/0123456789abcdef0123456789abcdef";
+    const app = await makeApp(null);
+    expect((await request(app).get("/api/setup").expect(200)).body).toEqual({ shortcut_url: null });
+    await request(app).put("/api/setup").send({ shortcut_url: "https://example.com/shortcuts/0123456789abcdef" }).expect(400);
+    // Pasted links are tidied up.
+    const saved = await request(app).put("/api/setup").send({ shortcut_url: " https://icloud.com/shortcuts/0123456789abcdef0123456789abcdef/ " }).expect(200);
+    expect(saved.body).toEqual({ shortcut_url: link });
+    // Kept on disk, so it survives a restart.
+    const restarted = await makeApp(null);
+    expect((await request(restarted).get("/api/setup").expect(200)).body).toEqual({ shortcut_url: link });
+    await request(app).put("/api/setup").send({ shortcut_url: null }).expect(200);
+    expect((await request(app).get("/api/setup").expect(200)).body).toEqual({ shortcut_url: null });
+  });
+
   it("registers iPhones and checks the token", async () => {
     const push = new PushNotifier(dir, fakeExpo().fetchImpl, () => {});
     const app = await makeApp(push);
@@ -129,14 +201,17 @@ describe("server: status banner and notifications", () => {
     await waitFor(jobs.get(phone.body.id)!);
     await new Promise((r) => setTimeout(r, 20));
     expect(expo.sent).toHaveLength(1);
-    expect(expo.sent[0]).toMatchObject({ to: TOKEN, data: { reportId: phone.body.id } });
+    // The verdict replaces the check's "Checking…" notification, and plays the sound.
+    expect(expo.sent[0]).toMatchObject({ to: TOKEN, data: { reportId: phone.body.id }, collapseId: phone.body.id, sound: "default" });
     expect(expo.sent[0]!.title).toMatch(/· \d+$/);
   });
 
-  it("lists running and just-finished checks for the status banner", async () => {
+  it("lists running and just-finished checks for the status banner, with each check's latest line", async () => {
     const app = await makeApp(null);
     const running = jobs.create();
     running.progress({ type: "search", query: "shark highway" });
+    // A search's result count isn't a line of its own: the search stays the latest line.
+    running.progress({ type: "results", count: 8 });
     const res = await request(app).post("/api/analyze").field("text", "Shark on the highway").expect(202);
     await waitFor(jobs.get(res.body.id)!);
     const list = (await request(app).get("/api/jobs").expect(200)).body.jobs as Array<Record<string, unknown>>;

@@ -6,8 +6,9 @@ import { bannerFor } from "../lib/banner";
 import { useColors } from "../lib/theme";
 
 /**
- * A slim bar under the title bar while a check runs ("Checking · 0:45 · Reading the material"),
- * then the verdict for a minute once it's done. Tap to open the check. Screens that already show
+ * A slim bar under the title bar while a check runs: "Checking · 0:45" over the stage it's on, the
+ * latest line of its progress (up to two lines of it, like "Searched: “shark on the highway”").
+ * Then the verdict for a minute once it's done. Tap to open the check. Screens that already show
  * the check's progress pass `viewing` so the bar doesn't repeat it.
  */
 export function CheckBanner({ viewing }: { viewing: string | null }) {
@@ -60,7 +61,7 @@ export function CheckBanner({ viewing }: { viewing: string | null }) {
           <Text style={[styles.title, { color: c.text }]} numberOfLines={1}>
             {title}
           </Text>
-          <Text style={[styles.detail, { color: c.text2 }]} numberOfLines={1}>
+          <Text style={[styles.detail, { color: c.text2 }]} numberOfLines={state.kind === "running" ? 2 : 1}>
             {detail}
           </Text>
         </View>

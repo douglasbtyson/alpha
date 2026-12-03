@@ -1,5 +1,7 @@
+import { File } from "expo-file-system";
 import { Platform } from "react-native";
-import type { ActiveJob, AnalysisRecord, Health, JobLinks, JobState, RecordSummary } from "./types";
+import type { ActiveJob, AnalysisRecord, Health, JobLinks, JobState, RecordSummary, SetupInfo } from "./types";
+import { filePart } from "./upload";
 
 export class ApiError extends Error {
   constructor(
@@ -75,6 +77,11 @@ export function makeClient(server: string, token: string | null) {
     /** Ask the server to notify this iPhone when its checks finish. */
     registerDevice: (token: string) =>
       request<void>("/api/devices", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, platform: "ios" }) }),
+    /** The one-tap Back Tap setup this server keeps for the Set up page. */
+    setup: () => request<SetupInfo>("/api/setup", {}, 8_000),
+    /** Saves the shared shortcut's iCloud link on the server, for every iPhone connected to it (null forgets it). */
+    saveSetup: (shortcutUrl: string | null) =>
+      request<SetupInfo>("/api/setup", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shortcut_url: shortcutUrl }) }),
     rerun: (id: string) => request<JobLinks>(`/api/jobs/${encodeURIComponent(id)}/rerun`, { method: "POST" }),
     dispute: (id: string, note: string) =>
       request<void>(`/api/reports/${encodeURIComponent(id)}/dispute`, {
@@ -90,8 +97,8 @@ export function makeClient(server: string, token: string | null) {
           const blob = await (await fetch(image.uri)).blob();
           form.append("files", blob, image.name);
         } else {
-          // React Native's FormData takes a file reference and streams it from disk.
-          form.append("files", { uri: image.uri, name: image.name, type: image.type } as unknown as Blob);
+          // fetch reads the file while it builds the request (see filePart).
+          form.append("files", filePart(image, () => new File(image.uri).bytes()));
         }
       }
       if (input.urls?.length) form.append("urls", JSON.stringify(input.urls));

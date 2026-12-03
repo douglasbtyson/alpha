@@ -149,3 +149,57 @@ export class ReportStore {
     return [...this.index.values()].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, limit);
   }
 }
+
+/** What the iPhone app's Set up page gets from this server, for one-tap setup. */
+export interface SetupInfo {
+  /** iCloud link to the Back Tap shortcut made for this server's address, or null until one is saved. */
+  shortcut_url: string | null;
+}
+
+const SHORTCUT_LINK_RE = /^https:\/\/(?:www\.)?icloud\.com\/shortcuts\/([A-Za-z0-9]{16,64})\/?$/;
+
+/** A shared shortcut's iCloud link (https://www.icloud.com/shortcuts/<id>), tidied up; null for anything else. */
+export function shortcutLink(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const m = SHORTCUT_LINK_RE.exec(value.trim());
+  return m ? `https://www.icloud.com/shortcuts/${m[1]}` : null;
+}
+
+/** The Set up page's details, kept in data/setup.json so every iPhone connected to this server gets them. */
+export class SetupStore {
+  private readonly file: string;
+  private info: SetupInfo = { shortcut_url: null };
+  private loaded: Promise<void> | null = null;
+
+  constructor(dataDir: string) {
+    this.file = join(dataDir, "setup.json");
+  }
+
+  private load(): Promise<void> {
+    this.loaded ??= (async () => {
+      try {
+        const saved = JSON.parse(await readFile(this.file, "utf8")) as { shortcut_url?: unknown } | null;
+        this.info = { shortcut_url: shortcutLink(saved?.shortcut_url) };
+      } catch {
+        // Nothing saved yet (or the file can't be read): start empty.
+      }
+    })();
+    return this.loaded;
+  }
+
+  async get(): Promise<SetupInfo> {
+    await this.load();
+    return { ...this.info };
+  }
+
+  /** Saves the shortcut's link (null forgets it). */
+  async setShortcut(url: string | null): Promise<SetupInfo> {
+    await this.load();
+    this.info = { ...this.info, shortcut_url: url };
+    await mkdir(join(this.file, ".."), { recursive: true });
+    const tmp = `${this.file}.tmp`;
+    await writeFile(tmp, JSON.stringify(this.info, null, 2));
+    await rename(tmp, this.file);
+    return { ...this.info };
+  }
+}

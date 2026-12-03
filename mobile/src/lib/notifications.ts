@@ -4,6 +4,7 @@ import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
 import type { Client } from "./api";
+import { bannerStyleFrom, type BannerStyle } from "./setup";
 import { useSettings } from "./settings";
 
 /** Push notifications need the installed app; Expo Go can't receive this project's notifications. */
@@ -20,6 +21,13 @@ export async function notificationPermission(): Promise<NotificationPermission> 
   if (!notificationsAvailable) return "denied";
   const p = await Notifications.getPermissionsAsync();
   return p.granted ? "granted" : p.canAskAgain ? "undetermined" : "denied";
+}
+
+/** How troonooz's banners show. Only you can change it (Settings → Notifications → troonooz → Banner Style). */
+export async function bannerStyle(): Promise<BannerStyle> {
+  if (!notificationsAvailable) return "unknown";
+  const p = await Notifications.getPermissionsAsync();
+  return bannerStyleFrom(p.granted, p.ios?.alertStyle);
 }
 
 /** Asks iOS for permission (once; after that only Settings can change it). */

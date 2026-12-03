@@ -26,7 +26,7 @@ import { hasFfmpeg } from "../analysis/video.js";
 import type { Config } from "../config.js";
 import { JobStore, type Job, type JobEvent } from "./jobs.js";
 import { finishedMessage, isPushToken, type PushNotifier } from "./push.js";
-import { ID_RE, ReportStore, type AnalysisRecord } from "./store.js";
+import { ID_RE, ReportStore, SetupStore, shortcutLink, type AnalysisRecord } from "./store.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** public/ sits at the repo root, two levels up from src/server and dist/server. */
@@ -370,13 +370,22 @@ export function createApp(deps: AppDeps): express.Express {
     return info;
   };
 
-  /** Runs a check, then tells the iPhone app the verdict if the check came from it. */
+  /**
+   * Runs a check. If it came from the iPhone app, the phone gets a notification as it reaches each
+   * stage, then the verdict, all as one notification that keeps being replaced.
+   */
   const runJob = async (...args: Parameters<typeof runCheck>) => {
     const [job, input] = args;
-    await runCheck(...args);
-    if (deps.push && (input.source === "shortcut" || input.source === "app")) {
+    const push = input.source === "shortcut" || input.source === "app" ? deps.push : null;
+    const stages = push && config.pushStageSeconds > 0 ? push.followStages(job, config.pushStageSeconds * 1000) : null;
+    try {
+      await runCheck(...args);
+    } finally {
+      await stages?.stop();
+    }
+    if (push) {
       const message = finishedMessage(job, (id) => store.summary(id));
-      if (message) await deps.push.send(message);
+      if (message) await push.send({ ...message, replaces: job.id });
     }
   };
 
@@ -595,14 +604,12 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   const jobSnapshot = (j: Job) => {
-    let last: JobEvent | undefined;
-    for (const e of j.events) if (e.type === "progress") last = e;
     const base = {
       id: j.id,
       status: j.status,
       started_at: new Date(j.createdAt).toISOString(),
       finished_at: j.finishedAt === null ? null : new Date(j.finishedAt).toISOString(),
-      last_event: last && last.type === "progress" ? last.event : null,
+      last_event: j.lastLine(),
     };
     if (j.status === "done") {
       const s = store.summary(j.id);
@@ -639,6 +646,32 @@ export function createApp(deps: AppDeps): express.Express {
     const body = (req.body ?? {}) as { token?: unknown };
     if (deps.push && isPushToken(body.token)) await deps.push.remove(body.token);
     res.status(204).end();
+  });
+
+  /**
+   * The app's Set up page: the iCloud link to the Back Tap shortcut made for this server, saved once
+   * from one iPhone so adding the shortcut is one tap on any iPhone connected to this server.
+   */
+  const setup = new SetupStore(config.dataDir);
+  app.get("/api/setup", requireAuth, async (_req, res) => {
+    res.json(await setup.get());
+  });
+
+  app.put("/api/setup", requireAuth, express.json({ limit: "4kb" }), async (req, res) => {
+    const body = (req.body ?? {}) as { shortcut_url?: unknown };
+    if (body.shortcut_url === null || body.shortcut_url === "") {
+      res.json(await setup.setShortcut(null));
+      return;
+    }
+    const url = shortcutLink(body.shortcut_url);
+    if (!url) {
+      res.status(400).json({
+        error: "input",
+        message: "That isn't a shortcut's iCloud link (https://www.icloud.com/shortcuts/…). In Shortcuts, touch and hold the shortcut, tap Share, then Copy iCloud Link.",
+      });
+      return;
+    }
+    res.json(await setup.setShortcut(url));
   });
 
   app.get("/api/jobs/:id", requireAuth, (req, res) => {

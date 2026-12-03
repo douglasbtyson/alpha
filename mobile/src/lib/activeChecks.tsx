@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
+import { keepLastLine } from "./banner";
 import { useSettings } from "./settings";
 import type { ActiveJob } from "./types";
 
@@ -48,7 +49,7 @@ export function ActiveChecksProvider({ children }: { children: ReactNode }) {
       try {
         const list = await client.activeJobs();
         if (!alive) return;
-        setJobs(list);
+        setJobs((previous) => keepLastLine(previous, list));
         if (list.some((j) => j.status === "running")) next = BUSY_MS;
       } catch (err) {
         // A server from before the banner existed has no /api/jobs list: stop asking.

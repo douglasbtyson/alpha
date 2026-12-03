@@ -58,6 +58,18 @@ export class Job extends EventEmitter {
   /** The newest draft of the verdict, for viewers who connect while the report is being written. */
   latestDraft: JobEvent | null = null;
 
+  /**
+   * The latest line of progress, for the app's status banner. A search's result count isn't a line
+   * of its own (the app and the website skip it), so the search before it stays the latest line.
+   */
+  lastLine(): ProgressEvent | null {
+    for (let i = this.events.length - 1; i >= 0; i--) {
+      const e = this.events[i]!;
+      if (e.type === "progress" && e.event.type !== "results") return e.event;
+    }
+    return null;
+  }
+
   progress(event: ProgressEvent): void {
     if (this.status !== "running") return;
     const e: JobEvent = { type: "progress", at: new Date().toISOString(), event };
