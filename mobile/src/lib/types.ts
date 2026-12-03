@@ -199,6 +199,7 @@ export interface ActiveJob {
   status: "running" | "done" | "matched" | "error";
   started_at: string;
   finished_at: string | null;
+  /** The check's latest line of progress (older servers send its newest event, which can be a search's result count). */
   last_event: ProgressEvent | null;
   result?: { report_id: string; rating?: string; trust_score?: number; headline?: string; matched?: boolean } | null;
   error?: string;

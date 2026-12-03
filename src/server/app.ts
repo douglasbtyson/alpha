@@ -595,14 +595,12 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   const jobSnapshot = (j: Job) => {
-    let last: JobEvent | undefined;
-    for (const e of j.events) if (e.type === "progress") last = e;
     const base = {
       id: j.id,
       status: j.status,
       started_at: new Date(j.createdAt).toISOString(),
       finished_at: j.finishedAt === null ? null : new Date(j.finishedAt).toISOString(),
-      last_event: last && last.type === "progress" ? last.event : null,
+      last_event: j.lastLine(),
     };
     if (j.status === "done") {
       const s = store.summary(j.id);

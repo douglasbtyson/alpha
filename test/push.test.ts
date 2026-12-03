@@ -133,10 +133,12 @@ describe("server: status banner and notifications", () => {
     expect(expo.sent[0]!.title).toMatch(/· \d+$/);
   });
 
-  it("lists running and just-finished checks for the status banner", async () => {
+  it("lists running and just-finished checks for the status banner, with each check's latest line", async () => {
     const app = await makeApp(null);
     const running = jobs.create();
     running.progress({ type: "search", query: "shark highway" });
+    // A search's result count isn't a line of its own: the search stays the latest line.
+    running.progress({ type: "results", count: 8 });
     const res = await request(app).post("/api/analyze").field("text", "Shark on the highway").expect(202);
     await waitFor(jobs.get(res.body.id)!);
     const list = (await request(app).get("/api/jobs").expect(200)).body.jobs as Array<Record<string, unknown>>;
