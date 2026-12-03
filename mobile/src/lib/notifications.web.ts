@@ -1,7 +1,12 @@
 import type { NotificationPermission } from "./notifications";
+import type { BannerStyle } from "./setup";
 
 /** The web preview has no push notifications. */
 export const notificationsAvailable = false;
+
+export async function bannerStyle(): Promise<BannerStyle> {
+  return "unknown";
+}
 
 export async function notificationPermission(): Promise<NotificationPermission> {
   return "denied";

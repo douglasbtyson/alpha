@@ -205,6 +205,12 @@ export interface ActiveJob {
   error?: string;
 }
 
+/** The one-tap setup a troonooz server offers (GET /api/setup; servers from before it answer 404). */
+export interface SetupInfo {
+  /** iCloud link to the Back Tap shortcut made for this server, once someone saved one. */
+  shortcut_url: string | null;
+}
+
 export interface Health {
   ok: boolean;
   app: string;

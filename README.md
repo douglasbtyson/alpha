@@ -73,7 +73,7 @@ The app also shows live progress while a check runs (with the early verdict), li
 
 While a check runs, a status bar at the top of the app shows its progress ("Checking · 0:45 · Reading the material") and then the verdict; tap it to open the check. With notifications on, you don't need the app open at all: double-tap, keep scrolling, and a notification pops up as the check reaches each stage ("Checking · 24s", "Searched: …"), then turns into the verdict. It's one notification that keeps being replaced; to keep it on screen until you swipe it away, set iPhone **Settings → Notifications → troonooz → Banner Style** to **Persistent**.
 
-With the app installed, Back Tap gets simpler: the app's **Set up** screen walks you through a three-action shortcut (Take Screenshot → Copy to Clipboard → Open `troonooz://scan`) that needs no server address, because the app sends the screenshot itself. And **Share → Check with troonooz** works from any app's Share button for screenshots, photos, links, and text.
+With the app installed, Back Tap gets simpler: the app's **Set up** screen has four steps, most of them one tap (notifications; a button to troonooz's page in Settings for Persistent banners; the shortcut; and where to find Back Tap, which iOS doesn't let apps open). The shortcut sends the screenshot straight to your server, so troonooz doesn't open. Once it works, copy its iCloud link in Shortcuts (Share → Copy iCloud Link) and tap **Save the copied link** on that screen: your server keeps it (`data/setup.json`), and adding the shortcut becomes one tap on any iPhone connected to it. The screen also has the version that opens troonooz to watch the check live (Take Screenshot → Copy to Clipboard → Open `troonooz://scan`). And **Share → Check with troonooz** works from any app's Share button for screenshots, photos, links, and text.
 
 To use it with the Shortcut, change step 3 (Get Dictionary Value) from `open_url` to `app_url`. The first link the app opens tells it your server's address, so there's nothing to type. Building it and installing it through TestFlight is covered in [mobile/README.md](mobile/README.md); it needs an Apple Developer account, but no Mac.
 
@@ -297,6 +297,7 @@ Other endpoints:
 - `POST /api/scan` is for one-tap clients such as the iPhone Shortcut. The body is a raw screenshot (or a shared link or text as `text/plain`, or the same form as `/api/analyze`). Options go in the query string: `mode` (default `quick`), `focus`, `web`, and `reuse`. It returns the same JSON as `/api/analyze`, including `open_url` and `app_url`.
 - `POST /api/jobs/:id/rerun` runs a fresh check on content from a matched job, without re-uploading it.
 - `POST /api/reports/:id/dispute` with `{"note": "..."}` flags a report as possibly wrong.
+- `GET /api/setup` returns `{"shortcut_url": …}`, the iCloud link to the Back Tap shortcut made for this server (or `null`), which the iPhone app's Set up screen turns into a one-tap button. `PUT /api/setup` with `{"shortcut_url": "https://www.icloud.com/shortcuts/…"}` saves it (`null` forgets it).
 - `GET /api/health` returns the server status, including knowledge-base counts.
 
 Example:

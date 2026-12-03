@@ -161,6 +161,21 @@ describe("server: status banner and notifications", () => {
     return createApp({ config, streamer: demoStreamer({ delayMs: 0 }), store, jobs, push, log: () => {} });
   }
 
+  it("keeps the shared Back Tap shortcut's link for the app's one-tap setup", async () => {
+    const link = "https://www.icloud.com/shortcuts/0123456789abcdef0123456789abcdef";
+    const app = await makeApp(null);
+    expect((await request(app).get("/api/setup").expect(200)).body).toEqual({ shortcut_url: null });
+    await request(app).put("/api/setup").send({ shortcut_url: "https://example.com/shortcuts/0123456789abcdef" }).expect(400);
+    // Pasted links are tidied up.
+    const saved = await request(app).put("/api/setup").send({ shortcut_url: " https://icloud.com/shortcuts/0123456789abcdef0123456789abcdef/ " }).expect(200);
+    expect(saved.body).toEqual({ shortcut_url: link });
+    // Kept on disk, so it survives a restart.
+    const restarted = await makeApp(null);
+    expect((await request(restarted).get("/api/setup").expect(200)).body).toEqual({ shortcut_url: link });
+    await request(app).put("/api/setup").send({ shortcut_url: null }).expect(200);
+    expect((await request(app).get("/api/setup").expect(200)).body).toEqual({ shortcut_url: null });
+  });
+
   it("registers iPhones and checks the token", async () => {
     const push = new PushNotifier(dir, fakeExpo().fetchImpl, () => {});
     const app = await makeApp(push);
