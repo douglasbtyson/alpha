@@ -83,6 +83,8 @@ npx.cmd eas-cli@latest update --channel production --message "what changed"
 
 It takes a minute or two. On the iPhone, open troonooz, wait a few seconds, then close it fully (swipe it away) and open it again: the update is in. Claude says whether a change can go out this way or needs a full build.
 
+**Not seeing an update?** In the app, open **Settings → App updates**. It shows which version is running (the one that came with the build, or the quick update and when it was sent), and **Check for updates** asks Expo's update service right away and installs anything new. "You have the latest version" means the update was never sent: check the project's **Workflows** page on expo.dev, or send it by hand with the command above.
+
 A full build (and TestFlight) is still needed when a change adds iPhone features that need native code (like the Share option did) or changes `app.json`. For those, the app's `version` in `app.json` goes up, so quick updates for the old version never reach builds they don't fit.
 
 ## Automatic updates

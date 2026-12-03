@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { NotificationsCard } from "../components/NotificationsCard";
+import { UpdatesCard } from "../components/UpdatesCard";
 import { Body, Button, Card, SectionLabel, Segmented } from "../components/ui";
 import { makeClient } from "../lib/api";
 import { normalizeServer } from "../lib/server";
@@ -120,6 +121,8 @@ export default function SettingsScreen() {
           <Body muted>Set up Back Tap so a double-tap on the back of your iPhone checks whatever is on screen.</Body>
           <Button title="Set up Back Tap" kind="secondary" onPress={() => router.push("/backtap")} style={styles.gap} />
         </Card>
+
+        <UpdatesCard style={styles.gap} />
 
         <View style={styles.footer}>
           <Text style={{ color: c.text3, fontSize: 13 }}>troonooz {Constants.expoConfig?.version ?? ""}. AI can be wrong: check the cited sources.</Text>
