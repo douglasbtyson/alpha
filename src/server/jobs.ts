@@ -111,6 +111,11 @@ export class JobStore {
     return this.jobs.get(id);
   }
 
+  /** Every job still in memory (running, or finished within the last hour). */
+  list(): Job[] {
+    return [...this.jobs.values()];
+  }
+
   runningCount(): number {
     let n = 0;
     for (const j of this.jobs.values()) if (j.status === "running") n++;

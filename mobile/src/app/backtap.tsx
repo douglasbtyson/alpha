@@ -3,7 +3,10 @@ import Constants from "expo-constants";
 import * as Linking from "expo-linking";
 import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { NotificationsCard } from "../components/NotificationsCard";
 import { Body, Bullet, Button, Card, SectionLabel } from "../components/ui";
+import { notificationsAvailable } from "../lib/notifications";
+import { useSettings } from "../lib/settings";
 import { SCAN_URL } from "../lib/incoming";
 import { shareAvailable } from "../lib/share";
 import { useColors } from "../lib/theme";
@@ -14,6 +17,7 @@ const SHORTCUT_LINK: string | undefined = (Constants.expoConfig?.extra as { back
 /** Step-by-step setup for double-tapping the back of the iPhone to check what's on screen. */
 export default function BackTapSetup() {
   const c = useColors();
+  const { server } = useSettings();
   return (
     <ScrollView contentContainerStyle={styles.page}>
       <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
@@ -65,6 +69,37 @@ export default function BackTapSetup() {
       <Step n={4} title="Try it">
         <Body>Open a post, an ad, or a news story in any app, and double-tap the back of your iPhone. troonooz opens and starts checking.</Body>
       </Step>
+
+      {notificationsAvailable ? (
+        <>
+          <Text style={[styles.subtitle, { color: c.text }]} accessibilityRole="header">
+            Or: stay in the app you're in
+          </Text>
+          <Body muted>
+            With this version of the shortcut, troonooz doesn't open. You keep scrolling, and the verdict arrives as a notification when it's ready.
+          </Body>
+          <Step n={1} title="Turn on notifications">
+            <NotificationsCard bare />
+          </Step>
+          <Step n={2} title="Make the shortcut">
+            <Body>In the Shortcuts app, make a shortcut (or edit your existing one) with these three actions:</Body>
+            <View style={styles.gap}>
+              <Bullet mark="1.">Take Screenshot</Bullet>
+              <Bullet mark="2.">Get Contents of URL, with this address. Tap the arrow and set Method to POST and Request Body to File (the screenshot):</Bullet>
+            </View>
+            {server ? <CopyRow value={`${server}/api/scan?mode=quick`} /> : <Body muted>Connect to your troonooz server in Settings first; its address appears here.</Body>}
+            <View style={styles.gap}>
+              <Bullet mark="3.">Show Notification, with the text: Checking with troonooz…</Bullet>
+            </View>
+            <Body muted style={styles.small}>
+              Already have the shortcut that sends screenshots to your computer? Just delete its Get Dictionary Value and Open steps, and add Show Notification.
+            </Body>
+          </Step>
+          <Step n={3} title="Point Back Tap at it">
+            <Body>Settings → Accessibility → Touch → Back Tap → Double Tap → choose this shortcut.</Body>
+          </Step>
+        </>
+      ) : null}
 
       <Card style={styles.card}>
         <SectionLabel>Other ways to check</SectionLabel>
@@ -122,6 +157,7 @@ function CopyRow({ value }: { value: string }) {
 const styles = StyleSheet.create({
   page: { padding: 16, paddingBottom: 48, gap: 12 },
   title: { fontSize: 28, fontWeight: "800", letterSpacing: -0.4 },
+  subtitle: { fontSize: 22, fontWeight: "800", marginTop: 12 },
   card: { gap: 8 },
   stepHead: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 2 },
   stepNum: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },

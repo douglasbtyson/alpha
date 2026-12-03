@@ -1,0 +1,77 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AppState } from "react-native";
+import { useSettings } from "./settings";
+import type { ActiveJob } from "./types";
+
+interface ActiveChecks {
+  jobs: ActiveJob[];
+  dismissed: ReadonlySet<string>;
+  dismiss(jobId: string): void;
+  /** Look again now, for example right after starting a check. */
+  refresh(): void;
+}
+
+const Context = createContext<ActiveChecks>({ jobs: [], dismissed: new Set(), dismiss: () => {}, refresh: () => {} });
+
+/** How often to ask the server while the app is open: often while a check runs, rarely otherwise. */
+const BUSY_MS = 2500;
+const IDLE_MS = 5_000;
+
+/**
+ * Keeps track of checks running on the server (whichever way they were started: Back Tap, Share,
+ * or the app), for the status banner. Asks only while the app is on screen.
+ */
+export function ActiveChecksProvider({ children }: { children: ReactNode }) {
+  const { client } = useSettings();
+  const [jobs, setJobs] = useState<ActiveJob[]>([]);
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
+  const [active, setActive] = useState(AppState.currentState === "active");
+  const [tick, setTick] = useState(0);
+  const unsupported = useRef(false);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => setActive(s === "active"));
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    unsupported.current = false;
+    setJobs([]);
+  }, [client]);
+
+  useEffect(() => {
+    if (!client || !active || unsupported.current) return;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const poll = async () => {
+      let next = IDLE_MS;
+      try {
+        const list = await client.activeJobs();
+        if (!alive) return;
+        setJobs(list);
+        if (list.some((j) => j.status === "running")) next = BUSY_MS;
+      } catch (err) {
+        // A server from before the banner existed has no /api/jobs list: stop asking.
+        if ((err as { status?: number }).status === 404) {
+          unsupported.current = true;
+          return;
+        }
+      }
+      if (alive) timer = setTimeout(poll, next);
+    };
+    void poll();
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [client, active, tick]);
+
+  const dismiss = useCallback((jobId: string) => setDismissed((d) => new Set(d).add(jobId)), []);
+  const refresh = useCallback(() => setTick((t) => t + 1), []);
+  const value = useMemo(() => ({ jobs, dismissed, dismiss, refresh }), [jobs, dismissed, dismiss, refresh]);
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+
+export function useActiveChecks(): ActiveChecks {
+  return useContext(Context);
+}

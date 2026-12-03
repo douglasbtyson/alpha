@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { SHOW_FINISHED_MS, bannerFor } from "../src/lib/banner";
+import type { ActiveJob } from "../src/lib/types";
+
+const now = Date.parse("2026-12-03T12:00:00Z");
+const at = (secondsAgo: number) => new Date(now - secondsAgo * 1000).toISOString();
+const opts = { now, dismissed: new Set<string>(), viewing: null };
+
+const running = (id: string, startedAgo: number, event: ActiveJob["last_event"] = null): ActiveJob => ({ id, status: "running", started_at: at(startedAgo), finished_at: null, last_event: event });
+const done = (id: string, finishedAgo: number, result: ActiveJob["result"]): ActiveJob => ({ id, status: "done", started_at: at(finishedAgo + 60), finished_at: at(finishedAgo), last_event: null, result });
+
+describe("check status banner", () => {
+  it("shows nothing when no check is running or just finished", () => {
+    expect(bannerFor([], opts)).toEqual({ kind: "none" });
+    expect(bannerFor([done("a", SHOW_FINISHED_MS / 1000 + 5, { report_id: "a", rating: "mixed", trust_score: 55 })], opts)).toEqual({ kind: "none" });
+  });
+
+  it("shows the newest running check with its time and latest step", () => {
+    const b = bannerFor([running("old", 80), running("new", 45, { type: "search", query: "shark highway" })], opts);
+    expect(b).toEqual({ kind: "running", jobId: "new", others: 1, elapsed: "45s", step: "Searched: “shark highway”" });
+    expect(bannerFor([running("x", 125)], opts)).toMatchObject({ elapsed: "2:05", step: null });
+  });
+
+  it("announces a finished check's verdict for a minute", () => {
+    const b = bannerFor([done("j1", 10, { report_id: "j1", rating: "questionable", trust_score: 38, headline: "Likely AI-made ad" })], opts);
+    expect(b).toEqual({ kind: "done", jobId: "j1", reportId: "j1", title: "Questionable · 38", headline: "Likely AI-made ad", tone: "warn" });
+    const nothing = bannerFor([done("j2", 5, { report_id: "j2", rating: "nothing_to_check", trust_score: 50, headline: "A chat" })], opts);
+    expect(nothing).toMatchObject({ title: "Nothing to verify", tone: "neutral" });
+    const matched = bannerFor([{ ...done("j3", 5, { report_id: "earlier", rating: "untrustworthy", trust_score: 8, headline: "Recycled hoax", matched: true }), status: "matched" }], opts);
+    expect(matched).toMatchObject({ kind: "done", reportId: "earlier", title: "Checked before: Untrustworthy · 8" });
+    const failed = bannerFor([{ ...done("j4", 5, null), status: "error", error: "No screenshot received." }], opts);
+    expect(failed).toEqual({ kind: "failed", jobId: "j4", message: "No screenshot received." });
+  });
+
+  it("prefers a running check over a finished one", () => {
+    expect(bannerFor([done("d", 5, { report_id: "d", rating: "mixed", trust_score: 55 }), running("r", 10)], opts).kind).toBe("running");
+  });
+
+  it("hides checks you dismissed or are already looking at", () => {
+    const jobs = [running("r", 10), done("d", 5, { report_id: "rep", rating: "mixed", trust_score: 55 })];
+    expect(bannerFor(jobs, { ...opts, viewing: "r" }).kind).toBe("done");
+    expect(bannerFor(jobs, { ...opts, viewing: "r", dismissed: new Set(["d"]) }).kind).toBe("none");
+    expect(bannerFor([jobs[1]!], { ...opts, viewing: "rep" }).kind).toBe("none");
+  });
+});

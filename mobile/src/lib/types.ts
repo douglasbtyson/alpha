@@ -193,6 +193,17 @@ export interface JobLinks {
   app_url?: string;
 }
 
+/** A check running now, or finished in the last couple of minutes (GET /api/jobs). */
+export interface ActiveJob {
+  id: string;
+  status: "running" | "done" | "matched" | "error";
+  started_at: string;
+  finished_at: string | null;
+  last_event: ProgressEvent | null;
+  result?: { report_id: string; rating?: string; trust_score?: number; headline?: string; matched?: boolean } | null;
+  error?: string;
+}
+
 export interface Health {
   ok: boolean;
   app: string;

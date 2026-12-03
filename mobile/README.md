@@ -61,6 +61,12 @@ Once troonooz is installed from TestFlight, there are two ways to check what's o
 
 The older shortcut from the troonooz Phone page (Get Contents of URL → Get Dictionary Value) keeps working too; change its key from `open_url` to `app_url` to open results in the app.
 
+## Check status and notifications
+
+- **Status bar in the app:** while any check runs (however it was started), a bar under the title shows "Checking · 0:45" and the current step; when it finishes, it shows the verdict for a minute. Tap it to open the check.
+- **Notifications:** turn them on in troonooz → **Settings → Notify me when a check finishes**. Then you can stay in the app you're in: double-tap, keep scrolling, and the verdict ("Questionable · 38") arrives as a notification. Tap it to open the full check. For this, use the shortcut version from the **Set up** page that doesn't open troonooz: **Take Screenshot → Get Contents of URL** (your server's `/api/scan?mode=quick`, POST, File) **→ Show Notification** ("Checking with troonooz…"). If you already have the shortcut that sends screenshots to your computer, delete its Get Dictionary Value and Open steps and add Show Notification.
+- Notifications need the installed app (not Expo Go) and go through Expo's free push service. The first build with them asks to set up push notifications: answer **yes**.
+
 ## Quick updates (no rebuild)
 
 The app checks for updates each time it opens (Expo's EAS Update), so most changes don't need a new build and TestFlight round trip. From the `mobile` folder:

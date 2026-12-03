@@ -31,6 +31,8 @@ export interface Config {
   knowledge: boolean;
   /** Short pre-check that recognises a story already checked from different screenshots. */
   storyTriage: boolean;
+  /** Notify the troonooz iPhone app when checks started from it finish (Expo push service). */
+  push: boolean;
   /** Model for story triage (low effort). */
   triageModel: string;
   /** Where finished reports are persisted as JSON. */
@@ -92,6 +94,7 @@ export function loadConfig(): Config {
     rdap: bool("TROONOOZ_RDAP", true),
     knowledge: bool("TROONOOZ_KNOWLEDGE", true),
     storyTriage: bool("TROONOOZ_STORY_TRIAGE", true),
+    push: bool("TROONOOZ_PUSH", true),
     triageModel: process.env.TROONOOZ_TRIAGE_MODEL?.trim() || "claude-opus-5-5",
     dataDir: process.env.TROONOOZ_DATA_DIR ?? "data",
     apiToken: process.env.TROONOOZ_API_TOKEN?.trim() || null,

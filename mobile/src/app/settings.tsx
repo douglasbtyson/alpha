@@ -2,6 +2,7 @@ import Constants from "expo-constants";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { NotificationsCard } from "../components/NotificationsCard";
 import { Body, Button, Card, SectionLabel, Segmented } from "../components/ui";
 import { makeClient } from "../lib/api";
 import { normalizeServer } from "../lib/server";
@@ -111,6 +112,8 @@ export default function SettingsScreen() {
             You can switch at the top of every check.{reduceMotion ? " Reduce Motion is on, so cards and the map won't animate." : ""}
           </Body>
         </Card>
+
+        <NotificationsCard style={styles.gap} />
 
         <Card style={styles.gap}>
           <Text style={[styles.title, { color: c.text }]}>Double-tap to check</Text>

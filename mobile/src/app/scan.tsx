@@ -7,6 +7,7 @@ import { Platform } from "react-native";
 import { Sending, type SendState } from "../components/Sending";
 import { modeParam } from "../lib/incoming";
 import { sendProblem, serverProblem } from "../lib/send";
+import { useActiveChecks } from "../lib/activeChecks";
 import { useSettings } from "../lib/settings";
 
 /**
@@ -17,6 +18,7 @@ import { useSettings } from "../lib/settings";
 export default function ScanScreen() {
   const params = useLocalSearchParams<{ mode?: string }>();
   const { ready, client, mode: defaultMode } = useSettings();
+  const { refresh: refreshChecks } = useActiveChecks();
   const [state, setState] = useState<SendState>({ phase: "working", message: "Reading your screenshot…" });
   const started = useRef(false);
 
@@ -72,6 +74,7 @@ export default function ScanScreen() {
         }
         const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
         const job = await client.check({ images: [{ uri, name: `iphone-screenshot-${stamp}.jpg`, type: "image/jpeg" }] }, mode, "shortcut");
+        refreshChecks();
         router.replace({ pathname: "/report/[id]", params: { id: job.id } });
       } catch (err) {
         setState(sendProblem(err, "screenshot"));

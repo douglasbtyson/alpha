@@ -6,7 +6,7 @@ export interface Step {
   text: string;
 }
 
-function stepFor(event: ProgressEvent): Step | null {
+export function stepFor(event: ProgressEvent): Step | null {
   switch (event.type) {
     case "status":
       return { icon: "•", text: event.message };

@@ -9,6 +9,7 @@ import { loadConfig } from "./config.js";
 import { KnowledgeBase } from "./knowledge/base.js";
 import { claudeTriage, demoTriage, type TriageRunner } from "./knowledge/triage.js";
 import { createApp } from "./server/app.js";
+import { PushNotifier } from "./server/push.js";
 import { JobStore } from "./server/jobs.js";
 import { ReportStore } from "./server/store.js";
 
@@ -47,7 +48,12 @@ if (config.knowledge) {
   const added = await knowledge.syncFrom(store);
   if (added) console.log(`Knowledge base: indexed ${added} existing report${added === 1 ? "" : "s"}.`);
 }
-const app = createApp({ config, streamer, claudeConfigured, store, jobs, knowledge, triage: config.storyTriage ? triage : null });
+let push: PushNotifier | null = null;
+if (config.push) {
+  push = new PushNotifier(config.dataDir);
+  await push.init();
+}
+const app = createApp({ config, streamer, claudeConfigured, store, jobs, knowledge, triage: config.storyTriage ? triage : null, push });
 
 const server = app.listen(config.port, config.host, async (err?: Error) => {
   if (err) return; // Express 5 calls back on errors too; the "error" handler below explains them.

@@ -25,6 +25,7 @@ import {
 import { hasFfmpeg } from "../analysis/video.js";
 import type { Config } from "../config.js";
 import { JobStore, type Job, type JobEvent } from "./jobs.js";
+import { finishedMessage, isPushToken, type PushNotifier } from "./push.js";
 import { ID_RE, ReportStore, type AnalysisRecord } from "./store.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -65,6 +66,8 @@ export interface AppDeps {
   knowledge?: KnowledgeBase | null;
   /** Story triage before the full analysis; null when disabled. */
   triage?: TriageRunner | null;
+  /** Notifies the iPhone app when checks started from it finish; null when off. */
+  push?: PushNotifier | null;
   log?: (msg: string) => void;
 }
 
@@ -184,6 +187,7 @@ export function createApp(deps: AppDeps): express.Express {
       server_video: await hasFfmpeg(),
       auth_required: config.apiToken !== null,
       knowledge: kb ? { enabled: true, ...kb.stats() } : { enabled: false },
+      push: deps.push ? { enabled: true, devices: deps.push.count } : { enabled: false },
       limits: { max_files: config.maxFiles, max_file_mb: Math.round(config.maxFileBytes / 1048576), max_images: config.maxImages },
     });
   });
@@ -364,7 +368,17 @@ export function createApp(deps: AppDeps): express.Express {
     return info;
   };
 
-  const runJob = async (
+  /** Runs a check, then tells the iPhone app the verdict if the check came from it. */
+  const runJob = async (...args: Parameters<typeof runCheck>) => {
+    const [job, input] = args;
+    await runCheck(...args);
+    if (deps.push && (input.source === "shortcut" || input.source === "app")) {
+      const message = finishedMessage(job, (id) => store.summary(id));
+      if (message) await deps.push.send(message);
+    }
+  };
+
+  const runCheck = async (
     job: Job,
     input: AnalysisInput,
     opts: { reuse: boolean; evidence?: PreparedEvidence; linkTo?: string; signature?: StorySignature | null },
@@ -566,6 +580,64 @@ export function createApp(deps: AppDeps): express.Express {
       job.fail(fe.code, fe.message);
     }
   };
+
+  /** Checks running now or finished in the last two minutes, for the app's status banner. */
+  app.get("/api/jobs", requireAuth, (_req, res) => {
+    const now = Date.now();
+    const recent = jobs
+      .list()
+      .filter((j) => j.status === "running" || (j.finishedAt !== null && now - j.finishedAt < 120_000))
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, 10);
+    res.json({ jobs: recent.map(jobSnapshot) });
+  });
+
+  const jobSnapshot = (j: Job) => {
+    let last: JobEvent | undefined;
+    for (const e of j.events) if (e.type === "progress") last = e;
+    const base = {
+      id: j.id,
+      status: j.status,
+      started_at: new Date(j.createdAt).toISOString(),
+      finished_at: j.finishedAt === null ? null : new Date(j.finishedAt).toISOString(),
+      last_event: last && last.type === "progress" ? last.event : null,
+    };
+    if (j.status === "done") {
+      const s = store.summary(j.id);
+      return { ...base, result: s ? { report_id: j.id, rating: s.rating, trust_score: s.trust_score, headline: s.headline } : { report_id: j.id } };
+    }
+    if (j.status === "matched") {
+      const e = j.events.find((x) => x.type === "match");
+      const m = e && e.type === "match" ? e.match : null;
+      return { ...base, result: m ? { report_id: m.id, rating: m.rating, trust_score: m.trust_score, headline: m.headline, matched: true } : null };
+    }
+    if (j.status === "error") {
+      const e = j.events.find((x) => x.type === "error");
+      return { ...base, error: e && e.type === "error" ? e.message : "The check failed." };
+    }
+    return base;
+  };
+
+  /** The iPhone app registers here to be notified when its checks finish. */
+  app.post("/api/devices", requireAuth, express.json({ limit: "4kb" }), async (req, res) => {
+    const body = (req.body ?? {}) as { token?: unknown; platform?: unknown };
+    if (!deps.push) {
+      res.status(503).json({ error: "push_off", message: "Notifications are turned off on this troonooz server (TROONOOZ_PUSH=off)." });
+      return;
+    }
+    if (!isPushToken(body.token)) {
+      res.status(400).json({ error: "input", message: "That isn't an Expo push token." });
+      return;
+    }
+    await deps.push.add(body.token, typeof body.platform === "string" ? body.platform : "ios");
+    res.status(204).end();
+  });
+
+  app.delete("/api/devices", requireAuth, express.json({ limit: "4kb" }), async (req, res) => {
+    const body = (req.body ?? {}) as { token?: unknown };
+    if (deps.push && isPushToken(body.token)) await deps.push.remove(body.token);
+    res.status(204).end();
+  });
 
   app.get("/api/jobs/:id", requireAuth, (req, res) => {
     const id = String(req.params.id);

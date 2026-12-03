@@ -1,0 +1,147 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import request from "supertest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { demoStreamer } from "../src/analysis/demo.js";
+import { createApp } from "../src/server/app.js";
+import { JobStore } from "../src/server/jobs.js";
+import { PushNotifier, finishedMessage, isPushToken, type FetchLike } from "../src/server/push.js";
+import { ReportStore } from "../src/server/store.js";
+import { solidPng, testConfig } from "./helpers.js";
+
+const TOKEN = "ExponentPushToken[abcDEF123456]";
+const TOKEN2 = "ExpoPushToken[zzzz_yyyy-0001]";
+
+let dir: string;
+let jobs: JobStore;
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), "troonooz-push-"));
+  jobs = new JobStore();
+});
+afterEach(async () => {
+  jobs.close();
+  await rm(dir, { recursive: true, force: true });
+});
+
+/** A stand-in for Expo's push service that records what was sent. */
+function fakeExpo(reply: (tokens: string[]) => unknown = (t) => ({ data: t.map(() => ({ status: "ok", id: "x" })) })) {
+  const sent: Array<{ to: string; title: string; body: string; data: unknown }> = [];
+  const fetchImpl: FetchLike = async (url, init) => {
+    expect(url).toBe("https://exp.host/--/api/v2/push/send");
+    const messages = JSON.parse(init.body) as typeof sent;
+    sent.push(...messages);
+    return { ok: true, status: 200, json: async () => reply(messages.map((m) => m.to)) };
+  };
+  return { sent, fetchImpl };
+}
+
+async function waitFor(job: { status: string; once(e: string, f: (...a: unknown[]) => void): unknown }) {
+  while (job.status === "running") await new Promise((r) => job.once("event", r));
+}
+
+describe("push tokens", () => {
+  it("accepts only Expo push tokens", () => {
+    expect(isPushToken(TOKEN)).toBe(true);
+    expect(isPushToken(TOKEN2)).toBe(true);
+    for (const bad of ["", "abc", "ExponentPushToken[]", "ExponentPushToken[a b]", 42, null]) expect(isPushToken(bad)).toBe(false);
+  });
+});
+
+describe("the notification for a finished check", () => {
+  it("gives the verdict for a done check, the earlier verdict for a match, and the reason for a failure", () => {
+    const running = jobs.create();
+    expect(finishedMessage(running, () => null)).toBeNull();
+
+    const done = jobs.create();
+    done.done();
+    const summary = { id: done.id, created_at: "", demo: false, headline: "Likely AI-made ad", rating: "questionable" as const, trust_score: 38, content_type: "advertisement" as const, platform: "", thumbnail: null, disputed: false };
+    expect(finishedMessage(done, () => summary)).toEqual({ title: "Questionable · 38", body: "Likely AI-made ad", data: { reportId: done.id } });
+    expect(finishedMessage(done, () => ({ ...summary, rating: "nothing_to_check" as const }))?.title).toBe("Nothing to verify");
+
+    const matched = jobs.create();
+    matched.matched({ id: "earlier1", created_at: "", matched_on: ["image"], headline: "Recycled hoax", rating: "untrustworthy", trust_score: 8, thumbnail: null }, null as never);
+    expect(finishedMessage(matched, () => null)).toEqual({ title: "Checked before: Untrustworthy · 8", body: "Recycled hoax", data: { reportId: "earlier1" } });
+
+    const failed = jobs.create();
+    failed.fail("input", "No screenshot received.");
+    expect(finishedMessage(failed, () => null)).toEqual({ title: "troonooz couldn't finish the check", body: "No screenshot received.", data: { jobId: failed.id } });
+  });
+});
+
+describe("PushNotifier", () => {
+  it("remembers devices across restarts and forgets ones that no longer have the app", async () => {
+    const expo = fakeExpo((tokens) => ({ data: tokens.map((t) => (t === TOKEN2 ? { status: "error", details: { error: "DeviceNotRegistered" } } : { status: "ok" })) }));
+    const push = new PushNotifier(dir, expo.fetchImpl, () => {});
+    await push.add(TOKEN, "ios");
+    await push.add(TOKEN2, "ios");
+    expect(Object.keys(JSON.parse(await readFile(join(dir, "devices.json"), "utf8")))).toEqual([TOKEN, TOKEN2]);
+
+    const again = new PushNotifier(dir, expo.fetchImpl, () => {});
+    await again.init();
+    expect(again.count).toBe(2);
+    await again.send({ title: "Questionable · 38", body: "Likely AI-made ad", data: { reportId: "r1" } });
+    expect(expo.sent.map((m) => m.to)).toEqual([TOKEN, TOKEN2]);
+    expect(expo.sent[0]).toMatchObject({ title: "Questionable · 38", body: "Likely AI-made ad", data: { reportId: "r1" } });
+    expect(again.has(TOKEN2)).toBe(false);
+    expect(again.count).toBe(1);
+  });
+
+  it("never throws when the push service is unreachable", async () => {
+    const logs: string[] = [];
+    const push = new PushNotifier(dir, async () => { throw new Error("offline"); }, (m) => logs.push(m));
+    await push.add(TOKEN, "ios");
+    await expect(push.send({ title: "t", body: "b", data: {} })).resolves.toBeUndefined();
+    expect(logs[0]).toContain("offline");
+  });
+});
+
+describe("server: status banner and notifications", () => {
+  async function makeApp(push: PushNotifier | null, overrides: Parameters<typeof testConfig>[0] = {}) {
+    const config = testConfig({ dataDir: dir, demo: true, ...overrides });
+    const store = new ReportStore(dir);
+    await store.init();
+    return createApp({ config, streamer: demoStreamer({ delayMs: 0 }), store, jobs, push, log: () => {} });
+  }
+
+  it("registers iPhones and checks the token", async () => {
+    const push = new PushNotifier(dir, fakeExpo().fetchImpl, () => {});
+    const app = await makeApp(push);
+    await request(app).post("/api/devices").send({ token: "nope" }).expect(400);
+    await request(app).post("/api/devices").send({ token: TOKEN, platform: "ios" }).expect(204);
+    expect(push.has(TOKEN)).toBe(true);
+    expect((await request(app).get("/api/health").expect(200)).body.push).toEqual({ enabled: true, devices: 1 });
+    await request(app).delete("/api/devices").send({ token: TOKEN }).expect(204);
+    expect(push.count).toBe(0);
+    const off = await makeApp(null);
+    await request(off).post("/api/devices").send({ token: TOKEN }).expect(503);
+  });
+
+  it("notifies the iPhone with the verdict when a check from the iPhone finishes, but not for checks from the website", async () => {
+    const expo = fakeExpo();
+    const push = new PushNotifier(dir, expo.fetchImpl, () => {});
+    await push.add(TOKEN, "ios");
+    const app = await makeApp(push);
+
+    const web = await request(app).post("/api/analyze").field("text", "Shark on the highway").field("source", "web").expect(202);
+    await waitFor(jobs.get(web.body.id)!);
+    const phone = await request(app).post("/api/scan").set("Content-Type", "image/png").send(await solidPng(200, 300)).expect(202);
+    await waitFor(jobs.get(phone.body.id)!);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(expo.sent).toHaveLength(1);
+    expect(expo.sent[0]).toMatchObject({ to: TOKEN, data: { reportId: phone.body.id } });
+    expect(expo.sent[0]!.title).toMatch(/· \d+$/);
+  });
+
+  it("lists running and just-finished checks for the status banner", async () => {
+    const app = await makeApp(null);
+    const running = jobs.create();
+    running.progress({ type: "search", query: "shark highway" });
+    const res = await request(app).post("/api/analyze").field("text", "Shark on the highway").expect(202);
+    await waitFor(jobs.get(res.body.id)!);
+    const list = (await request(app).get("/api/jobs").expect(200)).body.jobs as Array<Record<string, unknown>>;
+    const byId = Object.fromEntries(list.map((j) => [j.id, j]));
+    expect(byId[running.id]).toMatchObject({ status: "running", last_event: { type: "search", query: "shark highway" }, finished_at: null });
+    expect(byId[res.body.id]).toMatchObject({ status: "done", result: { report_id: res.body.id, rating: expect.any(String), trust_score: expect.any(Number) } });
+  });
+});

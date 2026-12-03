@@ -1,5 +1,5 @@
 import { Platform } from "react-native";
-import type { AnalysisRecord, Health, JobLinks, JobState, RecordSummary } from "./types";
+import type { ActiveJob, AnalysisRecord, Health, JobLinks, JobState, RecordSummary } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -70,6 +70,11 @@ export function makeClient(server: string, token: string | null) {
     image: (path: string) => ({ uri: `${server}${path}`, headers: token ? { Authorization: `Bearer ${token}` } : undefined }),
     report: (id: string) => request<AnalysisRecord>(`/api/reports/${encodeURIComponent(id)}`),
     job: (id: string) => request<JobState>(`/api/jobs/${encodeURIComponent(id)}`),
+    /** Checks running now or just finished, for the status banner. */
+    activeJobs: () => request<{ jobs: ActiveJob[] }>("/api/jobs", {}, 8_000).then((r) => r.jobs),
+    /** Ask the server to notify this iPhone when its checks finish. */
+    registerDevice: (token: string) =>
+      request<void>("/api/devices", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, platform: "ios" }) }),
     rerun: (id: string) => request<JobLinks>(`/api/jobs/${encodeURIComponent(id)}/rerun`, { method: "POST" }),
     dispute: (id: string, note: string) =>
       request<void>(`/api/reports/${encodeURIComponent(id)}/dispute`, {

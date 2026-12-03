@@ -1,0 +1,56 @@
+/** What the check-status banner shows (pure, so it is unit-tested). */
+import { OVERALL, label, scoreText, scoreTone, type Tone } from "./labels";
+import { stepFor } from "./progress";
+import type { ActiveJob } from "./types";
+
+export type BannerState =
+  | { kind: "none" }
+  | { kind: "running"; jobId: string; others: number; elapsed: string; step: string | null }
+  | { kind: "done"; jobId: string; reportId: string; title: string; headline: string; tone: Tone }
+  | { kind: "failed"; jobId: string; message: string };
+
+/** Finished checks are announced for this long. */
+export const SHOW_FINISHED_MS = 60_000;
+
+function elapsed(since: string, now: number): string {
+  const s = Math.max(0, Math.round((now - Date.parse(since)) / 1000));
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/**
+ * The newest running check wins; otherwise the newest check that finished in the last minute.
+ * Checks you're already looking at (`viewing`, a job or report id) or dismissed don't show.
+ */
+export function bannerFor(jobs: ActiveJob[], opts: { now: number; dismissed: ReadonlySet<string>; viewing: string | null }): BannerState {
+  const visible = jobs.filter((j) => !opts.dismissed.has(j.id) && j.id !== opts.viewing && j.result?.report_id !== opts.viewing);
+  const running = visible.filter((j) => j.status === "running").sort((a, b) => b.started_at.localeCompare(a.started_at));
+  const top = running[0];
+  if (top) {
+    return {
+      kind: "running",
+      jobId: top.id,
+      others: running.length - 1,
+      elapsed: elapsed(top.started_at, opts.now),
+      step: top.last_event ? (stepFor(top.last_event)?.text ?? null) : null,
+    };
+  }
+  const finished = visible
+    .filter((j) => j.status !== "running" && j.finished_at && opts.now - Date.parse(j.finished_at) < SHOW_FINISHED_MS)
+    .sort((a, b) => (b.finished_at ?? "").localeCompare(a.finished_at ?? ""));
+  const last = finished[0];
+  if (!last) return { kind: "none" };
+  if (last.status === "error") return { kind: "failed", jobId: last.id, message: last.error ?? "The check didn't finish." };
+  const r = last.result;
+  const rating = r?.rating ?? "";
+  const score = r?.trust_score ?? 0;
+  const verdict = rating ? label(OVERALL, rating)[0] : "Check finished";
+  const title = rating && rating !== "nothing_to_check" ? `${verdict} · ${scoreText(score, rating)}` : verdict;
+  return {
+    kind: "done",
+    jobId: last.id,
+    reportId: r?.report_id ?? last.id,
+    title: last.status === "matched" ? `Checked before: ${title}` : title,
+    headline: r?.headline ?? "Tap to see the result.",
+    tone: rating ? scoreTone(score, rating) : "neutral",
+  };
+}

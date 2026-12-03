@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Sending, type SendState } from "../components/Sending";
 import { checkInputFromShare } from "../lib/incoming";
 import { localCopies, sendProblem, serverProblem } from "../lib/send";
+import { useActiveChecks } from "../lib/activeChecks";
 import { useSettings } from "../lib/settings";
 import { useIncomingShare } from "../lib/share";
 
@@ -15,6 +16,7 @@ const WAIT_MS = 4000;
  */
 export default function ShareScreen() {
   const { ready, client, mode } = useSettings();
+  const { refresh: refreshChecks } = useActiveChecks();
   const share = useIncomingShare();
   const [state, setState] = useState<SendState>({ phase: "working", message: "Opening what you shared…" });
   const started = useRef(false);
@@ -63,6 +65,7 @@ export default function ShareScreen() {
       try {
         const job = await client.check({ ...input, images: copies.images }, mode);
         share.reset();
+        refreshChecks();
         router.replace({ pathname: "/report/[id]", params: { id: job.id } });
       } catch (err) {
         started.current = false;

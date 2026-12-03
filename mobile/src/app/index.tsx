@@ -1,10 +1,11 @@
 import * as ImagePicker from "expo-image-picker";
 import { Link, Stack, router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Badge, Body, Button, Card, Segmented } from "../components/ui";
 import { ApiError, type CheckMode } from "../lib/api";
 import { CONTENT_TYPES, OVERALL, label, scoreText, scoreTone, timeAgo } from "../lib/labels";
+import { useActiveChecks } from "../lib/activeChecks";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
 import type { RecordSummary } from "../lib/types";
@@ -12,6 +13,7 @@ import type { RecordSummary } from "../lib/types";
 export default function Home() {
   const c = useColors();
   const { ready, server, client, mode, setMode } = useSettings();
+  const { refresh: refreshChecks, jobs: activeJobs } = useActiveChecks();
   const [reports, setReports] = useState<RecordSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -33,6 +35,15 @@ export default function Home() {
     }, [load]),
   );
 
+  // When a check finishes (however it was started), show it in Recent checks.
+  const finished = activeJobs
+    .filter((j) => j.status !== "running")
+    .map((j) => j.id)
+    .join(",");
+  useEffect(() => {
+    if (finished) void load();
+  }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const refresh = async () => {
     setRefreshing(true);
     await load();
@@ -50,6 +61,7 @@ export default function Home() {
       const type = asset.mimeType ?? "image/jpeg";
       const ext = type.split("/")[1]?.replace("jpeg", "jpg") ?? "jpg";
       const job = await client.check({ images: [{ uri: asset.uri, name: asset.fileName ?? `photo.${ext}`, type }] }, mode);
+      refreshChecks();
       router.push({ pathname: "/report/[id]", params: { id: job.id } });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Couldn't send the image. Try again.");
