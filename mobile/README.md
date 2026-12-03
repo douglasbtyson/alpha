@@ -1,6 +1,6 @@
 # troonooz for iPhone
 
-The troonooz app shows your checks as a 3D card deck and a 3D evidence map. It talks to your own troonooz server (the one running on your computer), so set that up first: see **Scan your iPhone screen** in the [main README](../README.md).
+The troonooz app shows your checks as a 3D card deck or an evidence tree. It talks to your own troonooz server (the one running on your computer), so set that up first: see **Scan your iPhone screen** in the [main README](../README.md).
 
 It's built with [Expo](https://expo.dev) (React Native). You don't need a Mac: Expo's cloud service (EAS) builds the iPhone app and sends it to TestFlight.
 
@@ -111,21 +111,20 @@ Each build uses one of your plan's iPhone builds (15 a month on Expo's Free plan
 | `src/app/` | Screens (Expo Router): `index.tsx` (home and recent checks), `report/[id].tsx` (progress, then the report), `settings.tsx` |
 | `src/components/CardDeck.tsx` | The 3D card carousel |
 | `src/components/ReportCards.tsx` | What goes on each card (the verdict card flips over) |
-| `src/components/EvidenceMap.tsx` | The 3D evidence map: drag to spin, tap to fly to a finding |
-| `src/lib/graph.ts` | Turns a report into the map's nodes and links, and lays them out in 3D |
-| `src/lib/projection.ts` | The 3D maths: rotation, perspective, tap hit-testing |
+| `src/components/EvidenceTree.tsx` | The evidence tree: the post and its key points at the top, a coloured branch down to each part of the check |
+| `src/lib/tree.ts` | Turns a report into the tree: key points, branches, findings, and branch colours |
 | `src/lib/api.ts`, `useCheck.ts` | Talking to the server; following a check until its report is ready |
 | `src/lib/settings.tsx`, `server.ts` | The server address (per-server tokens in the Keychain), view and mode preferences |
 | `src/app/backtap.tsx`, `scan.tsx` | Back Tap setup, and `troonooz://scan`, which sends the screenshot the shortcut copied |
 | `src/app/share.tsx`, `src/lib/share.tsx`, `src/app/+native-intent.tsx` | The Share sheet's **Check with troonooz** (the `expo-share-intent` extension) |
 | `src/lib/incoming.ts` | Turns shared items and system links into checks (unit-tested) |
 
-The map is drawn with ordinary views and real 3D maths (rotation and perspective projection), not WebGL, so it runs the same everywhere and its labels stay sharp.
+The tree is drawn with ordinary views (no WebGL or 3D maths), so it scrolls like any list, works with large text and VoiceOver, and its lines stay sharp.
 
 A link like `troonooz://report/<id>?server=https://…` opens a check. If the app has no server yet it uses that one; if it already has a different one, it asks before switching, so a link from someone else can't quietly redirect your checks.
 
 ```
-npm test            # unit tests: 3D maths, map layout (on the server's sample reports), server address handling, progress steps
+npm test            # unit tests: evidence tree (on the server's sample reports), server address handling, progress steps
 npm run typecheck
 npm run export:web  # a browser build, used for screenshot checks
 ```

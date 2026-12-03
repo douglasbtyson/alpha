@@ -2,13 +2,13 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { CardDeck } from "../../components/CardDeck";
-import { EvidenceMap } from "../../components/EvidenceMap";
+import { EvidenceTree } from "../../components/EvidenceTree";
 import { MatchView, ProgressView } from "../../components/Progress";
 import { openLink, reportCards } from "../../components/ReportCards";
 import { Body, Button, Card, Segmented } from "../../components/ui";
-import { buildGraph } from "../../lib/graph";
 import { OVERALL, hostOf, label } from "../../lib/labels";
 import { incomingServer, normalizeServer } from "../../lib/server";
+import { buildTree } from "../../lib/tree";
 import { useSettings, type ReportView } from "../../lib/settings";
 import { useColors } from "../../lib/theme";
 import { useCheck } from "../../lib/useCheck";
@@ -142,7 +142,7 @@ function Done({ record, onChanged }: { record: AnalysisRecord; onChanged(): void
   const { view, setView, reduceMotion, client } = useSettings();
   const [mode, setMode] = useState<ReportView>(view);
   const cards = useMemo(() => reportCards(record, { client, reduceMotion, onDisputed: onChanged }), [record, client, reduceMotion, onChanged]);
-  const graph = useMemo(() => buildGraph(record), [record]);
+  const tree = useMemo(() => buildTree(record), [record]);
   const title = label(OVERALL, record.report.verdict.rating)[0];
   return (
     <View style={{ flex: 1 }}>
@@ -157,14 +157,14 @@ function Done({ record, onChanged }: { record: AnalysisRecord; onChanged(): void
           }}
           options={[
             { value: "cards", label: "Cards" },
-            { value: "map", label: "3D map" },
+            { value: "tree", label: "Tree" },
           ]}
         />
       </View>
       {mode === "cards" ? (
         <CardDeck cards={cards} reduceMotion={reduceMotion} />
       ) : (
-        <EvidenceMap graph={graph} reduceMotion={reduceMotion} onOpenUrl={openLink} onOpenReport={(rid) => router.push({ pathname: "/report/[id]", params: { id: rid } })} />
+        <EvidenceTree tree={tree} reduceMotion={reduceMotion} onOpenUrl={openLink} onOpenReport={(rid) => router.push({ pathname: "/report/[id]", params: { id: rid } })} />
       )}
     </View>
   );

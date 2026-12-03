@@ -5,7 +5,7 @@ import { AccessibilityInfo, Platform } from "react-native";
 import { makeClient, type CheckMode, type Client } from "./api";
 import { normalizeServer, tokenKey } from "./server";
 
-export type ReportView = "cards" | "map";
+export type ReportView = "cards" | "tree";
 
 interface Settings {
   ready: boolean;
@@ -53,7 +53,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         if (!alive) return;
         setServerState(origin);
         setTokenState(t || null);
-        if (v === "cards" || v === "map") setViewState(v);
+        // "map" was the 3D map, which the tree replaced.
+        if (v === "cards" || v === "tree") setViewState(v);
+        else if (v === "map") setViewState("tree");
         if (m === "quick" || m === "thorough") setModeState(m);
       } finally {
         if (alive) setReady(true);

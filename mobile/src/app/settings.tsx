@@ -105,11 +105,11 @@ export default function SettingsScreen() {
             onChange={setView}
             options={[
               { value: "cards", label: "Card deck" },
-              { value: "map", label: "3D map" },
+              { value: "tree", label: "Tree" },
             ]}
           />
           <Body muted style={styles.small}>
-            You can switch at the top of every check.{reduceMotion ? " Reduce Motion is on, so cards and the map won't animate." : ""}
+            You can switch at the top of every check.{reduceMotion ? " Reduce Motion is on, so cards and the tree won't animate." : ""}
           </Body>
         </Card>
 

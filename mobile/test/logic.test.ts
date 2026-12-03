@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 // The server's own sample reports, so the app is tested against the real report shape.
 import { SAMPLE_NEWS_REPORT, SAMPLE_NOTHING_REPORT, SAMPLE_VENDOR_REPORT } from "../../src/analysis/demo";
-import { HUB_RADIUS, LEAF_RADIUS, buildGraph, neighbours } from "../src/lib/graph";
 import { scoreText, scoreTone, timeAgo } from "../src/lib/labels";
 import { stepsFrom } from "../src/lib/progress";
-import { clampPitch, hitTest, project, rotate, tangentBasis, PITCH_LIMIT } from "../src/lib/projection";
 import { incomingServer, normalizeServer, tokenKey } from "../src/lib/server";
+import type { Colors } from "../src/lib/theme";
+import { branchColor, buildTree } from "../src/lib/tree";
 import type { JobEvent, Report } from "../src/lib/types";
 
 const record = (report: unknown, extra: Record<string, unknown> = {}) => ({ id: "abc", report: report as Report, story: null, ...extra });
@@ -40,112 +40,57 @@ describe("server address", () => {
   });
 });
 
-describe("3D projection", () => {
-  const view = { width: 400, height: 600, extent: 2.5, distance: 6 };
-
-  it("puts the centre in the middle and brings nearer points forward and larger", () => {
-    const c = project({ x: 0, y: 0, z: 0 }, view);
-    expect(c).toMatchObject({ x: 200, y: 300, scale: 1, depth: 0.5 });
-    const near = project({ x: 1, y: 1, z: 2 }, view);
-    const far = project({ x: 1, y: 1, z: -2 }, view);
-    expect(near.scale).toBeGreaterThan(1);
-    expect(far.scale).toBeLessThan(1);
-    expect(near.depth).toBeGreaterThan(far.depth);
-    expect(near.x).toBeGreaterThan(far.x); // perspective spreads nearer points out from the centre
-    expect(near.y).toBeLessThan(300); // +y is up on screen
-  });
-
-  it("rotates without changing distance from the centre", () => {
-    const p = { x: 0.3, y: -1.2, z: 0.8 };
-    const q = rotate(p, 1.1, -0.7);
-    expect(Math.hypot(q.x, q.y, q.z)).toBeCloseTo(Math.hypot(p.x, p.y, p.z), 10);
-    // Turning a quarter turn brings a point on the right round to the front.
-    const front = rotate({ x: -1, y: 0, z: 0 }, Math.PI / 2, 0);
-    expect(front.z).toBeCloseTo(1, 10);
-  });
-
-  it("limits tilt so the map can't flip upside down", () => {
-    expect(clampPitch(5)).toBe(PITCH_LIMIT);
-    expect(clampPitch(-5)).toBe(-PITCH_LIMIT);
-    expect(clampPitch(0.2)).toBe(0.2);
-  });
-
-  it("builds a perpendicular basis for any direction", () => {
-    for (const d of [{ x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }, { x: 0.6, y: 0.8, z: 0 }]) {
-      const [u, v] = tangentBasis(d);
-      const dot = (a: typeof d, b: typeof d) => a.x * b.x + a.y * b.y + a.z * b.z;
-      expect(dot(u, d)).toBeCloseTo(0, 10);
-      expect(dot(v, d)).toBeCloseTo(0, 10);
-      expect(dot(u, v)).toBeCloseTo(0, 10);
-      expect(Math.hypot(u.x, u.y, u.z)).toBeCloseTo(1, 10);
-    }
-  });
-
-  it("picks the front-most node under a tap", () => {
-    const pts = [
-      { id: "back", x: 100, y: 100, r: 10, depth: 0.2 },
-      { id: "front", x: 104, y: 102, r: 10, depth: 0.9 },
-      { id: "far", x: 300, y: 300, r: 10, depth: 1 },
-    ];
-    expect(hitTest(pts, 102, 101)?.id).toBe("front");
-    expect(hitTest(pts, 200, 200)).toBeNull();
-    expect(hitTest(pts, 312, 300, 14)?.id).toBe("far"); // a small slop makes little dots easy to hit
-  });
-});
-
-describe("evidence map", () => {
+describe("evidence tree", () => {
   for (const [name, report] of [
     ["news", SAMPLE_NEWS_REPORT],
     ["vendor", SAMPLE_VENDOR_REPORT],
     ["nothing to check", SAMPLE_NOTHING_REPORT],
   ] as const) {
-    it(`lays out a well-formed graph for the ${name} sample`, () => {
-      const g = buildGraph(record(report));
-      const ids = g.nodes.map((n) => n.id);
+    it(`builds a well-formed tree for the ${name} sample`, () => {
+      const t = buildTree(record(report));
+      expect(t.root.verdict.length).toBeGreaterThan(0);
+      expect(t.root.headline).toBe(report.verdict.headline);
+      expect(t.root.bullets.length).toBeLessThanOrEqual(3);
+      const ids = t.topics.flatMap((topic) => [topic.id, ...topic.leaves.map((l) => l.id)]);
       expect(new Set(ids).size).toBe(ids.length);
-      expect(g.nodes[0]).toMatchObject({ id: "post", kind: "post", pos: { x: 0, y: 0, z: 0 } });
-      for (const e of g.edges) {
-        expect(ids).toContain(e.from);
-        expect(ids).toContain(e.to);
+      for (const topic of t.topics) {
+        expect(topic.icon.length).toBeGreaterThan(0);
+        expect(topic.leaves.length).toBeLessThanOrEqual(10);
       }
-      for (const n of g.nodes) {
-        const r = Math.hypot(n.pos.x, n.pos.y, n.pos.z);
-        expect(Number.isFinite(r)).toBe(true);
-        if (n.kind === "hub") expect(r).toBeCloseTo(HUB_RADIUS, 6);
-        if (n.kind === "leaf") expect(r).toBeCloseTo(LEAF_RADIUS, 6);
-        // Every node is reachable from the post.
-        if (n.kind !== "post") expect(g.edges.some((e) => e.to === n.id)).toBe(true);
-      }
-      expect(g.nodes.length).toBeLessThanOrEqual(60);
     });
   }
 
-  it("shows each part of a seller check as its own hub, with the post scored in the middle", () => {
-    const g = buildGraph(record(SAMPLE_VENDOR_REPORT));
-    const hubs = g.nodes.filter((n) => n.kind === "hub").map((n) => n.id);
-    expect(hubs).toEqual(expect.arrayContaining(["seller", "product", "red", "sources"]));
-    expect(g.nodes[0]!.value).toBe(String(SAMPLE_VENDOR_REPORT.verdict.trust_score));
-    // Hubs are spread out, not stacked.
-    const hubNodes = g.nodes.filter((n) => n.kind === "hub");
-    for (let i = 0; i < hubNodes.length; i++)
-      for (let j = i + 1; j < hubNodes.length; j++) {
-        const a = hubNodes[i]!.pos;
-        const b = hubNodes[j]!.pos;
-        expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)).toBeGreaterThan(0.5);
-      }
+  it("shows each part of a seller check as its own branch, with the score at the top", () => {
+    const t = buildTree(record(SAMPLE_VENDOR_REPORT));
+    expect(t.topics.map((x) => x.id)).toEqual(expect.arrayContaining(["seller", "product", "red", "sources"]));
+    expect(t.root.value).toBe(String(SAMPLE_VENDOR_REPORT.verdict.trust_score));
   });
 
-  it("links claims to the sources they cite and keeps source links", () => {
-    const g = buildGraph(record(SAMPLE_NEWS_REPORT));
+  it("leads with why the score is what it is, then the worst concern", () => {
+    const t = buildTree(record(SAMPLE_NEWS_REPORT));
+    const r = SAMPLE_NEWS_REPORT;
+    expect(t.root.bullets[0]).toBe(r.verdict.score_reason ?? expect.any(String));
+    if (r.red_flags.length) expect(t.root.bullets.some((b) => b.startsWith("Concern: "))).toBe(true);
+    // Red flags are listed most serious first.
+    const red = t.topics.find((x) => x.id === "red");
+    if (red && red.leaves.length > 1) {
+      const order = ["Critical", "High", "Medium", "Low"];
+      const ranks = red.leaves.map((l) => order.indexOf(l.badge!));
+      expect([...ranks].sort((a, b) => a - b)).toEqual(ranks);
+    }
+  });
+
+  it("keeps source links and lists the sources each claim cites", () => {
+    const t = buildTree(record(SAMPLE_NEWS_REPORT));
+    const sources = t.topics.find((x) => x.id === "sources")!;
+    expect(sources.leaves[0]!.url).toBe(SAMPLE_NEWS_REPORT.sources[0]!.url);
+    const claims = t.topics.find((x) => x.id === "news")!;
     const cited = SAMPLE_NEWS_REPORT.news!.claims.some((c) => c.source_urls.some((u) => SAMPLE_NEWS_REPORT.sources.some((s) => s.url === u)));
-    expect(g.edges.some((e) => e.cross)).toBe(cited);
-    const src = g.nodes.find((n) => n.id === "source-0")!;
-    expect(src.url).toBe(SAMPLE_NEWS_REPORT.sources[0]!.url);
-    expect(neighbours(g, "sources").has("source-0")).toBe(true);
+    expect(claims.leaves.some((l) => l.links?.length)).toBe(cited);
   });
 
   it("shows no number for nothing-to-check verdicts", () => {
-    expect(buildGraph(record(SAMPLE_NOTHING_REPORT)).nodes[0]!.value).toBe("–");
+    expect(buildTree(record(SAMPLE_NOTHING_REPORT)).root.value).toBe("–");
   });
 
   it("adds related checks of the same story, but not the check itself", () => {
@@ -158,9 +103,16 @@ describe("evidence map", () => {
         { id: "def", created_at: "2026-11-02T00:00:00Z", headline: "Earlier check", rating: "untrustworthy", trust_score: 12 },
       ],
     };
-    const g = buildGraph(record(SAMPLE_NEWS_REPORT, { story }));
-    const related = g.nodes.filter((n) => n.group === "related" && n.kind === "leaf");
-    expect(related.map((n) => n.reportId)).toEqual(["def"]);
+    const t = buildTree(record(SAMPLE_NEWS_REPORT, { story }));
+    expect(t.topics.find((x) => x.id === "related")!.leaves.map((l) => l.reportId)).toEqual(["def"]);
+  });
+
+  it("gives information branches their own colours and judged branches their verdict colour", () => {
+    const c = { tone: { good: "G", ok: "O", caution: "C", warn: "W", bad: "B", neutral: "N" }, hue: { sky: "S", violet: "V" } } as unknown as Colors;
+    expect(branchColor({ id: "sources", tone: "neutral" }, c)).toBe("S");
+    expect(branchColor({ id: "related", tone: "neutral" }, c)).toBe("V");
+    expect(branchColor({ id: "red", tone: "bad" }, c)).toBe("B");
+    expect(branchColor({ id: "green", tone: "good" }, c)).toBe("G");
   });
 });
 

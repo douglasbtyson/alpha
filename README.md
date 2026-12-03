@@ -27,7 +27,7 @@ There are several ways to submit content:
 
 - **Web app**: drop, paste (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>V</kbd>), or browse for screenshots, photos, and videos, and add text or links.
 - **Chrome extension**: select a post or area on any page, check the whole visible page, capture frames from a playing video, or right-click an image, link, or selected text.
-- **iPhone**: double-tap the back of the phone to check whatever is on screen, and read the result in the browser or in the **troonooz iPhone app**, which shows each check as a 3D card deck and a 3D evidence map.
+- **iPhone**: double-tap the back of the phone to check whatever is on screen, and read the result in the browser or in the **troonooz iPhone app**, which shows each check as a 3D card deck or an evidence tree.
 
 ## Quick start
 
@@ -67,7 +67,7 @@ If the Shortcut opens the wrong address, the Phone page says so and gives the li
 Instead of opening results in Safari, the Shortcut can open them in the troonooz app (in `mobile/`). Each check opens as:
 
 - **A card deck**: swipe through 3D cards for the verdict (tap it to flip it over and see why it got its score), red and green flags, scores, What's going on, the claims, the seller, the product, images and video, what to do, sources, and related checks.
-- **A 3D evidence map**: the post sits in the middle with its trust score, each part of the check (claims, seller, product, media, flags, sources, related checks) is a hub around it, and every finding orbits its hub, coloured green, amber, or red. Drag to spin it; tap any dot to fly to it and read it. Claims are linked to the sources that back them.
+- **An evidence tree**: the checked post sits at the top with its trust score, headline, and up to three key points (why it got its score, the biggest concern, the most reassuring sign). Below it, a coloured branch runs down to each part of the check (claims, seller, product, images and video, red flags, green flags, sources, related checks), showing its top two findings. Branches are coloured by what they found: green reassuring, amber mixed, red concerning, blue for sources and purple for related checks. Tap a branch to see everything in it; tap a finding to read the detail and open its source. Claims list the sources that back them.
 
 The app also shows live progress while a check runs (with the early verdict), lists recent checks, and can check a screenshot or photo from your library. It respects Reduce Motion and Dark Mode.
 
