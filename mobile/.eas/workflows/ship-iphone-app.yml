@@ -1,0 +1,53 @@
+# Ships iPhone app changes by itself when a push to one of these branches changes mobile/.
+#
+# - If the app's native code is the same as an existing build's (most changes), it sends a
+#   quick update that the installed app downloads the next time it opens. No build is used.
+# - If native code changed (a new library, an app.json change), it builds the app in Expo's
+#   cloud and sends it to TestFlight.
+#
+# Can also be started by hand from the project's Workflows page on expo.dev, or with:
+#   npx eas-cli@latest workflow:run .eas/workflows/ship-iphone-app.yml   (from the mobile folder)
+#
+# One-time setup is in mobile/README.md ("Automatic updates").
+name: Ship the iPhone app
+
+on:
+  push:
+    branches: ['main', 'claude/troonooz-news-evaluator-8v50ln']
+    # Server-only changes don't ship anything here.
+    paths: ['mobile/**']
+  workflow_dispatch: {}
+
+jobs:
+  fingerprint:
+    name: Fingerprint the native code
+    type: fingerprint
+  get_ios_build:
+    name: Look for a build with the same native code
+    needs: [fingerprint]
+    type: get-build
+    params:
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      profile: production
+  build_ios:
+    name: Build the iPhone app
+    needs: [get_ios_build]
+    if: ${{ !needs.get_ios_build.outputs.build_id }}
+    type: build
+    params:
+      platform: ios
+      profile: production
+  submit_ios:
+    name: Send it to TestFlight
+    needs: [build_ios]
+    type: submit
+    params:
+      build_id: ${{ needs.build_ios.outputs.build_id }}
+  publish_ios_update:
+    name: Send a quick update
+    needs: [get_ios_build]
+    if: ${{ needs.get_ios_build.outputs.build_id }}
+    type: update
+    params:
+      branch: production
+      platform: ios
