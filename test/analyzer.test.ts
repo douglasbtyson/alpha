@@ -273,6 +273,17 @@ describe("analyze", () => {
     expect(result.timing.turns[0]!.report_issues).toContain("green_flags.0");
   });
 
+  it("maps a rating word from a similar list to the field's own word", async () => {
+    const ev = await textEvidence();
+    const news = { ...SAMPLE_NEWS_REPORT.news!, rating: "unverifiable" };
+    const { streamer, calls } = scripted([message([submit({ ...SAMPLE_NEWS_REPORT, news }, "t1")], "tool_use")]);
+    const result = await analyze(ev, opts, config, streamer);
+    expect(calls).toHaveLength(1);
+    expect(result.report.news!.rating).toBe("unverified");
+    expect(result.timing.turns[0]!.report_issues).toContain('news.rating: Invalid option');
+    expect(result.timing.turns[0]!.report_issues).toContain('(got "unverifiable")');
+  });
+
   it("still sends back what it can't fix, listing only what is left", async () => {
     const ev = await textEvidence();
     const bad = { ...SAMPLE_NEWS_REPORT, summary: null, verdict: { ...SAMPLE_NEWS_REPORT.verdict, rating: "great" } };
@@ -280,7 +291,8 @@ describe("analyze", () => {
     const notes: string[] = [];
     const result = await analyze(ev, { ...opts, note: (l) => notes.push(l) }, config, streamer);
     expect(result.timing.turns.map((t) => t.report)).toEqual(["rejected", "accepted"]);
-    expect(result.timing.turns[0]!.report_issues).toContain("verdict.rating");
+    expect(result.timing.turns[0]!.report_issues).toContain('verdict.rating: Invalid option');
+    expect(result.timing.turns[0]!.report_issues).toContain('(got "great")');
     expect(result.timing.turns[1]!.report_issues).toBeUndefined();
     const feedback = String((calls[1]!.messages.at(-1)!.content as ToolResult[])[0]!.content);
     expect(feedback).toContain("verdict.rating");

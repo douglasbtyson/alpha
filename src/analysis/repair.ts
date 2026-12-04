@@ -35,6 +35,59 @@ function resolve(schema: JsonSchema): JsonSchema {
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const normalizeWord = (v: string) => v.trim().toLowerCase().replace(/[\s-]+/g, "_");
 
+/**
+ * Words Claude uses for a rating that the field names differently, often a word from a similar
+ * list elsewhere in the report ("unverifiable" is a claim rating, "unverified" the news rating).
+ * Each maps to the values it can stand for, best first; the first one the field allows is used.
+ */
+const SYNONYMS: Record<string, string[]> = {
+  // Can't tell.
+  unverifiable: ["unverified", "inconclusive", "unknown"],
+  unverified: ["unverifiable", "inconclusive", "unknown"],
+  inconclusive: ["unverified", "unverifiable", "unknown"],
+  unknown: ["unverified", "unverifiable", "inconclusive"],
+  unclear: ["unverified", "unverifiable", "inconclusive", "unknown"],
+  insufficient_evidence: ["unverified", "unverifiable", "inconclusive", "unknown"],
+  // True.
+  true: ["verified", "supported"],
+  accurate: ["verified", "supported"],
+  confirmed: ["verified", "supported"],
+  correct: ["verified", "supported"],
+  supported: ["verified"],
+  verified: ["supported"],
+  mostly_true: ["likely_true", "partly_supported"],
+  likely_true: ["supported"],
+  // Partly true.
+  partly_true: ["mixed", "partly_supported"],
+  partially_true: ["mixed", "partly_supported"],
+  half_true: ["mixed", "partly_supported"],
+  partly_supported: ["mixed"],
+  partially_supported: ["mixed", "partly_supported"],
+  mixed: ["partly_supported"],
+  // Not backed up.
+  unsupported: ["unverified"],
+  // False.
+  inaccurate: ["false", "contradicted"],
+  incorrect: ["false", "contradicted"],
+  debunked: ["false", "contradicted"],
+  contradicted: ["false"],
+  false: ["contradicted"],
+  mostly_false: ["likely_false", "contradicted"],
+  likely_false: ["contradicted"],
+  // Missing or twisted context.
+  misleading_context: ["misleading", "out_of_context"],
+  missing_context: ["misleading", "out_of_context"],
+  out_of_context: ["misleading"],
+  misleading: ["out_of_context"],
+  // Not a factual claim.
+  parody: ["satire"],
+  commentary: ["opinion"],
+  // Levels.
+  moderate: ["medium"],
+  medium: ["moderate"],
+  none: ["very_low"],
+};
+
 /** Keys whose value is an object's main text, most descriptive first. */
 const TEXT_KEYS = ["description", "text", "flag", "signal", "summary", "detail", "title", "label", "reason", "short", "name", "value"];
 
@@ -62,8 +115,11 @@ function fix(value: unknown, raw: JsonSchema): unknown {
   }
   if (schema.enum) {
     if (schema.enum.includes(value)) return value;
-    if (typeof value === "string") return schema.enum.find((e) => typeof e === "string" && normalizeWord(e) === normalizeWord(value)) ?? value;
-    return value;
+    if (typeof value !== "string") return value;
+    const word = normalizeWord(value);
+    const same = schema.enum.find((e) => typeof e === "string" && normalizeWord(e) === word);
+    if (same !== undefined) return same;
+    return (SYNONYMS[word] ?? []).find((s) => schema.enum!.includes(s)) ?? value;
   }
   switch (schema.type) {
     case "string":

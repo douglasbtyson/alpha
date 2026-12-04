@@ -409,10 +409,17 @@ function buildTools(limits: Limits, webResearch: boolean, zoomable: boolean, kno
   return tools;
 }
 
-function zodSummary(err: z.ZodError): string {
+/** What was wrong, field by field. With `input`, a value that isn't one of a field's options is quoted. */
+function zodSummary(err: z.ZodError, input?: unknown): string {
+  const at = (path: PropertyKey[]): unknown =>
+    path.reduce<unknown>((v, key) => (v !== null && typeof v === "object" ? (v as Record<PropertyKey, unknown>)[key] : undefined), input);
   return err.issues
     .slice(0, 12)
-    .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)
+    .map((i) => {
+      const got = i.code === "invalid_value" ? at(i.path) : undefined;
+      const quoted = typeof got === "string" ? ` (got "${got.slice(0, 40)}")` : "";
+      return `${i.path.join(".") || "(root)"}: ${i.message}${quoted}`;
+    })
     .join("; ");
 }
 
@@ -665,16 +672,19 @@ export async function analyze(
     if (submit) {
       let parsed = ReportSchema.safeParse(submit.input);
       const thisTurn = turnTimings.at(-1)!;
+      let issues = "";
       if (!parsed.success) {
         // Fix mechanical slips here rather than have Claude write the whole report again.
-        const repaired = ReportSchema.safeParse(repairReport(submit.input));
+        const fixedInput = repairReport(submit.input);
+        const repaired = ReportSchema.safeParse(fixedInput);
+        issues = repaired.success ? zodSummary(parsed.error, submit.input) : zodSummary(repaired.error, fixedInput);
         options.note?.(
           repaired.success
-            ? `report had small format slips, fixed without asking Claude again: ${zodSummary(parsed.error)}`
-            : `report failed the format check, asking Claude to fix it: ${zodSummary(repaired.error)}`,
+            ? `report had small format slips, fixed without asking Claude again: ${issues}`
+            : `report failed the format check, asking Claude to fix it: ${issues}`,
         );
         thisTurn.report = repaired.success ? "fixed" : "rejected";
-        thisTurn.report_issues = zodSummary(repaired.success ? parsed.error : repaired.error).slice(0, 600);
+        thisTurn.report_issues = issues.slice(0, 600);
         if (repaired.success) parsed = repaired;
         else parsed = { ...parsed, error: repaired.error };
       } else {
@@ -701,7 +711,7 @@ export async function analyze(
         };
       }
       if (++invalidReports > MAX_INVALID_REPORTS) {
-        throw new AnalysisError("invalid_output", `The model's report did not match the expected format: ${zodSummary(parsed.error)}`);
+        throw new AnalysisError("invalid_output", `The model's report did not match the expected format: ${issues}`);
       }
       const results: ContentBlockParam[] = [];
       for (const t of toolUses) {
@@ -711,7 +721,7 @@ export async function analyze(
                 type: "tool_result",
                 tool_use_id: t.id,
                 is_error: true,
-                content: `The report failed validation: ${zodSummary(parsed.error)}. Call submit_report again with a corrected, complete report.`,
+                content: `The report failed validation: ${issues}. Call submit_report again with a corrected, complete report.`,
               }
             : { type: "tool_result", tool_use_id: t.id, is_error: true, content: "Not run: a report was submitted in the same turn." },
         );
