@@ -2,7 +2,7 @@
   "expo": {
     "name": "troonooz",
     "slug": "troonooz",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "scheme": "troonooz",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -26,7 +26,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "troonooz opens the screenshot or photo you choose so it can be checked.",
+          "photosPermission": "troonooz opens the screenshot or photo you choose so it can be audited.",
           "cameraPermission": false,
           "microphonePermission": false
         }
@@ -40,7 +40,7 @@
             "NSExtensionActivationSupportsWebPageWithMaxCount": 1,
             "NSExtensionActivationSupportsText": true
           },
-          "iosShareExtensionName": "Check with troonooz",
+          "iosShareExtensionName": "Audit with troonooz",
           "disableAndroid": true
         }
       ],
