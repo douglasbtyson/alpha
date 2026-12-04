@@ -170,6 +170,21 @@ describe("HTTP API", () => {
       await request(app).get("/api/reports/nope/thumbnail").expect(404);
     });
 
+    it("keeps the original screenshot of each audit and serves it full size", async () => {
+      const { app, store } = await makeApp();
+      const png = await solidPng(390, 844);
+      const res = await request(app).post("/api/analyze").attach("files", png, "post.png").expect(202);
+      await waitForJob(res.body.id);
+      const img = await request(app).get(`/api/reports/${res.body.id}/original`).expect(200);
+      expect(img.headers["content-type"]).toBe("image/png");
+      expect(img.headers["cache-control"]).toContain("immutable");
+      expect(Buffer.compare(img.body as Buffer, png)).toBe(0);
+      // Audits from links or text have no original; deleting an audit deletes its original.
+      await request(app).get("/api/reports/nope-nope-nope/original").expect(404);
+      await request(app).delete(`/api/reports/${res.body.id}`).expect(204);
+      expect(await store.original(res.body.id)).toBeNull();
+    });
+
     it("protects preview images with the API token, which images can pass as ?token=", async () => {
       const { app } = await makeApp({ apiToken: "s3cret" });
       await request(app).get("/api/reports/abc/thumbnail").expect(401);

@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { useCallback, useState, type ReactNode } from "react";
 import { LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { GlassScreen } from "./Glass";
+import { StarField } from "./StarField";
 import { Tree3D, type Head3D } from "./Tree3D";
 import { hostOf } from "../lib/labels";
 import { useColors } from "../lib/theme";
@@ -28,8 +28,10 @@ interface Props {
   reduceMotion: boolean;
   onOpenUrl(url: string): void;
   onOpenReport(id: string): void;
-  /** Shown at the bottom, e.g. "Report a problem". */
+  /** Shown at the bottom, e.g. the Feedback / Input button. */
   footer?: ReactNode;
+  /** False: sideways drags don't turn the tree (a new audit's screen). */
+  steerable?: boolean;
 }
 
 /**
@@ -37,7 +39,7 @@ interface Props {
  * height underneath it, each on a glass screen. Tap a branch and the tree turns it to the front, then
  * its screen grows with its details under its title. While a drag turns the tree, the page doesn't scroll.
  */
-export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, footer }: Props) {
+export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, footer, steerable = true }: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const [own, setOwn] = useState<string | null>(null);
@@ -67,11 +69,21 @@ export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMoti
   const colorOf = (t: TreeTopic) => (t.glow ? c.tone.caution : branchColor(t, c));
   // Cards are small: a long badge ("Untrustworthy · High confidence") shows its first part there.
   const short = (b?: string) => (b && b.length > 16 ? b.split(" · ")[0] : b);
-  const branches = topics.map((t) => ({ id: t.id, title: t.title, badge: short(t.badge), icon: t.icon, color: colorOf(t), glow: t.glow }));
+  const branches = topics.map((t) => ({
+    id: t.id,
+    title: t.title,
+    badge: short(t.badge),
+    icon: t.icon,
+    color: colorOf(t),
+    glow: t.glow,
+    summary: t.summary && { kind: t.summary.kind, items: t.summary.items.map((x) => ({ label: x.label, value: x.value, color: c.tone[x.tone] })) },
+  }));
   const open = topics.find((t) => t.id === selected) ?? null;
 
   return (
-    <ScrollView style={styles.flex} contentContainerStyle={styles.content} scrollEnabled={!steering}>
+    <View style={styles.flex}>
+      <StarField reduceMotion={reduceMotion} />
+      <ScrollView style={styles.flex} contentContainerStyle={styles.content} scrollEnabled={!steering}>
       <Tree3D
         head={head}
         branches={branches}
@@ -95,18 +107,12 @@ export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMoti
           ) : undefined
         }
         onSteering={setSteering}
+        steerable={steerable}
       />
-      {!open && topics.length ? (
-        <GlassScreen color={c.tone.neutral} strength="dim" style={styles.screenGap} contentStyle={styles.hintScreen}>
-          <Text style={[styles.hint, { color: c.text3 }]}>Tap a branch to open it.</Text>
-        </GlassScreen>
-      ) : null}
-      {footer ? (
-        <GlassScreen color={c.tone.neutral} strength="dim" style={[styles.screenGap, styles.footerGap]} contentStyle={styles.footerScreen}>
-          {footer}
-        </GlassScreen>
-      ) : null}
-    </ScrollView>
+      {!open && topics.length ? <Text style={[styles.hint, styles.screenGap, { color: c.text3 }]}>Tap a branch to open it.</Text> : null}
+      {footer ? <View style={[styles.screenGap, styles.footerGap]}>{footer}</View> : null}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -342,9 +348,8 @@ function LeafRow({ leaf, open, onToggle, onOpenUrl, onOpenReport }: { leaf: Tree
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingBottom: 56 },
-  hint: { fontSize: 14, textAlign: "center" },
+  hint: { fontSize: 14, textAlign: "center", paddingVertical: 6 },
   screenGap: { marginHorizontal: SCREEN_X },
-  hintScreen: { paddingVertical: 14, paddingHorizontal: 16 },
   detail: { paddingHorizontal: SCREEN_PAD, paddingBottom: 12 },
   header: { flexDirection: "row", alignItems: "stretch", minHeight: BUBBLE + 10 },
   headLabel: { paddingLeft: 10, paddingTop: 12, paddingBottom: 4 },
@@ -376,6 +381,5 @@ const styles = StyleSheet.create({
   groupTitle: { fontSize: 16, fontWeight: "700", lineHeight: 21 },
   chevron: { fontSize: 14, lineHeight: 20, width: 18, textAlign: "center" },
   groupBody: { marginLeft: 4, marginTop: 6, marginBottom: 4, paddingLeft: 13, borderLeftWidth: 2, gap: 8 },
-  footerGap: { marginTop: 14 },
-  footerScreen: { padding: 16 },
+  footerGap: { marginTop: 18 },
 });

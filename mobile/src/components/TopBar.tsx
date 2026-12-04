@@ -3,9 +3,10 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "../lib/theme";
 
-/** The compact title bar is 20% larger than it first was (22 points tall, with 13-point words). */
+/** The words in the bar are 20% larger than they first were (13 points). */
 const GROW = 1.2;
-export const TOP_BAR_HEIGHT = 22 * GROW;
+/** The bar is 50% taller than the compact 26-point bar it replaced: about 40 points (the standard iOS bar is 44). */
+export const TOP_BAR_HEIGHT = Math.round(22 * GROW * 1.5);
 /** Every word in the bar (the title and the buttons) is the same size and line height, so they all sit on one line. */
 const FONT = 13 * GROW;
 const LINE = 20;
@@ -41,7 +42,7 @@ export function TopBar({ navigation, options, back }: NativeStackHeaderProps) {
   );
 }
 
-/** A word in the title bar that does something (Recent, Back), the same size as the title and on its line. */
+/** A word in the title bar that does something (My Audits, Back), the same size as the title and on its line. */
 export function TopBarButton({ label, onPress, accessibilityLabel }: { label: string; onPress(): void; accessibilityLabel?: string }) {
   const c = useColors();
   return (

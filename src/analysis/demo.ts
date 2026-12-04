@@ -92,10 +92,11 @@ export const SAMPLE_NEWS_REPORT: Report = {
       },
     ],
   },
+  site: { domain: "", well_known: false, score: 50, summary: "" },
   red_flags: [
-    { severity: "critical", category: "media", description: "The image is a known composite that has been debunked repeatedly." },
-    { severity: "high", category: "news", description: "A years-old image is presented as happening \"right now\"." },
-    { severity: "medium", category: "general", description: "The posting page is new and anonymous and relies on alarm-style captions." },
+    { severity: "critical", category: "media", description: "The image is a known composite that has been debunked repeatedly.", short: "Known composite photo" },
+    { severity: "high", category: "news", description: "A years-old image is presented as happening \"right now\".", short: "Old photo shown as new" },
+    { severity: "medium", category: "general", description: "The posting page is new and anonymous and relies on alarm-style captions.", short: "New anonymous page" },
   ],
   green_flags: [],
   recommendations: [
@@ -182,9 +183,15 @@ export const SAMPLE_VENDOR_REPORT: Report = {
     cons: ["Product photos are not of this store's stock", "No independent reviews of what customers actually received"],
   },
   media: null,
+  site: {
+    domain: "luxebags-outlet.example",
+    well_known: false,
+    score: 8,
+    summary: "Registered 23 days ago, no company details, and its design matches stores reported as scams.",
+  },
   red_flags: [
-    { severity: "critical", category: "vendor", description: "The store's domain is only weeks old while claiming to be a long-running boutique." },
-    { severity: "high", category: "vendor", description: "Bank-transfer-only payment means no way to recover money." },
+    { severity: "critical", category: "vendor", description: "The store's domain is only weeks old while claiming to be a long-running boutique.", short: "Weeks-old store domain" },
+    { severity: "high", category: "vendor", description: "Bank-transfer-only payment means no way to recover money.", short: "Bank transfer only" },
   ],
   green_flags: [],
   recommendations: [
@@ -228,6 +235,7 @@ export const SAMPLE_NOTHING_REPORT: Report = {
   vendor: null,
   product: null,
   media: null,
+  site: { domain: "", well_known: false, score: 50, summary: "" },
   red_flags: [],
   green_flags: ["Ordinary conversation with nothing to verify"],
   recommendations: ["No action needed."],

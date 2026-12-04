@@ -170,6 +170,18 @@ const RedFlagSchema = z.object({
   severity: z.enum(SEVERITIES),
   category: z.enum(FLAG_CATEGORIES),
   description: z.string().describe("Short phrase, under 12 words."),
+  short: z.string().describe('The same flag in 2-4 words (under 22 characters), for a small label, e.g. "Known composite photo" or "Weeks-old store domain".'),
+});
+
+const SiteSchema = z.object({
+  domain: z
+    .string()
+    .describe('The main website involved (the store selling it, the outlet publishing it, or the page the post links to), as a bare domain such as "shop-example.com". "" if there is none.'),
+  well_known: z
+    .boolean()
+    .describe("True for a widely known, established site (for example amazon.com, nytimes.com, or a major brand's own site); false for a little-known one. False when there is no website."),
+  score: score("How trustworthy the website is (100 = long-established and reputable). 50 when there is no website."),
+  summary: z.string().describe('Why, in one short sentence (its age, who runs it, reviews, scam reports). "" when there is no website.'),
 });
 
 const BackgroundSectionSchema = z.object({
@@ -225,6 +237,7 @@ export const ReportSchema = z.object({
   vendor: VendorSchema.nullable().describe("Vendor/seller assessment, or null if nothing is being sold or promoted."),
   product: ProductSchema.nullable().describe("Product quality assessment, or null if no specific product is advertised, sold, or reviewed."),
   media: MediaSchema.nullable().describe("Image/video authenticity assessment, or null if there is no photo or video content to assess."),
+  site: SiteSchema.describe("The main website involved, if any, and how trustworthy it is."),
   red_flags: z
     .array(RedFlagSchema)
     .describe("The most important concerning signals across news, seller, product, and media, most severe first (at most 5)."),
@@ -272,6 +285,13 @@ export function normalizeReport(report: Report): Report {
     media: report.media && {
       items: report.media.items.map((m) => ({ ...m, authenticity_score: clampScore(m.authenticity_score) })),
     },
+    site: report.site && {
+      ...report.site,
+      domain: report.site.domain.trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "").toLowerCase(),
+      score: clampScore(report.site.score),
+      summary: report.site.summary.trim(),
+    },
+    red_flags: report.red_flags.map((f) => ({ ...f, short: (f.short ?? "").trim() })),
     sources: report.sources.filter((s) => s.url.trim() !== ""),
     green_flags: report.green_flags.map((g) => g.trim()).filter(Boolean),
     background: {

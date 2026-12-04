@@ -2,11 +2,12 @@
  * Turns a report into the evidence tree: what was audited at the top, then three branches, each
  * made of sections that hold the findings:
  *
- * - Insight: the verdict, what's going on, the claims, what to do, and related audits.
- * - Signals: red flags and green flags.
- * - Authenticity: images and video, the seller, the product, the websites, and the sources.
+ * - Insight: the verdict, the claims, and related audits.
+ * - Signals: red flags and green flags. Its card shows the most significant ones in a few words.
+ * - Authenticity: images and video, the seller, the product, the websites, and the sources. Its
+ *   card shows every score that applies (Images, Vendor, Product, and Site for little-known sites).
  *
- * Claims also list the sources that back them. Everything the report says is somewhere in the tree.
+ * Claims also list the sources that back them.
  */
 import { CLAIM, CONTENT_TYPES, LIKELIHOOD, MEDIA, NEWS, OVERALL, PRODUCT, SEVERITY, VENDOR, hostOf, label, scoreText, scoreTone, timeAgo, type Tone } from "./labels";
 import type { Colors } from "./theme";
@@ -49,6 +50,13 @@ export interface TreeGroup {
   warning?: string;
 }
 
+/** What a branch's card shows before it is opened, under its name. */
+export interface TreeSummary {
+  /** "scores": short label and number pairs that sit side by side; "lines": one short line each. */
+  kind: "scores" | "lines";
+  items: { label: string; value?: string; tone: Tone }[];
+}
+
 export interface TreeTopic extends TreeGroup {
   /** Shown first when the branch is open, in larger type (the verdict's headline). */
   lead?: boolean;
@@ -56,6 +64,8 @@ export interface TreeTopic extends TreeGroup {
   glow?: boolean;
   /** The branch's sections, each of which opens on its own. */
   groups?: TreeGroup[];
+  /** Shown on the card instead of the badge. */
+  summary?: TreeSummary;
 }
 
 export interface TreeRoot {
@@ -87,7 +97,7 @@ export interface Tree {
   topics: TreeTopic[];
 }
 
-const LIMITS = { claims: 6, media: 4, flags: 6, sources: 10, pros: 3, related: 6, bullet: 150 };
+const LIMITS = { claims: 6, media: 4, flags: 6, sources: 10, pros: 3, related: 6, bullet: 150, cardFlags: 3, cardFlag: 26 };
 
 function clip(s: string, n: number): string {
   const t = s.trim().replace(/\s+/g, " ");
@@ -187,20 +197,6 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
   // Every section of the check, gathered into three branches at the end.
   const topics: TreeGroup[] = [];
   const sources = r.sources.slice(0, LIMITS.sources);
-
-  const about = [CONTENT_TYPES[r.content.type], cleanPlatform(r.content.platform), r.content.author && `by ${r.content.author}`, r.content.published].filter(Boolean).join(" · ");
-  const story = [r.summary, r.background?.simple].filter(Boolean).join("\n\n");
-  if (story || r.background?.sections.length) {
-    topics.push({
-      id: "story",
-      title: "What's going on",
-      badge: about ? clip(about, 60) : undefined,
-      tone: "neutral",
-      icon: "\u{1F4A1}",
-      detail: story,
-      leaves: (r.background?.sections ?? []).map((sec, i) => ({ id: `story-${i}`, title: clip(sec.title, 90), tone: "neutral" as Tone, detail: sec.body })),
-    });
-  }
 
   if (r.news) {
     const [badge] = label(NEWS, r.news.rating);
@@ -303,31 +299,23 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
     });
   }
 
-  if (r.recommendations.length || r.limitations.length) {
-    topics.push({
-      id: "next",
-      title: "What to do",
-      badge: r.recommendations.length ? `${r.recommendations.length} step${r.recommendations.length === 1 ? "" : "s"}` : undefined,
-      tone: "neutral",
-      icon: "\u{1F9ED}",
-      detail: "",
-      leaves: [
-        ...r.recommendations.map((x, i) => ({ id: `next-${i}`, title: clip(x, 110), badge: `${i + 1}`, tone: "neutral" as Tone, detail: x })),
-        ...r.limitations.map((x, i) => ({ id: `limit-${i}`, title: clip(x, 110), badge: "Couldn't verify", tone: "caution" as Tone, detail: x })),
-      ],
-    });
-  }
-
+  // The main website's own assessment (newer reports), then how old each website is.
+  const site = siteOf(r);
   const sites = (record.domains ?? []).filter((d) => d.domain);
-  if (sites.length) {
+  const siteAge = site ? sites.find((d) => bareDomain(d.domain) === site.domain) : undefined;
+  const ages = sites.filter((d) => d !== siteAge);
+  if (site || ages.length) {
+    const count = (site ? 1 : 0) + ages.length;
+    const leaves = ages.map((d, i) => websiteLeaf(d, i));
+    if (site) leaves.unshift(siteLeaf(site, siteAge));
     topics.push({
       id: "websites",
-      title: sites.length === 1 ? "Website" : "Websites",
-      badge: `${sites.length} audited`,
-      tone: "neutral",
+      title: count === 1 ? "Website" : "Websites",
+      badge: site && !site.well_known ? `Site ${site.score}` : `${count} audited`,
+      tone: site && !site.well_known ? scoreTone(site.score) : "neutral",
       icon: "\u{1F310}",
-      detail: "How long each website has existed. Brand-new sites selling things are a common scam sign.",
-      leaves: sites.map((d, i) => websiteLeaf(d, i)),
+      detail: site ? "Who runs the website and how long it has existed. Brand-new sites selling things are a common scam sign." : "How long each website has existed. Brand-new sites selling things are a common scam sign.",
+      leaves,
     });
   }
 
@@ -395,7 +383,46 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
     disputed: Boolean(record.disputed),
     thumbnail: record.input?.thumbnails.find((t) => t.dataUrl)?.dataUrl ?? undefined,
   };
-  return { root, topics: branches(root, topics) };
+  return { root, topics: branches(root, topics, r) };
+}
+
+type Site = NonNullable<Report["site"]>;
+
+/** "https://www.Shop.example/sale" → "shop.example". */
+function bareDomain(d: string): string {
+  return d.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "");
+}
+
+/** The report's main website, when it names one. */
+function siteOf(r: Report): Site | null {
+  const domain = bareDomain(r.site?.domain ?? "");
+  return r.site && domain ? { ...r.site, domain } : null;
+}
+
+/** The main website: its score (unless it's a well-known site) and why, with its age when known. */
+function siteLeaf(site: Site, age: NonNullable<TreeRecord["domains"]>[number] | undefined): TreeLeaf {
+  const aged = age ? websiteLeaf(age, 0) : null;
+  return {
+    id: "site-main",
+    title: site.domain,
+    badge: site.well_known ? "Well-known site" : `Site ${site.score}`,
+    tone: site.well_known ? "good" : scoreTone(site.score),
+    detail: [site.summary, aged && aged.badge && !aged.detail.startsWith("Registration data") ? `${aged.badge}: ${aged.detail}` : ""].filter(Boolean).join(" "),
+    url: `https://${site.domain}`,
+  };
+}
+
+/**
+ * A flag in a few words, for a small card: "The image is a known composite that has been debunked
+ * repeatedly." → "Image is a known composite". Prefers the report's own short label.
+ */
+export function succinct(text: string, max = LIMITS.cardFlag): string {
+  let t = text.trim().replace(/\s+/g, " ").replace(/[.!]+$/, "");
+  t = t.replace(/^(?:the|a|an)\s+/i, "");
+  const cut = t.search(/[,;:(]|\s[–—-]\s|\s(?:that|which|because|while|so|but|who|since|as)\s/i);
+  if (cut >= 8) t = t.slice(0, cut);
+  t = t.trim();
+  return t ? clipWords(`${t[0]!.toUpperCase()}${t.slice(1)}`, max) : "";
 }
 
 /** How long a website has existed, from its registration record. */
@@ -433,8 +460,21 @@ function verdictGroup(root: TreeRoot): TreeGroup {
 
 const SEVERE = new Set(["Critical", "High"]);
 
+/** The most significant flags in a few words each: the worst red flags first, then the best green ones. */
+function flagLines(r: Report): TreeSummary["items"] {
+  const red = [...r.red_flags].sort((a, b) => rank(b.severity) - rank(a.severity));
+  const green = r.green_flags ?? [];
+  const reds = red.slice(0, green.length ? LIMITS.cardFlags - 1 : LIMITS.cardFlags);
+  const items: TreeSummary["items"] = reds.map((f) => {
+    const [, t] = label(SEVERITY, f.severity);
+    return { label: clipWords(f.short?.trim() || succinct(f.description), LIMITS.cardFlag), tone: t === "neutral" ? "caution" : t };
+  });
+  for (const g of green.slice(0, LIMITS.cardFlags - items.length)) items.push({ label: succinct(g), tone: "good" });
+  return items.filter((x) => x.label);
+}
+
 /** Gathers the sections into the three branches: Insight, Signals, Authenticity. */
-function branches(root: TreeRoot, parts: TreeGroup[]): TreeTopic[] {
+function branches(root: TreeRoot, parts: TreeGroup[], r: Report): TreeTopic[] {
   const part = (id: string) => parts.find((p) => p.id === id);
   const some = (...ids: string[]) => ids.map(part).filter((p): p is TreeGroup => Boolean(p));
   const out: TreeTopic[] = [
@@ -447,7 +487,7 @@ function branches(root: TreeRoot, parts: TreeGroup[]): TreeTopic[] {
       detail: root.headline,
       lead: true,
       leaves: [],
-      groups: [verdictGroup(root), ...some("story", "news", "next", "related")],
+      groups: [verdictGroup(root), ...some("news", "related")],
     },
   ];
 
@@ -464,30 +504,32 @@ function branches(root: TreeRoot, parts: TreeGroup[]): TreeTopic[] {
       detail: "",
       leaves: [],
       groups: some("red", "green"),
+      summary: { kind: "lines", items: flagLines(r) },
     });
   }
 
   const checks = some("media", "seller", "product", "websites", "sources");
   if (checks.length) {
-    // The lowest score leads the badge, so the card shows the weakest part.
+    // Every score that applies, on the card: a website's only when it's a little-known site.
+    const site = siteOf(r);
     const scores = [
-      { id: "media", label: "Images" },
-      { id: "seller", label: "Seller" },
-      { id: "product", label: "Product" },
-    ]
-      .map((x) => ({ ...x, score: scoreIn(part(x.id)) }))
-      .filter((x): x is { id: string; label: string; score: number } => x.score !== null)
-      .sort((a, b) => a.score - b.score);
+      { label: "Images", score: scoreIn(part("media")) },
+      { label: "Vendor", score: scoreIn(part("seller")) },
+      { label: "Product", score: scoreIn(part("product")) },
+      { label: "Site", score: site && !site.well_known ? site.score : null },
+    ].filter((x): x is { label: string; score: number } => x.score !== null);
+    const lowest = scores.length ? Math.min(...scores.map((x) => x.score)) : null;
     const sources = part("sources");
     out.push({
       id: "authenticity",
       title: "Authenticity",
       badge: scores.length ? scores.map((x) => `${x.label} ${x.score}`).join(" · ") : sources?.badge,
-      tone: scores.length ? scoreTone(scores[0]!.score) : "neutral",
+      tone: lowest !== null ? scoreTone(lowest) : "neutral",
       icon: "\u{1F50D}",
       detail: "",
       leaves: [],
       groups: checks,
+      summary: scores.length ? { kind: "scores", items: scores.map((x) => ({ label: x.label, value: String(x.score), tone: scoreTone(x.score) })) } : undefined,
     });
   }
   return out;

@@ -30,7 +30,7 @@ export default function RootLayout() {
               <Stack
                 screenLayout={({ children, route }) => <WithBanner route={route}>{children}</WithBanner>}
                 screenOptions={{
-                  // A compact title bar, half the usual height (the Settings sheet keeps the standard one).
+                  // A compact title bar, a little shorter than the usual one (the Settings sheet keeps the standard one).
                   header: (props) => <TopBar {...props} />,
                   // iOS 26 makes the title bar see-through by default, which lets screens slide under it.
                   headerTransparent: false,
@@ -42,7 +42,7 @@ export default function RootLayout() {
               >
                 <Stack.Screen name="index" options={{ title: "troonooz" }} />
                 <Stack.Screen name="report/[id]" options={{ title: "Audit" }} />
-                <Stack.Screen name="history" options={{ title: "Recent audits" }} />
+                <Stack.Screen name="history" options={{ title: "My Audits" }} />
                 <Stack.Screen name="settings" options={{ title: "Settings", presentation: "modal", header: undefined }} />
                 <Stack.Screen name="backtap" options={{ title: "Set up" }} />
                 <Stack.Screen name="scan" options={{ title: "Auditing" }} />

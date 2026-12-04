@@ -1,6 +1,6 @@
 # troonooz for iPhone
 
-The troonooz app shows each audit as a 3D evidence tree (what was audited at the top, titled like "Ad: 90%-off designer handbags", and three branches, Insight, Signals and Authenticity, spreading out at the same height underneath, every block of text on a see-through glass screen). Tap a branch and the ring turns it to the front, then its screen grows with its details on it. Drag the tree to turn and tip it a little; it turns back to face you when you let go. The app opens straight into the audit running now or the most recent one, and goes to each new audit as soon as it starts. It talks to your own troonooz server (the one running on your computer), so set that up first: see **Scan your iPhone screen** in the [main README](../README.md).
+The troonooz app shows each audit as a 3D evidence tree (what was audited at the top, titled like "Ad: 90%-off designer handbags", and three branches, Insight, Signals and Authenticity, spreading out at the same height underneath, in a starry sky, every block of text on a thick see-through glass screen). The Signals card shows the main flags and the Authenticity card every score before you open them; tap the picture at the top to see the original screenshot. Tap a branch and the ring turns it to the front, then its screen grows with its details on it. Drag the tree to turn and tip it a little; it turns back to face you when you let go. The app opens straight into the audit running now or the most recent one, and goes to each new audit as soon as it starts. It talks to your own troonooz server (the one running on your computer), so set that up first: see **Scan your iPhone screen** in the [main README](../README.md).
 
 It's built with [Expo](https://expo.dev) (React Native). You don't need a Mac: Expo's cloud service (EAS) builds the iPhone app and sends it to TestFlight.
 
@@ -70,7 +70,7 @@ The older shortcut from the troonooz Phone page (Get Contents of URL → Get Dic
 ## Audit status and notifications
 
 - **Status bar in the app:** while any audit runs (however it was started), the app goes straight to it; if you go back to another screen, a bar under the title shows "Auditing · 0:45" and the current step; when it finishes, it shows the verdict for a minute. Tap it to open the audit.
-- **Notifications:** turn them on in troonooz: tap the menu button (three bars, top right), then **Notify me when an audit finishes**. Then you can stay in the app you're in: double-tap, keep scrolling, and a notification says "Analyzing…" at once, then pops up again as the audit reaches each step ("Auditing · 24s / Searched: …", at most every 5 seconds), then turns into the verdict ("Questionable · 38"). It's one notification that keeps being replaced. Tap it to open the full audit. For this, use the shortcut from the **Set up** page that doesn't open troonooz (step 3 there). If you already have the shortcut that sends screenshots to your computer, delete its Get Dictionary Value and Open steps. If your shortcut has a Show Notification action, delete it too: troonooz's own "Analyzing…" notification replaces it.
+- **Notifications:** turn them on in troonooz: tap the menu button (three bars, top right), then **Set up troonooz shortcut**, and step 1, **Turn on notifications**. Then you can stay in the app you're in: double-tap, keep scrolling, and a notification says "Analyzing…" at once, then pops up again as the audit reaches each step ("Auditing · 24s / Searched: …", at most every 5 seconds), then turns into the verdict ("Questionable · 38"). It's one notification that keeps being replaced. Tap it to open the full audit. For this, use the shortcut from the **Set up** page that doesn't open troonooz (step 3 there). If you already have the shortcut that sends screenshots to your computer, delete its Get Dictionary Value and Open steps. If your shortcut has a Show Notification action, delete it too: troonooz's own "Analyzing…" notification replaces it.
 - Notifications need the installed app (not Expo Go) and go through Expo's free push service. The first build with them asks to set up push notifications: answer **yes**.
 
 ## Quick updates (no rebuild)
@@ -110,15 +110,17 @@ Each build uses one of your plan's iPhone builds (15 a month on Expo's Free plan
 
 | Path | What it is |
 |---|---|
-| `src/app/` | Screens (Expo Router): `index.tsx` (opens on the running or most recent audit), `history.tsx` (recent audits), `report/[id].tsx` (any one audit), `settings.tsx` |
+| `src/app/` | Screens (Expo Router): `index.tsx` (opens on the running or most recent audit), `history.tsx` (My Audits), `report/[id].tsx` (any one audit), `settings.tsx` |
 | `src/components/CheckView.tsx` | One audit: the growing tree while it runs, then the finished tree |
 | `src/components/Tree3D.tsx` | The 3D tree: the subject's screen, the trunk, and the ring of branch screens; tap one to turn it to the front and grow its screen with its details, drag to turn and tip the tree |
-| `src/components/CheckTree.tsx` | The 3D tree with an open branch's details (its sections and findings), and the hint and "Report a problem" screens under it |
+| `src/components/CheckTree.tsx` | The 3D tree with an open branch's details (its sections and findings), the starry sky behind it, and the Feedback / Input button under it |
+| `src/components/StarField.tsx`, `src/lib/stars.ts` | The starry sky: the same stars every time, twinkling gently (not with Reduce Motion) |
+| `src/components/ImageViewer.tsx` | The original screenshot, full size, when you tap the picture at the top of the tree |
 | `src/lib/tree3d.ts`, `src/lib/sway.ts` | The ring's geometry and perspective, the strict limits on dragging it (`STEER`), and the slow sway (at most 5°), all unit-tested |
-| `src/lib/glass.ts`, `src/components/Glass.tsx` | The see-through glass screens: how a turned screen looks with flat transforms, its edge, and its colors (unit-tested) |
-| `src/lib/tree.ts` | Turns a report into the tree: the subject (never "iPhone screenshot"), and the Insight, Signals and Authenticity branches with their sections and findings |
+| `src/lib/glass.ts` | The see-through glass screens: how a turned screen looks with flat transforms, its thickness, and its colors (unit-tested) |
+| `src/lib/tree.ts` | Turns a report into the tree: the subject (never "iPhone screenshot"), and the Insight, Signals and Authenticity branches with their sections and findings, and what each card shows before it is opened |
 | `src/lib/title.ts` | An audit's title: "Kind: what it's about" ("Ad: …", "Article: …", "Event: …"), never the site it was seen on; turns older titles into this form (unit-tested) |
-| `src/components/TopBar.tsx` | The compact title bar: Recent, the title, and the menu button (three bars) for Settings, on one line |
+| `src/components/TopBar.tsx` | The title bar: My Audits, the title, and the menu button (three bars) for Settings, on one line |
 | `src/lib/autoOpen.ts` | Going straight to each new audit when it starts (unit-tested) |
 | `src/lib/api.ts`, `useCheck.ts` | Talking to the server; following an audit until its report is ready |
 | `src/lib/settings.tsx`, `server.ts` | The server address (per-server tokens in the Keychain) and the quick/thorough choice |

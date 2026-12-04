@@ -16,6 +16,8 @@ export interface Branch3D {
   color: string;
   /** Draw attention to this branch (the step a running audit is on). */
   glow?: boolean;
+  /** Shown on the card under its name instead of the badge: a few scores side by side, or a few short lines. */
+  summary?: { kind: "scores" | "lines"; items: { label: string; value?: string; color: string }[] };
 }
 
 export interface Head3D {
@@ -28,6 +30,8 @@ export interface Head3D {
   /** A small line under the subject (while auditing: how long it has taken). */
   sub?: string;
   thumbnail?: string;
+  /** Tapping the picture opens what was audited, full size. */
+  onOpenImage?(): void;
   /** Read out for the score, e.g. "Trust score 72, Mostly trustworthy". */
   label: string;
   /** An audit still running: the score pulses. */
@@ -45,6 +49,8 @@ interface Props {
   detail?: ReactNode;
   /** Told when a drag starts turning the tree and when it ends, so the page doesn't scroll meanwhile. */
   onSteering?(steering: boolean): void;
+  /** False: sideways drags don't turn the tree (a new audit's screen). It still sways. */
+  steerable?: boolean;
 }
 
 const PAD_TOP = 14;
@@ -85,6 +91,9 @@ const lerp = (a: number, b: number, t: number) => (t >= 1 ? b : t <= 0 ? a : a +
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(2 - 2 * t, 3) / 2);
 const cardSize = (scale: number) => Math.max(RING.minCardScale, Math.min(RING.maxCardScale, scale));
+
+/** A branch's card is taller when it shows a few scores or flags under its name. */
+const cardH = (b: Branch3D) => (b.summary?.items.length ? RING.tallCardH : RING.cardH);
 
 /** The flat transforms that turn a screen in 3D (see lib/glass.ts). */
 function turn(pose: PanePose) {
@@ -196,14 +205,15 @@ interface Spin {
  * still while the tree sways behind it, and turns a little when the tree is dragged. Tap its title
  * (or the subject) to close it. New branches grow out from the trunk.
  */
-export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width, detail, onSteering }: Props) {
+export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width, detail, onSteering, steerable = true }: Props) {
   const c = useColors();
   const [boxH, setBoxH] = useState(70);
   const [openH, setOpenH] = useState(0);
   const [, redraw] = useReducer((x: number) => x + 1, 0);
   const n = branches.length;
   const cardW = cardWidth(n);
-  const layout = stageLayout(width, boxH, PAD_TOP, BELOW, cardW);
+  const tallest = Math.max(RING.cardH, ...branches.map(cardH));
+  const layout = stageLayout(width, boxH, PAD_TOP, BELOW, cardW, tallest);
   const { radius: R, trunk: L } = layout;
 
   // Each branch eases to its place around the ring, and grows out from the trunk when it first appears.
@@ -243,6 +253,8 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
   const dragged = useRef(false);
   const steering = useRef(onSteering);
   steering.current = onSteering;
+  const canSteer = useRef(steerable);
+  canSteer.current = steerable;
 
   const settle = useCallback((dt: number) => {
     const still = !motion.current;
@@ -367,7 +379,7 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     return PanResponder.create({
       // A drag that starts out sideways turns the tree (and tips it as you go up or down); one that
       // starts out up or down scrolls the page as usual. Taps still go to the screens.
-      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > GRAB && Math.abs(g.dx) > Math.abs(g.dy),
+      onMoveShouldSetPanResponder: (_e, g) => canSteer.current && Math.abs(g.dx) > GRAB && Math.abs(g.dx) > Math.abs(g.dy),
       onPanResponderGrant: (_e, g) => {
         grab.current = { ...steer.current, dx: g.dx, dy: g.dy };
         steering.current?.(true);
@@ -461,7 +473,7 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     const world = ringPoint(angle, s.r, L);
     const r = rest(world);
     const k = cardSize(r.scale) * Math.max(0.35, s.r / R);
-    return { b, angle, p: at(world), near: r.depth, k, w: cardW * k, h: RING.cardH * k, pose: panePose(screenYaw + fanOf(angle), screenPitch, GLASS.depth * k) };
+    return { b, angle, p: at(world), near: r.depth, k, w: cardW * k, h: cardH(b) * k, pose: panePose(screenYaw + fanOf(angle), screenPitch, GLASS.depth * k) };
   });
 
   // The open branch's screen grows from its place at the front of the ring into a screen across the
@@ -474,7 +486,7 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     const e = easeInOut(clamp01(o.t / 0.55));
     const eDown = easeInOut(clamp01((o.t - 0.25) / 0.75));
     const home = rest(ringPoint(0, R, L));
-    const homeH = RING.cardH * cardSize(home.scale);
+    const homeH = cardH(opening.b) * cardSize(home.scale);
     const top = lerp(opening.p.y - opening.h / 2, home.y - homeH / 2, e);
     const h = lerp(opening.h, Math.max(homeH, fit.current), eDown);
     sheet = {
@@ -596,7 +608,7 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
           onPress={() => choose(isSel ? null : b.id)}
           hitSlop={4}
           accessibilityRole="button"
-          accessibilityLabel={`${b.title}${b.badge ? `, ${b.badge}` : ""}`}
+          accessibilityLabel={spoken(b)}
           accessibilityState={{ expanded: isSel }}
           accessibilityHint={isSel ? "Hides the details" : "Turns it to the front and shows its details"}
           style={[
@@ -608,6 +620,7 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
               height: ch,
               borderRadius: radius,
               paddingHorizontal: 7 * k,
+              paddingVertical: b.summary ? 5 * k : 0,
               borderColor: look.border,
               borderWidth: isSel || b.glow ? 2.5 : 1.5,
               backgroundColor: look.fill,
@@ -651,10 +664,10 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
               <Pressable
                 onPress={() => choose(null)}
                 accessibilityRole="button"
-                accessibilityLabel={`${b.title}${b.badge ? `, ${b.badge}` : ""}`}
+                accessibilityLabel={spoken(b)}
                 accessibilityState={{ expanded: true }}
                 accessibilityHint="Hides the details"
-                style={[styles.closedCard, { width: cw, height: ch, paddingHorizontal: 7 * k + 2.5, opacity: closedFade }]}
+                style={[styles.closedCard, { width: cw, height: ch, paddingHorizontal: 7 * k + 2.5, paddingVertical: b.summary ? 5 * k : 0, opacity: closedFade }]}
               >
                 <CardText branch={b} k={k} />
               </Pressable>
@@ -695,21 +708,47 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
   );
 }
 
-/** A branch's name (and badge) on its screen. */
+/** What VoiceOver reads for a branch: its name, then its scores or flags (or its badge). */
+function spoken(b: Branch3D): string {
+  const more = b.summary?.items.length ? b.summary.items.map((x) => (x.value ? `${x.label} ${x.value}` : x.label)).join(", ") : b.badge;
+  return `${b.title}${more ? `, ${more}` : ""}`;
+}
+
+/** A branch's name on its screen, and under it its badge, or a few scores or flags. */
 function CardText({ branch: b, k }: { branch: Branch3D; k: number }) {
   const c = useColors();
+  const sum = b.summary?.items.length ? b.summary : null;
   return (
     <>
       <Text
         style={[styles.cardTitle, { fontSize: 12.5 * k, lineHeight: 15 * k, color: c.text }]}
-        numberOfLines={b.badge ? 2 : 3}
+        numberOfLines={sum ? 1 : b.badge ? 2 : 3}
         adjustsFontSizeToFit
         minimumFontScale={0.8}
         maxFontSizeMultiplier={1.15}
       >
         {b.icon} {b.title}
       </Text>
-      {b.badge ? (
+      {sum?.kind === "scores" ? (
+        <View style={[styles.scores, { columnGap: 7 * k, rowGap: 1 * k, marginTop: 3 * k }]}>
+          {sum.items.map((x) => (
+            <Text key={x.label} style={[styles.scoreItem, { fontSize: 10.5 * k, lineHeight: 13.5 * k, color: c.text2 }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+              {x.label} <Text style={[styles.scoreValue, { color: x.color }]}>{x.value}</Text>
+            </Text>
+          ))}
+        </View>
+      ) : sum ? (
+        <View style={{ marginTop: 2 * k, gap: 1 * k }}>
+          {sum.items.map((x, i) => (
+            <View key={`${i}-${x.label}`} style={styles.flagLine}>
+              <View style={[styles.flagDot, { width: 5 * k, height: 5 * k, borderRadius: 2.5 * k, marginRight: 3.5 * k, backgroundColor: x.color }]} />
+              <Text style={[styles.flagText, { fontSize: 10 * k, lineHeight: 13.5 * k, color: c.text2 }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+                {x.label}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : b.badge ? (
         <Text style={[styles.cardBadge, { fontSize: 11 * k, color: b.color }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
           {b.badge}
         </Text>
@@ -780,7 +819,18 @@ function SubjectBox({
           },
         ]}
       >
-        {head.thumbnail ? <Image source={{ uri: head.thumbnail }} style={[styles.thumb, { backgroundColor: c.surface2 }]} accessibilityLabel="What was audited" /> : null}
+        {head.thumbnail ? (
+          <Pressable
+            onPress={head.onOpenImage}
+            disabled={!head.onOpenImage}
+            hitSlop={6}
+            accessibilityRole="imagebutton"
+            accessibilityLabel="What was audited"
+            accessibilityHint={head.onOpenImage ? "Opens it full size" : undefined}
+          >
+            <Image source={{ uri: head.thumbnail }} style={[styles.thumb, { backgroundColor: c.surface2 }]} />
+          </Pressable>
+        ) : null}
         <View style={styles.boxText}>
           <Text style={[styles.subject, { color: c.text }]} accessibilityRole="header" numberOfLines={3} maxFontSizeMultiplier={1.3}>
             {head.subject}
@@ -829,6 +879,12 @@ const styles = StyleSheet.create({
   card: { position: "absolute", justifyContent: "center" },
   cardTitle: { fontWeight: "700" },
   cardBadge: { fontWeight: "700", marginTop: 1 },
+  scores: { flexDirection: "row", flexWrap: "wrap" },
+  scoreItem: { fontWeight: "600" },
+  scoreValue: { fontWeight: "800", fontVariant: ["tabular-nums"] },
+  flagLine: { flexDirection: "row", alignItems: "center" },
+  flagDot: {},
+  flagText: { flex: 1, fontWeight: "600" },
   // An open screen: the glass; inside it, a layer that keeps the details within its corners as it grows; and its edge on top.
   sheet: { position: "absolute" },
   clip: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, overflow: "hidden" },

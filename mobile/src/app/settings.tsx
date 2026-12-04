@@ -2,7 +2,6 @@ import Constants from "expo-constants";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { NotificationsCard } from "../components/NotificationsCard";
 import { UpdatesCard } from "../components/UpdatesCard";
 import { Body, Button, Card, SectionLabel, Segmented } from "../components/ui";
 import { makeClient } from "../lib/api";
@@ -117,13 +116,7 @@ export default function SettingsScreen() {
           </Body>
         </Card>
 
-        <NotificationsCard style={styles.gap} />
-
-        <Card style={styles.gap}>
-          <Text style={[styles.title, { color: c.text }]}>Double-tap to audit</Text>
-          <Body muted>Set up Back Tap so a double-tap on the back of your iPhone audits whatever is on screen.</Body>
-          <Button title="Set up Back Tap" kind="secondary" onPress={() => router.push("/backtap")} style={styles.gap} />
-        </Card>
+        <Button title="Set up troonooz shortcut" kind="secondary" onPress={() => router.push("/backtap")} style={styles.gap} />
 
         <UpdatesCard style={styles.gap} />
 

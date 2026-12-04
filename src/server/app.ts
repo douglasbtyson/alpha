@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import express, { type NextFunction, type Request, type Response } from "express";
 import multer from "multer";
+import sharp from "sharp";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -576,6 +577,13 @@ export function createApp(deps: AppDeps): express.Express {
         },
       };
       await store.save(record);
+      // Keep the screenshot or photo it was made from, so the app can show it full size.
+      const shot = input.files.find((f) => f.mimeType.toLowerCase().startsWith("image/"));
+      if (shot) {
+        await store
+          .saveOriginal(job.id, shot, async (buf) => ({ mimeType: "image/jpeg", buffer: await sharp(buf).rotate().jpeg({ quality: 90 }).toBuffer() }))
+          .catch((err) => console.error(`[troonooz] ${job.id} could not keep the original image:`, err));
+      }
       try {
         kb?.indexReport(record);
         await kb?.linkStory(record);
@@ -795,6 +803,19 @@ export function createApp(deps: AppDeps): express.Express {
     res.setHeader("Content-Type", m[1]!);
     res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
     res.send(Buffer.from(m[2]!, "base64"));
+  });
+
+  /** The screenshot or photo a report was made from, full size. It never changes. */
+  app.get("/api/reports/:id/original", requireAuth, async (req, res) => {
+    const id = String(req.params.id);
+    const img = ID_RE.test(id) && store.has(id) ? await store.original(id) : null;
+    if (!img) {
+      res.status(404).json({ error: "not_found", message: "The original image of this report wasn't kept." });
+      return;
+    }
+    res.setHeader("Content-Type", img.mimeType);
+    res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
+    res.send(img.buffer);
   });
 
   app.get("/api/reports/:id", requireAuth, async (req, res) => {

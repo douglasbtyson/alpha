@@ -64,19 +64,19 @@ If the Shortcut opens the wrong address, the Phone page says so and gives the li
 
 ### The troonooz iPhone app
 
-Instead of opening results in Safari, the Shortcut can open them in the troonooz app (in `mobile/`). The app opens straight into a **3D evidence tree** of the audit running now, or of the most recent audit, and whenever a new audit starts (from Back Tap, the Share sheet, or the computer) it goes straight to that audit's screen. On its own the tree doesn't spin; it sways very slowly, a few degrees side to side and up and down (never more than 5°). **Drag it sideways** to turn it (never more than 28° each way) and up or down to tip it a little: the subject's screen at the top stays put in the middle while the tree moves under it, and a moment after you let go the tree turns back to face you. Every block of text sits on a see-through **glass screen** with a little thickness, and the screens on the tree turn in 3D with it:
+Instead of opening results in Safari, the Shortcut can open them in the troonooz app (in `mobile/`). The app opens straight into a **3D evidence tree** of the audit running now, or of the most recent audit, and whenever a new audit starts (from Back Tap, the Share sheet, or the computer) it goes straight to that audit's screen. On its own the tree doesn't spin; it sways very slowly, a few degrees side to side and up and down (never more than 5°). **Drag it sideways** to turn it (never more than 28° each way) and up or down to tip it a little: the subject's screen at the top stays put in the middle while the tree moves under it, and a moment after you let go the tree turns back to face you. While a new audit is still running, sideways swipes do nothing (the tree doesn't turn and the screen doesn't swipe back), so nothing moves under your finger as branches grow. The tree floats in a starry sky, and every block of text on it sits on a see-through **glass screen** with a visible thickness that turns in 3D with the tree:
 
-- **At the top of the tree**, a screen with what was audited: the kind of thing, then what it's about ("Post: shark on a flooded I-95", "Ad: 90%-off designer handbags", "Article: …", "Event: …"), never the site it was on, and its trust score. A trunk runs down from it.
+- **At the top of the tree**, a screen with what was audited: the kind of thing, then what it's about ("Post: shark on a flooded I-95", "Ad: 90%-off designer handbags", "Article: …", "Event: …"), never the site it was on, and its trust score. **Tap its picture** to see the original screenshot full size (pinch to zoom). A trunk runs down from it.
 - **Underneath, at the same height**, three branches spread out from the trunk in a ring, seen from a little above, so the nearest one is lower and larger:
-  - **Insight**: the verdict, what's going on, the claims, what to do, and related audits.
-  - **Signals**: the red flags and green flags together.
-  - **Authenticity**: images and video, the seller, the product, and the websites involved (how old each one is), with the sources at the bottom.
+  - **Insight**: the verdict, the claims, and related audits.
+  - **Signals**: the red flags and green flags together. Before you open it, its card shows the most significant flags in a few words ("Known composite photo", "Bank transfer only").
+  - **Authenticity**: images and video, the seller, the product, and the websites involved (who runs each and how old it is), with the sources at the bottom. Before you open it, its card shows every score that applies: Images, Vendor, Product, and Site (only for a little-known site, not for one like amazon.com).
 
   Each branch is green when it found something reassuring, amber when mixed, and red when concerning.
-- **Tap a branch** and the ring turns to bring it to the front and center; then its screen grows across the phone, with its sections under its title on that same screen. The open screen holds still while the tree sways behind it, and turns a little when you drag the tree. Tap a section to open or close it; tap a finding to read the detail and open its source. Tap the branch's title (or ✕, or the subject at the top) to close it. "Report a problem" is at the bottom.
+- **Tap a branch** and the ring turns to bring it to the front and center; then its screen grows across the phone, with its sections under its title on that same screen. The open screen holds still while the tree sways behind it, and turns a little when you drag the tree. Tap a section to open or close it; tap a finding to read the detail and open its source. Tap the branch's title (or ✕, or the subject at the top) to close it. **Feedback / Input** is at the bottom.
 - **While an audit runs**, a branch grows out of the trunk for each step (searches, pages read, the report being written), and a **Verdict so far** branch appears as soon as there is one: tap it to read it.
 
-The title bar is compact, with **Recent** on the left, the title in the middle, and the **menu button** (three bars) on the right, which opens Settings. **Recent** lists every audit, and its **Audit a screenshot or photo** button audits one from your library. The app respects Reduce Motion (the tree stays still unless you drag it) and Dark Mode.
+The title bar is a little shorter than the usual one, with **My Audits** on the left, the title in the middle, and the **menu button** (three bars) on the right, which opens Settings. **My Audits** lists every audit, and its **Audit a screenshot or photo** button audits one from your library. The app respects Reduce Motion (the tree stays still unless you drag it) and Dark Mode.
 
 While an audit runs, a status bar at the top of the app shows its progress ("Auditing · 0:45 · Reading the material") and then the verdict; tap it to open the audit. With notifications on, you don't need the app open at all: double-tap, keep scrolling, and a notification says "Analyzing…" straight away (tap it to watch the audit in troonooz), then pops up again as the audit reaches each stage ("Auditing · 24s", "Searched: …"), then turns into the verdict. It's one notification that keeps being replaced; to keep it on screen until you swipe it away, set iPhone **Settings → Notifications → troonooz → Banner Style** to **Persistent**.
 
@@ -228,7 +228,7 @@ Reports also join a story automatically when they share a link, text, image, sel
 
 Each triage call has a cost. It pays off only when people often audit the same stories, so watch the `triage:` lines in the server log (candidates, verdict, tokens). Turn it off with `TROONOOZ_STORY_TRIAGE=off`; the deterministic story grouping keeps working without it.
 
-**Report a problem.** The button on each report marks it as disputed. A disputed report is never reused for an instant match, and its findings carry a warning when they come up in later audits.
+**Feedback / Input** (in the app; **Report a problem** on the website). The button on each report asks what looks wrong and marks the report as disputed. A disputed report is never reused for an instant match, and its findings carry a warning when they come up in later audits.
 
 The database also caches domain-registration (RDAP) lookups for 7 days. Turn the whole feature off with `TROONOOZ_KNOWLEDGE=off`.
 
@@ -301,7 +301,7 @@ Other endpoints:
 
 - `GET /api/jobs/:id/events` is a Server-Sent Events stream of `progress` events (`status`, `thinking`, `search`, `fetch`, `lookup`, `zoom`, `writing`, `draft`, `fallback`) that ends with `done`, `match` (an earlier report covers this content), or `error`. Each event has an `id`, so a reconnecting client resumes where it left off. `draft` events (the verdict while the report is written) are live only and carry no `id`. Because `EventSource` can't send headers, this endpoint also accepts the token as `?token=`.
 - `GET /api/jobs/:id` returns the job's `status` (`running`, `done`, `matched`, or `error`), its `events`, and, while it runs, the newest verdict `draft`. The iPhone app polls this instead of using the event stream.
-- `GET /api/reports/:id` returns the full record (report, inputs, thumbnails, automated signals, research log, token usage) and its `story` (other audits of the same story). `GET /api/reports` lists recent reports, and `DELETE /api/reports/:id` deletes one.
+- `GET /api/reports/:id` returns the full record (report, inputs, thumbnails, automated signals, research log, token usage) and its `story` (other audits of the same story). `GET /api/reports` lists recent reports, `GET /api/reports/:id/original` returns the screenshot or photo a report was made from, full size (404 for reports from before December 2026, links, and videos), and `DELETE /api/reports/:id` deletes one.
 - `POST /api/scan` is for one-tap clients such as the iPhone Shortcut. The body is a raw screenshot (or a shared link or text as `text/plain`, or the same form as `/api/analyze`). Options go in the query string: `mode` (default `quick`), `focus`, `web`, and `reuse`. It returns the same JSON as `/api/analyze`, including `open_url` and `app_url`.
 - `POST /api/jobs/:id/rerun` runs a fresh audit on content from a matched job, without re-uploading it.
 - `POST /api/reports/:id/dispute` with `{"note": "..."}` flags a report as possibly wrong.
@@ -318,7 +318,7 @@ curl -F files=@post.png -F 'focus=["news"]' http://localhost:8787/api/analyze
 
 - Submitted content and screenshots go to the Anthropic API for analysis. With RDAP on, the domain names of submitted links also go to rdap.org.
 - When the iPhone app has notifications on, the progress steps (such as search queries), verdict, and headline of each audit started from the iPhone pass through Expo's push service and Apple's to reach the phone. Turn this off with `TROONOOZ_PUSH=off`.
-- Reports, including small thumbnails, are stored as JSON files in `TROONOOZ_DATA_DIR` on your server.
+- Reports, including small thumbnails, are stored as JSON files in `TROONOOZ_DATA_DIR` on your server, and the screenshot or photo each audit was made from is kept full size in its `originals` folder (deleting a report deletes it too).
 - With shared knowledge on, one user's audit can inform another user's result on the same server: instant matches show the earlier report, and findings (claims, sellers, accounts, media verdicts) are reused. The History page also lists every audit on the server. Keep that in mind before letting people you don't know use one server.
 - The extension sends data only when you click one of its actions, and only to the server address you configured.
 - The server listens on localhost by default. Before exposing it, set `TROONOOZ_API_TOKEN`, because every audit spends API credits.

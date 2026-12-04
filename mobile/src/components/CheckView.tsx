@@ -1,7 +1,8 @@
-import { router, useFocusEffect } from "expo-router";
+import { Stack, router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Platform, StyleSheet, Text, View } from "react-native";
 import { CheckTree, type TreeHead } from "./CheckTree";
+import { ImageViewer } from "./ImageViewer";
 import { MatchView } from "./Progress";
 import { Body, Button, Card } from "./ui";
 import { useActiveChecks } from "../lib/activeChecks";
@@ -26,7 +27,6 @@ const openReport = (rid: string) => router.push({ pathname: "/report/[id]", para
  * evidence tree, each branch opening underneath. Used by the home screen and by each audit's page.
  */
 export function CheckView({ id, client, note }: { id: string; client: Client | null; note?: string }) {
-  const c = useColors();
   const { setViewing } = useActiveChecks();
   const { state, reload } = useCheck(client, id);
 
@@ -38,6 +38,17 @@ export function CheckView({ id, client, note }: { id: string; client: Client | n
     }, [id, setViewing]),
   );
 
+  return (
+    <>
+      {/* A new audit's screen ignores sideways swipes while it runs: it doesn't swipe back, and the tree doesn't turn. */}
+      <Stack.Screen options={{ gestureEnabled: state.phase !== "running" }} />
+      <Phase id={id} client={client} note={note} state={state} reload={reload} />
+    </>
+  );
+}
+
+function Phase({ id, client, note, state, reload }: { id: string; client: Client | null; note?: string; state: ReturnType<typeof useCheck>["state"]; reload(): void }) {
+  const c = useColors();
   switch (state.phase) {
     case "loading":
       return (
@@ -123,6 +134,7 @@ function Growing({ events, draft, startedAt, reconnecting }: { events: JobEvent[
       reduceMotion={reduceMotion}
       onOpenUrl={openLink}
       onOpenReport={openReport}
+      steerable={false}
     />
   );
 }
@@ -132,6 +144,7 @@ function Done({ record, client, onChanged }: { record: AnalysisRecord; client: C
   const c = useColors();
   const { reduceMotion } = useSettings();
   const tree = useMemo(() => buildTree(record), [record]);
+  const [viewing, setViewing] = useState(false);
   const { root } = tree;
   const head: TreeHead = {
     value: root.value,
@@ -139,23 +152,31 @@ function Done({ record, client, onChanged }: { record: AnalysisRecord; client: C
     soft: c.toneSoft[root.tone],
     subject: root.subject,
     thumbnail: root.thumbnail,
+    onOpenImage: root.thumbnail ? () => setViewing(true) : undefined,
     label: root.value && root.value !== "–" ? `Trust score ${root.value}, ${root.verdict}` : root.verdict,
   };
   return (
-    <CheckTree
-      head={head}
-      topics={tree.topics}
-      reduceMotion={reduceMotion}
-      onOpenUrl={openLink}
-      onOpenReport={openReport}
-      footer={<Dispute record={record} client={client} onDisputed={onChanged} />}
-    />
+    <>
+      <CheckTree
+        head={head}
+        topics={tree.topics}
+        reduceMotion={reduceMotion}
+        onOpenUrl={openLink}
+        onOpenReport={openReport}
+        footer={<Dispute record={record} client={client} onDisputed={onChanged} />}
+      />
+      <ImageViewer
+        visible={viewing}
+        source={client ? client.image(`/api/reports/${encodeURIComponent(record.id)}/original`) : null}
+        fallback={root.thumbnail}
+        onClose={() => setViewing(false)}
+      />
+    </>
   );
 }
 
-/** "Think this is wrong?": marks the result as disputed so it isn't reused. */
+/** Feedback / Input: tells troonooz what looks wrong, and marks the result as disputed so it isn't reused. */
 function Dispute({ record, client, onDisputed }: { record: AnalysisRecord; client: Client | null; onDisputed(): void }) {
-  const c = useColors();
   const [sent, setSent] = useState(Boolean(record.disputed));
   const send = async (note: string) => {
     if (!client) return;
@@ -168,8 +189,8 @@ function Dispute({ record, client, onDisputed }: { record: AnalysisRecord; clien
     }
   };
   const ask = () => {
-    const title = "What looks wrong?";
-    const message = "troonooz won't reuse this result for other audits, and will warn when its findings come up again.";
+    const title = "Feedback / Input";
+    const message = "What looks wrong, or what did troonooz miss? It won't reuse this result for other audits, and will warn when its findings come up again.";
     if (Platform.OS === "ios") Alert.prompt(title, message, [{ text: "Cancel", style: "cancel" }, { text: "Send", onPress: (note?: string) => void send(note ?? "") }], "plain-text");
     else if (Platform.OS === "web") {
       const note = globalThis.prompt?.(`${title}\n${message}`);
@@ -178,8 +199,7 @@ function Dispute({ record, client, onDisputed }: { record: AnalysisRecord; clien
   };
   return (
     <View style={styles.dispute}>
-      <Text style={[styles.disputeTitle, { color: c.text }]}>Think this is wrong?</Text>
-      {sent ? <Body muted>Thanks. This result is marked as disputed and won't be reused.</Body> : <Button title="Report a problem" kind="secondary" onPress={ask} />}
+      {sent ? <Body muted>Thanks for your feedback. This result is marked as disputed and won't be reused.</Body> : <Button title="Feedback / Input" kind="secondary" onPress={ask} />}
     </View>
   );
 }
@@ -218,5 +238,4 @@ const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center" },
   title: { fontSize: 20, fontWeight: "800" },
   dispute: { gap: 8 },
-  disputeTitle: { fontSize: 16, fontWeight: "700" },
 });

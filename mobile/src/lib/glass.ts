@@ -12,7 +12,7 @@ const DEG = Math.PI / 180;
 
 export const GLASS = {
   /** How thick a pane is, in points. Its edge shows on the side turned away from you. */
-  depth: 12,
+  depth: 28,
   /** Panes lean back a little, so their bottom edge shows even when the tree is still (degrees). */
   leanBack: 14,
   /** Panes turn and tip this share of the tree's turn and tip, so they always stay easy to read. */
@@ -21,8 +21,8 @@ export const GLASS = {
   subjectFollow: 0.25,
   /** Panes at the sides of the ring face a little outward, like screens mounted around the trunk (degrees). */
   fan: 12,
-  /** How many outlines step back through a pane's thickness. */
-  slices: 3,
+  /** How many outlines step back through a pane's thickness: close enough together to read as one solid edge. */
+  slices: 7,
 };
 
 export interface PanePose {
@@ -125,7 +125,7 @@ export function glassLook(color: string, theme: GlassTheme, strength: "normal" |
     border: withAlpha(color, dim ? 0.4 : strong ? 1 : 0.85),
     shadow: `0px 0px ${strong ? 20 : 13}px ${withAlpha(color, glow)}, 0px 8px 16px ${theme.shadow}, inset 0px 1px 0px ${theme.rim}`,
     edge: withAlpha(mix(color, theme.isDark ? "#000000" : "#ffffff", theme.isDark ? 0.25 : 0.15), dim ? 0.3 : theme.isDark ? 0.55 : 0.5),
-    back: withAlpha(color, dim ? 0.03 : 0.07),
+    back: withAlpha(color, dim ? 0.05 : 0.12),
     sheen: theme.sheen,
   };
 }

@@ -6,7 +6,8 @@ import { stepsFrom } from "../src/lib/progress";
 import { incomingServer, normalizeServer, tokenKey } from "../src/lib/server";
 import type { Colors } from "../src/lib/theme";
 import { SWAY, swayAt } from "../src/lib/sway";
-import { branchColor, buildTree, subjectOf, withoutDevice } from "../src/lib/tree";
+import { makeStars, SKY } from "../src/lib/stars";
+import { branchColor, buildTree, subjectOf, succinct, withoutDevice } from "../src/lib/tree";
 import { RING, STEER, angleDiff, cardWidth, edgePoint, frontSpin, project, ringAngle, ringPoint, rotate, soften, stageLayout, steerFor } from "../src/lib/tree3d";
 import type { JobEvent, Report } from "../src/lib/types";
 
@@ -70,8 +71,8 @@ describe("evidence tree", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
     expect(t.topics.map((x) => x.title)).toEqual(["Insight", "Signals", "Authenticity"]);
     expect(t.topics.map((x) => x.id)).toEqual(["insight", "signals", "authenticity"]);
-    // Insight: the verdict, what's going on, the claims, what to do (and related audits when there are some).
-    expect(t.topics[0]!.groups!.map((g) => g.id)).toEqual(["verdict", "story", "news", "next"]);
+    // Insight: the verdict and the claims (and related audits when there are some).
+    expect(t.topics[0]!.groups!.map((g) => g.id)).toEqual(["verdict", "news"]);
     // Signals: red and green flags together.
     expect(t.topics[1]!.groups!.map((g) => g.id)).toEqual(["red", "green"].filter((id) => groupOf(t, id)));
     // Authenticity: what was checked for being genuine, then the sources at the bottom.
@@ -80,16 +81,64 @@ describe("evidence tree", () => {
     expect(auth).toContain("media");
   });
 
-  it("puts the seller, the product, and the websites under Authenticity, weakest score first on its badge", () => {
+  it("puts the seller, the product, and the websites under Authenticity, with every score on its card", () => {
     const rec = { ...record(SAMPLE_VENDOR_REPORT), domains: [{ domain: "luxebags-outlet.shop", registered: "2026-10-01", ageDays: 21, registrar: "Example Registrar", error: null }] };
     const t = buildTree(rec);
     const auth = t.topics.find((x) => x.id === "authenticity")!;
     expect(auth.groups!.map((g) => g.id)).toEqual(["seller", "product", "websites", "sources"].filter((id) => groupOf(t, id)));
-    const site = groupOf(t, "websites")!.leaves[0]!;
-    expect(site).toMatchObject({ title: "luxebags-outlet.shop", badge: "21 days old", tone: "warn", url: "https://luxebags-outlet.shop" });
-    const lowest = Math.min(SAMPLE_VENDOR_REPORT.vendor!.score, SAMPLE_VENDOR_REPORT.product?.score ?? 101);
-    expect(auth.badge!.split(" · ")[0]).toMatch(new RegExp(` ${lowest}$`));
-    expect(t.root.value).toBe(String(SAMPLE_VENDOR_REPORT.verdict.trust_score));
+    // The card shows every score that applies, before the branch is opened.
+    const v = SAMPLE_VENDOR_REPORT;
+    expect(auth.summary).toEqual({
+      kind: "scores",
+      items: [
+        { label: "Vendor", value: String(v.vendor!.score), tone: scoreTone(v.vendor!.score) },
+        { label: "Product", value: String(v.product!.score), tone: scoreTone(v.product!.score) },
+        { label: "Site", value: String(v.site!.score), tone: scoreTone(v.site!.score) },
+      ],
+    });
+    // The main website's assessment comes first, then how old each other website is.
+    const sites = groupOf(t, "websites")!;
+    expect(sites.badge).toBe(`Site ${v.site!.score}`);
+    expect(sites.leaves[0]).toMatchObject({ title: v.site!.domain, badge: `Site ${v.site!.score}`, detail: v.site!.summary, url: `https://${v.site!.domain}` });
+    expect(sites.leaves[1]).toMatchObject({ title: "luxebags-outlet.shop", badge: "21 days old", tone: "warn", url: "https://luxebags-outlet.shop" });
+    expect(t.root.value).toBe(String(v.verdict.trust_score));
+  });
+
+  it("shows a website's score only for a little-known site, and folds in its age", () => {
+    const known = { ...SAMPLE_VENDOR_REPORT, site: { domain: "www.Amazon.com", well_known: true, score: 92, summary: "A long-established store." } };
+    const t = buildTree({ ...record(known), domains: [{ domain: "amazon.com", registered: "1994-11-01", ageDays: 11700, registrar: "MarkMonitor", error: null }] });
+    expect(t.topics.find((x) => x.id === "authenticity")!.summary!.items.map((x) => x.label)).toEqual(["Vendor", "Product"]);
+    const sites = groupOf(t, "websites")!;
+    expect(sites.leaves).toHaveLength(1);
+    expect(sites.leaves[0]).toMatchObject({ title: "amazon.com", badge: "Well-known site", tone: "good" });
+    expect(sites.leaves[0]!.detail).toContain("32 years old");
+    // Older reports have no website assessment: only the ages.
+    const old = buildTree(record({ ...SAMPLE_VENDOR_REPORT, site: undefined }));
+    expect(old.topics.find((x) => x.id === "authenticity")!.summary!.items.map((x) => x.label)).toEqual(["Vendor", "Product"]);
+  });
+
+  it("shows the most significant flags on the Signals card in a few words, worst first", () => {
+    const t = buildTree(record(SAMPLE_NEWS_REPORT));
+    const signals = t.topics.find((x) => x.id === "signals")!;
+    expect(signals.summary).toEqual({
+      kind: "lines",
+      items: [
+        { label: "Known composite photo", tone: "bad" },
+        { label: "Old photo shown as new", tone: "warn" },
+        { label: "New anonymous page", tone: "caution" },
+      ],
+    });
+    // With green flags too: the two worst red flags, then the best green one. Older reports without short labels are shortened.
+    const mixed = {
+      ...SAMPLE_NEWS_REPORT,
+      red_flags: SAMPLE_NEWS_REPORT.red_flags.map(({ short: _short, ...f }) => f),
+      green_flags: ["The road signs match a real US highway, which suggests a real photo"],
+    };
+    const lines = buildTree(record(mixed)).topics.find((x) => x.id === "signals")!.summary!.items;
+    expect(lines.map((x) => x.tone)).toEqual(["bad", "warn", "good"]);
+    expect(lines[0]!.label).toBe("Image is a known composite");
+    expect(lines[2]!.label).toBe("Road signs match a real…");
+    for (const l of lines) expect(l.label.length).toBeLessThanOrEqual(26);
   });
 
   it("leads with why the score is what it is, then the worst concern", () => {
@@ -143,11 +192,16 @@ describe("evidence tree", () => {
 });
 
 describe("evidence tree: everything from the report", () => {
-  it("ends Insight with what to do", () => {
+  it("leaves what's going on and what to do out of Insight", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
-    const next = groupOf(t, "next");
-    if (SAMPLE_NEWS_REPORT.recommendations.length) expect(next!.leaves.filter((l) => l.id.startsWith("next-")).length).toBe(SAMPLE_NEWS_REPORT.recommendations.length);
-    if (SAMPLE_NEWS_REPORT.limitations.length) expect(next!.leaves.some((l) => l.badge === "Couldn't verify")).toBe(true);
+    for (const id of ["story", "next"]) expect(groupOf(t, id)).toBeUndefined();
+  });
+
+  it("shortens a flag to a few words", () => {
+    expect(succinct("The image is a known composite that has been debunked repeatedly.")).toBe("Image is a known composite");
+    expect(succinct("Bank-transfer-only payment, so no way to recover money")).toBe("Bank-transfer-only payment");
+    expect(succinct("Verified")).toBe("Verified");
+    expect(succinct("")).toBe("");
   });
 
   it("puts what was audited at the top, and the verdict in words on Insight", () => {
@@ -382,5 +436,25 @@ describe("labels and progress", () => {
       { type: "progress", at, event: { type: "fetch", url: "https://www.snopes.com/x" } },
     ];
     expect(stepsFrom(events).map((s) => s.text)).toEqual(["Preparing evidence", "Reading the material", "Searched: “shark highway”", "Reading snopes.com"]);
+  });
+});
+
+describe("starry sky", () => {
+  it("places the same stars every time, inside the sky", () => {
+    const a = makeStars(390, 800);
+    expect(makeStars(390, 800)).toEqual(a);
+    expect(a.length).toBeGreaterThan(60);
+    expect(a.length).toBeLessThanOrEqual(SKY.max);
+    for (const s of a) {
+      expect(s.x).toBeGreaterThanOrEqual(0);
+      expect(s.x).toBeLessThan(1);
+      expect(s.y).toBeGreaterThanOrEqual(0);
+      expect(s.y).toBeLessThan(1);
+      expect(s.group).toBeLessThan(SKY.groups);
+    }
+    // Mostly faint, small stars, with a few bright ones.
+    const bright = a.filter((s) => s.glow).length;
+    expect(bright).toBeGreaterThan(0);
+    expect(bright).toBeLessThan(a.length / 3);
   });
 });

@@ -24,6 +24,8 @@ export const RING = {
   /** A branch's card (see cardWidth). */
   cardW: 112,
   cardH: 52,
+  /** A card that also shows a few scores or flags under its name (Signals, Authenticity). */
+  tallCardH: 74,
   /** The ring's radius, which shrinks on narrow screens so the side cards fit. */
   maxRadius: 132,
   minRadius: 72,
@@ -36,7 +38,7 @@ export const RING = {
 
 /** Cards are wider when there are only a few branches, and narrower when there are many, so neighbors overlap less. */
 export function cardWidth(n: number): number {
-  if (n <= 3) return 128;
+  if (n <= 3) return 152;
   return n <= 6 ? RING.cardW : Math.max(94, RING.cardW - (n - 6) * 6);
 }
 
@@ -63,8 +65,8 @@ export function ringRadius(width: number, cardW = RING.cardW): number {
 }
 
 /** How long the trunk is, so the cards at the back of the ring clear the subject box above them. */
-export function trunkLength(radius: number): number {
-  return (radius * Math.sin(RING.pitch) + RING.cardH / 2 + 18) / Math.cos(RING.pitch);
+export function trunkLength(radius: number, cardH = RING.cardH): number {
+  return (radius * Math.sin(RING.pitch) + cardH / 2 + 18) / Math.cos(RING.pitch);
 }
 
 /** A point on the ring. */
@@ -165,14 +167,14 @@ export interface StageLayout {
 }
 
 /** Sizes the stage: the subject box (`boxH` tall) at the top, the trunk, and the ring, with `below` points underneath. */
-export function stageLayout(width: number, boxH: number, padTop: number, below: number, cardW = RING.cardW): StageLayout {
+export function stageLayout(width: number, boxH: number, padTop: number, below: number, cardW = RING.cardW, cardH = RING.cardH): StageLayout {
   const radius = ringRadius(width, cardW);
-  const trunk = trunkLength(radius);
+  const trunk = trunkLength(radius, cardH);
   const base: View3D = { cx: width / 2, top: 0, distance: RING.distance, pivotY: trunk, reach: radius };
   const root = project(rotate({ x: 0, y: 0, z: 0 }, 0, RING.pitch, trunk), base);
   const top = padTop + boxH - root.y;
   const view = { ...base, top };
   const front = project(rotate(ringPoint(0, radius, trunk), 0, RING.pitch, trunk), view);
-  const height = Math.ceil(front.y + (RING.cardH / 2) * Math.min(RING.maxScale, front.scale) + below);
+  const height = Math.ceil(front.y + (cardH / 2) * Math.min(RING.maxScale, front.scale) + below);
   return { radius, trunk, rootY: padTop + boxH, view, height };
 }

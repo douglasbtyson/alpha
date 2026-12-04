@@ -77,17 +77,24 @@ function summarize(r: AnalysisRecord): RecordSummary {
   };
 }
 
+/** Image types kept as they were sent, and the file extension each is saved with. */
+const ORIGINAL_EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
+
 /** Reports as JSON files on disk, with an in-memory index for the history list. */
 export class ReportStore {
   private readonly dir: string;
+  /** The screenshot or photo each audit was made from, full size, so the app can show it. */
+  private readonly originals: string;
   private readonly index = new Map<string, RecordSummary>();
 
   constructor(dataDir: string) {
     this.dir = join(dataDir, "reports");
+    this.originals = join(dataDir, "originals");
   }
 
   async init(): Promise<void> {
     await mkdir(this.dir, { recursive: true });
+    await mkdir(this.originals, { recursive: true });
     for (const name of await readdir(this.dir)) {
       if (!name.endsWith(".json")) continue;
       try {
@@ -121,8 +128,46 @@ export class ReportStore {
     return this.index.has(id);
   }
 
+  /**
+   * Keeps the image an audit was made from. PNG, JPEG, WebP and GIF are kept exactly as sent; other
+   * types (HEIC photos) are only kept when `convert` can turn them into one of those.
+   */
+  async saveOriginal(id: string, file: { mimeType: string; buffer: Buffer }, convert?: (buf: Buffer) => Promise<{ mimeType: string; buffer: Buffer }>): Promise<boolean> {
+    if (!ID_RE.test(id)) return false;
+    let img = file;
+    if (!ORIGINAL_EXT[img.mimeType.toLowerCase()]) {
+      if (!convert) return false;
+      try {
+        img = await convert(file.buffer);
+      } catch {
+        return false;
+      }
+    }
+    const ext = ORIGINAL_EXT[img.mimeType.toLowerCase()];
+    if (!ext) return false;
+    await mkdir(this.originals, { recursive: true });
+    const path = join(this.originals, `${id}.${ext}`);
+    await writeFile(`${path}.tmp`, img.buffer);
+    await rename(`${path}.tmp`, path);
+    return true;
+  }
+
+  /** The image an audit was made from, or null when it wasn't kept (audits before December 2026, links, videos). */
+  async original(id: string): Promise<{ mimeType: string; buffer: Buffer } | null> {
+    if (!ID_RE.test(id)) return null;
+    for (const [mimeType, ext] of Object.entries(ORIGINAL_EXT)) {
+      try {
+        return { mimeType, buffer: await readFile(join(this.originals, `${id}.${ext}`)) };
+      } catch {
+        // Not saved with this type.
+      }
+    }
+    return null;
+  }
+
   async delete(id: string): Promise<boolean> {
     if (!ID_RE.test(id) || !this.index.has(id)) return false;
+    for (const ext of Object.values(ORIGINAL_EXT)) await rm(join(this.originals, `${id}.${ext}`), { force: true });
     await rm(join(this.dir, `${id}.json`), { force: true });
     this.index.delete(id);
     return true;

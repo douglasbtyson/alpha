@@ -65,6 +65,8 @@ export interface RedFlag {
   severity: "low" | "medium" | "high" | "critical";
   category: "news" | "vendor" | "media" | "general";
   description: string;
+  /** The flag in 2-4 words, for the Signals card (reports from December 2026 on). */
+  short?: string;
 }
 
 export interface Source {
@@ -73,6 +75,15 @@ export interface Source {
   supports: string;
   /** False when the URL never appeared in this check's research. */
   seen?: boolean;
+}
+
+export interface SiteInfo {
+  /** "" when there is no website. */
+  domain: string;
+  /** A widely known, established site (its score isn't shown on the tree). */
+  well_known: boolean;
+  score: number;
+  summary: string;
 }
 
 export interface Report {
@@ -92,6 +103,8 @@ export interface Report {
   vendor: Vendor | null;
   product?: Product | null;
   media: { items: MediaItem[] } | null;
+  /** The main website involved and how trustworthy it is (reports from December 2026 on). */
+  site?: SiteInfo;
   red_flags: RedFlag[];
   green_flags?: string[];
   recommendations: string[];

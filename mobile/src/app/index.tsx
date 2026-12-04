@@ -17,7 +17,7 @@ function checkOf(job: ActiveJob): string {
 
 /**
  * troonooz opens straight into an audit in 3D: the one running now if there is one (however it was
- * started), otherwise the most recent. Recent audits and Settings are in the title bar.
+ * started), otherwise the most recent. My Audits and Settings are in the title bar.
  */
 export default function Home() {
   const c = useColors();
@@ -64,11 +64,11 @@ export default function Home() {
     if (started) setPinned(started);
   };
 
-  // Recent on the left and the menu (three bars, for Settings) on the right. Audits start from Back Tap, the Share sheet, or Recent.
+  // My Audits on the left and the menu (three bars, for Settings) on the right. Audits start from Back Tap, the Share sheet, or My Audits.
   const header = (
     <Stack.Screen
       options={{
-        headerLeft: () => (server ? <TopBarButton label="Recent" accessibilityLabel="Recent audits" onPress={() => router.push("/history")} /> : null),
+        headerLeft: () => (server ? <TopBarButton label="My Audits" accessibilityLabel="My audits" onPress={() => router.push("/history")} /> : null),
         headerRight: () => <TopBarMenuButton accessibilityLabel="Settings" onPress={() => router.push("/settings")} />,
       }}
     />
