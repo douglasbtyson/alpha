@@ -88,7 +88,8 @@ It downloads the latest changes from GitHub, installs the app's packages if they
 ```
 npx.cmd eas-cli@latest update --channel production --environment production --platform ios --message "what changed"
 ```
- On the iPhone, open troonooz, wait a few seconds, then close it fully (swipe it away) and open it again: the update is in. Claude says whether a change can go out this way or needs a full build.
+
+On the iPhone, open troonooz, wait a few seconds, then close it fully (swipe it away) and open it again: the update is in. Claude says whether a change can go out this way or needs a full build.
 
 **Not seeing an update?** In the app, tap the menu button (three bars, top right) and scroll to **App updates**. It shows which version is running (the one that came with the build, or the quick update and when it was sent), and **Check for updates** asks Expo's update service right away and installs anything new. "You have the latest version" means the update was never sent: check the project's **Workflows** page on expo.dev, or send it by hand with the command above.
 
