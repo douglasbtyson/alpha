@@ -21,7 +21,10 @@ const RAIL_W = BUBBLE;
 
 interface Props {
   head: TreeHead;
-  /** Above the audit, joined to it by diagonal arms: the Recent Audits and Similar Audits trees it belongs to. */
+  /**
+   * Above the audit, joined to it by diagonal arms: the Recent Audits and Similar Audits trees it
+   * belongs to. While one is chosen, `topics` are its audits, each hanging from it by an arm.
+   */
   parents?: TreeParent[];
   topics: TreeTopic[];
   /** The open branch, when the caller chooses it. */
@@ -30,20 +33,16 @@ interface Props {
   reduceMotion: boolean;
   onOpenUrl(url: string): void;
   onOpenReport(id: string): void;
-  /** Shown under the tree, scrolling with it (e.g. on an umbrella tree, the link to the other one). */
+  /** The words under the tree, instead of "Tap to open branch". */
+  hint?: string;
+  /** Shown under the tree, scrolling with it (e.g. when a parent has no other audits, a line saying so). */
   extra?: ReactNode;
   /** Kept at the bottom of the screen, over the starry sky, e.g. Feedback / Input. */
   footer?: ReactNode;
   /** False: sideways drags don't turn the tree (a new audit's screen). */
   steerable?: boolean;
-  /**
-   * Zoom into a parent (see Tree3D): `into` is the branch this audit becomes on the parent's tree,
-   * which has `count` branches; `sub` is the line under the parent's name in the middle.
-   */
-  zoom?: { parent: string; into: TreeTopic; count: number; sub?: string } | null;
-  onZoomed?(): void;
-  /** On a parent's tree: the audit you came from, at the front, with the way you came in blue to violet. */
-  cameFrom?: string | null;
+  /** Tapping what was audited, with no branch open (e.g. to go back from a parent's audits to this audit's branches). */
+  onHead?(): void;
 }
 
 /**
@@ -52,7 +51,7 @@ interface Props {
  * the tree turns it to the front, then its screen grows with its details under its title. While a
  * drag turns the tree, the page doesn't scroll.
  */
-export function CheckTree({ head, parents, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, extra, footer, steerable = true, zoom, onZoomed, cameFrom }: Props) {
+export function CheckTree({ head, parents, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, hint, extra, footer, steerable = true, onHead }: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -85,7 +84,7 @@ export function CheckTree({ head, parents, topics, selected: chosen, onSelect, r
   const colorOf = (t: TreeTopic) => (t.glow ? c.tone.caution : branchColor(t, c));
   // Cards are small: a long badge ("Untrustworthy · High confidence") shows its first part there.
   const short = (b?: string) => (b && b.length > 16 ? b.split(" · ")[0] : b);
-  const toBranch = (t: TreeTopic): Branch3D => ({
+  const branches: Branch3D[] = topics.map((t) => ({
     id: t.id,
     title: t.title,
     badge: short(t.badge),
@@ -93,15 +92,14 @@ export function CheckTree({ head, parents, topics, selected: chosen, onSelect, r
     color: colorOf(t),
     glow: t.glow,
     summary: t.summary && { kind: t.summary.kind, head: t.summary.head, items: t.summary.items.map((x) => ({ label: x.label, value: x.value, color: c.tone[x.tone] })) },
-  });
-  const branches = topics.map(toBranch);
+  }));
   const open = topics.find((t) => t.id === selected) ?? null;
 
-  // Zooming into a parent closes any open branch first; on the parent's tree, nothing is open.
-  const zooming = zoom?.parent ?? null;
+  // Choosing a parent (or going back) closes any open branch: the branches change.
+  const hang = parents?.find((p) => p.chosen)?.id ?? null;
   useEffect(() => {
-    if (zooming || cameFrom) select(null);
-  }, [zooming, cameFrom]); // eslint-disable-line react-hooks/exhaustive-deps
+    select(null);
+  }, [hang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <View style={styles.flex}>
@@ -110,10 +108,7 @@ export function CheckTree({ head, parents, topics, selected: chosen, onSelect, r
       <Tree3D
         head={head}
         parents={parents}
-        zoom={zoom ? { parent: zoom.parent, into: toBranch(zoom.into), count: zoom.count, sub: zoom.sub } : null}
-        onZoomed={onZoomed}
-        front={cameFrom}
-        trail={cameFrom}
+        onHead={onHead}
         branches={branches}
         selected={open ? open.id : null}
         onSelect={select}
@@ -138,7 +133,7 @@ export function CheckTree({ head, parents, topics, selected: chosen, onSelect, r
         steerable={steerable}
         onTurn={sky.set}
       />
-      {!open && topics.length ? <Text style={[styles.hint, styles.screenGap, { color: c.text3 }]}>Tap to open branch</Text> : null}
+      {!open && topics.length ? <Text style={[styles.hint, styles.screenGap, { color: c.text3 }]}>{hint ?? "Tap to open branch"}</Text> : null}
       {extra ? <View style={[styles.screenGap, styles.extraGap]}>{extra}</View> : null}
       </ScrollView>
       {footer ? <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 10) }]}>{footer}</View> : null}
@@ -161,7 +156,7 @@ interface DetailProps {
  * An open branch, on its own screen on the tree: its name, then everything it found, lined up under
  * it (no lines join them). A branch made of sections (Insight, Signals, Authenticity) shows each
  * section on its own row that opens by itself; with one or two sections they start open, with more
- * only the first does. A branch that stands for another audit (the umbrella trees) links to it.
+ * only the first does. A branch that stands for another audit (a parent's audits) links to it.
  */
 function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl, onOpenReport, reduceMotion }: DetailProps) {
   const c = useColors();
@@ -183,7 +178,7 @@ function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl
       key: "detail",
       node: <Text style={[styles.body, styles.indent, { color: topic.lead ? c.text : c.text2 }, topic.lead ? styles.leadText : null]}>{topic.detail}</Text>,
     });
-  if (topic.reportId) below.push({ key: "open", node: <Action color={c.accent} label={topic.action ?? "Open this audit ›"} onPress={() => onOpenReport(topic.reportId!)} /> });
+  if (topic.reportId) below.push({ key: "open", node: <Action color={c.accent} label="Open this audit ›" onPress={() => onOpenReport(topic.reportId!)} /> });
   if (topic.url) below.push({ key: "site", node: <Action color={color} label={`Visit ${hostOf(topic.url)} ›`} onPress={() => onOpenUrl(topic.url!)} /> });
   topic.leaves.forEach((leaf) =>
     below.push({

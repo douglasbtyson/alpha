@@ -2,7 +2,7 @@ import * as Haptics from "expo-haptics";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, Image, PanResponder, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { GLASS, fanOf, glassLook, mix, panePose, withAlpha, type PanePose } from "../lib/glass";
+import { GLASS, fanOf, glassLook, panePose, withAlpha, type PanePose } from "../lib/glass";
 import { swayAt } from "../lib/sway";
 import { useColors } from "../lib/theme";
 import { PARENTS, RING, STEER, angleDiff, cardWidth, edgePoint, frontSpin, parentShift, parentSpots, project, ringAngle, ringPoint, rotate, stageLayout, steerFor, type Vec3 } from "../lib/tree3d";
@@ -41,29 +41,26 @@ export interface Head3D {
   working?: boolean;
 }
 
-/** A parent of the audit above its screen (Recent Audits, Similar Audits): tap it to zoom into that tree. */
+/**
+ * A parent of the audit above its screen (Recent Audits, Similar Audits). Tap it and its audits
+ * become the branches, each hanging from it on an arm of its own.
+ */
 export interface Parent3D {
   id: string;
   title: string;
   color: string;
-  /** Read out after the name, e.g. "Shows the latest audits as a tree". */
+  /** Read out after the name, e.g. "Shows the latest audits under this one". */
   hint?: string;
   onPress(): void;
-  /** Faded to 10%: the other parent, once you've zoomed into one. */
+  /**
+   * Its audits are the branches now, each hanging from it by an arm, and its arm to this audit is the
+   * way you just came: violet (at this audit) to blue (at it).
+   */
+  chosen?: boolean;
+  /** Faded to 30%, with its arm: the other parent, while one is chosen. */
   dim?: boolean;
-  /** Not shown, but keeps its place: the parent you've zoomed into, now in the middle. */
-  hidden?: boolean;
-  /** The way you just came: its arm goes from violet (at the parent) to blue (at this audit). */
+  /** The way you came here: its arm goes from violet (at the parent) to blue (at this audit). */
   trail?: boolean;
-}
-
-/** Zooming into a parent: which one, the branch this audit becomes on its tree, and how many branches that tree has. */
-export interface Zoom3D {
-  parent: string;
-  into: Branch3D;
-  count: number;
-  /** The line under the parent's name once it's in the middle, e.g. "The last 24 hours". */
-  sub?: string;
 }
 
 interface Props {
@@ -81,17 +78,8 @@ interface Props {
   onSteering?(steering: boolean): void;
   /** False: sideways drags don't turn the tree (a new audit's screen). It still sways. */
   steerable?: boolean;
-  /**
-   * Zoom into a parent: it moves to the middle, where this audit was; the other parent and its arm
-   * fade to 10%; this audit's branches fade out; and this audit shrinks into the front branch of the
-   * parent's tree (`into`). Then `onZoomed` is called, and the caller shows the parent's tree.
-   */
-  zoom?: Zoom3D | null;
-  onZoomed?(): void;
-  /** A branch that is at the front and center when it appears, already grown: on a parent's tree, the audit you came from. */
-  front?: string | null;
-  /** The branch you just came from: the trunk and its arm go from blue (at the top) to violet (at it). */
-  trail?: string | null;
+  /** Tapping the subject's screen with no branch open (e.g. to go back from a parent's audits to this audit's own branches). */
+  onHead?(): void;
   /**
    * Told how the tree is turned whenever it moves: `turn` is the ring's turn plus any drag and sway
    * (radians, positive brings the front rightward), `tip` how far it is tipped (radians, positive
@@ -132,13 +120,32 @@ const OPEN_RADIUS = 18;
 const BEHIND = 0.25;
 /** Room under an open screen, for its thickness and for the little it moves when the tree is dragged. */
 const OPEN_BELOW = 24;
-/** Zooming into a parent takes this long (ms). This audit's branches are gone by this share of it, and it turns into a branch over the end of it. */
-const ZOOM_MS = 850;
-const KIDS_GONE = 0.55;
-const BECOME = 0.45;
-const BECOME_END = 0.8;
-/** The other parent, once you've zoomed into one, and its arm. */
-const DIM = 0.1;
+/**
+ * Choosing a parent (or going back): the branches there were fade out over this long (ms); a moment
+ * later the new ones fade in where they belong, over this long. New branches that turn up within
+ * SWAP_WINDOW of that fade in too, rather than growing out from the trunk.
+ */
+const SWAP_OUT_MS = 300;
+const SWAP_IN_DELAY = 150;
+const SWAP_IN_MS = 450;
+const SWAP_WINDOW = 1200;
+/** The other parent while one is chosen, and its arm; and how long a parent takes to fade or light up (ms). */
+const DIM = 0.3;
+const PARENT_MS = 300;
+
+/** A branch that has just been replaced (choosing a parent, or going back), fading out where it was. */
+interface Ghost {
+  b: Branch3D;
+  /** Where it was around the ring (radians, with the ring's turn), and how far out (share of the ring's radius). */
+  angle: number;
+  rf: number;
+  /** Its card's width before it is sized for its distance. */
+  w: number;
+  /** The parent it hung from, or null for the trunk. */
+  from: string | null;
+  /** Its opacity, 1 down to 0. */
+  o: number;
+}
 
 /** From a to b, t of the way (exactly b once there, so a still screen gets no updates). */
 const lerp = (a: number, b: number, t: number) => (t >= 1 ? b : t <= 0 ? a : a + (b - a) * t);
@@ -209,7 +216,6 @@ function Edge({
   back,
   opacity = 1,
   origin,
-  scale = 1,
 }: {
   left: number;
   top: number;
@@ -222,8 +228,6 @@ function Edge({
   back: string;
   opacity?: number;
   origin?: string;
-  /** Shrinks it, about `origin` (an audit's screen shrinking into a branch). */
-  scale?: number;
 }) {
   return (
     <>
@@ -235,8 +239,8 @@ function Edge({
             pointerEvents="none"
             style={{
               position: "absolute",
-              left: left + pose.edgeX * f * scale,
-              top: top + pose.edgeY * f * scale,
+              left: left + pose.edgeX * f,
+              top: top + pose.edgeY * f,
               width,
               height,
               borderRadius: radius,
@@ -244,7 +248,7 @@ function Edge({
               borderColor: color,
               backgroundColor: i === GLASS.slices - 1 ? back : "transparent",
               opacity,
-              transform: scale === 1 ? turn(pose) : [...turn(pose), { scale }],
+              transform: turn(pose),
               transformOrigin: origin,
             }}
           />
@@ -277,8 +281,12 @@ interface Spin {
  * across the phone, with its details on that same screen, under its title. The open screen holds
  * still while the tree sways behind it, and turns a little when the tree is dragged. Tap its title
  * (or the subject) to close it. New branches grow out from the trunk.
+ *
+ * Tap a parent above the subject and the subject stays put while its branches fade out and the
+ * parent's audits fade in below it, each on its own screen, hanging from the parent by an arm; the
+ * other parent fades to 30%. Tap the parent again (or the subject) to go back.
  */
-export function Tree3D({ head, parents = [], branches, selected, onSelect, reduceMotion, width, detail, onSteering, steerable = true, onTurn, zoom = null, onZoomed, front: frontBranch = null, trail = null }: Props) {
+export function Tree3D({ head, parents = [], branches, selected, onSelect, reduceMotion, width, detail, onSteering, steerable = true, onTurn, onHead }: Props) {
   const c = useColors();
   const [boxH, setBoxH] = useState(70);
   const [openH, setOpenH] = useState(0);
@@ -291,8 +299,9 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
   const layout = stageLayout(width, boxH, padTop, BELOW, cardW, tallest);
   const { radius: R, trunk: L } = layout;
 
-  // Each branch eases to its place around the ring, and grows out from the trunk when it first appears.
-  const anim = useRef(new Map<string, { a: number; r: number }>());
+  // Each branch eases to its place around the ring, and grows out from the trunk when it first appears
+  // (or, just after a parent is chosen or you go back, fades in where it belongs: `o`, after `wait` ms).
+  const anim = useRef(new Map<string, { a: number; r: number; o: number; wait: number }>());
   const targets = useRef<{ id: string; a: number }[]>([]);
   targets.current = branches.map((b, i) => ({ id: b.id, a: ringAngle(i, n) }));
   const radiusRef = useRef(R);
@@ -312,20 +321,35 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
     spin.current = { shown: start, from: start, to: start, t: 1, ms: TURN_MS, target: start };
   }
   if (selIndex >= 0) spin.current.target = frontSpin(selIndex, n);
-  // On a parent's tree, the audit you came from starts at the front and center.
-  const frontIndex = frontBranch ? branches.findIndex((b) => b.id === frontBranch) : -1;
-  const frontKey = frontIndex >= 0 ? `${frontBranch}@${frontIndex}/${n}` : null;
-  const frontSeen = useRef<string | null>(null);
-  if (frontKey !== frontSeen.current) {
-    frontSeen.current = frontKey;
-    // Leaving a parent's tree, the audit's own ring starts facing you again.
-    if (selIndex < 0) {
-      const a = frontKey ? frontSpin(frontIndex, n) : 0;
-      spin.current = { shown: a, from: a, to: a, t: 1, ms: TURN_MS, target: a };
-    }
-  }
   // Which branch's screen is open (or opening, or closing), and how far open it is (0–1).
   const open = useRef<{ id: string | null; t: number }>({ id: null, t: 0 });
+
+  // The parent whose audits are the branches (null: this audit's own branches hang from the trunk).
+  // When it changes, the branches there were fade out where they are, the ring turns back to face you,
+  // and the new branches fade in. `hangAt` is how far the trunk has faded away (1: gone).
+  const hang = parents.find((pa) => pa.chosen)?.id ?? null;
+  const hangWant = useRef(hang);
+  hangWant.current = hang;
+  const hangAt = useRef(hang ? 1 : 0);
+  const ghosts = useRef<Ghost[]>([]);
+  const swapAt = useRef(-Infinity);
+  const lastPlaced = useRef<Ghost[]>([]);
+  const hangSeen = useRef(hang);
+  if (hangSeen.current !== hang) {
+    const from = hangSeen.current;
+    hangSeen.current = hang;
+    ghosts.current = lastPlaced.current.map((g) => ({ ...g, from }));
+    swapAt.current = clock.current.t;
+    anim.current.clear();
+    open.current = { id: null, t: 0 };
+    // The ring turns back to face you (the old branches stay where they were as they fade).
+    spin.current.target = selIndex >= 0 ? frontSpin(selIndex, n) : 0;
+  }
+  // Each parent's opacity (the other one fades to 30% while one is chosen) and how lit up it is (chosen: 1).
+  const parentAnim = useRef(new Map<string, { o: number; on: number }>());
+  const parentGoals = useRef<{ id: string; o: number; on: number }[]>([]);
+  parentGoals.current = parents.map((pa) => ({ id: pa.id, o: pa.dim ? DIM : 1, on: pa.chosen ? 1 : 0 }));
+  for (const g of parentGoals.current) if (!parentAnim.current.has(g.id)) parentAnim.current.set(g.id, { o: g.o, on: g.on });
   const want = useRef(selected);
   want.current = selected;
   // How tall the open screen is: it follows its details when they get longer or shorter.
@@ -343,15 +367,6 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
   const canSteer = useRef(steerable);
   canSteer.current = steerable;
 
-  // Zooming into a parent: how far along it is (0–1), and whether the caller has been told it's done.
-  const zoomAt = useRef<{ parent: string | null; t: number; told: boolean }>({ parent: null, t: 0, told: false });
-  const zoomWant = useRef(zoom);
-  zoomWant.current = zoom;
-  const zoomed = useRef(onZoomed);
-  zoomed.current = onZoomed;
-  // The branch that appears at the front, already grown (the audit you came from).
-  const frontId = useRef(frontBranch);
-  frontId.current = frontBranch;
 
   const settle = useCallback((dt: number) => {
     const still = !motion.current;
@@ -363,8 +378,16 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
       seen.add(t.id);
       let s = anim.current.get(t.id);
       if (!s) {
-        s = { a: t.a, r: still || t.id === frontId.current ? r0 : 0 };
+        // A parent's audits (and this audit's own branches, just after going back) fade in where they belong.
+        const fadeIn = !still && (hangWant.current !== null || clock.current.t - swapAt.current < SWAP_WINDOW);
+        s = fadeIn ? { a: t.a, r: r0, o: 0, wait: SWAP_IN_DELAY } : { a: t.a, r: still ? r0 : 0, o: 1, wait: 0 };
         anim.current.set(t.id, s);
+      }
+      if (s.o < 1) {
+        if (still) s.o = 1;
+        else if (s.wait > 0) s.wait -= dt;
+        else s.o = Math.min(1, s.o + dt / SWAP_IN_MS);
+        moving = true;
       }
       const da = angleDiff(s.a, t.a);
       const dr = r0 - s.r;
@@ -410,31 +433,34 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
       moving = true;
     }
 
-    // Zooming into a parent.
-    const z = zoomAt.current;
-    const zw = zoomWant.current;
-    if (!zw) {
-      z.parent = null;
-      z.t = 0;
-      z.told = false;
-    } else {
-      if (z.parent !== zw.parent) {
-        z.parent = zw.parent;
-        z.t = 0;
-        z.told = false;
-      }
-      if (z.t < 1) {
-        z.t = still ? 1 : Math.min(1, z.t + dt / ZOOM_MS);
-        moving = true;
-      }
+    // Choosing a parent: the branches there were fade out, the trunk fades away (or back), and the
+    // parents fade and light up.
+    if (ghosts.current.length) {
+      for (const g of ghosts.current) g.o = still ? 0 : g.o - dt / SWAP_OUT_MS;
+      ghosts.current = ghosts.current.filter((g) => g.o > 0);
+      moving = true;
+    }
+    const goal = hangWant.current ? 1 : 0;
+    if (hangAt.current !== goal) {
+      const d = still ? 1 : dt / SWAP_IN_MS;
+      hangAt.current = goal ? Math.min(1, hangAt.current + d) : Math.max(0, hangAt.current - d);
+      moving = true;
+    }
+    for (const g of parentGoals.current) {
+      const pa = parentAnim.current.get(g.id);
+      if (!pa || (pa.o === g.o && pa.on === g.on)) continue;
+      const d = still ? 1 : dt / PARENT_MS;
+      pa.o = g.o > pa.o ? Math.min(g.o, pa.o + d) : Math.max(g.o, pa.o - d);
+      pa.on = g.on > pa.on ? Math.min(g.on, pa.on + d) : Math.max(g.on, pa.on - d);
+      moving = true;
     }
 
     // The open screen fits its details: straight away while it opens, smoothly when they change after.
-    const goal = goalH.current;
-    if (Math.abs(goal - fit.current) > 0.5) {
-      fit.current = still || o.t < 1 ? goal : fit.current + (goal - fit.current) * (1 - Math.exp(-dt / FIT_MS));
+    const fitTo = goalH.current;
+    if (Math.abs(fitTo - fit.current) > 0.5) {
+      fit.current = still || o.t < 1 ? fitTo : fit.current + (fitTo - fit.current) * (1 - Math.exp(-dt / FIT_MS));
       moving = true;
-    } else fit.current = goal;
+    } else fit.current = fitTo;
     return moving;
   }, []);
 
@@ -462,12 +488,6 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
       s.t += dt;
       const moving = settle(dt);
       const back = turnBack(dt);
-      // Once the zoom has finished, the caller shows the parent's tree.
-      const z = zoomAt.current;
-      if (z.parent && z.t >= 1 && !z.told) {
-        z.told = true;
-        zoomed.current?.();
-      }
       const byHand = dragged.current;
       dragged.current = false;
       if (moving || byHand || back === "turning" || (motion.current && t - s.drawn >= FRAME_MS)) {
@@ -527,9 +547,10 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
   });
 
   const ids = branches.map((b) => b.id).join("|");
+  const looks = parents.map((pa) => `${pa.id}:${pa.dim ? 1 : 0}${pa.chosen ? 1 : 0}`).join("|");
   useEffect(() => {
     kick();
-  }, [kick, ids, R, reduceMotion, selected, openH, zoom?.parent]);
+  }, [kick, ids, R, reduceMotion, selected, openH, looks]);
   useEffect(
     () => () => {
       if (frame.current !== null) cancelAnimationFrame(frame.current);
@@ -597,59 +618,43 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
   useEffect(() => {
     tellTurn.current?.(turnNow, tipNow);
   }, [turnNow, tipNow]);
+  // Just after choosing a parent or going back, new branches fade in where they belong.
+  const fresh = hang !== null || clock.current.t - swapAt.current < SWAP_WINDOW;
   const placed = branches.map((b) => {
-    const s = anim.current.get(b.id) ?? { a: targets.current.find((t) => t.id === b.id)?.a ?? 0, r: reduceMotion || b.id === frontBranch ? R : 0 };
+    const s = anim.current.get(b.id) ?? { a: targets.current.find((t) => t.id === b.id)?.a ?? 0, r: reduceMotion || fresh ? R : 0, o: reduceMotion || !fresh ? 1 : 0, wait: 0 };
     const angle = s.a + turned;
     const world = ringPoint(angle, s.r, L);
     const r = rest(world);
     const k = cardSize(r.scale) * Math.max(0.35, s.r / R);
-    return { b, angle, p: at(world), near: r.depth, k, w: cardW * k, h: cardH(b) * k, pose: panePose(screenYaw + fanOf(angle), screenPitch, GLASS.depth * k) };
+    return { b, angle, rf: s.r / R, fade: s.o, p: at(world), near: r.depth, k, w: cardW * k, h: cardH(b) * k, pose: panePose(screenYaw + fanOf(angle), screenPitch, GLASS.depth * k) };
   });
+  // Kept for the next frame: if a parent is chosen (or you go back) meanwhile, these fade out where they are.
+  lastPlaced.current = placed.map((q) => ({ b: q.b, angle: q.angle, rf: q.rf, w: cardW, from: hang, o: q.fade }));
 
-  // ---- Zooming into a parent ----
-  // The parent moves to the middle, where this audit was, and grows into its screen; this audit's
-  // branches fade out; and this audit's screen shrinks down to the front of the ring, where it is a
-  // branch of the parent's tree (sized and placed for that tree), and turns into that branch's card.
+  // ---- The parents ----
+  // Above the subject's screen, each on a diagonal arm from the middle of its top edge. They turn and
+  // lean like the subject's screen, face a little outward, and sit a little behind it.
   const subjectYaw = GLASS.subjectFollow * yawDeg;
   const subjectPitch = GLASS.subjectFollow * pitchDeg - GLASS.leanBack;
   const subjectPose = panePose(subjectYaw, subjectPitch);
-  const z = zoomAt.current;
-  const zooming = zoom && z.parent === zoom.parent ? zoom : null;
-  const ze = zooming ? easeInOut(z.t) : 0;
-  const kidsFade = zooming ? 1 - clamp01(z.t / KIDS_GONE) : 1;
-  let sub = { x: root.x, bottom: layout.rootY, shrink: 1, pose: subjectPose, fade: 1 };
-  let becoming: { x: number; y: number; w: number; h: number; k: number; pose: PanePose; o: number; b: Branch3D } | null = null;
-  if (zooming) {
-    const cw2 = cardWidth(zooming.count);
-    const ch2 = cardH(zooming.into);
-    const lay2 = stageLayout(width, boxH, padTop, BELOW, cw2, Math.max(RING.cardH, ch2));
-    const L2 = lay2.trunk;
-    const spot2 = ringPoint(0, lay2.radius, L2);
-    const seen2 = (p: Vec3) => project(rotate(p, yaw, pitch, L2), lay2.view);
-    const f2 = seen2(spot2);
-    const y2 = f2.y + lay2.rootY - seen2({ x: 0, y: 0, z: 0 }).y;
-    const k2 = cardSize(project(rotate(spot2, 0, RING.pitch, L2), lay2.view).scale);
-    const w2 = cw2 * k2;
-    const h2 = ch2 * k2;
-    const swap = clamp01((z.t - BECOME) / (BECOME_END - BECOME));
-    const zYaw = lerp(subjectYaw, screenYaw, ze);
-    const zPitch = lerp(subjectPitch, screenPitch, ze);
-    sub = {
-      x: lerp(root.x, f2.x, ze),
-      bottom: lerp(layout.rootY, y2 + h2 / 2, ze),
-      shrink: lerp(1, w2 / boxW, ze),
-      pose: panePose(zYaw, zPitch),
-      fade: 1 - swap,
-    };
-    // The card rides along with the shrinking screen (same width, same bottom edge) while one turns into the other.
-    const s2 = (boxW * sub.shrink) / w2;
-    becoming = { x: sub.x, y: sub.bottom - (h2 * s2) / 2, w: w2 * s2, h: h2 * s2, k: k2 * s2, pose: panePose(zYaw, zPitch, GLASS.depth * k2 * s2), o: swap, b: zooming.into };
-  }
-
-  // The way you just came, on a parent's tree: blue at the top of the trunk, violet at the branch you came from.
-  const trailQ = trail ? placed.find((q) => q.b.id === trail) : undefined;
-  const trailEnd = trailQ ? edgePoint(hub, trailQ.p, trailQ.w * trailQ.pose.scaleX, trailQ.h * trailQ.pose.scaleY) : null;
-  const trailMid = trailEnd ? mix(c.hue.blue, c.hue.violet, Math.hypot(hub.x - root.x, hub.y - root.y) / Math.max(1, Math.hypot(hub.x - root.x, hub.y - root.y) + Math.hypot(trailEnd.x - hub.x, trailEnd.y - hub.y))) : null;
+  const crown = { x: root.x, y: layout.rootY - boxH * subjectPose.scaleY };
+  const spots = parentSpots(width, parents.length);
+  const parentAt = new Map<string, { x: number; bottom: number; w: number; pose: PanePose; end: { x: number; y: number } }>();
+  parents.forEach((pa, i) => {
+    const spot = spots[i]!;
+    const side = Math.sign(spot.x - root.x);
+    const x = parentShift(spot.x, root.x, GLASS.subjectFollow * yaw);
+    const bottom = PAD_TOP + PARENTS.h;
+    const pose = panePose(subjectYaw + side * GLASS.fan * 0.5, subjectPitch, GLASS.depth * 0.6);
+    // The arms meet the parent's bottom edge a little in from its middle, toward the trunk.
+    const off = (root.x - x) * PARENTS.attach * pose.scaleX;
+    parentAt.set(pa.id, { x, bottom, w: spot.w, pose, end: { x: x + off, y: bottom + off * Math.tan(pose.skewY * DEG) } });
+  });
+  // Where the branches hang from: the hub at the bottom of the trunk, or the chosen parent (its audits).
+  const stemOf = (id: string | null) => (id ? parentAt.get(id)?.end : undefined) ?? hub;
+  const stem = stemOf(hang);
+  // The trunk fades away while the branches hang from a parent.
+  const trunkO = 1 - hangAt.current;
 
   // The open branch's screen grows from its place at the front of the ring into a screen across the
   // phone. Open, it holds still while the tree sways, and only turns a little when it is dragged.
@@ -707,95 +712,54 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
       />
     ),
   });
-  layers.push({ depth: 0.5, node: <Line key="trunk" a={root} b={hub} color={c.borderStrong} width={4} gradient={trailMid ? [c.hue.blue, trailMid] : undefined} /> });
-  layers.push({
-    depth: 0.5,
-    node: <View key="hub" pointerEvents="none" style={[styles.hub, { left: hub.x - 6, top: hub.y - 6, backgroundColor: trailMid ?? c.borderStrong }]} />,
-  });
+  if (trunkO > 0.01) {
+    layers.push({ depth: 0.5, node: <Line key="trunk" a={root} b={hub} color={c.borderStrong} width={4} opacity={trunkO} /> });
+    layers.push({
+      depth: 0.5,
+      node: <View key="hub" pointerEvents="none" style={[styles.hub, { left: hub.x - 6, top: hub.y - 6, backgroundColor: c.borderStrong, opacity: trunkO }]} />,
+    });
+  }
 
-  for (const q of placed) {
+  /** A branch's screen on the ring, and the line it hangs from (to the hub, or up to a parent). */
+  const pushCard = (
+    key: string,
+    q: { b: Branch3D; p: ReturnType<typeof at>; k: number; w: number; h: number; pose: PanePose },
+    o: number,
+    lineO: number,
+    from: { x: number; y: number },
+    isSel: boolean,
+    onPress?: () => void,
+  ) => {
     const { b, p, k, w: cw, h: ch, pose } = q;
-    const isSel = selected === b.id;
-
-    if (q === opening && sheet && cover) {
-      // The branch fades away as its screen opens: no line joins the open screen to the tree.
-      const fade = 1 - sheet.e;
-      if (fade > 0.02) {
-        const joint = edgePoint(hub, { x: (cover.l + cover.r) / 2, y: (cover.t + cover.b) / 2 }, cover.r - cover.l, cover.b - cover.t);
-        layers.push({ depth: p.depth - 0.0002, node: <Line key={`spoke-${b.id}`} a={hub} b={joint} color={b.color} width={2.6 * k} opacity={fade} /> });
-        layers.push({
-          depth: p.depth - 0.00015,
-          node: (
-            <View
-              key={`joint-${b.id}`}
-              pointerEvents="none"
-              style={[styles.joint, { left: joint.x - 3.5 * k, top: joint.y - 3.5 * k, width: 7 * k, height: 7 * k, borderRadius: 3.5 * k, backgroundColor: b.color, opacity: fade }]}
-            />
-          ),
-        });
-      }
-      continue;
-    }
-
-    // Screens behind the open screen fade, so its words stay easy to read.
-    let behind = 0;
-    if (sheet && cover) {
-      const across = clamp01((Math.min(p.x + cw / 2, cover.r) - Math.max(p.x - cw / 2, cover.l)) / cw);
-      const down = clamp01((Math.min(p.y + ch / 2, cover.b) - Math.max(p.y - ch / 2, cover.t)) / ch);
-      behind = across * down * sheet.e;
-    }
-    // While zooming into a parent, this audit's branches fade out.
-    const o = (isSel ? 1 : selected ? 0.55 : 0.72 + 0.28 * q.near) * (1 - (1 - BEHIND) * behind) * kidsFade;
     const radius = 12 * k;
     const look = glassLook(b.color, c.glass, isSel || b.glow ? "strong" : "normal");
-    // The branch stops where it meets its screen, so it doesn't show through the glass.
-    const joint = edgePoint(hub, p, cw * pose.scaleX, ch * pose.scaleY);
-    const trailed = q === trailQ && trailMid;
-    layers.push({
-      depth: p.depth - 0.0002,
-      node: trailed ? (
-        <Line key={`spoke-${b.id}`} a={hub} b={joint} color={b.color} width={4} gradient={[trailMid, c.hue.violet]} />
-      ) : (
-        <Line key={`spoke-${b.id}`} a={hub} b={joint} color={b.color} width={2.6 * k} opacity={(isSel ? 1 : 0.85 * o) * (isSel ? kidsFade : 1)} />
-      ),
-    });
+    // The line stops where it meets the screen, so it doesn't show through the glass.
+    const joint = edgePoint(from, p, cw * pose.scaleX, ch * pose.scaleY);
+    layers.push({ depth: p.depth - 0.0002, node: <Line key={`${key}spoke`} a={from} b={joint} color={b.color} width={2.6 * k} opacity={lineO} /> });
     layers.push({
       depth: p.depth - 0.00015,
       node: (
         <View
-          key={`joint-${b.id}`}
+          key={`${key}joint`}
           pointerEvents="none"
-          style={[
-            styles.joint,
-            { left: joint.x - 3.5 * k, top: joint.y - 3.5 * k, width: 7 * k, height: 7 * k, borderRadius: 3.5 * k, backgroundColor: trailed ? c.hue.violet : b.color, opacity: isSel ? kidsFade : o },
-          ]}
+          style={[styles.joint, { left: joint.x - 3.5 * k, top: joint.y - 3.5 * k, width: 7 * k, height: 7 * k, borderRadius: 3.5 * k, backgroundColor: b.color, opacity: isSel ? lineO : o }]}
         />
       ),
     });
     layers.push({
       depth: p.depth - 0.0001,
-      node: (
-        <Edge
-          key={`edge-${b.id}`}
-          left={p.x - cw / 2}
-          top={p.y - ch / 2}
-          width={cw}
-          height={ch}
-          radius={radius}
-          line={1.5 * k}
-          pose={pose}
-          color={look.edge}
-          back={look.back}
-          opacity={o}
-        />
-      ),
+      node: <Edge key={`${key}edge`} left={p.x - cw / 2} top={p.y - ch / 2} width={cw} height={ch} radius={radius} line={1.5 * k} pose={pose} color={look.edge} back={look.back} opacity={o} />,
     });
     layers.push({
       depth: p.depth,
       node: (
         <Pressable
-          key={`card-${b.id}`}
-          onPress={() => choose(isSel ? null : b.id)}
+          key={`${key}card`}
+          onPress={onPress}
+          disabled={!onPress}
+          pointerEvents={onPress ? "auto" : "none"}
+          accessibilityElementsHidden={!onPress}
+          importantForAccessibility={onPress ? "auto" : "no-hide-descendants"}
           hitSlop={4}
           accessibilityRole="button"
           accessibilityLabel={spoken(b)}
@@ -825,6 +789,51 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
         </Pressable>
       ),
     });
+  };
+
+  for (const q of placed) {
+    const { b, p, k, w: cw, h: ch } = q;
+    const isSel = selected === b.id;
+
+    if (q === opening && sheet && cover) {
+      // The branch fades away as its screen opens: no line joins the open screen to the tree.
+      const fade = 1 - sheet.e;
+      if (fade > 0.02) {
+        const joint = edgePoint(stem, { x: (cover.l + cover.r) / 2, y: (cover.t + cover.b) / 2 }, cover.r - cover.l, cover.b - cover.t);
+        layers.push({ depth: p.depth - 0.0002, node: <Line key={`b-${b.id}-spoke`} a={stem} b={joint} color={b.color} width={2.6 * k} opacity={fade} /> });
+        layers.push({
+          depth: p.depth - 0.00015,
+          node: (
+            <View
+              key={`b-${b.id}-joint`}
+              pointerEvents="none"
+              style={[styles.joint, { left: joint.x - 3.5 * k, top: joint.y - 3.5 * k, width: 7 * k, height: 7 * k, borderRadius: 3.5 * k, backgroundColor: b.color, opacity: fade }]}
+            />
+          ),
+        });
+      }
+      continue;
+    }
+
+    // Screens behind the open screen fade, so its words stay easy to read.
+    let behind = 0;
+    if (sheet && cover) {
+      const across = clamp01((Math.min(p.x + cw / 2, cover.r) - Math.max(p.x - cw / 2, cover.l)) / cw);
+      const down = clamp01((Math.min(p.y + ch / 2, cover.b) - Math.max(p.y - ch / 2, cover.t)) / ch);
+      behind = across * down * sheet.e;
+    }
+    const o = (isSel ? 1 : selected ? 0.55 : 0.72 + 0.28 * q.near) * (1 - (1 - BEHIND) * behind) * q.fade;
+    pushCard(`b-${b.id}-`, q, o, isSel ? q.fade : 0.85 * o, stem, isSel, () => choose(isSel ? null : b.id));
+  }
+
+  // The branches there were before a parent was chosen (or before going back), fading out where they were.
+  for (const g of ghosts.current) {
+    const world = ringPoint(g.angle, g.rf * R, L);
+    const r = rest(world);
+    const k = cardSize(r.scale) * Math.max(0.35, g.rf);
+    const q = { b: g.b, p: at(world), k, w: g.w * k, h: cardH(g.b) * k, pose: panePose(screenYaw + fanOf(g.angle), screenPitch, GLASS.depth * k) };
+    const o = (0.72 + 0.28 * r.depth) * g.o;
+    pushCard(`g-${g.b.id}-`, q, o, 0.85 * o, stemOf(g.from), false);
   }
   layers.sort((p, q) => p.depth - q.depth);
 
@@ -880,119 +889,57 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
     );
   }
 
-  // The parents above the subject's screen, each on a diagonal arm from the middle of its top edge.
-  // They turn and lean like the subject's screen, face a little outward, and sit a little behind it.
-  // While zooming into one, it moves to the middle and grows into the screen there, its arm follows
-  // this audit's screen down and turns blue (the parent) to violet (this audit), and the other one
-  // and its arm fade to 10%.
-  const crown = { x: root.x, y: layout.rootY - boxH * subjectPose.scaleY };
-  const subCrown = { x: sub.x, y: sub.bottom - boxH * sub.shrink * sub.pose.scaleY };
+  // The parents, on their arms. The chosen one lights up, and its arm is the way you just came:
+  // violet at this audit, blue at the parent; the other one and its arm fade to 30%. On an audit you
+  // came to from a parent, that parent's arm goes the other way: violet at the parent, blue here.
   const armNodes: ReactNode[] = [];
   const parentNodes: ReactNode[] = [];
-  let grower: ReactNode = null;
-  if (parents.some((pa) => !pa.hidden)) {
-    const spots = parentSpots(width, parents.length);
-    const restBottom = PAD_TOP + PARENTS.h;
+  if (parents.length) {
     let crownO = 0;
-    parents.forEach((pa, i) => {
-      if (pa.hidden) return;
-      const spot = spots[i]!;
-      const side = Math.sign(spot.x - root.x);
-      const px = parentShift(spot.x, root.x, GLASS.subjectFollow * yaw);
-      const restYaw = subjectYaw + side * GLASS.fan * 0.5;
-      const chosen = zooming?.parent === pa.id;
-      const opacity = pa.dim ? DIM : zooming && !chosen ? lerp(1, DIM, ze) : 1;
-      const x = chosen ? lerp(px, root.x, ze) : px;
-      const bottom = chosen ? lerp(restBottom, layout.rootY, ze) : restBottom;
-      const pose = panePose(chosen ? lerp(restYaw, subjectYaw, ze) : restYaw, subjectPitch, GLASS.depth * (chosen ? lerp(0.6, 1, ze) : 0.6));
-      // The arm meets the parent's bottom edge a little in from its middle, toward the trunk.
-      const off = (root.x - x) * PARENTS.attach * pose.scaleX;
-      const end = { x: x + off, y: bottom + off * Math.tan(pose.skewY * DEG) };
-      if (chosen) {
-        armNodes.push(<Line key={`arm-${pa.id}`} a={subCrown} b={end} color={c.borderStrong} width={4} opacity={1 - ze} />);
-        armNodes.push(<Line key={`trail-${pa.id}`} a={subCrown} b={end} color={c.hue.blue} width={4} opacity={ze} gradient={[c.hue.violet, c.hue.blue]} />);
+    let crownColor = c.borderStrong;
+    for (const pa of parents) {
+      const g = parentAt.get(pa.id)!;
+      const { o, on } = parentAnim.current.get(pa.id) ?? { o: pa.dim ? DIM : 1, on: pa.chosen ? 1 : 0 };
+      if (on < 1)
         armNodes.push(
-          <View key={`armjoint-${pa.id}`} pointerEvents="none" style={[styles.joint, { left: end.x - 4, top: end.y - 4, width: 8, height: 8, borderRadius: 4, backgroundColor: c.borderStrong, opacity: 1 - ze }]} />,
+          <Line key={`arm-${pa.id}`} a={crown} b={g.end} color={c.borderStrong} width={4} opacity={o * (1 - on)} gradient={pa.trail ? [c.hue.blue, c.hue.violet] : undefined} />,
         );
-        const height = lerp(PARENTS.h, boxH, ze);
-        grower = <ParentBox key={`parent-${pa.id}`} parent={pa} x={x} bottom={bottom} width={lerp(spot.w, boxW, ze)} height={height} pose={pose} grow={ze} sub={zooming?.sub} />;
-        crownO = Math.max(crownO, 1 - ze);
-        return;
-      }
-      // The way you just came: violet at the parent, blue at this audit.
-      armNodes.push(<Line key={`arm-${pa.id}`} a={crown} b={end} color={c.borderStrong} width={4} opacity={opacity} gradient={pa.trail ? [c.hue.blue, c.hue.violet] : undefined} />);
+      if (on > 0) armNodes.push(<Line key={`path-${pa.id}`} a={crown} b={g.end} color={c.hue.blue} width={4} opacity={o * on} gradient={[c.hue.violet, c.hue.blue]} />);
       armNodes.push(
         <View
           key={`armjoint-${pa.id}`}
           pointerEvents="none"
-          style={[styles.joint, { left: end.x - 4, top: end.y - 4, width: 8, height: 8, borderRadius: 4, backgroundColor: pa.trail ? c.hue.violet : c.borderStrong, opacity }]}
+          style={[styles.joint, { left: g.end.x - 4, top: g.end.y - 4, width: 8, height: 8, borderRadius: 4, backgroundColor: on > 0.5 ? c.hue.blue : pa.trail ? c.hue.violet : c.borderStrong, opacity: o }]}
         />,
       );
-      parentNodes.push(<ParentBox key={`parent-${pa.id}`} parent={pa} x={x} bottom={bottom} width={spot.w} height={PARENTS.h} pose={pose} opacity={opacity} />);
-      crownO = Math.max(crownO, opacity);
-    });
-    const anyTrail = parents.some((pa) => pa.trail && !pa.hidden);
-    armNodes.push(
-      <View key="crown" pointerEvents="none" style={[styles.hub, { left: crown.x - 6, top: crown.y - 6, backgroundColor: anyTrail ? c.hue.blue : c.borderStrong, opacity: crownO }]} />,
-    );
-  }
-
-  // The front branch of the parent's tree, which this audit's screen turns into at the end of a zoom.
-  let becomingNode: ReactNode = null;
-  if (becoming && becoming.o > 0) {
-    const { x, y, w, h, k, pose, o, b } = becoming;
-    const look = glassLook(b.color, c.glass, "normal");
-    becomingNode = (
-      <>
-        <Edge left={x - w / 2} top={y - h / 2} width={w} height={h} radius={12 * k} line={1.5 * k} pose={pose} color={look.edge} back={look.back} opacity={o} />
-        <View
-          pointerEvents="none"
-          style={[
-            styles.card,
-            {
-              left: x - w / 2,
-              top: y - h / 2,
-              width: w,
-              height: h,
-              borderRadius: 12 * k,
-              paddingHorizontal: 7 * k,
-              paddingVertical: b.summary ? 5 * k : 0,
-              borderColor: look.border,
-              borderWidth: 1.5,
-              backgroundColor: look.fill,
-              backgroundImage: look.sheen,
-              boxShadow: look.shadow,
-              opacity: o,
-              transform: turn(pose),
-            },
-          ]}
-        >
-          <CardText branch={b} k={k} />
-        </View>
-      </>
-    );
+      parentNodes.push(<ParentBox key={`parent-${pa.id}`} parent={pa} x={g.x} bottom={g.bottom} width={g.w} height={PARENTS.h} pose={g.pose} opacity={o} on={on} />);
+      crownO = Math.max(crownO, o);
+      if (on > 0.5) crownColor = c.hue.violet;
+      else if (pa.trail && crownColor === c.borderStrong) crownColor = c.hue.blue;
+    }
+    armNodes.push(<View key="crown" pointerEvents="none" style={[styles.hub, { left: crown.x - 6, top: crown.y - 6, backgroundColor: crownColor, opacity: crownO }]} />);
   }
 
   return (
-    <View style={[styles.stage, { height: Math.ceil(stageH) }]} pointerEvents={zooming ? "none" : "auto"} {...pan.panHandlers}>
+    <View style={[styles.stage, { height: Math.ceil(stageH) }]} {...pan.panHandlers}>
       {layers.map((l) => l.node)}
       {armNodes}
       {parentNodes}
       {sheetNode}
       <SubjectBox
         head={head}
-        x={sub.x}
-        bottom={sub.bottom}
+        x={root.x}
+        bottom={layout.rootY}
         width={boxW}
-        pose={sub.pose}
-        shrink={sub.shrink}
-        fade={sub.fade}
+        pose={subjectPose}
         reduceMotion={reduceMotion}
         onHeight={setBoxH}
-        onPress={() => choose(null)}
+        onPress={() => {
+          if (selected || !onHead) return choose(null);
+          if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
+          onHead();
+        }}
       />
-      {becomingNode}
-      {grower}
     </View>
   );
 }
@@ -1059,8 +1006,7 @@ function CardText({ branch: b, k }: { branch: Branch3D; k: number }) {
 /**
  * A parent of the audit (Recent Audits or Similar Audits) on a small glass screen above it, with just
  * its name. It stands on its arm, so it turns and leans about its bottom edge, like the subject's
- * screen. While you zoom into it, it grows (`grow`, 0–1) into the screen in the middle, and the line
- * under its name there (`sub`) fades in.
+ * screen. Chosen (`on`, 0–1), it lights up: brighter glass and a thicker edge.
  */
 function ParentBox({
   parent: pa,
@@ -1070,8 +1016,7 @@ function ParentBox({
   height,
   pose,
   opacity = 1,
-  grow = 0,
-  sub,
+  on = 0,
 }: {
   parent: Parent3D;
   x: number;
@@ -1080,27 +1025,23 @@ function ParentBox({
   height: number;
   pose: PanePose;
   opacity?: number;
-  grow?: number;
-  sub?: string;
+  on?: number;
 }) {
   const c = useColors();
-  const look = glassLook(pa.color, c.glass, "normal");
+  const look = glassLook(pa.color, c.glass, on > 0.5 ? "strong" : "normal");
   const left = x - width / 2;
   const top = bottom - height;
   const origin = "50% 100%";
-  const radius = lerp(13, 16, grow);
-  const size = lerp(14.5, 16, grow);
-  const subFade = clamp01((grow - 0.5) / 0.5);
   return (
     <>
-      <Edge left={left} top={top} width={width} height={height} radius={radius} line={1.5} pose={pose} color={look.edge} back={look.back} origin={origin} opacity={opacity} />
+      <Edge left={left} top={top} width={width} height={height} radius={13} line={1.5} pose={pose} color={look.edge} back={look.back} origin={origin} opacity={opacity} />
       <Pressable
         onPress={pa.onPress}
-        disabled={grow > 0}
         hitSlop={4}
         accessibilityRole="button"
         accessibilityLabel={pa.title}
         accessibilityHint={pa.hint}
+        accessibilityState={{ selected: Boolean(pa.chosen) }}
         style={({ pressed }) => [
           styles.parent,
           {
@@ -1108,11 +1049,10 @@ function ParentBox({
             top,
             width,
             height,
-            borderRadius: radius,
-            paddingHorizontal: lerp(12, 10, grow),
             backgroundColor: look.fill,
             backgroundImage: look.sheen,
             borderColor: look.border,
+            borderWidth: lerp(1.5, 2.5, on),
             boxShadow: look.shadow,
             opacity: pressed ? 0.7 * opacity : opacity,
             transform: turn(pose),
@@ -1120,14 +1060,9 @@ function ParentBox({
           },
         ]}
       >
-        <Text style={[styles.parentTitle, { fontSize: size, lineHeight: size * 1.3, color: c.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.15}>
+        <Text style={[styles.parentTitle, { color: c.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.15}>
           {pa.title}
         </Text>
-        {sub && subFade > 0 ? (
-          <Text style={[styles.sub, { color: c.text3, opacity: subFade, marginTop: 2 }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-            {sub}
-          </Text>
-        ) : null}
       </Pressable>
     </>
   );
@@ -1140,8 +1075,6 @@ function SubjectBox({
   bottom,
   width,
   pose,
-  shrink = 1,
-  fade = 1,
   reduceMotion,
   onHeight,
   onPress,
@@ -1151,9 +1084,6 @@ function SubjectBox({
   bottom: number;
   width: number;
   pose: PanePose;
-  /** Shrinks it about its bottom edge, and fades it: zooming into a parent, it becomes a branch of the parent's tree. */
-  shrink?: number;
-  fade?: number;
   reduceMotion: boolean;
   onHeight(h: number): void;
   onPress(): void;
@@ -1174,7 +1104,7 @@ function SubjectBox({
   const origin = "50% 100%";
   return (
     <>
-      <Edge left={left} top={top} width={width} height={h} radius={16} line={1.5} pose={pose} color={look.edge} back={look.back} origin={origin} scale={shrink} opacity={fade} />
+      <Edge left={left} top={top} width={width} height={h} radius={16} line={1.5} pose={pose} color={look.edge} back={look.back} origin={origin} />
       <Pressable
         onPress={onPress}
         accessible={false}
@@ -1195,8 +1125,7 @@ function SubjectBox({
             backgroundImage: look.sheen,
             borderColor: look.border,
             boxShadow: look.shadow,
-            opacity: fade,
-            transform: shrink === 1 ? turn(pose) : [...turn(pose), { scale: shrink }],
+            transform: turn(pose),
             transformOrigin: origin,
           },
         ]}
@@ -1223,8 +1152,6 @@ function SubjectBox({
             </Text>
           ) : null}
         </View>
-        {/* A parent's tree (Recent Audits, Similar Audits) has no score. */}
-        {head.value ? (
         <View style={styles.scoreBox}>
           {head.working && !reduceMotion ? (
             <Animated.View
@@ -1250,7 +1177,6 @@ function SubjectBox({
             </Text>
           </View>
         </View>
-        ) : null}
       </Pressable>
     </>
   );
@@ -1276,10 +1202,9 @@ const styles = StyleSheet.create({
   closedCard: { position: "absolute", left: 0, top: 0, justifyContent: "center" },
   details: { position: "absolute", left: 0, top: 0 },
   sheetBorder: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0 },
-  // The same height whether or not it has a score, so the tree doesn't jump when you zoom into a parent.
-  box: { position: "absolute", flexDirection: "row", alignItems: "center", gap: 10, padding: 10, minHeight: ROOT_D + 20, borderRadius: 16, borderWidth: 1.5 },
-  parent: { position: "absolute", justifyContent: "center", borderWidth: 1.5 },
-  parentTitle: { fontWeight: "800" },
+  box: { position: "absolute", flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 16, borderWidth: 1.5 },
+  parent: { position: "absolute", justifyContent: "center", paddingHorizontal: 12, borderRadius: 13 },
+  parentTitle: { fontSize: 14.5, fontWeight: "800", lineHeight: 19 },
   flex: { flex: 1 },
   thumb: { width: 44, height: 44, borderRadius: 8 },
   boxText: { flex: 1, gap: 2 },
