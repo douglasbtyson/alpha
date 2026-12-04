@@ -1,55 +1,13 @@
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Easing, Image, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Badge, Body, Button, Card } from "./ui";
 import { OVERALL, label, scoreText, scoreTone, timeAgo } from "../lib/labels";
 import { stepsFrom } from "../lib/progress";
 import { useColors } from "../lib/theme";
 import type { JobEvent, MatchInfo, ReportDraft } from "../lib/types";
 
-/** A slowly turning cube of cards while the check runs: a hint of the 3D report to come. */
-function Spinner({ reduceMotion }: { reduceMotion: boolean }) {
-  const c = useColors();
-  const fan = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (reduceMotion) return;
-    const ease = Easing.inOut(Easing.cubic);
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(fan, { toValue: 1, duration: 900, easing: ease, useNativeDriver: true }),
-        Animated.timing(fan, { toValue: 0, duration: 900, easing: ease, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [fan, reduceMotion]);
-  if (reduceMotion) return <ActivityIndicator color={c.accent} />;
-  // Three cards fanning open and closed. Flat (2D) on purpose: a 3D-rotating view on iOS can stop
-  // the text next to it from being drawn.
-  return (
-    <View style={styles.spinBox} accessibilityLabel="Working">
-      {[0, 1, 2].map((i) => {
-        const side = i - 1;
-        return (
-          <Animated.View
-            key={i}
-            style={[
-              styles.spinCard,
-              {
-                backgroundColor: [c.tone.good, c.accent, c.tone.caution][i],
-                transform: [
-                  { translateX: fan.interpolate({ inputRange: [0, 1], outputRange: [side * 2, side * 10] }) },
-                  { rotate: fan.interpolate({ inputRange: [0, 1], outputRange: [`${side * 3}deg`, `${side * 18}deg`] }) },
-                ],
-              },
-            ]}
-          />
-        );
-      })}
-    </View>
-  );
-}
-
-export function ProgressView({ events, draft, startedAt, reconnecting, reduceMotion }: { events: JobEvent[]; draft: ReportDraft | null; startedAt: number; reconnecting: boolean; reduceMotion: boolean }) {
+/** Under the growing 3D tree while a check runs: the time, each step so far, and the early verdict. */
+export function RunningPanel({ events, draft, startedAt, reconnecting }: { events: JobEvent[]; draft: ReportDraft | null; startedAt: number; reconnecting: boolean }) {
   const c = useColors();
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -60,10 +18,9 @@ export function ProgressView({ events, draft, startedAt, reconnecting, reduceMot
   const elapsed = Math.max(0, Math.round((now - startedAt) / 1000));
   const tone = draft?.trust_score != null ? scoreTone(draft.trust_score, draft.rating ?? undefined) : "neutral";
   return (
-    <View style={styles.page}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.page}>
       <Card>
         <View style={styles.head}>
-          <Spinner reduceMotion={reduceMotion} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
               {draft?.headline ? "Writing the verdict…" : "Checking…"}
@@ -71,6 +28,7 @@ export function ProgressView({ events, draft, startedAt, reconnecting, reduceMot
             <Text style={{ color: c.text3, fontSize: 14 }} accessibilityLiveRegion="polite">
               {elapsed}s elapsed{reconnecting ? " · reconnecting…" : ""}
             </Text>
+            <Text style={{ color: c.text3, fontSize: 14, marginTop: 4 }}>Each step grows a branch on the tree. You can leave the app: a notification tells you when it's done.</Text>
           </View>
         </View>
         <View style={styles.steps} accessibilityLiveRegion="polite">
@@ -95,7 +53,7 @@ export function ProgressView({ events, draft, startedAt, reconnecting, reduceMot
           {draft.summary ? <Body muted>{draft.summary}</Body> : null}
         </Card>
       ) : null}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -146,6 +104,4 @@ const styles = StyleSheet.create({
   draftHeadline: { fontSize: 18, fontWeight: "700", lineHeight: 24 },
   matchRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 14, marginVertical: 14 },
   matchThumb: { width: 60, height: 60, borderRadius: 10 },
-  spinBox: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
-  spinCard: { position: "absolute", width: 24, height: 32, borderRadius: 5, opacity: 0.9 },
 });

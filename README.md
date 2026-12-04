@@ -27,7 +27,7 @@ There are several ways to submit content:
 
 - **Web app**: drop, paste (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>V</kbd>), or browse for screenshots, photos, and videos, and add text or links.
 - **Chrome extension**: select a post or area on any page, check the whole visible page, capture frames from a playing video, or right-click an image, link, or selected text.
-- **iPhone**: double-tap the back of the phone to check whatever is on screen, and read the result in the browser or in the **troonooz iPhone app**, which shows each check as a 3D card deck or an evidence tree.
+- **iPhone**: double-tap the back of the phone to check whatever is on screen, and read the result in the browser or in the **troonooz iPhone app**, which shows each check as a 3D evidence tree.
 
 ## Quick start
 
@@ -64,12 +64,13 @@ If the Shortcut opens the wrong address, the Phone page says so and gives the li
 
 ### The troonooz iPhone app
 
-Instead of opening results in Safari, the Shortcut can open them in the troonooz app (in `mobile/`). Each check opens as:
+Instead of opening results in Safari, the Shortcut can open them in the troonooz app (in `mobile/`). The app opens straight into a **3D evidence tree** of the check running now, or of the most recent check:
 
-- **A card deck**: swipe through 3D cards for the verdict (tap it to flip it over and see why it got its score), red and green flags, scores, What's going on, the claims, the seller, the product, images and video, what to do, sources, and related checks.
-- **An evidence tree**: the checked post sits at the top with its trust score, headline, and up to three key points (why it got its score, the biggest concern, the most reassuring sign). Below it, a coloured branch runs down to each part of the check (claims, seller, product, images and video, red flags, green flags, sources, related checks), showing its top two findings. Branches are coloured by what they found: green reassuring, amber mixed, red concerning, blue for sources and purple for related checks. Tap a branch to see everything in it; tap a finding to read the detail and open its source. Claims list the sources that back them.
+- **While a check runs**, the tree grows a branch for each step (searches, pages read, the report being written), turning slowly, with the early verdict at the top as soon as there is one.
+- **When it's done**, the verdict and trust score sit at the top of the trunk, and a coloured branch for each part of the check spirals down around it: what's going on, the claims, the seller, the product, images and video, red flags, green flags, what to do, sources, and related checks. Each branch's findings hang below it as coloured dots. Branches are coloured by what they found: green reassuring, amber mixed, red concerning; information branches have their own colours. Drag sideways to turn the tree; tap a branch to bring it round to the front.
+- **Underneath the tree**, the headline and key points (why it got its score, the biggest concern, the most reassuring sign), then every branch collapsed to its top findings. Tap a branch to expand it (it also turns to the front on the tree); tap a finding to read the detail and open its source. Claims list the sources that back them. "Report a problem" is at the bottom.
 
-The app also shows live progress while a check runs (with the early verdict), lists recent checks, and can check a screenshot or photo from your library. It respects Reduce Motion and Dark Mode.
+**Recent** (top left) lists every check; **+** (top right) checks a screenshot or photo from your library. It respects Reduce Motion (the tree doesn't turn by itself) and Dark Mode.
 
 While a check runs, a status bar at the top of the app shows its progress ("Checking · 0:45 · Reading the material") and then the verdict; tap it to open the check. With notifications on, you don't need the app open at all: double-tap, keep scrolling, and a notification pops up as the check reaches each stage ("Checking · 24s", "Searched: …"), then turns into the verdict. It's one notification that keeps being replaced; to keep it on screen until you swipe it away, set iPhone **Settings → Notifications → troonooz → Banner Style** to **Persistent**.
 

@@ -1,9 +1,10 @@
 /**
  * Turns a report into the evidence tree: the checked post at the top with a few key points, and a
- * branch below it for each part of the check (claims, seller, product, media, flags, sources,
- * related checks), each holding its findings. Claims also list the sources that back them.
+ * branch below it for each part of the check (what's going on, claims, seller, product, media,
+ * flags, what to do, sources, related checks), each holding its findings. Claims also list the
+ * sources that back them. Everything the report says is somewhere in the tree.
  */
-import { CLAIM, CONTENT_TYPES, MEDIA, NEWS, OVERALL, PRODUCT, SEVERITY, VENDOR, hostOf, label, scoreText, scoreTone, type Tone } from "./labels";
+import { CLAIM, CONTENT_TYPES, LIKELIHOOD, MEDIA, NEWS, OVERALL, PRODUCT, SEVERITY, VENDOR, hostOf, label, scoreText, scoreTone, timeAgo, type Tone } from "./labels";
 import type { Colors } from "./theme";
 import type { AnalysisRecord, Report } from "./types";
 
@@ -48,6 +49,16 @@ export interface TreeRoot {
   headline: string;
   /** Up to three key points. */
   bullets: string[];
+  /** "High confidence" etc. */
+  confidence: string;
+  /** Why the score is what it is, and what would raise it. */
+  why: string;
+  wouldRaise: string;
+  /** Quick or thorough, when, how long it took. */
+  meta: string;
+  disputed: boolean;
+  /** A small picture of what was checked, when the server kept one. */
+  thumbnail?: string;
 }
 
 export interface Tree {
@@ -69,6 +80,8 @@ export function branchColor(topic: Pick<TreeTopic, "id" | "tone">, c: Colors): s
   if (topic.tone !== "neutral") return c.tone[topic.tone];
   if (topic.id === "sources") return c.hue.sky;
   if (topic.id === "related") return c.hue.violet;
+  if (topic.id === "story") return c.hue.rose;
+  if (topic.id === "next") return c.accent;
   return c.tone.neutral;
 }
 
@@ -95,10 +108,26 @@ function rank(severity: string): number {
   return ({ critical: 4, high: 3, medium: 2, low: 1 } as Record<string, number>)[severity] ?? 0;
 }
 
-export function buildTree(record: Pick<AnalysisRecord, "id" | "report" | "story">): Tree {
+type TreeRecord = Pick<AnalysisRecord, "id" | "report"> & Partial<Pick<AnalysisRecord, "story" | "input" | "created_at" | "duration_ms" | "demo" | "disputed">>;
+
+export function buildTree(record: TreeRecord, now = Date.now()): Tree {
   const r = record.report;
   const topics: TreeTopic[] = [];
   const sources = r.sources.slice(0, LIMITS.sources);
+
+  const about = [CONTENT_TYPES[r.content.type], r.content.platform, r.content.author && `by ${r.content.author}`, r.content.published].filter(Boolean).join(" · ");
+  const story = [r.summary, r.background?.simple].filter(Boolean).join("\n\n");
+  if (story || r.background?.sections.length) {
+    topics.push({
+      id: "story",
+      title: "What's going on",
+      badge: about ? clip(about, 60) : undefined,
+      tone: "neutral",
+      icon: "\u{1F4A1}",
+      detail: story,
+      leaves: (r.background?.sections ?? []).map((sec, i) => ({ id: `story-${i}`, title: clip(sec.title, 90), tone: "neutral" as Tone, detail: sec.body })),
+    });
+  }
 
   if (r.news) {
     const [badge] = label(NEWS, r.news.rating);
@@ -163,8 +192,9 @@ export function buildTree(record: Pick<AnalysisRecord, "id" | "report" | "story"
       detail: `${media.length} item${media.length === 1 ? "" : "s"} checked for editing, AI generation, and original context.`,
       leaves: media.slice(0, LIMITS.media).map((m, i) => {
         const [b, t] = label(MEDIA, m.rating);
-        const findings = m.findings.slice(0, 3).map((f) => `• ${f.observation}`);
-        return { id: `media-${i}`, title: clip(m.label || m.ref, 80), badge: b, tone: t, detail: [m.provenance, ...findings].filter(Boolean).join("\n") };
+        const findings = m.findings.slice(0, 4).map((f) => `• ${f.observation}`);
+        const odds = `AI-generated: ${LIKELIHOOD[m.ai_generated_likelihood] ?? m.ai_generated_likelihood}. Edited: ${LIKELIHOOD[m.manipulation_likelihood] ?? m.manipulation_likelihood}.`;
+        return { id: `media-${i}`, title: clip(m.label || m.ref, 80), badge: b, tone: t, detail: [odds, m.provenance, ...findings].filter(Boolean).join("\n") };
       }),
     });
   }
@@ -197,6 +227,21 @@ export function buildTree(record: Pick<AnalysisRecord, "id" | "report" | "story"
       icon: "✅",
       detail: "What was reassuring.",
       leaves: green.slice(0, LIMITS.flags).map((g, i) => ({ id: `green-${i}`, title: clip(g, 110), tone: "good" as Tone, detail: g })),
+    });
+  }
+
+  if (r.recommendations.length || r.limitations.length) {
+    topics.push({
+      id: "next",
+      title: "What to do",
+      badge: r.recommendations.length ? `${r.recommendations.length} step${r.recommendations.length === 1 ? "" : "s"}` : undefined,
+      tone: "neutral",
+      icon: "\u{1F9ED}",
+      detail: "",
+      leaves: [
+        ...r.recommendations.map((x, i) => ({ id: `next-${i}`, title: clip(x, 110), badge: `${i + 1}`, tone: "neutral" as Tone, detail: x })),
+        ...r.limitations.map((x, i) => ({ id: `limit-${i}`, title: clip(x, 110), badge: "Couldn't check", tone: "caution" as Tone, detail: x })),
+      ],
     });
   }
 
@@ -240,6 +285,13 @@ export function buildTree(record: Pick<AnalysisRecord, "id" | "report" | "story"
   }
 
   const [verdict] = label(OVERALL, r.verdict.rating);
+  const meta = [
+    record.input?.mode === "quick" ? "Quick check" : record.input?.mode === "thorough" ? "Thorough check" : "",
+    record.created_at ? timeAgo(record.created_at, now) : "",
+    record.duration_ms ? `took ${Math.round(record.duration_ms / 1000)}s` : "",
+    record.demo ? "sample data" : "",
+  ].filter(Boolean);
+  const conf = r.verdict.confidence;
   const content = [CONTENT_TYPES[r.content.type] ?? "Content", r.content.platform && `on ${r.content.platform}`].filter(Boolean).join(" ");
   return {
     root: {
@@ -249,6 +301,12 @@ export function buildTree(record: Pick<AnalysisRecord, "id" | "report" | "story"
       tone: scoreTone(r.verdict.trust_score, r.verdict.rating),
       headline: r.verdict.headline,
       bullets: keyBullets(r),
+      confidence: conf ? `${conf[0]!.toUpperCase()}${conf.slice(1)} confidence` : "",
+      why: r.verdict.score_reason ?? "",
+      wouldRaise: r.verdict.rating === "nothing_to_check" ? "" : (r.verdict.would_raise ?? ""),
+      meta: meta.join(" · "),
+      disputed: Boolean(record.disputed),
+      thumbnail: record.input?.thumbnails.find((t) => t.dataUrl)?.dataUrl ?? undefined,
     },
     topics,
   };

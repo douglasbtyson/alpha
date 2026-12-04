@@ -5,14 +5,12 @@ import { AccessibilityInfo, Platform } from "react-native";
 import { makeClient, type CheckMode, type Client } from "./api";
 import { normalizeServer, tokenKey } from "./server";
 
-export type ReportView = "cards" | "tree";
 
 interface Settings {
   ready: boolean;
   server: string | null;
   token: string | null;
   client: Client | null;
-  view: ReportView;
   mode: CheckMode;
   /** The system's Reduce Motion setting: no spinning, flipping, or swooping when it's on. */
   reduceMotion: boolean;
@@ -20,11 +18,10 @@ interface Settings {
   setServer(input: string, token?: string): Promise<string | null>;
   /** Saves (or, when empty, removes) the token for the current server. */
   setToken(token: string): Promise<void>;
-  setView(view: ReportView): void;
   setMode(mode: CheckMode): void;
 }
 
-const KEYS = { server: "troonooz.server", view: "troonooz.view", mode: "troonooz.mode" };
+const KEYS = { server: "troonooz.server", mode: "troonooz.mode" };
 
 // Tokens live in the iOS Keychain. The web preview (used only for testing) has no keychain.
 const secret = {
@@ -39,7 +36,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [server, setServerState] = useState<string | null>(null);
   const [token, setTokenState] = useState<string | null>(null);
-  const [view, setViewState] = useState<ReportView>("cards");
   const [mode, setModeState] = useState<CheckMode>("quick");
   const [reduceMotion, setReduceMotion] = useState(false);
 
@@ -47,15 +43,12 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     let alive = true;
     (async () => {
       try {
-        const [s, v, m] = await Promise.all([AsyncStorage.getItem(KEYS.server), AsyncStorage.getItem(KEYS.view), AsyncStorage.getItem(KEYS.mode)]);
+        const [s, m] = await Promise.all([AsyncStorage.getItem(KEYS.server), AsyncStorage.getItem(KEYS.mode)]);
         const origin = normalizeServer(s);
         const t = origin ? await secret.get(tokenKey(origin)).catch(() => null) : null;
         if (!alive) return;
         setServerState(origin);
         setTokenState(t || null);
-        // "map" was the 3D map, which the tree replaced.
-        if (v === "cards" || v === "tree") setViewState(v);
-        else if (v === "map") setViewState("tree");
         if (m === "quick" || m === "thorough") setModeState(m);
       } finally {
         if (alive) setReady(true);
@@ -94,11 +87,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     [server],
   );
 
-  const setView = useCallback((v: ReportView) => {
-    setViewState(v);
-    AsyncStorage.setItem(KEYS.view, v).catch(() => {});
-  }, []);
-
   const setMode = useCallback((m: CheckMode) => {
     setModeState(m);
     AsyncStorage.setItem(KEYS.mode, m).catch(() => {});
@@ -107,8 +95,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const client = useMemo(() => (server ? makeClient(server, token) : null), [server, token]);
 
   const value = useMemo<Settings>(
-    () => ({ ready, server, token, client, view, mode, reduceMotion, setServer, setToken, setView, setMode }),
-    [ready, server, token, client, view, mode, reduceMotion, setServer, setToken, setView, setMode],
+    () => ({ ready, server, token, client, mode, reduceMotion, setServer, setToken, setMode }),
+    [ready, server, token, client, mode, reduceMotion, setServer, setToken, setMode],
   );
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }

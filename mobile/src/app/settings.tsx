@@ -7,12 +7,13 @@ import { UpdatesCard } from "../components/UpdatesCard";
 import { Body, Button, Card, SectionLabel, Segmented } from "../components/ui";
 import { makeClient } from "../lib/api";
 import { normalizeServer } from "../lib/server";
-import { useSettings, type ReportView } from "../lib/settings";
+import type { CheckMode } from "../lib/api";
+import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
 
 export default function SettingsScreen() {
   const c = useColors();
-  const { server, token, setServer, setToken, view, setView, reduceMotion } = useSettings();
+  const { server, token, setServer, setToken, mode, setMode, reduceMotion } = useSettings();
   const [address, setAddress] = useState(server ?? "");
   // Never pre-filled: a saved token stays in the Keychain and is only replaced when you type a new one.
   const [tokenInput, setTokenInput] = useState("");
@@ -99,18 +100,20 @@ export default function SettingsScreen() {
         </Card>
 
         <Card style={styles.gap}>
-          <Text style={[styles.title, { color: c.text }]}>Open checks as</Text>
-          <Segmented<ReportView>
-            label="Open checks as"
-            value={view}
-            onChange={setView}
+          <Text style={[styles.title, { color: c.text }]}>How thorough</Text>
+          <Segmented<CheckMode>
+            label="How thorough"
+            value={mode}
+            onChange={setMode}
             options={[
-              { value: "cards", label: "Card deck" },
-              { value: "tree", label: "Tree" },
+              { value: "quick", label: "Quick" },
+              { value: "thorough", label: "Thorough" },
             ]}
           />
           <Body muted style={styles.small}>
-            You can switch at the top of every check.{reduceMotion ? " Reduce Motion is on, so cards and the tree won't animate." : ""}
+            For screenshots and photos you check from the app.{" "}
+            {mode === "quick" ? "Quick uses a lighter model and a few searches: usually under a minute." : "Thorough verifies the key claims with several searches: usually 1–2 minutes."}
+            {reduceMotion ? " Reduce Motion is on, so the 3D tree won't turn by itself." : ""}
           </Body>
         </Card>
 

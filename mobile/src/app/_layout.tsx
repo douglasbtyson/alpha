@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 import { View, useColorScheme } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { CheckBanner } from "../components/CheckBanner";
-import { ActiveChecksProvider } from "../lib/activeChecks";
+import { ActiveChecksProvider, useActiveChecks } from "../lib/activeChecks";
 import { useNotifications } from "../lib/notifications";
 import { SettingsProvider } from "../lib/settings";
 import { ShareProvider } from "../lib/share";
@@ -37,6 +37,7 @@ export default function RootLayout() {
               >
                 <Stack.Screen name="index" options={{ title: "troonooz" }} />
                 <Stack.Screen name="report/[id]" options={{ title: "Check" }} />
+                <Stack.Screen name="history" options={{ title: "Recent checks" }} />
                 <Stack.Screen name="settings" options={{ title: "Settings", presentation: "modal" }} />
                 <Stack.Screen name="backtap" options={{ title: "Set up" }} />
                 <Stack.Screen name="scan" options={{ title: "Checking" }} />
@@ -56,10 +57,10 @@ function Notifications() {
   return null;
 }
 
-/** Puts the check-status banner under the title bar of every screen that doesn't already show the check. */
-function WithBanner({ route, children }: { route: { name: string; params?: object }; children: ReactElement }) {
+/** Puts the check-status banner under the title bar of every screen (but not for the check already on screen). */
+function WithBanner({ route, children }: { route: { name: string }; children: ReactElement }) {
+  const { viewing } = useActiveChecks();
   if (route.name === "scan" || route.name === "share") return children;
-  const viewing = route.name === "report/[id]" ? (((route.params ?? {}) as { id?: string }).id ?? null) : null;
   return (
     <View style={{ flex: 1 }}>
       <CheckBanner viewing={viewing} />

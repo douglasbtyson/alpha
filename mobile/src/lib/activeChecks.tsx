@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { AppState } from "react-native";
 import { keepLastLine } from "./banner";
 import { useSettings } from "./settings";
@@ -10,9 +10,12 @@ interface ActiveChecks {
   dismiss(jobId: string): void;
   /** Look again now, for example right after starting a check. */
   refresh(): void;
+  /** The check on screen now (the status banner doesn't repeat it). */
+  viewing: string | null;
+  setViewing: Dispatch<SetStateAction<string | null>>;
 }
 
-const Context = createContext<ActiveChecks>({ jobs: [], dismissed: new Set(), dismiss: () => {}, refresh: () => {} });
+const Context = createContext<ActiveChecks>({ jobs: [], dismissed: new Set(), dismiss: () => {}, refresh: () => {}, viewing: null, setViewing: () => {} });
 
 /** How often to ask the server while the app is open: often while a check runs, rarely otherwise. */
 const BUSY_MS = 2500;
@@ -28,6 +31,7 @@ export function ActiveChecksProvider({ children }: { children: ReactNode }) {
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const [active, setActive] = useState(AppState.currentState === "active");
   const [tick, setTick] = useState(0);
+  const [viewing, setViewing] = useState<string | null>(null);
   const unsupported = useRef(false);
 
   useEffect(() => {
@@ -69,7 +73,7 @@ export function ActiveChecksProvider({ children }: { children: ReactNode }) {
 
   const dismiss = useCallback((jobId: string) => setDismissed((d) => new Set(d).add(jobId)), []);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
-  const value = useMemo(() => ({ jobs, dismissed, dismiss, refresh }), [jobs, dismissed, dismiss, refresh]);
+  const value = useMemo(() => ({ jobs, dismissed, dismiss, refresh, viewing, setViewing }), [jobs, dismissed, dismiss, refresh, viewing]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

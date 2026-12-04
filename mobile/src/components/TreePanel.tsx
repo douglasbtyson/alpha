@@ -1,9 +1,10 @@
 import * as Haptics from "expo-haptics";
-import { useCallback, useState, type ReactNode } from "react";
-import { LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Image, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { hostOf } from "../lib/labels";
 import { useColors } from "../lib/theme";
 import { branchColor, type Tree, type TreeLeaf, type TreeTopic } from "../lib/tree";
+
 
 /** Findings shown under a branch before "+N more". */
 const PREVIEW = 2;
@@ -22,17 +23,25 @@ const LEAF_Y = 14.5;
 
 interface Props {
   tree: Tree;
+  /** The branch chosen on the 3D tree (or here): it opens and scrolls into view. */
+  selected: string | null;
+  onSelect(id: string | null): void;
   reduceMotion: boolean;
   onOpenUrl(url: string): void;
   onOpenReport(id: string): void;
+  /** Shown after the branches, e.g. "Report a problem". */
+  footer?: ReactNode;
 }
 
 /**
- * The evidence tree: the checked post at the top with its key points, and a coloured branch running
- * down to each part of the check. Each branch shows its top findings; tap it for the rest.
+ * Everything under the 3D tree: the verdict's key points, then each branch of the check, collapsed
+ * to its top findings. Tap a branch to expand it; it also turns to the front on the 3D tree.
  */
-export function EvidenceTree({ tree, reduceMotion, onOpenUrl, onOpenReport }: Props) {
+export function TreePanel({ tree, selected, onSelect, reduceMotion, onOpenUrl, onOpenReport, footer }: Props) {
   const c = useColors();
+  const scroll = useRef<ScrollViewInstance>(null);
+  const treeY = useRef(0);
+  const rowY = useRef(new Map<string, number>());
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [openLeaf, setOpenLeaf] = useState<string | null>(null);
 
@@ -41,17 +50,28 @@ export function EvidenceTree({ tree, reduceMotion, onOpenUrl, onOpenReport }: Pr
     if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
   }, [reduceMotion]);
 
+  // A branch chosen on the 3D tree opens here and scrolls to the top of the panel.
+  useEffect(() => {
+    if (!selected) return;
+    setOpen((prev) => (prev.has(selected) ? prev : new Set(prev).add(selected)));
+    const y = rowY.current.get(selected);
+    if (y !== undefined) scroll.current?.scrollTo({ y: Math.max(0, treeY.current + y - 4), animated: !reduceMotion });
+  }, [selected, reduceMotion]);
+
   const toggleTopic = useCallback(
     (id: string) => {
       animate();
+      const opening = !open.has(id);
       setOpen((prev) => {
         const next = new Set(prev);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
+        if (opening) next.add(id);
+        else next.delete(id);
         return next;
       });
+      if (opening) onSelect(id);
+      else if (selected === id) onSelect(null);
     },
-    [animate],
+    [animate, open, selected, onSelect],
   );
 
   const toggleLeaf = useCallback(
@@ -64,18 +84,19 @@ export function EvidenceTree({ tree, reduceMotion, onOpenUrl, onOpenReport }: Pr
 
   const { root, topics } = tree;
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView ref={scroll} style={styles.flex} contentContainerStyle={styles.content}>
       <View style={[styles.root, { backgroundColor: c.surface, borderColor: c.tone[root.tone] }]}>
         <View style={styles.rootHead}>
-          <View style={[styles.score, { backgroundColor: c.toneSoft[root.tone], borderColor: c.tone[root.tone] }]}>
-            <Text style={[styles.scoreText, { color: c.tone[root.tone] }]}>{root.value}</Text>
-          </View>
           <View style={styles.flex}>
-            <Text style={[styles.verdict, { color: c.tone[root.tone] }]}>{root.verdict}</Text>
-            <Text style={[styles.small, { color: c.text3 }]} numberOfLines={1}>
-              {root.title}
+            <Text style={[styles.verdict, { color: c.tone[root.tone] }]}>
+              {root.verdict}
+              {root.value && root.value !== "–" ? ` · ${root.value}` : ""}
+            </Text>
+            <Text style={[styles.small, { color: c.text3 }]} numberOfLines={2}>
+              {[root.title, root.confidence].filter(Boolean).join(" · ")}
             </Text>
           </View>
+          {root.thumbnail ? <Image source={{ uri: root.thumbnail }} style={[styles.thumb, { backgroundColor: c.surface2 }]} accessibilityLabel="What was checked" /> : null}
         </View>
         {root.headline ? <Text style={[styles.headline, { color: c.text }]}>{root.headline}</Text> : null}
         {root.bullets.map((b, i) => (
@@ -84,32 +105,42 @@ export function EvidenceTree({ tree, reduceMotion, onOpenUrl, onOpenReport }: Pr
             <Text style={[styles.body, styles.flex, { color: c.text2 }]}>{b}</Text>
           </View>
         ))}
+        {root.wouldRaise ? (
+          <View style={styles.bullet}>
+            <View style={[styles.bulletDot, { backgroundColor: c.tone.good }]} />
+            <Text style={[styles.body, styles.flex, { color: c.text2 }]}>What would raise the score: {root.wouldRaise}</Text>
+          </View>
+        ) : null}
+        {root.meta ? <Text style={[styles.meta, { color: c.text3 }]}>{root.meta}</Text> : null}
+        {root.disputed ? <Text style={[styles.meta, { color: c.tone.warn }]}>You flagged this result as possibly wrong.</Text> : null}
       </View>
 
       {topics.length ? (
-        <View style={styles.tree}>
+        <View style={styles.tree} onLayout={(e) => (treeY.current = e.nativeEvent.layout.y)}>
           {topics.map((topic, i) => (
-            <TopicRow
-              key={topic.id}
-              topic={topic}
-              last={i === topics.length - 1}
-              open={open.has(topic.id)}
-              openLeaf={openLeaf}
-              onToggle={toggleTopic}
-              onToggleLeaf={toggleLeaf}
-              onOpenUrl={onOpenUrl}
-              onOpenReport={onOpenReport}
-            />
+            <View key={topic.id} onLayout={(e) => rowY.current.set(topic.id, e.nativeEvent.layout.y)}>
+              <TopicRow
+                topic={topic}
+                last={i === topics.length - 1}
+                open={open.has(topic.id)}
+                selected={selected === topic.id}
+                openLeaf={openLeaf}
+                onToggle={toggleTopic}
+                onToggleLeaf={toggleLeaf}
+                onOpenUrl={onOpenUrl}
+                onOpenReport={onOpenReport}
+              />
+            </View>
           ))}
           <Text style={[styles.legend, { color: c.text3 }]}>
             Branch colours: <Text style={{ color: c.tone.good }}>green</Text> reassuring, <Text style={{ color: c.tone.caution }}>amber</Text> mixed,{" "}
-            <Text style={{ color: c.tone.bad }}>red</Text> concerning, <Text style={{ color: c.hue.sky }}>blue</Text> and{" "}
-            <Text style={{ color: c.hue.violet }}>purple</Text> for sources and related checks.
+            <Text style={{ color: c.tone.bad }}>red</Text> concerning. Information branches have their own colours.
           </Text>
         </View>
       ) : (
         <Text style={[styles.body, styles.empty, { color: c.text3 }]}>Nothing more to show for this check.</Text>
       )}
+      {footer}
     </ScrollView>
   );
 }
@@ -118,6 +149,7 @@ interface TopicProps {
   topic: TreeTopic;
   last: boolean;
   open: boolean;
+  selected: boolean;
   openLeaf: string | null;
   onToggle(id: string): void;
   onToggleLeaf(id: string): void;
@@ -125,12 +157,13 @@ interface TopicProps {
   onOpenReport(id: string): void;
 }
 
-function TopicRow({ topic, last, open, openLeaf, onToggle, onToggleLeaf, onOpenUrl, onOpenReport }: TopicProps) {
+function TopicRow({ topic, last, open, selected, openLeaf, onToggle, onToggleLeaf, onOpenUrl, onOpenReport }: TopicProps) {
   const c = useColors();
   const color = branchColor(topic, c);
   const leaves = open ? topic.leaves : topic.leaves.slice(0, PREVIEW);
   const hidden = topic.leaves.length - leaves.length;
-  const showDetail = Boolean(topic.detail) && (open || topic.leaves.length === 0);
+  // "What's going on" leads with its summary even when collapsed.
+  const showDetail = Boolean(topic.detail) && (open || topic.leaves.length === 0 || topic.id === "story");
   const canShowLess = open && topic.leaves.length > PREVIEW;
   const showSite = open && topic.url;
   // Everything under the header hangs off one rail; the last item ends it. A description runs
@@ -175,7 +208,7 @@ function TopicRow({ topic, last, open, openLeaf, onToggle, onToggleLeaf, onOpenU
           accessibilityHint={open ? "Shows fewer details" : "Shows all details"}
         >
           <View style={styles.railCol}>
-            <View style={[styles.bubble, { borderColor: color, backgroundColor: c.surface }]}>
+            <View style={[styles.bubble, { borderColor: color, backgroundColor: selected ? c.surface2 : c.surface, borderWidth: selected ? 3 : LINE }]}>
               <Text style={styles.icon}>{topic.icon}</Text>
             </View>
             {below.length ? <View style={[styles.railFill, { backgroundColor: color }]} /> : null}
@@ -268,8 +301,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   root: { borderRadius: 16, borderWidth: 1.5, padding: 14 },
   rootHead: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 8 },
-  score: { width: 52, height: 52, borderRadius: 26, borderWidth: 2, alignItems: "center", justifyContent: "center" },
-  scoreText: { fontSize: 20, fontWeight: "800" },
+  thumb: { width: 56, height: 56, borderRadius: 10 },
+  meta: { fontSize: 13, marginTop: 10 },
   verdict: { fontSize: 17, fontWeight: "800" },
   headline: { fontSize: 17, fontWeight: "700", lineHeight: 23, marginBottom: 6 },
   bullet: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginTop: 4 },

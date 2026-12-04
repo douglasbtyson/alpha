@@ -83,7 +83,7 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }, style]}>{children}</View>;
 }
 
-/** A two-or-more option switch, e.g. Cards | Tree. */
+/** A two-or-more option switch, e.g. Quick | Thorough. */
 export function Segmented<T extends string>({ options, value, onChange, label }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }) {
   const c = useColors();
   return (
