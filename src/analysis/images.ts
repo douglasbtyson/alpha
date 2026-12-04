@@ -45,9 +45,20 @@ export async function probeImage(buf: Buffer): Promise<ImageInfo> {
   };
 }
 
-async function encode(pipeline: Sharp, preferPng: boolean): Promise<{ data: Buffer; mediaType: PreparedImage["mediaType"] }> {
+/**
+ * Encode an image for Claude. PNG sources stay PNG (crisp text, no compression marks), except
+ * that with `compact` a high-quality JPEG is sent instead whenever it is smaller: a phone
+ * screenshot with a photo in it is about 3 MB as PNG and a few hundred KB as JPEG, and every
+ * turn of an audit uploads it again. Text-only screenshots stay PNG, which is smaller for them.
+ */
+async function encode(pipeline: Sharp, preferPng: boolean, opts: { compact?: boolean } = {}): Promise<{ data: Buffer; mediaType: PreparedImage["mediaType"] }> {
   if (preferPng) {
     const png = await pipeline.clone().png({ compressionLevel: 9 }).toBuffer();
+    if (opts.compact) {
+      // Full color resolution (4:4:4) keeps small colored text as sharp as the PNG's.
+      const jpg = await pipeline.clone().flatten({ background: "#ffffff" }).jpeg({ quality: 90, mozjpeg: true, chromaSubsampling: "4:4:4" }).toBuffer();
+      if (jpg.length < png.length && jpg.length <= MAX_IMAGE_BYTES) return { data: jpg, mediaType: "image/jpeg" };
+    }
     if (png.length <= MAX_IMAGE_BYTES) return { data: png, mediaType: "image/png" };
   }
   for (const quality of [90, 82, 72, 60]) {
@@ -101,7 +112,7 @@ export async function prepareImage(buf: Buffer, opts: { maxEdge?: number } = {})
       const outW = Math.max(1, Math.floor(region.width * scale));
       const outH = Math.max(1, Math.floor(region.height * scale));
       const pipeline = sharp(buf, { failOn: "none" }).rotate().extract(region).resize(outW, outH);
-      const { data, mediaType } = await encode(pipeline, png);
+      const { data, mediaType } = await encode(pipeline, png, { compact: true });
       blocks.push({ data, mediaType, width: outW, height: outH, region });
     }
     return { info, blocks };
@@ -111,7 +122,7 @@ export async function prepareImage(buf: Buffer, opts: { maxEdge?: number } = {})
   const outW = scale === 1 ? w : Math.max(1, Math.floor(w * scale));
   const outH = scale === 1 ? h : Math.max(1, Math.floor(h * scale));
   const pipeline = sharp(buf, { failOn: "none" }).rotate().resize(outW, outH);
-  const { data, mediaType } = await encode(pipeline, png);
+  const { data, mediaType } = await encode(pipeline, png, { compact: true });
   return { info, blocks: [{ data, mediaType, width: outW, height: outH, region: { left: 0, top: 0, width: w, height: h } }] };
 }
 

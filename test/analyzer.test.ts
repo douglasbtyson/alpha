@@ -146,6 +146,7 @@ describe("analyze", () => {
     expect(result.timing.turns).toHaveLength(1);
     expect(result.timing.turns[0]).toMatchObject({ output_tokens: 900, stop: "tool_use", tools: ["submit_report"], speed: "fast" });
     const turn = result.timing.turns[0]!;
+    expect(turn.sent_kb).toBeGreaterThan(0);
     expect(turn.answered_ms).toBeGreaterThanOrEqual(0);
     expect(turn.ready_ms).toBeGreaterThanOrEqual(turn.answered_ms!);
     expect(turn.first_ms).toBeGreaterThanOrEqual(turn.ready_ms!);
@@ -253,6 +254,7 @@ describe("analyze", () => {
     expect(result.report.site).toMatchObject({ domain: "", score: 50 });
     expect(result.report.limitations).toEqual(["Quick audit."]);
     expect(result.timing.turns[0]!.report).toBe("fixed");
+    expect(result.timing.turns[0]!.report_issues).toContain("would_raise");
     expect(notes[0]).toContain("fixed without asking Claude again");
   });
 
@@ -263,6 +265,8 @@ describe("analyze", () => {
     const notes: string[] = [];
     const result = await analyze(ev, { ...opts, note: (l) => notes.push(l) }, config, streamer);
     expect(result.timing.turns.map((t) => t.report)).toEqual(["rejected", "accepted"]);
+    expect(result.timing.turns[0]!.report_issues).toContain("verdict.rating");
+    expect(result.timing.turns[1]!.report_issues).toBeUndefined();
     const feedback = String((calls[1]!.messages.at(-1)!.content as ToolResult[])[0]!.content);
     expect(feedback).toContain("verdict.rating");
     expect(feedback).not.toContain("summary");

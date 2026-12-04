@@ -221,6 +221,8 @@ export interface TurnTiming {
    * A long wait here is the network, Anthropic's queue, or retries; after it, the time is Claude's.
    */
   answered_ms?: number | null;
+  /** Size of the request sent to Claude (KB): the whole conversation so far, images included. */
+  sent_kb?: number;
   /** Until the reply began (the API's message_start). A long wait here is time before Claude runs at all. */
   ready_ms?: number | null;
   /** Until the reply's first block started (thinking, text, or a tool call). */
@@ -235,6 +237,8 @@ export interface TurnTiming {
   speed?: string;
   /** What happened to a report submitted this turn: accepted, fixed here (small format slips), or sent back. */
   report?: "accepted" | "fixed" | "rejected";
+  /** For a fixed report, the slips fixed here; for a rejected one, the problems sent back to Claude. */
+  report_issues?: string;
 }
 
 /** Access to findings from earlier checks (the knowledge base), if enabled. */
@@ -601,12 +605,14 @@ export async function analyze(
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
     if (options.signal?.aborted) throw new AnalysisError("cancelled", "The audit was stopped.");
     let msg: BetaMessage;
+    const request = { ...baseParams, messages };
+    const sentKb = Math.round(Buffer.byteLength(JSON.stringify(request)) / 1024);
     turnStartedAt = Date.now();
     answeredAt = null;
     readyAt = null;
     firstBlockAt = null;
     try {
-      msg = await streamer({ ...baseParams, messages }, hooks, options.signal);
+      msg = await streamer(request, hooks, options.signal);
     } catch (err) {
       if (options.signal?.aborted) throw new AnalysisError("cancelled", "The audit was stopped.");
       // Garbled tool input there was no repairing: ask again once (there is no tool_use to answer).
@@ -630,6 +636,7 @@ export async function analyze(
     turnTimings.push({
       ms: Date.now() - turnStartedAt,
       answered_ms: answeredAt === null ? null : answeredAt - turnStartedAt,
+      sent_kb: sentKb,
       ready_ms: readyAt === null ? null : readyAt - turnStartedAt,
       first_ms: firstBlockAt === null ? null : firstBlockAt - turnStartedAt,
       input_tokens: msg.usage.input_tokens + (msg.usage.cache_read_input_tokens ?? 0) + (msg.usage.cache_creation_input_tokens ?? 0),
@@ -667,6 +674,7 @@ export async function analyze(
             : `report failed the format check, asking Claude to fix it: ${zodSummary(repaired.error)}`,
         );
         thisTurn.report = repaired.success ? "fixed" : "rejected";
+        thisTurn.report_issues = zodSummary(repaired.success ? parsed.error : repaired.error).slice(0, 600);
         if (repaired.success) parsed = repaired;
         else parsed = { ...parsed, error: repaired.error };
       } else {

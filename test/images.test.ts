@@ -11,6 +11,19 @@ describe("prepareImage", () => {
     expect(blocks[0]).toMatchObject({ width: 1170, height: 2532, mediaType: "image/png" });
   });
 
+  it("sends a screenshot with a photo in it as a much smaller JPEG, at native size", async () => {
+    // Grainy, photo-like content: as PNG this is several MB, uploaded again on every turn.
+    const w = 1170, h = 1500;
+    const raw = Buffer.alloc(w * h * 3);
+    let seed = 42;
+    for (let i = 0; i < raw.length; i++) raw[i] = (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 24;
+    const png = await sharp(raw, { raw: { width: w, height: h, channels: 3 } }).blur(0.6).png().toBuffer();
+    const { blocks } = await prepareImage(png);
+    expect(blocks[0]).toMatchObject({ width: w, height: h, mediaType: "image/jpeg" });
+    const asPng = await sharp(png).png({ compressionLevel: 9 }).toBuffer();
+    expect(blocks[0]!.data.length).toBeLessThan(asPng.length / 2);
+  });
+
   it("scales large photos within the vision limits", async () => {
     const { blocks } = await prepareImage(await solidJpeg(6000, 4000));
     const b = blocks[0]!;

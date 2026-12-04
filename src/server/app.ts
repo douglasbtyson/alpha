@@ -31,13 +31,14 @@ import { ID_RE, ReportStore, SetupStore, shortcutLink, type AnalysisRecord } fro
 
 /**
  * Each model turn in a few words, for the server log:
- * "1: 12.3s (API answers 0.6s, reply begins 0.8s, first block 1.1s, reads 21000, writes 840 tokens, web_search+submit_report, report fixed) · 2: …".
+ * "1: 12.3s (sent 412 KB, API answers 0.6s, reply begins 0.8s, first block 1.1s, reads 21000, writes 840 tokens, web_search+submit_report, report fixed) · 2: …".
  */
 export function describeTurns(turns: TurnTiming[]): string {
   const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
   return turns
     .map((t, i) => {
       const parts = [
+        t.sent_kb === undefined ? null : `sent ${t.sent_kb} KB`,
         t.answered_ms == null ? null : `API answers ${sec(t.answered_ms)}`,
         t.ready_ms == null ? null : `reply begins ${sec(t.ready_ms)}`,
         t.first_ms === null ? null : `first block ${sec(t.first_ms)}`,
