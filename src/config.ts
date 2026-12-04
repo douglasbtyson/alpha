@@ -53,7 +53,7 @@ export interface Config {
   maxImages: number;
   /** Frames sampled from each uploaded video when the server extracts them. */
   videoFrames: number;
-  /** Analyses allowed to run at once; further requests get HTTP 429. */
+  /** Audits allowed to run at once; further requests get HTTP 429. */
   maxConcurrent: number;
 }
 

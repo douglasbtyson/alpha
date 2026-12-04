@@ -291,7 +291,7 @@ export function createApp(deps: AppDeps): express.Express {
         return;
       }
       if (jobs.runningCount() >= config.maxConcurrent) {
-        res.status(429).json({ error: "busy", message: "Too many analyses are running. Try again in a minute." });
+        res.status(429).json({ error: "busy", message: `Too many audits are running (up to ${config.maxConcurrent} at once). Try again in a minute.` });
         return;
       }
       const type = String(req.headers["content-type"] ?? "application/octet-stream").split(";")[0]!.trim().toLowerCase();
@@ -317,7 +317,7 @@ export function createApp(deps: AppDeps): express.Express {
 
   const handleAnalyze = (req: Request, res: Response) => {
     if (jobs.runningCount() >= config.maxConcurrent) {
-      res.status(429).json({ error: "busy", message: "Too many analyses are running. Try again in a minute." });
+      res.status(429).json({ error: "busy", message: `Too many audits are running (up to ${config.maxConcurrent} at once). Try again in a minute.` });
       return;
     }
     const body = (req.body ?? {}) as Record<string, unknown>;
@@ -817,7 +817,7 @@ export function createApp(deps: AppDeps): express.Express {
       return;
     }
     if (jobs.runningCount() >= config.maxConcurrent) {
-      res.status(429).json({ error: "busy", message: "Too many analyses are running. Try again in a minute." });
+      res.status(429).json({ error: "busy", message: `Too many audits are running (up to ${config.maxConcurrent} at once). Try again in a minute.` });
       return;
     }
     const job = jobs.create();
