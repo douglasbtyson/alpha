@@ -212,6 +212,11 @@ export const ReportSchema = z.object({
     author: z.string().describe('Account, outlet, seller, or byline as shown. "" if unknown.'),
     published: z.string().describe('Publication date/time as shown or established. "" if unknown.'),
     description: z.string().describe("Neutral description of what the material shows and claims, in one sentence."),
+    subject: z
+      .string()
+      .describe(
+        'What was checked, as a short title (at most about 50 characters) that names the thing without judging it, e.g. "Facebook post: shark on a flooded I-95" or "Instagram ad for 90%-off designer bags".',
+      ),
   }),
   news: NewsSchema.nullable().describe("News/claims assessment, or null if the material makes no news or factual claims."),
   vendor: VendorSchema.nullable().describe("Vendor/seller assessment, or null if nothing is being sold or promoted."),
@@ -248,6 +253,7 @@ export function normalizeReport(report: Report): Report {
       score_reason: report.verdict.score_reason.trim(),
       would_raise: report.verdict.rating === "nothing_to_check" ? "" : report.verdict.would_raise.trim(),
     },
+    content: { ...report.content, subject: (report.content.subject ?? "").trim() },
     news: report.news && {
       ...report.news,
       score: clampScore(report.news.score),

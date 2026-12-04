@@ -27,7 +27,10 @@ describe("extractDraft", () => {
       headline: verdict.headline,
       summary,
       explanation: SAMPLE_NEWS_REPORT.background.simple,
+      subject: SAMPLE_NEWS_REPORT.content.subject,
     });
+    // The subject shows only once it's written in full.
+    expect(at('"subject"', 20)?.subject).toBeUndefined();
   });
 
   it("decodes escapes and ignores look-alike keys", () => {

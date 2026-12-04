@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { demoStreamer } from "../src/analysis/demo.js";
 import { createApp } from "../src/server/app.js";
 import { JobStore } from "../src/server/jobs.js";
-import { PushNotifier, finishedMessage, isPushToken, stageText, type FetchLike } from "../src/server/push.js";
+import { PushNotifier, finishedMessage, isPushToken, stageText, startedMessage, type FetchLike } from "../src/server/push.js";
 import { ReportStore } from "../src/server/store.js";
 import { solidPng, testConfig } from "./helpers.js";
 
@@ -85,7 +85,7 @@ describe("notifications while a check runs", () => {
     const push = new PushNotifier(dir, expo.fetchImpl, () => {});
     await push.add(TOKEN, "ios");
     const job = jobs.create();
-    const stages = push.followStages(job, 200, 0);
+    const stages = push.followStages(job, 200, { firstAfterMs: 0 });
 
     job.progress({ type: "status", message: "Preparing 1 image" });
     job.progress({ type: "results", count: 3 });
@@ -110,6 +110,43 @@ describe("notifications while a check runs", () => {
     await stages.stop();
     await sleep(250);
     expect(expo.sent).toHaveLength(2);
+  });
+
+  it("says at once that a Back Tap check started, then replaces that with the stages", async () => {
+    const expo = fakeExpo();
+    const push = new PushNotifier(dir, expo.fetchImpl, () => {});
+    await push.add(TOKEN, "ios");
+    const job = jobs.create();
+    const stages = push.followStages(job, 150, { opening: startedMessage(job) });
+    await sleep(10);
+    expect(expo.sent).toHaveLength(1);
+    // It comes from troonooz (not the Shortcuts app), so a tap opens the check in troonooz.
+    expect(expo.sent[0]).toMatchObject({ title: "Analyzing…", data: { jobId: job.id }, collapseId: job.id });
+    expect(expo.sent[0]!.sound).toBeUndefined();
+
+    // The first stage waits a full gap after the opening, so the banner doesn't flicker.
+    job.progress({ type: "search", query: "shark highway" });
+    await sleep(60);
+    expect(expo.sent).toHaveLength(1);
+    await sleep(150);
+    expect(expo.sent.map((m) => m.body)).toEqual([startedMessage(job).body, "Searched: “shark highway”"]);
+    job.done();
+    await stages.stop();
+  });
+
+  it("holds the verdict back a moment after the opening, so the opening can't land on top of it", async () => {
+    const expo = fakeExpo();
+    const push = new PushNotifier(dir, expo.fetchImpl, () => {});
+    await push.add(TOKEN, "ios");
+    const job = jobs.create();
+    const started = Date.now();
+    // No stage updates (gap 0): only the opening.
+    const stages = push.followStages(job, 0, { opening: startedMessage(job) });
+    job.progress({ type: "search", query: "ignored" });
+    job.done();
+    await stages.stop();
+    expect(Date.now() - started).toBeGreaterThanOrEqual(1400);
+    expect(expo.sent.map((m) => m.title)).toEqual(["Analyzing…"]);
   });
 
   it("sends no stage notification for a check that finishes right away", async () => {
@@ -199,11 +236,14 @@ describe("server: status banner and notifications", () => {
     await waitFor(jobs.get(web.body.id)!);
     const phone = await request(app).post("/api/scan").set("Content-Type", "image/png").send(await solidPng(200, 300)).expect(202);
     await waitFor(jobs.get(phone.body.id)!);
-    await new Promise((r) => setTimeout(r, 20));
-    expect(expo.sent).toHaveLength(1);
-    // The verdict replaces the check's "Checking…" notification, and plays the sound.
-    expect(expo.sent[0]).toMatchObject({ to: TOKEN, data: { reportId: phone.body.id }, collapseId: phone.body.id, sound: "default" });
-    expect(expo.sent[0]!.title).toMatch(/· \d+$/);
+    // The verdict waits a moment after the "Analyzing…" notification, so it can't be overtaken.
+    while (expo.sent.length < 2) await new Promise((r) => setTimeout(r, 50));
+    expect(expo.sent).toHaveLength(2);
+    // Back Tap gets "Analyzing…" from troonooz straight away (tapping it opens the check in the app).
+    expect(expo.sent[0]).toMatchObject({ title: "Analyzing…", data: { jobId: phone.body.id }, collapseId: phone.body.id });
+    // The verdict replaces it, and plays the sound.
+    expect(expo.sent[1]).toMatchObject({ to: TOKEN, data: { reportId: phone.body.id }, collapseId: phone.body.id, sound: "default" });
+    expect(expo.sent[1]!.title).toMatch(/· \d+$/);
   });
 
   it("lists running and just-finished checks for the status banner, with each check's latest line", async () => {

@@ -1,8 +1,8 @@
 /**
- * Turns a report into the evidence tree: the checked post at the top with a few key points, and a
- * branch below it for each part of the check (what's going on, claims, seller, product, media,
- * flags, what to do, sources, related checks), each holding its findings. Claims also list the
- * sources that back them. Everything the report says is somewhere in the tree.
+ * Turns a report into the evidence tree: what was checked at the top, then a branch for each part
+ * of the check (the verdict, what's going on, claims, seller, product, media, flags, what to do,
+ * sources, related checks), each holding its findings. Claims also list the sources that back them.
+ * Everything the report says is somewhere in the tree.
  */
 import { CLAIM, CONTENT_TYPES, LIKELIHOOD, MEDIA, NEWS, OVERALL, PRODUCT, SEVERITY, VENDOR, hostOf, label, scoreText, scoreTone, timeAgo, type Tone } from "./labels";
 import type { Colors } from "./theme";
@@ -35,12 +35,22 @@ export interface TreeTopic {
   /** An emoji shown on the branch. */
   icon: string;
   detail: string;
+  /** Show the start of `detail` even while the branch is closed (the verdict's headline). */
+  lead?: boolean;
   url?: string;
   leaves: TreeLeaf[];
+  /** A small line at the end of the open branch, e.g. "Quick check · 5 minutes ago". */
+  note?: string;
+  /** A warning at the end of the open branch. */
+  warning?: string;
+  /** Highlight this branch (the step a running check is on). */
+  glow?: boolean;
 }
 
 export interface TreeRoot {
-  /** What was checked, e.g. "Social media post on Facebook". */
+  /** What was checked, in a few words, e.g. "Facebook post: shark on a flooded I-95". */
+  subject: string;
+  /** The kind of thing checked, e.g. "Social media post on Facebook". */
   title: string;
   verdict: string;
   /** The trust score ("–" when there was nothing to score). */
@@ -83,6 +93,33 @@ export function branchColor(topic: Pick<TreeTopic, "id" | "tone">, c: Colors): s
   if (topic.id === "story") return c.hue.rose;
   if (topic.id === "next") return c.accent;
   return c.tone.neutral;
+}
+
+/** Cuts at a word boundary, for titles. */
+function clipWords(s: string, n: number): string {
+  const t = s.trim().replace(/\s+/g, " ");
+  if (t.length <= n) return t;
+  const cut = t.slice(0, n - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > n * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.\-–—]+$/, "")}…`;
+}
+
+/**
+ * What was checked, in a few words: the report's own subject, or (for reports made before it
+ * existed) the start of its description, or else the kind of content.
+ */
+export function subjectOf(content: Report["content"]): string {
+  const own = content.subject?.trim();
+  if (own) return clipWords(own, 70);
+  let d = (content.description ?? "").trim().replace(/\s+/g, " ");
+  d = d.replace(/^(?:this is\s+)?(?:an?|the)\s+(?:screenshot|screen capture|screen grab|photo(?:graph)?|picture|image)\s+(?:of|showing)\s+/i, "");
+  d = d.replace(/^(?:an?|the)\s+/i, "");
+  // The first clause is usually enough: "Facebook post showing a flooded highway, captioned …".
+  const comma = d.indexOf(", ");
+  if (comma >= 20) d = d.slice(0, comma);
+  d = d.replace(/[.\s]+$/, "");
+  if (d) return clipWords(`${d[0]!.toUpperCase()}${d.slice(1)}`, 70);
+  return [CONTENT_TYPES[content.type] ?? "Content", content.platform && `on ${content.platform}`].filter(Boolean).join(" ");
 }
 
 /** The first sentence of a paragraph (or the whole thing, if it's short). */
@@ -293,21 +330,43 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
   ].filter(Boolean);
   const conf = r.verdict.confidence;
   const content = [CONTENT_TYPES[r.content.type] ?? "Content", r.content.platform && `on ${r.content.platform}`].filter(Boolean).join(" ");
+  const root: TreeRoot = {
+    subject: subjectOf(r.content),
+    title: content,
+    verdict,
+    value: scoreText(r.verdict.trust_score, r.verdict.rating),
+    tone: scoreTone(r.verdict.trust_score, r.verdict.rating),
+    headline: r.verdict.headline,
+    bullets: keyBullets(r),
+    confidence: conf ? `${conf[0]!.toUpperCase()}${conf.slice(1)} confidence` : "",
+    why: r.verdict.score_reason ?? "",
+    wouldRaise: r.verdict.rating === "nothing_to_check" ? "" : (r.verdict.would_raise ?? ""),
+    meta: meta.join(" · "),
+    disputed: Boolean(record.disputed),
+    thumbnail: record.input?.thumbnails.find((t) => t.dataUrl)?.dataUrl ?? undefined,
+  };
+  return { root, topics: [verdictTopic(root), ...topics] };
+}
+
+/** The first branch: the verdict in words, its headline, and why. */
+function verdictTopic(root: TreeRoot): TreeTopic {
+  const leaves: TreeLeaf[] = root.bullets.map((b, i) => ({
+    id: `verdict-${i}`,
+    title: b,
+    tone: b.startsWith("Concern: ") ? "bad" : b.startsWith("Reassuring: ") ? "good" : root.tone,
+    detail: b,
+  }));
+  if (root.wouldRaise) leaves.push({ id: "verdict-raise", title: root.wouldRaise, badge: "Would raise the score", tone: "good", detail: root.wouldRaise });
   return {
-    root: {
-      title: content,
-      verdict,
-      value: scoreText(r.verdict.trust_score, r.verdict.rating),
-      tone: scoreTone(r.verdict.trust_score, r.verdict.rating),
-      headline: r.verdict.headline,
-      bullets: keyBullets(r),
-      confidence: conf ? `${conf[0]!.toUpperCase()}${conf.slice(1)} confidence` : "",
-      why: r.verdict.score_reason ?? "",
-      wouldRaise: r.verdict.rating === "nothing_to_check" ? "" : (r.verdict.would_raise ?? ""),
-      meta: meta.join(" · "),
-      disputed: Boolean(record.disputed),
-      thumbnail: record.input?.thumbnails.find((t) => t.dataUrl)?.dataUrl ?? undefined,
-    },
-    topics,
+    id: "verdict",
+    title: "Verdict",
+    badge: [root.verdict, root.confidence].filter(Boolean).join(" · "),
+    tone: root.tone,
+    icon: "⚖️",
+    detail: root.headline,
+    lead: true,
+    leaves,
+    note: [root.title, root.meta].filter(Boolean).join(" · ") || undefined,
+    warning: root.disputed ? "You flagged this result as possibly wrong." : undefined,
   };
 }

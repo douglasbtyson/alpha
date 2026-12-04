@@ -1,7 +1,8 @@
 /**
- * Push notifications to the troonooz iPhone app through Expo's push service: while a check started
- * from the iPhone runs, the phone shows what it's doing at each stage, then the verdict, even if you
- * stayed in another app. A check keeps a single notification: each update replaces the last.
+ * Push notifications to the troonooz iPhone app through Expo's push service: when a check starts
+ * from Back Tap the phone says so at once, then while it runs shows what it's doing at each stage,
+ * then the verdict, even if you stayed in another app. A check keeps a single notification: each
+ * update replaces the last, and tapping it opens the check in troonooz.
  */
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -104,7 +105,15 @@ export function stageMessage(job: Job, stage: string, now = Date.now()): PushMes
   return { title: `Checking · ${elapsedText(now - job.createdAt)}`, body: stage, data: { jobId: job.id }, replaces: job.id, quiet: true };
 }
 
-/** How long the last stage update gets to arrive before the verdict, so it can't land after it and replace it. */
+/**
+ * The notification that pops up as soon as a check from Back Tap starts. It comes from troonooz, so
+ * tapping it opens the check in the app (a Shortcut's own Show Notification opens the Shortcuts app).
+ */
+export function startedMessage(job: Job): PushMessage {
+  return { title: "Analyzing…", body: "troonooz is checking your screenshot. Tap to watch.", data: { jobId: job.id }, replaces: job.id, quiet: true };
+}
+
+/** How long the last update gets to arrive before the verdict, so it can't land after it and replace it. */
 const SETTLE_MS = 1500;
 
 export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
@@ -191,19 +200,28 @@ export class PushNotifier {
   }
 
   /**
-   * While a check runs, keeps one "Checking · 24s / Searched: …" notification on the iPhone and
-   * replaces it whenever the check reaches a new stage, at most every `gapMs`, so the banner pops
-   * back up as the check moves on. The first one waits `firstAfterMs`, so instant answers only get
-   * the verdict. Call stop() when the check ends, before sending the verdict (which replaces it).
+   * While a check runs, keeps one notification on the iPhone for it. `opening` (if given) is sent
+   * straight away. Then, if `gapMs` is above 0, a "Checking · 24s / Searched: …" update replaces it
+   * whenever the check reaches a new stage, at most every `gapMs`, so the banner pops back up as the
+   * check moves on. Without an opening, the first update waits `firstAfterMs`, so instant answers only
+   * get the verdict. Call stop() when the check ends, before sending the verdict (which replaces it).
    */
-  followStages(job: Job, gapMs: number, firstAfterMs = Math.min(gapMs, 2000)): { stop(): Promise<void> } {
+  followStages(job: Job, gapMs: number, opts: { opening?: PushMessage; firstAfterMs?: number } = {}): { stop(): Promise<void> } {
     let pending: string | null = null;
     let lastText: string | null = null;
     let lastSentAt = 0;
-    let nextAt = Date.now() + firstAfterMs;
+    let nextAt = Date.now() + (opts.firstAfterMs ?? Math.min(gapMs, 2000));
     let timer: NodeJS.Timeout | null = null;
     let sending: Promise<void> = Promise.resolve();
     let stopped = false;
+    const settleMs = gapMs > 0 ? Math.min(SETTLE_MS, gapMs) : SETTLE_MS;
+
+    if (opts.opening) {
+      const opening = opts.opening;
+      lastSentAt = Date.now();
+      nextAt = lastSentAt + gapMs;
+      sending = this.send(opening);
+    }
 
     const flush = () => {
       timer = null;
@@ -218,7 +236,7 @@ export class PushNotifier {
     };
     const onEvent = (e: JobEvent, transient?: boolean) => {
       // Drafts of the verdict stream in many times a second; the verdict itself follows soon.
-      if (stopped || transient || e.type !== "progress") return;
+      if (stopped || transient || gapMs <= 0 || e.type !== "progress") return;
       const text = stageText(e.event);
       if (!text || text === (pending ?? lastText)) return;
       pending = text;
@@ -233,7 +251,7 @@ export class PushNotifier {
         if (timer) clearTimeout(timer);
         timer = null;
         await sending;
-        const wait = lastSentAt ? lastSentAt + Math.min(SETTLE_MS, gapMs) - Date.now() : 0;
+        const wait = lastSentAt ? lastSentAt + settleMs - Date.now() : 0;
         if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       },
     };

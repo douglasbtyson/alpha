@@ -25,7 +25,7 @@ import {
 import { hasFfmpeg } from "../analysis/video.js";
 import type { Config } from "../config.js";
 import { JobStore, type Job, type JobEvent } from "./jobs.js";
-import { finishedMessage, isPushToken, type PushNotifier } from "./push.js";
+import { finishedMessage, isPushToken, startedMessage, type PushNotifier } from "./push.js";
 import { ID_RE, ReportStore, SetupStore, shortcutLink, type AnalysisRecord } from "./store.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -371,13 +371,17 @@ export function createApp(deps: AppDeps): express.Express {
   };
 
   /**
-   * Runs a check. If it came from the iPhone app, the phone gets a notification as it reaches each
-   * stage, then the verdict, all as one notification that keeps being replaced.
+   * Runs a check. If it came from the iPhone, the phone gets a notification: "Analyzing…" at once
+   * for Back Tap, then one as the check reaches each stage, then the verdict, all as one
+   * notification that keeps being replaced.
    */
   const runJob = async (...args: Parameters<typeof runCheck>) => {
     const [job, input] = args;
     const push = input.source === "shortcut" || input.source === "app" ? deps.push : null;
-    const stages = push && config.pushStageSeconds > 0 ? push.followStages(job, config.pushStageSeconds * 1000) : null;
+    // Back Tap runs in another app, so say straight away that the screenshot arrived.
+    const opening = input.source === "shortcut" ? startedMessage(job) : undefined;
+    const gapMs = Math.max(0, config.pushStageSeconds * 1000);
+    const stages = push && (opening || gapMs > 0) ? push.followStages(job, gapMs, { opening }) : null;
     try {
       await runCheck(...args);
     } finally {

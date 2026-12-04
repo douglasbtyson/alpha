@@ -27,7 +27,7 @@ There are several ways to submit content:
 
 - **Web app**: drop, paste (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>V</kbd>), or browse for screenshots, photos, and videos, and add text or links.
 - **Chrome extension**: select a post or area on any page, check the whole visible page, capture frames from a playing video, or right-click an image, link, or selected text.
-- **iPhone**: double-tap the back of the phone to check whatever is on screen, and read the result in the browser or in the **troonooz iPhone app**, which shows each check as a 3D evidence tree.
+- **iPhone**: double-tap the back of the phone to check whatever is on screen, and read the result in the browser or in the **troonooz iPhone app**, which shows each check as an evidence tree.
 
 ## Quick start
 
@@ -64,15 +64,15 @@ If the Shortcut opens the wrong address, the Phone page says so and gives the li
 
 ### The troonooz iPhone app
 
-Instead of opening results in Safari, the Shortcut can open them in the troonooz app (in `mobile/`). The app opens straight into a **3D evidence tree** of the check running now, or of the most recent check:
+Instead of opening results in Safari, the Shortcut can open them in the troonooz app (in `mobile/`). The app opens straight into an **evidence tree** of the check running now, or of the most recent check. The whole tree sways very slowly in 3D, a few degrees side to side and up and down (never more than 5°):
 
-- **While a check runs**, the tree grows a branch for each step (searches, pages read, the report being written), turning slowly, with the early verdict at the top as soon as there is one.
-- **When it's done**, the verdict and trust score sit at the top of the trunk, and a coloured branch for each part of the check spirals down around it: what's going on, the claims, the seller, the product, images and video, red flags, green flags, what to do, sources, and related checks. Each branch's findings hang below it as coloured dots. Branches are coloured by what they found: green reassuring, amber mixed, red concerning; information branches have their own colours. Drag sideways to turn the tree; tap a branch to bring it round to the front.
-- **Underneath the tree**, the headline and key points (why it got its score, the biggest concern, the most reassuring sign), then every branch collapsed to its top findings. Tap a branch to expand it (it also turns to the front on the tree); tap a finding to read the detail and open its source. Claims list the sources that back them. "Report a problem" is at the bottom.
+- **At the top**, the trust score in a circle and what was checked, in a few words ("Facebook post: shark on a flooded I-95"). The trunk runs down from the score.
+- **While a check runs**, a branch grows off the trunk for each step (searches, pages read, the report being written), with the verdict so far as the first branch as soon as there is one.
+- **When it's done**, every branch comes off the same trunk, stacked and facing you: the verdict (with its headline showing), what's going on, the claims, the seller, the product, images and video, red flags, green flags, what to do, sources, and related checks. Branches are coloured by what they found: green reassuring, amber mixed, red concerning; information branches have their own colours. Tap a branch and its findings open right underneath it; tap a finding to read the detail and open its source. Claims list the sources that back them. "Report a problem" is at the bottom.
 
-**Recent** (top left) lists every check; **+** (top right) checks a screenshot or photo from your library. It respects Reduce Motion (the tree doesn't turn by itself) and Dark Mode.
+**Recent** (top left) lists every check; **+** (top right) checks a screenshot or photo from your library. It respects Reduce Motion (the tree stays still) and Dark Mode.
 
-While a check runs, a status bar at the top of the app shows its progress ("Checking · 0:45 · Reading the material") and then the verdict; tap it to open the check. With notifications on, you don't need the app open at all: double-tap, keep scrolling, and a notification pops up as the check reaches each stage ("Checking · 24s", "Searched: …"), then turns into the verdict. It's one notification that keeps being replaced; to keep it on screen until you swipe it away, set iPhone **Settings → Notifications → troonooz → Banner Style** to **Persistent**.
+While a check runs, a status bar at the top of the app shows its progress ("Checking · 0:45 · Reading the material") and then the verdict; tap it to open the check. With notifications on, you don't need the app open at all: double-tap, keep scrolling, and a notification says "Analyzing…" straight away (tap it to watch the check in troonooz), then pops up again as the check reaches each stage ("Checking · 24s", "Searched: …"), then turns into the verdict. It's one notification that keeps being replaced; to keep it on screen until you swipe it away, set iPhone **Settings → Notifications → troonooz → Banner Style** to **Persistent**.
 
 With the app installed, Back Tap gets simpler: the app's **Set up** screen has four steps, most of them one tap (notifications; a button to troonooz's page in Settings for Persistent banners; the shortcut; and where to find Back Tap, which iOS doesn't let apps open). The shortcut sends the screenshot straight to your server, so troonooz doesn't open. Once it works, copy its iCloud link in Shortcuts (Share → Copy iCloud Link) and tap **Save the copied link** on that screen: your server keeps it (`data/setup.json`), and adding the shortcut becomes one tap on any iPhone connected to it. The screen also has the version that opens troonooz to watch the check live (Take Screenshot → Copy to Clipboard → Open `troonooz://scan`). And **Share → Check with troonooz** works from any app's Share button for screenshots, photos, links, and text.
 

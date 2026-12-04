@@ -1,6 +1,6 @@
 # troonooz for iPhone
 
-The troonooz app shows each check as a 3D evidence tree, and opens straight into the check running now or the most recent one. It talks to your own troonooz server (the one running on your computer), so set that up first: see **Scan your iPhone screen** in the [main README](../README.md).
+The troonooz app shows each check as an evidence tree that sways gently in 3D, and opens straight into the check running now or the most recent one. It talks to your own troonooz server (the one running on your computer), so set that up first: see **Scan your iPhone screen** in the [main README](../README.md).
 
 It's built with [Expo](https://expo.dev) (React Native). You don't need a Mac: Expo's cloud service (EAS) builds the iPhone app and sends it to TestFlight.
 
@@ -57,7 +57,7 @@ Once troonooz is installed from TestFlight, there are two ways to check what's o
 - **Double-tap the back of the iPhone (Back Tap).** In troonooz, tap **Set up** on the home screen (or **Settings → Set up Back Tap**) and follow the four steps, most of them one tap:
   1. **Turn on notifications.**
   2. **Keep banners on screen:** the button opens troonooz's page in Settings; tap **Notifications → Banner Style → Persistent**. The step shows a ✓ once it's set. (iOS doesn't let apps change this themselves.)
-  3. **Add the shortcut:** **Take Screenshot → Get Contents of URL** (your server's `/api/scan?mode=quick`, POST, Request Body File) **→ Show Notification** ("Checking with troonooz…"). It sends the screenshot straight to your server, so troonooz doesn't open and leaving early can't interrupt it. Once a link is saved (below), this step is a single **Add the troonooz shortcut** button.
+  3. **Add the shortcut:** **Take Screenshot → Get Contents of URL** (your server's `/api/scan?mode=quick`, POST, Request Body File). Don't add a Show Notification action: troonooz sends its own "Analyzing…" notification straight away, and tapping it opens the check in troonooz (a Shortcut's own notification opens the Shortcuts app). It sends the screenshot straight to your server, so troonooz doesn't open and leaving early can't interrupt it. Once a link is saved (below), this step is a single **Add the troonooz shortcut** button.
   4. **Turn on Back Tap:** Settings → Accessibility → Touch → Back Tap → Double Tap → the shortcut. iOS doesn't let apps open this screen, so the step shows where it is.
 
   The Set up screen also has the version that opens troonooz to watch the check live: **Take Screenshot → Copy to Clipboard → Open URLs `troonooz://scan`** (no server address needed). The first time, iOS asks whether troonooz may paste from Shortcuts: tap **Allow Paste** (or set **Paste from Other Apps → Allow** in troonooz's settings so it stops asking). Add `?mode=thorough` to the address for thorough checks. Stay in troonooz until the check has started.
@@ -70,7 +70,7 @@ The older shortcut from the troonooz Phone page (Get Contents of URL → Get Dic
 ## Check status and notifications
 
 - **Status bar in the app:** while any check runs (however it was started), a bar under the title shows "Checking · 0:45" and the current step; when it finishes, it shows the verdict for a minute. Tap it to open the check.
-- **Notifications:** turn them on in troonooz → **Settings → Notify me when a check finishes**. Then you can stay in the app you're in: double-tap, keep scrolling, and a notification pops up as the check reaches each step ("Checking · 24s / Searched: …", at most every 5 seconds), then turns into the verdict ("Questionable · 38"). It's one notification that keeps being replaced. Tap it to open the full check. For this, use the shortcut from the **Set up** page that doesn't open troonooz (step 3 there). If you already have the shortcut that sends screenshots to your computer, delete its Get Dictionary Value and Open steps and add Show Notification.
+- **Notifications:** turn them on in troonooz → **Settings → Notify me when a check finishes**. Then you can stay in the app you're in: double-tap, keep scrolling, and a notification says "Analyzing…" at once, then pops up again as the check reaches each step ("Checking · 24s / Searched: …", at most every 5 seconds), then turns into the verdict ("Questionable · 38"). It's one notification that keeps being replaced. Tap it to open the full check. For this, use the shortcut from the **Set up** page that doesn't open troonooz (step 3 there). If you already have the shortcut that sends screenshots to your computer, delete its Get Dictionary Value and Open steps. If your shortcut has a Show Notification action, delete it too: troonooz's own "Analyzing…" notification replaces it.
 - Notifications need the installed app (not Expo Go) and go through Expo's free push service. The first build with them asks to set up push notifications: answer **yes**.
 
 ## Quick updates (no rebuild)
@@ -111,23 +111,22 @@ Each build uses one of your plan's iPhone builds (15 a month on Expo's Free plan
 | Path | What it is |
 |---|---|
 | `src/app/` | Screens (Expo Router): `index.tsx` (opens on the running or most recent check), `history.tsx` (recent checks), `report/[id].tsx` (any one check), `settings.tsx` |
-| `src/components/CheckView.tsx` | One check: the growing tree while it runs, then the finished tree with the details underneath |
-| `src/components/Tree3D.tsx` | The 3D tree: drag to turn it, tap a branch to bring it to the front |
-| `src/components/TreePanel.tsx` | Under the tree: key points, then each branch, collapsed to its top findings and expandable |
-| `src/lib/tree.ts` | Turns a report into the tree: key points, branches, findings, and branch colours |
-| `src/lib/tree3d.ts` | The tree's 3D geometry and perspective (unit-tested) |
+| `src/components/CheckView.tsx` | One check: the growing tree while it runs, then the finished tree |
+| `src/components/CheckTree.tsx` | The tree: what was checked at the top, branches stacked on one trunk, each opening in place |
+| `src/components/Sway.tsx`, `src/lib/sway.ts` | The slow 3D sway (at most 5°, unit-tested) |
+| `src/lib/tree.ts` | Turns a report into the tree: the subject, the verdict branch, the other branches, findings, and branch colours |
 | `src/lib/api.ts`, `useCheck.ts` | Talking to the server; following a check until its report is ready |
 | `src/lib/settings.tsx`, `server.ts` | The server address (per-server tokens in the Keychain) and the quick/thorough choice |
 | `src/app/backtap.tsx`, `scan.tsx` | Back Tap setup, and `troonooz://scan`, which sends the screenshot the shortcut copied |
 | `src/app/share.tsx`, `src/lib/share.tsx`, `src/app/+native-intent.tsx` | The Share sheet's **Check with troonooz** (the `expo-share-intent` extension) |
 | `src/lib/incoming.ts` | Turns shared items and system links into checks (unit-tested) |
 
-The 3D tree is real 3D maths (rotation and perspective) drawn with ordinary 2D views, not WebGL or native 3D transforms (which can stop nearby text being drawn on iOS), so it runs the same everywhere and its labels stay sharp. Everything on it is also in the panel underneath, which works with large text and VoiceOver.
+The tree is ordinary views (so it works with large text and VoiceOver), tipped as a whole by a perspective transform that the native animation driver runs. The swaying view is the only thing in its spot on screen: on iOS, a view tipped in 3D can hide views that overlap it, which is why nothing else is drawn on top of it.
 
 A link like `troonooz://report/<id>?server=https://…` opens a check. If the app has no server yet it uses that one; if it already has a different one, it asks before switching, so a link from someone else can't quietly redirect your checks.
 
 ```
-npm test            # unit tests: evidence tree and its 3D layout (on the server's sample reports), server address handling, progress steps
+npm test            # unit tests: evidence tree (on the server's sample reports), the sway's limits, server address handling, progress steps
 npm run typecheck
 npm run export:web  # a browser build, used for screenshot checks
 ```

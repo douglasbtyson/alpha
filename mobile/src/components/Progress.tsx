@@ -1,61 +1,8 @@
-import { useEffect, useState } from "react";
-import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 import { Badge, Body, Button, Card } from "./ui";
 import { OVERALL, label, scoreText, scoreTone, timeAgo } from "../lib/labels";
-import { stepsFrom } from "../lib/progress";
 import { useColors } from "../lib/theme";
-import type { JobEvent, MatchInfo, ReportDraft } from "../lib/types";
-
-/** Under the growing 3D tree while a check runs: the time, each step so far, and the early verdict. */
-export function RunningPanel({ events, draft, startedAt, reconnecting }: { events: JobEvent[]; draft: ReportDraft | null; startedAt: number; reconnecting: boolean }) {
-  const c = useColors();
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
-  const steps = stepsFrom(events).slice(-7);
-  const elapsed = Math.max(0, Math.round((now - startedAt) / 1000));
-  const tone = draft?.trust_score != null ? scoreTone(draft.trust_score, draft.rating ?? undefined) : "neutral";
-  return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.page}>
-      <Card>
-        <View style={styles.head}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
-              {draft?.headline ? "Writing the verdict…" : "Checking…"}
-            </Text>
-            <Text style={{ color: c.text3, fontSize: 14 }} accessibilityLiveRegion="polite">
-              {elapsed}s elapsed{reconnecting ? " · reconnecting…" : ""}
-            </Text>
-            <Text style={{ color: c.text3, fontSize: 14, marginTop: 4 }}>Each step grows a branch on the tree. You can leave the app: a notification tells you when it's done.</Text>
-          </View>
-        </View>
-        <View style={styles.steps} accessibilityLiveRegion="polite">
-          {steps.map((s, i) => (
-            <View key={`${i}-${s.text}`} style={[styles.step, { opacity: i === steps.length - 1 ? 1 : 0.6 }]}>
-              <Text style={[styles.stepIcon, { color: c.text3 }]}>{s.icon}</Text>
-              <Text style={[styles.stepText, { color: c.text2 }]} numberOfLines={2}>
-                {s.text}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </Card>
-      {draft && (draft.headline || draft.summary) ? (
-        <Card style={[styles.draft, { borderColor: c.tone[tone] }]}>
-          <Text style={[styles.draftLabel, { color: c.text3 }]}>Early verdict (still being written)</Text>
-          <View style={styles.draftRow}>
-            {draft.rating ? <Badge text={label(OVERALL, draft.rating)[0]} tone={tone} /> : null}
-            {draft.trust_score != null ? <Text style={[styles.draftScore, { color: c.tone[tone] }]}>{scoreText(draft.trust_score, draft.rating ?? undefined)}</Text> : null}
-          </View>
-          {draft.headline ? <Text style={[styles.draftHeadline, { color: c.text }]}>{draft.headline}</Text> : null}
-          {draft.summary ? <Body muted>{draft.summary}</Body> : null}
-        </Card>
-      ) : null}
-    </ScrollView>
-  );
-}
+import type { MatchInfo } from "../lib/types";
 
 const MATCH_WORDS: Record<string, string> = { image: "image", video: "video", url: "link", text: "text", story: "story" };
 
@@ -91,15 +38,7 @@ export function MatchView({ match, onOpen, onFresh, busy }: { match: MatchInfo; 
 
 const styles = StyleSheet.create({
   page: { padding: 16, gap: 12 },
-  head: { flexDirection: "row", alignItems: "center", gap: 14 },
   title: { fontSize: 22, fontWeight: "800" },
-  steps: { marginTop: 14, gap: 8 },
-  step: { flexDirection: "row", gap: 10 },
-  stepIcon: { width: 22, textAlign: "center", fontSize: 15 },
-  stepText: { flex: 1, fontSize: 15, lineHeight: 20 },
-  draft: { borderWidth: 2, gap: 8 },
-  draftLabel: { fontSize: 12, fontWeight: "700", letterSpacing: 0.6, textTransform: "uppercase" },
-  draftRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   draftScore: { fontSize: 30, fontWeight: "800", fontVariant: ["tabular-nums"] },
   draftHeadline: { fontSize: 18, fontWeight: "700", lineHeight: 24 },
   matchRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 14, marginVertical: 14 },

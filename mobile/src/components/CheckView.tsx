@@ -1,9 +1,8 @@
-import { Stack, router, useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Platform, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { MatchView, RunningPanel } from "./Progress";
-import { Tree3D, type Branch3D, type Root3D } from "./Tree3D";
-import { TreePanel } from "./TreePanel";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Alert, Platform, StyleSheet, Text, View } from "react-native";
+import { CheckTree, type TreeHead } from "./CheckTree";
+import { MatchView } from "./Progress";
 import { Body, Button, Card } from "./ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import type { Client } from "../lib/api";
@@ -12,28 +11,20 @@ import { openLink } from "../lib/links";
 import { stepsFrom } from "../lib/progress";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
-import { branchColor, buildTree } from "../lib/tree";
+import { buildTree, type TreeTopic } from "../lib/tree";
 import type { AnalysisRecord, JobEvent, MatchInfo, ReportDraft } from "../lib/types";
 import { useCheck } from "../lib/useCheck";
 
 /** Steps of a running check shown as branches on the growing tree. */
 const STEPS_SHOWN = 8;
 
-function clip(s: string, n: number): string {
-  return s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s;
-}
-
-/** The 3D stage takes about half the screen; the details scroll underneath it. */
-function useStageHeight(): number {
-  const { height } = useWindowDimensions();
-  return Math.round(Math.max(300, Math.min(470, height * 0.48)));
-}
+const openReport = (rid: string) => router.push({ pathname: "/report/[id]", params: { id: rid } });
 
 /**
- * One check, in 3D: while it runs, a tree that grows a branch for each step; once it's done, the
- * evidence tree with everything underneath it. Used by the home screen and by each check's page.
+ * One check, as a tree: while it runs, a branch grows for each step; once it's done, the evidence
+ * tree, each branch opening in place. Used by the home screen and by each check's page.
  */
-export function CheckView({ id, client, titled, note }: { id: string; client: Client | null; titled?: boolean; note?: string }) {
+export function CheckView({ id, client, note }: { id: string; client: Client | null; note?: string }) {
   const c = useColors();
   const { setViewing } = useActiveChecks();
   const { state, reload } = useCheck(client, id);
@@ -54,12 +45,7 @@ export function CheckView({ id, client, titled, note }: { id: string; client: Cl
         </View>
       );
     case "running":
-      return (
-        <>
-          {titled ? <Stack.Screen options={{ title: "Live check" }} /> : null}
-          <Growing events={state.events} draft={state.draft} startedAt={state.startedAt} reconnecting={state.reconnecting} />
-        </>
-      );
+      return <Growing events={state.events} draft={state.draft} startedAt={state.startedAt} reconnecting={state.reconnecting} />;
     case "matched":
       return <Matched id={id} match={state.match} client={client} />;
     case "error":
@@ -78,72 +64,83 @@ export function CheckView({ id, client, titled, note }: { id: string; client: Cl
         </View>
       );
     case "done":
-      return <Done record={state.record} client={client} titled={titled} onChanged={reload} />;
+      return <Done record={state.record} client={client} onChanged={reload} />;
   }
 }
 
+function useNow(): number {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return now;
+}
+
+/** A running check: the score so far at the top, and a branch for each step as it happens. */
 function Growing({ events, draft, startedAt, reconnecting }: { events: JobEvent[]; draft: ReportDraft | null; startedAt: number; reconnecting: boolean }) {
   const c = useColors();
   const { reduceMotion } = useSettings();
-  const height = useStageHeight();
+  const now = useNow();
   const all = stepsFrom(events);
   const first = Math.max(0, all.length - STEPS_SHOWN);
-  const palette = [c.hue.sky, c.hue.violet, c.hue.rose, c.accent, c.tone.good];
-  const branches: Branch3D[] = all.slice(first).map((s, k) => {
-    const n = first + k;
-    const current = n === all.length - 1;
-    return { id: `step-${n}`, title: clip(s.text, 40), icon: s.icon, color: current ? c.tone.caution : palette[n % palette.length]!, leaves: [], glow: current };
-  });
   const tone = draft?.trust_score != null ? scoreTone(draft.trust_score, draft.rating ?? undefined) : null;
-  const root: Root3D = {
+  const verdict = draft?.rating ? label(OVERALL, draft.rating)[0] : "";
+  const topics: TreeTopic[] = [];
+  if (draft && (draft.headline || draft.summary || draft.rating)) {
+    topics.push({
+      id: "draft",
+      title: "Verdict so far",
+      badge: verdict ? `${verdict} · still being written` : "Still being written",
+      tone: tone ?? "neutral",
+      icon: "⚖️",
+      detail: draft.headline || draft.summary,
+      lead: true,
+      // The summary opens underneath when it isn't already the preview.
+      leaves: draft.headline && draft.summary ? [{ id: "draft-summary", title: draft.summary, tone: "neutral", detail: draft.summary }] : [],
+    });
+  }
+  all.slice(first).forEach((s, k) => {
+    const n = first + k;
+    topics.push({ id: `step-${n}`, title: s.text, tone: "neutral", icon: s.icon, detail: "", leaves: [], glow: n === all.length - 1 });
+  });
+  const elapsed = Math.max(0, Math.round((now - startedAt) / 1000));
+  const head: TreeHead = {
     value: tone && draft?.trust_score != null ? scoreText(draft.trust_score, draft.rating ?? undefined) : "…",
-    label: draft?.rating ? `${label(OVERALL, draft.rating)[0]} so far` : "Checking…",
     color: tone ? c.tone[tone] : c.accent,
     soft: tone ? c.toneSoft[tone] : c.accentSoft,
+    subject: draft?.subject || "Checking…",
+    sub: `Checking · ${elapsed}s${reconnecting ? " · reconnecting…" : ""}. You can leave the app: a notification tells you when it's done.`,
+    label: verdict ? `Checking, ${verdict} so far` : "Checking",
     working: true,
   };
-  return (
-    <View style={styles.flex}>
-      <Tree3D root={root} branches={branches} selected={null} onSelect={() => {}} spin="always" reduceMotion={reduceMotion} height={height} />
-      <RunningPanel events={events} draft={draft} startedAt={startedAt} reconnecting={reconnecting} />
-    </View>
-  );
+  return <CheckTree head={head} topics={topics} reduceMotion={reduceMotion} onOpenUrl={openLink} onOpenReport={openReport} />;
 }
 
-function Done({ record, client, titled, onChanged }: { record: AnalysisRecord; client: Client | null; titled?: boolean; onChanged(): void }) {
+/** A finished check: what was checked at the top, then the verdict and the rest of the check as branches. */
+function Done({ record, client, onChanged }: { record: AnalysisRecord; client: Client | null; onChanged(): void }) {
   const c = useColors();
   const { reduceMotion } = useSettings();
-  const height = useStageHeight();
   const tree = useMemo(() => buildTree(record), [record]);
-  const [selected, setSelected] = useState<string | null>(null);
-  const branches: Branch3D[] = useMemo(
-    () =>
-      tree.topics.map((t) => ({
-        id: t.id,
-        title: t.title,
-        badge: t.badge,
-        icon: t.icon,
-        color: branchColor(t, c),
-        leaves: t.leaves.map((l) => ({ color: c.tone[l.tone] })),
-      })),
-    [tree, c],
-  );
-  const tone = tree.root.tone;
-  const root: Root3D = { value: tree.root.value, label: tree.root.verdict, color: c.tone[tone], soft: c.toneSoft[tone] };
+  const { root } = tree;
+  const head: TreeHead = {
+    value: root.value,
+    color: c.tone[root.tone],
+    soft: c.toneSoft[root.tone],
+    subject: root.subject,
+    thumbnail: root.thumbnail,
+    label: root.value && root.value !== "–" ? `Trust score ${root.value}, ${root.verdict}` : root.verdict,
+  };
   return (
-    <View style={styles.flex}>
-      {titled ? <Stack.Screen options={{ title: tree.root.verdict }} /> : null}
-      <Tree3D root={root} branches={branches} selected={selected} onSelect={setSelected} spin="intro" reduceMotion={reduceMotion} height={height} />
-      <TreePanel
-        tree={tree}
-        selected={selected}
-        onSelect={setSelected}
-        reduceMotion={reduceMotion}
-        onOpenUrl={openLink}
-        onOpenReport={(rid) => router.push({ pathname: "/report/[id]", params: { id: rid } })}
-        footer={<Dispute record={record} client={client} onDisputed={onChanged} />}
-      />
-    </View>
+    <CheckTree
+      head={head}
+      topics={tree.topics}
+      reduceMotion={reduceMotion}
+      onOpenUrl={openLink}
+      onOpenReport={openReport}
+      legend
+      footer={<Dispute record={record} client={client} onDisputed={onChanged} />}
+    />
   );
 }
 
@@ -187,13 +184,13 @@ function Matched({ id, match, client }: { id: string; match: MatchInfo; client: 
       <MatchView
         match={match}
         busy={busy}
-        onOpen={() => router.push({ pathname: "/report/[id]", params: { id: match.id } })}
+        onOpen={() => openReport(match.id)}
         onFresh={async () => {
           if (!client) return;
           setBusy(true);
           try {
             const job = await client.rerun(id);
-            router.push({ pathname: "/report/[id]", params: { id: job.id } });
+            openReport(job.id);
           } catch (err) {
             setError((err as Error).message);
           } finally {

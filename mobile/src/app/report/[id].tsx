@@ -75,7 +75,7 @@ export default function ReportScreen() {
     );
   }
 
-  return <CheckView key={`${settings.server}|${id}`} id={id} client={settings.client} titled note={declined ? "This check is on a different troonooz server." : undefined} />;
+  return <CheckView key={`${settings.server}|${id}`} id={id} client={settings.client} note={declined ? "This check is on a different troonooz server." : undefined} />;
 }
 
 const styles = StyleSheet.create({

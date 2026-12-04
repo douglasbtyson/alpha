@@ -86,7 +86,8 @@ export interface Report {
   };
   summary: string;
   background?: { simple: string; sections: { title: string; body: string }[] };
-  content: { type: string; platform: string; author: string; published: string; description: string };
+  /** `subject` (a short title for what was checked) is missing from reports made before it existed. */
+  content: { type: string; platform: string; author: string; published: string; description: string; subject?: string };
   news: News | null;
   vendor: Vendor | null;
   product?: Product | null;
@@ -148,6 +149,8 @@ export interface ReportDraft {
   headline: string;
   summary: string;
   explanation: string;
+  /** What was checked, in a few words, once it's written. */
+  subject?: string;
 }
 
 export type ProgressEvent =

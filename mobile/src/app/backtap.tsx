@@ -33,8 +33,8 @@ export default function BackTapSetup() {
       {notificationsAvailable ? (
         <>
           <Body muted>
-            Double-tap the back of your iPhone in any app and keep scrolling. troonooz checks what's on screen, a notification shows each step, then the verdict. Four
-            steps, most of them one tap.
+            Double-tap the back of your iPhone in any app and keep scrolling. troonooz checks what's on screen: a notification says "Analyzing…", shows each step, then
+            the verdict. Tap it any time to watch the check in troonooz. Four steps, most of them one tap.
           </Body>
 
           <Step n={1} title="Turn on notifications">
@@ -172,15 +172,15 @@ function useSavedShortcut(client: Client | null): SavedShortcut & { set(url: str
 function ShortcutSteps({ server }: { server: string | null }) {
   return (
     <>
-      <Body>In the Shortcuts app, make a shortcut named Check with troonooz with these three actions, in order:</Body>
+      <Body>In the Shortcuts app, make a shortcut named Check with troonooz with these two actions, in order:</Body>
       <View style={styles.gap}>
         <Bullet mark="1.">Take Screenshot</Bullet>
         <Bullet mark="2.">Get Contents of URL, with this address. Tap the arrow and set Method to POST and Request Body to File (the screenshot):</Bullet>
       </View>
       {server ? <CopyRow value={`${server}/api/scan?mode=quick`} /> : <Body muted>Connect to your troonooz server in Settings first; its address appears here.</Body>}
-      <View style={styles.gap}>
-        <Bullet mark="3.">Show Notification, with the text: Checking with troonooz…</Bullet>
-      </View>
+      <Body muted style={styles.gap}>
+        Don't add a Show Notification action: troonooz sends its own "Analyzing…" notification, and tapping that opens the check here (a Shortcut's notification opens the Shortcuts app instead).
+      </Body>
       <Button title="Open Shortcuts" kind="secondary" onPress={() => void Linking.openURL("shortcuts://create-shortcut").catch(() => {})} style={styles.gap} />
     </>
   );
