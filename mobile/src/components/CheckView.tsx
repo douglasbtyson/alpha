@@ -11,6 +11,7 @@ import { openLink } from "../lib/links";
 import { stepsFrom } from "../lib/progress";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
+import { titleOf } from "../lib/title";
 import { buildTree, type TreeTopic } from "../lib/tree";
 import type { AnalysisRecord, JobEvent, MatchInfo, ReportDraft } from "../lib/types";
 import { useCheck } from "../lib/useCheck";
@@ -82,7 +83,6 @@ function Growing({ events, draft, startedAt, reconnecting }: { events: JobEvent[
   const c = useColors();
   const { reduceMotion } = useSettings();
   const now = useNow();
-  const [picked, setPicked] = useState<string | null | undefined>(undefined);
   const all = stepsFrom(events);
   const first = Math.max(0, all.length - STEPS_SHOWN);
   const tone = draft?.trust_score != null ? scoreTone(draft.trust_score, draft.rating ?? undefined) : null;
@@ -110,19 +110,16 @@ function Growing({ events, draft, startedAt, reconnecting }: { events: JobEvent[
     value: tone && draft?.trust_score != null ? scoreText(draft.trust_score, draft.rating ?? undefined) : "…",
     color: tone ? c.tone[tone] : c.accent,
     soft: tone ? c.toneSoft[tone] : c.accentSoft,
-    subject: draft?.subject || "Auditing…",
+    subject: (draft?.subject && titleOf(draft.subject)) || "Auditing…",
     sub: `Auditing · ${elapsed}s${reconnecting ? " · reconnecting…" : ""}. You can leave the app: a notification tells you when it's done.`,
     label: verdict ? `Auditing, ${verdict} so far` : "Auditing",
     working: true,
   };
-  // Until you pick a branch, the verdict so far (or else the step it's on) is open under the tree.
-  const auto = topics.find((t) => t.id === "draft")?.id ?? topics.find((t) => t.glow)?.id ?? null;
+  // Nothing opens by itself while it runs, so every step stays in view as it grows; tap a branch to open it.
   return (
     <CheckTree
       head={head}
       topics={topics}
-      selected={picked === undefined ? auto : picked}
-      onSelect={setPicked}
       reduceMotion={reduceMotion}
       onOpenUrl={openLink}
       onOpenReport={openReport}

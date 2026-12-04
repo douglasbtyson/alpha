@@ -7,7 +7,7 @@ import { incomingServer, normalizeServer, tokenKey } from "../src/lib/server";
 import type { Colors } from "../src/lib/theme";
 import { SWAY, swayAt } from "../src/lib/sway";
 import { branchColor, buildTree, subjectOf, withoutDevice } from "../src/lib/tree";
-import { RING, STEER, angleDiff, cardWidth, edgePoint, project, ringAngle, ringPoint, rotate, soften, stageLayout, steerFor } from "../src/lib/tree3d";
+import { RING, STEER, angleDiff, cardWidth, edgePoint, frontSpin, project, ringAngle, ringPoint, rotate, soften, stageLayout, steerFor } from "../src/lib/tree3d";
 import type { JobEvent, Report } from "../src/lib/types";
 
 const record = (report: unknown, extra: Record<string, unknown> = {}) => ({ id: "abc", report: report as Report, story: null, ...extra });
@@ -66,10 +66,11 @@ describe("evidence tree", () => {
     });
   }
 
-  it("has three branches: Take, Signals, and Authenticity", () => {
+  it("has three branches: Insight, Signals, and Authenticity", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
-    expect(t.topics.map((x) => x.title)).toEqual(["Take", "Signals", "Authenticity"]);
-    // Take: the verdict, what's going on, the claims, what to do (and related checks when there are some).
+    expect(t.topics.map((x) => x.title)).toEqual(["Insight", "Signals", "Authenticity"]);
+    expect(t.topics.map((x) => x.id)).toEqual(["insight", "signals", "authenticity"]);
+    // Insight: the verdict, what's going on, the claims, what to do (and related audits when there are some).
     expect(t.topics[0]!.groups!.map((g) => g.id)).toEqual(["verdict", "story", "news", "next"]);
     // Signals: red and green flags together.
     expect(t.topics[1]!.groups!.map((g) => g.id)).toEqual(["red", "green"].filter((id) => groupOf(t, id)));
@@ -117,7 +118,7 @@ describe("evidence tree", () => {
     expect(buildTree(record(SAMPLE_NOTHING_REPORT)).root.value).toBe("–");
   });
 
-  it("adds related audits of the same story to Take, but not the audit itself", () => {
+  it("adds related audits of the same story to Insight, but not the audit itself", () => {
     const story = {
       id: "s1",
       title: "Shark on the highway",
@@ -142,48 +143,49 @@ describe("evidence tree", () => {
 });
 
 describe("evidence tree: everything from the report", () => {
-  it("ends Take with what to do", () => {
+  it("ends Insight with what to do", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
     const next = groupOf(t, "next");
     if (SAMPLE_NEWS_REPORT.recommendations.length) expect(next!.leaves.filter((l) => l.id.startsWith("next-")).length).toBe(SAMPLE_NEWS_REPORT.recommendations.length);
     if (SAMPLE_NEWS_REPORT.limitations.length) expect(next!.leaves.some((l) => l.badge === "Couldn't verify")).toBe(true);
   });
 
-  it("puts what was checked at the top, and the verdict in words on Take", () => {
+  it("puts what was audited at the top, and the verdict in words on Insight", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
     expect(t.root.subject).toBe(SAMPLE_NEWS_REPORT.content.subject);
-    const take = t.topics[0]!;
-    expect(take.id).toBe("take");
-    expect(take.badge).toContain(t.root.verdict);
-    expect(take.detail).toBe(SAMPLE_NEWS_REPORT.verdict.headline);
-    expect(take.lead).toBe(true);
-    expect(take.groups![0]!.leaves.map((l) => l.title)).toEqual(t.root.bullets);
-    // The verdict's words appear on Take, not next to the subject.
+    const insight = t.topics[0]!;
+    expect(insight.id).toBe("insight");
+    expect(insight.badge).toContain(t.root.verdict);
+    expect(insight.detail).toBe(SAMPLE_NEWS_REPORT.verdict.headline);
+    expect(insight.lead).toBe(true);
+    expect(insight.groups![0]!.leaves.map((l) => l.title)).toEqual(t.root.bullets);
+    // The verdict's words appear on Insight, not next to the subject.
     expect(t.root.subject).not.toContain(t.root.verdict);
   });
 
-  it("describes checks made before reports had a subject from what they show", () => {
+  it("titles audits made before reports had a subject from what they show, without the site", () => {
     const content = { ...SAMPLE_NEWS_REPORT.content, subject: undefined };
-    expect(subjectOf(content)).toBe("Facebook post showing a flooded multi-lane highway with a shark fin…");
+    expect(subjectOf(content)).toBe("Post: flooded multi-lane highway with a shark fin and body visible…");
     expect(subjectOf({ ...content, description: "A screenshot of a chat conversation." })).toBe("Chat conversation");
-    expect(subjectOf({ ...content, description: "" })).toBe("Social media post on Facebook");
-    expect(subjectOf({ ...content, subject: "  Facebook post: shark on I-95 " })).toBe("Facebook post: shark on I-95");
+    expect(subjectOf({ ...content, description: "" })).toBe("Social media post");
+    expect(subjectOf({ ...content, subject: "  Facebook post: shark on I-95 " })).toBe("Post: shark on I-95");
+    expect(subjectOf({ ...content, subject: "Instagram ad for 90%-off designer handbags", type: "advertisement", platform: "Instagram" })).toBe("Ad: 90%-off designer handbags");
   });
 
   it("never says the material is an iPhone screenshot", () => {
     const content = { ...SAMPLE_NEWS_REPORT.content, subject: undefined };
-    for (const [input, out] of [
-      ["iPhone screenshot of an Instagram reel about tariffs", "Instagram reel about tariffs"],
-      ["An iPhone screenshot showing a TikTok video", "TikTok video"],
-      ["iPhone screenshot: Facebook ad for cheap sneakers", "Facebook ad for cheap sneakers"],
-      ["Instagram post (iPhone screenshot)", "Instagram post"],
-      ["Reddit thread, screenshot from an iPhone", "Reddit thread"],
-      ["Facebook ad for iPhone 17 cases", "Facebook ad for iPhone 17 cases"],
+    for (const [input, out, title] of [
+      ["iPhone screenshot of an Instagram reel about tariffs", "Instagram reel about tariffs", "Video: tariffs"],
+      ["An iPhone screenshot showing a TikTok video", "TikTok video", "Video"],
+      ["iPhone screenshot: Facebook ad for cheap sneakers", "Facebook ad for cheap sneakers", "Ad: cheap sneakers"],
+      ["Instagram post (iPhone screenshot)", "Instagram post", "Post"],
+      ["Reddit thread, screenshot from an iPhone", "Reddit thread", "Thread"],
+      ["Facebook ad for iPhone 17 cases", "Facebook ad for iPhone 17 cases", "Ad: iPhone 17 cases"],
     ] as const) {
       expect(withoutDevice(input)).toBe(out);
-      expect(subjectOf({ ...content, subject: input })).toBe(out);
+      expect(subjectOf({ ...content, subject: input })).toBe(title);
     }
-    expect(subjectOf({ ...content, description: "An iPhone screenshot of a news article about a storm." })).toBe("News article about a storm");
+    expect(subjectOf({ ...content, description: "An iPhone screenshot of a news article about a storm." })).toBe("Article: storm");
     const t = buildTree(record({ ...SAMPLE_NEWS_REPORT, content: { ...SAMPLE_NEWS_REPORT.content, platform: "iPhone screenshot" } }));
     expect(JSON.stringify(t)).not.toMatch(/iphone screenshot/i);
   });
@@ -253,6 +255,24 @@ describe("3D tree", () => {
     expect(front.scale).toBeGreaterThan(back.scale);
     expect(front.depth).toBeGreaterThan(back.depth);
     expect(front.x).toBeCloseTo(195, 6);
+  });
+
+  it("turns the ring as one to bring an opened branch to the front and center", () => {
+    for (const n of [1, 2, 3, 6, 9]) {
+      for (let i = 0; i < n; i++) {
+        const spin = frontSpin(i, n);
+        expect(Math.abs(angleDiff(ringAngle(i, n) + spin, 0))).toBeLessThan(1e-9);
+        const p = ringPoint(ringAngle(i, n) + spin, 100, 0);
+        expect(p.x).toBeCloseTo(0, 9);
+        expect(p.z).toBeCloseTo(100, 9);
+        // The others keep their places around the ring, relative to it.
+        for (let j = 0; j < n; j++) {
+          expect(angleDiff(ringAngle(i, n) + spin, ringAngle(j, n) + spin)).toBeCloseTo(angleDiff(ringAngle(i, n), ringAngle(j, n)), 9);
+        }
+      }
+    }
+    // The first branch of an odd number is already at the front.
+    expect(frontSpin(0, 3)).toBeCloseTo(0, 12);
   });
 
   it("sways without moving a branch off its ring", () => {

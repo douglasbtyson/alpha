@@ -4,7 +4,7 @@
  * the spokes of an umbrella. We look down on the ring a little, so the front branches are lower and
  * larger and the back ones higher and smaller, and every branch stays in view. On its own the tree
  * only sways a few degrees (see sway.ts); dragging it turns and tips it, within strict limits (STEER),
- * and it never spins round.
+ * and it never spins round. Opening a branch turns the ring to bring that branch to the front.
  *
  * Drawing it is ordinary 2D views placed by these projections (no WebGL, and no native 3D
  * transforms, which can stop nearby text being drawn on iOS). World units are points, y down.
@@ -50,6 +50,11 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 export function ringAngle(i: number, n: number): number {
   if (n <= 1) return 0;
   return n % 2 ? (-2 * i * Math.PI) / n : -((2 * i + 1) * Math.PI) / n;
+}
+
+/** How far to turn the whole ring (radians) to bring branch i of n to the front and center. */
+export function frontSpin(i: number, n: number): number {
+  return -ringAngle(i, n);
 }
 
 /** The ring's radius for a stage this wide: the side cards just fit. */
@@ -155,14 +160,11 @@ export interface StageLayout {
   rootY: number;
   /** View settings, with `top` chosen so the box sits at the top of the stage. */
   view: View3D;
-  /** How tall the stage must be to hold the front cards and the line down to the details. */
+  /** How tall the stage must be to hold the front cards, with `below` points under them. */
   height: number;
 }
 
-/**
- * Sizes the stage: the subject box (`boxH` tall) at the top, the trunk, and the ring, with `below`
- * points underneath for the line that leads down to an open branch's details.
- */
+/** Sizes the stage: the subject box (`boxH` tall) at the top, the trunk, and the ring, with `below` points underneath. */
 export function stageLayout(width: number, boxH: number, padTop: number, below: number, cardW = RING.cardW): StageLayout {
   const radius = ringRadius(width, cardW);
   const trunk = trunkLength(radius);

@@ -2,7 +2,7 @@
  * Turns a report into the evidence tree: what was audited at the top, then three branches, each
  * made of sections that hold the findings:
  *
- * - Take: the verdict, what's going on, the claims, what to do, and related audits.
+ * - Insight: the verdict, what's going on, the claims, what to do, and related audits.
  * - Signals: red flags and green flags.
  * - Authenticity: images and video, the seller, the product, the websites, and the sources.
  *
@@ -10,6 +10,7 @@
  */
 import { CLAIM, CONTENT_TYPES, LIKELIHOOD, MEDIA, NEWS, OVERALL, PRODUCT, SEVERITY, VENDOR, hostOf, label, scoreText, scoreTone, timeAgo, type Tone } from "./labels";
 import type { Colors } from "./theme";
+import { titleOf } from "./title";
 import type { AnalysisRecord, Report } from "./types";
 
 export interface TreeLink {
@@ -58,9 +59,9 @@ export interface TreeTopic extends TreeGroup {
 }
 
 export interface TreeRoot {
-  /** What was checked, in a few words, e.g. "Facebook post: shark on a flooded I-95". */
+  /** What was audited, as its title, e.g. "Post: shark on a flooded I-95" (see title.ts). */
   subject: string;
-  /** The kind of thing checked, e.g. "Social media post on Facebook". */
+  /** The kind of thing audited and where it was, e.g. "Social media post on Facebook". */
   title: string;
   verdict: string;
   /** The trust score ("–" when there was nothing to score). */
@@ -138,12 +139,13 @@ function clipWords(s: string, n: number): string {
 }
 
 /**
- * What was checked, in a few words: the report's own subject, or (for reports made before it
- * existed) the start of its description, or else the kind of content.
+ * What was audited, as its title: the kind of thing, then what it's about, never the site it was on
+ * ("Post: shark on a flooded I-95"; see title.ts). From the report's own subject, or (for reports
+ * made before it existed) the start of its description, or else the kind of content.
  */
 export function subjectOf(content: Report["content"]): string {
   const own = withoutDevice(content.subject ?? "");
-  if (own) return clipWords(own, 70);
+  if (own) return clipWords(titleOf(own, content), 70);
   let d = withoutDevice(content.description ?? "");
   d = d.replace(/^(?:this is\s+)?(?:an?|the)\s+(?:photo(?:graph)?|picture|image)\s+(?:of|showing)\s+/i, "");
   d = d.replace(/^(?:an?|the)\s+/i, "");
@@ -151,9 +153,8 @@ export function subjectOf(content: Report["content"]): string {
   const comma = d.indexOf(", ");
   if (comma >= 20) d = d.slice(0, comma);
   d = d.replace(/[.\s]+$/, "");
-  if (d) return clipWords(`${d[0]!.toUpperCase()}${d.slice(1)}`, 70);
-  const platform = cleanPlatform(content.platform);
-  return [CONTENT_TYPES[content.type] ?? "Content", platform && `on ${platform}`].filter(Boolean).join(" ");
+  if (d) return clipWords(titleOf(`${d[0]!.toUpperCase()}${d.slice(1)}`, content), 70);
+  return CONTENT_TYPES[content.type] ?? "Content";
 }
 
 /** The first sentence of a paragraph (or the whole thing, if it's short). */
@@ -408,7 +409,7 @@ function websiteLeaf(d: NonNullable<TreeRecord["domains"]>[number], i: number): 
   return { id: `site-${i}`, title: d.domain, badge: age, tone, detail, url };
 }
 
-/** The verdict as a section of Take: the key points, what would raise the score, and how it was checked. */
+/** The verdict as a section of Insight: the key points, what would raise the score, and how it was audited. */
 function verdictGroup(root: TreeRoot): TreeGroup {
   const leaves: TreeLeaf[] = root.bullets.map((b, i) => ({
     id: `verdict-${i}`,
@@ -432,14 +433,14 @@ function verdictGroup(root: TreeRoot): TreeGroup {
 
 const SEVERE = new Set(["Critical", "High"]);
 
-/** Gathers the sections into the three branches: Take, Signals, Authenticity. */
+/** Gathers the sections into the three branches: Insight, Signals, Authenticity. */
 function branches(root: TreeRoot, parts: TreeGroup[]): TreeTopic[] {
   const part = (id: string) => parts.find((p) => p.id === id);
   const some = (...ids: string[]) => ids.map(part).filter((p): p is TreeGroup => Boolean(p));
   const out: TreeTopic[] = [
     {
-      id: "take",
-      title: "Take",
+      id: "insight",
+      title: "Insight",
       badge: [root.verdict, root.confidence].filter(Boolean).join(" · "),
       tone: root.tone,
       icon: "⚖️",

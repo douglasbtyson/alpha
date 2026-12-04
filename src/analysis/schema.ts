@@ -218,7 +218,7 @@ export const ReportSchema = z.object({
     subject: z
       .string()
       .describe(
-        'What was checked, as a short title (at most about 50 characters) that names the thing without judging it, e.g. "Facebook post: shark on a flooded I-95" or "Instagram ad for 90%-off designer bags". Never call it a screenshot or name the device (such as iPhone).',
+        'What was audited, as a short title (at most about 50 characters): the kind of thing it is, a colon, then what it is about, without judging it. Use a kind such as Ad, Post, Article, Video, Image, Message, Email, Product (an item for sale), Vendor (a store or seller), Website, Event, or Claim, e.g. "Post: shark on a flooded I-95", "Ad: 90%-off designer handbags", "Article: storm floods I-95", "Event: free concert in Central Park". Don\'t name the site or app it was seen on (not "Facebook post: …" or "Instagram ad for …"). Never call it a screenshot or name the device (such as iPhone).',
       ),
   }),
   news: NewsSchema.nullable().describe("News/claims assessment, or null if the material makes no news or factual claims."),

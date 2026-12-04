@@ -66,15 +66,15 @@ If the Shortcut opens the wrong address, the Phone page says so and gives the li
 
 Instead of opening results in Safari, the Shortcut can open them in the troonooz app (in `mobile/`). The app opens straight into a **3D evidence tree** of the audit running now, or of the most recent audit, and whenever a new audit starts (from Back Tap, the Share sheet, or the computer) it goes straight to that audit's screen. On its own the tree doesn't spin; it sways very slowly, a few degrees side to side and up and down (never more than 5°). **Drag it sideways** to turn it (never more than 28° each way) and up or down to tip it a little: the subject's screen at the top stays put in the middle while the tree moves under it, and a moment after you let go the tree turns back to face you. Every block of text sits on a see-through **glass screen** with a little thickness, and the screens on the tree turn in 3D with it:
 
-- **At the top of the tree**, a screen with what was audited, in a few words ("Facebook post: shark on a flooded I-95"), and its trust score. A trunk runs down from it.
+- **At the top of the tree**, a screen with what was audited: the kind of thing, then what it's about ("Post: shark on a flooded I-95", "Ad: 90%-off designer handbags", "Article: …", "Event: …"), never the site it was on, and its trust score. A trunk runs down from it.
 - **Underneath, at the same height**, three branches spread out from the trunk in a ring, seen from a little above, so the nearest one is lower and larger:
-  - **Take**: the verdict, what's going on, the claims, what to do, and related audits.
+  - **Insight**: the verdict, what's going on, the claims, what to do, and related audits.
   - **Signals**: the red flags and green flags together.
   - **Authenticity**: images and video, the seller, the product, and the websites involved (how old each one is), with the sources at the bottom.
 
   Each branch is green when it found something reassuring, amber when mixed, and red when concerning.
-- **Tap a branch** and its sections open on a glass screen under the tree, hanging from it by a line. Tap a section to open or close it; tap a finding to read the detail and open its source. Tap the branch again (or ✕) to close it. "Report a problem" is at the bottom.
-- **While an audit runs**, a branch grows out of the trunk for each step (searches, pages read, the report being written), and the verdict so far hangs underneath as soon as there is one.
+- **Tap a branch** and the ring turns to bring it to the front and center; then its screen grows across the phone, with its sections under its title on that same screen. The open screen holds still while the tree sways behind it, and turns a little when you drag the tree. Tap a section to open or close it; tap a finding to read the detail and open its source. Tap the branch's title (or ✕, or the subject at the top) to close it. "Report a problem" is at the bottom.
+- **While an audit runs**, a branch grows out of the trunk for each step (searches, pages read, the report being written), and a **Verdict so far** branch appears as soon as there is one: tap it to read it.
 
 The title bar is compact, with **Recent** on the left, the title in the middle, and the **menu button** (three bars) on the right, which opens Settings. **Recent** lists every audit, and its **Audit a screenshot or photo** button audits one from your library. The app respects Reduce Motion (the tree stays still unless you drag it) and Dark Mode.
 
@@ -165,7 +165,7 @@ Key files:
 |---|---|
 | `src/analysis/prompts.ts` | System prompt: investigation method, calibration rules, scoring rubric |
 | `src/analysis/schema.ts` | Report schema (Zod; converted to the `submit_report` tool schema and used to validate it) |
-| `src/analysis/wording.ts` | Keeps "iPhone screenshot" (or any device or screenshot wording) out of report titles and descriptions |
+| `src/analysis/wording.ts` | Keeps "iPhone screenshot" (or any device or screenshot wording) out of report titles and descriptions (the app's `mobile/src/lib/title.ts` also keeps the site out of titles) |
 | `src/analysis/analyzer.ts` | The Claude loop: tools, `pause_turn`, refusal/`max_tokens` handling, retries, zoom tool |
 | `src/analysis/evidence.ts` | Turns uploads into labeled image blocks and fenced untrusted text |
 | `src/analysis/images.ts` | Resizing, tiling, zoom crops (sharp) |

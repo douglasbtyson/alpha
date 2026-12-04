@@ -5,7 +5,7 @@ import { Animated, Easing, Image, PanResponder, Platform, Pressable, StyleSheet,
 import { GLASS, fanOf, glassLook, panePose, withAlpha, type PanePose } from "../lib/glass";
 import { swayAt } from "../lib/sway";
 import { useColors } from "../lib/theme";
-import { RING, STEER, angleDiff, cardWidth, edgePoint, project, ringAngle, ringPoint, rotate, stageLayout, steerFor, type Vec3 } from "../lib/tree3d";
+import { RING, STEER, angleDiff, cardWidth, edgePoint, frontSpin, project, ringAngle, ringPoint, rotate, stageLayout, steerFor, type Vec3 } from "../lib/tree3d";
 
 export interface Branch3D {
   id: string;
@@ -41,17 +41,16 @@ interface Props {
   onSelect(id: string | null): void;
   reduceMotion: boolean;
   width: number;
-  /** Where (across the screen) the open branch's details start, for the line that leads down to them. */
-  dropX: number;
+  /** The open branch's details: shown on that branch's own screen, under its title, once it has turned to the front. */
+  detail?: ReactNode;
   /** Told when a drag starts turning the tree and when it ends, so the page doesn't scroll meanwhile. */
   onSteering?(steering: boolean): void;
 }
 
 const PAD_TOP = 14;
-/** Room under the front screens for the line down to an open branch's details. */
-const BELOW = 30;
+/** Room under the front screens. */
+const BELOW = 18;
 const ROOT_D = 46;
-const LINE = 2;
 /** Redraw the sway about 30 times a second: it moves a few points a second. */
 const FRAME_MS = 33;
 const DEG = Math.PI / 180;
@@ -59,6 +58,33 @@ const DEG = Math.PI / 180;
 const GRAB = 8;
 /** How far past the limits a drag still counts, so letting go starts the turn back at once. */
 const OVERDRAG = 2.2;
+/** How quickly branches settle into place and grow out from the trunk (ms). */
+const GROW_MS = 320;
+/** Turning a branch to the front takes this long, plus this long for each radian it turns (ms). */
+const TURN_MS = 220;
+const TURN_MS_PER_RAD = 130;
+/** Once an opening branch has turned this close to the front (radians), its screen starts to grow. */
+const NEAR_FRONT = 0.06;
+/**
+ * How long an open screen takes to grow and to shrink back, and to fit its details when they change
+ * (ms). It widens first, then grows down to fit its details; closing, it does the reverse.
+ */
+const OPEN_MS = 420;
+const CLOSE_MS = 220;
+const FIT_MS = 90;
+/** An open screen's distance from the sides of the phone, and its corners. */
+const OPEN_X = 12;
+const OPEN_RADIUS = 18;
+/** Screens behind an open screen fade to this share of their opacity, so its words stay easy to read. */
+const BEHIND = 0.25;
+/** Room under an open screen, for its thickness and for the little it moves when the tree is dragged. */
+const OPEN_BELOW = 24;
+
+/** From a to b, t of the way (exactly b once there, so a still screen gets no updates). */
+const lerp = (a: number, b: number, t: number) => (t >= 1 ? b : t <= 0 ? a : a + (b - a) * t);
+const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(2 - 2 * t, 3) / 2);
+const cardSize = (scale: number) => Math.max(RING.minCardScale, Math.min(RING.maxCardScale, scale));
 
 /** The flat transforms that turn a screen in 3D (see lib/glass.ts). */
 function turn(pose: PanePose) {
@@ -146,26 +172,44 @@ function Edge({
   );
 }
 
+/** The ring's turn: easing from `from` to `to` (radians) over `ms`, `t` of the way there (0–1). */
+interface Spin {
+  shown: number;
+  from: number;
+  to: number;
+  t: number;
+  ms: number;
+  /** The turn that brings the chosen branch to the front. */
+  target: number;
+}
+
 /**
  * The audit in 3D: what was audited on a glass screen at the top of a trunk, and every branch on a
  * glass screen of its own, spreading out in a ring at the same height underneath it. The screens
  * are see-through and have a little thickness, and they turn in 3D with the tree. On its own the
  * tree sways very slightly and slowly (never more than 5°). Drag it sideways to turn it and up or
  * down to tip it, within strict limits (it never spins round): the subject screen stays put at the
- * top, in the middle, and shortly after you let go the tree turns back to face you. New branches
- * grow out from the trunk. Tap a branch to open it: a line runs from it down to its details.
+ * top, in the middle, and shortly after you let go the tree turns back to face you.
+ *
+ * Tap a branch and the ring turns to bring it to the front and center; then its screen grows
+ * across the phone, with its details on that same screen, under its title. The open screen holds
+ * still while the tree sways behind it, and turns a little when the tree is dragged. Tap its title
+ * (or the subject) to close it. New branches grow out from the trunk.
  */
-export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width, dropX, onSteering }: Props) {
+export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width, detail, onSteering }: Props) {
   const c = useColors();
   const [boxH, setBoxH] = useState(70);
-  const [, redraw] = useReducer((n: number) => n + 1, 0);
-  const layout = stageLayout(width, boxH, PAD_TOP, BELOW, cardWidth(branches.length));
+  const [openH, setOpenH] = useState(0);
+  const [, redraw] = useReducer((x: number) => x + 1, 0);
+  const n = branches.length;
+  const cardW = cardWidth(n);
+  const layout = stageLayout(width, boxH, PAD_TOP, BELOW, cardW);
   const { radius: R, trunk: L } = layout;
 
   // Each branch eases to its place around the ring, and grows out from the trunk when it first appears.
   const anim = useRef(new Map<string, { a: number; r: number }>());
   const targets = useRef<{ id: string; a: number }[]>([]);
-  targets.current = branches.map((b, i) => ({ id: b.id, a: ringAngle(i, branches.length) }));
+  targets.current = branches.map((b, i) => ({ id: b.id, a: ringAngle(i, n) }));
   const radiusRef = useRef(R);
   radiusRef.current = R;
   const clock = useRef({ t: 0, last: 0, drawn: 0 });
@@ -173,6 +217,24 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
   const focused = useRef(true);
   const motion = useRef(!reduceMotion);
   motion.current = !reduceMotion;
+
+  // Opening a branch turns the whole ring, as one, to bring that branch to the front and center.
+  // The ring stays turned after it closes.
+  const selIndex = selected ? branches.findIndex((b) => b.id === selected) : -1;
+  const spin = useRef<Spin | null>(null);
+  if (!spin.current) {
+    const start = selIndex >= 0 ? frontSpin(selIndex, n) : 0;
+    spin.current = { shown: start, from: start, to: start, t: 1, ms: TURN_MS, target: start };
+  }
+  if (selIndex >= 0) spin.current.target = frontSpin(selIndex, n);
+  // Which branch's screen is open (or opening, or closing), and how far open it is (0–1).
+  const open = useRef<{ id: string | null; t: number }>({ id: null, t: 0 });
+  const want = useRef(selected);
+  want.current = selected;
+  // How tall the open screen is: it follows its details when they get longer or shorter.
+  const goalH = useRef(openH);
+  goalH.current = openH;
+  const fit = useRef(openH);
 
   // Dragging: how far the tree has been turned and tipped by hand, in degrees before the limits.
   const steer = useRef({ yaw: 0, pitch: 0 });
@@ -183,7 +245,8 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
   steering.current = onSteering;
 
   const settle = useCallback((dt: number) => {
-    const k = motion.current ? 1 - Math.exp(-dt / 320) : 1;
+    const still = !motion.current;
+    const kGrow = still ? 1 : 1 - Math.exp(-dt / GROW_MS);
     const r0 = radiusRef.current;
     let moving = false;
     const seen = new Set<string>();
@@ -191,14 +254,14 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
       seen.add(t.id);
       let s = anim.current.get(t.id);
       if (!s) {
-        s = { a: t.a, r: motion.current ? 0 : r0 };
+        s = { a: t.a, r: still ? r0 : 0 };
         anim.current.set(t.id, s);
       }
       const da = angleDiff(s.a, t.a);
       const dr = r0 - s.r;
       if (Math.abs(da) > 1e-3 || Math.abs(dr) > 0.3) {
-        s.a += da * k;
-        s.r += dr * k;
+        s.a += da * kGrow;
+        s.r += dr * kGrow;
         moving = true;
       } else {
         s.a = t.a;
@@ -206,6 +269,44 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
       }
     }
     for (const id of [...anim.current.keys()]) if (!seen.has(id)) anim.current.delete(id);
+
+    // The ring turns as one, the shortest way round, easing in and out.
+    const sp = spin.current!;
+    if (Math.abs(angleDiff(sp.to, sp.target)) > 1e-4) {
+      sp.from = sp.shown;
+      sp.to = sp.shown + angleDiff(sp.shown, sp.target);
+      sp.t = 0;
+      sp.ms = TURN_MS + TURN_MS_PER_RAD * Math.abs(sp.to - sp.from);
+    }
+    if (sp.t < 1) {
+      sp.t = still ? 1 : Math.min(1, sp.t + dt / sp.ms);
+      sp.shown = lerp(sp.from, sp.to, easeInOut(sp.t));
+      moving = true;
+    }
+
+    // A screen that is no longer wanted shrinks back first; then the chosen branch's screen grows,
+    // once the ring has brought it to the front.
+    const o = open.current;
+    const chosen = want.current;
+    if (o.id !== chosen) {
+      if (o.t > 0) {
+        o.t = still ? 0 : Math.max(0, o.t - dt / CLOSE_MS);
+        moving = true;
+      }
+      if (o.t <= 0) o.id = chosen;
+    }
+    if (o.id && o.id === chosen && o.t < 1) {
+      const s = anim.current.get(o.id);
+      if (s && Math.abs(angleDiff(s.a + sp.shown, 0)) < NEAR_FRONT) o.t = still ? 1 : Math.min(1, o.t + dt / OPEN_MS);
+      moving = true;
+    }
+
+    // The open screen fits its details: straight away while it opens, smoothly when they change after.
+    const goal = goalH.current;
+    if (Math.abs(goal - fit.current) > 0.5) {
+      fit.current = still || o.t < 1 ? goal : fit.current + (goal - fit.current) * (1 - Math.exp(-dt / FIT_MS));
+      moving = true;
+    } else fit.current = goal;
     return moving;
   }, []);
 
@@ -291,10 +392,10 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     });
   });
 
-  const shape = branches.map((b) => b.id).join("|");
+  const ids = branches.map((b) => b.id).join("|");
   useEffect(() => {
     kick();
-  }, [kick, shape, R, reduceMotion]);
+  }, [kick, ids, R, reduceMotion, selected, openH]);
   useEffect(
     () => () => {
       if (frame.current !== null) cancelAnimationFrame(frame.current);
@@ -322,6 +423,10 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     [onSelect],
   );
 
+  // The open screen keeps showing its own details while it shrinks back, even once another branch is chosen.
+  const shown = useRef<{ id: string; node: ReactNode } | null>(null);
+  if (selected && detail && open.current.id === selected) shown.current = { id: selected, node: detail };
+
   // ---- Place the scene for this frame ----
   const sway = reduceMotion ? { yaw: 0, pitch: 0 } : swayAt(clock.current.t / 1000);
   const hand = steerFor(steer.current);
@@ -337,7 +442,7 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     const q = seenAt(p);
     return { ...q, y: q.y + lift };
   };
-  // Screen sizes come from the tree at rest, so text doesn't change size as it sways or turns.
+  // Screen sizes come from the tree at rest, so text doesn't change size as it sways or is dragged.
   const rest = (p: Vec3) => project(rotate(p, 0, RING.pitch, L), view);
   const root = at({ x: 0, y: 0, z: 0 });
   const hub = at({ x: 0, y: L, z: 0 });
@@ -346,10 +451,59 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
   // Screens turn and tip with the tree (a share of it, so they stay easy to read) and lean back a little.
   const screenYaw = GLASS.follow * yawDeg;
   const screenPitch = GLASS.follow * pitchDeg - GLASS.leanBack;
-
-  const layers: { depth: number; node: ReactNode }[] = [];
   const boxW = Math.min(width - 40, 340);
 
+  // Every branch's screen, where it is around the ring now.
+  const turned = spin.current.shown;
+  const placed = branches.map((b) => {
+    const s = anim.current.get(b.id) ?? { a: targets.current.find((t) => t.id === b.id)?.a ?? 0, r: reduceMotion ? R : 0 };
+    const angle = s.a + turned;
+    const world = ringPoint(angle, s.r, L);
+    const r = rest(world);
+    const k = cardSize(r.scale) * Math.max(0.35, s.r / R);
+    return { b, angle, p: at(world), near: r.depth, k, w: cardW * k, h: RING.cardH * k, pose: panePose(screenYaw + fanOf(angle), screenPitch, GLASS.depth * k) };
+  });
+
+  // The open branch's screen grows from its place at the front of the ring into a screen across the
+  // phone. Open, it holds still while the tree sways, and only turns a little when it is dragged.
+  const o = open.current;
+  const opening = o.id && o.t > 0 ? (placed.find((q) => q.b.id === o.id) ?? null) : null;
+  let sheet: { left: number; top: number; w: number; h: number; corner: number; pose: PanePose; e: number; t: number } | null = null;
+  let stageH = layout.height;
+  if (opening) {
+    const e = easeInOut(clamp01(o.t / 0.55));
+    const eDown = easeInOut(clamp01((o.t - 0.25) / 0.75));
+    const home = rest(ringPoint(0, R, L));
+    const homeH = RING.cardH * cardSize(home.scale);
+    const top = lerp(opening.p.y - opening.h / 2, home.y - homeH / 2, e);
+    const h = lerp(opening.h, Math.max(homeH, fit.current), eDown);
+    sheet = {
+      e,
+      t: o.t,
+      left: lerp(opening.p.x - opening.w / 2, OPEN_X, e),
+      top,
+      w: lerp(opening.w, width - 2 * OPEN_X, e),
+      h,
+      corner: lerp(12 * opening.k, OPEN_RADIUS, e),
+      pose: panePose(
+        lerp(screenYaw + fanOf(opening.angle), GLASS.subjectFollow * hand.yaw, e),
+        lerp(screenPitch, GLASS.subjectFollow * hand.pitch - GLASS.leanBack, e),
+        lerp(GLASS.depth * opening.k, GLASS.depth, e),
+      ),
+    };
+    stageH = Math.max(stageH, top + h * Math.cos(GLASS.leanBack * DEG) + OPEN_BELOW);
+  }
+  // Where the open screen covers the stage, as seen (it turns about the middle of its top edge).
+  const cover = sheet
+    ? {
+        l: sheet.left + (sheet.w * (1 - sheet.pose.scaleX)) / 2,
+        r: sheet.left + (sheet.w * (1 + sheet.pose.scaleX)) / 2,
+        t: sheet.top,
+        b: sheet.top + sheet.h * sheet.pose.scaleY,
+      }
+    : null;
+
+  const layers: { depth: number; node: ReactNode }[] = [];
   // The ring the branches sit on.
   const rx = R * hub.scale;
   const ry = Math.max(1, (front.y - back.y) / 2);
@@ -372,18 +526,36 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     node: <View key="hub" pointerEvents="none" style={[styles.hub, { left: hub.x - 6, top: hub.y - 6, backgroundColor: c.borderStrong }]} />,
   });
 
-  branches.forEach((b) => {
-    const s = anim.current.get(b.id) ?? { a: targets.current.find((t) => t.id === b.id)?.a ?? 0, r: reduceMotion ? R : 0 };
-    const world = ringPoint(s.a, s.r, L);
-    const p = at(world);
-    const r = rest(world);
-    const k = Math.max(RING.minCardScale, Math.min(RING.maxCardScale, r.scale)) * Math.max(0.35, s.r / R);
+  for (const q of placed) {
+    const { b, p, k, w: cw, h: ch, pose } = q;
     const isSel = selected === b.id;
-    const o = isSel ? 1 : selected ? 0.55 : 0.72 + 0.28 * r.depth;
-    const cw = cardWidth(branches.length) * k;
-    const ch = RING.cardH * k;
+
+    if (q === opening && sheet && cover) {
+      // The branch reaches the top of its open screen.
+      const joint = edgePoint(hub, { x: (cover.l + cover.r) / 2, y: (cover.t + cover.b) / 2 }, cover.r - cover.l, cover.b - cover.t);
+      layers.push({ depth: p.depth - 0.0002, node: <Line key={`spoke-${b.id}`} a={hub} b={joint} color={b.color} width={2.6 * k} /> });
+      layers.push({
+        depth: p.depth - 0.00015,
+        node: (
+          <View
+            key={`joint-${b.id}`}
+            pointerEvents="none"
+            style={[styles.joint, { left: joint.x - 3.5 * k, top: joint.y - 3.5 * k, width: 7 * k, height: 7 * k, borderRadius: 3.5 * k, backgroundColor: b.color }]}
+          />
+        ),
+      });
+      continue;
+    }
+
+    // Screens behind the open screen fade, so its words stay easy to read.
+    let behind = 0;
+    if (sheet && cover) {
+      const across = clamp01((Math.min(p.x + cw / 2, cover.r) - Math.max(p.x - cw / 2, cover.l)) / cw);
+      const down = clamp01((Math.min(p.y + ch / 2, cover.b) - Math.max(p.y - ch / 2, cover.t)) / ch);
+      behind = across * down * sheet.e;
+    }
+    const o = (isSel ? 1 : selected ? 0.55 : 0.72 + 0.28 * q.near) * (1 - (1 - BEHIND) * behind);
     const radius = 12 * k;
-    const pose = panePose(screenYaw + fanOf(s.a), screenPitch, GLASS.depth * k);
     const look = glassLook(b.color, c.glass, isSel || b.glow ? "strong" : "normal");
     // The branch stops where it meets its screen, so it doesn't show through the glass.
     const joint = edgePoint(hub, p, cw * pose.scaleX, ch * pose.scaleY);
@@ -426,7 +598,7 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
           accessibilityRole="button"
           accessibilityLabel={`${b.title}${b.badge ? `, ${b.badge}` : ""}`}
           accessibilityState={{ expanded: isSel }}
-          accessibilityHint={isSel ? "Hides the details" : "Shows the details under the tree"}
+          accessibilityHint={isSel ? "Hides the details" : "Turns it to the front and shows its details"}
           style={[
             styles.card,
             {
@@ -446,45 +618,69 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
             },
           ]}
         >
-          <Text
-            style={[styles.cardTitle, { fontSize: 12.5 * k, lineHeight: 15 * k, color: c.text }]}
-            numberOfLines={b.badge ? 2 : 3}
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
-            maxFontSizeMultiplier={1.15}
-          >
-            {b.icon} {b.title}
-          </Text>
-          {b.badge ? (
-            <Text style={[styles.cardBadge, { fontSize: 11 * k, color: b.color }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
-              {b.badge}
-            </Text>
-          ) : null}
+          <CardText branch={b} k={k} />
         </Pressable>
       ),
     });
-    // The line from the open branch down to its details under the tree.
-    if (isSel) {
-      const y = layout.height - 12;
-      const from = { x: p.x, y: p.y + (ch / 2) * pose.scaleY };
-      layers.push({
-        depth: p.depth + 0.0001,
-        node: (
-          <View key="drop" pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Line a={from} b={{ x: p.x, y }} color={b.color} width={LINE} />
-            <Line a={{ x: p.x, y }} b={{ x: dropX, y }} color={b.color} width={LINE} />
-            <Line a={{ x: dropX, y: y - LINE / 2 }} b={{ x: dropX, y: layout.height + 1 }} color={b.color} width={LINE} />
-          </View>
-        ),
-      });
-    }
-  });
-
+  }
   layers.sort((p, q) => p.depth - q.depth);
 
+  let sheetNode: ReactNode = null;
+  if (opening && sheet) {
+    const { b, k, w: cw, h: ch } = opening;
+    const { left, top, w, h, corner, pose, e, t } = sheet;
+    const look = glassLook(b.color, c.glass, "strong");
+    // The card's title fades out as the screen widens, and the details fade in as it grows down.
+    const closedFade = 1 - clamp01(t / 0.3);
+    const openFade = clamp01((t - 0.5) / 0.4);
+    const content = shown.current?.id === b.id ? shown.current.node : null;
+    const origin = "50% 0%";
+    sheetNode = (
+      <>
+        <Edge left={left} top={top} width={w} height={h} radius={corner} line={1.5} pose={pose} color={look.edge} back={look.back} origin={origin} />
+        <View
+          style={[
+            styles.sheet,
+            { left, top, width: w, height: h, borderRadius: corner, backgroundColor: look.fill, backgroundImage: look.sheen, boxShadow: look.shadow, transform: turn(pose), transformOrigin: origin },
+          ]}
+        >
+          <View style={[styles.clip, { borderRadius: corner }]}>
+            {/* Smoked glass behind the words, so a screen full of text stays easy to read. */}
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(c.glass.tint, 0.55), opacity: e }]} />
+            {closedFade > 0 ? (
+              <Pressable
+                onPress={() => choose(null)}
+                accessibilityRole="button"
+                accessibilityLabel={`${b.title}${b.badge ? `, ${b.badge}` : ""}`}
+                accessibilityState={{ expanded: true }}
+                accessibilityHint="Hides the details"
+                style={[styles.closedCard, { width: cw, height: ch, paddingHorizontal: 7 * k + 2.5, opacity: closedFade }]}
+              >
+                <CardText branch={b} k={k} />
+              </Pressable>
+            ) : null}
+            <View
+              pointerEvents={openFade < 0.99 ? "none" : "box-none"}
+              style={[styles.details, { width: width - 2 * OPEN_X, opacity: openFade }]}
+              onLayout={(ev) => {
+                const next = Math.ceil(ev.nativeEvent.layout.height);
+                if (Math.abs(next - openH) > 1) setOpenH(next);
+              }}
+            >
+              {content}
+            </View>
+          </View>
+          {/* The edge is drawn over the details, so their own padding alone sets where they sit. */}
+          <View pointerEvents="none" style={[styles.sheetBorder, { borderRadius: corner, borderColor: look.border, borderWidth: lerp(2.5, 2, e) }]} />
+        </View>
+      </>
+    );
+  }
+
   return (
-    <View style={[styles.stage, { height: layout.height }]} {...pan.panHandlers}>
+    <View style={[styles.stage, { height: Math.ceil(stageH) }]} {...pan.panHandlers}>
       {layers.map((l) => l.node)}
+      {sheetNode}
       <SubjectBox
         head={head}
         x={root.x}
@@ -496,6 +692,29 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
         onPress={() => choose(null)}
       />
     </View>
+  );
+}
+
+/** A branch's name (and badge) on its screen. */
+function CardText({ branch: b, k }: { branch: Branch3D; k: number }) {
+  const c = useColors();
+  return (
+    <>
+      <Text
+        style={[styles.cardTitle, { fontSize: 12.5 * k, lineHeight: 15 * k, color: c.text }]}
+        numberOfLines={b.badge ? 2 : 3}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+        maxFontSizeMultiplier={1.15}
+      >
+        {b.icon} {b.title}
+      </Text>
+      {b.badge ? (
+        <Text style={[styles.cardBadge, { fontSize: 11 * k, color: b.color }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+          {b.badge}
+        </Text>
+      ) : null}
+    </>
   );
 }
 
@@ -610,6 +829,12 @@ const styles = StyleSheet.create({
   card: { position: "absolute", justifyContent: "center" },
   cardTitle: { fontWeight: "700" },
   cardBadge: { fontWeight: "700", marginTop: 1 },
+  // An open screen: the glass; inside it, a layer that keeps the details within its corners as it grows; and its edge on top.
+  sheet: { position: "absolute" },
+  clip: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, overflow: "hidden" },
+  closedCard: { position: "absolute", left: 0, top: 0, justifyContent: "center" },
+  details: { position: "absolute", left: 0, top: 0 },
+  sheetBorder: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0 },
   box: { position: "absolute", flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 16, borderWidth: 1.5 },
   thumb: { width: 44, height: 44, borderRadius: 8 },
   boxText: { flex: 1, gap: 2 },

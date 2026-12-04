@@ -44,7 +44,7 @@ export const SAMPLE_NEWS_REPORT: Report = {
     published: "Shown as \"2h\" in the screenshot",
     description:
       "A screenshot of a Facebook post showing a flooded multi-lane highway with a shark fin and body visible beside a car, captioned \"SHARK on I-95 right now!! Stay inside!!\".",
-    subject: "Facebook post: shark on a flooded I-95",
+    subject: "Post: shark on a flooded I-95",
   },
   verdict: {
     rating: "untrustworthy",
@@ -145,7 +145,7 @@ export const SAMPLE_VENDOR_REPORT: Report = {
     author: "luxebagsoutlet-sale",
     published: "Sponsored",
     description: "A sponsored post advertising designer handbags at 90% off with a countdown timer and a link to a web store.",
-    subject: "Instagram ad for 90%-off designer handbags",
+    subject: "Ad: 90%-off designer handbags",
   },
   verdict: {
     rating: "untrustworthy",
@@ -222,7 +222,7 @@ export const SAMPLE_NOTHING_REPORT: Report = {
     author: "",
     published: "",
     description: "A screenshot of a chat conversation.",
-    subject: "Chat conversation",
+    subject: "Message: everyday chat",
   },
   news: null,
   vendor: null,

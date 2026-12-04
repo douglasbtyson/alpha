@@ -10,21 +10,19 @@ import { branchColor, type TreeGroup, type TreeLeaf, type TreeTopic } from "../l
 export type TreeHead = Head3D;
 
 const LINE = 2;
-/** The glass screens under the tree: their distance from the sides of the phone, and their padding. */
+/** The glass screens under the tree: their distance from the sides of the phone. An open branch's padding. */
 const SCREEN_X = 12;
 const SCREEN_PAD = 11;
 const BUBBLE = 34;
 /** The column under an open branch's icon, where its findings hang. */
 const RAIL_W = BUBBLE;
 const RAIL_X = BUBBLE / 2 - LINE / 2;
-/** Where the line from the 3D tree comes down into the open branch's screen, onto its icon. */
-const DROP_X = SCREEN_X + SCREEN_PAD + BUBBLE / 2;
 const LEAF_Y = 14.5;
 
 interface Props {
   head: TreeHead;
   topics: TreeTopic[];
-  /** The open branch, when the caller chooses it (a running check opens its newest step). */
+  /** The open branch, when the caller chooses it. */
   selected?: string | null;
   onSelect?(id: string | null): void;
   reduceMotion: boolean;
@@ -36,8 +34,8 @@ interface Props {
 
 /**
  * An audit as a tree in 3D: what was audited at the top, and every branch spreading out at the same
- * height underneath it, each on a glass screen. Tap a branch and its details open on a glass screen
- * under the tree, hanging from it. While a drag turns the tree, the page doesn't scroll.
+ * height underneath it, each on a glass screen. Tap a branch and the tree turns it to the front, then
+ * its screen grows with its details under its title. While a drag turns the tree, the page doesn't scroll.
  */
 export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, footer }: Props) {
   const c = useColors();
@@ -47,14 +45,14 @@ export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMoti
   const [openLeaf, setOpenLeaf] = useState<string | null>(null);
   const [steering, setSteering] = useState(false);
 
+  // The tree animates opening and closing itself.
   const select = useCallback(
     (id: string | null) => {
-      if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(200, "easeInEaseOut", "opacity"));
       setOpenLeaf(null);
       setOwn(id);
       onSelect?.(id);
     },
-    [onSelect, reduceMotion],
+    [onSelect],
   );
 
   const toggleLeaf = useCallback(
@@ -81,24 +79,26 @@ export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMoti
         onSelect={select}
         reduceMotion={reduceMotion}
         width={width}
-        dropX={DROP_X}
+        detail={
+          open ? (
+            <BranchDetail
+              key={open.id}
+              topic={open}
+              color={colorOf(open)}
+              openLeaf={openLeaf}
+              onClose={() => select(null)}
+              onToggleLeaf={toggleLeaf}
+              onOpenUrl={onOpenUrl}
+              onOpenReport={onOpenReport}
+              reduceMotion={reduceMotion}
+            />
+          ) : undefined
+        }
         onSteering={setSteering}
       />
-      {open ? (
-        <BranchDetail
-          key={open.id}
-          topic={open}
-          color={colorOf(open)}
-          openLeaf={openLeaf}
-          onClose={() => select(null)}
-          onToggleLeaf={toggleLeaf}
-          onOpenUrl={onOpenUrl}
-          onOpenReport={onOpenReport}
-          reduceMotion={reduceMotion}
-        />
-      ) : topics.length ? (
+      {!open && topics.length ? (
         <GlassScreen color={c.tone.neutral} strength="dim" style={styles.screenGap} contentStyle={styles.hintScreen}>
-          <Text style={[styles.hint, { color: c.text3 }]}>Tap a branch to open it here.</Text>
+          <Text style={[styles.hint, { color: c.text3 }]}>Tap a branch to open it.</Text>
         </GlassScreen>
       ) : null}
       {footer ? (
@@ -122,9 +122,9 @@ interface DetailProps {
 }
 
 /**
- * An open branch, under the tree: its name, then everything it found, hanging off one line. A
- * branch made of sections (Take, Signals, Authenticity) shows each section as a twig that opens on
- * its own; with one or two sections they start open, with more only the first does.
+ * An open branch, on its own screen on the tree: its name, then everything it found, hanging off one
+ * line. A branch made of sections (Insight, Signals, Authenticity) shows each section as a twig that
+ * opens on its own; with one or two sections they start open, with more only the first does.
  */
 function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl, onOpenReport, reduceMotion }: DetailProps) {
   const c = useColors();
@@ -185,7 +185,7 @@ function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl
     });
 
   return (
-    <GlassScreen color={color} style={styles.screenGap} contentStyle={styles.detail}>
+    <View style={styles.detail}>
       <Pressable
         onPress={onClose}
         style={styles.header}
@@ -195,8 +195,6 @@ function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl
         accessibilityHint="Closes this branch"
       >
         <View style={styles.railCol}>
-          {/* The line down from the branch on the tree. */}
-          <View style={[styles.dropIn, { backgroundColor: color }]} />
           <View style={[styles.bubble, styles.lifted, { borderColor: color, backgroundColor: topic.glow ? c.toneSoft.caution : c.surface2 }]}>
             <Text style={styles.icon}>{topic.icon}</Text>
           </View>
@@ -213,7 +211,7 @@ function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl
           {item.node}
         </Rail>
       ))}
-    </GlassScreen>
+    </View>
   );
 }
 
@@ -349,7 +347,6 @@ const styles = StyleSheet.create({
   hintScreen: { paddingVertical: 14, paddingHorizontal: 16 },
   detail: { paddingHorizontal: SCREEN_PAD, paddingBottom: 12 },
   header: { flexDirection: "row", alignItems: "stretch", minHeight: BUBBLE + 10 },
-  dropIn: { position: "absolute", left: RAIL_X, top: 0, height: 10, width: LINE },
   headLabel: { paddingLeft: 10, paddingTop: 12, paddingBottom: 4 },
   topicTitle: { fontSize: 18, fontWeight: "800", lineHeight: 23 },
   close: { fontSize: 16, paddingTop: 18, paddingLeft: 8, width: 26 },
