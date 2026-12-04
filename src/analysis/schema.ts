@@ -243,7 +243,7 @@ export const ReportSchema = z.object({
     .describe("The most important concerning signals across news, seller, product, and media, most severe first (at most 5)."),
   green_flags: z
     .array(z.string())
-    .describe("The most important reassuring signals across news, seller, product, and media (at most 5). Short phrases, under 12 words each. [] if none."),
+    .describe("The most important reassuring signals across news, seller, product, and media (at most 5). Each one a plain string (not an object like red_flags): a short phrase, under 12 words. [] if none."),
   recommendations: z.array(z.string()).describe("Concrete next steps for the reader (1-3), under 12 words each."),
   sources: z.array(SourceSchema).describe("The sources your verdict relies on."),
   limitations: z.array(z.string()).describe("What you could not check, briefly (1-3 short items)."),

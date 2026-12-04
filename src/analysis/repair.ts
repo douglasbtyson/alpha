@@ -3,7 +3,8 @@
  *
  * A report that fails validation used to go back to Claude in full, and Claude rewrote all of it:
  * 20-35 seconds each time. Most slips are mechanical (a missing "" or [], null where text was
- * expected, a number sent as text, "Mostly trustworthy" for "mostly_trustworthy"), so they are fixed
+ * expected, a number sent as text, "Mostly trustworthy" for "mostly_trustworthy", a green flag written
+ * like a red flag, as an object, where plain text belongs), so they are fixed
  * here, guided by the same JSON schema Claude was given. Nothing is invented: a missing score or an
  * unknown rating stays wrong, and that report still goes back to Claude.
  */
@@ -34,6 +35,23 @@ function resolve(schema: JsonSchema): JsonSchema {
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const normalizeWord = (v: string) => v.trim().toLowerCase().replace(/[\s-]+/g, "_");
 
+/** Keys whose value is an object's main text, most descriptive first. */
+const TEXT_KEYS = ["description", "text", "flag", "signal", "summary", "detail", "title", "label", "reason", "short", "name", "value"];
+
+/**
+ * The text of an object sent where plain text belongs, e.g. a green flag written like a red flag:
+ * {"description": "Story confirmed by AP", "short": "AP confirms", "category": "news"}.
+ */
+function textOf(obj: Record<string, unknown>): string | undefined {
+  for (const key of TEXT_KEYS) {
+    const v = obj[key];
+    if (typeof v === "string" && v.trim()) return v;
+  }
+  // Otherwise its longest text, if it has any.
+  const texts = Object.values(obj).filter((v): v is string => typeof v === "string" && v.trim() !== "");
+  return texts.sort((a, b) => b.length - a.length)[0];
+}
+
 function fix(value: unknown, raw: JsonSchema): unknown {
   const schema = resolve(raw);
   if (schema.anyOf) {
@@ -51,6 +69,7 @@ function fix(value: unknown, raw: JsonSchema): unknown {
     case "string":
       if (value === null || value === undefined) return "";
       if (typeof value === "number" || typeof value === "boolean") return String(value);
+      if (isObject(value)) return textOf(value) ?? value;
       return value;
     case "number":
     case "integer":

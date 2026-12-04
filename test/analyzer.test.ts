@@ -258,6 +258,21 @@ describe("analyze", () => {
     expect(notes[0]).toContain("fixed without asking Claude again");
   });
 
+  it("accepts green flags written like red flags (objects), keeping their text", async () => {
+    const ev = await textEvidence();
+    const greens = [
+      { description: "Story confirmed by the Associated Press", short: "AP confirms", category: "news" },
+      { short: "Decade-old domain", severity: "low" },
+      { category: "vendor", note: "Clear return policy" },
+    ];
+    const { streamer, calls } = scripted([message([submit({ ...SAMPLE_NEWS_REPORT, green_flags: greens }, "t1")], "tool_use")]);
+    const result = await analyze(ev, opts, config, streamer);
+    expect(calls).toHaveLength(1);
+    expect(result.report.green_flags).toEqual(["Story confirmed by the Associated Press", "Decade-old domain", "Clear return policy"]);
+    expect(result.timing.turns[0]!.report).toBe("fixed");
+    expect(result.timing.turns[0]!.report_issues).toContain("green_flags.0");
+  });
+
   it("still sends back what it can't fix, listing only what is left", async () => {
     const ev = await textEvidence();
     const bad = { ...SAMPLE_NEWS_REPORT, summary: null, verdict: { ...SAMPLE_NEWS_REPORT.verdict, rating: "great" } };
