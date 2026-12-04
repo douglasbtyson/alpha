@@ -1,9 +1,9 @@
 import * as Haptics from "expo-haptics";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StarField } from "./StarField";
-import { Tree3D, type Head3D, type Parent3D } from "./Tree3D";
+import { Tree3D, type Branch3D, type Head3D, type Parent3D } from "./Tree3D";
 import { hostOf } from "../lib/labels";
 import { createSky } from "../lib/stars";
 import { useColors } from "../lib/theme";
@@ -36,6 +36,14 @@ interface Props {
   footer?: ReactNode;
   /** False: sideways drags don't turn the tree (a new audit's screen). */
   steerable?: boolean;
+  /**
+   * Zoom into a parent (see Tree3D): `into` is the branch this audit becomes on the parent's tree,
+   * which has `count` branches; `sub` is the line under the parent's name in the middle.
+   */
+  zoom?: { parent: string; into: TreeTopic; count: number; sub?: string } | null;
+  onZoomed?(): void;
+  /** On a parent's tree: the audit you came from, at the front, with the way you came in blue to violet. */
+  cameFrom?: string | null;
 }
 
 /**
@@ -44,7 +52,7 @@ interface Props {
  * the tree turns it to the front, then its screen grows with its details under its title. While a
  * drag turns the tree, the page doesn't scroll.
  */
-export function CheckTree({ head, parents, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, extra, footer, steerable = true }: Props) {
+export function CheckTree({ head, parents, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, extra, footer, steerable = true, zoom, onZoomed, cameFrom }: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -77,7 +85,7 @@ export function CheckTree({ head, parents, topics, selected: chosen, onSelect, r
   const colorOf = (t: TreeTopic) => (t.glow ? c.tone.caution : branchColor(t, c));
   // Cards are small: a long badge ("Untrustworthy · High confidence") shows its first part there.
   const short = (b?: string) => (b && b.length > 16 ? b.split(" · ")[0] : b);
-  const branches = topics.map((t) => ({
+  const toBranch = (t: TreeTopic): Branch3D => ({
     id: t.id,
     title: t.title,
     badge: short(t.badge),
@@ -85,8 +93,15 @@ export function CheckTree({ head, parents, topics, selected: chosen, onSelect, r
     color: colorOf(t),
     glow: t.glow,
     summary: t.summary && { kind: t.summary.kind, head: t.summary.head, items: t.summary.items.map((x) => ({ label: x.label, value: x.value, color: c.tone[x.tone] })) },
-  }));
+  });
+  const branches = topics.map(toBranch);
   const open = topics.find((t) => t.id === selected) ?? null;
+
+  // Zooming into a parent closes any open branch first; on the parent's tree, nothing is open.
+  const zooming = zoom?.parent ?? null;
+  useEffect(() => {
+    if (zooming || cameFrom) select(null);
+  }, [zooming, cameFrom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <View style={styles.flex}>
@@ -95,6 +110,10 @@ export function CheckTree({ head, parents, topics, selected: chosen, onSelect, r
       <Tree3D
         head={head}
         parents={parents}
+        zoom={zoom ? { parent: zoom.parent, into: toBranch(zoom.into), count: zoom.count, sub: zoom.sub } : null}
+        onZoomed={onZoomed}
+        front={cameFrom}
+        trail={cameFrom}
         branches={branches}
         selected={open ? open.id : null}
         onSelect={select}
@@ -164,7 +183,7 @@ function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl
       key: "detail",
       node: <Text style={[styles.body, styles.indent, { color: topic.lead ? c.text : c.text2 }, topic.lead ? styles.leadText : null]}>{topic.detail}</Text>,
     });
-  if (topic.reportId) below.push({ key: "open", node: <Action color={c.accent} label="Open this audit ›" onPress={() => onOpenReport(topic.reportId!)} /> });
+  if (topic.reportId) below.push({ key: "open", node: <Action color={c.accent} label={topic.action ?? "Open this audit ›"} onPress={() => onOpenReport(topic.reportId!)} /> });
   if (topic.url) below.push({ key: "site", node: <Action color={color} label={`Visit ${hostOf(topic.url)} ›`} onPress={() => onOpenUrl(topic.url!)} /> });
   topic.leaves.forEach((leaf) =>
     below.push({

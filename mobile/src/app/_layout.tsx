@@ -50,10 +50,9 @@ export default function RootLayout() {
               >
                 <Stack.Screen name="index" options={{ title: "troonooz" }} />
                 <Stack.Screen name="report/[id]" options={{ title: "Audit" }} />
-                <Stack.Screen name="history" options={{ title: "My Audits" }} />
+                <Stack.Screen name="history" options={{ title: "All Audits" }} />
                 <Stack.Screen name="settings" options={{ title: "Settings", presentation: "modal", header: undefined, headerRight: () => null }} />
                 <Stack.Screen name="backtap" options={{ title: "Double-tap audit" }} />
-                <Stack.Screen name="umbrella/[kind]" options={{ title: "Audits" }} />
                 <Stack.Screen name="scan" options={{ title: "Auditing" }} />
                 <Stack.Screen name="share" options={{ title: "Auditing" }} />
               </Stack>

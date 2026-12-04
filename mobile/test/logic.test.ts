@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 // The server's own sample reports, so the app is tested against the real report shape.
 import { SAMPLE_NEWS_REPORT, SAMPLE_NOTHING_REPORT, SAMPLE_VENDOR_REPORT } from "../../src/analysis/demo";
-import { scoreText, scoreTone, timeAgo } from "../src/lib/labels";
+import { auditTime, scoreText, scoreTone, timeAgo } from "../src/lib/labels";
 import { stepsFrom } from "../src/lib/progress";
 import { incomingServer, normalizeServer, tokenKey } from "../src/lib/server";
 import type { Colors } from "../src/lib/theme";
@@ -477,6 +477,12 @@ describe("labels and progress", () => {
   it("says how long ago in plain words", () => {
     const now = Date.parse("2026-11-26T12:00:00Z");
     expect(timeAgo("2026-11-26T11:59:30Z", now)).toBe("just now");
+    // All Audits: when each ran, in the phone's own time zone.
+    const local = (y: number, mo: number, d: number, h: number, mi: number) => new Date(y, mo, d, h, mi).toISOString();
+    expect(auditTime(local(2026, 11, 4, 21, 8), now)).toBe("Dec 4, 9:08 PM");
+    expect(auditTime(local(2026, 0, 2, 0, 5), now)).toBe("Jan 2, 12:05 AM");
+    expect(auditTime(local(2025, 6, 9, 12, 30), now)).toBe("Jul 9, 2025, 12:30 PM");
+    expect(auditTime("nonsense", now)).toBe("");
     expect(timeAgo("2026-11-26T11:15:00Z", now)).toBe("45 min ago");
     expect(timeAgo("2026-11-25T12:00:00Z", now)).toBe("1 day ago");
   });

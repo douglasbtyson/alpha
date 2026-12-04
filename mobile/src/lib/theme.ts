@@ -16,7 +16,8 @@ const light = {
   accentSoft: "#e3f4f1",
   onAccent: "#ffffff",
   /** Extra branch colors for the evidence tree's information branches (sources, related checks). */
-  hue: { sky: "#0369a1", violet: "#6d28d9", rose: "#be185d" },
+  // blue and violet also color the path just traveled on the tree: violet where you were, blue where you are.
+  hue: { sky: "#0369a1", violet: "#6d28d9", rose: "#be185d", blue: "#2563eb" },
   tone: { good: "#15803d", ok: "#4d7c0f", caution: "#b45309", warn: "#c2410c", bad: "#b91c1c", neutral: "#64748b" } as Record<Tone, string>,
   toneSoft: { good: "#e6f4ea", ok: "#eef6e1", caution: "#fdf3e2", warn: "#fdece3", bad: "#fde8e8", neutral: "#eef1f5" } as Record<Tone, string>,
   /** The see-through panes the 3D tree's text sits on (see glass.ts). */
@@ -43,7 +44,7 @@ const dark: typeof light = {
   accent: "#2dd4bf",
   accentSoft: "#10312e",
   onAccent: "#04201d",
-  hue: { sky: "#38bdf8", violet: "#a78bfa", rose: "#f472b6" },
+  hue: { sky: "#38bdf8", violet: "#a78bfa", rose: "#f472b6", blue: "#60a5fa" },
   tone: { good: "#4ade80", ok: "#a3d65c", caution: "#fbbf24", warn: "#fb923c", bad: "#f87171", neutral: "#94a3b8" },
   toneSoft: { good: "#0f2d1b", ok: "#1e2b10", caution: "#33260b", warn: "#36190b", bad: "#3a1414", neutral: "#1f2732" },
   glass: {

@@ -2,7 +2,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Body, Button } from "../components/ui";
-import { CONTENT_TYPES, OVERALL, label, scoreText, scoreTone, timeAgo } from "../lib/labels";
+import { CONTENT_TYPES, OVERALL, auditTime, label, scoreText, scoreTone } from "../lib/labels";
 import { useActiveChecks } from "../lib/activeChecks";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
@@ -94,7 +94,7 @@ function ReportRow({ item, image }: { item: RecordSummary; image: { uri: string;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${item.headline}. ${ratingLabel}${item.rating === "nothing_to_check" ? "" : `, trust score ${item.trust_score}`}. ${timeAgo(item.created_at)}`}
+      accessibilityLabel={`${auditTime(item.created_at)}. ${item.headline}. ${ratingLabel}${item.rating === "nothing_to_check" ? "" : `, trust score ${item.trust_score}`}.`}
       onPress={() => router.push({ pathname: "/report/[id]", params: { id: item.id } })}
       style={({ pressed }) => [styles.row, { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.85 : 1 }]}
     >
@@ -103,9 +103,10 @@ function ReportRow({ item, image }: { item: RecordSummary; image: { uri: string;
         <Text style={[styles.rowHeadline, { color: c.text }]} numberOfLines={1}>
           {item.headline}
         </Text>
+        {/* When it ran first, then the verdict, the kind of thing and where. */}
         <Text style={[styles.rowMeta, { color: c.text3 }]} numberOfLines={1}>
-          <Text style={[styles.rowRating, { color: c.tone[tone] }]}>{ratingLabel}</Text>
-          {[kind, timeAgo(item.created_at), item.disputed ? "Disputed" : ""]
+          {auditTime(item.created_at)} · <Text style={[styles.rowRating, { color: c.tone[tone] }]}>{ratingLabel}</Text>
+          {[kind, item.disputed ? "Disputed" : ""]
             .filter(Boolean)
             .map((x) => ` · ${x}`)
             .join("")}

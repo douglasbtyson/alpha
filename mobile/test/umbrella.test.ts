@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RelatedAudit, RelatedAudits } from "../src/lib/types";
-import { parentSub, shortReason, titleParts, umbrellaKind, umbrellaSub, umbrellaTopics } from "../src/lib/umbrella";
+import { shortReason, titleParts, umbrellaKind, umbrellaSub, umbrellaTopics } from "../src/lib/umbrella";
 
 const NOW = Date.parse("2026-12-04T12:00:00Z");
 const HOUR = 3_600_000;
@@ -39,32 +39,33 @@ describe("umbrella trees", () => {
       ["a1", "90%-off designer handbags", "📣", "This audit", "bad"],
       ["a2", "Shark on a flooded I-95", "💬", "Trustworthy", "good"],
     ]);
-    // Only other audits link out; the one you came from says so.
-    expect(topics[0]!.reportId).toBeUndefined();
+    // Every branch links to its audit; the one you came from leads back to it.
+    expect(topics[0]).toMatchObject({ reportId: "a1", action: "Back to this audit ›" });
     expect(topics[0]!.note).toBe("The audit you came from · Audited 1 hr ago");
+    expect(topics[1]!.action).toBeUndefined();
     expect(topics[1]!.reportId).toBe("a2");
     expect(topics[1]!.detail).toBe("Likely scam store: weeks-old site");
     expect(topics[1]!.leaves[0]!.title).toBe("Trustworthy · 91 · Post");
   });
 
-  it("shows why each similar audit is alike, short on the card and in full when open", () => {
+  it("shows why each similar audit is alike, short on the card and in full when open, after the one you came from", () => {
     const topics = umbrellaTopics("similar", data(), "a1", NOW);
-    expect(topics.map((t) => t.badge)).toEqual(["Same seller", "About handbag"]);
-    expect(topics[0]!.leaves.map((l) => l.title)).toEqual(["Untrustworthy · 8 · Ad", "Don't buy: the store is weeks old.", "Same seller: Luxe Bags Outlet", "Also an ad"]);
+    expect(topics.map((t) => [t.id, t.badge])).toEqual([
+      ["a1", "This audit"],
+      ["a3", "Same seller"],
+      ["a4", "About handbag"],
+    ]);
+    expect(topics[1]!.leaves.map((l) => l.title)).toEqual(["Untrustworthy · 8 · Ad", "Don't buy: the store is weeks old.", "Same seller: Luxe Bags Outlet", "Also an ad"]);
+    // The audit you came from is on the Recent tree too, even when it's older than the rest.
+    expect(umbrellaTopics("recent", data({ recent: [audit("a2")] }), "a1", NOW).map((t) => t.id)).toEqual(["a1", "a2"]);
   });
 
   it("says what each tree covers", () => {
-    expect(umbrellaSub("recent", data(), NOW)).toBe("The last 24 hours · 2 audits");
-    expect(umbrellaSub("recent", data({ recent_since: new Date(NOW - 50 * HOUR).toISOString() }), NOW)).toBe("The newest 2 audits");
+    // No counts.
+    expect(umbrellaSub("recent", data(), NOW)).toBe("The last 24 hours");
+    expect(umbrellaSub("recent", data({ recent_since: new Date(NOW - 50 * HOUR).toISOString() }), NOW)).toBe("The newest audits");
     expect(umbrellaSub("similar", data(), NOW)).toBe("Like Ad: 90%-off designer handbags");
     expect(umbrellaSub("similar", data({ similar: [] }), NOW)).toBe("Nothing like Ad: 90%-off designer handbags yet");
-  });
-
-  it("says how many audits each parent tree holds", () => {
-    expect(parentSub("recent", data())).toBe("2 audits");
-    expect(parentSub("similar", data({ similar: [audit("a3")] }))).toBe("1 audit");
-    expect(parentSub("similar", data({ similar: [] }))).toBe("None yet");
-    expect(parentSub("recent", null)).toBe("The latest audits");
   });
 
   it("reads titles, reasons and tree names", () => {

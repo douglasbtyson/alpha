@@ -70,6 +70,8 @@ export interface TreeTopic extends TreeGroup {
   summary?: TreeSummary;
   /** Another audit this branch stands for: its open screen has a link to open it (the umbrella trees). */
   reportId?: string;
+  /** The words on that link, when not "Open this audit ›". */
+  action?: string;
 }
 
 export interface TreeRoot {

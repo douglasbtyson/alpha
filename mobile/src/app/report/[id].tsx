@@ -10,7 +10,8 @@ import { useColors } from "../../lib/theme";
 
 export default function ReportScreen() {
   const c = useColors();
-  const params = useLocalSearchParams<{ id: string; server?: string }>();
+  // `via`: the parent tree (recent or similar) it was opened from.
+  const params = useLocalSearchParams<{ id: string; server?: string; via?: string }>();
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
   const settings = useSettings();
   const [switchTo, setSwitchTo] = useState<string | null>(null);
@@ -75,7 +76,15 @@ export default function ReportScreen() {
     );
   }
 
-  return <CheckView key={`${settings.server}|${id}`} id={id} client={settings.client} note={declined ? "This audit is on a different troonooz server." : undefined} />;
+  return (
+    <CheckView
+      key={`${settings.server}|${id}`}
+      id={id}
+      client={settings.client}
+      via={typeof params.via === "string" ? params.via : undefined}
+      note={declined ? "This audit is on a different troonooz server." : undefined}
+    />
+  );
 }
 
 const styles = StyleSheet.create({

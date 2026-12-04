@@ -47,7 +47,7 @@ export function TopBar({ options, back }: NativeStackHeaderProps) {
   );
 }
 
-/** A word in the title bar that does something (My Audits, Back), the same size as the title and on its line. */
+/** A word in the title bar that does something (All Audits, Back), the same size as the title and on its line. */
 export function TopBarButton({ label, onPress, accessibilityLabel }: { label: string; onPress(): void; accessibilityLabel?: string }) {
   const c = useColors();
   return (
