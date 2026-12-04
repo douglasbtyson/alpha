@@ -77,13 +77,18 @@ The older shortcut from the troonooz Phone page (Get Contents of URL → Get Dic
 
 ## Quick updates (no rebuild)
 
-The app checks for updates each time it opens (Expo's EAS Update), so most changes don't need a new build and TestFlight round trip. From the `mobile` folder:
+The app checks for updates each time it opens (Expo's EAS Update), so most changes don't need a new build and TestFlight round trip. From the troonooz folder on your PC:
 
 ```
-npx.cmd eas-cli@latest update --channel production --message "what changed"
+.\scripts\windows\send-app-update.cmd "what changed"
 ```
 
-It takes a minute or two. On the iPhone, open troonooz, wait a few seconds, then close it fully (swipe it away) and open it again: the update is in. Claude says whether a change can go out this way or needs a full build.
+It downloads the latest changes from GitHub, installs the app's packages if they changed, and sends the update. It takes a minute or two (a few more the first time). It always picks Expo's **production** environment, so Expo doesn't ask "Select an environment". If you run the Expo command yourself (from the `mobile` folder), include `--environment production` for the same reason:
+
+```
+npx.cmd eas-cli@latest update --channel production --environment production --platform ios --message "what changed"
+```
+ On the iPhone, open troonooz, wait a few seconds, then close it fully (swipe it away) and open it again: the update is in. Claude says whether a change can go out this way or needs a full build.
 
 **Not seeing an update?** In the app, tap the menu button (three bars, top right) and scroll to **App updates**. It shows which version is running (the one that came with the build, or the quick update and when it was sent), and **Check for updates** asks Expo's update service right away and installs anything new. "You have the latest version" means the update was never sent: check the project's **Workflows** page on expo.dev, or send it by hand with the command above.
 
