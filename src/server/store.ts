@@ -8,6 +8,7 @@ import type { FocusArea, FinalReport } from "../analysis/schema.js";
 import type { InputSource } from "../analysis/input.js";
 import type { Fingerprint } from "../knowledge/fingerprint.js";
 import type { StorySignature } from "../knowledge/triage.js";
+import { profileOf, type AuditProfile } from "./related.js";
 
 /** Everything persisted about one finished analysis. */
 export interface AnalysisRecord {
@@ -99,6 +100,8 @@ export class ReportStore {
   private readonly index = new Map<string, RecordSummary>();
   /** When the newest audit from the Back Tap shortcut was made (for the app's setup checklist). */
   private shortcutAt: string | null = null;
+  /** What's compared between audits for the app's Similar Audits tree, for every report. */
+  private readonly profiles = new Map<string, AuditProfile>();
 
   constructor(dataDir: string) {
     this.dir = join(dataDir, "reports");
@@ -114,6 +117,7 @@ export class ReportStore {
         const rec = JSON.parse(await readFile(join(this.dir, name), "utf8")) as AnalysisRecord;
         if (ID_RE.test(rec.id)) {
           this.index.set(rec.id, summarize(rec));
+          this.noteProfile(rec);
           this.noteSource(rec);
         }
       } catch {
@@ -129,7 +133,25 @@ export class ReportStore {
     await writeFile(tmp, JSON.stringify(rec));
     await rename(tmp, file);
     this.index.set(rec.id, summarize(rec));
+    this.noteProfile(rec);
     this.noteSource(rec);
+  }
+
+  private noteProfile(rec: AnalysisRecord): void {
+    try {
+      this.profiles.set(rec.id, profileOf(rec));
+    } catch {
+      // A report too old or odd to compare: it just won't show as similar.
+    }
+  }
+
+  /** What's compared between audits (see related.ts). */
+  profile(id: string): AuditProfile | undefined {
+    return this.profiles.get(id);
+  }
+
+  allProfiles(): AuditProfile[] {
+    return [...this.profiles.values()];
   }
 
   private noteSource(rec: AnalysisRecord): void {
@@ -196,6 +218,7 @@ export class ReportStore {
     for (const ext of Object.values(ORIGINAL_EXT)) await rm(join(this.originals, `${id}.${ext}`), { force: true });
     await rm(join(this.dir, `${id}.json`), { force: true });
     this.index.delete(id);
+    this.profiles.delete(id);
     return true;
   }
 

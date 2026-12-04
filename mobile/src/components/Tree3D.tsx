@@ -557,19 +557,22 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     const isSel = selected === b.id;
 
     if (q === opening && sheet && cover) {
-      // The branch reaches the top of its open screen.
-      const joint = edgePoint(hub, { x: (cover.l + cover.r) / 2, y: (cover.t + cover.b) / 2 }, cover.r - cover.l, cover.b - cover.t);
-      layers.push({ depth: p.depth - 0.0002, node: <Line key={`spoke-${b.id}`} a={hub} b={joint} color={b.color} width={2.6 * k} /> });
-      layers.push({
-        depth: p.depth - 0.00015,
-        node: (
-          <View
-            key={`joint-${b.id}`}
-            pointerEvents="none"
-            style={[styles.joint, { left: joint.x - 3.5 * k, top: joint.y - 3.5 * k, width: 7 * k, height: 7 * k, borderRadius: 3.5 * k, backgroundColor: b.color }]}
-          />
-        ),
-      });
+      // The branch fades away as its screen opens: no line joins the open screen to the tree.
+      const fade = 1 - sheet.e;
+      if (fade > 0.02) {
+        const joint = edgePoint(hub, { x: (cover.l + cover.r) / 2, y: (cover.t + cover.b) / 2 }, cover.r - cover.l, cover.b - cover.t);
+        layers.push({ depth: p.depth - 0.0002, node: <Line key={`spoke-${b.id}`} a={hub} b={joint} color={b.color} width={2.6 * k} opacity={fade} /> });
+        layers.push({
+          depth: p.depth - 0.00015,
+          node: (
+            <View
+              key={`joint-${b.id}`}
+              pointerEvents="none"
+              style={[styles.joint, { left: joint.x - 3.5 * k, top: joint.y - 3.5 * k, width: 7 * k, height: 7 * k, borderRadius: 3.5 * k, backgroundColor: b.color, opacity: fade }]}
+            />
+          ),
+        });
+      }
       continue;
     }
 

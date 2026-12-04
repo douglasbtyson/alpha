@@ -129,5 +129,7 @@ describe("report wording", () => {
   it("asks for American English and no mention of the screenshot or the phone", () => {
     expect(SYSTEM_PROMPT).toMatch(/American English/);
     expect(SYSTEM_PROMPT).toMatch(/Don't call the material a screenshot/);
+    // A paid or sponsored post isn't held against the material by itself.
+    expect(SYSTEM_PROMPT).toMatch(/Being an ad is not a red flag/);
   });
 });

@@ -5,7 +5,7 @@ import { useEffect, useRef, type ReactElement } from "react";
 import { View, useColorScheme } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { CheckBanner } from "../components/CheckBanner";
-import { TopBar } from "../components/TopBar";
+import { TopBar, TopBarMenuButton } from "../components/TopBar";
 import { ActiveChecksProvider, useActiveChecks } from "../lib/activeChecks";
 import { auditToOpen, jumpFor } from "../lib/autoOpen";
 import { useKeepAwake } from "../lib/keepAwake";
@@ -38,6 +38,8 @@ export default function RootLayout() {
                 screenOptions={{
                   // A compact title bar, a little shorter than the usual one (the Settings sheet keeps the standard one).
                   header: (props) => <TopBar {...props} />,
+                  // The menu (three bars, for Settings) is on the right of every screen's title bar.
+                  headerRight: () => <TopBarMenuButton accessibilityLabel="Settings" onPress={() => router.push("/settings")} />,
                   // iOS 26 makes the title bar see-through by default, which lets screens slide under it.
                   headerTransparent: false,
                   headerStyle: { backgroundColor: c.surface },
@@ -49,8 +51,9 @@ export default function RootLayout() {
                 <Stack.Screen name="index" options={{ title: "troonooz" }} />
                 <Stack.Screen name="report/[id]" options={{ title: "Audit" }} />
                 <Stack.Screen name="history" options={{ title: "My Audits" }} />
-                <Stack.Screen name="settings" options={{ title: "Settings", presentation: "modal", header: undefined }} />
+                <Stack.Screen name="settings" options={{ title: "Settings", presentation: "modal", header: undefined, headerRight: () => null }} />
                 <Stack.Screen name="backtap" options={{ title: "Double-tap audit" }} />
+                <Stack.Screen name="umbrella/[kind]" options={{ title: "Audits" }} />
                 <Stack.Screen name="scan" options={{ title: "Auditing" }} />
                 <Stack.Screen name="share" options={{ title: "Auditing" }} />
               </Stack>

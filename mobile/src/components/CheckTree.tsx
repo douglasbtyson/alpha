@@ -1,6 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StarField } from "./StarField";
 import { Tree3D, type Head3D } from "./Tree3D";
 import { hostOf } from "../lib/labels";
@@ -10,15 +11,12 @@ import { branchColor, type TreeGroup, type TreeLeaf, type TreeTopic } from "../l
 
 export type TreeHead = Head3D;
 
-const LINE = 2;
 /** The glass screens under the tree: their distance from the sides of the phone. An open branch's padding. */
 const SCREEN_X = 12;
 const SCREEN_PAD = 11;
 const BUBBLE = 34;
-/** The column under an open branch's icon, where its findings hang. */
+/** The column under an open branch's icon: its findings line up to the right of it (no lines join them). */
 const RAIL_W = BUBBLE;
-const RAIL_X = BUBBLE / 2 - LINE / 2;
-const LEAF_Y = 14.5;
 
 interface Props {
   head: TreeHead;
@@ -29,7 +27,9 @@ interface Props {
   reduceMotion: boolean;
   onOpenUrl(url: string): void;
   onOpenReport(id: string): void;
-  /** Shown at the bottom, e.g. the Feedback / Input button. */
+  /** Shown under the tree, scrolling with it (e.g. the links to the Recent and Similar Audits trees). */
+  extra?: ReactNode;
+  /** Kept at the bottom of the screen, over the starry sky, e.g. Feedback / Input. */
   footer?: ReactNode;
   /** False: sideways drags don't turn the tree (a new audit's screen). */
   steerable?: boolean;
@@ -41,9 +41,10 @@ interface Props {
  * the tree turns it to the front, then its screen grows with its details under its title. While a
  * drag turns the tree, the page doesn't scroll.
  */
-export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, footer, steerable = true }: Props) {
+export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, extra, footer, steerable = true }: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [own, setOwn] = useState<string | null>(null);
   const selected = chosen !== undefined ? chosen : own;
   const [openLeaf, setOpenLeaf] = useState<string | null>(null);
@@ -115,8 +116,9 @@ export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMoti
         onTurn={sky.set}
       />
       {!open && topics.length ? <Text style={[styles.hint, styles.screenGap, { color: c.text3 }]}>Tap to open branch</Text> : null}
-      {footer ? <View style={[styles.screenGap, styles.footerGap]}>{footer}</View> : null}
+      {extra ? <View style={[styles.screenGap, styles.extraGap]}>{extra}</View> : null}
       </ScrollView>
+      {footer ? <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 10) }]}>{footer}</View> : null}
     </View>
   );
 }
@@ -133,9 +135,10 @@ interface DetailProps {
 }
 
 /**
- * An open branch, on its own screen on the tree: its name, then everything it found, hanging off one
- * line. A branch made of sections (Insight, Signals, Authenticity) shows each section as a twig that
- * opens on its own; with one or two sections they start open, with more only the first does.
+ * An open branch, on its own screen on the tree: its name, then everything it found, lined up under
+ * it (no lines join them). A branch made of sections (Insight, Signals, Authenticity) shows each
+ * section on its own row that opens by itself; with one or two sections they start open, with more
+ * only the first does. A branch that stands for another audit (the umbrella trees) links to it.
  */
 function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl, onOpenReport, reduceMotion }: DetailProps) {
   const c = useColors();
@@ -151,25 +154,23 @@ function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl
       return next;
     });
   };
-  const below: { key: string; twig: boolean; node: ReactNode }[] = [];
+  const below: { key: string; node: ReactNode }[] = [];
   if (topic.detail)
     below.push({
       key: "detail",
-      twig: false,
       node: <Text style={[styles.body, styles.indent, { color: topic.lead ? c.text : c.text2 }, topic.lead ? styles.leadText : null]}>{topic.detail}</Text>,
     });
-  if (topic.url) below.push({ key: "site", twig: true, node: <Action color={color} label={`Visit ${hostOf(topic.url)} ›`} onPress={() => onOpenUrl(topic.url!)} /> });
+  if (topic.reportId) below.push({ key: "open", node: <Action color={c.accent} label="Open this audit ›" onPress={() => onOpenReport(topic.reportId!)} /> });
+  if (topic.url) below.push({ key: "site", node: <Action color={color} label={`Visit ${hostOf(topic.url)} ›`} onPress={() => onOpenUrl(topic.url!)} /> });
   topic.leaves.forEach((leaf) =>
     below.push({
       key: leaf.id,
-      twig: true,
       node: <LeafRow leaf={leaf} open={openLeaf === leaf.id} onToggle={onToggleLeaf} onOpenUrl={onOpenUrl} onOpenReport={onOpenReport} />,
     }),
   );
   groups.forEach((g) =>
     below.push({
       key: `group-${g.id}`,
-      twig: true,
       node: (
         <GroupRow
           group={g}
@@ -186,7 +187,6 @@ function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl
   if (topic.note || topic.warning)
     below.push({
       key: "note",
-      twig: false,
       node: (
         <View style={styles.indent}>
           {topic.warning ? <Text style={[styles.small, { color: c.tone.warn }]}>{topic.warning}</Text> : null}
@@ -209,7 +209,6 @@ function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl
           <View style={[styles.bubble, styles.lifted, { borderColor: color, backgroundColor: topic.glow ? c.toneSoft.caution : c.surface2 }]}>
             <Text style={styles.icon}>{topic.icon}</Text>
           </View>
-          {below.length ? <View style={[styles.railFill, { backgroundColor: color }]} /> : null}
         </View>
         <View style={[styles.flex, styles.headLabel]}>
           <Text style={[styles.topicTitle, { color: c.text }]}>{topic.title}</Text>
@@ -217,16 +216,14 @@ function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl
         </View>
         <Text style={[styles.close, { color: c.text3 }]}>✕</Text>
       </Pressable>
-      {below.map((item, i) => (
-        <Rail key={item.key} color={color} twig={item.twig} last={i === below.length - 1}>
-          {item.node}
-        </Rail>
+      {below.map((item) => (
+        <Row key={item.key}>{item.node}</Row>
       ))}
     </View>
   );
 }
 
-/** A section of a branch: its name on a twig, and when open, its findings on a line of their own. */
+/** A section of a branch: its name, and when open, its findings under it. */
 function GroupRow({
   group,
   open,
@@ -265,7 +262,7 @@ function GroupRow({
         <Text style={[styles.chevron, { color: c.text3 }]}>{open ? "▾" : "▸"}</Text>
       </Pressable>
       {open ? (
-        <View style={[styles.groupBody, { borderLeftColor: color }]}>
+        <View style={styles.groupBody}>
           {group.detail ? <Text style={[styles.body, { color: c.text2 }]}>{group.detail}</Text> : null}
           {group.url ? <Action color={color} label={`Visit ${hostOf(group.url)} ›`} onPress={() => onOpenUrl(group.url!)} /> : null}
           {group.leaves.map((leaf) => (
@@ -279,14 +276,11 @@ function GroupRow({
   );
 }
 
-/** One row hanging off a branch: the branch's line on the left, with a short twig out to the row. */
-function Rail({ color, twig, last, children }: { color: string; twig: boolean; last: boolean; children: ReactNode }) {
+/** One row of an open branch, lined up under its title. */
+function Row({ children }: { children: ReactNode }) {
   return (
     <View style={styles.row}>
-      <View style={styles.railCol}>
-        <View style={[styles.rail, { backgroundColor: color }, last && twig ? { bottom: undefined, height: LEAF_Y + LINE / 2 } : null]} />
-        {twig ? <View style={[styles.twig, { backgroundColor: color }]} /> : null}
-      </View>
+      <View style={styles.railCol} />
       <View style={[styles.flex, styles.railBody]}>{children}</View>
     </View>
   );
@@ -352,7 +346,7 @@ function LeafRow({ leaf, open, onToggle, onOpenUrl, onOpenReport }: { leaf: Tree
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingBottom: 56 },
+  content: { paddingBottom: 28 },
   hint: { fontSize: 14, textAlign: "center", paddingVertical: 6 },
   screenGap: { marginHorizontal: SCREEN_X },
   detail: { paddingHorizontal: SCREEN_PAD, paddingBottom: 12 },
@@ -364,10 +358,7 @@ const styles = StyleSheet.create({
   bubble: { width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2, borderWidth: 3, alignItems: "center", justifyContent: "center" },
   lifted: { boxShadow: "0px 3px 6px rgba(0, 0, 0, 0.16)" },
   icon: { fontSize: 15 },
-  railFill: { flex: 1, width: LINE, marginLeft: RAIL_X, minHeight: 4 },
   row: { flexDirection: "row" },
-  rail: { position: "absolute", left: RAIL_X, top: 0, bottom: 0, width: LINE },
-  twig: { position: "absolute", left: RAIL_X, top: LEAF_Y - LINE / 2, width: RAIL_W - RAIL_X + 2, height: LINE },
   railBody: { paddingVertical: 4, paddingLeft: 2 },
   leafHead: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   leafDot: { width: 9, height: 9, borderRadius: 4.5, marginTop: 6 },
@@ -385,6 +376,8 @@ const styles = StyleSheet.create({
   groupIcon: { fontSize: 15, lineHeight: 21 },
   groupTitle: { fontSize: 16, fontWeight: "700", lineHeight: 21 },
   chevron: { fontSize: 14, lineHeight: 20, width: 18, textAlign: "center" },
-  groupBody: { marginLeft: 4, marginTop: 6, marginBottom: 4, paddingLeft: 13, borderLeftWidth: 2, gap: 8 },
-  footerGap: { marginTop: 18 },
+  groupBody: { marginLeft: 4, marginTop: 6, marginBottom: 4, paddingLeft: 15, gap: 8 },
+  extraGap: { marginTop: 14 },
+  // Kept at the bottom of the screen, see-through, so the starry sky shows behind it.
+  bottom: { alignItems: "center", paddingTop: 6, paddingHorizontal: SCREEN_X },
 });

@@ -219,6 +219,34 @@ export interface JobLinks {
   app_url?: string;
 }
 
+/** One audit on an umbrella tree (GET /api/reports/:id/related). */
+export interface RelatedAudit {
+  id: string;
+  created_at: string;
+  subject: string;
+  headline: string;
+  summary: string;
+  rating: OverallRating;
+  trust_score: number;
+  content_type: string;
+  platform: string;
+  thumbnail_url: string | null;
+  disputed: boolean;
+  /** For Similar Audits: what it shares with the audit being viewed, most telling first. */
+  reasons: string[];
+}
+
+/** The two umbrella trees an audit belongs to. */
+export interface RelatedAudits {
+  /** The audit they were asked for. */
+  audit: RelatedAudit;
+  recent: RelatedAudit[];
+  similar: RelatedAudit[];
+  /** When the oldest of the recent audits was made. */
+  recent_since: string | null;
+  recent_hours?: number;
+}
+
 /** A check running now, or finished in the last couple of minutes (GET /api/jobs). */
 export interface ActiveJob {
   id: string;

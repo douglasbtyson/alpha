@@ -66,6 +66,8 @@ export interface TreeTopic extends TreeGroup {
   groups?: TreeGroup[];
   /** Shown on the card instead of the badge. */
   summary?: TreeSummary;
+  /** Another audit this branch stands for: its open screen has a link to open it (the umbrella trees). */
+  reportId?: string;
 }
 
 export interface TreeRoot {

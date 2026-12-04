@@ -1,9 +1,10 @@
 import { Stack, router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Platform, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { CheckTree, type TreeHead } from "./CheckTree";
 import { ImageViewer } from "./ImageViewer";
 import { MatchView } from "./Progress";
+import { UmbrellaLinks } from "./UmbrellaLinks";
 import { Body, Button, Card } from "./ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import type { Client } from "../lib/api";
@@ -163,6 +164,7 @@ function Done({ record, client, onChanged }: { record: AnalysisRecord; client: C
         reduceMotion={reduceMotion}
         onOpenUrl={openLink}
         onOpenReport={openReport}
+        extra={<UmbrellaLinks id={record.id} />}
         footer={<Dispute record={record} client={client} onDisputed={onChanged} />}
       />
       <ImageViewer
@@ -175,8 +177,12 @@ function Done({ record, client, onChanged }: { record: AnalysisRecord; client: C
   );
 }
 
-/** Feedback / Input: tells troonooz what looks wrong, and marks the result as disputed so it isn't reused. */
+/**
+ * Feedback / Input, kept at the bottom of the screen as half see-through words (no button box): tells
+ * troonooz what looks wrong, and marks the result as disputed so it isn't reused.
+ */
 function Dispute({ record, client, onDisputed }: { record: AnalysisRecord; client: Client | null; onDisputed(): void }) {
+  const c = useColors();
   const [sent, setSent] = useState(Boolean(record.disputed));
   const send = async (note: string) => {
     if (!client) return;
@@ -199,7 +205,13 @@ function Dispute({ record, client, onDisputed }: { record: AnalysisRecord; clien
   };
   return (
     <View style={styles.dispute}>
-      {sent ? <Body muted>Thanks for your feedback. This result is marked as disputed and won't be reused.</Body> : <Button title="Feedback / Input" kind="secondary" onPress={ask} />}
+      {sent ? (
+        <Text style={[styles.disputeNote, { color: c.text }]}>Thanks for your feedback. This result is marked as disputed and won't be reused.</Text>
+      ) : (
+        <Pressable onPress={ask} accessibilityRole="button" hitSlop={{ top: 10, bottom: 10, left: 24, right: 24 }}>
+          <Text style={[styles.disputeLink, { color: c.accent }]}>Feedback / Input</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -237,5 +249,8 @@ const styles = StyleSheet.create({
   page: { flex: 1, padding: 16 },
   center: { alignItems: "center", justifyContent: "center" },
   title: { fontSize: 20, fontWeight: "800" },
-  dispute: { gap: 8 },
+  // Half see-through, so it stays out of the way of the tree.
+  dispute: { opacity: 0.5, alignItems: "center" },
+  disputeLink: { fontSize: 15, fontWeight: "700", paddingVertical: 4 },
+  disputeNote: { fontSize: 13, textAlign: "center" },
 });

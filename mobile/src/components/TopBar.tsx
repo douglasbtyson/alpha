@@ -1,4 +1,4 @@
-import type { NativeStackHeaderProps } from "expo-router";
+import { router, type NativeStackHeaderProps } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "../lib/theme";
@@ -13,12 +13,17 @@ const LINE = 20;
 /** Buttons keep a full-size touch area even though the bar is short. */
 const HIT = { top: 12, bottom: 12, left: 16, right: 16 };
 
+/** Back always goes to the most recent audit: the home screen, which shows the audit running now or the newest one. */
+export function goToLatestAudit(): void {
+  router.dismissTo("/");
+}
+
 /**
  * A compact title bar: the screen's title in the middle, and the screen's own buttons (headerLeft /
  * headerRight, or Back) at the sides, all on one horizontal line. The two sides are always the same
- * width, so the title sits exactly in the middle.
+ * width, so the title sits exactly in the middle. Back takes you to the most recent audit.
  */
-export function TopBar({ navigation, options, back }: NativeStackHeaderProps) {
+export function TopBar({ options, back }: NativeStackHeaderProps) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const title = typeof options.headerTitle === "string" ? options.headerTitle : (options.title ?? "");
@@ -30,7 +35,7 @@ export function TopBar({ navigation, options, back }: NativeStackHeaderProps) {
     <View style={[styles.bar, { paddingTop: insets.top, backgroundColor: c.surface, borderBottomColor: c.border }]}>
       <View style={styles.row}>
         <View style={[styles.side, styles.left]}>
-          {showBack ? <TopBarButton label="‹ Back" accessibilityLabel="Back" onPress={() => navigation.goBack()} /> : null}
+          {showBack ? <TopBarButton label="‹ Back" accessibilityLabel="Back to the most recent audit" onPress={goToLatestAudit} /> : null}
           {left}
         </View>
         <Text style={[styles.title, { color: c.text }]} numberOfLines={1} accessibilityRole="header">

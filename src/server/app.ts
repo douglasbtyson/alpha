@@ -27,6 +27,7 @@ import { hasFfmpeg } from "../analysis/video.js";
 import type { Config } from "../config.js";
 import { JobStore, type Job, type JobEvent, type MatchInfo } from "./jobs.js";
 import { finishedMessage, isPushToken, startedMessage, type PushNotifier } from "./push.js";
+import { pickRecent, pickSimilar, RECENT, relatedAudit } from "./related.js";
 import { ID_RE, ReportStore, SetupStore, shortcutLink, type AnalysisRecord, type SetupInfo } from "./store.js";
 
 /**
@@ -908,6 +909,40 @@ export function createApp(deps: AppDeps): express.Express {
       return;
     }
     res.json({ reports });
+  });
+
+  /**
+   * The two umbrella trees an audit belongs to in the app: Recent Audits (the last 5–10 from the past
+   * 24 hours, or the newest 5) and Similar Audits (sharing a story, picture, seller, website, topic,
+   * or kind of thing with this one).
+   */
+  app.get("/api/reports/:id/related", requireAuth, async (req, res) => {
+    const id = String(req.params.id);
+    const target = ID_RE.test(id) ? store.profile(id) : undefined;
+    const summary = target ? store.summary(id) : null;
+    if (!target || !summary) {
+      res.status(404).json({ error: "not_found", message: "No such report." });
+      return;
+    }
+    const sameKind = store.list(1000).filter((r) => r.demo === summary.demo);
+    const recent = pickRecent(sameKind).map((r) => relatedAudit(r, store.profile(r.id)));
+    let sameStory: string[] = [];
+    let sameMedia: string[] = [];
+    if (kb) {
+      try {
+        sameStory = (kb.storyOf(id)?.members ?? []).map((m) => m.id);
+        const rec = await store.get(id);
+        if (rec?.input.fingerprints?.length) sameMedia = await kb.reportsSharing(rec.input.fingerprints, rec.demo);
+      } catch (err) {
+        log(`[troonooz] similar audits: knowledge base lookup failed: ${String(err)}`);
+      }
+    }
+    const similar = pickSimilar(target, store.allProfiles(), { sameStory, sameMedia }).flatMap((m) => {
+      const s = store.summary(m.id);
+      return s ? [relatedAudit(s, store.profile(m.id), m.reasons)] : [];
+    });
+    const oldest = recent.at(-1)?.created_at ?? null;
+    res.json({ audit: relatedAudit(summary, target), recent, similar, recent_since: oldest, recent_hours: RECENT.hours });
   });
 
   /** A report's preview image. It never changes, so browsers and the app keep it. */

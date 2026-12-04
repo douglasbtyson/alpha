@@ -21,6 +21,24 @@ const PLATFORM_DOMAINS = new Set([
   "apple.com", "microsoft.com", "github.com", "imgur.com", "tumblr.com", "quora.com",
 ]);
 
+/** The registrable domain of a URL or host ("https://shop.example.co.uk/x" → "example.co.uk"), or "" if it has none. */
+export function domainOf(urlOrHost: string): string {
+  const raw = urlOrHost.trim().toLowerCase();
+  if (!raw) return "";
+  let host = raw;
+  try {
+    host = new URL(/^[a-z][a-z0-9+.-]*:\/\//.test(raw) ? raw : `https://${raw}`).hostname;
+  } catch {
+    return "";
+  }
+  return getDomain(host) ?? "";
+}
+
+/** A large platform (social network, marketplace, search engine) rather than a site of its own. */
+export function isPlatformDomain(domain: string): boolean {
+  return PLATFORM_DOMAINS.has(domain);
+}
+
 /** Registrable domains worth an RDAP lookup, platforms excluded. */
 export function candidateDomains(urls: string[], limit = 3): string[] {
   const out: string[] = [];
