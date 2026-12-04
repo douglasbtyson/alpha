@@ -7,7 +7,7 @@ import type { StoryCard } from "./base.js";
 
 /**
  * Story triage: a short, low-effort Claude call before the full analysis that
- * recognises when new material is a story troonooz already checked, even when
+ * recognizes when new material is a story troonooz already checked, even when
  * it is a different screenshot, crop, caption, or account.
  *
  *   turn 1  Claude describes the material and calls find_stories(signature);
@@ -128,7 +128,7 @@ async function smaller(data: string): Promise<string> {
   return jpg.toString("base64");
 }
 
-/** The material, at reduced size: triage needs to recognise content, not inspect pixels. */
+/** The material, at reduced size: triage needs to recognize content, not inspect pixels. */
 async function triageContent(ev: PreparedEvidence): Promise<Anthropic.Beta.BetaContentBlockParam[]> {
   const blocks: Anthropic.Beta.BetaContentBlockParam[] = [{ type: "text", text: "Material submitted for checking:" }];
   for (const img of ev.images.slice(0, MAX_IMAGES)) {

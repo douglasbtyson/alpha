@@ -11,7 +11,7 @@ export interface Branch3D {
   title: string;
   badge?: string;
   icon: string;
-  /** The colour of the branch and its card's edge. */
+  /** The color of the branch and its card's edge. */
   color: string;
   /** Draw attention to this branch (the step a running check is on). */
   glow?: boolean;
@@ -86,10 +86,10 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
   const c = useColors();
   const [boxH, setBoxH] = useState(70);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
-  const layout = stageLayout(width, boxH, PAD_TOP, BELOW);
+  const layout = stageLayout(width, boxH, PAD_TOP, BELOW, cardWidth(branches.length));
   const { radius: R, trunk: L } = layout;
 
-  // Each branch eases to its place round the ring, and grows out from the trunk when it first appears.
+  // Each branch eases to its place around the ring, and grows out from the trunk when it first appears.
   const anim = useRef(new Map<string, { a: number; r: number }>());
   const targets = useRef<{ id: string; a: number }[]>([]);
   targets.current = branches.map((b, i) => ({ id: b.id, a: ringAngle(i, branches.length) }));

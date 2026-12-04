@@ -20,7 +20,7 @@ export const RING = {
   pitch: 0.72,
   /** Camera distance: smaller is stronger perspective. */
   distance: 950,
-  /** A branch's card (the widest; see cardWidth). */
+  /** A branch's card (see cardWidth). */
   cardW: 112,
   cardH: 52,
   /** The ring's radius, which shrinks on narrow screens so the side cards fit. */
@@ -33,17 +33,18 @@ export const RING = {
   maxCardScale: 1.08,
 };
 
-/** Cards get narrower when there are many branches, so neighbours overlap less. */
+/** Cards are wider when there are only a few branches, and narrower when there are many, so neighbors overlap less. */
 export function cardWidth(n: number): number {
+  if (n <= 3) return 128;
   return n <= 6 ? RING.cardW : Math.max(94, RING.cardW - (n - 6) * 6);
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /**
- * Where branch i of n sits round the ring, in radians: 0 is straight towards you. The first branch
- * is nearest you (front and centre, or front left when there's an even number), and the rest go
- * round the left side, across the back and down the right side. None sits straight behind the trunk.
+ * Where branch i of n sits around the ring, in radians: 0 is straight toward you. The first branch
+ * is nearest you (front and center, or front left when there's an even number), and the rest go
+ * around the left side, across the back and down the right side. None sits straight behind the trunk.
  */
 export function ringAngle(i: number, n: number): number {
   if (n <= 1) return 0;
@@ -51,8 +52,8 @@ export function ringAngle(i: number, n: number): number {
 }
 
 /** The ring's radius for a stage this wide: the side cards just fit. */
-export function ringRadius(width: number): number {
-  return clamp(width / 2 - (RING.cardW / 2) * RING.maxScale - 4, RING.minRadius, RING.maxRadius);
+export function ringRadius(width: number, cardW = RING.cardW): number {
+  return clamp(width / 2 - (cardW / 2) * RING.maxScale - 4, RING.minRadius, RING.maxRadius);
 }
 
 /** How long the trunk is, so the cards at the back of the ring clear the subject box above them. */
@@ -65,7 +66,7 @@ export function ringPoint(angle: number, radius: number, y: number): Vec3 {
   return { x: radius * Math.sin(angle), y, z: radius * Math.cos(angle) };
 }
 
-/** Turns a point about the trunk (yaw), then tips it towards you about a level through `pivotY` (pitch). */
+/** Turns a point about the trunk (yaw), then tips it toward you about a level through `pivotY` (pitch). */
 export function rotate(p: Vec3, yaw: number, pitch: number, pivotY: number): Vec3 {
   const x = p.x * Math.cos(yaw) + p.z * Math.sin(yaw);
   const z1 = -p.x * Math.sin(yaw) + p.z * Math.cos(yaw);
@@ -124,8 +125,8 @@ export interface StageLayout {
  * Sizes the stage: the subject box (`boxH` tall) at the top, the trunk, and the ring, with `below`
  * points underneath for the line that leads down to an open branch's details.
  */
-export function stageLayout(width: number, boxH: number, padTop: number, below: number): StageLayout {
-  const radius = ringRadius(width);
+export function stageLayout(width: number, boxH: number, padTop: number, below: number, cardW = RING.cardW): StageLayout {
+  const radius = ringRadius(width, cardW);
   const trunk = trunkLength(radius);
   const base: View3D = { cx: width / 2, top: 0, distance: RING.distance, pivotY: trunk, reach: radius };
   const root = project(rotate({ x: 0, y: 0, z: 0 }, 0, RING.pitch, trunk), base);

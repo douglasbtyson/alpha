@@ -1,7 +1,9 @@
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { describe, expect, it } from "vitest";
 import { SAMPLE_NEWS_REPORT, SAMPLE_NOTHING_REPORT, SAMPLE_VENDOR_REPORT } from "../src/analysis/demo.js";
+import { SYSTEM_PROMPT } from "../src/analysis/prompts.js";
 import { normalizeReport, ReportSchema } from "../src/analysis/schema.js";
+import { cleanPlatform, withoutDevice, withoutDeviceLead } from "../src/analysis/wording.js";
 
 const UNSUPPORTED = ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength", "minItems", "maxItems", "pattern"];
 
@@ -89,5 +91,43 @@ describe("report schema", () => {
     expect(r.news!.score).toBe(0);
     expect(r.media!.items[0]!.authenticity_score).toBe(42);
     expect(r.sources).toHaveLength(SAMPLE_NEWS_REPORT.sources.length);
+  });
+});
+
+describe("report wording", () => {
+  it("never calls the material an iPhone screenshot", () => {
+    for (const [input, out] of [
+      ["iPhone screenshot of an Instagram reel about tariffs", "Instagram reel about tariffs"],
+      ["An iPhone screenshot showing a TikTok video", "TikTok video"],
+      ["iPhone screenshot: Facebook ad for cheap sneakers", "Facebook ad for cheap sneakers"],
+      ["Instagram post (iPhone screenshot)", "Instagram post"],
+      ["Reddit thread, screenshot from an iPhone", "Reddit thread"],
+      ["Facebook ad for iPhone 17 cases", "Facebook ad for iPhone 17 cases"],
+    ] as const) {
+      expect(withoutDevice(input)).toBe(out);
+    }
+    expect(cleanPlatform("iPhone screenshot")).toBe("");
+    expect(cleanPlatform("Instagram")).toBe("Instagram");
+    expect(withoutDeviceLead("An iPhone screenshot of a news article about a storm.")).toBe("News article about a storm.");
+    // Later mentions can be part of what the material shows.
+    expect(withoutDeviceLead("A Facebook post sharing a screenshot of a tweet.")).toBe("A Facebook post sharing a screenshot of a tweet.");
+
+    const r = normalizeReport({
+      ...SAMPLE_NEWS_REPORT,
+      content: {
+        ...SAMPLE_NEWS_REPORT.content,
+        platform: "iPhone screenshot",
+        subject: "iPhone screenshot of a Facebook post",
+        description: "An iPhone screenshot of a Facebook post claiming a shark swam on I-95.",
+      },
+    });
+    expect(r.content.platform).toBe("");
+    expect(r.content.subject).toBe("Facebook post");
+    expect(r.content.description).toBe("Facebook post claiming a shark swam on I-95.");
+  });
+
+  it("asks for American English and no mention of the screenshot or the phone", () => {
+    expect(SYSTEM_PROMPT).toMatch(/American English/);
+    expect(SYSTEM_PROMPT).toMatch(/Don't call the material a screenshot/);
   });
 });

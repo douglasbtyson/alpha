@@ -449,7 +449,7 @@ export function createApp(deps: AppDeps): express.Express {
         }
       }
 
-      // Layer 1.5: the same story, recognised from a different screenshot, crop, or caption.
+      // Layer 1.5: the same story, recognized from a different screenshot, crop, or caption.
       let linkTo: string | null = opts.linkTo ?? null;
       let signature: StorySignature | null = opts.signature ?? null;
       let storyLeads: StoryCard[] = [];

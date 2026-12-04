@@ -125,6 +125,16 @@ export interface AnalysisRecord {
   report: Report;
   disputed?: { at: string; note: string } | null;
   story?: { id: string; title: string; checks: number; members: StoryMember[] } | null;
+  /** Registration records of the websites involved (how long each has existed). */
+  domains?: DomainInfo[];
+}
+
+export interface DomainInfo {
+  domain: string;
+  registered: string | null;
+  ageDays: number | null;
+  registrar: string | null;
+  error: string | null;
 }
 
 export interface RecordSummary {

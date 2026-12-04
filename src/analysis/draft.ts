@@ -5,6 +5,8 @@
  * is still being written, and never throws on malformed or partial input.
  */
 
+import { withoutDevice } from "./wording.js";
+
 export interface ReportDraft {
   rating: string | null;
   trust_score: number | null;
@@ -73,6 +75,7 @@ export function extractDraft(buf: string): ReportDraft | null {
   const summary = stringField(buf, "summary")?.value ?? "";
   const explanation = stringField(buf, "simple")?.value ?? "";
   const subject = stringField(buf, "subject");
+  const named = subject?.complete ? withoutDevice(subject.value) : "";
   if (rating === null && trust === null && !headline && !summary && !explanation && !subject?.complete) return null;
-  return { rating, trust_score: trust, confidence, headline, summary, explanation, ...(subject?.complete && subject.value ? { subject: subject.value } : {}) };
+  return { rating, trust_score: trust, confidence, headline, summary, explanation, ...(named ? { subject: named } : {}) };
 }

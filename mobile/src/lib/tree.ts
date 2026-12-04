@@ -1,8 +1,12 @@
 /**
- * Turns a report into the evidence tree: what was checked at the top, then a branch for each part
- * of the check (the verdict, what's going on, claims, seller, product, media, flags, what to do,
- * sources, related checks), each holding its findings. Claims also list the sources that back them.
- * Everything the report says is somewhere in the tree.
+ * Turns a report into the evidence tree: what was checked at the top, then three branches, each
+ * made of sections that hold the findings:
+ *
+ * - Take: the verdict, what's going on, the claims, what to do, and related checks.
+ * - Signals: red flags and green flags.
+ * - Authenticity: images and video, the seller, the product, the websites, and the sources.
+ *
+ * Claims also list the sources that back them. Everything the report says is somewhere in the tree.
  */
 import { CLAIM, CONTENT_TYPES, LIKELIHOOD, MEDIA, NEWS, OVERALL, PRODUCT, SEVERITY, VENDOR, hostOf, label, scoreText, scoreTone, timeAgo, type Tone } from "./labels";
 import type { Colors } from "./theme";
@@ -27,24 +31,30 @@ export interface TreeLeaf {
   links?: TreeLink[];
 }
 
-export interface TreeTopic {
+/** A section of a branch, e.g. "Red flags" in Signals. */
+export interface TreeGroup {
   id: string;
   title: string;
   badge?: string;
   tone: Tone;
-  /** An emoji shown on the branch. */
+  /** An emoji shown on the section. */
   icon: string;
   detail: string;
-  /** Show the start of `detail` even while the branch is closed (the verdict's headline). */
-  lead?: boolean;
   url?: string;
   leaves: TreeLeaf[];
-  /** A small line at the end of the open branch, e.g. "Quick check · 5 minutes ago". */
+  /** A small line at the end of the open section, e.g. "Quick check · 5 minutes ago". */
   note?: string;
-  /** A warning at the end of the open branch. */
+  /** A warning at the end of the open section. */
   warning?: string;
+}
+
+export interface TreeTopic extends TreeGroup {
+  /** Shown first when the branch is open, in larger type (the verdict's headline). */
+  lead?: boolean;
   /** Highlight this branch (the step a running check is on). */
   glow?: boolean;
+  /** The branch's sections, each of which opens on its own. */
+  groups?: TreeGroup[];
 }
 
 export interface TreeRoot {
@@ -85,14 +95,37 @@ function clip(s: string, n: number): string {
 
 const sameUrl = (a: string, b: string) => a.trim().replace(/\/+$/, "").toLowerCase() === b.trim().replace(/\/+$/, "").toLowerCase();
 
-/** The colour of a branch's links: its verdict colour, or a distinct colour for information-only branches. */
-export function branchColor(topic: Pick<TreeTopic, "id" | "tone">, c: Colors): string {
+/** The color of a branch or section: its verdict color, or a distinct color for information-only ones. */
+export function branchColor(topic: Pick<TreeGroup, "id" | "tone">, c: Colors): string {
   if (topic.tone !== "neutral") return c.tone[topic.tone];
-  if (topic.id === "sources") return c.hue.sky;
+  if (topic.id === "sources" || topic.id === "websites") return c.hue.sky;
   if (topic.id === "related") return c.hue.violet;
   if (topic.id === "story") return c.hue.rose;
   if (topic.id === "next") return c.accent;
   return c.tone.neutral;
+}
+
+/**
+ * Takes out any mention that the material is a screenshot or which device it came from ("iPhone
+ * screenshot of …"): what matters is what it shows.
+ */
+export function withoutDevice(s: string): string {
+  let t = s.trim().replace(/\s+/g, " ");
+  const shot = String.raw`(?:screen\s?shot|screen\s?grab|screen\s?capture|screen\s?recording)s?`;
+  const device = String.raw`(?:apple\s+)?(?:iphone|ipad|ios|android|phone|mobile|smartphone|cell\s?phone)`;
+  const joiner = String.raw`(?:\s+(?:of|showing|from|with|taken\s+(?:of|on)))?\s*[:\-–—]?\s*`;
+  t = t.replace(new RegExp(String.raw`\b(?:an?\s+|the\s+)?${device}\s+${shot}${joiner}`, "gi"), "");
+  t = t.replace(new RegExp(String.raw`^(?:an?\s+|the\s+)?${shot}${joiner}`, "i"), "");
+  t = t.replace(new RegExp(String.raw`\s*\(?\b(?:on|from|via)\s+(?:an?\s+)?${device}\)?\s*$`, "i"), "");
+  t = t.replace(new RegExp(String.raw`\s*\(?\b${shot}\)?\s*$`, "i"), "");
+  t = t.replace(/\(\s*\)|\[\s*\]/g, "").replace(/\s{2,}/g, " ");
+  t = t.replace(/^(?:an?|the)\s+/i, "").replace(/^[\s:,\-–—]+|[\s:,\-–—]+$/g, "");
+  return t ? `${t[0]!.toUpperCase()}${t.slice(1)}` : "";
+}
+
+/** A platform name, unless it's really the device or "screenshot". */
+function cleanPlatform(p: string): string {
+  return /screen\s?shot|iphone|ipad|\bios\b|android|\bphone\b/i.test(p) ? "" : p.trim();
 }
 
 /** Cuts at a word boundary, for titles. */
@@ -109,17 +142,18 @@ function clipWords(s: string, n: number): string {
  * existed) the start of its description, or else the kind of content.
  */
 export function subjectOf(content: Report["content"]): string {
-  const own = content.subject?.trim();
+  const own = withoutDevice(content.subject ?? "");
   if (own) return clipWords(own, 70);
-  let d = (content.description ?? "").trim().replace(/\s+/g, " ");
-  d = d.replace(/^(?:this is\s+)?(?:an?|the)\s+(?:screenshot|screen capture|screen grab|photo(?:graph)?|picture|image)\s+(?:of|showing)\s+/i, "");
+  let d = withoutDevice(content.description ?? "");
+  d = d.replace(/^(?:this is\s+)?(?:an?|the)\s+(?:photo(?:graph)?|picture|image)\s+(?:of|showing)\s+/i, "");
   d = d.replace(/^(?:an?|the)\s+/i, "");
   // The first clause is usually enough: "Facebook post showing a flooded highway, captioned …".
   const comma = d.indexOf(", ");
   if (comma >= 20) d = d.slice(0, comma);
   d = d.replace(/[.\s]+$/, "");
   if (d) return clipWords(`${d[0]!.toUpperCase()}${d.slice(1)}`, 70);
-  return [CONTENT_TYPES[content.type] ?? "Content", content.platform && `on ${content.platform}`].filter(Boolean).join(" ");
+  const platform = cleanPlatform(content.platform);
+  return [CONTENT_TYPES[content.type] ?? "Content", platform && `on ${platform}`].filter(Boolean).join(" ");
 }
 
 /** The first sentence of a paragraph (or the whole thing, if it's short). */
@@ -145,14 +179,15 @@ function rank(severity: string): number {
   return ({ critical: 4, high: 3, medium: 2, low: 1 } as Record<string, number>)[severity] ?? 0;
 }
 
-type TreeRecord = Pick<AnalysisRecord, "id" | "report"> & Partial<Pick<AnalysisRecord, "story" | "input" | "created_at" | "duration_ms" | "demo" | "disputed">>;
+type TreeRecord = Pick<AnalysisRecord, "id" | "report"> & Partial<Pick<AnalysisRecord, "story" | "input" | "created_at" | "duration_ms" | "demo" | "disputed" | "domains">>;
 
 export function buildTree(record: TreeRecord, now = Date.now()): Tree {
   const r = record.report;
-  const topics: TreeTopic[] = [];
+  // Every section of the check, gathered into three branches at the end.
+  const topics: TreeGroup[] = [];
   const sources = r.sources.slice(0, LIMITS.sources);
 
-  const about = [CONTENT_TYPES[r.content.type], r.content.platform, r.content.author && `by ${r.content.author}`, r.content.published].filter(Boolean).join(" · ");
+  const about = [CONTENT_TYPES[r.content.type], cleanPlatform(r.content.platform), r.content.author && `by ${r.content.author}`, r.content.published].filter(Boolean).join(" · ");
   const story = [r.summary, r.background?.simple].filter(Boolean).join("\n\n");
   if (story || r.background?.sections.length) {
     topics.push({
@@ -170,7 +205,7 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
     const [badge] = label(NEWS, r.news.rating);
     topics.push({
       id: "news",
-      title: "The claims",
+      title: "Claims",
       badge: `${badge} · ${r.news.score}`,
       tone: scoreTone(r.news.score),
       icon: "\u{1F4F0}",
@@ -282,6 +317,19 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
     });
   }
 
+  const sites = (record.domains ?? []).filter((d) => d.domain);
+  if (sites.length) {
+    topics.push({
+      id: "websites",
+      title: sites.length === 1 ? "Website" : "Websites",
+      badge: `${sites.length} checked`,
+      tone: "neutral",
+      icon: "\u{1F310}",
+      detail: "How long each website has existed. Brand-new sites selling things are a common scam sign.",
+      leaves: sites.map((d, i) => websiteLeaf(d, i)),
+    });
+  }
+
   if (sources.length) {
     topics.push({
       id: "sources",
@@ -329,7 +377,8 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
     record.demo ? "sample data" : "",
   ].filter(Boolean);
   const conf = r.verdict.confidence;
-  const content = [CONTENT_TYPES[r.content.type] ?? "Content", r.content.platform && `on ${r.content.platform}`].filter(Boolean).join(" ");
+  const platform = cleanPlatform(r.content.platform);
+  const content = [CONTENT_TYPES[r.content.type] ?? "Content", platform && `on ${platform}`].filter(Boolean).join(" ");
   const root: TreeRoot = {
     subject: subjectOf(r.content),
     title: content,
@@ -345,11 +394,22 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
     disputed: Boolean(record.disputed),
     thumbnail: record.input?.thumbnails.find((t) => t.dataUrl)?.dataUrl ?? undefined,
   };
-  return { root, topics: [verdictTopic(root), ...topics] };
+  return { root, topics: branches(root, topics) };
 }
 
-/** The first branch: the verdict in words, its headline, and why. */
-function verdictTopic(root: TreeRoot): TreeTopic {
+/** How long a website has existed, from its registration record. */
+function websiteLeaf(d: NonNullable<TreeRecord["domains"]>[number], i: number): TreeLeaf {
+  const url = `https://${d.domain}`;
+  if (d.error) return { id: `site-${i}`, title: d.domain, badge: "No registration data", tone: "neutral", detail: `Registration data for ${d.domain} wasn't available.`, url };
+  if (d.ageDays === null) return { id: `site-${i}`, title: d.domain, badge: "Date not published", tone: "neutral", detail: `${d.domain} doesn't publish when it was registered.`, url };
+  const age = d.ageDays < 60 ? `${d.ageDays} days old` : d.ageDays < 730 ? `${Math.round(d.ageDays / 30.4)} months old` : `${Math.floor(d.ageDays / 365.25)} years old`;
+  const tone: Tone = d.ageDays < 180 ? "warn" : d.ageDays < 365 ? "caution" : "good";
+  const detail = `${d.domain} was registered ${d.registered ?? ""}${d.registrar ? ` with ${d.registrar}` : ""}.`.replace(" .", ".");
+  return { id: `site-${i}`, title: d.domain, badge: age, tone, detail, url };
+}
+
+/** The verdict as a section of Take: the key points, what would raise the score, and how it was checked. */
+function verdictGroup(root: TreeRoot): TreeGroup {
   const leaves: TreeLeaf[] = root.bullets.map((b, i) => ({
     id: `verdict-${i}`,
     title: b,
@@ -360,13 +420,80 @@ function verdictTopic(root: TreeRoot): TreeTopic {
   return {
     id: "verdict",
     title: "Verdict",
-    badge: [root.verdict, root.confidence].filter(Boolean).join(" · "),
+    badge: [root.verdict, root.value !== "–" ? root.value : ""].filter(Boolean).join(" · "),
     tone: root.tone,
     icon: "⚖️",
-    detail: root.headline,
-    lead: true,
+    detail: "",
     leaves,
     note: [root.title, root.meta].filter(Boolean).join(" · ") || undefined,
     warning: root.disputed ? "You flagged this result as possibly wrong." : undefined,
   };
+}
+
+const SEVERE = new Set(["Critical", "High"]);
+
+/** Gathers the sections into the three branches: Take, Signals, Authenticity. */
+function branches(root: TreeRoot, parts: TreeGroup[]): TreeTopic[] {
+  const part = (id: string) => parts.find((p) => p.id === id);
+  const some = (...ids: string[]) => ids.map(part).filter((p): p is TreeGroup => Boolean(p));
+  const out: TreeTopic[] = [
+    {
+      id: "take",
+      title: "Take",
+      badge: [root.verdict, root.confidence].filter(Boolean).join(" · "),
+      tone: root.tone,
+      icon: "⚖️",
+      detail: root.headline,
+      lead: true,
+      leaves: [],
+      groups: [verdictGroup(root), ...some("story", "news", "next", "related")],
+    },
+  ];
+
+  const red = part("red");
+  const green = part("green");
+  if (red || green) {
+    const severe = red?.leaves.some((l) => SEVERE.has(l.badge ?? "")) ?? false;
+    out.push({
+      id: "signals",
+      title: "Signals",
+      badge: [red && `${red.leaves.length} red`, green && `${green.leaves.length} green`].filter(Boolean).join(" · "),
+      tone: red ? (severe ? "bad" : "caution") : "good",
+      icon: "\u{1F6A6}",
+      detail: "",
+      leaves: [],
+      groups: some("red", "green"),
+    });
+  }
+
+  const checks = some("media", "seller", "product", "websites", "sources");
+  if (checks.length) {
+    // The lowest score leads the badge, so the card shows the weakest part.
+    const scores = [
+      { id: "media", label: "Images" },
+      { id: "seller", label: "Seller" },
+      { id: "product", label: "Product" },
+    ]
+      .map((x) => ({ ...x, score: scoreIn(part(x.id)) }))
+      .filter((x): x is { id: string; label: string; score: number } => x.score !== null)
+      .sort((a, b) => a.score - b.score);
+    const sources = part("sources");
+    out.push({
+      id: "authenticity",
+      title: "Authenticity",
+      badge: scores.length ? scores.map((x) => `${x.label} ${x.score}`).join(" · ") : sources?.badge,
+      tone: scores.length ? scoreTone(scores[0]!.score) : "neutral",
+      icon: "\u{1F50D}",
+      detail: "",
+      leaves: [],
+      groups: checks,
+    });
+  }
+  return out;
+}
+
+/** The score in a section's badge ("Authenticity 6", "Likely scam · 12"). */
+function scoreIn(g: TreeGroup | undefined): number | null {
+  const m = g?.badge ? /(\d+)\s*$/.exec(g.badge) : null;
+  return m ? Number(m[1]) : null;
 }

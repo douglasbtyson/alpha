@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { View, useColorScheme } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { CheckBanner } from "../components/CheckBanner";
+import { TopBar } from "../components/TopBar";
 import { ActiveChecksProvider, useActiveChecks } from "../lib/activeChecks";
 import { useNotifications } from "../lib/notifications";
 import { SettingsProvider } from "../lib/settings";
@@ -27,6 +28,8 @@ export default function RootLayout() {
               <Stack
                 screenLayout={({ children, route }) => <WithBanner route={route}>{children}</WithBanner>}
                 screenOptions={{
+                  // A compact title bar, half the usual height (the Settings sheet keeps the standard one).
+                  header: (props) => <TopBar {...props} />,
                   // iOS 26 makes the title bar see-through by default, which lets screens slide under it.
                   headerTransparent: false,
                   headerStyle: { backgroundColor: c.surface },
@@ -38,7 +41,7 @@ export default function RootLayout() {
                 <Stack.Screen name="index" options={{ title: "troonooz" }} />
                 <Stack.Screen name="report/[id]" options={{ title: "Check" }} />
                 <Stack.Screen name="history" options={{ title: "Recent checks" }} />
-                <Stack.Screen name="settings" options={{ title: "Settings", presentation: "modal" }} />
+                <Stack.Screen name="settings" options={{ title: "Settings", presentation: "modal", header: undefined }} />
                 <Stack.Screen name="backtap" options={{ title: "Set up" }} />
                 <Stack.Screen name="scan" options={{ title: "Checking" }} />
                 <Stack.Screen name="share" options={{ title: "Checking" }} />

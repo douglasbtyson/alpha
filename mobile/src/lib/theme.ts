@@ -14,7 +14,7 @@ const light = {
   accent: "#0f766e",
   accentSoft: "#e3f4f1",
   onAccent: "#ffffff",
-  /** Extra branch colours for the evidence tree's information branches (sources, related checks). */
+  /** Extra branch colors for the evidence tree's information branches (sources, related checks). */
   hue: { sky: "#0369a1", violet: "#6d28d9", rose: "#be185d" },
   tone: { good: "#15803d", ok: "#4d7c0f", caution: "#b45309", warn: "#c2410c", bad: "#b91c1c", neutral: "#64748b" } as Record<Tone, string>,
   toneSoft: { good: "#e6f4ea", ok: "#eef6e1", caution: "#fdf3e2", warn: "#fdece3", bad: "#fde8e8", neutral: "#eef1f5" } as Record<Tone, string>,

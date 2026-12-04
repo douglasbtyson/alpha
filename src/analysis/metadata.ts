@@ -164,7 +164,7 @@ export function metadataRegion(buf: Buffer): Buffer {
 export function scanProvenance(file: Buffer): { provenance: string[]; editors: string[] } {
   const buf = metadataRegion(file);
   const provenance: string[] = [];
-  // C2PA manifests live in JUMBF boxes labelled "c2pa".
+  // C2PA manifests live in JUMBF boxes labeled "c2pa".
   if (containsAscii(buf, "jumb") && containsAscii(buf, "c2pa")) {
     provenance.push("C2PA Content Credentials manifest is embedded (provenance data from the creating app or camera)");
   }

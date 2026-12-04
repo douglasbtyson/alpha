@@ -3,14 +3,14 @@ import sharp from "sharp";
 import { canonicalUrl } from "../analysis/grounding.js";
 
 /**
- * Content fingerprints used to recognise a submission that was already checked.
+ * Content fingerprints used to recognize a submission that was already checked.
  *
  * Images use two stages, because a perceptual hash alone can't tell two
  * different posts in the same app layout apart (the text is a sliver of the
  * image; the rest is identical white space):
  *   1. a 256-bit difference hash (dHash) shortlists candidates cheaply;
- *   2. a 320px-wide greyscale thumbnail confirms the match: after brightness
- *      normalisation, no 4x4 block may differ by much. A changed word or price
+ *   2. a 320px-wide grayscale thumbnail confirms the match: after brightness
+ *      normalization, no 4x4 block may differ by much. A changed word or price
  *      fails this; resizing, recompression and format changes pass.
  * Neither stage survives cropping, so screenshots of the same post from two
  * phones won't match; the entity database covers that case.
@@ -24,7 +24,7 @@ export interface Fingerprint {
   kind: FingerprintKind;
   /** image: 64 hex chars; video: comma-separated frame hashes; url: canonical URL; text: sha256. */
   value: string;
-  /** image only: base64 PNG of the greyscale verification thumbnail. */
+  /** image only: base64 PNG of the grayscale verification thumbnail. */
   thumb?: string;
 }
 
@@ -34,23 +34,23 @@ const HASH_H = 16;
 export const SHORTLIST_BITS = 48;
 /** Video frames: dHash bits that may differ for two frames to count as the same. */
 export const FRAME_MATCH_BITS = 24;
-/** Below this greyscale spread an image is too uniform to identify (blank, solid colour). */
+/** Below this grayscale spread an image is too uniform to identify (blank, solid color). */
 const MIN_STDEV = 6;
 const THUMB_WIDTH = 320;
 const THUMB_MAX_HEIGHT = 4096;
 const BLOCK = 4;
-/** Max mean absolute difference (0-255) over any 4x4 block of the normalised thumbnails. */
+/** Max mean absolute difference (0-255) over any 4x4 block of the normalized thumbnails. */
 export const VERIFY_MAX_DIFF = 32;
 /** Aspect ratios must agree within this fraction. */
 const ASPECT_TOLERANCE = 0.03;
 
-function grey(buf: Buffer) {
+function gray(buf: Buffer) {
   return sharp(buf, { failOn: "none" }).rotate().flatten({ background: "#ffffff" }).grayscale();
 }
 
 /** 256-bit dHash, or null when the image carries too little structure to identify. */
 export async function imageHash(buf: Buffer): Promise<string | null> {
-  const { data } = await grey(buf).resize(HASH_W, HASH_H, { fit: "fill", kernel: "lanczos3" }).raw().toBuffer({ resolveWithObject: true });
+  const { data } = await gray(buf).resize(HASH_W, HASH_H, { fit: "fill", kernel: "lanczos3" }).raw().toBuffer({ resolveWithObject: true });
   let sum = 0;
   for (const v of data) sum += v;
   const mean = sum / data.length;
@@ -73,9 +73,9 @@ export async function imageHash(buf: Buffer): Promise<string | null> {
   return hex;
 }
 
-/** Greyscale verification thumbnail as a PNG. */
+/** Grayscale verification thumbnail as a PNG. */
 export async function verifyThumb(buf: Buffer): Promise<Buffer> {
-  return grey(buf)
+  return gray(buf)
     .resize({ width: THUMB_WIDTH, height: THUMB_MAX_HEIGHT, fit: "inside", kernel: "cubic" })
     .png({ compressionLevel: 9 })
     .toBuffer();
@@ -88,7 +88,7 @@ export async function imagePrint(ref: string, buf: Buffer): Promise<Fingerprint 
   return { ref, kind: "image", value: hash, thumb: (await verifyThumb(buf)).toString("base64") };
 }
 
-async function rawGrey(png: Buffer, size?: { width: number; height: number }) {
+async function rawGray(png: Buffer, size?: { width: number; height: number }) {
   let pipeline = sharp(png).grayscale();
   if (size) pipeline = pipeline.resize(size.width, size.height, { fit: "fill", kernel: "cubic" });
   const { data, info } = await pipeline.raw().toBuffer({ resolveWithObject: true });
@@ -106,14 +106,14 @@ function stats(data: Buffer): { mean: number; sd: number } {
 
 /** Largest local difference between two verification thumbnails, or Infinity if their shapes differ. */
 export async function thumbDistance(aPng: Buffer, bPng: Buffer): Promise<number> {
-  const a = await rawGrey(aPng);
+  const a = await rawGray(aPng);
   const bMeta = await sharp(bPng).metadata();
   const ra = a.width / a.height;
   const rb = (bMeta.width ?? 1) / (bMeta.height ?? 1);
   if (Math.abs(ra - rb) / ra > ASPECT_TOLERANCE) return Number.POSITIVE_INFINITY;
-  const b = await rawGrey(bPng, { width: a.width, height: a.height });
+  const b = await rawGray(bPng, { width: a.width, height: a.height });
 
-  // Normalise b's brightness and contrast to a's.
+  // Normalize b's brightness and contrast to a's.
   const sa = stats(a.data);
   const sb = stats(b.data);
   const gain = sb.sd > 1 ? sa.sd / sb.sd : 1;

@@ -151,7 +151,6 @@ function Done({ record, client, onChanged }: { record: AnalysisRecord; client: C
       reduceMotion={reduceMotion}
       onOpenUrl={openLink}
       onOpenReport={openReport}
-      legend
       footer={<Dispute record={record} client={client} onDisputed={onChanged} />}
     />
   );

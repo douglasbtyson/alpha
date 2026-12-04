@@ -39,7 +39,7 @@ export ANTHROPIC_API_KEY=sk-ant-...      # or put it in .env (see .env.example),
 npm run dev                              # http://localhost:8787
 ```
 
-To try the interface without an API key, run `npm run demo`. Every check then returns one of two fixed sample reports, and they are clearly labelled as demo data.
+To try the interface without an API key, run `npm run demo`. Every check then returns one of two fixed sample reports, and they are clearly labeled as demo data.
 
 For production, run `npm run build && npm start`.
 
@@ -67,11 +67,16 @@ If the Shortcut opens the wrong address, the Phone page says so and gives the li
 Instead of opening results in Safari, the Shortcut can open them in the troonooz app (in `mobile/`). The app opens straight into a **3D evidence tree** of the check running now, or of the most recent check. The tree doesn't spin; it sways very slowly, a few degrees side to side and up and down (never more than 5°):
 
 - **At the top of the tree**, a box with what was checked, in a few words ("Facebook post: shark on a flooded I-95"), and its trust score. A trunk runs down from it.
-- **Underneath, at the same height**, every branch spreads out from the trunk in a ring, seen from a little above, so the nearest branches are lower and larger: the verdict, what's going on, the claims, the seller, the product, images and video, red flags, green flags, what to do, sources, and related checks. Branches are coloured by what they found: green reassuring, amber mixed, red concerning; information branches have their own colours.
-- **Tap a branch** and its details open under the tree, hanging from it by a line: the verdict's headline and key points, each claim, flag or source. Tap a finding to read the detail and open its source; claims list the sources that back them. Tap the branch again (or ✕) to close it. "Report a problem" is at the bottom.
+- **Underneath, at the same height**, three branches spread out from the trunk in a ring, seen from a little above, so the nearest one is lower and larger:
+  - **Take**: the verdict, what's going on, the claims, what to do, and related checks.
+  - **Signals**: the red flags and green flags together.
+  - **Authenticity**: images and video, the seller, the product, and the websites involved (how old each one is), with the sources at the bottom.
+
+  Each branch is green when it found something reassuring, amber when mixed, and red when concerning.
+- **Tap a branch** and its sections open under the tree, hanging from it by a line. Tap a section to open or close it; tap a finding to read the detail and open its source. Tap the branch again (or ✕) to close it. "Report a problem" is at the bottom.
 - **While a check runs**, a branch grows out of the trunk for each step (searches, pages read, the report being written), and the verdict so far hangs underneath as soon as there is one.
 
-**Recent** (top left) lists every check; **+** (top right) checks a screenshot or photo from your library. It respects Reduce Motion (the tree stays still) and Dark Mode.
+The title bar is half the usual height, so the tree gets more of the screen. **Recent** (top left) lists every check; **+** (top right) checks a screenshot or photo from your library. It respects Reduce Motion (the tree stays still) and Dark Mode.
 
 While a check runs, a status bar at the top of the app shows its progress ("Checking · 0:45 · Reading the material") and then the verdict; tap it to open the check. With notifications on, you don't need the app open at all: double-tap, keep scrolling, and a notification says "Analyzing…" straight away (tap it to watch the check in troonooz), then pops up again as the check reaches each stage ("Checking · 24s", "Searched: …"), then turns into the verdict. It's one notification that keeps being replaced; to keep it on screen until you swipe it away, set iPhone **Settings → Notifications → troonooz → Banner Style** to **Persistent**.
 
@@ -160,15 +165,16 @@ Key files:
 |---|---|
 | `src/analysis/prompts.ts` | System prompt: investigation method, calibration rules, scoring rubric |
 | `src/analysis/schema.ts` | Report schema (Zod; converted to the `submit_report` tool schema and used to validate it) |
+| `src/analysis/wording.ts` | Keeps "iPhone screenshot" (or any device or screenshot wording) out of report titles and descriptions |
 | `src/analysis/analyzer.ts` | The Claude loop: tools, `pause_turn`, refusal/`max_tokens` handling, retries, zoom tool |
-| `src/analysis/evidence.ts` | Turns uploads into labelled image blocks and fenced untrusted text |
+| `src/analysis/evidence.ts` | Turns uploads into labeled image blocks and fenced untrusted text |
 | `src/analysis/images.ts` | Resizing, tiling, zoom crops (sharp) |
 | `src/analysis/metadata.ts` | Provenance and EXIF signals |
 | `src/analysis/grounding.ts` | Source-URL ledger and grounding check |
 | `src/knowledge/fingerprint.ts` | Image/video/link/text fingerprints and the two-stage image comparison |
 | `src/knowledge/base.ts` | SQLite knowledge base: instant matches, entity findings, full-text search, RDAP cache |
 | `src/knowledge/findings.ts` | Extracting entities from reports and formatting them for Claude |
-| `src/knowledge/triage.ts` | Story triage: the short pre-check that recognises a story already checked |
+| `src/knowledge/triage.ts` | Story triage: the short pre-check that recognizes a story already checked |
 | `src/server/app.ts` | HTTP API, job runner, SSE |
 | `public/` | Web app (vanilla JS, no build step) |
 | `extension/` | Chrome MV3 extension |
@@ -181,7 +187,7 @@ Every finished report feeds a SQLite database at `data/knowledge.sqlite`. This d
 
 | Item | Fingerprint | Survives | Doesn't survive |
 |---|---|---|---|
-| Image | 256-bit difference hash to shortlist candidates, then a 320px greyscale thumbnail comparison to confirm | Resizing, recompression, format changes, brightness shifts | Cropping; any changed word, number, or price |
+| Image | 256-bit difference hash to shortlist candidates, then a 320px grayscale thumbnail comparison to confirm | Resizing, recompression, format changes, brightness shifts | Cropping; any changed word, number, or price |
 | Video | Hashes of the sampled frames (at least 75% must match) | Re-encoding | Different clips or capture timing |
 | Link | Canonical URL (no tracking parameters, `www.`, or fragment) | Tracking codes, http vs https | Different articles |
 | Text | SHA-256 of the normalized text (40+ characters; shorter notes are ignored) | Case, punctuation, whitespace | Any wording change |
@@ -261,7 +267,7 @@ All settings are environment variables; `.env` is loaded automatically. See `.en
 | `TROONOOZ_MAX_ZOOMS` | `6` | `inspect_region` calls per check (0 disables) |
 | `TROONOOZ_RDAP` | `on` | Domain-age lookups via rdap.org |
 | `TROONOOZ_KNOWLEDGE` | `on` | Shared knowledge: instant matches, earlier findings, and stories |
-| `TROONOOZ_STORY_TRIAGE` | `on` | Short pre-check that recognises a story already checked from a different screenshot |
+| `TROONOOZ_STORY_TRIAGE` | `on` | Short pre-check that recognizes a story already checked from a different screenshot |
 | `TROONOOZ_PUSH` | `on` | Notify the troonooz iPhone app when checks started from it finish (through Expo's push service) |
 | `TROONOOZ_PUSH_STAGE_SECONDS` | `5` | While such a check runs, its notification pops up again at each new stage, at most this often (0: only the verdict) |
 | `TROONOOZ_TRIAGE_MODEL` | `claude-opus-5-5` | Model for story triage (always low effort) |

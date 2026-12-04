@@ -29,7 +29,7 @@ export interface Config {
   rdap: boolean;
   /** Shared knowledge base: instant matches and findings from earlier checks. */
   knowledge: boolean;
-  /** Short pre-check that recognises a story already checked from different screenshots. */
+  /** Short pre-check that recognizes a story already checked from different screenshots. */
   storyTriage: boolean;
   /** Notify the troonooz iPhone app when checks started from it finish (Expo push service). */
   push: boolean;

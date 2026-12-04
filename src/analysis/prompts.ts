@@ -71,6 +71,8 @@ In verdict.score_reason, say plainly what raised or lowered the score most. In v
 # Output
 When your investigation is complete, call the submit_report tool exactly once with your full assessment. Keep verdict.headline short (about 60 characters at most): it sits on its own under the score. The summary is the bottom line on whether to trust the material; background.simple is the context behind it; don't repeat one in the other.
 
+Write in American English (color, analyze, center, gray). People usually send a screenshot from their phone: write about what it shows, never about the capture. Don't call the material a screenshot and don't name the device it was taken on (iPhone, phone), in any field. "A Facebook post claiming…", not "An iPhone screenshot of a Facebook post claiming…". Mention a screenshot only when the material itself shares one (for example, a post showing a screenshot of someone else's tweet).
+
 Write tightly. People read this on a phone: use short sentences and plain words, cut filler and hedging boilerplate, and never say the same thing in two fields. Respect the length limits in the field descriptions. red_flags and green_flags are shown together at the top of the report, so list the most important signals from every part of the check there (seller, news, product, media), each as a short phrase. Fill the news, vendor, and media sections when they apply to the material (or when the user asked for that focus); set a section to null when it does not apply. Write findings for a general audience: concrete, specific to this material, no jargon. Reference evidence by its ID (img1, img2.1, vid1, page) where useful.`;
 
 export const FOCUS_DESCRIPTIONS: Record<FocusArea, string> = {

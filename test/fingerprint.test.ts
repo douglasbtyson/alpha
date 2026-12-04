@@ -10,14 +10,14 @@ async function same(a: Buffer, b: Buffer) {
 }
 
 describe("image fingerprints", () => {
-  it("recognise the same photo after resizing, recompression, format change, and brightness shifts", async () => {
+  it("recognize the same photo after resizing, recompression, format change, and brightness shifts", async () => {
     const p = await photo(1);
     expect(await same(p, await sharp(p).resize(400).jpeg({ quality: 60 }).toBuffer())).toBe(true);
     expect(await same(p, await sharp(p).resize(1600).webp({ quality: 50 }).toBuffer())).toBe(true);
     expect(await same(p, await sharp(p).modulate({ brightness: 1.15 }).toBuffer())).toBe(true);
   });
 
-  it("recognise the same post screenshot after a re-share", async () => {
+  it("recognize the same post screenshot after a re-share", async () => {
     const s = await postScreenshot(POST);
     expect(await same(s, await sharp(s).resize(828).jpeg({ quality: 70 }).toBuffer())).toBe(true);
     expect(await same(s, await sharp(s).webp({ quality: 60 }).toBuffer())).toBe(true);

@@ -76,7 +76,7 @@ export default function Home() {
           <View style={styles.headerRight}>
             {server ? (
               busy ? (
-                <ActivityIndicator color={c.accent} />
+                <ActivityIndicator color={c.accent} size="small" style={styles.spinner} />
               ) : (
                 <Pressable onPress={startCheck} accessibilityRole="button" accessibilityLabel="Check a screenshot or photo" hitSlop={12}>
                   <Text style={[styles.plus, { color: c.accent }]}>+</Text>
@@ -146,7 +146,8 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: "800", marginBottom: 6 },
   gap: { marginTop: 14 },
   gapSmall: { marginTop: 8 },
-  headerRight: { flexDirection: "row", alignItems: "center", gap: 18 },
-  headerText: { fontSize: 17 },
-  plus: { fontSize: 28, fontWeight: "400", lineHeight: 30 },
+  headerRight: { flexDirection: "row", alignItems: "center", gap: 16 },
+  headerText: { fontSize: 13, fontWeight: "600" },
+  spinner: { transform: [{ scale: 0.7 }] },
+  plus: { fontSize: 20, fontWeight: "500", lineHeight: 22 },
 });

@@ -218,7 +218,7 @@ describe("HTTP API", () => {
       expect(rec.report.background.simple).toContain("shark");
     });
 
-    it("honours forwarded headers, an explicit public URL, and query options", async () => {
+    it("honors forwarded headers, an explicit public URL, and query options", async () => {
       const { app } = await makeApp();
       const fwd = await request(app)
         .post("/api/scan?mode=thorough&focus=news")
@@ -424,7 +424,7 @@ describe("HTTP API", () => {
       return waitForJob(res.body.id);
     }
 
-    it("recognises the same story in a different screenshot and links a fresh check to it", async () => {
+    it("recognizes the same story in a different screenshot and links a fresh check to it", async () => {
       const { app, store, triageCalls } = await storyApp("high");
       const first = await submit(app, await photo(11));
       expect(first.status).toBe("done");

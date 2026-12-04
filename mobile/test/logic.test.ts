@@ -6,7 +6,7 @@ import { stepsFrom } from "../src/lib/progress";
 import { incomingServer, normalizeServer, tokenKey } from "../src/lib/server";
 import type { Colors } from "../src/lib/theme";
 import { SWAY, swayAt } from "../src/lib/sway";
-import { branchColor, buildTree, subjectOf } from "../src/lib/tree";
+import { branchColor, buildTree, subjectOf, withoutDevice } from "../src/lib/tree";
 import { RING, angleDiff, project, ringAngle, ringPoint, rotate, stageLayout } from "../src/lib/tree3d";
 import type { JobEvent, Report } from "../src/lib/types";
 
@@ -42,6 +42,9 @@ describe("server address", () => {
   });
 });
 
+/** A section of the tree, wherever it sits. */
+const groupOf = (t: ReturnType<typeof buildTree>, id: string) => t.topics.flatMap((x) => x.groups ?? []).find((g) => g.id === id);
+
 describe("evidence tree", () => {
   for (const [name, report] of [
     ["news", SAMPLE_NEWS_REPORT],
@@ -53,18 +56,38 @@ describe("evidence tree", () => {
       expect(t.root.verdict.length).toBeGreaterThan(0);
       expect(t.root.headline).toBe(report.verdict.headline);
       expect(t.root.bullets.length).toBeLessThanOrEqual(3);
-      const ids = t.topics.flatMap((topic) => [topic.id, ...topic.leaves.map((l) => l.id)]);
+      expect(t.topics.length).toBeLessThanOrEqual(3);
+      const ids = t.topics.flatMap((topic) => [topic.id, ...(topic.groups ?? []).flatMap((g) => [g.id, ...g.leaves.map((l) => l.id)])]);
       expect(new Set(ids).size).toBe(ids.length);
       for (const topic of t.topics) {
         expect(topic.icon.length).toBeGreaterThan(0);
-        expect(topic.leaves.length).toBeLessThanOrEqual(10);
+        for (const g of topic.groups ?? []) expect(g.leaves.length).toBeLessThanOrEqual(10);
       }
     });
   }
 
-  it("shows each part of a seller check as its own branch, with the score at the top", () => {
-    const t = buildTree(record(SAMPLE_VENDOR_REPORT));
-    expect(t.topics.map((x) => x.id)).toEqual(expect.arrayContaining(["seller", "product", "red", "sources"]));
+  it("has three branches: Take, Signals, and Authenticity", () => {
+    const t = buildTree(record(SAMPLE_NEWS_REPORT));
+    expect(t.topics.map((x) => x.title)).toEqual(["Take", "Signals", "Authenticity"]);
+    // Take: the verdict, what's going on, the claims, what to do (and related checks when there are some).
+    expect(t.topics[0]!.groups!.map((g) => g.id)).toEqual(["verdict", "story", "news", "next"]);
+    // Signals: red and green flags together.
+    expect(t.topics[1]!.groups!.map((g) => g.id)).toEqual(["red", "green"].filter((id) => groupOf(t, id)));
+    // Authenticity: what was checked for being genuine, then the sources at the bottom.
+    const auth = t.topics[2]!.groups!.map((g) => g.id);
+    expect(auth[auth.length - 1]).toBe("sources");
+    expect(auth).toContain("media");
+  });
+
+  it("puts the seller, the product, and the websites under Authenticity, weakest score first on its badge", () => {
+    const rec = { ...record(SAMPLE_VENDOR_REPORT), domains: [{ domain: "luxebags-outlet.shop", registered: "2026-10-01", ageDays: 21, registrar: "Example Registrar", error: null }] };
+    const t = buildTree(rec);
+    const auth = t.topics.find((x) => x.id === "authenticity")!;
+    expect(auth.groups!.map((g) => g.id)).toEqual(["seller", "product", "websites", "sources"].filter((id) => groupOf(t, id)));
+    const site = groupOf(t, "websites")!.leaves[0]!;
+    expect(site).toMatchObject({ title: "luxebags-outlet.shop", badge: "21 days old", tone: "warn", url: "https://luxebags-outlet.shop" });
+    const lowest = Math.min(SAMPLE_VENDOR_REPORT.vendor!.score, SAMPLE_VENDOR_REPORT.product?.score ?? 101);
+    expect(auth.badge!.split(" · ")[0]).toMatch(new RegExp(` ${lowest}$`));
     expect(t.root.value).toBe(String(SAMPLE_VENDOR_REPORT.verdict.trust_score));
   });
 
@@ -74,7 +97,7 @@ describe("evidence tree", () => {
     expect(t.root.bullets[0]).toBe(r.verdict.score_reason ?? expect.any(String));
     if (r.red_flags.length) expect(t.root.bullets.some((b) => b.startsWith("Concern: "))).toBe(true);
     // Red flags are listed most serious first.
-    const red = t.topics.find((x) => x.id === "red");
+    const red = groupOf(t, "red");
     if (red && red.leaves.length > 1) {
       const order = ["Critical", "High", "Medium", "Low"];
       const ranks = red.leaves.map((l) => order.indexOf(l.badge!));
@@ -84,9 +107,8 @@ describe("evidence tree", () => {
 
   it("keeps source links and lists the sources each claim cites", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
-    const sources = t.topics.find((x) => x.id === "sources")!;
-    expect(sources.leaves[0]!.url).toBe(SAMPLE_NEWS_REPORT.sources[0]!.url);
-    const claims = t.topics.find((x) => x.id === "news")!;
+    expect(groupOf(t, "sources")!.leaves[0]!.url).toBe(SAMPLE_NEWS_REPORT.sources[0]!.url);
+    const claims = groupOf(t, "news")!;
     const cited = SAMPLE_NEWS_REPORT.news!.claims.some((c) => c.source_urls.some((u) => SAMPLE_NEWS_REPORT.sources.some((s) => s.url === u)));
     expect(claims.leaves.some((l) => l.links?.length)).toBe(cited);
   });
@@ -95,7 +117,7 @@ describe("evidence tree", () => {
     expect(buildTree(record(SAMPLE_NOTHING_REPORT)).root.value).toBe("–");
   });
 
-  it("adds related checks of the same story, but not the check itself", () => {
+  it("adds related checks of the same story to Take, but not the check itself", () => {
     const story = {
       id: "s1",
       title: "Shark on the highway",
@@ -106,12 +128,13 @@ describe("evidence tree", () => {
       ],
     };
     const t = buildTree(record(SAMPLE_NEWS_REPORT, { story }));
-    expect(t.topics.find((x) => x.id === "related")!.leaves.map((l) => l.reportId)).toEqual(["def"]);
+    expect(t.topics[0]!.groups!.find((g) => g.id === "related")!.leaves.map((l) => l.reportId)).toEqual(["def"]);
   });
 
-  it("gives information branches their own colours and judged branches their verdict colour", () => {
+  it("gives information sections their own colors and judged ones their verdict color", () => {
     const c = { tone: { good: "G", ok: "O", caution: "C", warn: "W", bad: "B", neutral: "N" }, hue: { sky: "S", violet: "V" } } as unknown as Colors;
     expect(branchColor({ id: "sources", tone: "neutral" }, c)).toBe("S");
+    expect(branchColor({ id: "websites", tone: "neutral" }, c)).toBe("S");
     expect(branchColor({ id: "related", tone: "neutral" }, c)).toBe("V");
     expect(branchColor({ id: "red", tone: "bad" }, c)).toBe("B");
     expect(branchColor({ id: "green", tone: "good" }, c)).toBe("G");
@@ -119,26 +142,23 @@ describe("evidence tree", () => {
 });
 
 describe("evidence tree: everything from the report", () => {
-  it("leads with what's going on and ends the findings with what to do", () => {
+  it("ends Take with what to do", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
-    const ids = t.topics.map((x) => x.id);
-    expect(ids.slice(0, 2)).toEqual(["verdict", "story"]);
-    const next = t.topics.find((x) => x.id === "next");
+    const next = groupOf(t, "next");
     if (SAMPLE_NEWS_REPORT.recommendations.length) expect(next!.leaves.filter((l) => l.id.startsWith("next-")).length).toBe(SAMPLE_NEWS_REPORT.recommendations.length);
     if (SAMPLE_NEWS_REPORT.limitations.length) expect(next!.leaves.some((l) => l.badge === "Couldn't check")).toBe(true);
-    expect(ids.indexOf("next")).toBeLessThan(ids.indexOf("sources"));
   });
 
-  it("puts what was checked at the top, and the verdict in words on the first branch", () => {
+  it("puts what was checked at the top, and the verdict in words on Take", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
     expect(t.root.subject).toBe(SAMPLE_NEWS_REPORT.content.subject);
-    const v = t.topics[0]!;
-    expect(v.id).toBe("verdict");
-    expect(v.badge).toContain(t.root.verdict);
-    expect(v.detail).toBe(SAMPLE_NEWS_REPORT.verdict.headline);
-    expect(v.lead).toBe(true);
-    expect(v.leaves.map((l) => l.title)).toEqual(t.root.bullets);
-    // The verdict's words appear once: on its branch, not next to the subject.
+    const take = t.topics[0]!;
+    expect(take.id).toBe("take");
+    expect(take.badge).toContain(t.root.verdict);
+    expect(take.detail).toBe(SAMPLE_NEWS_REPORT.verdict.headline);
+    expect(take.lead).toBe(true);
+    expect(take.groups![0]!.leaves.map((l) => l.title)).toEqual(t.root.bullets);
+    // The verdict's words appear on Take, not next to the subject.
     expect(t.root.subject).not.toContain(t.root.verdict);
   });
 
@@ -150,7 +170,25 @@ describe("evidence tree: everything from the report", () => {
     expect(subjectOf({ ...content, subject: "  Facebook post: shark on I-95 " })).toBe("Facebook post: shark on I-95");
   });
 
-  it("keeps the verdict's details for the panel", () => {
+  it("never says the material is an iPhone screenshot", () => {
+    const content = { ...SAMPLE_NEWS_REPORT.content, subject: undefined };
+    for (const [input, out] of [
+      ["iPhone screenshot of an Instagram reel about tariffs", "Instagram reel about tariffs"],
+      ["An iPhone screenshot showing a TikTok video", "TikTok video"],
+      ["iPhone screenshot: Facebook ad for cheap sneakers", "Facebook ad for cheap sneakers"],
+      ["Instagram post (iPhone screenshot)", "Instagram post"],
+      ["Reddit thread, screenshot from an iPhone", "Reddit thread"],
+      ["Facebook ad for iPhone 17 cases", "Facebook ad for iPhone 17 cases"],
+    ] as const) {
+      expect(withoutDevice(input)).toBe(out);
+      expect(subjectOf({ ...content, subject: input })).toBe(out);
+    }
+    expect(subjectOf({ ...content, description: "An iPhone screenshot of a news article about a storm." })).toBe("News article about a storm");
+    const t = buildTree(record({ ...SAMPLE_NEWS_REPORT, content: { ...SAMPLE_NEWS_REPORT.content, platform: "iPhone screenshot" } }));
+    expect(JSON.stringify(t)).not.toMatch(/iphone screenshot/i);
+  });
+
+  it("keeps the verdict's details", () => {
     const rec = { ...record(SAMPLE_VENDOR_REPORT), created_at: "2026-12-01T10:00:00Z", duration_ms: 42_000, input: { source: "app", mode: "quick" as const, thumbnails: [] }, disputed: { at: "x", note: "" } };
     const t = buildTree(rec, Date.parse("2026-12-01T10:05:00Z"));
     expect(t.root.confidence).toMatch(/confidence$/);
@@ -158,6 +196,9 @@ describe("evidence tree: everything from the report", () => {
     expect(t.root.meta).toContain("Quick check");
     expect(t.root.meta).toContain("took 42s");
     expect(t.root.disputed).toBe(true);
+    const verdict = groupOf(t, "verdict")!;
+    expect(verdict.note).toContain("Quick check");
+    expect(verdict.warning).toMatch(/flagged/);
   });
 });
 
@@ -175,7 +216,7 @@ describe("3D tree", () => {
     for (const n of [2, 3, 5, 8, 11]) {
       const first = ringPoint(ringAngle(0, n), 100, 0);
       const last = ringPoint(ringAngle(n - 1, n), 100, 0);
-      // Front and centre for an odd number of branches, front left for an even number.
+      // Front and center for an odd number of branches, front left for an even number.
       expect(first.x).toBeLessThanOrEqual(1e-9);
       expect(first.z).toBeGreaterThan(Math.max(...Array.from({ length: n }, (_, i) => ringPoint(ringAngle(i, n), 100, 0).z)) - 1e-9);
       expect(last.x).toBeGreaterThan(0);

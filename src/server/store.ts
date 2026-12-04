@@ -29,7 +29,7 @@ export interface AnalysisRecord {
     notes: string[];
     /** Content fingerprints for instant matching (absent on reports made before the feature). */
     fingerprints?: Fingerprint[];
-    /** Triage's description of the content, used to recognise the same story later. */
+    /** Triage's description of the content, used to recognize the same story later. */
     story_signature?: StorySignature | null;
   };
   signals: SignalEntry[];

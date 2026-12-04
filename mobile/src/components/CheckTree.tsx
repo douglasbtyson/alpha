@@ -4,7 +4,7 @@ import { LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, Vie
 import { Tree3D, type Head3D } from "./Tree3D";
 import { hostOf } from "../lib/labels";
 import { useColors } from "../lib/theme";
-import { branchColor, type TreeLeaf, type TreeTopic } from "../lib/tree";
+import { branchColor, type TreeGroup, type TreeLeaf, type TreeTopic } from "../lib/tree";
 
 export type TreeHead = Head3D;
 
@@ -27,8 +27,6 @@ interface Props {
   reduceMotion: boolean;
   onOpenUrl(url: string): void;
   onOpenReport(id: string): void;
-  /** Explain the branch colours under the tree. */
-  legend?: boolean;
   /** Shown at the bottom, e.g. "Report a problem". */
   footer?: ReactNode;
 }
@@ -37,7 +35,7 @@ interface Props {
  * A check as a tree in 3D: what was checked at the top, and every branch spreading out at the same
  * height underneath it. Tap a branch and its details open under the tree, hanging from it.
  */
-export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, legend, footer }: Props) {
+export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, footer }: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const [own, setOwn] = useState<string | null>(null);
@@ -74,6 +72,7 @@ export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMoti
       <Tree3D head={head} branches={branches} selected={open ? open.id : null} onSelect={select} reduceMotion={reduceMotion} width={width} dropX={DROP_X} />
       {open ? (
         <BranchDetail
+          key={open.id}
           topic={open}
           color={colorOf(open)}
           openLeaf={openLeaf}
@@ -81,15 +80,10 @@ export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMoti
           onToggleLeaf={toggleLeaf}
           onOpenUrl={onOpenUrl}
           onOpenReport={onOpenReport}
+          reduceMotion={reduceMotion}
         />
       ) : topics.length ? (
         <Text style={[styles.hint, { color: c.text3 }]}>Tap a branch to open it here.</Text>
-      ) : null}
-      {legend && topics.length > 1 ? (
-        <Text style={[styles.legend, { color: c.text3 }]}>
-          Colours: <Text style={{ color: c.tone.good }}>green</Text> reassuring, <Text style={{ color: c.tone.caution }}>amber</Text> mixed,{" "}
-          <Text style={{ color: c.tone.bad }}>red</Text> concerning. Information branches have their own colours.
-        </Text>
       ) : null}
       {footer ? <View style={styles.footer}>{footer}</View> : null}
     </ScrollView>
@@ -104,11 +98,28 @@ interface DetailProps {
   onToggleLeaf(id: string): void;
   onOpenUrl(url: string): void;
   onOpenReport(id: string): void;
+  reduceMotion: boolean;
 }
 
-/** An open branch, under the tree: its name, then everything it found, hanging off one line. */
-function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl, onOpenReport }: DetailProps) {
+/**
+ * An open branch, under the tree: its name, then everything it found, hanging off one line. A
+ * branch made of sections (Take, Signals, Authenticity) shows each section as a twig that opens on
+ * its own; with one or two sections they start open, with more only the first does.
+ */
+function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl, onOpenReport, reduceMotion }: DetailProps) {
   const c = useColors();
+  const groups = topic.groups ?? [];
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set(groups.length <= 2 ? groups.map((g) => g.id) : groups.slice(0, 1).map((g) => g.id)));
+  const toggleGroup = (id: string) => {
+    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(180, "easeInEaseOut", "opacity"));
+    if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
+    setOpenGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
   const below: { key: string; twig: boolean; node: ReactNode }[] = [];
   if (topic.detail)
     below.push({
@@ -122,6 +133,23 @@ function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl
       key: leaf.id,
       twig: true,
       node: <LeafRow leaf={leaf} open={openLeaf === leaf.id} onToggle={onToggleLeaf} onOpenUrl={onOpenUrl} onOpenReport={onOpenReport} />,
+    }),
+  );
+  groups.forEach((g) =>
+    below.push({
+      key: `group-${g.id}`,
+      twig: true,
+      node: (
+        <GroupRow
+          group={g}
+          open={openGroups.has(g.id)}
+          onToggle={() => toggleGroup(g.id)}
+          openLeaf={openLeaf}
+          onToggleLeaf={onToggleLeaf}
+          onOpenUrl={onOpenUrl}
+          onOpenReport={onOpenReport}
+        />
+      ),
     }),
   );
   if (topic.note || topic.warning)
@@ -165,6 +193,59 @@ function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl
           {item.node}
         </Rail>
       ))}
+    </View>
+  );
+}
+
+/** A section of a branch: its name on a twig, and when open, its findings on a line of their own. */
+function GroupRow({
+  group,
+  open,
+  onToggle,
+  openLeaf,
+  onToggleLeaf,
+  onOpenUrl,
+  onOpenReport,
+}: {
+  group: TreeGroup;
+  open: boolean;
+  onToggle(): void;
+  openLeaf: string | null;
+  onToggleLeaf(id: string): void;
+  onOpenUrl(url: string): void;
+  onOpenReport(id: string): void;
+}) {
+  const c = useColors();
+  const color = branchColor(group, c);
+  return (
+    <View>
+      <Pressable
+        onPress={onToggle}
+        style={styles.groupHead}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${group.title}${group.badge ? `, ${group.badge}` : ""}`}
+        hitSlop={4}
+      >
+        <View style={[styles.groupDot, { borderColor: color, backgroundColor: open ? color : "transparent" }]} />
+        <Text style={styles.groupIcon}>{group.icon}</Text>
+        <View style={styles.flex}>
+          <Text style={[styles.groupTitle, { color: c.text }]}>{group.title}</Text>
+          {group.badge ? <Text style={[styles.small, { color }]}>{group.badge}</Text> : null}
+        </View>
+        <Text style={[styles.chevron, { color: c.text3 }]}>{open ? "▾" : "▸"}</Text>
+      </Pressable>
+      {open ? (
+        <View style={[styles.groupBody, { borderLeftColor: color }]}>
+          {group.detail ? <Text style={[styles.body, { color: c.text2 }]}>{group.detail}</Text> : null}
+          {group.url ? <Action color={color} label={`Visit ${hostOf(group.url)} ›`} onPress={() => onOpenUrl(group.url!)} /> : null}
+          {group.leaves.map((leaf) => (
+            <LeafRow key={leaf.id} leaf={leaf} open={openLeaf === leaf.id} onToggle={onToggleLeaf} onOpenUrl={onOpenUrl} onOpenReport={onOpenReport} />
+          ))}
+          {group.warning ? <Text style={[styles.small, { color: c.tone.warn }]}>{group.warning}</Text> : null}
+          {group.note ? <Text style={[styles.small, { color: c.text3 }]}>{group.note}</Text> : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -270,6 +351,11 @@ const styles = StyleSheet.create({
   leafMore: { paddingLeft: 17, paddingTop: 4, gap: 6 },
   link: { fontSize: 14, fontWeight: "600" },
   action: { fontSize: 15, fontWeight: "700", lineHeight: 21 },
-  legend: { fontSize: 13, lineHeight: 18, marginTop: 18, paddingHorizontal: PAD },
+  groupHead: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  groupDot: { width: 11, height: 11, borderRadius: 5.5, borderWidth: 2, marginTop: 5 },
+  groupIcon: { fontSize: 15, lineHeight: 21 },
+  groupTitle: { fontSize: 16, fontWeight: "700", lineHeight: 21 },
+  chevron: { fontSize: 14, lineHeight: 20, width: 18, textAlign: "center" },
+  groupBody: { marginLeft: 4, marginTop: 6, marginBottom: 4, paddingLeft: 13, borderLeftWidth: 2, gap: 8 },
   footer: { paddingHorizontal: PAD },
 });

@@ -266,7 +266,7 @@ function renderReportView(id) {
   const reportEl = document.getElementById("report");
   let stop = () => {};
   let timer = null;
-  let cancelled = false;
+  let canceled = false;
 
   const showError = (title, message) => {
     progress.hidden = true;
@@ -349,7 +349,7 @@ function renderReportView(id) {
   const showReport = async () => {
     try {
       const record = await api.report(id);
-      if (cancelled) return;
+      if (canceled) return;
       if (record?.status === "running") return; // still running; events will follow
       progress.hidden = true;
       reportEl.hidden = false;
@@ -435,7 +435,7 @@ function renderReportView(id) {
   api
     .job(id)
     .then((job) => {
-      if (cancelled) return;
+      if (canceled) return;
       if (job.status === "done") showReport();
       else if (job.status === "matched") showMatch(job.events.find((e) => e.type === "match").match);
       else if (job.status === "error") {
@@ -450,7 +450,7 @@ function renderReportView(id) {
     });
 
   return () => {
-    cancelled = true;
+    canceled = true;
     stop();
     clearInterval(timer);
   };

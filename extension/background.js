@@ -174,7 +174,7 @@ async function scanArea(tab, focus) {
   } catch {
     throw new Error("Area selection isn't available on this page. Use “check this page” instead.");
   }
-  if (!rect) return; // cancelled
+  if (!rect) return; // canceled
   const [shot, page] = await Promise.all([captureVisible(tab), pageContext(tab)]);
   const area = await crop(shot, rect);
   await submit(tab, {

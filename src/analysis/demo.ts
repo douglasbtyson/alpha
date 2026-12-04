@@ -9,7 +9,7 @@ type ContentBlock = Anthropic.Beta.BetaContentBlock;
  * Scripted stand-in for Claude, used by demo mode (TROONOOZ_DEMO=1) and the
  * test suite. It returns a fixed sample report regardless of the input, so the
  * UI and the request pipeline can be exercised without an API key. Every
- * sample is labelled as demo data and cites only example.org URLs.
+ * sample is labeled as demo data and cites only example.org URLs.
  */
 
 const DEMO_NOTICE = "DEMO MODE: this is a fixed sample report, not an analysis of what you submitted.";

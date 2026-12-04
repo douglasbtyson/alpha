@@ -1,4 +1,5 @@
 import * as z from "zod/v4";
+import { cleanPlatform, withoutDevice, withoutDeviceLead } from "./wording.js";
 
 /**
  * The structured report Claude submits through the `submit_report` tool.
@@ -208,14 +209,16 @@ export const ReportSchema = z.object({
   background: BackgroundSchema.describe("Plain-language background so the reader understands what they are looking at."),
   content: z.object({
     type: z.enum(CONTENT_TYPES),
-    platform: z.string().describe('Platform or site, e.g. "Facebook", "X", "TikTok", "Amazon", "nytimes.com". "" if unknown.'),
+    platform: z
+      .string()
+      .describe('Platform or site, e.g. "Facebook", "X", "TikTok", "Amazon", "nytimes.com". "" if unknown. Never the device or "screenshot".'),
     author: z.string().describe('Account, outlet, seller, or byline as shown. "" if unknown.'),
     published: z.string().describe('Publication date/time as shown or established. "" if unknown.'),
-    description: z.string().describe("Neutral description of what the material shows and claims, in one sentence."),
+    description: z.string().describe("Neutral description of what the material shows and claims, in one sentence. Describe the material itself, not the screenshot or the phone it was captured on."),
     subject: z
       .string()
       .describe(
-        'What was checked, as a short title (at most about 50 characters) that names the thing without judging it, e.g. "Facebook post: shark on a flooded I-95" or "Instagram ad for 90%-off designer bags".',
+        'What was checked, as a short title (at most about 50 characters) that names the thing without judging it, e.g. "Facebook post: shark on a flooded I-95" or "Instagram ad for 90%-off designer bags". Never call it a screenshot or name the device (such as iPhone).',
       ),
   }),
   news: NewsSchema.nullable().describe("News/claims assessment, or null if the material makes no news or factual claims."),
@@ -253,7 +256,12 @@ export function normalizeReport(report: Report): Report {
       score_reason: report.verdict.score_reason.trim(),
       would_raise: report.verdict.rating === "nothing_to_check" ? "" : report.verdict.would_raise.trim(),
     },
-    content: { ...report.content, subject: (report.content.subject ?? "").trim() },
+    content: {
+      ...report.content,
+      platform: cleanPlatform(report.content.platform),
+      description: withoutDeviceLead(report.content.description),
+      subject: withoutDevice(report.content.subject ?? ""),
+    },
     news: report.news && {
       ...report.news,
       score: clampScore(report.news.score),
