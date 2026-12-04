@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
-import { Badge, Body, Button } from "../components/ui";
+import { Body, Button } from "../components/ui";
 import { CONTENT_TYPES, OVERALL, label, scoreText, scoreTone, timeAgo } from "../lib/labels";
 import { useActiveChecks } from "../lib/activeChecks";
 import { useSettings } from "../lib/settings";
@@ -54,7 +54,8 @@ export default function History() {
     <View style={styles.head}>
       {server ? (
         <Button
-          title="Audit a screenshot or photo"
+          title="New Audit"
+          accessibilityHint="Pick a screenshot or photo to audit"
           busy={busy}
           onPress={async () => {
             const id = await pick();
@@ -99,13 +100,16 @@ function ReportRow({ item, image }: { item: RecordSummary; image: { uri: string;
     >
       {image ? <Image source={image} style={[styles.thumb, { backgroundColor: c.surface2 }]} /> : <View style={[styles.thumb, { backgroundColor: c.surface2 }]} />}
       <View style={styles.rowText}>
-        <Text style={[styles.rowHeadline, { color: c.text }]} numberOfLines={2}>
+        <Text style={[styles.rowHeadline, { color: c.text }]} numberOfLines={1}>
           {item.headline}
         </Text>
         <Text style={[styles.rowMeta, { color: c.text3 }]} numberOfLines={1}>
-          {[kind, timeAgo(item.created_at), item.disputed ? "Disputed" : ""].filter(Boolean).join(" · ")}
+          <Text style={[styles.rowRating, { color: c.tone[tone] }]}>{ratingLabel}</Text>
+          {[kind, timeAgo(item.created_at), item.disputed ? "Disputed" : ""]
+            .filter(Boolean)
+            .map((x) => ` · ${x}`)
+            .join("")}
         </Text>
-        <Badge text={ratingLabel} tone={tone} />
       </View>
       <View style={[styles.pill, { backgroundColor: c.toneSoft[tone] }]}>
         <Text style={[styles.pillText, { color: c.tone[tone] }]}>{scoreText(item.trust_score, item.rating)}</Text>
@@ -114,15 +118,18 @@ function ReportRow({ item, image }: { item: RecordSummary; image: { uri: string;
   );
 }
 
+// Compact rows (about half the height they were): one line for the headline, one for the verdict,
+// kind and time, small margins.
 const styles = StyleSheet.create({
-  list: { padding: 16, paddingBottom: 40, gap: 10 },
-  head: { gap: 8, marginBottom: 6 },
+  list: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 40, gap: 6 },
+  head: { gap: 8, marginBottom: 4 },
   error: { fontSize: 15, marginTop: 6 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth },
-  thumb: { width: 56, height: 56, borderRadius: 10 },
-  rowText: { flex: 1, gap: 4 },
-  rowHeadline: { fontSize: 16, fontWeight: "600" },
-  rowMeta: { fontSize: 13 },
-  pill: { minWidth: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
-  pillText: { fontSize: 17, fontWeight: "800" },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth },
+  thumb: { width: 40, height: 40, borderRadius: 8 },
+  rowText: { flex: 1, gap: 1 },
+  rowHeadline: { fontSize: 15, fontWeight: "600", lineHeight: 19 },
+  rowMeta: { fontSize: 12.5, lineHeight: 16 },
+  rowRating: { fontWeight: "700" },
+  pill: { minWidth: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 },
+  pillText: { fontSize: 15, fontWeight: "800" },
 });

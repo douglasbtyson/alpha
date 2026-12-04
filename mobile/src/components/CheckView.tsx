@@ -1,10 +1,9 @@
 import { Stack, router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { CheckTree, type TreeHead } from "./CheckTree";
+import { CheckTree, type TreeHead, type TreeParent } from "./CheckTree";
 import { ImageViewer } from "./ImageViewer";
 import { MatchView } from "./Progress";
-import { UmbrellaLinks } from "./UmbrellaLinks";
 import { Body, Button, Card } from "./ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import type { Client } from "../lib/api";
@@ -15,7 +14,8 @@ import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
 import { titleOf } from "../lib/title";
 import { buildTree, type TreeTopic } from "../lib/tree";
-import type { AnalysisRecord, JobEvent, MatchInfo, ReportDraft } from "../lib/types";
+import type { AnalysisRecord, JobEvent, MatchInfo, RelatedAudits, ReportDraft } from "../lib/types";
+import { UMBRELLA, parentSub, type UmbrellaKind } from "../lib/umbrella";
 import { useCheck } from "../lib/useCheck";
 
 /** Steps of a running audit shown as branches on the growing tree. */
@@ -140,11 +140,39 @@ function Growing({ events, draft, startedAt, reconnecting }: { events: JobEvent[
   );
 }
 
-/** A finished audit: what was audited at the top, then the verdict and the rest of the audit as branches. */
+/**
+ * The audit's two parents, above it on the tree: the Recent Audits and Similar Audits trees it belongs
+ * to, with how many audits each holds once the server says.
+ */
+function useParents(client: Client | null, id: string): TreeParent[] {
+  const c = useColors();
+  const [related, setRelated] = useState<RelatedAudits | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      if (client) client.related(id).then((r) => live && setRelated(r), () => {});
+      return () => {
+        live = false;
+      };
+    }, [client, id]),
+  );
+  return (["recent", "similar"] as UmbrellaKind[]).map((kind) => ({
+    id: kind,
+    title: UMBRELLA[kind].title,
+    icon: UMBRELLA[kind].icon,
+    sub: parentSub(kind, related),
+    color: kind === "recent" ? c.accent : c.hue.violet,
+    hint: kind === "recent" ? "Shows the latest audits as a tree" : "Shows audits like this one as a tree",
+    onPress: () => router.push({ pathname: "/umbrella/[kind]", params: { kind, id } }),
+  }));
+}
+
+/** A finished audit: its two parents and what was audited at the top, then the verdict and the rest of the audit as branches. */
 function Done({ record, client, onChanged }: { record: AnalysisRecord; client: Client | null; onChanged(): void }) {
   const c = useColors();
   const { reduceMotion } = useSettings();
   const tree = useMemo(() => buildTree(record), [record]);
+  const parents = useParents(client, record.id);
   const [viewing, setViewing] = useState(false);
   const { root } = tree;
   const head: TreeHead = {
@@ -160,11 +188,11 @@ function Done({ record, client, onChanged }: { record: AnalysisRecord; client: C
     <>
       <CheckTree
         head={head}
+        parents={parents}
         topics={tree.topics}
         reduceMotion={reduceMotion}
         onOpenUrl={openLink}
         onOpenReport={openReport}
-        extra={<UmbrellaLinks id={record.id} />}
         footer={<Dispute record={record} client={client} onDisputed={onChanged} />}
       />
       <ImageViewer

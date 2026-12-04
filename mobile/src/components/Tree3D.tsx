@@ -5,7 +5,7 @@ import { Animated, Easing, Image, PanResponder, Platform, Pressable, StyleSheet,
 import { GLASS, fanOf, glassLook, panePose, withAlpha, type PanePose } from "../lib/glass";
 import { swayAt } from "../lib/sway";
 import { useColors } from "../lib/theme";
-import { RING, STEER, angleDiff, cardWidth, edgePoint, frontSpin, project, ringAngle, ringPoint, rotate, stageLayout, steerFor, type Vec3 } from "../lib/tree3d";
+import { PARENTS, RING, STEER, angleDiff, cardWidth, edgePoint, frontSpin, parentShift, parentSpots, project, ringAngle, ringPoint, rotate, stageLayout, steerFor, type Vec3 } from "../lib/tree3d";
 
 export interface Branch3D {
   id: string;
@@ -16,8 +16,11 @@ export interface Branch3D {
   color: string;
   /** Draw attention to this branch (the step a running audit is on). */
   glow?: boolean;
-  /** Shown on the card under its name instead of the badge: a few scores side by side, or a few short lines. */
-  summary?: { kind: "scores" | "lines"; items: { label: string; value?: string; color: string }[] };
+  /**
+   * Shown on the card under its name instead of the badge: a few scores side by side, or a few short
+   * lines, with an optional line in the branch's color above them (Insight: "Mixed · 55").
+   */
+  summary?: { kind: "scores" | "lines"; head?: string; items: { label: string; value?: string; color: string }[] };
 }
 
 export interface Head3D {
@@ -38,8 +41,23 @@ export interface Head3D {
   working?: boolean;
 }
 
+/** A parent of the audit above its screen (Recent Audits, Similar Audits): tap it to open that tree. */
+export interface Parent3D {
+  id: string;
+  title: string;
+  icon: string;
+  /** A small line under the name, e.g. "8 audits". */
+  sub?: string;
+  color: string;
+  /** Read out after the name, e.g. "Shows the latest audits as a tree". */
+  hint?: string;
+  onPress(): void;
+}
+
 interface Props {
   head: Head3D;
+  /** Shown above the subject's screen, joined to it by diagonal arms. */
+  parents?: Parent3D[];
   branches: Branch3D[];
   selected: string | null;
   onSelect(id: string | null): void;
@@ -211,7 +229,7 @@ interface Spin {
  * still while the tree sways behind it, and turns a little when the tree is dragged. Tap its title
  * (or the subject) to close it. New branches grow out from the trunk.
  */
-export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width, detail, onSteering, steerable = true, onTurn }: Props) {
+export function Tree3D({ head, parents = [], branches, selected, onSelect, reduceMotion, width, detail, onSteering, steerable = true, onTurn }: Props) {
   const c = useColors();
   const [boxH, setBoxH] = useState(70);
   const [openH, setOpenH] = useState(0);
@@ -219,7 +237,9 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
   const n = branches.length;
   const cardW = cardWidth(n);
   const tallest = Math.max(RING.cardH, ...branches.map(cardH));
-  const layout = stageLayout(width, boxH, PAD_TOP, BELOW, cardW, tallest);
+  // The parents, when there are any, sit above the subject's screen, with room under them for the arms.
+  const padTop = PAD_TOP + (parents.length ? PARENTS.h + PARENTS.arm : 0);
+  const layout = stageLayout(width, boxH, padTop, BELOW, cardW, tallest);
   const { radius: R, trunk: L } = layout;
 
   // Each branch eases to its place around the ring, and grows out from the trunk when it first appears.
@@ -707,16 +727,42 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     );
   }
 
+  // The parents above the subject's screen, each on a diagonal arm from the middle of its top edge.
+  // They turn and lean like the subject's screen, face a little outward, and sit a little behind it.
+  const subjectPose = panePose(GLASS.subjectFollow * yawDeg, GLASS.subjectFollow * pitchDeg - GLASS.leanBack);
+  const crown = { x: root.x, y: layout.rootY - boxH * subjectPose.scaleY };
+  const parentNodes: ReactNode[] = [];
+  if (parents.length) {
+    const spots = parentSpots(width, parents.length);
+    const bottom = PAD_TOP + PARENTS.h;
+    const arms: ReactNode[] = [];
+    parents.forEach((pa, i) => {
+      const spot = spots[i]!;
+      const side = Math.sign(spot.x - root.x);
+      const px = parentShift(spot.x, root.x, GLASS.subjectFollow * yaw);
+      const pose = panePose(GLASS.subjectFollow * yawDeg + side * GLASS.fan * 0.5, GLASS.subjectFollow * pitchDeg - GLASS.leanBack, GLASS.depth * 0.6);
+      // The arm meets the parent's bottom edge a little in from its middle, toward the trunk.
+      const off = (root.x - px) * PARENTS.attach * pose.scaleX;
+      const end = { x: px + off, y: bottom + off * Math.tan(pose.skewY * DEG) };
+      arms.push(<Line key={`arm-${pa.id}`} a={crown} b={end} color={c.borderStrong} width={4} />);
+      arms.push(<View key={`armjoint-${pa.id}`} pointerEvents="none" style={[styles.joint, { left: end.x - 4, top: end.y - 4, width: 8, height: 8, borderRadius: 4, backgroundColor: c.borderStrong }]} />);
+      parentNodes.push(<ParentBox key={`parent-${pa.id}`} parent={pa} x={px} bottom={bottom} width={spot.w} pose={pose} />);
+    });
+    arms.push(<View key="crown" pointerEvents="none" style={[styles.hub, { left: crown.x - 6, top: crown.y - 6, backgroundColor: c.borderStrong }]} />);
+    parentNodes.unshift(...arms);
+  }
+
   return (
     <View style={[styles.stage, { height: Math.ceil(stageH) }]} {...pan.panHandlers}>
       {layers.map((l) => l.node)}
+      {parentNodes}
       {sheetNode}
       <SubjectBox
         head={head}
         x={root.x}
         bottom={layout.rootY}
         width={boxW}
-        pose={panePose(GLASS.subjectFollow * yawDeg, GLASS.subjectFollow * pitchDeg - GLASS.leanBack)}
+        pose={subjectPose}
         reduceMotion={reduceMotion}
         onHeight={setBoxH}
         onPress={() => choose(null)}
@@ -727,14 +773,15 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
 
 /** What VoiceOver reads for a branch: its name, then its scores or flags (or its badge). */
 function spoken(b: Branch3D): string {
-  const more = b.summary?.items.length ? b.summary.items.map((x) => (x.value ? `${x.label} ${x.value}` : x.label)).join(", ") : b.badge;
+  const items = b.summary?.items.map((x) => (x.value ? `${x.label} ${x.value}` : x.label)) ?? [];
+  const more = b.summary?.head || items.length ? [b.summary?.head, ...items].filter(Boolean).join(", ") : b.badge;
   return `${b.title}${more ? `, ${more}` : ""}`;
 }
 
 /** A branch's name on its screen, and under it its badge, or a few scores or flags. */
 function CardText({ branch: b, k }: { branch: Branch3D; k: number }) {
   const c = useColors();
-  const sum = b.summary?.items.length ? b.summary : null;
+  const sum = b.summary?.items.length || b.summary?.head ? b.summary! : null;
   return (
     <>
       <Text
@@ -746,30 +793,91 @@ function CardText({ branch: b, k }: { branch: Branch3D; k: number }) {
       >
         {b.icon} {b.title}
       </Text>
-      {sum?.kind === "scores" ? (
-        <View style={[styles.scores, { columnGap: 7 * k, rowGap: 1 * k, marginTop: 3 * k }]}>
-          {sum.items.map((x) => (
-            <Text key={x.label} style={[styles.scoreItem, { fontSize: 10.5 * k, lineHeight: 13.5 * k, color: c.text2 }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
-              {x.label} <Text style={[styles.scoreValue, { color: x.color }]}>{x.value}</Text>
+      {sum ? (
+        <>
+          {sum.head ? (
+            <Text style={[styles.cardBadge, { fontSize: 11 * k, lineHeight: 14 * k, color: b.color }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.15}>
+              {sum.head}
             </Text>
-          ))}
-        </View>
-      ) : sum ? (
-        <View style={{ marginTop: 2 * k, gap: 1 * k }}>
-          {sum.items.map((x, i) => (
-            <View key={`${i}-${x.label}`} style={styles.flagLine}>
-              <View style={[styles.flagDot, { width: 5 * k, height: 5 * k, borderRadius: 2.5 * k, marginRight: 3.5 * k, backgroundColor: x.color }]} />
-              <Text style={[styles.flagText, { fontSize: 10 * k, lineHeight: 13.5 * k, color: c.text2 }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
-                {x.label}
-              </Text>
+          ) : null}
+          {!sum.items.length ? null : sum.kind === "scores" ? (
+            <View style={[styles.scores, { columnGap: 7 * k, rowGap: 1 * k, marginTop: 3 * k }]}>
+              {sum.items.map((x) => (
+                <Text key={x.label} style={[styles.scoreItem, { fontSize: 10.5 * k, lineHeight: 13.5 * k, color: c.text2 }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+                  {x.label} <Text style={[styles.scoreValue, { color: x.color }]}>{x.value}</Text>
+                </Text>
+              ))}
             </View>
-          ))}
-        </View>
+          ) : (
+            <View style={{ marginTop: (sum.head ? 1 : 2) * k, gap: 1 * k }}>
+              {sum.items.map((x, i) => (
+                <View key={`${i}-${x.label}`} style={styles.flagLine}>
+                  <View style={[styles.flagDot, { width: 5 * k, height: 5 * k, borderRadius: 2.5 * k, marginRight: 3.5 * k, backgroundColor: x.color }]} />
+                  <Text style={[styles.flagText, { fontSize: 10 * k, lineHeight: 13.5 * k, color: c.text2 }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+                    {x.label}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </>
       ) : b.badge ? (
         <Text style={[styles.cardBadge, { fontSize: 11 * k, color: b.color }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
           {b.badge}
         </Text>
       ) : null}
+    </>
+  );
+}
+
+/**
+ * A parent of the audit (Recent Audits or Similar Audits) on a small glass screen above it. It stands
+ * on its arm, so it turns and leans about its bottom edge, like the subject's screen.
+ */
+function ParentBox({ parent: pa, x, bottom, width, pose }: { parent: Parent3D; x: number; bottom: number; width: number; pose: PanePose }) {
+  const c = useColors();
+  const look = glassLook(pa.color, c.glass, "normal");
+  const left = x - width / 2;
+  const top = bottom - PARENTS.h;
+  const origin = "50% 100%";
+  return (
+    <>
+      <Edge left={left} top={top} width={width} height={PARENTS.h} radius={13} line={1.5} pose={pose} color={look.edge} back={look.back} origin={origin} />
+      <Pressable
+        onPress={pa.onPress}
+        hitSlop={4}
+        accessibilityRole="button"
+        accessibilityLabel={`${pa.title}${pa.sub ? `, ${pa.sub}` : ""}`}
+        accessibilityHint={pa.hint}
+        style={({ pressed }) => [
+          styles.parent,
+          {
+            left,
+            top,
+            width,
+            height: PARENTS.h,
+            backgroundColor: look.fill,
+            backgroundImage: look.sheen,
+            borderColor: look.border,
+            boxShadow: look.shadow,
+            opacity: pressed ? 0.7 : 1,
+            transform: turn(pose),
+            transformOrigin: origin,
+          },
+        ]}
+      >
+        <Text style={styles.parentIcon}>{pa.icon}</Text>
+        <View style={styles.flex}>
+          <Text style={[styles.parentTitle, { color: c.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.15}>
+            {pa.title}
+          </Text>
+          {pa.sub ? (
+            <Text style={[styles.parentSub, { color: pa.color }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+              {pa.sub}
+            </Text>
+          ) : null}
+        </View>
+      </Pressable>
     </>
   );
 }
@@ -909,6 +1017,11 @@ const styles = StyleSheet.create({
   details: { position: "absolute", left: 0, top: 0 },
   sheetBorder: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0 },
   box: { position: "absolute", flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 16, borderWidth: 1.5 },
+  parent: { position: "absolute", flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 9, borderRadius: 13, borderWidth: 1.5 },
+  parentIcon: { fontSize: 17 },
+  parentTitle: { fontSize: 13.5, fontWeight: "800", lineHeight: 17 },
+  parentSub: { fontSize: 11.5, fontWeight: "700", lineHeight: 14 },
+  flex: { flex: 1 },
   thumb: { width: 44, height: 44, borderRadius: 8 },
   boxText: { flex: 1, gap: 2 },
   subject: { fontSize: 16, fontWeight: "800", lineHeight: 21 },

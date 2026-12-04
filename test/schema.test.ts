@@ -71,6 +71,16 @@ describe("report schema", () => {
     expect(verdict.required).toEqual(expect.arrayContaining(["score_reason", "would_raise"]));
   });
 
+  it("asks for findings that fit on one line of a phone, and a few words on why for the card", () => {
+    const verdict = (schema.properties as Record<string, { properties: Record<string, { description?: string }>; required: string[] }>).verdict!;
+    expect(verdict.required).toContain("points");
+    expect(verdict.properties.points!.description).toMatch(/2-5 words/);
+    expect(JSON.stringify(schema).match(/one line of a phone/g)!.length).toBeGreaterThanOrEqual(6);
+    expect(SYSTEM_PROMPT).toMatch(/as a bullet on one line of a phone/);
+    const r = normalizeReport({ ...SAMPLE_VENDOR_REPORT, verdict: { ...SAMPLE_VENDOR_REPORT.verdict, points: [" A ", "", "B", "C"] } });
+    expect(r.verdict.points).toEqual(["A", "B"]);
+  });
+
   it("pins 'nothing to verify' verdicts to a neutral score with nothing to raise", () => {
     const r = normalizeReport({
       ...SAMPLE_NOTHING_REPORT,

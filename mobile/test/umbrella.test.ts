@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RelatedAudit, RelatedAudits } from "../src/lib/types";
-import { shortReason, titleParts, umbrellaKind, umbrellaSub, umbrellaTopics } from "../src/lib/umbrella";
+import { parentSub, shortReason, titleParts, umbrellaKind, umbrellaSub, umbrellaTopics } from "../src/lib/umbrella";
 
 const NOW = Date.parse("2026-12-04T12:00:00Z");
 const HOUR = 3_600_000;
@@ -58,6 +58,13 @@ describe("umbrella trees", () => {
     expect(umbrellaSub("recent", data({ recent_since: new Date(NOW - 50 * HOUR).toISOString() }), NOW)).toBe("The newest 2 audits");
     expect(umbrellaSub("similar", data(), NOW)).toBe("Like Ad: 90%-off designer handbags");
     expect(umbrellaSub("similar", data({ similar: [] }), NOW)).toBe("Nothing like Ad: 90%-off designer handbags yet");
+  });
+
+  it("says how many audits each parent tree holds", () => {
+    expect(parentSub("recent", data())).toBe("2 audits");
+    expect(parentSub("similar", data({ similar: [audit("a3")] }))).toBe("1 audit");
+    expect(parentSub("similar", data({ similar: [] }))).toBe("None yet");
+    expect(parentSub("recent", null)).toBe("The latest audits");
   });
 
   it("reads titles, reasons and tree names", () => {

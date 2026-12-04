@@ -3,13 +3,14 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StarField } from "./StarField";
-import { Tree3D, type Head3D } from "./Tree3D";
+import { Tree3D, type Head3D, type Parent3D } from "./Tree3D";
 import { hostOf } from "../lib/labels";
 import { createSky } from "../lib/stars";
 import { useColors } from "../lib/theme";
 import { branchColor, type TreeGroup, type TreeLeaf, type TreeTopic } from "../lib/tree";
 
 export type TreeHead = Head3D;
+export type TreeParent = Parent3D;
 
 /** The glass screens under the tree: their distance from the sides of the phone. An open branch's padding. */
 const SCREEN_X = 12;
@@ -20,6 +21,8 @@ const RAIL_W = BUBBLE;
 
 interface Props {
   head: TreeHead;
+  /** Above the audit, joined to it by diagonal arms: the Recent Audits and Similar Audits trees it belongs to. */
+  parents?: TreeParent[];
   topics: TreeTopic[];
   /** The open branch, when the caller chooses it. */
   selected?: string | null;
@@ -27,7 +30,7 @@ interface Props {
   reduceMotion: boolean;
   onOpenUrl(url: string): void;
   onOpenReport(id: string): void;
-  /** Shown under the tree, scrolling with it (e.g. the links to the Recent and Similar Audits trees). */
+  /** Shown under the tree, scrolling with it (e.g. on an umbrella tree, the link to the other one). */
   extra?: ReactNode;
   /** Kept at the bottom of the screen, over the starry sky, e.g. Feedback / Input. */
   footer?: ReactNode;
@@ -41,7 +44,7 @@ interface Props {
  * the tree turns it to the front, then its screen grows with its details under its title. While a
  * drag turns the tree, the page doesn't scroll.
  */
-export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, extra, footer, steerable = true }: Props) {
+export function CheckTree({ head, parents, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, extra, footer, steerable = true }: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -81,7 +84,7 @@ export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMoti
     icon: t.icon,
     color: colorOf(t),
     glow: t.glow,
-    summary: t.summary && { kind: t.summary.kind, items: t.summary.items.map((x) => ({ label: x.label, value: x.value, color: c.tone[x.tone] })) },
+    summary: t.summary && { kind: t.summary.kind, head: t.summary.head, items: t.summary.items.map((x) => ({ label: x.label, value: x.value, color: c.tone[x.tone] })) },
   }));
   const open = topics.find((t) => t.id === selected) ?? null;
 
@@ -91,6 +94,7 @@ export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMoti
       <ScrollView style={styles.flex} contentContainerStyle={styles.content} scrollEnabled={!steering}>
       <Tree3D
         head={head}
+        parents={parents}
         branches={branches}
         selected={open ? open.id : null}
         onSelect={select}
@@ -303,7 +307,7 @@ function LeafRow({ leaf, open, onToggle, onOpenUrl, onOpenReport }: { leaf: Tree
   const text = (
     <>
       <View style={[styles.leafDot, { backgroundColor: tone }]} />
-      <Text style={[styles.body, styles.flex, { color: c.text }]} numberOfLines={open || !more ? undefined : 3}>
+      <Text style={[styles.body, styles.flex, { color: c.text }]} numberOfLines={open ? undefined : 2}>
         {leaf.badge ? <Text style={[styles.leafBadge, { color: tone }]}>{leaf.badge} · </Text> : null}
         {leaf.title}
       </Text>

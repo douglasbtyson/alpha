@@ -92,6 +92,8 @@ export interface Report {
     trust_score: number;
     confidence: "low" | "medium" | "high";
     headline: string;
+    /** The 1–2 main reasons in a few words (reports made before December 2026 have none). */
+    points?: string[];
     score_reason?: string;
     would_raise?: string;
   };

@@ -7,8 +7,8 @@ import { incomingServer, normalizeServer, tokenKey } from "../src/lib/server";
 import type { Colors } from "../src/lib/theme";
 import { SWAY, swayAt } from "../src/lib/sway";
 import { createSky, makeStars, SKY, skyShift } from "../src/lib/stars";
-import { branchColor, buildTree, subjectOf, succinct, withoutDevice } from "../src/lib/tree";
-import { RING, STEER, angleDiff, cardWidth, edgePoint, frontSpin, project, ringAngle, ringPoint, rotate, soften, stageLayout, steerFor } from "../src/lib/tree3d";
+import { branchColor, buildTree, subjectOf, succinct, verdictPoints, withoutDevice } from "../src/lib/tree";
+import { PARENTS, RING, STEER, angleDiff, cardWidth, edgePoint, frontSpin, parentShift, parentSpots, project, ringAngle, ringPoint, rotate, soften, stageLayout, steerFor } from "../src/lib/tree3d";
 import type { JobEvent, Report } from "../src/lib/types";
 
 const record = (report: unknown, extra: Record<string, unknown> = {}) => ({ id: "abc", report: report as Report, story: null, ...extra });
@@ -144,8 +144,10 @@ describe("evidence tree", () => {
   it("leads with why the score is what it is, then the worst concern", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
     const r = SAMPLE_NEWS_REPORT;
-    expect(t.root.bullets[0]).toBe(r.verdict.score_reason ?? expect.any(String));
-    if (r.red_flags.length) expect(t.root.bullets.some((b) => b.startsWith("Concern: "))).toBe(true);
+    // Each on one line (two at most): cut at a word, in full when tapped.
+    expect(t.root.bullets[0]!.title).toBe("Fact-checkers have traced the image to two older photos, and the page presents…");
+    expect(t.root.bullets[0]!.detail).toBe(r.verdict.score_reason);
+    expect(t.root.bullets[1]).toMatchObject({ badge: "Concern", title: "Known composite photo", detail: r.red_flags[0]!.description });
     // Red flags are listed most serious first.
     const red = groupOf(t, "red");
     if (red && red.leaves.length > 1) {
@@ -212,7 +214,7 @@ describe("evidence tree: everything from the report", () => {
     expect(insight.badge).toContain(t.root.verdict);
     expect(insight.detail).toBe(SAMPLE_NEWS_REPORT.verdict.headline);
     expect(insight.lead).toBe(true);
-    expect(insight.groups![0]!.leaves.map((l) => l.title)).toEqual(t.root.bullets);
+    expect(insight.groups![0]!.leaves).toEqual(t.root.bullets);
     // The verdict's words appear on Insight, not next to the subject.
     expect(t.root.subject).not.toContain(t.root.verdict);
   });
@@ -253,12 +255,66 @@ describe("evidence tree: everything from the report", () => {
     expect(t.root.meta).toContain("took 42s");
     expect(t.root.disputed).toBe(true);
     const verdict = groupOf(t, "verdict")!;
-    expect(verdict.note).toContain("Quick audit");
+    expect(verdict.note).toBe("High confidence · Quick audit · 5 min ago · took 42s");
     expect(verdict.warning).toMatch(/flagged/);
+    // Nothing about what would raise the score, or what kind of thing it was and where.
+    expect(verdict.leaves.map((l) => l.id)).toEqual(["verdict-why", "verdict-concern"]);
+    expect(JSON.stringify(t.topics[0])).not.toMatch(/would raise|on Instagram|Advertisement on/i);
+  });
+
+  it("shows the verdict and its score on the Insight card, with the main reasons under it", () => {
+    const t = buildTree(record(SAMPLE_VENDOR_REPORT));
+    const insight = t.topics[0]!;
+    expect(insight.badge).toBe("Untrustworthy · 12");
+    expect(insight.summary).toEqual({
+      kind: "lines",
+      head: "Untrustworthy · 12",
+      items: [
+        { label: "Store is weeks old", tone: "bad" },
+        { label: "Photos copied from brand", tone: "bad" },
+      ],
+    });
+    expect(buildTree(record(SAMPLE_NOTHING_REPORT)).topics[0]!.summary!.head).toBe("Nothing to verify");
+  });
+
+  it("finds the main reasons in reports made before they had their own", () => {
+    const old = { ...SAMPLE_NEWS_REPORT, verdict: { ...SAMPLE_NEWS_REPORT.verdict, points: undefined } };
+    expect(verdictPoints(old)).toEqual(["Doctored shark photo…", "Known composite photo"]);
+    expect(verdictPoints({ ...old, red_flags: [], verdict: { ...old.verdict, headline: "No colon here" } })).toEqual(["Fact-checkers have…"]);
+  });
+
+  it("keeps every finding to one line, two at most, and shows the rest when tapped", () => {
+    for (const report of [SAMPLE_NEWS_REPORT, SAMPLE_VENDOR_REPORT]) {
+      const t = buildTree(record(report));
+      for (const g of t.topics.flatMap((x) => x.groups ?? [])) {
+        for (const l of g.leaves) {
+          expect(l.title.length).toBeLessThanOrEqual(80);
+          if (l.title.endsWith("…")) expect(l.detail.length).toBeGreaterThan(l.title.length);
+        }
+      }
+    }
+    // A red flag shows its short label; tapping it shows the whole flag.
+    const red = groupOf(buildTree(record(SAMPLE_NEWS_REPORT)), "red")!;
+    expect(red.leaves[0]).toMatchObject({ title: "Known composite photo", badge: "Critical", detail: SAMPLE_NEWS_REPORT.red_flags[0]!.description });
   });
 });
 
 describe("3D tree", () => {
+  it("puts the audit's two parents side by side above it, a little behind", () => {
+    const [left, right] = parentSpots(393, 2);
+    expect(left!.w).toBe(PARENTS.maxW);
+    expect(left!.x + right!.x).toBeCloseTo(393, 6);
+    expect(right!.x - left!.x).toBeCloseTo(PARENTS.maxW + PARENTS.gap, 6);
+    expect(left!.x - left!.w / 2).toBeGreaterThanOrEqual(PARENTS.edge);
+    // On a narrow phone they shrink to fit.
+    const narrow = parentSpots(320, 2);
+    expect(narrow[0]!.x - narrow[0]!.w / 2).toBeCloseTo(PARENTS.edge, 6);
+    expect(parentSpots(393, 0)).toEqual([]);
+    // Turned, they shift the other way a little, as things further back do.
+    expect(parentShift(100, 196, 0)).toBe(100);
+    expect(parentShift(196, 196, 0.1)).toBeLessThan(196);
+  });
+
   it("puts every branch at the same height and the same distance from the trunk", () => {
     const L = 150;
     const pts = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ringPoint(ringAngle(i, 8), 120, L));

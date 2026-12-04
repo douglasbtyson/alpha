@@ -5,9 +5,9 @@ import { useColors } from "../lib/theme";
 import { UMBRELLA, type UmbrellaKind } from "../lib/umbrella";
 
 /**
- * Glass buttons under an audit's tree that go to the umbrella trees it belongs to: Recent Audits and
- * Similar Audits. On an umbrella tree, `only` shows just the other one, and `replace` swaps the tree
- * in place instead of stacking another screen.
+ * Glass buttons that go to the umbrella trees, Recent Audits and Similar Audits. An audit shows them
+ * as its two parents above it instead (see Tree3D); an umbrella tree shows the other one under it
+ * (`only`), and `replace` swaps the tree in place instead of stacking another screen.
  */
 export function UmbrellaLinks({ id, only, replace }: { id: string; only?: UmbrellaKind[]; replace?: boolean }) {
   const c = useColors();

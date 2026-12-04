@@ -6,7 +6,7 @@
  */
 import { OVERALL, label, scoreText, scoreTone, timeAgo } from "./labels";
 import { titleOf } from "./title";
-import type { TreeTopic } from "./tree";
+import { clipWords, type TreeTopic } from "./tree";
 import type { RelatedAudit, RelatedAudits } from "./types";
 
 export type UmbrellaKind = "recent" | "similar";
@@ -78,12 +78,21 @@ export function umbrellaTopics(kind: UmbrellaKind, data: RelatedAudits, from: st
       reportId: here ? undefined : a.id,
       leaves: [
         { id: `${a.id}-verdict`, title: `${verdict}${score !== "–" ? ` · ${score}` : ""}${k ? ` · ${k}` : ""}`, tone: tone === "neutral" ? "neutral" : t, detail: "" },
-        ...(a.summary ? [{ id: `${a.id}-summary`, title: a.summary, tone: "neutral" as const, detail: "" }] : []),
+        // One line, two at most; the rest when tapped.
+        ...(a.summary ? [{ id: `${a.id}-summary`, title: clipWords(a.summary, 80), tone: "neutral" as const, detail: a.summary }] : []),
         ...a.reasons.map((r, i) => ({ id: `${a.id}-why-${i}`, title: r, tone: "neutral" as const, detail: "" })),
       ],
       note: [here ? "The audit you came from" : "", when ? `Audited ${when}` : "", a.disputed ? "Marked as disputed" : ""].filter(Boolean).join(" · "),
     };
   });
+}
+
+/** How the tree is named and described on an audit's parent screen ("Recent Audits", "8 audits"); `data` is null until it loads. */
+export function parentSub(kind: UmbrellaKind, data: RelatedAudits | null): string {
+  if (!data) return kind === "recent" ? "The latest audits" : "Audits like this";
+  const n = (kind === "recent" ? data.recent : data.similar).length;
+  if (!n) return kind === "recent" ? "No audits yet" : "None yet";
+  return `${n} audit${n === 1 ? "" : "s"}`;
 }
 
 /** The words at the top of an umbrella tree, under its name. */

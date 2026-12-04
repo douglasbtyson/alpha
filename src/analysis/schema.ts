@@ -93,9 +93,9 @@ const score = (what: string) =>
   z.number().describe(`Integer 0-100. ${what}`);
 
 const ClaimSchema = z.object({
-  claim: z.string().describe("The checkable factual claim, quoted or closely paraphrased."),
+  claim: z.string().describe("The checkable factual claim, closely paraphrased in a few words so it fits on one line of a phone (under 45 characters)."),
   rating: z.enum(CLAIM_RATINGS),
-  explanation: z.string().describe("What the evidence shows, in one short sentence (under 25 words)."),
+  explanation: z.string().describe("What the evidence shows, in one short sentence (under 15 words)."),
   source_urls: z
     .array(z.string())
     .describe("URLs from your research that support this rating. Only URLs you actually saw."),
@@ -127,8 +127,8 @@ const VendorSchema = z.object({
   offer_assessment: z
     .string()
     .describe('Whether the price, claims, and terms are realistic, in one sentence. "" if not applicable.'),
-  green_flags: z.array(z.string()),
-  red_flags: z.array(z.string()),
+  green_flags: z.array(z.string()).describe("Short phrases that each fit on one line of a phone: about 6 words (under 40 characters)."),
+  red_flags: z.array(z.string()).describe("Short phrases that each fit on one line of a phone: about 6 words (under 40 characters)."),
 });
 
 const ProductSchema = z.object({
@@ -138,12 +138,12 @@ const ProductSchema = z.object({
     "Product quality and value for money, judged from independent reviews, ratings, materials or specs, and comparison with similar products (100 = excellent). Separate from whether the seller is trustworthy.",
   ),
   summary: z.string().describe("What independent sources say about the product's quality and value, in 1-2 short sentences."),
-  pros: z.array(z.string()).describe("Short phrases, under 10 words each."),
-  cons: z.array(z.string()).describe("Short phrases, under 10 words each."),
+  pros: z.array(z.string()).describe("Short phrases that each fit on one line of a phone: about 6 words (under 40 characters)."),
+  cons: z.array(z.string()).describe("Short phrases that each fit on one line of a phone: about 6 words (under 40 characters)."),
 });
 
 const FindingSchema = z.object({
-  observation: z.string().describe("A specific, located observation (what and where), in under 20 words."),
+  observation: z.string().describe("A specific, located observation (what and where) that fits on one line of a phone (under 12 words)."),
   signal: z.enum(SIGNALS).describe("Whether this observation points toward authentic, suspicious, or neither."),
 });
 
@@ -169,7 +169,7 @@ const MediaSchema = z.object({
 const RedFlagSchema = z.object({
   severity: z.enum(SEVERITIES),
   category: z.enum(FLAG_CATEGORIES),
-  description: z.string().describe("Short phrase, under 12 words."),
+  description: z.string().describe("Short phrase that fits on one line of a phone: about 6 words (under 40 characters)."),
   short: z.string().describe('The same flag in 2-4 words (under 22 characters), for a small label, e.g. "Known composite photo" or "Weeks-old store domain".'),
 });
 
@@ -199,7 +199,7 @@ const BackgroundSchema = z.object({
 const SourceSchema = z.object({
   title: z.string(),
   url: z.string().describe("Exact URL as it appeared in your search or fetch results."),
-  supports: z.string().describe("What this source shows, in one short sentence."),
+  supports: z.string().describe("What this source shows, in one short sentence (under 15 words)."),
 });
 
 export const ReportSchema = z.object({
@@ -210,9 +210,14 @@ export const ReportSchema = z.object({
     headline: z
       .string()
       .describe('Short verdict, at most about 60 characters, e.g. "Accurate: Musk Foundation matched Austin\'s $500K" or "Recycled hoax: doctored shark photo".'),
+    points: z
+      .array(z.string())
+      .describe(
+        'The 1-2 main reasons for the verdict, each 2-5 words (under 26 characters), shown under the score on a small card, e.g. "Photo is from 2011" or "Store is 3 weeks old". For nothing_to_check, what it is, e.g. "Ordinary group chat".',
+      ),
     score_reason: z
       .string()
-      .describe("One short sentence (under 25 words): what raised or lowered the score most. For nothing_to_check, why there is nothing to verify."),
+      .describe("One short sentence (under 15 words): what raised or lowered the score most. For nothing_to_check, why there is nothing to verify."),
     would_raise: z
       .string()
       .describe('What evidence would move the score higher, in one short sentence. "" if nothing could, or for nothing_to_check.'),
@@ -243,7 +248,7 @@ export const ReportSchema = z.object({
     .describe("The most important concerning signals across news, seller, product, and media, most severe first (at most 5)."),
   green_flags: z
     .array(z.string())
-    .describe("The most important reassuring signals across news, seller, product, and media (at most 5). Each one a plain string (not an object like red_flags): a short phrase, under 12 words. [] if none."),
+    .describe("The most important reassuring signals across news, seller, product, and media (at most 5). Each one a plain string (not an object like red_flags): a short phrase that fits on one line of a phone, about 6 words (under 40 characters). [] if none."),
   recommendations: z.array(z.string()).describe("Concrete next steps for the reader (1-3), under 12 words each."),
   sources: z.array(SourceSchema).describe("The sources your verdict relies on."),
   limitations: z.array(z.string()).describe("What you could not check, briefly (1-3 short items)."),
@@ -266,6 +271,7 @@ export function normalizeReport(report: Report): Report {
     verdict: {
       ...report.verdict,
       trust_score: report.verdict.rating === "nothing_to_check" ? NOTHING_TO_CHECK_SCORE : clampScore(report.verdict.trust_score),
+      points: (report.verdict.points ?? []).map((p) => p.trim()).filter(Boolean).slice(0, 2),
       score_reason: report.verdict.score_reason.trim(),
       would_raise: report.verdict.rating === "nothing_to_check" ? "" : report.verdict.would_raise.trim(),
     },
