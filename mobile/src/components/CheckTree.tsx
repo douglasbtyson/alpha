@@ -1,9 +1,10 @@
 import * as Haptics from "expo-haptics";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { StarField } from "./StarField";
 import { Tree3D, type Head3D } from "./Tree3D";
 import { hostOf } from "../lib/labels";
+import { createSky } from "../lib/stars";
 import { useColors } from "../lib/theme";
 import { branchColor, type TreeGroup, type TreeLeaf, type TreeTopic } from "../lib/tree";
 
@@ -36,8 +37,9 @@ interface Props {
 
 /**
  * An audit as a tree in 3D: what was audited at the top, and every branch spreading out at the same
- * height underneath it, each on a glass screen. Tap a branch and the tree turns it to the front, then
- * its screen grows with its details under its title. While a drag turns the tree, the page doesn't scroll.
+ * height underneath it, each on a glass screen, in a starry sky that turns with it. Tap a branch and
+ * the tree turns it to the front, then its screen grows with its details under its title. While a
+ * drag turns the tree, the page doesn't scroll.
  */
 export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, footer, steerable = true }: Props) {
   const c = useColors();
@@ -46,6 +48,8 @@ export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMoti
   const selected = chosen !== undefined ? chosen : own;
   const [openLeaf, setOpenLeaf] = useState<string | null>(null);
   const [steering, setSteering] = useState(false);
+  // The starry sky turns with the tree, like the whole universe turning around it.
+  const sky = useMemo(createSky, []);
 
   // The tree animates opening and closing itself.
   const select = useCallback(
@@ -82,7 +86,7 @@ export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMoti
 
   return (
     <View style={styles.flex}>
-      <StarField reduceMotion={reduceMotion} />
+      <StarField reduceMotion={reduceMotion} sky={sky} />
       <ScrollView style={styles.flex} contentContainerStyle={styles.content} scrollEnabled={!steering}>
       <Tree3D
         head={head}
@@ -108,8 +112,9 @@ export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMoti
         }
         onSteering={setSteering}
         steerable={steerable}
+        onTurn={sky.set}
       />
-      {!open && topics.length ? <Text style={[styles.hint, styles.screenGap, { color: c.text3 }]}>Tap a branch to open it.</Text> : null}
+      {!open && topics.length ? <Text style={[styles.hint, styles.screenGap, { color: c.text3 }]}>Tap to open branch</Text> : null}
       {footer ? <View style={[styles.screenGap, styles.footerGap]}>{footer}</View> : null}
       </ScrollView>
     </View>

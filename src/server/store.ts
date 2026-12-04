@@ -97,6 +97,8 @@ export class ReportStore {
   /** The screenshot or photo each audit was made from, full size, so the app can show it. */
   private readonly originals: string;
   private readonly index = new Map<string, RecordSummary>();
+  /** When the newest audit from the Back Tap shortcut was made (for the app's setup checklist). */
+  private shortcutAt: string | null = null;
 
   constructor(dataDir: string) {
     this.dir = join(dataDir, "reports");
@@ -110,7 +112,10 @@ export class ReportStore {
       if (!name.endsWith(".json")) continue;
       try {
         const rec = JSON.parse(await readFile(join(this.dir, name), "utf8")) as AnalysisRecord;
-        if (ID_RE.test(rec.id)) this.index.set(rec.id, summarize(rec));
+        if (ID_RE.test(rec.id)) {
+          this.index.set(rec.id, summarize(rec));
+          this.noteSource(rec);
+        }
       } catch {
         // Skip unreadable files rather than refusing to start.
       }
@@ -124,6 +129,16 @@ export class ReportStore {
     await writeFile(tmp, JSON.stringify(rec));
     await rename(tmp, file);
     this.index.set(rec.id, summarize(rec));
+    this.noteSource(rec);
+  }
+
+  private noteSource(rec: AnalysisRecord): void {
+    if (rec.input?.source === "shortcut" && !rec.demo && (!this.shortcutAt || rec.created_at > this.shortcutAt)) this.shortcutAt = rec.created_at;
+  }
+
+  /** When the newest saved audit sent by the Back Tap shortcut was made, or null if there is none. */
+  lastShortcutAudit(): string | null {
+    return this.shortcutAt;
   }
 
   async get(id: string): Promise<AnalysisRecord | null> {
@@ -206,10 +221,12 @@ export class ReportStore {
   }
 }
 
-/** What the iPhone app's Set up page gets from this server, for one-tap setup. */
+/** What the iPhone app's Double-tap audit page gets from this server, for one-tap setup and its checklist. */
 export interface SetupInfo {
   /** iCloud link to the Back Tap shortcut made for this server's address, or null until one is saved. */
   shortcut_url: string | null;
+  /** When the shortcut last sent something to audit (ISO time), or null if it never has: proof the shortcut works. */
+  last_shortcut_at: string | null;
 }
 
 const SHORTCUT_LINK_RE = /^https:\/\/(?:www\.)?icloud\.com\/shortcuts\/([A-Za-z0-9]{16,64})\/?$/;
@@ -224,7 +241,7 @@ export function shortcutLink(value: unknown): string | null {
 /** The Set up page's details, kept in data/setup.json so every iPhone connected to this server gets them. */
 export class SetupStore {
   private readonly file: string;
-  private info: SetupInfo = { shortcut_url: null };
+  private info: SetupInfo = { shortcut_url: null, last_shortcut_at: null };
   private loaded: Promise<void> | null = null;
 
   constructor(dataDir: string) {
@@ -234,8 +251,9 @@ export class SetupStore {
   private load(): Promise<void> {
     this.loaded ??= (async () => {
       try {
-        const saved = JSON.parse(await readFile(this.file, "utf8")) as { shortcut_url?: unknown } | null;
-        this.info = { shortcut_url: shortcutLink(saved?.shortcut_url) };
+        const saved = JSON.parse(await readFile(this.file, "utf8")) as { shortcut_url?: unknown; last_shortcut_at?: unknown } | null;
+        const at = typeof saved?.last_shortcut_at === "string" && !Number.isNaN(Date.parse(saved.last_shortcut_at)) ? saved.last_shortcut_at : null;
+        this.info = { shortcut_url: shortcutLink(saved?.shortcut_url), last_shortcut_at: at };
       } catch {
         // Nothing saved yet (or the file can't be read): start empty.
       }
@@ -252,10 +270,21 @@ export class SetupStore {
   async setShortcut(url: string | null): Promise<SetupInfo> {
     await this.load();
     this.info = { ...this.info, shortcut_url: url };
+    await this.write();
+    return { ...this.info };
+  }
+
+  /** Notes that the shortcut just sent something to audit. */
+  async noteShortcut(at = new Date()): Promise<void> {
+    await this.load();
+    this.info = { ...this.info, last_shortcut_at: at.toISOString() };
+    await this.write();
+  }
+
+  private async write(): Promise<void> {
     await mkdir(join(this.file, ".."), { recursive: true });
     const tmp = `${this.file}.tmp`;
     await writeFile(tmp, JSON.stringify(this.info, null, 2));
     await rename(tmp, this.file);
-    return { ...this.info };
   }
 }

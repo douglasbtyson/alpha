@@ -6,7 +6,7 @@ import { stepsFrom } from "../src/lib/progress";
 import { incomingServer, normalizeServer, tokenKey } from "../src/lib/server";
 import type { Colors } from "../src/lib/theme";
 import { SWAY, swayAt } from "../src/lib/sway";
-import { makeStars, SKY } from "../src/lib/stars";
+import { createSky, makeStars, SKY, skyShift } from "../src/lib/stars";
 import { branchColor, buildTree, subjectOf, succinct, withoutDevice } from "../src/lib/tree";
 import { RING, STEER, angleDiff, cardWidth, edgePoint, frontSpin, project, ringAngle, ringPoint, rotate, soften, stageLayout, steerFor } from "../src/lib/tree3d";
 import type { JobEvent, Report } from "../src/lib/types";
@@ -456,5 +456,47 @@ describe("starry sky", () => {
     const bright = a.filter((s) => s.glow).length;
     expect(bright).toBeGreaterThan(0);
     expect(bright).toBeLessThan(a.length / 3);
+    // Stars at every depth, the bright ones nearest.
+    for (const layer of [0, 1, 2]) expect(a.some((s) => s.layer === layer)).toBe(true);
+    expect(a.filter((s) => s.glow).every((s) => s.layer === 2)).toBe(true);
+  });
+
+  it("turns with the tree: the stars behind it sweep the other way, near ones faster", () => {
+    const w = 390;
+    expect(skyShift(0, 0, w, 1)).toEqual({ x: 0, y: 0 });
+    // The front of the tree moves right a little: the stars behind it move left, near ones most.
+    const far = skyShift(0.2, 0, w, 0).x;
+    const mid = skyShift(0.2, 0, w, 1).x;
+    const near = skyShift(0.2, 0, w, 2).x;
+    expect(mid).toBeCloseTo(-0.2 * SKY.turn * w);
+    expect(near).toBeLessThan(mid);
+    expect(mid).toBeLessThan(far);
+    expect(far).toBeLessThan(0);
+    // Turning the other way moves them right, which wraps round to just under a screen width left.
+    expect(skyShift(-0.2, 0, w, 1).x).toBeCloseTo(0.2 * SKY.turn * w - w);
+    // However far the ring has turned (branch after branch), the layer stays drawable: two copies cover the screen.
+    for (const turn of [-40, -2.1, 2.1, 7, 123.4]) {
+      const x = skyShift(turn, 0, w, 2).x;
+      expect(x).toBeGreaterThanOrEqual(-w);
+      expect(x).toBeLessThanOrEqual(0);
+    }
+    // Tipping the front down lifts the stars, but never past the sky's edge.
+    expect(skyShift(0, 0.1, w, 1).y).toBeCloseTo(-0.1 * SKY.turn * w);
+    expect(skyShift(0, 5, w, 2).y).toBe(-SKY.margin * w);
+    expect(skyShift(0, -5, w, 2).y).toBe(SKY.margin * w);
+  });
+
+  it("passes the tree's turn on to the sky", () => {
+    const sky = createSky();
+    const heard: Array<[number, number]> = [];
+    const stop = sky.subscribe((t, p) => heard.push([t, p]));
+    sky.set(0.5, 0.1);
+    sky.set(0.5, 0.1); // unchanged: not repeated
+    stop();
+    sky.set(1, 0);
+    expect(heard).toEqual([
+      [0, 0],
+      [0.5, 0.1],
+    ]);
   });
 });

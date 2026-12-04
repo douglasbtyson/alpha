@@ -94,7 +94,7 @@ describe("notifications while a check runs", () => {
     // Events that arrive together become one update with the newest stage.
     expect(expo.sent.map((m) => m.body)).toEqual(["Searched: “shark highway”"]);
     expect(expo.sent[0]).toMatchObject({ to: TOKEN, data: { jobId: job.id }, collapseId: job.id });
-    expect(expo.sent[0]!.title).toMatch(/^Auditing · \d+s$/);
+    expect(expo.sent[0]!.title).toMatch(/^Analyzing · \d+s$/);
     expect(expo.sent[0]!.sound).toBeUndefined();
 
     job.progress({ type: "search", query: "shark highway" });
@@ -201,16 +201,32 @@ describe("server: status banner and notifications", () => {
   it("keeps the shared Back Tap shortcut's link for the app's one-tap setup", async () => {
     const link = "https://www.icloud.com/shortcuts/0123456789abcdef0123456789abcdef";
     const app = await makeApp(null);
-    expect((await request(app).get("/api/setup").expect(200)).body).toEqual({ shortcut_url: null });
+    expect((await request(app).get("/api/setup").expect(200)).body).toEqual({ shortcut_url: null, last_shortcut_at: null });
     await request(app).put("/api/setup").send({ shortcut_url: "https://example.com/shortcuts/0123456789abcdef" }).expect(400);
     // Pasted links are tidied up.
     const saved = await request(app).put("/api/setup").send({ shortcut_url: " https://icloud.com/shortcuts/0123456789abcdef0123456789abcdef/ " }).expect(200);
-    expect(saved.body).toEqual({ shortcut_url: link });
+    expect(saved.body).toEqual({ shortcut_url: link, last_shortcut_at: null });
     // Kept on disk, so it survives a restart.
     const restarted = await makeApp(null);
-    expect((await request(restarted).get("/api/setup").expect(200)).body).toEqual({ shortcut_url: link });
+    expect((await request(restarted).get("/api/setup").expect(200)).body).toEqual({ shortcut_url: link, last_shortcut_at: null });
     await request(app).put("/api/setup").send({ shortcut_url: null }).expect(200);
-    expect((await request(app).get("/api/setup").expect(200)).body).toEqual({ shortcut_url: null });
+    expect((await request(app).get("/api/setup").expect(200)).body).toEqual({ shortcut_url: null, last_shortcut_at: null });
+  });
+
+  it("tells the app when the Back Tap shortcut last sent an audit, which proves it works", async () => {
+    const app = await makeApp(null);
+    const before = Date.now();
+    const sent = await request(app).post("/api/scan").set("Content-Type", "image/png").send(await solidPng(200, 300)).expect(202);
+    await waitFor(jobs.get(sent.body.id)!);
+    const at = (await request(app).get("/api/setup").expect(200)).body.last_shortcut_at as string;
+    expect(Date.parse(at)).toBeGreaterThanOrEqual(before - 1000);
+    // Kept on disk, with the shortcut link (none saved here).
+    const restarted = await makeApp(null);
+    expect((await request(restarted).get("/api/setup").expect(200)).body).toMatchObject({ shortcut_url: null, last_shortcut_at: at });
+    // Audits from the website don't count.
+    const web = await request(app).post("/api/analyze").field("text", "Shark on the highway").field("source", "web").expect(202);
+    await waitFor(jobs.get(web.body.id)!);
+    expect((await request(app).get("/api/setup").expect(200)).body.last_shortcut_at).toBe(at);
   });
 
   it("registers iPhones and checks the token", async () => {

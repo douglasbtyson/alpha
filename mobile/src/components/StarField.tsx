@@ -1,22 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
 import { withAlpha } from "../lib/glass";
-import { makeStars, SKY } from "../lib/stars";
+import { makeStars, SKY, skyShift, type Sky } from "../lib/stars";
 import { useColors } from "../lib/theme";
 
 /** How long each group of stars takes to fade a little and come back (ms): different, so the sky never pulses as one. */
 const TWINKLE_MS = [3400, 4700, 6100];
+const LAYERS = SKY.layerSpeed.length;
 
 /**
  * A starry sky behind the 3D tree: it fills the screen and stays put while the page scrolls. Stars
- * twinkle gently in three groups (not with Reduce Motion). In light mode they are faint and slate
- * blue, like a sky at dawn.
+ * twinkle gently in three groups. With `sky`, the stars turn with the tree, as if the whole universe
+ * turned around it: when a branch swings to the front or the tree is dragged, the stars behind it
+ * sweep the other way, the near (bright) ones faster than the far ones. Not with Reduce Motion,
+ * when the sky stays still and doesn't twinkle. In light mode the stars are faint and slate blue,
+ * like a sky at dawn.
  */
-export function StarField({ reduceMotion }: { reduceMotion: boolean }) {
+export function StarField({ reduceMotion, sky }: { reduceMotion: boolean; sky?: Sky }) {
   const c = useColors();
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
-  const stars = useMemo(() => (size ? makeStars(size.w, size.h) : []), [size]);
+  // The sky reaches past the top and bottom of the screen, so tipping the tree never shows its edge.
+  const margin = size ? Math.round(SKY.margin * size.w) : 0;
+  const tileH = size ? size.h + 2 * margin : 0;
+  const stars = useMemo(() => (size ? makeStars(size.w, tileH) : []), [size, tileH]);
   const twinkle = useRef(Array.from({ length: SKY.groups }, () => new Animated.Value(1))).current;
+  const shift = useRef(Array.from({ length: LAYERS }, () => new Animated.ValueXY({ x: 0, y: 0 }))).current;
 
   useEffect(() => {
     if (reduceMotion) {
@@ -35,44 +43,69 @@ export function StarField({ reduceMotion }: { reduceMotion: boolean }) {
     return () => loops.forEach((l) => l.stop());
   }, [reduceMotion, twinkle]);
 
+  // Each frame the tree moves, each layer of stars moves as one (no redrawing of the stars themselves).
+  useEffect(() => {
+    if (!sky || !size || reduceMotion) {
+      shift.forEach((v) => v.setValue({ x: 0, y: 0 }));
+      return;
+    }
+    return sky.subscribe((turn, tip) => {
+      for (let l = 0; l < LAYERS; l++) shift[l]!.setValue(skyShift(turn, tip, size.w, l));
+    });
+  }, [sky, size, reduceMotion, shift]);
+
   const star = c.isDark ? "#ffffff" : "#5b6b9a";
   const tint = c.isDark ? "#cfe0ff" : "#7c8bc0";
   const fade = c.isDark ? 1 : 0.55;
   return (
     <View
       pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { backgroundImage: c.isDark ? `linear-gradient(180deg, #070b18 0%, ${c.bg} 80%)` : `linear-gradient(180deg, #e8ecf8 0%, ${c.bg} 80%)` }]}
+      style={[
+        StyleSheet.absoluteFill,
+        styles.clip,
+        { backgroundImage: c.isDark ? `linear-gradient(180deg, #070b18 0%, ${c.bg} 80%)` : `linear-gradient(180deg, #e8ecf8 0%, ${c.bg} 80%)` },
+      ]}
       onLayout={(e) => {
         const { width: w, height: h } = e.nativeEvent.layout;
         if (!size || Math.abs(size.w - w) > 1 || Math.abs(size.h - h) > 1) setSize({ w, h });
       }}
     >
       {size
-        ? twinkle.map((v, g) => (
-            <Animated.View key={g} style={[StyleSheet.absoluteFill, { opacity: v }]}>
-              {stars
-                .filter((s) => s.group === g)
-                .map((s, i) => {
-                  const color = i % 4 === 0 ? tint : star;
-                  return (
-                    <View
-                      key={i}
-                      style={{
-                        position: "absolute",
-                        left: s.x * size.w - s.size / 2,
-                        top: s.y * size.h - s.size / 2,
-                        width: s.size,
-                        height: s.size,
-                        borderRadius: s.size / 2,
-                        backgroundColor: withAlpha(color, s.alpha * fade),
-                        boxShadow: s.glow ? `0px 0px ${(s.size * 2.5).toFixed(1)}px ${withAlpha(color, 0.7 * fade)}` : undefined,
-                      }}
-                    />
-                  );
-                })}
+        ? shift.map((xy, layer) => (
+            // A layer of stars, drawn twice side by side so the sky wraps round as it turns.
+            <Animated.View key={layer} style={[StyleSheet.absoluteFill, { transform: xy.getTranslateTransform() }]}>
+              {twinkle.map((v, g) => (
+                <Animated.View key={g} style={[StyleSheet.absoluteFill, { opacity: v }]}>
+                  {[0, 1].map((copy) =>
+                    stars.map((s, i) => {
+                      if (s.layer !== layer || s.group !== g) return null;
+                      const color = i % 4 === 0 ? tint : star;
+                      return (
+                        <View
+                          key={`${copy}-${i}`}
+                          style={{
+                            position: "absolute",
+                            left: (s.x + copy) * size.w - s.size / 2,
+                            top: s.y * tileH - margin - s.size / 2,
+                            width: s.size,
+                            height: s.size,
+                            borderRadius: s.size / 2,
+                            backgroundColor: withAlpha(color, s.alpha * fade),
+                            boxShadow: s.glow ? `0px 0px ${(s.size * 2.5).toFixed(1)}px ${withAlpha(color, 0.7 * fade)}` : undefined,
+                          }}
+                        />
+                      );
+                    }),
+                  )}
+                </Animated.View>
+              ))}
             </Animated.View>
           ))
         : null}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  clip: { overflow: "hidden" },
+});

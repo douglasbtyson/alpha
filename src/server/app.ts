@@ -27,7 +27,7 @@ import { hasFfmpeg } from "../analysis/video.js";
 import type { Config } from "../config.js";
 import { JobStore, type Job, type JobEvent, type MatchInfo } from "./jobs.js";
 import { finishedMessage, isPushToken, startedMessage, type PushNotifier } from "./push.js";
-import { ID_RE, ReportStore, SetupStore, shortcutLink, type AnalysisRecord } from "./store.js";
+import { ID_RE, ReportStore, SetupStore, shortcutLink, type AnalysisRecord, type SetupInfo } from "./store.js";
 
 /**
  * Each model turn in a few words, for the server log:
@@ -163,6 +163,15 @@ export function createApp(deps: AppDeps): express.Express {
   const { config, store, jobs } = deps;
   const log = deps.log ?? ((m: string) => console.log(m));
   const kb = deps.knowledge ?? null;
+  // The app's Double-tap audit page: the shared shortcut's link, and when the shortcut last sent an audit.
+  const setup = new SetupStore(config.dataDir);
+  const setupInfo = async (): Promise<SetupInfo> => {
+    const info = await setup.get();
+    // Audits saved before troonooz noted the shortcut's use count too.
+    const saved = store.lastShortcutAudit();
+    const last = [info.last_shortcut_at, saved].filter((t): t is string => t !== null).sort().at(-1) ?? null;
+    return { ...info, last_shortcut_at: last };
+  };
   const version = uiVersion();
   const claudeConfigured = deps.claudeConfigured ?? deps.streamer !== null;
   const app = express();
@@ -411,6 +420,8 @@ export function createApp(deps: AppDeps): express.Express {
    */
   const runJob = async (...args: Parameters<typeof runCheck>) => {
     const [job, input] = args;
+    // Proof for the app's setup checklist that the Back Tap shortcut works.
+    if (input.source === "shortcut") setup.noteShortcut().catch((err) => log(`[troonooz] could not note the shortcut's use: ${String(err)}`));
     const push = input.source === "shortcut" || input.source === "app" ? deps.push : null;
     // Back Tap runs in another app, so say straight away that the screenshot arrived.
     const opening = input.source === "shortcut" ? startedMessage(job) : undefined;
@@ -583,7 +594,7 @@ export function createApp(deps: AppDeps): express.Express {
       }
 
       prepareMs += Date.now() - relatedStarted;
-      status(config.demo ? "Running demo analysis (sample data)" : mode === "quick" ? "Running a quick audit with Claude" : "Analyzing with Claude");
+      status(config.demo ? "Running demo analysis (sample data)" : mode === "quick" ? "Running a troonooz analysis" : "Analyzing with Claude");
       // A story recognized after the audit started joins it at its next turn, if it takes another.
       const lateContext = () => {
         const card = side.story?.card;
@@ -771,15 +782,15 @@ export function createApp(deps: AppDeps): express.Express {
    * The app's Set up page: the iCloud link to the Back Tap shortcut made for this server, saved once
    * from one iPhone so adding the shortcut is one tap on any iPhone connected to this server.
    */
-  const setup = new SetupStore(config.dataDir);
   app.get("/api/setup", requireAuth, async (_req, res) => {
-    res.json(await setup.get());
+    res.json(await setupInfo());
   });
 
   app.put("/api/setup", requireAuth, express.json({ limit: "4kb" }), async (req, res) => {
     const body = (req.body ?? {}) as { shortcut_url?: unknown };
     if (body.shortcut_url === null || body.shortcut_url === "") {
-      res.json(await setup.setShortcut(null));
+      await setup.setShortcut(null);
+      res.json(await setupInfo());
       return;
     }
     const url = shortcutLink(body.shortcut_url);
@@ -790,7 +801,8 @@ export function createApp(deps: AppDeps): express.Express {
       });
       return;
     }
-    res.json(await setup.setShortcut(url));
+    await setup.setShortcut(url);
+    res.json(await setupInfo());
   });
 
   app.get("/api/jobs/:id", requireAuth, (req, res) => {

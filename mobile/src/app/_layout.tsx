@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, type ReactElement } from "react";
@@ -7,8 +8,11 @@ import { CheckBanner } from "../components/CheckBanner";
 import { TopBar } from "../components/TopBar";
 import { ActiveChecksProvider, useActiveChecks } from "../lib/activeChecks";
 import { auditToOpen, jumpFor } from "../lib/autoOpen";
-import { useNotifications } from "../lib/notifications";
-import { SettingsProvider } from "../lib/settings";
+import { useKeepAwake } from "../lib/keepAwake";
+import { askForNotifications, notificationPermission, notificationsAvailable, useNotifications } from "../lib/notifications";
+import { setupSteps } from "../lib/setup";
+import { checkSetup } from "../lib/setupStatus";
+import { SettingsProvider, useSettings } from "../lib/settings";
 import { ShareProvider } from "../lib/share";
 import { useColors } from "../lib/theme";
 
@@ -25,6 +29,8 @@ export default function RootLayout() {
           <ActiveChecksProvider>
             <Notifications />
             <AutoOpen />
+            <FirstRunSetup />
+            <KeepAwakeWhileAuditing />
             <ThemeProvider value={theme}>
               <StatusBar style="auto" />
               <Stack
@@ -44,7 +50,7 @@ export default function RootLayout() {
                 <Stack.Screen name="report/[id]" options={{ title: "Audit" }} />
                 <Stack.Screen name="history" options={{ title: "My Audits" }} />
                 <Stack.Screen name="settings" options={{ title: "Settings", presentation: "modal", header: undefined }} />
-                <Stack.Screen name="backtap" options={{ title: "Set up" }} />
+                <Stack.Screen name="backtap" options={{ title: "Double-tap audit" }} />
                 <Stack.Screen name="scan" options={{ title: "Auditing" }} />
                 <Stack.Screen name="share" options={{ title: "Auditing" }} />
               </Stack>
@@ -87,6 +93,67 @@ function AutoOpen() {
     seen.current = next;
     if (step === "open") router.push({ pathname: "/report/[id]", params: { id: open.id } });
   }, [jobs, loaded, path, viewing]);
+  return null;
+}
+
+/** Where first-run setup has got to on this iPhone, so each part happens once. */
+const FIRST_RUN = { asked: "troonooz.setup.askedNotifications", shown: "troonooz.setup.shownSetup" };
+type FirstRunStep = "idle" | "working" | "asked" | "done";
+
+/**
+ * Sets up double-tap audits as far as iOS lets an app, the first time troonooz opens: asks to send
+ * notifications, registers this iPhone with your troonooz server, and, once connected, opens the
+ * Double-tap audit page if a step still needs doing (iOS doesn't let apps choose their banner style,
+ * add a shortcut or turn on Back Tap, so that page makes each of those one or two taps). Only on the
+ * home screen and never while an audit is running, so it doesn't get in the way.
+ */
+function FirstRunSetup() {
+  const path = usePathname();
+  const { ready, client } = useSettings();
+  const { jobs, loaded } = useActiveChecks();
+  const busy = jobs.some((j) => j.status === "running");
+  const now = useRef({ path, busy });
+  now.current = { path, busy };
+  const step = useRef<FirstRunStep>("idle");
+
+  useEffect(() => {
+    if (!notificationsAvailable || !ready || path !== "/" || busy || step.current === "working" || step.current === "done") return;
+    if (step.current === "asked" && (!client || !loaded)) return;
+    const was: FirstRunStep = step.current;
+    step.current = "working";
+    void (async () => {
+      let next: FirstRunStep = was;
+      try {
+        const [asked, shown] = await Promise.all([AsyncStorage.getItem(FIRST_RUN.asked), AsyncStorage.getItem(FIRST_RUN.shown)]);
+        if (!asked) {
+          await AsyncStorage.setItem(FIRST_RUN.asked, new Date().toISOString());
+          if ((await notificationPermission()) === "undetermined") await askForNotifications();
+        }
+        next = "asked";
+        // The rest needs your troonooz server (the shortcut link, and whether the shortcut has been used).
+        if (shown) next = "done";
+        else if (client && loaded) {
+          const { facts } = await checkSetup(client);
+          await AsyncStorage.setItem(FIRST_RUN.shown, new Date().toISOString());
+          next = "done";
+          const needed = setupSteps({ ...facts, now: Date.now() }).some((s) => s.state === "todo");
+          if (needed && now.current.path === "/" && !now.current.busy) router.push("/backtap");
+        }
+      } catch {
+        // Storage or the server didn't answer: try again next time.
+      } finally {
+        step.current = next;
+      }
+    })();
+  }, [ready, client, loaded, path, busy]);
+  return null;
+}
+
+/** Keeps the screen on while an audit runs (or is being sent) and troonooz is open. */
+function KeepAwakeWhileAuditing() {
+  const path = usePathname();
+  const { jobs } = useActiveChecks();
+  useKeepAwake(jobs.some((j) => j.status === "running") || path === "/scan" || path === "/share");
   return null;
 }
 

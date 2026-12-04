@@ -100,9 +100,9 @@ function elapsedText(ms: number): string {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** The "still auditing" notification: how long the audit has run and what it's doing now. */
+/** The "still analyzing" notification: how long the audit has run and what it's doing now. (The owner chose "Analyzing" for these.) */
 export function stageMessage(job: Job, stage: string, now = Date.now()): PushMessage {
-  return { title: `Auditing · ${elapsedText(now - job.createdAt)}`, body: stage, data: { jobId: job.id }, replaces: job.id, quiet: true };
+  return { title: `Analyzing · ${elapsedText(now - job.createdAt)}`, body: stage, data: { jobId: job.id }, replaces: job.id, quiet: true };
 }
 
 /**
@@ -110,7 +110,7 @@ export function stageMessage(job: Job, stage: string, now = Date.now()): PushMes
  * tapping it opens the check in the app (a Shortcut's own Show Notification opens the Shortcuts app).
  */
 export function startedMessage(job: Job): PushMessage {
-  return { title: "Analyzing…", body: "troonooz is auditing your screenshot. Tap to watch.", data: { jobId: job.id }, replaces: job.id, quiet: true };
+  return { title: "Analyzing…", body: "troonooz is analyzing your screenshot. Tap to watch.", data: { jobId: job.id }, replaces: job.id, quiet: true };
 }
 
 /** How long the last update gets to arrive before the verdict, so it can't land after it and replace it. */
@@ -201,7 +201,7 @@ export class PushNotifier {
 
   /**
    * While a check runs, keeps one notification on the iPhone for it. `opening` (if given) is sent
-   * straight away. Then, if `gapMs` is above 0, an "Auditing · 24s / Searched: …" update replaces it
+   * straight away. Then, if `gapMs` is above 0, an "Analyzing · 24s / Searched: …" update replaces it
    * whenever the check reaches a new stage, at most every `gapMs`, so the banner pops back up as the
    * check moves on. Without an opening, the first update waits `firstAfterMs`, so instant answers only
    * get the verdict. Call stop() when the check ends, before sending the verdict (which replaces it).

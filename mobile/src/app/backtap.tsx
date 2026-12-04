@@ -1,14 +1,17 @@
 import * as Clipboard from "expo-clipboard";
 import * as Linking from "expo-linking";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type ScrollViewInstance } from "react-native";
 import { NotificationsCard } from "../components/NotificationsCard";
+import { SetupChecklist } from "../components/SetupChecklist";
 import { Body, Bullet, Button, Card, SectionLabel } from "../components/ui";
 import { ApiError, type Client } from "../lib/api";
 import { SCAN_URL } from "../lib/incoming";
-import { bannerStyle, notificationsAvailable } from "../lib/notifications";
-import { shortcutLink, type BannerStyle } from "../lib/setup";
+import { notificationsAvailable } from "../lib/notifications";
+import { shortcutLink, type SetupStep, type StepId } from "../lib/setup";
 import { useSettings } from "../lib/settings";
+import { useSetupStatus } from "../lib/setupStatus";
 import { shareAvailable } from "../lib/share";
 import { useColors } from "../lib/theme";
 
@@ -17,16 +20,42 @@ import { useColors } from "../lib/theme";
  * per step as iOS allows. Apps can't change their own banner style, turn on Back Tap, or add a
  * shortcut by themselves, so each step does what an app can (ask for notifications, open troonooz's
  * page in Settings, open a shared shortcut so Shortcuts offers Add Shortcut) and says where to tap.
+ * At the top, a checklist says which steps are done, and links to each one that isn't. Opened with
+ * `?step=banners` (from Settings), it goes straight to that step.
  */
 export default function BackTapSetup() {
   const c = useColors();
   const { server, client } = useSettings();
-  const banners = useBannerStyle();
-  const saved = useSavedShortcut(client);
-  const link = saved.url;
+  const params = useLocalSearchParams<{ step?: string }>();
+  const status = useSetupStatus();
+  const byId = Object.fromEntries(status.steps.map((s) => [s.id, s])) as Record<StepId, SetupStep>;
+  const done = (id: StepId) => byId[id].state === "done";
+  const banners = status.check?.facts.banners ?? null;
+  const link = status.check?.shortcutUrl ?? null;
+
+  // Where each step's card is on the page, so the checklist can scroll to it.
+  const scroll = useRef<ScrollViewInstance>(null);
+  const tops = useRef<Partial<Record<StepId, number>>>({});
+  const goTo = useCallback((id: StepId) => {
+    const y = tops.current[id];
+    if (y !== undefined) scroll.current?.scrollTo({ y: Math.max(0, y - 8), animated: true });
+  }, []);
+  const placed = (id: StepId) => (e: LayoutChangeEvent) => {
+    tops.current[id] = e.nativeEvent.layout.y;
+  };
+  // Opened at a step: go there once the checklist has filled in (it changes the page's height).
+  const wanted = useRef(params.step);
+  const checked = status.check !== null;
+  useEffect(() => {
+    const id = wanted.current as StepId | undefined;
+    if (!checked || !id || !(id in byId)) return;
+    wanted.current = undefined;
+    const timer = setTimeout(() => goTo(id), 250);
+    return () => clearTimeout(timer);
+  }, [checked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <ScrollView ref={scroll} contentContainerStyle={styles.page}>
       <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
         Double-tap to audit
       </Text>
@@ -37,11 +66,23 @@ export default function BackTapSetup() {
             the verdict. Tap it any time to watch the audit in troonooz. Four steps, most of them one tap.
           </Body>
 
-          <Step n={1} title="Turn on notifications">
-            <NotificationsCard bare />
+          <Card style={styles.card}>
+            <View style={styles.statusHead}>
+              <Text style={[styles.stepTitle, { color: c.text }]} accessibilityRole="header">
+                Your setup
+              </Text>
+              <Text style={[styles.summary, { color: status.summary.done === status.summary.total ? c.tone.good : c.text2 }]} accessibilityLiveRegion="polite">
+                {status.summary.text}
+              </Text>
+            </View>
+            <SetupChecklist steps={status.steps} onGo={goTo} />
+          </Card>
+
+          <Step n={1} title="Turn on notifications" done={done("notifications")} onLayout={placed("notifications")}>
+            <NotificationsCard bare onChange={status.refresh} />
           </Step>
 
-          <Step n={2} title="Keep banners on screen" done={banners === "persistent"}>
+          <Step n={2} title="Keep banners on screen" done={done("banners")} onLayout={placed("banners")}>
             {banners === "persistent" ? (
               <Body muted>Done. troonooz's banner stays at the top until you swipe it away or the next step replaces it.</Body>
             ) : (
@@ -55,22 +96,25 @@ export default function BackTapSetup() {
             )}
           </Step>
 
-          <Step n={3} title="Add the shortcut">
-            {link ? (
+          <Step n={3} title="Add the shortcut" done={done("shortcut")} onLayout={placed("shortcut")}>
+            {done("shortcut") ? (
+              <Body muted>{byId.shortcut.detail}</Body>
+            ) : link ? (
               <>
                 <Body>Tap the button, then tap Add Shortcut in the Shortcuts app.</Body>
                 <Button title="Add the troonooz shortcut" onPress={() => void Linking.openURL(link).catch(() => {})} style={styles.gap} />
                 <Body muted style={styles.small}>
-                  Already added it? Go on to step 4.
+                  Already added it? Go on to step 4, then double-tap to try it: this step turns green once the shortcut sends an audit.
                 </Body>
               </>
             ) : (
               <ShortcutSteps server={server} />
             )}
-            {client && saved.status === "ready" ? <SaveShortcut client={client} url={link} onSaved={saved.set} /> : null}
+            {client && status.check?.serverAnswered ? <SaveShortcut client={client} url={link} onSaved={status.setShortcutUrl} /> : null}
           </Step>
 
-          <Step n={4} title="Turn on Back Tap">
+          <Step n={4} title="Turn on Back Tap" done={done("backtap")} onLayout={placed("backtap")}>
+            {done("backtap") ? <Body muted>{byId.backtap.detail}</Body> : null}
             <BackTapPath />
           </Step>
         </>
@@ -109,63 +153,6 @@ export default function BackTapSetup() {
       ) : null}
     </ScrollView>
   );
-}
-
-/** troonooz's banner style, checked again whenever you come back to the app (for example from Settings). */
-function useBannerStyle(): BannerStyle | null {
-  const [style, setStyle] = useState<BannerStyle | null>(null);
-  useEffect(() => {
-    let alive = true;
-    const check = () => {
-      bannerStyle()
-        .then((s) => {
-          if (alive) setStyle(s);
-        })
-        .catch(() => {
-          if (alive) setStyle("unknown");
-        });
-    };
-    check();
-    const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") check();
-    });
-    return () => {
-      alive = false;
-      sub.remove();
-    };
-  }, []);
-  return style;
-}
-
-interface SavedShortcut {
-  /** "unavailable": not connected, offline, or a server from before one-tap setup. */
-  status: "loading" | "ready" | "unavailable";
-  url: string | null;
-}
-
-/** The shortcut link saved on your troonooz server, which makes step 3 one tap. */
-function useSavedShortcut(client: Client | null): SavedShortcut & { set(url: string | null): void } {
-  const [saved, setSaved] = useState<SavedShortcut>({ status: "loading", url: null });
-  useEffect(() => {
-    if (!client) {
-      setSaved({ status: "unavailable", url: null });
-      return;
-    }
-    let alive = true;
-    client
-      .setup()
-      .then((info) => {
-        if (alive) setSaved({ status: "ready", url: shortcutLink(info?.shortcut_url) });
-      })
-      .catch(() => {
-        if (alive) setSaved({ status: "unavailable", url: null });
-      });
-    return () => {
-      alive = false;
-    };
-  }, [client]);
-  const set = useCallback((url: string | null) => setSaved({ status: "ready", url }), []);
-  return { ...saved, set };
 }
 
 /** Making the shortcut by hand. It sends the screenshot straight to your server, so troonooz doesn't need to open. */
@@ -270,20 +257,22 @@ function BackTapPath() {
   );
 }
 
-function Step({ n, title, done, children }: { n: number; title: string; done?: boolean; children: ReactNode }) {
+function Step({ n, title, done, onLayout, children }: { n: number; title: string; done?: boolean; onLayout?(e: LayoutChangeEvent): void; children: ReactNode }) {
   const c = useColors();
   return (
-    <Card style={styles.card}>
-      <View style={styles.stepHead}>
-        <View style={[styles.stepNum, { backgroundColor: done ? c.tone.good : c.accent }]}>
-          <Text style={{ color: done ? "#ffffff" : c.onAccent, fontWeight: "800" }}>{done ? "✓" : n}</Text>
+    <View onLayout={onLayout}>
+      <Card style={styles.card}>
+        <View style={styles.stepHead}>
+          <View style={[styles.stepNum, { backgroundColor: done ? c.tone.good : c.accent }]}>
+            <Text style={{ color: done ? "#ffffff" : c.onAccent, fontWeight: "800" }}>{done ? "✓" : n}</Text>
+          </View>
+          <Text style={[styles.stepTitle, { color: c.text }]} accessibilityRole="header" accessibilityLabel={`Step ${n}${done ? ", done" : ""}: ${title}`}>
+            {title}
+          </Text>
         </View>
-        <Text style={[styles.stepTitle, { color: c.text }]} accessibilityRole="header" accessibilityLabel={`Step ${n}${done ? ", done" : ""}: ${title}`}>
-          {title}
-        </Text>
-      </View>
-      {children}
-    </Card>
+        {children}
+      </Card>
+    </View>
   );
 }
 
@@ -320,6 +309,8 @@ const styles = StyleSheet.create({
   stepHead: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 2 },
   stepNum: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   stepTitle: { fontSize: 18, fontWeight: "700", flex: 1 },
+  statusHead: { flexDirection: "row", alignItems: "center", gap: 10 },
+  summary: { fontSize: 15, fontWeight: "700" },
   gap: { marginTop: 8 },
   small: { fontSize: 14, lineHeight: 20 },
   save: { marginTop: 10, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, gap: 4 },

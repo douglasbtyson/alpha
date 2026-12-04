@@ -1,7 +1,7 @@
 import Constants from "expo-constants";
-import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { DoubleTapCard } from "../components/DoubleTapCard";
 import { UpdatesCard } from "../components/UpdatesCard";
 import { Body, Button, Card, SectionLabel, Segmented } from "../components/ui";
 import { makeClient } from "../lib/api";
@@ -116,7 +116,7 @@ export default function SettingsScreen() {
           </Body>
         </Card>
 
-        <Button title="Set up troonooz shortcut" kind="secondary" onPress={() => router.push("/backtap")} style={styles.gap} />
+        <DoubleTapCard style={styles.gap} />
 
         <UpdatesCard style={styles.gap} />
 

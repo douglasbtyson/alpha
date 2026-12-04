@@ -51,6 +51,12 @@ interface Props {
   onSteering?(steering: boolean): void;
   /** False: sideways drags don't turn the tree (a new audit's screen). It still sways. */
   steerable?: boolean;
+  /**
+   * Told how the tree is turned whenever it moves: `turn` is the ring's turn plus any drag and sway
+   * (radians, positive brings the front rightward), `tip` how far it is tipped (radians, positive
+   * brings the front down). The starry sky turns with it.
+   */
+  onTurn?(turn: number, tip: number): void;
 }
 
 const PAD_TOP = 14;
@@ -205,7 +211,7 @@ interface Spin {
  * still while the tree sways behind it, and turns a little when the tree is dragged. Tap its title
  * (or the subject) to close it. New branches grow out from the trunk.
  */
-export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width, detail, onSteering, steerable = true }: Props) {
+export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width, detail, onSteering, steerable = true, onTurn }: Props) {
   const c = useColors();
   const [boxH, setBoxH] = useState(70);
   const [openH, setOpenH] = useState(0);
@@ -467,6 +473,14 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
 
   // Every branch's screen, where it is around the ring now.
   const turned = spin.current.shown;
+  // The starry sky turns with the tree (after each frame is drawn).
+  const tellTurn = useRef(onTurn);
+  tellTurn.current = onTurn;
+  const turnNow = turned + yaw;
+  const tipNow = pitchDeg * DEG;
+  useEffect(() => {
+    tellTurn.current?.(turnNow, tipNow);
+  }, [turnNow, tipNow]);
   const placed = branches.map((b) => {
     const s = anim.current.get(b.id) ?? { a: targets.current.find((t) => t.id === b.id)?.a ?? 0, r: reduceMotion ? R : 0 };
     const angle = s.a + turned;

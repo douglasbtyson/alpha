@@ -235,6 +235,8 @@ export interface ActiveJob {
 export interface SetupInfo {
   /** iCloud link to the Back Tap shortcut made for this server, once someone saved one. */
   shortcut_url: string | null;
+  /** When the shortcut last sent something to audit (ISO time), or null if never. Missing from older servers. */
+  last_shortcut_at?: string | null;
 }
 
 export interface Health {

@@ -6,8 +6,11 @@ import { askForNotifications, notificationPermission, notificationsAvailable, re
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
 
-/** Turn on "audit finished" notifications, and show whether they work. `bare` drops the card and title (for use inside another card). */
-export function NotificationsCard({ style, bare }: { style?: object; bare?: boolean }) {
+/**
+ * Turn on "audit finished" notifications, and show whether they work. `bare` drops the card and
+ * title (for use inside another card); `onChange` is told after you turn them on or try again.
+ */
+export function NotificationsCard({ style, bare, onChange }: { style?: object; bare?: boolean; onChange?(): void }) {
   const c = useColors();
   const { client } = useSettings();
   const [permission, setPermission] = useState<NotificationPermission | null>(null);
@@ -42,6 +45,7 @@ export function NotificationsCard({ style, bare }: { style?: object; bare?: bool
     setPermission(p);
     if (p === "granted") setRegistered(await registerForNotifications(client));
     setBusy(false);
+    onChange?.();
   };
 
   const status =

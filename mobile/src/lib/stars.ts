@@ -3,6 +3,12 @@
  *
  * Stars are placed by a fixed pseudo-random sequence, so the sky looks the same every time and
  * doesn't jump when the screen redraws. Positions are fractions of the sky's width and height.
+ *
+ * The sky turns with the tree, as if the whole universe turned around its trunk: when the ring
+ * swings a branch to the front, or you drag the tree, the stars behind it sweep the other way (as
+ * the far side of anything turning does), and tipping the tree moves them up or down. Bright stars
+ * are nearer and move faster than faint ones, which gives the sky depth. The stars are drawn in
+ * three layers, each shifted as a whole (`skyShift`), so a turn costs nothing to draw.
  */
 
 export interface Star {
@@ -17,6 +23,8 @@ export interface Star {
   group: number;
   /** The brightest few have a soft glow. */
   glow: boolean;
+  /** How near it is (0 far, 1, 2 near): nearer stars move faster when the sky turns. */
+  layer: number;
 }
 
 /** A small, fast pseudo-random sequence (mulberry32): the same seed always gives the same numbers. */
@@ -35,9 +43,20 @@ export const SKY = {
   /** About this many stars for every 10,000 square points of sky. */
   density: 3.6,
   /** Never more than this many, so drawing stays cheap. */
-  max: 160,
+  max: 220,
   groups: 3,
+  /** How fast each layer of stars moves when the sky turns, far to near. */
+  layerSpeed: [0.55, 1, 1.6],
+  /** How far the middle layer moves for each radian the tree turns, in screen widths. */
+  turn: 0.5,
+  /** The sky reaches this far (in screen widths) above and below the screen, so tipping never shows its edge. */
+  margin: 0.3,
 };
+
+/** Which layer a star of brightness `b` (0–1) is in: the brighter, the nearer. */
+function layerOf(b: number): number {
+  return b < 0.2 ? 0 : b < 0.55 ? 1 : 2;
+}
 
 /** The stars for a sky `width` × `height` points. Most are faint and small; a few are bright. */
 export function makeStars(width: number, height: number, seed = 7): Star[] {
@@ -54,7 +73,50 @@ export function makeStars(width: number, height: number, seed = 7): Star[] {
       alpha: 0.3 + b * 0.65,
       group: Math.floor(rand() * SKY.groups),
       glow: b > 0.7,
+      layer: layerOf(b),
     });
   }
   return stars;
+}
+
+/**
+ * Where a layer of stars is drawn when the tree has turned `turn` radians (its ring and any drag or
+ * sway: positive brings the front of the tree rightward) and tipped `tip` radians (positive brings
+ * the front down). The stars behind the tree move the other way. Across, the sky repeats every
+ * screen width, so `x` is in [-width, 0) and the layer is drawn twice, side by side; up and down it
+ * stops at the sky's margin.
+ */
+export function skyShift(turn: number, tip: number, width: number, layer: number): { x: number; y: number } {
+  const k = SKY.turn * width * (SKY.layerSpeed[layer] ?? 1);
+  const across = width > 0 ? ((((-turn * k) % width) + width) % width) - width : 0;
+  const margin = SKY.margin * width;
+  const down = Math.max(-margin, Math.min(margin, -tip * k));
+  // (|| 0 turns -0 into 0.)
+  return { x: across === -width ? 0 : across || 0, y: down || 0 };
+}
+
+/** Tells the starry sky how the tree is turned, every frame it moves. */
+export interface Sky {
+  set(turn: number, tip: number): void;
+  /** Hears every change (and the latest one straight away). Returns a function that stops listening. */
+  subscribe(listener: (turn: number, tip: number) => void): () => void;
+}
+
+export function createSky(): Sky {
+  let turn = 0;
+  let tip = 0;
+  const listeners = new Set<(turn: number, tip: number) => void>();
+  return {
+    set(t, p) {
+      if (t === turn && p === tip) return;
+      turn = t;
+      tip = p;
+      for (const l of listeners) l(turn, tip);
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      listener(turn, tip);
+      return () => listeners.delete(listener);
+    },
+  };
 }
