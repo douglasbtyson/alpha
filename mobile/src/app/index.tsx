@@ -2,7 +2,7 @@ import { Stack, router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { CheckView } from "../components/CheckView";
-import { TopBarButton } from "../components/TopBar";
+import { TopBarButton, TopBarMenuButton } from "../components/TopBar";
 import { Body, Button, Card } from "../components/ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import { useSettings } from "../lib/settings";
@@ -64,12 +64,12 @@ export default function Home() {
     if (started) setPinned(started);
   };
 
-  // Recent on the left and Settings on the right. Audits start from Back Tap, the Share sheet, or Recent.
+  // Recent on the left and the menu (three bars, for Settings) on the right. Audits start from Back Tap, the Share sheet, or Recent.
   const header = (
     <Stack.Screen
       options={{
         headerLeft: () => (server ? <TopBarButton label="Recent" accessibilityLabel="Recent audits" onPress={() => router.push("/history")} /> : null),
-        headerRight: () => <TopBarButton label="Settings" onPress={() => router.push("/settings")} />,
+        headerRight: () => <TopBarMenuButton accessibilityLabel="Settings" onPress={() => router.push("/settings")} />,
       }}
     />
   );

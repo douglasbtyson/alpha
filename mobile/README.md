@@ -16,7 +16,7 @@ This runs the app from your computer, so it's for trying it out. Back Tap can't 
    npx.cmd expo start
    ```
 3. With your iPhone on the same Wi-Fi as the computer, scan the QR code with the Camera app. troonooz opens in Expo Go.
-4. Tap **Settings** and enter your troonooz address (the `https://….ts.net` address from the Phone page), then **Save and test**.
+4. Tap the menu button (three bars, top right) to open **Settings**, and enter your troonooz address (the `https://….ts.net` address from the Phone page), then **Save and test**.
 
 ## Install it on your iPhone with TestFlight
 
@@ -54,7 +54,7 @@ If your troonooz server uses an API token, enter it in the app's Settings. It's 
 
 Once troonooz is installed from TestFlight, there are two ways to audit what's on screen without opening the app first:
 
-- **Double-tap the back of the iPhone (Back Tap).** In troonooz, tap **Set up** on the home screen (or **Settings → Set up Back Tap**) and follow the four steps, most of them one tap:
+- **Double-tap the back of the iPhone (Back Tap).** In troonooz, tap **Set up** on the home screen (or the menu button → **Set up Back Tap**) and follow the four steps, most of them one tap:
   1. **Turn on notifications.**
   2. **Keep banners on screen:** the button opens troonooz's page in Settings; tap **Notifications → Banner Style → Persistent**. The step shows a ✓ once it's set. (iOS doesn't let apps change this themselves.)
   3. **Add the shortcut:** **Take Screenshot → Get Contents of URL** (your server's `/api/scan?mode=quick`, POST, Request Body File). Don't add a Show Notification action: troonooz sends its own "Analyzing…" notification straight away, and tapping it opens the audit in troonooz (a Shortcut's own notification opens the Shortcuts app). It sends the screenshot straight to your server, so troonooz doesn't open and leaving early can't interrupt it. Once a link is saved (below), this step is a single **Add the troonooz shortcut** button.
@@ -70,7 +70,7 @@ The older shortcut from the troonooz Phone page (Get Contents of URL → Get Dic
 ## Audit status and notifications
 
 - **Status bar in the app:** while any audit runs (however it was started), the app goes straight to it; if you go back to another screen, a bar under the title shows "Auditing · 0:45" and the current step; when it finishes, it shows the verdict for a minute. Tap it to open the check.
-- **Notifications:** turn them on in troonooz → **Settings → Notify me when an audit finishes**. Then you can stay in the app you're in: double-tap, keep scrolling, and a notification says "Analyzing…" at once, then pops up again as the audit reaches each step ("Auditing · 24s / Searched: …", at most every 5 seconds), then turns into the verdict ("Questionable · 38"). It's one notification that keeps being replaced. Tap it to open the full audit. For this, use the shortcut from the **Set up** page that doesn't open troonooz (step 3 there). If you already have the shortcut that sends screenshots to your computer, delete its Get Dictionary Value and Open steps. If your shortcut has a Show Notification action, delete it too: troonooz's own "Analyzing…" notification replaces it.
+- **Notifications:** turn them on in troonooz: tap the menu button (three bars, top right), then **Notify me when an audit finishes**. Then you can stay in the app you're in: double-tap, keep scrolling, and a notification says "Analyzing…" at once, then pops up again as the audit reaches each step ("Auditing · 24s / Searched: …", at most every 5 seconds), then turns into the verdict ("Questionable · 38"). It's one notification that keeps being replaced. Tap it to open the full audit. For this, use the shortcut from the **Set up** page that doesn't open troonooz (step 3 there). If you already have the shortcut that sends screenshots to your computer, delete its Get Dictionary Value and Open steps. If your shortcut has a Show Notification action, delete it too: troonooz's own "Analyzing…" notification replaces it.
 - Notifications need the installed app (not Expo Go) and go through Expo's free push service. The first build with them asks to set up push notifications: answer **yes**.
 
 ## Quick updates (no rebuild)
@@ -83,7 +83,7 @@ npx.cmd eas-cli@latest update --channel production --message "what changed"
 
 It takes a minute or two. On the iPhone, open troonooz, wait a few seconds, then close it fully (swipe it away) and open it again: the update is in. Claude says whether a change can go out this way or needs a full build.
 
-**Not seeing an update?** In the app, open **Settings → App updates**. It shows which version is running (the one that came with the build, or the quick update and when it was sent), and **Check for updates** asks Expo's update service right away and installs anything new. "You have the latest version" means the update was never sent: check the project's **Workflows** page on expo.dev, or send it by hand with the command above.
+**Not seeing an update?** In the app, tap the menu button (three bars, top right) and scroll to **App updates**. It shows which version is running (the one that came with the build, or the quick update and when it was sent), and **Check for updates** asks Expo's update service right away and installs anything new. "You have the latest version" means the update was never sent: check the project's **Workflows** page on expo.dev, or send it by hand with the command above.
 
 A full build (and TestFlight) is still needed when a change adds iPhone features that need native code (like the Share option did) or changes `app.json`. For those, the app's `version` in `app.json` goes up, so quick updates for the old version never reach builds they don't fit.
 
@@ -117,7 +117,7 @@ Each build uses one of your plan's iPhone builds (15 a month on Expo's Free plan
 | `src/lib/tree3d.ts`, `src/lib/sway.ts` | The ring's geometry and perspective, the strict limits on dragging it (`STEER`), and the slow sway (at most 5°), all unit-tested |
 | `src/lib/glass.ts`, `src/components/Glass.tsx` | The see-through glass screens: how a turned screen looks with flat transforms, its edge, and its colors (unit-tested) |
 | `src/lib/tree.ts` | Turns a report into the tree: the subject (never "iPhone screenshot"), and the Take, Signals and Authenticity branches with their sections and findings |
-| `src/components/TopBar.tsx` | The compact title bar (Recent, the title, and Settings on one line) |
+| `src/components/TopBar.tsx` | The compact title bar: Recent, the title, and the menu button (three bars) for Settings, on one line |
 | `src/lib/autoOpen.ts` | Going straight to each new audit when it starts (unit-tested) |
 | `src/lib/api.ts`, `useCheck.ts` | Talking to the server; following an audit until its report is ready |
 | `src/lib/settings.tsx`, `server.ts` | The server address (per-server tokens in the Keychain) and the quick/thorough choice |

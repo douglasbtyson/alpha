@@ -41,7 +41,7 @@ export function TopBar({ navigation, options, back }: NativeStackHeaderProps) {
   );
 }
 
-/** A word in the title bar that does something (Recent, Settings, Back), the same size as the title and on its line. */
+/** A word in the title bar that does something (Recent, Back), the same size as the title and on its line. */
 export function TopBarButton({ label, onPress, accessibilityLabel }: { label: string; onPress(): void; accessibilityLabel?: string }) {
   const c = useColors();
   return (
@@ -49,6 +49,21 @@ export function TopBarButton({ label, onPress, accessibilityLabel }: { label: st
       <Text style={[styles.word, styles.button, { color: c.accent }]} numberOfLines={1}>
         {label}
       </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * The menu button: three bars, drawn as lines so they sit on the title's line at the same color as
+ * the buttons. It opens Settings, and VoiceOver reads it by `accessibilityLabel`.
+ */
+export function TopBarMenuButton({ onPress, accessibilityLabel }: { onPress(): void; accessibilityLabel: string }) {
+  const c = useColors();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} hitSlop={HIT} style={styles.menu}>
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={[styles.menuBar, { backgroundColor: c.accent }]} />
+      ))}
     </Pressable>
   );
 }
@@ -63,4 +78,7 @@ const styles = StyleSheet.create({
   title: { flexShrink: 1, maxWidth: "50%", paddingHorizontal: 8, textAlign: "center", fontSize: FONT, lineHeight: LINE, fontWeight: "700" },
   word: { fontSize: FONT, lineHeight: LINE },
   button: { fontWeight: "600" },
+  // As tall as a capital letter in the bar's words, on the same line.
+  menu: { width: 21, height: LINE, paddingVertical: 4, justifyContent: "space-between" },
+  menuBar: { height: 2.2, borderRadius: 1.1 },
 });
