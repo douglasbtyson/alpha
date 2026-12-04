@@ -35,6 +35,8 @@ export type ProgressEvent =
   | { type: "draft"; draft: ReportDraft };
 
 export interface StreamHooks {
+  /** The API has answered the request (HTTP response headers, after any automatic retries). */
+  onConnect?: () => void;
   /** The reply has begun (the API's message_start): Claude is about to think or write. */
   onMessageStart?: () => void;
   onBlockStart?: (block: ContentBlock) => void;
@@ -140,6 +142,7 @@ function streamOnce(client: Anthropic) {
     let tool: { index: number; name: string } | null = null;
     // Every tool block's raw input, so a report with a stray trailing character can be repaired.
     const raw = new Map<number, string>();
+    stream.on("connect", () => hooks.onConnect?.());
     stream.on("streamEvent", (event) => {
       if (event.type === "message_start") hooks.onMessageStart?.();
       if (event.type === "content_block_start") {
@@ -213,6 +216,11 @@ export interface AnalysisResult {
 export interface TurnTiming {
   /** The whole turn, from sending the request to the complete reply. */
   ms: number;
+  /**
+   * Until the API answered the request (after sending the evidence and any automatic retries).
+   * A long wait here is the network, Anthropic's queue, or retries; after it, the time is Claude's.
+   */
+  answered_ms?: number | null;
   /** Until the reply began (the API's message_start). A long wait here is time before Claude runs at all. */
   ready_ms?: number | null;
   /** Until the reply's first block started (thinking, text, or a tool call). */
@@ -244,7 +252,7 @@ export interface AnalyzeOptions {
   source: string;
   today?: string;
   knowledge?: KnowledgeAccess;
-  /** "quick": the quick model, medium effort, few searches, no zooming, short report. Default "thorough". */
+  /** "quick": the quick model, low effort, a couple of direct searches, no zooming, short report. Default "thorough". */
   mode?: CheckMode;
   /** Use this model instead of the mode's (e.g. to retry a declined quick check on the thorough model). */
   model?: string;
@@ -268,6 +276,12 @@ interface Limits {
   zooms: number;
   /** Whether Claude may search earlier findings with lookup_prior_findings (each search costs a whole turn). */
   lookups: boolean;
+  /**
+   * Whether Claude may sift search and fetch results with code before reading them (dynamic
+   * filtering). It runs in a code sandbox Anthropic starts for the request; quick audits search
+   * directly instead, because with two searches there is little to sift.
+   */
+  filtering: boolean;
 }
 
 function limitsFor(config: Config, mode: CheckMode): Limits {
@@ -280,9 +294,18 @@ function limitsFor(config: Config, mode: CheckMode): Limits {
       zooms: 0,
       // Related findings are already in the evidence; a lookup would add a whole turn to every quick audit.
       lookups: false,
+      filtering: false,
     };
   }
-  return { model: config.model, effort: config.effort, searches: config.webSearchMaxUses, fetches: config.webFetchMaxUses, zooms: config.maxZooms, lookups: true };
+  return {
+    model: config.model,
+    effort: config.effort,
+    searches: config.webSearchMaxUses,
+    fetches: config.webFetchMaxUses,
+    zooms: config.maxZooms,
+    lookups: true,
+    filtering: true,
+  };
 }
 
 const MAX_TURNS = 16;
@@ -313,11 +336,13 @@ const ZoomInput = z.object({
 
 function buildTools(limits: Limits, webResearch: boolean, zoomable: boolean, knowledge: boolean): ToolUnion[] {
   const tools: ToolUnion[] = [];
+  // Without filtering, Claude calls the web tools itself rather than from code in a sandbox.
+  const direct = limits.filtering ? {} : { allowed_callers: ["direct" as const] };
   if (webResearch && limits.searches > 0) {
-    tools.push({ type: "web_search_20260209", name: "web_search", max_uses: limits.searches });
+    tools.push({ type: "web_search_20260209", name: "web_search", max_uses: limits.searches, ...direct });
   }
   if (webResearch && limits.fetches > 0) {
-    tools.push({ type: "web_fetch_20260209", name: "web_fetch", max_uses: limits.fetches });
+    tools.push({ type: "web_fetch_20260209", name: "web_fetch", max_uses: limits.fetches, ...direct });
   }
   if (knowledge) {
     tools.push({
@@ -440,6 +465,7 @@ export async function analyze(
 
   const turnTimings: TurnTiming[] = [];
   let turnStartedAt = 0;
+  let answeredAt: number | null = null;
   let readyAt: number | null = null;
   let firstBlockAt: number | null = null;
   const addLateContext = (content: ContentBlockParam[]) => {
@@ -468,6 +494,9 @@ export async function analyze(
   let lastDraft = "";
 
   const hooks: StreamHooks = {
+    onConnect: () => {
+      answeredAt ??= Date.now();
+    },
     onMessageStart: () => {
       readyAt ??= Date.now();
     },
@@ -573,6 +602,7 @@ export async function analyze(
     if (options.signal?.aborted) throw new AnalysisError("cancelled", "The audit was stopped.");
     let msg: BetaMessage;
     turnStartedAt = Date.now();
+    answeredAt = null;
     readyAt = null;
     firstBlockAt = null;
     try {
@@ -599,6 +629,7 @@ export async function analyze(
     ledger.collect(msg.content);
     turnTimings.push({
       ms: Date.now() - turnStartedAt,
+      answered_ms: answeredAt === null ? null : answeredAt - turnStartedAt,
       ready_ms: readyAt === null ? null : readyAt - turnStartedAt,
       first_ms: firstBlockAt === null ? null : firstBlockAt - turnStartedAt,
       input_tokens: msg.usage.input_tokens + (msg.usage.cache_read_input_tokens ?? 0) + (msg.usage.cache_creation_input_tokens ?? 0),

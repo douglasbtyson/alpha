@@ -82,6 +82,8 @@ export function scripted(responses: Array<BetaMessage | ((params: Params) => Bet
     const next = responses[i++];
     if (!next) throw new Error(`scripted streamer ran out of responses at call ${i}`);
     const msg = typeof next === "function" ? next(params) : next;
+    hooks.onConnect?.();
+    hooks.onMessageStart?.();
     for (const block of msg.content) {
       hooks.onBlockStart?.(block);
       if (block.type === "tool_use") {

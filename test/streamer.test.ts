@@ -32,6 +32,30 @@ function fakeClient(fastStatus: number | null) {
 
 const params = (speed?: "fast") => ({ model: "claude-opus-5-5", max_tokens: 100, messages: [], ...(speed ? { speed } : {}) }) as Params;
 
+describe("streaming", () => {
+  it("reports when the API answers and when the reply begins", async () => {
+    const order: string[] = [];
+    const listeners = new Map<string, (arg?: unknown) => void>();
+    const client = {
+      beta: {
+        messages: {
+          stream: () => ({
+            on: (name: string, fn: (arg?: unknown) => void) => listeners.set(name, fn),
+            currentMessage: null,
+            finalMessage: async () => {
+              listeners.get("connect")!();
+              listeners.get("streamEvent")!({ type: "message_start", message: message([], "end_turn") });
+              return message([], "end_turn");
+            },
+          }),
+        },
+      },
+    } as unknown as Anthropic;
+    await anthropicStreamer(client)(params(), { onConnect: () => order.push("answered"), onMessageStart: () => order.push("begins") });
+    expect(order).toEqual(["answered", "begins"]);
+  });
+});
+
 describe("fast mode", () => {
   it("is used only on models that offer it without special access", () => {
     expect(supportsFast("claude-opus-5-5")).toBe(true);

@@ -64,6 +64,8 @@ describe("analyze", () => {
     const names = p.tools!.map((t) => ("name" in t ? t.name : ""));
     expect(names).toEqual(["web_search", "web_fetch", "submit_report"]); // no images -> no inspect_region
     expect(p.tools!.find((t) => "name" in t && t.name === "web_search")).toMatchObject({ type: "web_search_20260209", max_uses: 8 });
+    // Thorough audits may sift results in Anthropic's code sandbox (dynamic filtering).
+    expect(p.tools!.find((t) => "name" in t && t.name === "web_search")).not.toHaveProperty("allowed_callers");
     // The report schema exceeds the API's strict-grammar size limit, so it must not be strict.
     const submitTool = p.tools!.find((t) => "name" in t && t.name === "submit_report") as Anthropic.Beta.BetaTool;
     expect(submitTool.strict).toBeUndefined();
@@ -90,8 +92,9 @@ describe("analyze", () => {
     expect(p.speed).toBeUndefined(); // Haiku has no fast mode
     const tools = p.tools!.map((t) => ("name" in t ? t.name : ""));
     expect(tools).toEqual(["web_search", "web_fetch", "submit_report"]);
-    expect(p.tools!.find((t) => "name" in t && t.name === "web_search")).toMatchObject({ max_uses: 2 });
-    expect(p.tools!.find((t) => "name" in t && t.name === "web_fetch")).toMatchObject({ max_uses: 1 });
+    // Quick audits search directly, without starting a code sandbox to sift results.
+    expect(p.tools!.find((t) => "name" in t && t.name === "web_search")).toMatchObject({ type: "web_search_20260209", max_uses: 2, allowed_callers: ["direct"] });
+    expect(p.tools!.find((t) => "name" in t && t.name === "web_fetch")).toMatchObject({ type: "web_fetch_20260209", max_uses: 1, allowed_callers: ["direct"] });
     expect(JSON.stringify(p.messages[0]!.content)).toContain("Quick audit requested");
     expect(JSON.stringify(p.messages[0]!.content)).toContain("no sections");
   });
@@ -142,7 +145,10 @@ describe("analyze", () => {
     expect(fast.calls[0]!.speed).toBe("fast");
     expect(result.timing.turns).toHaveLength(1);
     expect(result.timing.turns[0]).toMatchObject({ output_tokens: 900, stop: "tool_use", tools: ["submit_report"], speed: "fast" });
-    expect(result.timing.turns[0]!.first_ms).toBeGreaterThanOrEqual(0);
+    const turn = result.timing.turns[0]!;
+    expect(turn.answered_ms).toBeGreaterThanOrEqual(0);
+    expect(turn.ready_ms).toBeGreaterThanOrEqual(turn.answered_ms!);
+    expect(turn.first_ms).toBeGreaterThanOrEqual(turn.ready_ms!);
 
     const standard = scripted([message([submit()], "tool_use")]);
     await analyze(ev, opts, testConfig({ fastMode: false }), standard.streamer);
