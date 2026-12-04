@@ -5,8 +5,9 @@ import { scoreText, scoreTone, timeAgo } from "../src/lib/labels";
 import { stepsFrom } from "../src/lib/progress";
 import { incomingServer, normalizeServer, tokenKey } from "../src/lib/server";
 import type { Colors } from "../src/lib/theme";
-import { SWAY, swayAt, swayFrames } from "../src/lib/sway";
+import { SWAY, swayAt } from "../src/lib/sway";
 import { branchColor, buildTree, subjectOf } from "../src/lib/tree";
+import { RING, angleDiff, project, ringAngle, ringPoint, rotate, stageLayout } from "../src/lib/tree3d";
 import type { JobEvent, Report } from "../src/lib/types";
 
 const record = (report: unknown, extra: Record<string, unknown> = {}) => ({ id: "abc", report: report as Report, story: null, ...extra });
@@ -160,6 +161,67 @@ describe("evidence tree: everything from the report", () => {
   });
 });
 
+describe("3D tree", () => {
+  it("puts every branch at the same height and the same distance from the trunk", () => {
+    const L = 150;
+    const pts = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ringPoint(ringAngle(i, 8), 120, L));
+    for (const p of pts) {
+      expect(p.y).toBe(L);
+      expect(Math.hypot(p.x, p.z)).toBeCloseTo(120, 6);
+    }
+  });
+
+  it("starts nearest you, goes round, ends front right, and never hides a branch straight behind the trunk", () => {
+    for (const n of [2, 3, 5, 8, 11]) {
+      const first = ringPoint(ringAngle(0, n), 100, 0);
+      const last = ringPoint(ringAngle(n - 1, n), 100, 0);
+      // Front and centre for an odd number of branches, front left for an even number.
+      expect(first.x).toBeLessThanOrEqual(1e-9);
+      expect(first.z).toBeGreaterThan(Math.max(...Array.from({ length: n }, (_, i) => ringPoint(ringAngle(i, n), 100, 0).z)) - 1e-9);
+      expect(last.x).toBeGreaterThan(0);
+      for (let i = 0; i < n; i++) expect(Math.abs(angleDiff(ringAngle(i, n), Math.PI))).toBeGreaterThan(0.2);
+    }
+    expect(ringAngle(0, 1)).toBe(0);
+  });
+
+  it("fits the ring on the screen and keeps the back of it clear of the subject box", () => {
+    for (const width of [320, 375, 390, 430]) {
+      const box = 76;
+      const g = stageLayout(width, box, 14, 30);
+      const at = (a: number) => project(rotate(ringPoint(a, g.radius, g.trunk), 0, RING.pitch, g.trunk), g.view);
+      const root = project(rotate({ x: 0, y: 0, z: 0 }, 0, RING.pitch, g.trunk), g.view);
+      expect(root.y).toBeCloseTo(14 + box, 6);
+      for (const [i, n] of [...Array.from({ length: 10 }, (_, k) => [k, 10]), ...Array.from({ length: 9 }, (_, k) => [k, 9])] as [number, number][]) {
+        const p = at(ringAngle(i, n));
+        const scale = Math.min(RING.maxScale, p.scale);
+        // Every card is on screen...
+        expect(p.x - (RING.cardW / 2) * scale).toBeGreaterThanOrEqual(-1);
+        expect(p.x + (RING.cardW / 2) * scale).toBeLessThanOrEqual(width + 1);
+        // ...below the subject box, and above the bottom of the stage.
+        expect(p.y - (RING.cardH / 2) * scale).toBeGreaterThan(root.y + 4);
+        expect(p.y + (RING.cardH / 2) * scale).toBeLessThan(g.height);
+      }
+    }
+  });
+
+  it("looks down on the ring: the front is lower and nearer than the back", () => {
+    const g = stageLayout(390, 70, 14, 30);
+    const front = project(rotate(ringPoint(0, g.radius, g.trunk), 0, RING.pitch, g.trunk), g.view);
+    const back = project(rotate(ringPoint(Math.PI, g.radius, g.trunk), 0, RING.pitch, g.trunk), g.view);
+    expect(front.y).toBeGreaterThan(back.y);
+    expect(front.scale).toBeGreaterThan(back.scale);
+    expect(front.depth).toBeGreaterThan(back.depth);
+    expect(front.x).toBeCloseTo(195, 6);
+  });
+
+  it("sways without moving a branch off its ring", () => {
+    const p = ringPoint(1.1, 120, 150);
+    const q = rotate(p, 4 * (Math.PI / 180), 0, 150);
+    expect(Math.hypot(q.x, q.z)).toBeCloseTo(120, 6);
+    expect(q.y).toBeCloseTo(150, 6);
+  });
+});
+
 describe("the tree's sway", () => {
   it("never tips more than 5 degrees, starts level, and loops without a jump", () => {
     let most = 0;
@@ -173,10 +235,6 @@ describe("the tree's sway", () => {
     const end = swayAt(SWAY.loopSeconds);
     expect(Math.abs(end.yaw)).toBeLessThan(1e-9);
     expect(Math.abs(end.pitch)).toBeLessThan(1e-9);
-    const f = swayFrames(72);
-    expect(f.input).toHaveLength(73);
-    expect(f.yaw[0]).toBe(f.yaw[72]!.replace("-", ""));
-    expect(f.yaw.every((d) => Math.abs(parseFloat(d)) <= SWAY.yaw)).toBe(true);
   });
 
   it("is slow: a full sway takes several seconds", () => {

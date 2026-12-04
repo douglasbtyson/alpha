@@ -1,6 +1,6 @@
 # troonooz for iPhone
 
-The troonooz app shows each check as an evidence tree that sways gently in 3D, and opens straight into the check running now or the most recent one. It talks to your own troonooz server (the one running on your computer), so set that up first: see **Scan your iPhone screen** in the [main README](../README.md).
+The troonooz app shows each check as a 3D evidence tree (what was checked at the top, every branch spreading out at the same height underneath), and opens straight into the check running now or the most recent one. It talks to your own troonooz server (the one running on your computer), so set that up first: see **Scan your iPhone screen** in the [main README](../README.md).
 
 It's built with [Expo](https://expo.dev) (React Native). You don't need a Mac: Expo's cloud service (EAS) builds the iPhone app and sends it to TestFlight.
 
@@ -112,8 +112,9 @@ Each build uses one of your plan's iPhone builds (15 a month on Expo's Free plan
 |---|---|
 | `src/app/` | Screens (Expo Router): `index.tsx` (opens on the running or most recent check), `history.tsx` (recent checks), `report/[id].tsx` (any one check), `settings.tsx` |
 | `src/components/CheckView.tsx` | One check: the growing tree while it runs, then the finished tree |
-| `src/components/CheckTree.tsx` | The tree: what was checked at the top, branches stacked on one trunk, each opening in place |
-| `src/components/Sway.tsx`, `src/lib/sway.ts` | The slow 3D sway (at most 5°, unit-tested) |
+| `src/components/Tree3D.tsx` | The 3D tree: the subject box, the trunk, and the ring of branch cards; tap one to open it |
+| `src/components/CheckTree.tsx` | The 3D tree with the open branch's details hanging underneath it |
+| `src/lib/tree3d.ts`, `src/lib/sway.ts` | The ring's geometry and perspective, and the slow sway (at most 5°), all unit-tested |
 | `src/lib/tree.ts` | Turns a report into the tree: the subject, the verdict branch, the other branches, findings, and branch colours |
 | `src/lib/api.ts`, `useCheck.ts` | Talking to the server; following a check until its report is ready |
 | `src/lib/settings.tsx`, `server.ts` | The server address (per-server tokens in the Keychain) and the quick/thorough choice |
@@ -121,12 +122,12 @@ Each build uses one of your plan's iPhone builds (15 a month on Expo's Free plan
 | `src/app/share.tsx`, `src/lib/share.tsx`, `src/app/+native-intent.tsx` | The Share sheet's **Check with troonooz** (the `expo-share-intent` extension) |
 | `src/lib/incoming.ts` | Turns shared items and system links into checks (unit-tested) |
 
-The tree is ordinary views (so it works with large text and VoiceOver), tipped as a whole by a perspective transform that the native animation driver runs. The swaying view is the only thing in its spot on screen: on iOS, a view tipped in 3D can hide views that overlap it, which is why nothing else is drawn on top of it.
+The 3D tree is real 3D maths (rotation and perspective) drawn with ordinary 2D views, not WebGL or native 3D transforms (which can stop nearby text being drawn on iOS), so it runs the same everywhere and its text stays sharp. Each branch's card is a button that VoiceOver reads, and an open branch's details are ordinary text under the tree, which works with large text.
 
 A link like `troonooz://report/<id>?server=https://…` opens a check. If the app has no server yet it uses that one; if it already has a different one, it asks before switching, so a link from someone else can't quietly redirect your checks.
 
 ```
-npm test            # unit tests: evidence tree (on the server's sample reports), the sway's limits, server address handling, progress steps
+npm test            # unit tests: evidence tree (on the server's sample reports), its 3D layout and the sway's limits, server address handling, progress steps
 npm run typecheck
 npm run export:web  # a browser build, used for screenshot checks
 ```

@@ -27,7 +27,7 @@ There are several ways to submit content:
 
 - **Web app**: drop, paste (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>V</kbd>), or browse for screenshots, photos, and videos, and add text or links.
 - **Chrome extension**: select a post or area on any page, check the whole visible page, capture frames from a playing video, or right-click an image, link, or selected text.
-- **iPhone**: double-tap the back of the phone to check whatever is on screen, and read the result in the browser or in the **troonooz iPhone app**, which shows each check as an evidence tree.
+- **iPhone**: double-tap the back of the phone to check whatever is on screen, and read the result in the browser or in the **troonooz iPhone app**, which shows each check as a 3D evidence tree.
 
 ## Quick start
 
@@ -64,11 +64,12 @@ If the Shortcut opens the wrong address, the Phone page says so and gives the li
 
 ### The troonooz iPhone app
 
-Instead of opening results in Safari, the Shortcut can open them in the troonooz app (in `mobile/`). The app opens straight into an **evidence tree** of the check running now, or of the most recent check. The whole tree sways very slowly in 3D, a few degrees side to side and up and down (never more than 5°):
+Instead of opening results in Safari, the Shortcut can open them in the troonooz app (in `mobile/`). The app opens straight into a **3D evidence tree** of the check running now, or of the most recent check. The tree doesn't spin; it sways very slowly, a few degrees side to side and up and down (never more than 5°):
 
-- **At the top**, the trust score in a circle and what was checked, in a few words ("Facebook post: shark on a flooded I-95"). The trunk runs down from the score.
-- **While a check runs**, a branch grows off the trunk for each step (searches, pages read, the report being written), with the verdict so far as the first branch as soon as there is one.
-- **When it's done**, every branch comes off the same trunk, stacked and facing you: the verdict (with its headline showing), what's going on, the claims, the seller, the product, images and video, red flags, green flags, what to do, sources, and related checks. Branches are coloured by what they found: green reassuring, amber mixed, red concerning; information branches have their own colours. Tap a branch and its findings open right underneath it; tap a finding to read the detail and open its source. Claims list the sources that back them. "Report a problem" is at the bottom.
+- **At the top of the tree**, a box with what was checked, in a few words ("Facebook post: shark on a flooded I-95"), and its trust score. A trunk runs down from it.
+- **Underneath, at the same height**, every branch spreads out from the trunk in a ring, seen from a little above, so the nearest branches are lower and larger: the verdict, what's going on, the claims, the seller, the product, images and video, red flags, green flags, what to do, sources, and related checks. Branches are coloured by what they found: green reassuring, amber mixed, red concerning; information branches have their own colours.
+- **Tap a branch** and its details open under the tree, hanging from it by a line: the verdict's headline and key points, each claim, flag or source. Tap a finding to read the detail and open its source; claims list the sources that back them. Tap the branch again (or ✕) to close it. "Report a problem" is at the bottom.
+- **While a check runs**, a branch grows out of the trunk for each step (searches, pages read, the report being written), and the verdict so far hangs underneath as soon as there is one.
 
 **Recent** (top left) lists every check; **+** (top right) checks a screenshot or photo from your library. It respects Reduce Motion (the tree stays still) and Dark Mode.
 

@@ -1,0 +1,137 @@
+/**
+ * The 3D evidence tree's geometry: what was checked sits in a box at the top of a trunk, and every
+ * branch of the check spreads out from the bottom of the trunk at the same height, in a ring, like
+ * the spokes of an umbrella. We look down on the ring a little, so the front branches are lower and
+ * larger and the back ones higher and smaller, and every branch stays in view. The tree doesn't
+ * turn; it only sways a few degrees (see sway.ts).
+ *
+ * Drawing it is ordinary 2D views placed by these projections (no WebGL, and no native 3D
+ * transforms, which can stop nearby text being drawn on iOS). World units are points, y down.
+ */
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export const RING = {
+  /** How far we look down on the ring (about 41°). */
+  pitch: 0.72,
+  /** Camera distance: smaller is stronger perspective. */
+  distance: 950,
+  /** A branch's card (the widest; see cardWidth). */
+  cardW: 112,
+  cardH: 52,
+  /** The ring's radius, which shrinks on narrow screens so the side cards fit. */
+  maxRadius: 132,
+  minRadius: 72,
+  /** The largest a front card's position spreads with perspective. */
+  maxScale: 1.16,
+  /** Cards grow and shrink with distance, but only this much, so text stays readable. */
+  minCardScale: 0.84,
+  maxCardScale: 1.08,
+};
+
+/** Cards get narrower when there are many branches, so neighbours overlap less. */
+export function cardWidth(n: number): number {
+  return n <= 6 ? RING.cardW : Math.max(94, RING.cardW - (n - 6) * 6);
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/**
+ * Where branch i of n sits round the ring, in radians: 0 is straight towards you. The first branch
+ * is nearest you (front and centre, or front left when there's an even number), and the rest go
+ * round the left side, across the back and down the right side. None sits straight behind the trunk.
+ */
+export function ringAngle(i: number, n: number): number {
+  if (n <= 1) return 0;
+  return n % 2 ? (-2 * i * Math.PI) / n : -((2 * i + 1) * Math.PI) / n;
+}
+
+/** The ring's radius for a stage this wide: the side cards just fit. */
+export function ringRadius(width: number): number {
+  return clamp(width / 2 - (RING.cardW / 2) * RING.maxScale - 4, RING.minRadius, RING.maxRadius);
+}
+
+/** How long the trunk is, so the cards at the back of the ring clear the subject box above them. */
+export function trunkLength(radius: number): number {
+  return (radius * Math.sin(RING.pitch) + RING.cardH / 2 + 18) / Math.cos(RING.pitch);
+}
+
+/** A point on the ring. */
+export function ringPoint(angle: number, radius: number, y: number): Vec3 {
+  return { x: radius * Math.sin(angle), y, z: radius * Math.cos(angle) };
+}
+
+/** Turns a point about the trunk (yaw), then tips it towards you about a level through `pivotY` (pitch). */
+export function rotate(p: Vec3, yaw: number, pitch: number, pivotY: number): Vec3 {
+  const x = p.x * Math.cos(yaw) + p.z * Math.sin(yaw);
+  const z1 = -p.x * Math.sin(yaw) + p.z * Math.cos(yaw);
+  const dy = p.y - pivotY;
+  return { x, y: pivotY + dy * Math.cos(pitch) + z1 * Math.sin(pitch), z: -dy * Math.sin(pitch) + z1 * Math.cos(pitch) };
+}
+
+export interface View3D {
+  /** Screen x of the trunk. */
+  cx: number;
+  /** Shifts the whole picture down the screen. */
+  top: number;
+  /** Camera distance. */
+  distance: number;
+  /** The y the tree tips about (the ring). */
+  pivotY: number;
+  /** How far out the furthest point can be, for depth (0 = back, 1 = front). */
+  reach: number;
+}
+
+export interface Projected {
+  x: number;
+  y: number;
+  /** Perspective size: above 1 is nearer than the trunk. */
+  scale: number;
+  depth: number;
+}
+
+export function project(p: Vec3, v: View3D): Projected {
+  const scale = v.distance / Math.max(1, v.distance - p.z);
+  return {
+    x: v.cx + p.x * scale,
+    y: v.top + v.pivotY + (p.y - v.pivotY) * scale,
+    scale,
+    depth: clamp((p.z + v.reach) / (2 * v.reach), 0, 1),
+  };
+}
+
+/** The signed shortest turn from a to b. */
+export function angleDiff(a: number, b: number): number {
+  return Math.atan2(Math.sin(b - a), Math.cos(b - a));
+}
+
+export interface StageLayout {
+  radius: number;
+  trunk: number;
+  /** Where the bottom of the subject box is (the top of the trunk), at rest. */
+  rootY: number;
+  /** View settings, with `top` chosen so the box sits at the top of the stage. */
+  view: View3D;
+  /** How tall the stage must be to hold the front cards and the line down to the details. */
+  height: number;
+}
+
+/**
+ * Sizes the stage: the subject box (`boxH` tall) at the top, the trunk, and the ring, with `below`
+ * points underneath for the line that leads down to an open branch's details.
+ */
+export function stageLayout(width: number, boxH: number, padTop: number, below: number): StageLayout {
+  const radius = ringRadius(width);
+  const trunk = trunkLength(radius);
+  const base: View3D = { cx: width / 2, top: 0, distance: RING.distance, pivotY: trunk, reach: radius };
+  const root = project(rotate({ x: 0, y: 0, z: 0 }, 0, RING.pitch, trunk), base);
+  const top = padTop + boxH - root.y;
+  const view = { ...base, top };
+  const front = project(rotate(ringPoint(0, radius, trunk), 0, RING.pitch, trunk), view);
+  const height = Math.ceil(front.y + (RING.cardH / 2) * Math.min(RING.maxScale, front.scale) + below);
+  return { radius, trunk, rootY: padTop + boxH, view, height };
+}

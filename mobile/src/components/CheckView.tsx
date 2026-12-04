@@ -21,8 +21,8 @@ const STEPS_SHOWN = 8;
 const openReport = (rid: string) => router.push({ pathname: "/report/[id]", params: { id: rid } });
 
 /**
- * One check, as a tree: while it runs, a branch grows for each step; once it's done, the evidence
- * tree, each branch opening in place. Used by the home screen and by each check's page.
+ * One check, as a tree in 3D: while it runs, a branch grows out for each step; once it's done, the
+ * evidence tree, each branch opening underneath. Used by the home screen and by each check's page.
  */
 export function CheckView({ id, client, note }: { id: string; client: Client | null; note?: string }) {
   const c = useColors();
@@ -77,11 +77,12 @@ function useNow(): number {
   return now;
 }
 
-/** A running check: the score so far at the top, and a branch for each step as it happens. */
+/** A running check: what's being checked at the top, and a branch growing out for each step as it happens. */
 function Growing({ events, draft, startedAt, reconnecting }: { events: JobEvent[]; draft: ReportDraft | null; startedAt: number; reconnecting: boolean }) {
   const c = useColors();
   const { reduceMotion } = useSettings();
   const now = useNow();
+  const [picked, setPicked] = useState<string | null | undefined>(undefined);
   const all = stepsFrom(events);
   const first = Math.max(0, all.length - STEPS_SHOWN);
   const tone = draft?.trust_score != null ? scoreTone(draft.trust_score, draft.rating ?? undefined) : null;
@@ -114,7 +115,19 @@ function Growing({ events, draft, startedAt, reconnecting }: { events: JobEvent[
     label: verdict ? `Checking, ${verdict} so far` : "Checking",
     working: true,
   };
-  return <CheckTree head={head} topics={topics} reduceMotion={reduceMotion} onOpenUrl={openLink} onOpenReport={openReport} />;
+  // Until you pick a branch, the verdict so far (or else the step it's on) is open under the tree.
+  const auto = topics.find((t) => t.id === "draft")?.id ?? topics.find((t) => t.glow)?.id ?? null;
+  return (
+    <CheckTree
+      head={head}
+      topics={topics}
+      selected={picked === undefined ? auto : picked}
+      onSelect={setPicked}
+      reduceMotion={reduceMotion}
+      onOpenUrl={openLink}
+      onOpenReport={openReport}
+    />
+  );
 }
 
 /** A finished check: what was checked at the top, then the verdict and the rest of the check as branches. */

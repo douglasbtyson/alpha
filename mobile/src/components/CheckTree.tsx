@@ -1,302 +1,170 @@
 import * as Haptics from "expo-haptics";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, Image, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
-import { Sway } from "./Sway";
+import { useCallback, useState, type ReactNode } from "react";
+import { LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Tree3D, type Head3D } from "./Tree3D";
 import { hostOf } from "../lib/labels";
 import { useColors } from "../lib/theme";
 import { branchColor, type TreeLeaf, type TreeTopic } from "../lib/tree";
 
-/** The score circle at the top of the trunk. */
-const ROOT_D = 56;
+export type TreeHead = Head3D;
+
 const LINE = 2;
-/** The trunk runs down from the middle of the score circle. */
-const TRUNK_LEFT = ROOT_D / 2 - LINE / 2;
-/** Each branch's column: the trunk, then the link out to the branch. */
-const TRUNK_W = 22;
-const TRUNK_X = 6;
+const PAD = 16;
 const BUBBLE = 34;
-/** The column under a branch's icon, where its findings hang. */
+/** The column under an open branch's icon, where its findings hang. */
 const RAIL_W = BUBBLE;
 const RAIL_X = BUBBLE / 2 - LINE / 2;
-/** Space above each branch's icon. */
-const TOPIC_TOP = 8;
-/** Vertical centre of a branch's icon, and of the first line of a row under it. */
-const BRANCH_Y = TOPIC_TOP + BUBBLE / 2;
+/** Where the line from the 3D tree comes down to the open branch's icon. */
+const DROP_X = PAD + BUBBLE / 2;
 const LEAF_Y = 14.5;
-
-export interface TreeHead {
-  /** In the circle: the score, or "…" while checking. */
-  value: string;
-  color: string;
-  soft: string;
-  /** What was checked. */
-  subject: string;
-  /** A small line under the subject (while checking: how long it has taken). */
-  sub?: string;
-  thumbnail?: string;
-  /** Read out for the circle, e.g. "Trust score 72, Mostly trustworthy". */
-  label: string;
-  /** A check still running: the circle pulses. */
-  working?: boolean;
-}
 
 interface Props {
   head: TreeHead;
   topics: TreeTopic[];
+  /** The open branch, when the caller chooses it (a running check opens its newest step). */
+  selected?: string | null;
+  onSelect?(id: string | null): void;
   reduceMotion: boolean;
   onOpenUrl(url: string): void;
   onOpenReport(id: string): void;
   /** Explain the branch colours under the tree. */
   legend?: boolean;
-  /** Shown after the tree, e.g. "Report a problem". */
+  /** Shown at the bottom, e.g. "Report a problem". */
   footer?: ReactNode;
 }
 
 /**
- * A check as a tree, all facing you: what was checked at the top, a trunk down from its score, and a
- * branch for each part of the check. Tap a branch and its findings open right underneath it. The
- * whole tree sways very slightly in 3D.
+ * A check as a tree in 3D: what was checked at the top, and every branch spreading out at the same
+ * height underneath it. Tap a branch and its details open under the tree, hanging from it.
  */
-export function CheckTree({ head, topics, reduceMotion, onOpenUrl, onOpenReport, legend, footer }: Props) {
+export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, legend, footer }: Props) {
   const c = useColors();
-  const scroll = useRef<ScrollViewInstance>(null);
-  const scrollY = useRef(0);
-  const viewH = useRef(0);
-  const treeY = useRef(0);
-  const rowY = useRef(new Map<string, number>());
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const { width } = useWindowDimensions();
+  const [own, setOwn] = useState<string | null>(null);
+  const selected = chosen !== undefined ? chosen : own;
   const [openLeaf, setOpenLeaf] = useState<string | null>(null);
 
-  const animate = useCallback(() => {
-    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(200, "easeInEaseOut", "opacity"));
-    if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
-  }, [reduceMotion]);
-
-  const toggleTopic = useCallback(
-    (id: string) => {
-      animate();
-      const opening = !open.has(id);
-      setOpen((prev) => {
-        const next = new Set(prev);
-        if (opening) next.add(id);
-        else next.delete(id);
-        return next;
-      });
-      // A branch opened low on the screen moves up, so what opened under it is in view.
-      const y = rowY.current.get(id);
-      if (opening && y !== undefined && viewH.current) {
-        const top = treeY.current + y;
-        if (top - scrollY.current > viewH.current * 0.5) scroll.current?.scrollTo({ y: Math.max(0, top - viewH.current * 0.18), animated: !reduceMotion });
-      }
+  const select = useCallback(
+    (id: string | null) => {
+      if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(200, "easeInEaseOut", "opacity"));
+      setOpenLeaf(null);
+      setOwn(id);
+      onSelect?.(id);
     },
-    [animate, open, reduceMotion],
+    [onSelect, reduceMotion],
   );
 
   const toggleLeaf = useCallback(
     (id: string) => {
-      animate();
+      if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(180, "easeInEaseOut", "opacity"));
+      if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
       setOpenLeaf((prev) => (prev === id ? null : id));
     },
-    [animate],
+    [reduceMotion],
   );
 
-  return (
-    <Sway still={reduceMotion}>
-      <ScrollView
-        ref={scroll}
-        style={styles.flex}
-        contentContainerStyle={styles.content}
-        scrollEventThrottle={64}
-        onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)}
-        onLayout={(e) => (viewH.current = e.nativeEvent.layout.height)}
-      >
-        <Head head={head} trunk={topics.length > 0} reduceMotion={reduceMotion} />
-        <View style={styles.tree} onLayout={(e) => (treeY.current = e.nativeEvent.layout.y)}>
-          {topics.map((topic, i) => (
-            <View key={topic.id} onLayout={(e) => rowY.current.set(topic.id, e.nativeEvent.layout.y)}>
-              <TopicRow
-                topic={topic}
-                last={i === topics.length - 1}
-                open={open.has(topic.id)}
-                openLeaf={openLeaf}
-                onToggle={toggleTopic}
-                onToggleLeaf={toggleLeaf}
-                onOpenUrl={onOpenUrl}
-                onOpenReport={onOpenReport}
-              />
-            </View>
-          ))}
-        </View>
-        {legend && topics.length > 1 ? (
-          <Text style={[styles.legend, { color: c.text3 }]}>
-            Tap a branch to open it. Colours: <Text style={{ color: c.tone.good }}>green</Text> reassuring, <Text style={{ color: c.tone.caution }}>amber</Text> mixed,{" "}
-            <Text style={{ color: c.tone.bad }}>red</Text> concerning. Information branches have their own colours.
-          </Text>
-        ) : null}
-        {footer}
-      </ScrollView>
-    </Sway>
-  );
-}
+  const colorOf = (t: TreeTopic) => (t.glow ? c.tone.caution : branchColor(t, c));
+  // Cards are small: a long badge ("Untrustworthy · High confidence") shows its first part there.
+  const short = (b?: string) => (b && b.length > 16 ? b.split(" · ")[0] : b);
+  const branches = topics.map((t) => ({ id: t.id, title: t.title, badge: short(t.badge), icon: t.icon, color: colorOf(t), glow: t.glow }));
+  const open = topics.find((t) => t.id === selected) ?? null;
 
-/** The top of the tree: the score in a circle, and what was checked beside it. */
-function Head({ head, trunk, reduceMotion }: { head: TreeHead; trunk: boolean; reduceMotion: boolean }) {
-  const c = useColors();
-  const pulse = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (!head.working || reduceMotion) return;
-    const loop = Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 1400, easing: Easing.out(Easing.quad), useNativeDriver: true }));
-    loop.start();
-    return () => loop.stop();
-  }, [pulse, head.working, reduceMotion]);
   return (
-    <View style={[styles.head, trunk ? styles.headTrunk : null]}>
-      {trunk ? <View style={[styles.headTrunkLine, { backgroundColor: c.borderStrong }]} /> : null}
-      <View style={styles.circleBox}>
-        {head.working && !reduceMotion ? (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.circle,
-              styles.ring,
-              {
-                borderColor: head.color,
-                opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }),
-                transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) }],
-              },
-            ]}
-          />
-        ) : null}
-        <View style={[styles.circle, styles.lifted, { borderColor: head.color, backgroundColor: head.soft }]} accessible accessibilityLabel={head.label}>
-          <Text style={[styles.value, { color: head.color }]} numberOfLines={1} adjustsFontSizeToFit>
-            {head.value}
-          </Text>
-        </View>
-      </View>
-      <View style={styles.headText}>
-        <Text style={[styles.subject, { color: c.text }]} accessibilityRole="header" numberOfLines={3}>
-          {head.subject}
+    <ScrollView style={styles.flex} contentContainerStyle={styles.content}>
+      <Tree3D head={head} branches={branches} selected={open ? open.id : null} onSelect={select} reduceMotion={reduceMotion} width={width} dropX={DROP_X} />
+      {open ? (
+        <BranchDetail
+          topic={open}
+          color={colorOf(open)}
+          openLeaf={openLeaf}
+          onClose={() => select(null)}
+          onToggleLeaf={toggleLeaf}
+          onOpenUrl={onOpenUrl}
+          onOpenReport={onOpenReport}
+        />
+      ) : topics.length ? (
+        <Text style={[styles.hint, { color: c.text3 }]}>Tap a branch to open it here.</Text>
+      ) : null}
+      {legend && topics.length > 1 ? (
+        <Text style={[styles.legend, { color: c.text3 }]}>
+          Colours: <Text style={{ color: c.tone.good }}>green</Text> reassuring, <Text style={{ color: c.tone.caution }}>amber</Text> mixed,{" "}
+          <Text style={{ color: c.tone.bad }}>red</Text> concerning. Information branches have their own colours.
         </Text>
-        {head.sub ? (
-          <Text style={[styles.sub, { color: c.text3 }]} accessibilityLiveRegion="polite">
-            {head.sub}
-          </Text>
-        ) : null}
-      </View>
-      {head.thumbnail ? <Image source={{ uri: head.thumbnail }} style={[styles.thumb, { backgroundColor: c.surface2 }]} accessibilityLabel="What was checked" /> : null}
-    </View>
+      ) : null}
+      {footer ? <View style={styles.footer}>{footer}</View> : null}
+    </ScrollView>
   );
 }
 
-interface TopicProps {
+interface DetailProps {
   topic: TreeTopic;
-  last: boolean;
-  open: boolean;
+  color: string;
   openLeaf: string | null;
-  onToggle(id: string): void;
+  onClose(): void;
   onToggleLeaf(id: string): void;
   onOpenUrl(url: string): void;
   onOpenReport(id: string): void;
 }
 
-function TopicRow({ topic, last, open, openLeaf, onToggle, onToggleLeaf, onOpenUrl, onOpenReport }: TopicProps) {
+/** An open branch, under the tree: its name, then everything it found, hanging off one line. */
+function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl, onOpenReport }: DetailProps) {
   const c = useColors();
-  const color = topic.glow ? c.tone.caution : branchColor(topic, c);
-  const canOpen = Boolean(topic.leaves.length || topic.url || topic.note || topic.warning || (topic.detail && !topic.lead));
-  const showDetail = Boolean(topic.detail) && (open || topic.lead || !canOpen);
-  // Everything under the branch hangs off one rail; the last item ends it. A description runs
-  // alongside the rail; findings and links get their own short twig out to a dot.
   const below: { key: string; twig: boolean; node: ReactNode }[] = [];
-  if (showDetail)
+  if (topic.detail)
     below.push({
       key: "detail",
       twig: false,
+      node: <Text style={[styles.body, styles.indent, { color: topic.lead ? c.text : c.text2 }, topic.lead ? styles.leadText : null]}>{topic.detail}</Text>,
+    });
+  if (topic.url) below.push({ key: "site", twig: true, node: <Action color={color} label={`Visit ${hostOf(topic.url)} ›`} onPress={() => onOpenUrl(topic.url!)} /> });
+  topic.leaves.forEach((leaf) =>
+    below.push({
+      key: leaf.id,
+      twig: true,
+      node: <LeafRow leaf={leaf} open={openLeaf === leaf.id} onToggle={onToggleLeaf} onOpenUrl={onOpenUrl} onOpenReport={onOpenReport} />,
+    }),
+  );
+  if (topic.note || topic.warning)
+    below.push({
+      key: "note",
+      twig: false,
       node: (
-        <Text style={[styles.body, styles.indent, { color: topic.lead ? c.text : c.text2 }, topic.lead ? styles.leadText : null]} numberOfLines={open ? undefined : 3}>
-          {topic.detail}
-        </Text>
+        <View style={styles.indent}>
+          {topic.warning ? <Text style={[styles.small, { color: c.tone.warn }]}>{topic.warning}</Text> : null}
+          {topic.note ? <Text style={[styles.small, { color: c.text3 }]}>{topic.note}</Text> : null}
+        </View>
       ),
     });
-  if (open) {
-    if (topic.url) below.push({ key: "site", twig: true, node: <Action color={color} label={`Visit ${hostOf(topic.url)} ›`} onPress={() => onOpenUrl(topic.url!)} /> });
-    topic.leaves.forEach((leaf) =>
-      below.push({
-        key: leaf.id,
-        twig: true,
-        node: <LeafRow leaf={leaf} open={openLeaf === leaf.id} onToggle={onToggleLeaf} onOpenUrl={onOpenUrl} onOpenReport={onOpenReport} />,
-      }),
-    );
-    if (topic.note || topic.warning)
-      below.push({
-        key: "note",
-        twig: false,
-        node: (
-          <View style={styles.indent}>
-            {topic.warning ? <Text style={[styles.small, { color: c.tone.warn }]}>{topic.warning}</Text> : null}
-            {topic.note ? <Text style={[styles.small, { color: c.text3 }]}>{topic.note}</Text> : null}
-          </View>
-        ),
-      });
-  }
-
-  const header = (
-    <>
-      <View style={styles.railCol}>
-        <View
-          style={[
-            styles.bubble,
-            styles.lifted,
-            { borderColor: color, backgroundColor: topic.glow ? c.toneSoft.caution : open ? c.surface2 : c.surface, borderWidth: open || topic.glow ? 3 : LINE },
-          ]}
-        >
-          <Text style={styles.icon}>{topic.icon}</Text>
-        </View>
-        {below.length ? <View style={[styles.railFill, { backgroundColor: color }]} /> : null}
-      </View>
-      <View style={[styles.flex, styles.headLabel]}>
-        <Text style={[styles.topicTitle, { color: c.text }]} numberOfLines={open ? undefined : 2}>
-          {topic.title}
-        </Text>
-        {topic.badge ? (
-          <Text style={[styles.small, { color }]} numberOfLines={open ? undefined : 1}>
-            {topic.badge}
-          </Text>
-        ) : null}
-      </View>
-      {canOpen ? <Text style={[styles.chevron, { color: c.text3 }]}>{open ? "▾" : "▸"}</Text> : null}
-    </>
-  );
 
   return (
-    <View style={styles.row}>
-      {/* The trunk, and the link out to this branch. */}
-      <View style={styles.trunkCol}>
-        <View style={[styles.trunk, { backgroundColor: c.borderStrong }, last ? { bottom: undefined, height: BRANCH_Y + LINE / 2 } : null]} />
-        <View style={[styles.elbow, { backgroundColor: color }]} />
-      </View>
-      <View style={[styles.flex, styles.topic]}>
-        {canOpen ? (
-          <Pressable
-            onPress={() => onToggle(topic.id)}
-            style={styles.header}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open }}
-            accessibilityLabel={`${topic.title}${topic.badge ? `, ${topic.badge}` : ""}`}
-            accessibilityHint={open ? "Hides the details" : "Shows the details underneath"}
-          >
-            {header}
-          </Pressable>
-        ) : (
-          <View style={styles.header} accessible accessibilityLabel={`${topic.title}${topic.badge ? `, ${topic.badge}` : ""}`}>
-            {header}
+    <View style={styles.detail}>
+      <Pressable
+        onPress={onClose}
+        style={styles.header}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: true }}
+        accessibilityLabel={`${topic.title}${topic.badge ? `, ${topic.badge}` : ""}`}
+        accessibilityHint="Closes this branch"
+      >
+        <View style={styles.railCol}>
+          {/* The line down from the branch on the tree. */}
+          <View style={[styles.dropIn, { backgroundColor: color }]} />
+          <View style={[styles.bubble, styles.lifted, { borderColor: color, backgroundColor: topic.glow ? c.toneSoft.caution : c.surface2 }]}>
+            <Text style={styles.icon}>{topic.icon}</Text>
           </View>
-        )}
-        {below.map((item, i) => (
-          <Rail key={item.key} color={color} twig={item.twig} last={i === below.length - 1}>
-            {item.node}
-          </Rail>
-        ))}
-      </View>
+          {below.length ? <View style={[styles.railFill, { backgroundColor: color }]} /> : null}
+        </View>
+        <View style={[styles.flex, styles.headLabel]}>
+          <Text style={[styles.topicTitle, { color: c.text }]}>{topic.title}</Text>
+          {topic.badge ? <Text style={[styles.small, { color }]}>{topic.badge}</Text> : null}
+        </View>
+        <Text style={[styles.close, { color: c.text3 }]}>✕</Text>
+      </Pressable>
+      {below.map((item, i) => (
+        <Rail key={item.key} color={color} twig={item.twig} last={i === below.length - 1}>
+          {item.node}
+        </Rail>
+      ))}
     </View>
   );
 }
@@ -374,34 +242,20 @@ function LeafRow({ leaf, open, onToggle, onOpenUrl, onOpenReport }: { leaf: Tree
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 56 },
-  head: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  headTrunk: { paddingBottom: 10 },
-  headTrunkLine: { position: "absolute", left: TRUNK_LEFT, top: ROOT_D, bottom: 0, width: LINE },
-  circleBox: { width: ROOT_D, height: ROOT_D },
-  circle: { position: "absolute", left: 0, top: 0, width: ROOT_D, height: ROOT_D, borderRadius: ROOT_D / 2, borderWidth: 3, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
-  ring: { backgroundColor: "transparent" },
-  // A soft shadow lifts the circles off the page, like the parts of a model.
+  content: { paddingBottom: 56 },
+  hint: { fontSize: 14, textAlign: "center", marginTop: 2, paddingHorizontal: PAD },
+  detail: { paddingHorizontal: PAD },
+  header: { flexDirection: "row", alignItems: "stretch", minHeight: BUBBLE + 10 },
+  dropIn: { position: "absolute", left: RAIL_X, top: 0, height: 10, width: LINE },
+  headLabel: { paddingLeft: 10, paddingTop: 12, paddingBottom: 4 },
+  topicTitle: { fontSize: 18, fontWeight: "800", lineHeight: 23 },
+  close: { fontSize: 16, paddingTop: 18, paddingLeft: 8, width: 26 },
+  railCol: { width: RAIL_W, paddingTop: 8 },
+  bubble: { width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2, borderWidth: 3, alignItems: "center", justifyContent: "center" },
   lifted: { boxShadow: "0px 3px 6px rgba(0, 0, 0, 0.16)" },
-  value: { fontSize: 21, fontWeight: "800", fontVariant: ["tabular-nums"] },
-  headText: { flex: 1, minHeight: ROOT_D, justifyContent: "center", gap: 3 },
-  subject: { fontSize: 19, fontWeight: "800", lineHeight: 24 },
-  sub: { fontSize: 13.5, lineHeight: 18 },
-  thumb: { width: 52, height: 52, borderRadius: 10 },
-  tree: { paddingLeft: TRUNK_LEFT - TRUNK_X },
-  row: { flexDirection: "row" },
-  trunkCol: { width: TRUNK_W },
-  trunk: { position: "absolute", left: TRUNK_X, top: 0, bottom: 0, width: LINE },
-  elbow: { position: "absolute", left: TRUNK_X, top: BRANCH_Y - LINE / 2, width: TRUNK_W - TRUNK_X, height: LINE + 0.5 },
-  topic: { paddingTop: TOPIC_TOP, paddingBottom: 6 },
-  header: { flexDirection: "row", alignItems: "stretch", minHeight: BUBBLE + 4 },
-  headLabel: { paddingLeft: 10, paddingTop: 2, paddingBottom: 4, justifyContent: "center", minHeight: BUBBLE },
-  topicTitle: { fontSize: 16.5, fontWeight: "700", lineHeight: 21 },
-  railCol: { width: RAIL_W },
-  bubble: { width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2, borderWidth: LINE, alignItems: "center", justifyContent: "center" },
   icon: { fontSize: 15 },
   railFill: { flex: 1, width: LINE, marginLeft: RAIL_X, minHeight: 4 },
-  chevron: { fontSize: 15, lineHeight: 18, paddingTop: BUBBLE / 2 - 9, paddingLeft: 8, width: 24 },
+  row: { flexDirection: "row" },
   rail: { position: "absolute", left: RAIL_X, top: 0, bottom: 0, width: LINE },
   twig: { position: "absolute", left: RAIL_X, top: LEAF_Y - LINE / 2, width: RAIL_W - RAIL_X + 2, height: LINE },
   railBody: { paddingVertical: 4, paddingLeft: 2 },
@@ -416,5 +270,6 @@ const styles = StyleSheet.create({
   leafMore: { paddingLeft: 17, paddingTop: 4, gap: 6 },
   link: { fontSize: 14, fontWeight: "600" },
   action: { fontSize: 15, fontWeight: "700", lineHeight: 21 },
-  legend: { fontSize: 13, lineHeight: 18, marginTop: 18, paddingLeft: TRUNK_LEFT + TRUNK_W - TRUNK_X },
+  legend: { fontSize: 13, lineHeight: 18, marginTop: 18, paddingHorizontal: PAD },
+  footer: { paddingHorizontal: PAD },
 });
