@@ -1,3 +1,4 @@
+import type { TurnTiming } from "../analysis/analyzer.js";
 import { mkdir, readdir, readFile, rm, writeFile, rename } from "node:fs/promises";
 import { join } from "node:path";
 import type { DomainInfo } from "../analysis/domain.js";
@@ -40,7 +41,17 @@ export interface AnalysisRecord {
   turns: number;
   zooms: number;
   /** Where the time went, in milliseconds. */
-  timing?: { prepare_ms: number; reuse_ms: number; research_ms: number; writing_ms: number; total_ms: number };
+  timing?: {
+    prepare_ms: number;
+    reuse_ms: number;
+    /** The story check, which runs alongside the audit (absent when it didn't run, or on reports before December 2026). */
+    triage_ms?: number;
+    research_ms: number;
+    writing_ms: number;
+    total_ms: number;
+    /** Each model turn (absent on reports before December 2026). */
+    turns?: TurnTiming[];
+  };
   /** Set when a user flags the result as possibly wrong; disputed reports are never reused. */
   disputed?: { at: string; note: string } | null;
   /** An earlier report this one was judged to be the same story as (kept so stories survive a rebuild). */

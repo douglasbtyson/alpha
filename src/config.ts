@@ -15,10 +15,12 @@ export interface Config {
   fallbacks: boolean;
   /** Model for quick checks (thorough checks use `model`). */
   quickModel: string;
-  /** Effort for quick checks. */
+  /** Effort for quick checks. Low: quick audits are about speed, and thinking was most of their wait. */
   quickEffort: Effort;
   /** Max web searches for quick checks. */
   quickSearches: number;
+  /** Run Opus 5.5 (thorough audits, and a declined quick audit's retry) in fast mode: faster writing, about twice the price. */
+  fastMode: boolean;
   /** Max web searches Claude may run per analysis (0 disables web search). */
   webSearchMaxUses: number;
   /** Max pages Claude may fetch per analysis (0 disables web fetch). */
@@ -29,13 +31,13 @@ export interface Config {
   rdap: boolean;
   /** Shared knowledge base: instant matches and findings from earlier checks. */
   knowledge: boolean;
-  /** Short pre-check that recognizes a story already checked from different screenshots. */
+  /** Short story check, alongside each audit, that recognizes a story already audited from a different screenshot. */
   storyTriage: boolean;
   /** Notify the troonooz iPhone app when checks started from it finish (Expo push service). */
   push: boolean;
   /** While such a check runs, update its notification at each new stage, at most this often (0: only the verdict). */
   pushStageSeconds: number;
-  /** Model for story triage (low effort). */
+  /** Model for story triage (low effort). It runs alongside the audit, so a fast model lets a match cut in early. */
   triageModel: string;
   /** Where finished reports are persisted as JSON. */
   dataDir: string;
@@ -87,8 +89,9 @@ export function loadConfig(): Config {
     model: process.env.TROONOOZ_MODEL?.trim() || "claude-opus-5-5",
     effort: effortRaw,
     quickModel: process.env.TROONOOZ_QUICK_MODEL?.trim() || "claude-haiku-5-5",
-    quickEffort: effort("TROONOOZ_QUICK_EFFORT", "medium"),
-    quickSearches: int("TROONOOZ_QUICK_SEARCHES", 3),
+    quickEffort: effort("TROONOOZ_QUICK_EFFORT", "low"),
+    quickSearches: int("TROONOOZ_QUICK_SEARCHES", 2),
+    fastMode: bool("TROONOOZ_FAST_MODE", true),
     fallbacks: bool("TROONOOZ_FALLBACKS", true),
     webSearchMaxUses: int("TROONOOZ_WEB_SEARCH_MAX_USES", 8),
     webFetchMaxUses: int("TROONOOZ_WEB_FETCH_MAX_USES", 5),
@@ -98,7 +101,7 @@ export function loadConfig(): Config {
     storyTriage: bool("TROONOOZ_STORY_TRIAGE", true),
     push: bool("TROONOOZ_PUSH", true),
     pushStageSeconds: int("TROONOOZ_PUSH_STAGE_SECONDS", 5),
-    triageModel: process.env.TROONOOZ_TRIAGE_MODEL?.trim() || "claude-opus-5-5",
+    triageModel: process.env.TROONOOZ_TRIAGE_MODEL?.trim() || "claude-haiku-5-5",
     dataDir: process.env.TROONOOZ_DATA_DIR ?? "data",
     apiToken: process.env.TROONOOZ_API_TOKEN?.trim() || null,
     publicUrl: process.env.TROONOOZ_PUBLIC_URL?.trim() || null,

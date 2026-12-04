@@ -174,7 +174,7 @@ Key files:
 | `src/knowledge/fingerprint.ts` | Image/video/link/text fingerprints and the two-stage image comparison |
 | `src/knowledge/base.ts` | SQLite knowledge base: instant matches, entity findings, full-text search, RDAP cache |
 | `src/knowledge/findings.ts` | Extracting entities from reports and formatting them for Claude |
-| `src/knowledge/triage.ts` | Story triage: the short pre-check that recognizes a story already audited |
+| `src/knowledge/triage.ts` | Story triage: the short story check, run alongside each audit, that recognizes a story already audited |
 | `src/server/app.ts` | HTTP API, job runner, SSE |
 | `public/` | Web app (vanilla JS, no build step) |
 | `extension/` | Chrome MV3 extension |
@@ -218,15 +218,15 @@ Findings are presented as dated leads with agreement counts (for example "seen i
 
 **3. Stories.** A story groups every audit of the same claim, event, piece of media, or offer. Screenshots of one viral post taken on different phones, or a hoax photo reused with a new caption, end up as one story. Each report shows its story's other audits under **Related audits**.
 
-Stories need reading, not just fingerprints. So when the database holds at least one story, a short **triage** call to Claude (`TROONOOZ_TRIAGE_MODEL`, low effort, images at most 1568px) runs before the full audit:
+Stories need reading, not just fingerprints. So when the database holds at least one story, a short **triage** call to Claude (`TROONOOZ_TRIAGE_MODEL`, Claude Haiku 5.5 by default, low effort, images at most 1568px) runs alongside the full audit, so it adds no wait:
 1. Claude describes the material (summary, claims, named entities, search terms) and calls `find_stories`, which searches the story database. If nothing is similar, triage ends after this one call.
 2. If there are candidates, Claude sees each one's summary, verdict, and thumbnail, and calls `report_story_match` with a confidence. The submitted images are read from the prompt cache on this turn.
-3. With a **high**-confidence match to a story that is fresh, undisputed, used web research if the new request does, and covered the requested focus, the user sees **Already audited: same story** with the latest result and an **Audit this one anyway** button.
-4. Otherwise, a **high** or **medium** match is passed to the full audit as context, and with high confidence the new report joins that story.
+3. With a **high**-confidence match to a story that is fresh, undisputed, used web research if the new request does, and covered the requested focus, the fresh audit stops and the user sees **Already audited: same story** with the latest result and an **Audit this one anyway** button. If the fresh audit is already writing its report by then, it finishes instead and joins the story.
+4. Otherwise, a **high** or **medium** match is passed to the full audit as context (from the start if triage has answered by then, else at the audit's next turn, if it takes one), and with high confidence the new report joins that story.
 
 Reports also join a story automatically when they share a link, text, image, seller website, or identical claim with one of its reports. Triage is only an optimization: if it fails, the full audit runs as usual.
 
-Each triage call has a cost. It pays off only when people often audit the same stories, so watch the `triage:` lines in the server log (candidates, verdict, tokens). Turn it off with `TROONOOZ_STORY_TRIAGE=off`; the deterministic story grouping keeps working without it.
+Each triage call has a cost (small on Haiku), and when it finds a match during a fresh audit, the part of that audit already done is paid for too. Watch the `triage:` lines in the server log (candidates, verdict, seconds, tokens). Turn it off with `TROONOOZ_STORY_TRIAGE=off`; the deterministic story grouping keeps working without it.
 
 **Feedback / Input** (in the app; **Report a problem** on the website). The button on each report asks what looks wrong and marks the report as disputed. A disputed report is never reused for an instant match, and its findings carry a warning when they come up in later audits.
 
@@ -234,10 +234,23 @@ The database also caches domain-registration (RDAP) lookups for 7 days. Turn the
 
 ## Speed
 
-Every report records where its time went: preparing evidence, looking for earlier audits, researching, and writing the report. The breakdown appears under **How this audit was done** and in the server log (for example `done in 64.2s (thorough: prepare 1.1s, earlier audits 0.0s, research 41.5s, writing 21.6s; …)`).
+Every report records where its time went: preparing evidence, looking for earlier audits, researching, writing the report, the story check that ran alongside, and each model turn. The breakdown appears under **How this audit was done** and in the server log, for example:
 
-Two features make audits faster or feel faster:
-- **Quick audit** (a choice on the form, a checkbox in the extension popup, and the default for the iPhone shortcut): Claude Haiku 5.5 instead of Opus, medium effort, at most 3 searches and 1 page read, no zooming, and a shorter report. A quick result is never reused for someone who asks for a thorough audit.
+```
+done in 34.2s (quick: prepare 1.1s, earlier audits 0.0s, research 24.5s, writing 6.6s; 2 turns, 1 searches; story check 3.9s alongside)
+turns: 1: 22.8s (starts 1.4s, 1210 tokens, web_search) · 2: 8.3s (starts 0.9s, 980 tokens, submit_report)
+```
+
+Each turn shows how long it took, how long before Claude started answering, how many tokens it wrote (thinking included), and which tools it called. To see the breakdown of recent audits on Windows, run this in PowerShell from the troonooz folder:
+
+```powershell
+Get-ChildItem data\reports\*.json | Sort-Object LastWriteTime -Descending | Select-Object -First 10 | ForEach-Object { $r = Get-Content $_.FullName -Raw | ConvertFrom-Json; $t = $r.timing; [pscustomobject]@{ When = $_.LastWriteTime.ToString('MMM d h:mm tt'); Mode = $r.input.mode; Total = [int]($t.total_ms/1000); Research = [int]($t.research_ms/1000); Writing = [int]($t.writing_ms/1000); Turns = $r.turns; Tokens = $r.usage.output_tokens; Lookups = ($r.research.lookups | Measure-Object).Count; Searches = ($r.research.queries | Measure-Object).Count } } | Format-Table -AutoSize
+```
+
+What makes audits faster or feel faster:
+- **Quick audit** (a choice on the form, a checkbox in the extension popup, and the default for the iPhone shortcut): Claude Haiku 5.5 instead of Opus, low effort, at most 2 searches and 1 page read, no zooming, and a very short report (at most 2 claims, no background sections). A quick result is never reused for someone who asks for a thorough audit.
+- **Story check alongside the audit:** the triage call above runs at the same time as the audit instead of before it.
+- **Fast mode** for Claude Opus 5.5 (thorough audits, and a quick audit retried on Opus after Haiku declined it): Claude writes up to 2.5 times faster, at twice the price per token (fast mode speeds up writing, not the wait before Claude starts). When fast mode is busy (HTTP 429 or 529), troonooz runs at standard speed for a while (the server log says so). Turn it off with `TROONOOZ_FAST_MODE=off`.
 - **Early verdict:** the report schema puts the verdict first. While Claude writes the report, the score, verdict, and summary appear as a **Preliminary result**, before the full report is finished. These drafts are streamed live but not kept in the job history.
 
 ### Design choices worth knowing
@@ -259,18 +272,19 @@ All settings are environment variables; `.env` is loaded automatically. See `.en
 | `TROONOOZ_MODEL` | `claude-opus-5-5` | Model |
 | `TROONOOZ_EFFORT` | `high` | Effort for thorough audits: `low` · `medium` · `high` · `xhigh` · `max` |
 | `TROONOOZ_QUICK_MODEL` | `claude-haiku-5-5` | Model for quick audits (thorough audits use `TROONOOZ_MODEL`). If it declines an audit, troonooz retries on `TROONOOZ_MODEL`. |
-| `TROONOOZ_QUICK_EFFORT` | `medium` | Effort for quick audits |
-| `TROONOOZ_QUICK_SEARCHES` | `3` | Web searches allowed in a quick audit (it also reads at most 1 page and doesn't zoom) |
+| `TROONOOZ_QUICK_EFFORT` | `low` | Effort for quick audits |
+| `TROONOOZ_QUICK_SEARCHES` | `2` | Web searches allowed in a quick audit (it also reads at most 1 page and doesn't zoom) |
+| `TROONOOZ_FAST_MODE` | `on` | Run Claude Opus 5.5 in fast mode (faster writing, twice the price per token) |
 | `TROONOOZ_FALLBACKS` | `on` | Server-side refusal fallbacks |
 | `TROONOOZ_WEB_SEARCH_MAX_USES` | `8` | Searches per audit (0 disables) |
 | `TROONOOZ_WEB_FETCH_MAX_USES` | `5` | Page fetches per audit (0 disables) |
 | `TROONOOZ_MAX_ZOOMS` | `6` | `inspect_region` calls per audit (0 disables) |
 | `TROONOOZ_RDAP` | `on` | Domain-age lookups via rdap.org |
 | `TROONOOZ_KNOWLEDGE` | `on` | Shared knowledge: instant matches, earlier findings, and stories |
-| `TROONOOZ_STORY_TRIAGE` | `on` | Short pre-check that recognizes a story already checked from a different screenshot |
+| `TROONOOZ_STORY_TRIAGE` | `on` | Short story check, alongside each audit, that recognizes a story already audited from a different screenshot |
 | `TROONOOZ_PUSH` | `on` | Notify the troonooz iPhone app when audits started from it finish (through Expo's push service) |
 | `TROONOOZ_PUSH_STAGE_SECONDS` | `5` | While such an audit runs, its notification pops up again at each new stage, at most this often (0: only the verdict) |
-| `TROONOOZ_TRIAGE_MODEL` | `claude-opus-5-5` | Model for story triage (always low effort) |
+| `TROONOOZ_TRIAGE_MODEL` | `claude-haiku-5-5` | Model for story triage (always low effort; runs alongside the audit) |
 | `TROONOOZ_MAX_FILES` / `_MAX_FILE_MB` | `20` / `100` | Upload limits |
 | `TROONOOZ_MAX_IMAGES` | `40` | Images sent to Claude per audit (after tiling and frame sampling) |
 | `TROONOOZ_VIDEO_FRAMES` | `8` | Frames sampled per server-processed video |

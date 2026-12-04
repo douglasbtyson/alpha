@@ -79,19 +79,21 @@ describe("analyze", () => {
     expect(events.map((e) => e.type)).toEqual(["search", "results", "writing", "draft"]);
   });
 
-  it("runs quick checks with medium effort, few searches, no zooming, and a brevity instruction", async () => {
+  it("runs quick checks with low effort, few searches, no zooming, and a brevity instruction", async () => {
     const ev = await prepareEvidence(input({ files: [{ name: "p.png", mimeType: "image/png", buffer: await solidPng(400, 300, "#00aa00") }] }), config);
     const { streamer, calls } = scripted([message([submit()], "tool_use")]);
     await analyze(ev, { ...opts, mode: "quick" }, config, streamer);
     const p = calls[0]!;
     expect(p.model).toBe("claude-haiku-5-5");
     expect(p.fallbacks).toBeUndefined(); // Haiku has no server-side refusal fallback
-    expect(p.output_config).toEqual({ effort: "medium" });
+    expect(p.output_config).toEqual({ effort: "low" });
+    expect(p.speed).toBeUndefined(); // Haiku has no fast mode
     const tools = p.tools!.map((t) => ("name" in t ? t.name : ""));
     expect(tools).toEqual(["web_search", "web_fetch", "submit_report"]);
-    expect(p.tools!.find((t) => "name" in t && t.name === "web_search")).toMatchObject({ max_uses: 3 });
+    expect(p.tools!.find((t) => "name" in t && t.name === "web_search")).toMatchObject({ max_uses: 2 });
     expect(p.tools!.find((t) => "name" in t && t.name === "web_fetch")).toMatchObject({ max_uses: 1 });
     expect(JSON.stringify(p.messages[0]!.content)).toContain("Quick audit requested");
+    expect(JSON.stringify(p.messages[0]!.content)).toContain("no sections");
   });
 
   it("streams the verdict while the report is written and times both phases", async () => {
@@ -119,6 +121,53 @@ describe("analyze", () => {
     expect(p.fallbacks).toBeUndefined();
     const text = JSON.stringify(p.messages[0]!.content);
     expect(text).toContain("Web research is disabled");
+  });
+
+  it("runs Opus in fast mode, records each turn, and can turn fast mode off", async () => {
+    const ev = await textEvidence();
+    const fast = scripted([message([submit()], "tool_use", { usage: { ...message([], "end_turn").usage, output_tokens: 900, speed: "fast" } })]);
+    const result = await analyze(ev, opts, config, fast.streamer);
+    expect(fast.calls[0]!.speed).toBe("fast");
+    expect(result.timing.turns).toHaveLength(1);
+    expect(result.timing.turns[0]).toMatchObject({ output_tokens: 900, stop: "tool_use", tools: ["submit_report"], speed: "fast" });
+    expect(result.timing.turns[0]!.first_ms).toBeGreaterThanOrEqual(0);
+
+    const standard = scripted([message([submit()], "tool_use")]);
+    await analyze(ev, opts, testConfig({ fastMode: false }), standard.streamer);
+    expect(standard.calls[0]!.speed).toBeUndefined();
+  });
+
+  it("adds context that arrived during the audit at its next turn, once", async () => {
+    const ev = await textEvidence();
+    const lookup = { type: "tool_use", id: "toolu_lookup", name: "lookup_prior_findings", input: { query: "shark highway", kind: "any" } };
+    const { streamer, calls } = scripted([message([lookup], "tool_use"), message([lookup], "tool_use"), message([submit()], "tool_use")]);
+    const knowledge = { search: () => ({ text: "", urls: [], count: 0 }), priorUrls: [] };
+    let late: string | null = "STORY: shark photo (arrived late)";
+    const lateContext = () => {
+      const text = late;
+      late = null;
+      return text;
+    };
+    await analyze(ev, { ...opts, knowledge, lateContext }, config, streamer);
+    const added = (i: number) => JSON.stringify(calls[i]!.messages.at(-1)!.content);
+    expect(added(1)).toContain("arrived late");
+    expect(added(2)).not.toContain("arrived late");
+  });
+
+  it("stops between turns when its signal fires", async () => {
+    const ev = await textEvidence();
+    const stop = new AbortController();
+    const lookup = { type: "tool_use", id: "toolu_lookup", name: "lookup_prior_findings", input: { query: "q", kind: "any" } };
+    const { streamer, calls } = scripted([
+      () => {
+        stop.abort();
+        return message([lookup], "tool_use");
+      },
+      message([submit()], "tool_use"),
+    ]);
+    const knowledge = { search: () => ({ text: "", urls: [], count: 0 }), priorUrls: [] };
+    await expect(analyze(ev, { ...opts, knowledge, signal: stop.signal }, config, streamer)).rejects.toMatchObject({ code: "cancelled" });
+    expect(calls).toHaveLength(1);
   });
 
   it("flags cited URLs the research never surfaced", async () => {

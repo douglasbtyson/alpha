@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { anthropicStreamer, type Streamer } from "./analysis/analyzer.js";
+import { anthropicStreamer, supportsFast, type Streamer } from "./analysis/analyzer.js";
 import { demoStreamer } from "./analysis/demo.js";
 import { hasFfmpeg } from "./analysis/video.js";
 import { loadConfig } from "./config.js";
@@ -26,7 +26,7 @@ if (config.demo) {
   try {
     // Resolves ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, an `ant auth login` profile, or workload identity.
     const client = new Anthropic();
-    streamer = anthropicStreamer(client);
+    streamer = anthropicStreamer(client, (line) => console.log(line));
     triage = claudeTriage((params) => client.beta.messages.create(params), config);
     // The SDK resolves profiles and federation lazily, so this is a best-effort check for the UI.
     claudeConfigured =
@@ -63,7 +63,9 @@ const server = app.listen(config.port, config.host, async (err?: Error) => {
     console.log("DEMO MODE: every analysis returns a fixed sample report. Unset TROONOOZ_DEMO to use Claude.");
   } else {
     console.log(
-      `Thorough audits: ${config.model} (effort ${config.effort}). Quick audits: ${config.quickModel} (effort ${config.quickEffort}). Web search ${config.webSearchMaxUses > 0 ? "on" : "off"}.`,
+      `Thorough audits: ${config.model} (effort ${config.effort}${config.fastMode && supportsFast(config.model) ? ", fast mode" : ""}). ` +
+        `Quick audits: ${config.quickModel} (effort ${config.quickEffort}, up to ${Math.min(config.quickSearches, config.webSearchMaxUses)} searches). ` +
+        `Story check: ${config.knowledge && config.storyTriage ? `${config.triageModel}, alongside each audit` : "off"}. Web search ${config.webSearchMaxUses > 0 ? "on" : "off"}.`,
     );
   }
   if (!(await hasFfmpeg())) console.log("ffmpeg not found: raw video uploads need browser-side frame extraction.");

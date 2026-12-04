@@ -22,6 +22,12 @@
 - Tapping the picture at the top opens the original screenshot full size (the server keeps it: `GET /api/reports/:id/original`).
 - Tapping a branch turns the ring to bring it to the front and center, then that branch's own screen grows across the phone with its details under its title (no separate screen under the tree). The open screen holds still while the tree sways behind it; screens behind it fade so its words stay readable. Nothing opens by itself while an audit runs.
 
+## Audit speed
+
+- The owner mostly runs quick audits (Back Tap). In December 2026 they took 36–101 seconds, mostly "research". Since then: quick audits use low effort, at most 2 searches, and a very short report (`QUICK_INSTRUCTION` in `src/analysis/prompts.ts`); the story check (triage) runs on Haiku alongside the audit instead of before it; Opus runs in fast mode (`TROONOOZ_FAST_MODE`).
+- Each report's `timing.turns` and the server log's `turns:` line show every model turn (seconds, time before Claude started, tokens, tools). Look there before guessing where time goes; the PowerShell command in README's **Speed** section lists recent audits.
+- Settings in the owner's own `.env` override these defaults, and the server's startup line shows what is in effect.
+
 ## The owner's setup
 
 - troonooz runs on their Windows PC (PowerShell). PowerShell blocks `npm`/`npx` scripts there, so always write commands as `npm.cmd` and `npx.cmd`.

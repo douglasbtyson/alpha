@@ -510,6 +510,8 @@ function timingText(t) {
   const s = (ms) => `${Math.round(ms / 1000)}s`;
   const parts = [`researching ${s(t.research_ms)}`, `writing the report ${s(t.writing_ms)}`, `preparing ${s(t.prepare_ms)}`];
   if (t.reuse_ms >= 500) parts.push(`looking up earlier results ${s(t.reuse_ms)}`);
+  // The story check runs alongside the audit, so it isn't added to the total.
+  if (t.triage_ms >= 500) parts.push(`comparing with earlier stories ${s(t.triage_ms)} (alongside)`);
   return `${s(t.total_ms)} in total: ${parts.join(", ")}`;
 }
 

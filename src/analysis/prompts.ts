@@ -97,6 +97,6 @@ export type CheckMode = "quick" | "thorough";
 export const QUICK_INSTRUCTION =
   "Quick audit requested: the user wants a fast answer. Verify only what matters most, with at most a few targeted searches " +
   "on the central claim, the seller's reputation, or the image's origin, and skip reading pages unless it is essential. " +
-  "Keep the report extra short: at most 3 claims, 2 findings per media item, 1-2 recommendations, " +
-  "and 2 short background sections. " +
+  "Keep the report extra short: at most 2 claims, 2 findings per media item, 3 red flags, 3 green flags, 4 sources, " +
+  "1 recommendation, and 1-2 limitations; background is the one simple explanation with no sections (sections: []). " +
   "Note in limitations that this was a quick audit.";

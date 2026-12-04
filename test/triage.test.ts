@@ -62,7 +62,7 @@ describe("story triage", () => {
   it("stops after one cheap call when no story is similar", async () => {
     const { create, calls } = scriptedCreate([message([find], "tool_use")]);
     const searched: string[] = [];
-    const result = await claudeTriage(create, testConfig())(await evidence(), (text) => {
+    const result = await claudeTriage(create, testConfig({ triageModel: "claude-opus-5-5" }))(await evidence(), (text) => {
       searched.push(text);
       return [];
     });
@@ -111,9 +111,9 @@ describe("story triage", () => {
     expect(await claudeTriage(chatty.create, testConfig())(await evidence(), () => [card("st_a")])).toMatchObject({ signature: null, verdict: null });
   });
 
-  it("omits server-side fallbacks for models that don't support them", async () => {
+  it("runs on Haiku by default, without server-side fallbacks (it has none)", async () => {
     const { create, calls } = scriptedCreate([message([find], "tool_use")]);
-    await claudeTriage(create, testConfig({ triageModel: "claude-haiku-5-5" }))(await evidence(), () => []);
+    await claudeTriage(create, testConfig())(await evidence(), () => []);
     expect(calls[0]!.model).toBe("claude-haiku-5-5");
     expect(calls[0]!.fallbacks).toBeUndefined();
     expect(calls[0]!.betas).toBeUndefined();

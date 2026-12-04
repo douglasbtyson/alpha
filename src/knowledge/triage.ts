@@ -6,7 +6,7 @@ import type { Config } from "../config.js";
 import type { StoryCard } from "./base.js";
 
 /**
- * Story triage: a short, low-effort Claude call before the full analysis that
+ * Story triage: a short, low-effort Claude call, run alongside the full analysis, that
  * recognizes when new material is a story troonooz already checked, even when
  * it is a different screenshot, crop, caption, or account.
  *

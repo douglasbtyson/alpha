@@ -42,9 +42,10 @@ export interface StreamHooks {
 
 /**
  * Sends one streaming request and resolves with the complete message. The
- * indirection lets tests substitute a scripted model.
+ * indirection lets tests substitute a scripted model. `signal` stops the request
+ * (an audit made unnecessary by a match found while it ran).
  */
-export type Streamer = (params: MessageParams, hooks: StreamHooks) => Promise<BetaMessage>;
+export type Streamer = (params: MessageParams, hooks: StreamHooks, signal?: AbortSignal) => Promise<BetaMessage>;
 
 /** A tool's input came back as JSON that couldn't be read even after repair; the turn should be re-run. */
 export class ToolInputError extends Error {}
@@ -88,9 +89,49 @@ function isToolInputParseError(err: unknown): boolean {
   return err instanceof Anthropic.AnthropicError && !(err instanceof Anthropic.APIError) && /Unable to parse tool parameter JSON/.test(err.message);
 }
 
-export function anthropicStreamer(client: Anthropic): Streamer {
-  return async (params, hooks) => {
-    const stream = client.beta.messages.stream(params);
+/** Models that run in fast mode with no beta header or special access. */
+export function supportsFast(model: string): boolean {
+  return /^claude-(opus-5-5|fable-5-2|mythos-5-2)(\b|$)/.test(model);
+}
+
+/** Fast mode is busy (its own rate limit, or out of capacity): run at standard speed instead. */
+function fastUnavailable(err: unknown): boolean {
+  return err instanceof Anthropic.APIError && (err.status === 429 || err.status === 529);
+}
+
+/** How long to stay at standard speed after fast mode was busy: its retry-after, else a minute (at most ten). */
+function fastPauseMs(err: unknown): number {
+  const header = err instanceof Anthropic.APIError ? err.headers?.get("retry-after") : null;
+  const seconds = header ? Number.parseFloat(header) : NaN;
+  return Math.min(600, Number.isFinite(seconds) && seconds > 0 ? seconds : 60) * 1000;
+}
+
+export function anthropicStreamer(client: Anthropic, log: (line: string) => void = () => {}): Streamer {
+  // When fast mode is busy, every audit runs at standard speed until this time.
+  let fastPausedUntil = 0;
+  const standard = (params: MessageParams): MessageParams => {
+    const { speed: _speed, ...rest } = params;
+    return rest;
+  };
+  const once = streamOnce(client);
+  return async (params, hooks, signal) => {
+    if (params.speed !== "fast") return once(params, hooks, { signal });
+    if (Date.now() < fastPausedUntil) return once(standard(params), hooks, { signal });
+    try {
+      // No automatic retries: if fast mode is busy, standard speed now beats fast mode later.
+      return await once(params, hooks, { signal, maxRetries: 0 });
+    } catch (err) {
+      if (!fastUnavailable(err)) throw err;
+      fastPausedUntil = Date.now() + fastPauseMs(err);
+      log(`[troonooz] fast mode busy (HTTP ${(err as InstanceType<typeof Anthropic.APIError>).status}); using standard speed for ${Math.round((fastPausedUntil - Date.now()) / 1000)}s`);
+      return once(standard(params), hooks, { signal });
+    }
+  };
+}
+
+function streamOnce(client: Anthropic) {
+  return async (params: MessageParams, hooks: StreamHooks, options: { signal?: AbortSignal; maxRetries?: number }): Promise<BetaMessage> => {
+    const stream = client.beta.messages.stream(params, options);
     // Track the tool block being written and pass its raw fragments on. (The SDK's own
     // "inputJson" event parses each snapshot and fails the stream if a fragment can't be parsed.)
     let tool: { index: number; name: string } | null = null;
@@ -133,7 +174,7 @@ export function anthropicStreamer(client: Anthropic): Streamer {
   };
 }
 
-export type AnalysisErrorCode = "refusal" | "incomplete" | "invalid_output";
+export type AnalysisErrorCode = "refusal" | "incomplete" | "invalid_output" | "cancelled";
 
 export class AnalysisError extends Error {
   constructor(
@@ -159,9 +200,23 @@ export interface AnalysisResult {
   turns: number;
   zooms: number;
   research: { queries: string[]; fetched: string[]; lookups?: string[]; urlsSeen: number; unseenCitedUrls: string[] };
-  /** Milliseconds spent researching (until the report started) and writing the report. */
-  timing: { research_ms: number; writing_ms: number };
+  /** Milliseconds spent researching (until the report started) and writing the report, and each model turn. */
+  timing: { research_ms: number; writing_ms: number; turns: TurnTiming[] };
   usage: UsageTotals;
+}
+
+/** One model turn of an audit: where its time went, for the server log and the report. */
+export interface TurnTiming {
+  /** The whole turn, from sending the request to the complete reply. */
+  ms: number;
+  /** Until the reply's first block started (thinking, text, or a tool call). */
+  first_ms: number | null;
+  output_tokens: number;
+  stop: string;
+  /** Tools called this turn, e.g. "web_search", "lookup_prior_findings", "submit_report". */
+  tools: string[];
+  /** "fast" when the turn ran in fast mode. */
+  speed?: string;
 }
 
 /** Access to findings from earlier checks (the knowledge base), if enabled. */
@@ -183,6 +238,13 @@ export interface AnalyzeOptions {
   mode?: CheckMode;
   /** Use this model instead of the mode's (e.g. to retry a declined quick check on the thorough model). */
   model?: string;
+  /** Stops the audit (a match found while it ran made it unnecessary). */
+  signal?: AbortSignal;
+  /**
+   * Context that arrived after the audit started (a story recognized alongside it). Asked before
+   * each further turn; text it returns is added once, after that turn's tool results.
+   */
+  lateContext?: () => string | null;
 }
 
 /** What a check may spend, by mode. */
@@ -356,6 +418,16 @@ export async function analyze(
     tools,
     tool_choice: { type: "auto" as const },
     ...(config.fallbacks && supportsFallbacks(limits.model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
+    // Faster writing at a higher price; the streamer drops to standard speed when fast mode is busy.
+    ...(config.fastMode && supportsFast(limits.model) ? { speed: "fast" as const } : {}),
+  };
+
+  const turnTimings: TurnTiming[] = [];
+  let turnStartedAt = 0;
+  let firstBlockAt: number | null = null;
+  const addLateContext = (content: ContentBlockParam[]) => {
+    const text = options.lateContext?.();
+    if (text) content.push({ type: "text", text });
   };
 
   const ledger = new UrlLedger();
@@ -380,6 +452,7 @@ export async function analyze(
 
   const hooks: StreamHooks = {
     onBlockStart: (block) => {
+      firstBlockAt ??= Date.now();
       if (block.type === "thinking" && !announcedThinking) {
         announcedThinking = true;
         progress({ type: "thinking" });
@@ -477,10 +550,14 @@ export async function analyze(
 
   let badJson = 0;
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
+    if (options.signal?.aborted) throw new AnalysisError("cancelled", "The audit was stopped.");
     let msg: BetaMessage;
+    turnStartedAt = Date.now();
+    firstBlockAt = null;
     try {
-      msg = await streamer({ ...baseParams, messages }, hooks);
+      msg = await streamer({ ...baseParams, messages }, hooks, options.signal);
     } catch (err) {
+      if (options.signal?.aborted) throw new AnalysisError("cancelled", "The audit was stopped.");
       // Garbled tool input there was no repairing: ask again once (there is no tool_use to answer).
       if (!(err instanceof ToolInputError) || ++badJson > MAX_BAD_JSON) {
         if (err instanceof ToolInputError) throw new AnalysisError("invalid_output", "The model's report came back garbled twice. Try the audit again.");
@@ -490,6 +567,8 @@ export async function analyze(
       continue;
     }
 
+    // A model that doesn't watch the signal (the demo) still stops here.
+    if (options.signal?.aborted) throw new AnalysisError("cancelled", "The audit was stopped.");
     usage.input_tokens += msg.usage.input_tokens;
     usage.output_tokens += msg.usage.output_tokens;
     usage.cache_read_input_tokens += msg.usage.cache_read_input_tokens ?? 0;
@@ -497,6 +576,14 @@ export async function analyze(
     usage.web_search_requests += msg.usage.server_tool_use?.web_search_requests ?? 0;
     usage.web_fetch_requests += msg.usage.server_tool_use?.web_fetch_requests ?? 0;
     ledger.collect(msg.content);
+    turnTimings.push({
+      ms: Date.now() - turnStartedAt,
+      first_ms: firstBlockAt === null ? null : firstBlockAt - turnStartedAt,
+      output_tokens: msg.usage.output_tokens,
+      stop: msg.stop_reason ?? "unknown",
+      tools: msg.content.filter((b) => b.type === "tool_use" || b.type === "server_tool_use").map((b) => (b as { name: string }).name),
+      ...(msg.usage.speed === "fast" ? { speed: "fast" } : {}),
+    });
 
     if (msg.stop_reason === "refusal") {
       const category = msg.stop_details?.category;
@@ -532,7 +619,7 @@ export async function analyze(
           turns: turn,
           zooms,
           research: { queries: ledger.queries, fetched: ledger.fetched, lookups, urlsSeen: ledger.size, unseenCitedUrls: unseen },
-          timing: { research_ms: writeStart - startedAt, writing_ms: finishedAt - writeStart },
+          timing: { research_ms: writeStart - startedAt, writing_ms: finishedAt - writeStart, turns: turnTimings },
           usage,
         };
       }
@@ -573,6 +660,7 @@ export async function analyze(
                 : { type: "tool_result", tool_use_id: t.id, is_error: true, content: `Unknown tool "${t.name}".` },
         ),
       );
+      addLateContext(results);
       if (turn >= MAX_TURNS - 2) results.push({ type: "text", text: NUDGE_SUBMIT });
       messages.push({ role: "assistant", content: msg.content }, { role: "user", content: results });
       continue;

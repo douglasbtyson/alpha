@@ -278,7 +278,7 @@ function message(content: ContentBlock[], stop: BetaMessage["stop_reason"]): Bet
 /** Pick the sample that best matches the request, then replay it with realistic pacing. */
 export function demoStreamer(opts: { delayMs?: number } = {}): Streamer {
   const delay = opts.delayMs ?? 700;
-  return async (params, hooks) => {
+  return async (params, hooks, signal) => {
     const first = params.messages[0]?.content ?? "";
     const userText =
       typeof first === "string" ? first : first.map((b) => (b.type === "text" ? b.text : "")).join("\n");
@@ -289,6 +289,7 @@ export function demoStreamer(opts: { delayMs?: number } = {}): Streamer {
 
     const blocks: ContentBlock[] = [];
     const emit = async (block: ContentBlock) => {
+      signal?.throwIfAborted();
       hooks.onBlockStart?.(block);
       await sleep(delay);
       hooks.onBlock?.(block);

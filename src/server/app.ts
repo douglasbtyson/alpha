@@ -6,7 +6,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { analyze, AnalysisError, type KnowledgeAccess, type Streamer } from "../analysis/analyzer.js";
+import { analyze, AnalysisError, type KnowledgeAccess, type Streamer, type TurnTiming } from "../analysis/analyzer.js";
 import { lookupDomain, type DomainInfo } from "../analysis/domain.js";
 import { evidenceDomains, InputError, prepareEvidence, resolveDomains, type PreparedEvidence } from "../analysis/evidence.js";
 import { focusCovers, formatGroups, formatStories, groupUrls, modeCovers, type KnowledgeBase, type StoryCard } from "../knowledge/base.js";
@@ -25,9 +25,29 @@ import {
 } from "../analysis/input.js";
 import { hasFfmpeg } from "../analysis/video.js";
 import type { Config } from "../config.js";
-import { JobStore, type Job, type JobEvent } from "./jobs.js";
+import { JobStore, type Job, type JobEvent, type MatchInfo } from "./jobs.js";
 import { finishedMessage, isPushToken, startedMessage, type PushNotifier } from "./push.js";
 import { ID_RE, ReportStore, SetupStore, shortcutLink, type AnalysisRecord } from "./store.js";
+
+/** Each model turn in a few words, for the server log: "1: 12.3s (starts 1.1s, 840 tokens, web_search) · 2: …". */
+export function describeTurns(turns: TurnTiming[]): string {
+  const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
+  return turns
+    .map((t, i) => {
+      const parts = [t.first_ms === null ? null : `starts ${sec(t.first_ms)}`, `${t.output_tokens} tokens`, t.tools.length ? t.tools.join("+") : t.stop, t.speed === "fast" ? "fast" : null];
+      return `${i + 1}: ${sec(t.ms)} (${parts.filter(Boolean).join(", ")})`;
+    })
+    .join(" · ");
+}
+
+/** What the story check (triage) found, once it has finished. */
+interface StoryOutcome {
+  signature: StorySignature | null;
+  /** The story it most likely belongs to (high or medium confidence). */
+  card: StoryCard | null;
+  /** True when that match is high confidence. */
+  high: boolean;
+}
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** public/ sits at the repo root, two levels up from src/server and dist/server. */
@@ -450,52 +470,77 @@ export function createApp(deps: AppDeps): express.Express {
         }
       }
 
-      // Layer 1.5: the same story, recognized from a different screenshot, crop, or caption.
+      // Layer 1.5: the same story, recognized from a different screenshot, crop, or caption. This
+      // runs alongside the rest of the audit, not before it, so it adds no wait. A confident match to
+      // an audit that can be reused stops the fresh audit (unless it is already writing its report);
+      // a likely match is added as context, at the start if it is ready by then, else at the next turn.
       let linkTo: string | null = opts.linkTo ?? null;
       let signature: StorySignature | null = opts.signature ?? null;
-      let storyLeads: StoryCard[] = [];
+      const stopper = new AbortController();
+      const side: { story: StoryOutcome | null; stoppedFor: MatchInfo | null; writing: boolean; ms: number; leadSent: boolean } = {
+        story: null,
+        stoppedFor: null,
+        writing: false,
+        ms: 0,
+        leadSent: false,
+      };
       const readable = evidence.images.length + evidence.remoteImages.length > 0 || Boolean(evidence.text || evidence.page?.text || evidence.page?.selection);
-      if (kb && deps.triage && config.storyTriage && opts.reuse && !linkTo && readable && kb.storyCount(config.demo) > 0) {
-        status("Comparing with stories audited before");
-        try {
-          const t = await deps.triage(evidence, (text) => kb.findStories(text, { demo: config.demo }));
-          signature = t.signature;
-          log(
-            `[troonooz] ${job.id} triage: ${t.candidates.length} candidate(s), ${t.verdict?.storyId ? `${t.verdict.confidence} match ${t.verdict.storyId}` : "no match"} (${t.usage.input_tokens + t.usage.cache_read_input_tokens} in / ${t.usage.output_tokens} out tokens)`,
-          );
-          const card = t.verdict?.storyId ? t.candidates.find((c) => c.id === t.verdict!.storyId) : undefined;
-          if (card) storyLeads.push(card);
-          if (card && t.verdict!.confidence === "high") {
-            linkTo = card.latestReport;
-            const usable =
-              card.reusable && (!input.webResearch || card.webResearch) && focusCovers(card.focus, input.focus) && modeCovers(card.mode, mode);
-            const summary = usable ? store.summary(card.latestReport) : null;
-            if (summary) {
-              job.matched(
-                {
-                  id: card.latestReport,
-                  created_at: summary.created_at,
-                  matched_on: ["story"],
-                  headline: summary.headline,
-                  rating: summary.rating,
-                  trust_score: summary.trust_score,
-                  thumbnail: summary.thumbnail,
-                  story: { id: card.id, title: card.title, checks: card.checks, reason: t.verdict!.reason },
-                },
-                { input, evidence, linkTo: card.latestReport, signature },
-              );
-              log(`[troonooz] ${job.id} matched story ${card.id} (latest report ${card.latestReport})`);
-              return;
-            }
-          }
-        } catch (err) {
-          // Triage only saves work; never let it stop a check.
-          log(`[troonooz] ${job.id} story triage skipped: ${(err as Error).message}`);
-        }
-      }
+      const triage = deps.triage;
+      const triageTask =
+        kb && triage && config.storyTriage && opts.reuse && !linkTo && readable && kb.storyCount(config.demo) > 0
+          ? (async () => {
+              const t0 = Date.now();
+              try {
+                const t = await triage(ev, (text) => kb.findStories(text, { demo: config.demo }));
+                log(
+                  `[troonooz] ${job.id} triage: ${t.candidates.length} candidate(s), ${t.verdict?.storyId ? `${t.verdict.confidence} match ${t.verdict.storyId}` : "no match"} in ${((Date.now() - t0) / 1000).toFixed(1)}s (${t.usage.input_tokens + t.usage.cache_read_input_tokens} in / ${t.usage.output_tokens} out tokens)`,
+                );
+                const card = (t.verdict?.storyId && t.candidates.find((c) => c.id === t.verdict!.storyId)) || null;
+                const high = Boolean(card && t.verdict!.confidence === "high");
+                let match: MatchInfo | null = null;
+                if (card && high) {
+                  const usable =
+                    card.reusable && (!input.webResearch || card.webResearch) && focusCovers(card.focus, input.focus) && modeCovers(card.mode, mode);
+                  const summary = usable ? store.summary(card.latestReport) : null;
+                  if (summary) {
+                    match = {
+                      id: card.latestReport,
+                      created_at: summary.created_at,
+                      matched_on: ["story"],
+                      headline: summary.headline,
+                      rating: summary.rating,
+                      trust_score: summary.trust_score,
+                      thumbnail: summary.thumbnail,
+                      story: { id: card.id, title: card.title, checks: card.checks, reason: t.verdict!.reason },
+                    };
+                  }
+                }
+                side.story = { signature: t.signature, card, high };
+                if (match && !side.writing && job.status === "running") {
+                  side.stoppedFor = match;
+                  stopper.abort();
+                }
+              } catch (err) {
+                // Triage only saves work; never let it stop a check.
+                log(`[troonooz] ${job.id} story triage skipped: ${(err as Error).message}`);
+              } finally {
+                side.ms = Date.now() - t0;
+              }
+            })()
+          : null;
+      /** Shows the earlier audit a story match pointed to, instead of finishing a fresh one. */
+      const showStoryMatch = (match: MatchInfo) => {
+        job.matched(match, { input, evidence: ev, linkTo: match.id, signature: side.story?.signature ?? null });
+        log(`[troonooz] ${job.id} matched story ${match.story?.id} (latest report ${match.id})`);
+      };
 
       reuseMs = Date.now() - reuseStarted;
       evidence.domains = await time(() => resolveDomains(ev, config, status, domainLookup), (ms) => (prepareMs += ms));
+      if (side.stoppedFor) return showStoryMatch(side.stoppedFor);
+      // A story recognized by now goes into the audit's evidence from the start.
+      const storyLeads: StoryCard[] = side.story?.card ? [side.story.card] : [];
+      if (side.story?.card) side.leadSent = true;
+      if (side.story?.high && side.story.card) linkTo = side.story.card.latestReport;
       const relatedStarted = Date.now();
 
       // Layer 2: what earlier checks found about the same entities.
@@ -526,19 +571,54 @@ export function createApp(deps: AppDeps): express.Express {
 
       prepareMs += Date.now() - relatedStarted;
       status(config.demo ? "Running demo analysis (sample data)" : mode === "quick" ? "Running a quick audit with Claude" : "Analyzing with Claude");
+      // A story recognized after the audit started joins it at its next turn, if it takes another.
+      const lateContext = () => {
+        const card = side.story?.card;
+        if (!card || side.leadSent) return null;
+        side.leadSent = true;
+        return (
+          "Prior troonooz findings that arrived during this audit: a story audited before that may be the same as this material. " +
+          "It is a dated lead, not a verified fact: reuse what is recent and well sourced, and re-verify anything stale, thin, or disputed.\n" +
+          formatStories([card])
+        );
+      };
       const run = (model?: string) =>
-        analyze(evidence!, { focus: input.focus, webResearch: input.webResearch, source: input.source, knowledge, mode, model }, config, deps.streamer!, (e) =>
-          job.progress(e),
+        analyze(
+          evidence!,
+          { focus: input.focus, webResearch: input.webResearch, source: input.source, knowledge, mode, model, signal: stopper.signal, lateContext },
+          config,
+          deps.streamer!,
+          (e) => {
+            if (e.type === "writing") side.writing = true;
+            job.progress(e);
+          },
         );
       let result;
       try {
-        result = await run();
+        try {
+          result = await run();
+        } catch (err) {
+          // A confident story match turned up while this audit was researching: show that instead.
+          if (side.stoppedFor && err instanceof AnalysisError && err.code === "cancelled") return showStoryMatch(side.stoppedFor);
+          throw err;
+        }
       } catch (err) {
         // The quick model has no server-side refusal fallback; retry a declined quick check on the main model.
         if (!(err instanceof AnalysisError && err.code === "refusal" && mode === "quick" && config.quickModel !== config.model)) throw err;
         log(`[troonooz] ${job.id} quick audit declined by ${config.quickModel}; retrying on ${config.model}`);
         status(`Retrying with ${config.model}`);
-        result = await run(config.model);
+        try {
+          result = await run(config.model);
+        } catch (retryErr) {
+          if (side.stoppedFor && retryErr instanceof AnalysisError && retryErr.code === "cancelled") return showStoryMatch(side.stoppedFor);
+          throw retryErr;
+        }
+      }
+      // The story check normally finished long ago; wait a little if not, so this report can join its story.
+      if (triageTask) await Promise.race([triageTask, new Promise((resolve) => setTimeout(resolve, 15_000).unref())]);
+      if (side.story) {
+        signature = side.story.signature ?? signature;
+        if (side.story.high && side.story.card && !linkTo) linkTo = side.story.card.latestReport;
       }
       const record: AnalysisRecord = {
         id: job.id,
@@ -571,9 +651,12 @@ export function createApp(deps: AppDeps): express.Express {
         timing: {
           prepare_ms: prepareMs,
           reuse_ms: reuseMs,
+          // The story check ran alongside the audit, so it isn't part of the total.
+          ...(triageTask ? { triage_ms: side.ms } : {}),
           research_ms: result.timing.research_ms,
           writing_ms: result.timing.writing_ms,
           total_ms: Date.now() - started,
+          turns: result.timing.turns,
         },
       };
       await store.save(record);
@@ -594,8 +677,9 @@ export function createApp(deps: AppDeps): express.Express {
       job.done();
       const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
       log(
-        `[troonooz] ${job.id} done in ${sec(Date.now() - started)} (${mode}: prepare ${sec(prepareMs)}, earlier audits ${sec(reuseMs)}, research ${sec(result.timing.research_ms)}, writing ${sec(result.timing.writing_ms)}; ${result.turns} turns, ${result.research.queries.length} searches)`,
+        `[troonooz] ${job.id} done in ${sec(Date.now() - started)} (${mode}: prepare ${sec(prepareMs)}, earlier audits ${sec(reuseMs)}, research ${sec(result.timing.research_ms)}, writing ${sec(result.timing.writing_ms)}; ${result.turns} turns, ${result.research.queries.length} searches${triageTask ? `; story check ${sec(side.ms)} alongside` : ""})`,
       );
+      log(`[troonooz] ${job.id} turns: ${describeTurns(result.timing.turns)}`);
     } catch (err) {
       const fe = friendlyError(err, config.model, claudeConfigured);
       if (fe.internal) console.error(`[troonooz] ${job.id} failed:`, err);

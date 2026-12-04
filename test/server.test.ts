@@ -476,6 +476,75 @@ describe("HTTP API", () => {
       expect(second.status).toBe("done");
     });
 
+    /**
+     * The story check runs alongside the audit. `during` is the second audit's model: it decides when
+     * the story check may answer (`release`) and waits for it with `settled`.
+     */
+    async function raceApp(during: (ctx: { release(): void; settled(): Promise<void> }) => Streamer) {
+      const config = testConfig({ dataDir: dir, demo: true });
+      const store = new ReportStore(dir);
+      await store.init();
+      kb = new KnowledgeBase(dir);
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      let answered!: () => void;
+      const done = new Promise<void>((r) => (answered = r));
+      const triage: TriageRunner = async (_ev, find) => {
+        await gate;
+        const candidates = find("shark flooded highway hoax storm");
+        setTimeout(answered, 0); // after the server has read the answer
+        return {
+          signature: { description: "shark photo on a flooded highway", claims: [], entities: [], search_terms: "shark flooded highway" },
+          candidates,
+          verdict: candidates[0] ? { storyId: candidates[0].id, confidence: "high", reason: "Same doctored shark photo." } : null,
+          model: "test",
+          usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0 },
+        };
+      };
+      const demo = demoStreamer({ delayMs: 0 });
+      let calls = 0;
+      const second = during({ release, settled: () => done });
+      const streamer: Streamer = (params, hooks, signal) => (calls++ === 0 ? demo(params, hooks, signal) : second(params, hooks, signal));
+      return { app: createApp({ config, streamer, store, jobs, knowledge: kb, triage, log: () => {} }), store };
+    }
+
+    it("stops a fresh audit when a confident story match arrives while it researches", async () => {
+      let stopped = false;
+      const { app, store } = await raceApp(({ release }) => async (_params, _hooks, signal) => {
+        release();
+        await new Promise<void>((_, reject) =>
+          signal!.addEventListener("abort", () => {
+            stopped = true;
+            reject(new Error("aborted"));
+          }),
+        );
+        throw new Error("unreachable");
+      });
+      const first = await submit(app, await photo(21));
+      const second = await submit(app, await photo(22));
+      expect(stopped).toBe(true);
+      expect(second.status).toBe("matched");
+      expect((second.events.at(-1) as { match: { id: string; matched_on: string[] } }).match).toMatchObject({ id: first.id, matched_on: ["story"] });
+      expect(await store.get(second.id)).toBeNull();
+    });
+
+    it("lets an audit that is already writing its report finish, and joins it to the story", async () => {
+      const demo = demoStreamer({ delayMs: 0 });
+      const { app, store } = await raceApp(({ release, settled }) => async (params, hooks, signal) => {
+        hooks.onBlockStart?.({ type: "tool_use", id: "toolu_w", name: "submit_report", input: {} } as Parameters<NonNullable<typeof hooks.onBlockStart>>[0]);
+        release();
+        await settled();
+        return demo(params, hooks, signal);
+      });
+      const first = await submit(app, await photo(23));
+      const second = await submit(app, await photo(24));
+      expect(second.status).toBe("done");
+      const record = await store.get(second.id);
+      expect(record!.linked_to).toBe(first.id);
+      expect(record!.timing!.triage_ms).toBeGreaterThanOrEqual(0);
+      expect(kb!.storyIdOf(second.id)).toBe(kb!.storyIdOf(first.id));
+    });
+
     it("doesn't reuse a story check that covered a different focus, but still links the new report", async () => {
       const { app } = await storyApp("high");
       const first = await submit(app, await photo(17), ["media"]);
