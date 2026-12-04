@@ -96,6 +96,18 @@ describe("analyze", () => {
     expect(JSON.stringify(p.messages[0]!.content)).toContain("no sections");
   });
 
+  it("leaves the lookup tool out of quick audits (earlier findings are already in the evidence)", async () => {
+    const ev = await textEvidence();
+    const knowledge = { search: () => ({ text: "", urls: [], count: 0 }), priorUrls: [] };
+    const names = async (mode: "quick" | "thorough") => {
+      const { streamer, calls } = scripted([message([submit()], "tool_use")]);
+      await analyze(ev, { ...opts, knowledge, mode }, config, streamer);
+      return calls[0]!.tools!.map((t) => ("name" in t ? t.name : ""));
+    };
+    expect(await names("quick")).not.toContain("lookup_prior_findings");
+    expect(await names("thorough")).toContain("lookup_prior_findings");
+  });
+
   it("streams the verdict while the report is written and times both phases", async () => {
     const ev = await textEvidence();
     // Claude writes fields in schema order, which puts the verdict first.
@@ -214,6 +226,41 @@ describe("analyze", () => {
     const feedback = calls[1]!.messages.at(-1)!.content as ToolResult[];
     expect(feedback[0]).toMatchObject({ type: "tool_result", tool_use_id: "t1", is_error: true });
     expect(String(feedback[0]!.content)).toContain("verdict");
+  });
+
+  it("fixes small format slips itself instead of asking for the whole report again", async () => {
+    const ev = await textEvidence();
+    const { verdict, site: _site, ...rest } = SAMPLE_NEWS_REPORT;
+    const sloppy = {
+      ...rest,
+      verdict: { ...verdict, rating: "Untrustworthy", trust_score: "12", would_raise: null },
+      background: { simple: SAMPLE_NEWS_REPORT.background.simple },
+      red_flags: SAMPLE_NEWS_REPORT.red_flags.map(({ short: _short, ...f }) => f),
+      limitations: "Quick audit.",
+    };
+    const { streamer, calls } = scripted([message([submit(sloppy, "t1")], "tool_use")]);
+    const notes: string[] = [];
+    const result = await analyze(ev, { ...opts, note: (l) => notes.push(l) }, config, streamer);
+    expect(calls).toHaveLength(1);
+    expect(result.report.verdict).toMatchObject({ rating: "untrustworthy", trust_score: 12, would_raise: "" });
+    expect(result.report.background.sections).toEqual([]);
+    expect(result.report.site).toMatchObject({ domain: "", score: 50 });
+    expect(result.report.limitations).toEqual(["Quick audit."]);
+    expect(result.timing.turns[0]!.report).toBe("fixed");
+    expect(notes[0]).toContain("fixed without asking Claude again");
+  });
+
+  it("still sends back what it can't fix, listing only what is left", async () => {
+    const ev = await textEvidence();
+    const bad = { ...SAMPLE_NEWS_REPORT, summary: null, verdict: { ...SAMPLE_NEWS_REPORT.verdict, rating: "great" } };
+    const { streamer, calls } = scripted([message([submit(bad, "t1")], "tool_use"), message([submit(SAMPLE_NEWS_REPORT, "t2")], "tool_use")]);
+    const notes: string[] = [];
+    const result = await analyze(ev, { ...opts, note: (l) => notes.push(l) }, config, streamer);
+    expect(result.timing.turns.map((t) => t.report)).toEqual(["rejected", "accepted"]);
+    const feedback = String((calls[1]!.messages.at(-1)!.content as ToolResult[])[0]!.content);
+    expect(feedback).toContain("verdict.rating");
+    expect(feedback).not.toContain("summary");
+    expect(notes[0]).toContain("asking Claude to fix it");
   });
 
   it("serves inspect_region zoom-ins from the original image", async () => {

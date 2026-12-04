@@ -29,12 +29,23 @@ import { JobStore, type Job, type JobEvent, type MatchInfo } from "./jobs.js";
 import { finishedMessage, isPushToken, startedMessage, type PushNotifier } from "./push.js";
 import { ID_RE, ReportStore, SetupStore, shortcutLink, type AnalysisRecord } from "./store.js";
 
-/** Each model turn in a few words, for the server log: "1: 12.3s (starts 1.1s, 840 tokens, web_search) · 2: …". */
+/**
+ * Each model turn in a few words, for the server log:
+ * "1: 12.3s (reply begins 0.8s, first block 1.1s, reads 21000, writes 840 tokens, web_search+submit_report, report fixed) · 2: …".
+ */
 export function describeTurns(turns: TurnTiming[]): string {
   const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
   return turns
     .map((t, i) => {
-      const parts = [t.first_ms === null ? null : `starts ${sec(t.first_ms)}`, `${t.output_tokens} tokens`, t.tools.length ? t.tools.join("+") : t.stop, t.speed === "fast" ? "fast" : null];
+      const parts = [
+        t.ready_ms == null ? null : `reply begins ${sec(t.ready_ms)}`,
+        t.first_ms === null ? null : `first block ${sec(t.first_ms)}`,
+        t.input_tokens === undefined ? null : `reads ${t.input_tokens}`,
+        `writes ${t.output_tokens} tokens`,
+        t.tools.length ? t.tools.join("+") : t.stop,
+        t.report && t.report !== "accepted" ? `report ${t.report}` : null,
+        t.speed === "fast" ? "fast" : null,
+      ];
       return `${i + 1}: ${sec(t.ms)} (${parts.filter(Boolean).join(", ")})`;
     })
     .join(" · ");
@@ -585,7 +596,17 @@ export function createApp(deps: AppDeps): express.Express {
       const run = (model?: string) =>
         analyze(
           evidence!,
-          { focus: input.focus, webResearch: input.webResearch, source: input.source, knowledge, mode, model, signal: stopper.signal, lateContext },
+          {
+            focus: input.focus,
+            webResearch: input.webResearch,
+            source: input.source,
+            knowledge,
+            mode,
+            model,
+            signal: stopper.signal,
+            lateContext,
+            note: (line) => log(`[troonooz] ${job.id} ${line}`),
+          },
           config,
           deps.streamer!,
           (e) => {

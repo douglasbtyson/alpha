@@ -238,17 +238,24 @@ Every report records where its time went: preparing evidence, looking for earlie
 
 ```
 done in 34.2s (quick: prepare 1.1s, earlier audits 0.0s, research 24.5s, writing 6.6s; 2 turns, 1 searches; story check 3.9s alongside)
-turns: 1: 22.8s (starts 1.4s, 1210 tokens, web_search) · 2: 8.3s (starts 0.9s, 980 tokens, submit_report)
+turns: 1: 14.8s (reply begins 0.9s, first block 6.4s, reads 21480, writes 2210 tokens, web_search+submit_report)
 ```
 
-Each turn shows how long it took, how long before Claude started answering, how many tokens it wrote (thinking included), and which tools it called. To see the breakdown of recent audits on Windows, run this in PowerShell from the troonooz folder:
+Each turn shows how long it took, when Claude's reply began (a long wait here is time before Claude runs at all: a rate limit, or a busy model), when its first block began (thinking that isn't shown counts here), how many tokens it read and wrote (thinking included), which tools it called, and whether its report had to be fixed (`report fixed`: small format slips fixed by troonooz; `report rejected`: sent back to Claude). Whenever the Claude API answers with an error, such as a rate limit (HTTP 429) or "overloaded" (529), the log says so, with how long it asked to wait; the SDK retries those by itself. To see the breakdown of recent audits on Windows, run this in PowerShell from the troonooz folder:
 
 ```powershell
 Get-ChildItem data\reports\*.json | Sort-Object LastWriteTime -Descending | Select-Object -First 10 | ForEach-Object { $r = Get-Content $_.FullName -Raw | ConvertFrom-Json; $t = $r.timing; [pscustomobject]@{ When = $_.LastWriteTime.ToString('MMM d h:mm tt'); Mode = $r.input.mode; Total = [int]($t.total_ms/1000); Research = [int]($t.research_ms/1000); Writing = [int]($t.writing_ms/1000); Turns = $r.turns; Tokens = $r.usage.output_tokens; Lookups = ($r.research.lookups | Measure-Object).Count; Searches = ($r.research.queries | Measure-Object).Count } } | Format-Table -AutoSize
 ```
 
+And each turn of the last 4 audits:
+
+```powershell
+Get-ChildItem data\reports\*.json | Sort-Object LastWriteTime -Descending | Select-Object -First 4 | ForEach-Object { $f = $_; $r = Get-Content $f.FullName -Raw | ConvertFrom-Json; $n = 0; foreach ($t in $r.timing.turns) { $n++; [pscustomobject]@{ When = $f.LastWriteTime.ToString('h:mm tt'); Turn = $n; Seconds = [math]::Round($t.ms/1000,1); Begins = [math]::Round($t.ready_ms/1000,1); Starts = [math]::Round($t.first_ms/1000,1); Reads = $t.input_tokens; Tokens = $t.output_tokens; Tools = ($t.tools -join ' + '); Report = $t.report } } } | Format-Table -AutoSize
+```
+
 What makes audits faster or feel faster:
-- **Quick audit** (a choice on the form, a checkbox in the extension popup, and the default for the iPhone shortcut): Claude Haiku 5.5 instead of Opus, low effort, at most 2 searches and 1 page read, no zooming, and a very short report (at most 2 claims, no background sections). A quick result is never reused for someone who asks for a thorough audit.
+- **Quick audit** (a choice on the form, a checkbox in the extension popup, and the default for the iPhone shortcut): Claude Haiku 5.5 instead of Opus, low effort, at most 2 searches and 1 page read, no zooming, no `lookup_prior_findings` (related earlier findings are still added to the evidence; a lookup cost a whole extra turn), and a very short report (at most 2 claims, no background sections). A quick result is never reused for someone who asks for a thorough audit.
+- **Report fixes without a rewrite:** a report with small format slips (a missing `""` or `[]`, `null` where text belongs, a number sent as text, "Mostly trustworthy" for `mostly_trustworthy`) is fixed by troonooz (`src/analysis/repair.ts`) instead of going back to Claude, which rewrote the whole report each time (20–35 seconds on Haiku). Anything it can't fix (an unknown rating, a missing score) still goes back, with only the problems that are left.
 - **Story check alongside the audit:** the triage call above runs at the same time as the audit instead of before it.
 - **Fast mode** for Claude Opus 5.5 (thorough audits, and a quick audit retried on Opus after Haiku declined it): Claude writes up to 2.5 times faster, at twice the price per token (fast mode speeds up writing, not the wait before Claude starts). When fast mode is busy (HTTP 429 or 529), troonooz runs at standard speed for a while (the server log says so). Turn it off with `TROONOOZ_FAST_MODE=off`.
 - **Early verdict:** the report schema puts the verdict first. While Claude writes the report, the score, verdict, and summary appear as a **Preliminary result**, before the full report is finished. These drafts are streamed live but not kept in the job history.

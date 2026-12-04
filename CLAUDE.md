@@ -24,8 +24,8 @@
 
 ## Audit speed
 
-- The owner mostly runs quick audits (Back Tap). In December 2026 they took 36–101 seconds, mostly "research". Since then: quick audits use low effort, at most 2 searches, and a very short report (`QUICK_INSTRUCTION` in `src/analysis/prompts.ts`); the story check (triage) runs on Haiku alongside the audit instead of before it; Opus runs in fast mode (`TROONOOZ_FAST_MODE`).
-- Each report's `timing.turns` and the server log's `turns:` line show every model turn (seconds, time before Claude started, tokens, tools). Look there before guessing where time goes; the PowerShell command in README's **Speed** section lists recent audits.
+- The owner mostly runs quick audits (Back Tap). In December 2026 they took 36–128 seconds, mostly "research". The per-turn timings showed why: every quick audit spent a whole turn on `lookup_prior_findings`, 3 of 4 had their report rejected and rewritten once or twice (20–35 s each), and each turn waited 5–29 s before Claude's first block. Since then: quick audits use low effort, at most 2 searches, no lookup tool, and a very short report (`QUICK_INSTRUCTION` in `src/analysis/prompts.ts`); small report format slips are fixed locally (`src/analysis/repair.ts`); the story check (triage) runs on Haiku alongside the audit instead of before it; Opus runs in fast mode (`TROONOOZ_FAST_MODE`); and the server log notes every Claude API error (rate limits, overloaded) with its wait (`src/analysis/apilog.ts`).
+- Each report's `timing.turns` and the server log's `turns:` line show every model turn (seconds, when the reply began, when its first block began, tokens read and written, tools, whether its report was fixed or rejected). Look there before guessing where time goes; the PowerShell command in README's **Speed** section lists recent audits.
 - Settings in the owner's own `.env` override these defaults, and the server's startup line shows what is in effect.
 
 ## The owner's setup

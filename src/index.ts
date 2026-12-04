@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { anthropicStreamer, supportsFast, type Streamer } from "./analysis/analyzer.js";
+import { loggingFetch } from "./analysis/apilog.js";
 import { demoStreamer } from "./analysis/demo.js";
 import { hasFfmpeg } from "./analysis/video.js";
 import { loadConfig } from "./config.js";
@@ -25,7 +26,7 @@ if (config.demo) {
 } else {
   try {
     // Resolves ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, an `ant auth login` profile, or workload identity.
-    const client = new Anthropic();
+    const client = new Anthropic({ fetch: loggingFetch((line) => console.log(line)) });
     streamer = anthropicStreamer(client, (line) => console.log(line));
     triage = claudeTriage((params) => client.beta.messages.create(params), config);
     // The SDK resolves profiles and federation lazily, so this is a best-effort check for the UI.

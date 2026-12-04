@@ -9,6 +9,7 @@ import { NUDGE_SUBMIT, SYSTEM_PROMPT, type CheckMode } from "./prompts.js";
 import { extractDraft, type ReportDraft } from "./draft.js";
 import { supportsFallbacks } from "../knowledge/triage.js";
 import { normalizeReport, ReportSchema, type FinalReport, type FocusArea } from "./schema.js";
+import { repairReport } from "./repair.js";
 
 type MessageParams = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
 type BetaMessage = Anthropic.Beta.BetaMessage;
@@ -34,6 +35,8 @@ export type ProgressEvent =
   | { type: "draft"; draft: ReportDraft };
 
 export interface StreamHooks {
+  /** The reply has begun (the API's message_start): Claude is about to think or write. */
+  onMessageStart?: () => void;
   onBlockStart?: (block: ContentBlock) => void;
   onBlock?: (block: ContentBlock) => void;
   /** Raw JSON fragment of a client tool's input as it streams. */
@@ -138,6 +141,7 @@ function streamOnce(client: Anthropic) {
     // Every tool block's raw input, so a report with a stray trailing character can be repaired.
     const raw = new Map<number, string>();
     stream.on("streamEvent", (event) => {
+      if (event.type === "message_start") hooks.onMessageStart?.();
       if (event.type === "content_block_start") {
         hooks.onBlockStart?.(event.content_block);
         tool = event.content_block.type === "tool_use" ? { index: event.index, name: event.content_block.name } : null;
@@ -209,14 +213,20 @@ export interface AnalysisResult {
 export interface TurnTiming {
   /** The whole turn, from sending the request to the complete reply. */
   ms: number;
+  /** Until the reply began (the API's message_start). A long wait here is time before Claude runs at all. */
+  ready_ms?: number | null;
   /** Until the reply's first block started (thinking, text, or a tool call). */
   first_ms: number | null;
+  /** Tokens Claude read this turn, cached or not. */
+  input_tokens?: number;
   output_tokens: number;
   stop: string;
   /** Tools called this turn, e.g. "web_search", "lookup_prior_findings", "submit_report". */
   tools: string[];
   /** "fast" when the turn ran in fast mode. */
   speed?: string;
+  /** What happened to a report submitted this turn: accepted, fixed here (small format slips), or sent back. */
+  report?: "accepted" | "fixed" | "rejected";
 }
 
 /** Access to findings from earlier checks (the knowledge base), if enabled. */
@@ -240,6 +250,8 @@ export interface AnalyzeOptions {
   model?: string;
   /** Stops the audit (a match found while it ran made it unnecessary). */
   signal?: AbortSignal;
+  /** A line for the server log (a report's format slips, for example). */
+  note?: (line: string) => void;
   /**
    * Context that arrived after the audit started (a story recognized alongside it). Asked before
    * each further turn; text it returns is added once, after that turn's tool results.
@@ -254,6 +266,8 @@ interface Limits {
   searches: number;
   fetches: number;
   zooms: number;
+  /** Whether Claude may search earlier findings with lookup_prior_findings (each search costs a whole turn). */
+  lookups: boolean;
 }
 
 function limitsFor(config: Config, mode: CheckMode): Limits {
@@ -264,9 +278,11 @@ function limitsFor(config: Config, mode: CheckMode): Limits {
       searches: Math.min(config.webSearchMaxUses, config.quickSearches),
       fetches: Math.min(config.webFetchMaxUses, 1),
       zooms: 0,
+      // Related findings are already in the evidence; a lookup would add a whole turn to every quick audit.
+      lookups: false,
     };
   }
-  return { model: config.model, effort: config.effort, searches: config.webSearchMaxUses, fetches: config.webFetchMaxUses, zooms: config.maxZooms };
+  return { model: config.model, effort: config.effort, searches: config.webSearchMaxUses, fetches: config.webFetchMaxUses, zooms: config.maxZooms, lookups: true };
 }
 
 const MAX_TURNS = 16;
@@ -388,7 +404,7 @@ export async function analyze(
   const limits = limitsFor(config, mode);
   if (options.model) limits.model = options.model;
   const zoomable = evidence.images.length > 0;
-  const tools = buildTools(limits, options.webResearch, zoomable, options.knowledge !== undefined);
+  const tools = buildTools(limits, options.webResearch, zoomable, options.knowledge !== undefined && limits.lookups);
   const today = options.today ?? new Date().toISOString().slice(0, 10);
   const imagesById = new Map<string, EvidenceImage>(evidence.images.map((i) => [i.id, i]));
 
@@ -424,6 +440,7 @@ export async function analyze(
 
   const turnTimings: TurnTiming[] = [];
   let turnStartedAt = 0;
+  let readyAt: number | null = null;
   let firstBlockAt: number | null = null;
   const addLateContext = (content: ContentBlockParam[]) => {
     const text = options.lateContext?.();
@@ -451,6 +468,9 @@ export async function analyze(
   let lastDraft = "";
 
   const hooks: StreamHooks = {
+    onMessageStart: () => {
+      readyAt ??= Date.now();
+    },
     onBlockStart: (block) => {
       firstBlockAt ??= Date.now();
       if (block.type === "thinking" && !announcedThinking) {
@@ -553,6 +573,7 @@ export async function analyze(
     if (options.signal?.aborted) throw new AnalysisError("cancelled", "The audit was stopped.");
     let msg: BetaMessage;
     turnStartedAt = Date.now();
+    readyAt = null;
     firstBlockAt = null;
     try {
       msg = await streamer({ ...baseParams, messages }, hooks, options.signal);
@@ -578,7 +599,9 @@ export async function analyze(
     ledger.collect(msg.content);
     turnTimings.push({
       ms: Date.now() - turnStartedAt,
+      ready_ms: readyAt === null ? null : readyAt - turnStartedAt,
       first_ms: firstBlockAt === null ? null : firstBlockAt - turnStartedAt,
+      input_tokens: msg.usage.input_tokens + (msg.usage.cache_read_input_tokens ?? 0) + (msg.usage.cache_creation_input_tokens ?? 0),
       output_tokens: msg.usage.output_tokens,
       stop: msg.stop_reason ?? "unknown",
       tools: msg.content.filter((b) => b.type === "tool_use" || b.type === "server_tool_use").map((b) => (b as { name: string }).name),
@@ -602,7 +625,22 @@ export async function analyze(
 
     const submit = toolUses.find((t) => t.name === SUBMIT_TOOL);
     if (submit) {
-      const parsed = ReportSchema.safeParse(submit.input);
+      let parsed = ReportSchema.safeParse(submit.input);
+      const thisTurn = turnTimings.at(-1)!;
+      if (!parsed.success) {
+        // Fix mechanical slips here rather than have Claude write the whole report again.
+        const repaired = ReportSchema.safeParse(repairReport(submit.input));
+        options.note?.(
+          repaired.success
+            ? `report had small format slips, fixed without asking Claude again: ${zodSummary(parsed.error)}`
+            : `report failed the format check, asking Claude to fix it: ${zodSummary(repaired.error)}`,
+        );
+        thisTurn.report = repaired.success ? "fixed" : "rejected";
+        if (repaired.success) parsed = repaired;
+        else parsed = { ...parsed, error: repaired.error };
+      } else {
+        thisTurn.report = "accepted";
+      }
       if (parsed.success) {
         const { report, unseen } = applyGrounding(normalizeReport(parsed.data), ledger, [
           ...evidence.urls,
