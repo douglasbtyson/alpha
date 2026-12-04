@@ -149,7 +149,7 @@ function renderCheck() {
   const modeHint = document.getElementById("mode-hint");
   const setHint = (mode) => {
     modeHint.textContent =
-      mode === "quick" ? "Quick checks use a faster, cheaper model and fewer searches." : "Thorough checks usually take 1\u20132 minutes.";
+      mode === "quick" ? "Quick audits use a faster, cheaper model and fewer searches." : "Thorough audits usually take 1\u20132 minutes.";
   };
   let savedMode = "thorough";
   try {
@@ -191,7 +191,7 @@ async function submitCheck(form) {
   if (bad) return showFormError(`"${bad}" is not a valid http(s) link.`);
   if (state.attachments.some((a) => a.status === "processing")) return showFormError("Still sampling video frames — one moment.");
   const usable = state.attachments.filter((a) => a.status !== "error");
-  if (!usable.length && !text && !urls.length) return showFormError("Add a screenshot, image, video, link, or some text to check.");
+  if (!usable.length && !text && !urls.length) return showFormError("Add a screenshot, image, video, link, or some text to audit.");
 
   const fd = new FormData();
   const frameInfo = [];
@@ -226,7 +226,7 @@ async function submitCheck(form) {
     if (err instanceof ApiError && err.status === 401) promptToken();
     showFormError(err.message);
     button.disabled = false;
-    button.textContent = "Check it";
+    button.textContent = "Audit it";
   }
 }
 
@@ -248,7 +248,7 @@ function stepFor(event) {
     case "zoom":
       return ["\u{1F50D}", `Zoomed into ${event.image}: ${event.reason}`];
     case "lookup":
-      return ["\u{1F4DA}", `Checked earlier findings: \u201c${event.query}\u201d`];
+      return ["\u{1F4DA}", `Looked up earlier findings: \u201c${event.query}\u201d`];
     case "writing":
       return ["✍", "Writing the report"];
     case "fallback":
@@ -301,7 +301,7 @@ function renderReportView(id) {
     const [label] = OVERALL[m.rating] ?? [m.rating];
     const what = [...new Set(m.matched_on.map((k) => MATCH_WORDS[k] ?? k))].join(" and ");
     const story = m.story;
-    const rerun = h("button", { type: "button", class: "btn" }, story ? "Check this one anyway" : "Check again anyway");
+    const rerun = h("button", { type: "button", class: "btn" }, story ? "Audit this one anyway" : "Audit again anyway");
     rerun.addEventListener("click", async () => {
       rerun.disabled = true;
       rerun.textContent = "Starting\u2026";
@@ -315,16 +315,16 @@ function renderReportView(id) {
     box.hidden = false;
     const intro = story
       ? [
-          h("h2", {}, "Already checked: same story"),
+          h("h2", {}, "Already audited: same story"),
           h(
             "p",
             {},
-            `This looks like the same story as ${story.checks === 1 ? "an earlier check" : `${story.checks} earlier checks`}. ${story.reason} Here is the latest result (${timeAgo(m.created_at)}), at no cost and with no wait.`,
+            `This looks like the same story as ${story.checks === 1 ? "an earlier audit" : `${story.checks} earlier audits`}. ${story.reason} Here is the latest result (${timeAgo(m.created_at)}), at no cost and with no wait.`,
           ),
         ]
       : [
-          h("h2", {}, "Already checked"),
-          h("p", {}, `This is the same ${what} as a check from ${timeAgo(m.created_at)}. Here is that result, at no cost and with no wait.`),
+          h("h2", {}, "Already audited"),
+          h("p", {}, `This is the same ${what} as an audit from ${timeAgo(m.created_at)}. Here is that result, at no cost and with no wait.`),
         ];
     box.replaceChildren(
       ...intro,
@@ -340,8 +340,8 @@ function renderReportView(id) {
         "p",
         { class: "muted match-note" },
         story
-          ? "This match was made by AI from what the content says and shows, not from an identical copy. If anything here is different (a new detail, date, or price), check this one."
-          : "Earlier results are reused only when everything you submitted matches, the earlier check is recent enough, and nobody has flagged it as wrong. Things change, so check again if it matters.",
+          ? "This match was made by AI from what the content says and shows, not from an identical copy. If anything here is different (a new detail, date, or price), audit this one."
+          : "Earlier results are reused only when everything you submitted matches, the earlier audit is recent enough, and nobody has flagged it as wrong. Things change, so audit again if it matters.",
       ),
     );
   };
@@ -410,7 +410,7 @@ function renderReportView(id) {
         lastKey = key;
         steps.querySelector(".current")?.classList.remove("current");
         steps.append(h("li", { class: "step current" }, h("span", { class: "step-icon", "aria-hidden": "true" }, step[0]), h("span", { class: "step-text" }, step[1])));
-        document.getElementById("progress-title").textContent = e.event.type === "writing" ? "Almost done…" : "Checking…";
+        document.getElementById("progress-title").textContent = e.event.type === "writing" ? "Almost done…" : "Auditing…";
       },
       done: () => {
         clearInterval(timer);
@@ -422,7 +422,7 @@ function renderReportView(id) {
       },
       error: (e) => {
         clearInterval(timer);
-        showError("The check could not be completed", e.message);
+        showError("The audit could not be completed", e.message);
       },
       disconnected: () => {
         clearInterval(timer);
@@ -440,7 +440,7 @@ function renderReportView(id) {
       else if (job.status === "matched") showMatch(job.events.find((e) => e.type === "match").match);
       else if (job.status === "error") {
         const err = job.events.find((e) => e.type === "error");
-        showError("The check could not be completed", err?.message ?? "Unknown error");
+        showError("The audit could not be completed", err?.message ?? "Unknown error");
       } else startProgress();
     })
     .catch((err) => {
@@ -463,7 +463,7 @@ async function renderHistory() {
   try {
     const { reports } = await api.reports();
     if (!reports.length) {
-      list.replaceChildren(h("li", { class: "empty" }, "No checks yet. ", h("a", { href: "#/" }, "Run your first one.")));
+      list.replaceChildren(h("li", { class: "empty" }, "No audits yet. ", h("a", { href: "#/" }, "Run your first one.")));
       return;
     }
     list.replaceChildren(
@@ -599,10 +599,10 @@ async function loadHealth() {
         : "Claude API key not configured on the server";
     const banner = document.getElementById("banner");
     if (health.demo) {
-      banner.textContent = "Demo mode: every check returns a fixed sample report. Configure ANTHROPIC_API_KEY and unset TROONOOZ_DEMO for real analysis.";
+      banner.textContent = "Demo mode: every audit returns a fixed sample report. Configure ANTHROPIC_API_KEY and unset TROONOOZ_DEMO for real analysis.";
       banner.hidden = false;
     } else if (!health.claude_configured) {
-      banner.textContent = "The server has no Claude API key configured, so checks will fail. Set ANTHROPIC_API_KEY and restart.";
+      banner.textContent = "The server has no Claude API key configured, so audits will fail. Set ANTHROPIC_API_KEY and restart.";
       banner.hidden = false;
     }
     const tokenButton = document.getElementById("token-button");

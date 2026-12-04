@@ -10,7 +10,13 @@
 ## How reports read
 
 - Never describe the material as an "iPhone screenshot" (or any screenshot or device): say what it shows. The prompt asks for this, and `src/analysis/wording.ts` and `mobile/src/lib/tree.ts` clean up anything that slips through.
-- The check tree has three branches: Take (verdict, what's going on, claims, what to do, related checks), Signals (red and green flags), and Authenticity (images and video, seller, product, websites, with sources at the bottom). There is no color key.
+- The audit tree has three branches: Take (verdict, what's going on, claims, what to do, related audits), Signals (red and green flags), and Authenticity (images and video, seller, product, websites, with sources at the bottom). There is no color key.
+- What troonooz does is called an **audit** (renamed from "check" in December 2026). Everything people read says audit, auditing, audited: the app, the website, notifications, the extension, the docs, and the prompts' wording for reports. Code names, API routes and data keys (`CheckView`, `/api/scan`, `nothing_to_check`) keep "check", and so do plain instructions ("Check that Tailscale is connected") and the app's Check for updates button.
+
+## The 3D tree
+
+- Never use native 3D transforms (`perspective`, `rotateX`, `rotateY`): on iOS they stop nearby text being drawn. The tree is placed with our own 3D math (`mobile/src/lib/tree3d.ts`), and each glass screen's 3D turn is drawn with a flat shear and two scales (`mobile/src/lib/glass.ts`).
+- Dragging the tree sideways turns it and dragging up or down tips it, within strict limits (`STEER` in `tree3d.ts`); the subject's screen stays put at the top, in the middle, and the tree turns back to face you shortly after you let go. Every block of text sits on a see-through glass screen with a little thickness.
 
 ## The owner's setup
 

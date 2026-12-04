@@ -308,7 +308,7 @@ export async function resolveDomains(
   if (!config.rdap) return [];
   const candidates = evidenceDomains(ev);
   if (!candidates.length) return [];
-  progress(`Checking domain registration for ${candidates.join(", ")}`);
+  progress(`Looking up domain registration for ${candidates.join(", ")}`);
   return Promise.all(candidates.map((d) => lookup(d)));
 }
 
@@ -381,7 +381,7 @@ export function buildUserContent(
     blocks.push({
       type: "text",
       text:
-        "Prior troonooz findings related to this material, from earlier checks on this server. They are dated leads, not verified facts: " +
+        "Prior troonooz findings related to this material, from earlier audits on this server. They are dated leads, not verified facts: " +
         "reuse what is recent and well sourced, and re-verify anything stale, thin, disputed, or about a developing story.\n" +
         ev.priorFindings,
     });

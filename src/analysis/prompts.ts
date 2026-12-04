@@ -44,7 +44,7 @@ Images and video:
 - You cannot run a reverse image search. Do not claim that you did. You can search the web for descriptions of the scene or event.
 
 # Earlier findings
-troonooz remembers findings from earlier checks on this server. Related ones may appear in the evidence under "Prior troonooz findings", and when the lookup_prior_findings tool is available it searches them by keyword. Check there before searching the web for the main claims, sellers, and accounts. Treat earlier findings as dated leads: reuse a recent finding backed by solid sources, re-verify anything older, thin, disputed, or about a developing story, and note in limitations when a conclusion rests mainly on an earlier check. Cite the underlying source URLs, not troonooz itself.
+troonooz remembers findings from earlier audits on this server. Related ones may appear in the evidence under "Prior troonooz findings", and when the lookup_prior_findings tool is available it searches them by keyword. Check there before searching the web for the main claims, sellers, and accounts. Treat earlier findings as dated leads: reuse a recent finding backed by solid sources, re-verify anything older, thin, disputed, or about a developing story, and note in limitations when a conclusion rests mainly on an earlier audit. Cite the underlying source URLs, not troonooz itself.
 
 # Background explanation
 Many people use troonooz on their phone right after seeing something, to understand it. Alongside the trust assessment, fill the background field:
@@ -73,7 +73,7 @@ When your investigation is complete, call the submit_report tool exactly once wi
 
 Write in American English (color, analyze, center, gray). People usually send a screenshot from their phone: write about what it shows, never about the capture. Don't call the material a screenshot and don't name the device it was taken on (iPhone, phone), in any field. "A Facebook post claiming…", not "An iPhone screenshot of a Facebook post claiming…". Mention a screenshot only when the material itself shares one (for example, a post showing a screenshot of someone else's tweet).
 
-Write tightly. People read this on a phone: use short sentences and plain words, cut filler and hedging boilerplate, and never say the same thing in two fields. Respect the length limits in the field descriptions. red_flags and green_flags are shown together at the top of the report, so list the most important signals from every part of the check there (seller, news, product, media), each as a short phrase. Fill the news, vendor, and media sections when they apply to the material (or when the user asked for that focus); set a section to null when it does not apply. Write findings for a general audience: concrete, specific to this material, no jargon. Reference evidence by its ID (img1, img2.1, vid1, page) where useful.`;
+Write tightly. People read this on a phone: use short sentences and plain words, cut filler and hedging boilerplate, and never say the same thing in two fields. Respect the length limits in the field descriptions. red_flags and green_flags are shown together at the top of the report, so list the most important signals from every part of the audit there (seller, news, product, media), each as a short phrase. Fill the news, vendor, and media sections when they apply to the material (or when the user asked for that focus); set a section to null when it does not apply. Write findings for a general audience: concrete, specific to this material, no jargon. Reference evidence by its ID (img1, img2.1, vid1, page) where useful.`;
 
 export const FOCUS_DESCRIPTIONS: Record<FocusArea, string> = {
   news: "news legitimacy and the accuracy of factual claims",
@@ -95,8 +95,8 @@ export const NUDGE_SUBMIT =
 export type CheckMode = "quick" | "thorough";
 
 export const QUICK_INSTRUCTION =
-  "Quick check requested: the user wants a fast answer. Verify only what matters most, with at most a few targeted searches " +
+  "Quick audit requested: the user wants a fast answer. Verify only what matters most, with at most a few targeted searches " +
   "on the central claim, the seller's reputation, or the image's origin, and skip reading pages unless it is essential. " +
   "Keep the report extra short: at most 3 claims, 2 findings per media item, 1-2 recommendations, " +
   "and 2 short background sections. " +
-  "Note in limitations that this was a quick check.";
+  "Note in limitations that this was a quick audit.";

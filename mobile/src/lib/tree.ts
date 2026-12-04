@@ -1,8 +1,8 @@
 /**
- * Turns a report into the evidence tree: what was checked at the top, then three branches, each
+ * Turns a report into the evidence tree: what was audited at the top, then three branches, each
  * made of sections that hold the findings:
  *
- * - Take: the verdict, what's going on, the claims, what to do, and related checks.
+ * - Take: the verdict, what's going on, the claims, what to do, and related audits.
  * - Signals: red flags and green flags.
  * - Authenticity: images and video, the seller, the product, the websites, and the sources.
  *
@@ -261,7 +261,7 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
       badge: `Authenticity ${avg}`,
       tone: scoreTone(avg),
       icon: "\u{1F5BC}️",
-      detail: `${media.length} item${media.length === 1 ? "" : "s"} checked for editing, AI generation, and original context.`,
+      detail: `${media.length} item${media.length === 1 ? "" : "s"} audited for editing, AI generation, and original context.`,
       leaves: media.slice(0, LIMITS.media).map((m, i) => {
         const [b, t] = label(MEDIA, m.rating);
         const findings = m.findings.slice(0, 4).map((f) => `• ${f.observation}`);
@@ -312,7 +312,7 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
       detail: "",
       leaves: [
         ...r.recommendations.map((x, i) => ({ id: `next-${i}`, title: clip(x, 110), badge: `${i + 1}`, tone: "neutral" as Tone, detail: x })),
-        ...r.limitations.map((x, i) => ({ id: `limit-${i}`, title: clip(x, 110), badge: "Couldn't check", tone: "caution" as Tone, detail: x })),
+        ...r.limitations.map((x, i) => ({ id: `limit-${i}`, title: clip(x, 110), badge: "Couldn't verify", tone: "caution" as Tone, detail: x })),
       ],
     });
   }
@@ -322,7 +322,7 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
     topics.push({
       id: "websites",
       title: sites.length === 1 ? "Website" : "Websites",
-      badge: `${sites.length} checked`,
+      badge: `${sites.length} audited`,
       tone: "neutral",
       icon: "\u{1F310}",
       detail: "How long each website has existed. Brand-new sites selling things are a common scam sign.",
@@ -343,7 +343,7 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
         title: clip(s.title || hostOf(s.url), 90),
         badge: hostOf(s.url),
         tone: s.seen === false ? "caution" : "neutral",
-        detail: s.seen === false ? `${s.supports} (This link didn't come up in this check's research, so treat it with care.)` : s.supports,
+        detail: s.seen === false ? `${s.supports} (This link didn't come up in this audit's research, so treat it with care.)` : s.supports,
         url: s.url,
       })),
     });
@@ -353,11 +353,11 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
   if (related.length) {
     topics.push({
       id: "related",
-      title: "Related checks",
+      title: "Related audits",
       badge: `${related.length} more`,
       tone: "neutral",
       icon: "\u{1F9E9}",
-      detail: record.story?.title ? `Other checks of the same story: ${record.story.title}` : "Other checks of the same story.",
+      detail: record.story?.title ? `Other audits of the same story: ${record.story.title}` : "Other audits of the same story.",
       leaves: related.map((m) => ({
         id: `related-${m.id}`,
         title: clip(m.headline, 110),
@@ -371,7 +371,7 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
 
   const [verdict] = label(OVERALL, r.verdict.rating);
   const meta = [
-    record.input?.mode === "quick" ? "Quick check" : record.input?.mode === "thorough" ? "Thorough check" : "",
+    record.input?.mode === "quick" ? "Quick audit" : record.input?.mode === "thorough" ? "Thorough audit" : "",
     record.created_at ? timeAgo(record.created_at, now) : "",
     record.duration_ms ? `took ${Math.round(record.duration_ms / 1000)}s` : "",
     record.demo ? "sample data" : "",

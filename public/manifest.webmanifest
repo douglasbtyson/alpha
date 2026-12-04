@@ -1,7 +1,7 @@
 {
   "name": "troonooz",
   "short_name": "troonooz",
-  "description": "Check whether news, sellers, and images or videos can be trusted, and understand what's going on.",
+  "description": "Audit news, sellers, and images or videos to see whether they can be trusted, and understand what's going on.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f6f7f9",

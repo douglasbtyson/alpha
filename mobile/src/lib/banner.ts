@@ -1,4 +1,4 @@
-/** What the check-status banner shows (pure, so it is unit-tested). */
+/** What the audit-status banner shows (pure, so it is unit-tested). */
 import { OVERALL, label, scoreText, scoreTone, type Tone } from "./labels";
 import { stepFor } from "./progress";
 import type { ActiveJob } from "./types";
@@ -52,17 +52,17 @@ export function bannerFor(jobs: ActiveJob[], opts: { now: number; dismissed: Rea
     .sort((a, b) => (b.finished_at ?? "").localeCompare(a.finished_at ?? ""));
   const last = finished[0];
   if (!last) return { kind: "none" };
-  if (last.status === "error") return { kind: "failed", jobId: last.id, message: last.error ?? "The check didn't finish." };
+  if (last.status === "error") return { kind: "failed", jobId: last.id, message: last.error ?? "The audit didn't finish." };
   const r = last.result;
   const rating = r?.rating ?? "";
   const score = r?.trust_score ?? 0;
-  const verdict = rating ? label(OVERALL, rating)[0] : "Check finished";
+  const verdict = rating ? label(OVERALL, rating)[0] : "Audit finished";
   const title = rating && rating !== "nothing_to_check" ? `${verdict} · ${scoreText(score, rating)}` : verdict;
   return {
     kind: "done",
     jobId: last.id,
     reportId: r?.report_id ?? last.id,
-    title: last.status === "matched" ? `Checked before: ${title}` : title,
+    title: last.status === "matched" ? `Audited before: ${title}` : title,
     headline: r?.headline ?? "Tap to see the result.",
     tone: rating ? scoreTone(score, rating) : "neutral",
   };

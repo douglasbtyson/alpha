@@ -37,7 +37,7 @@ export function sendProblem(err: unknown, what: string): SendState {
   }
   return {
     phase: "problem",
-    title: "Couldn't start the check",
+    title: "Couldn't start the audit",
     message: err instanceof ApiError ? err.message : `Something went wrong sending the ${what}. Try again.`,
     detail: err instanceof ApiError ? err.detail : (err as Error)?.message,
   };

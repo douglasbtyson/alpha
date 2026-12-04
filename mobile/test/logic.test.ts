@@ -7,7 +7,7 @@ import { incomingServer, normalizeServer, tokenKey } from "../src/lib/server";
 import type { Colors } from "../src/lib/theme";
 import { SWAY, swayAt } from "../src/lib/sway";
 import { branchColor, buildTree, subjectOf, withoutDevice } from "../src/lib/tree";
-import { RING, angleDiff, project, ringAngle, ringPoint, rotate, stageLayout } from "../src/lib/tree3d";
+import { RING, STEER, angleDiff, cardWidth, edgePoint, project, ringAngle, ringPoint, rotate, soften, stageLayout, steerFor } from "../src/lib/tree3d";
 import type { JobEvent, Report } from "../src/lib/types";
 
 const record = (report: unknown, extra: Record<string, unknown> = {}) => ({ id: "abc", report: report as Report, story: null, ...extra });
@@ -117,14 +117,14 @@ describe("evidence tree", () => {
     expect(buildTree(record(SAMPLE_NOTHING_REPORT)).root.value).toBe("–");
   });
 
-  it("adds related checks of the same story to Take, but not the check itself", () => {
+  it("adds related audits of the same story to Take, but not the audit itself", () => {
     const story = {
       id: "s1",
       title: "Shark on the highway",
       checks: 3,
       members: [
         { id: "abc", created_at: "2026-11-01T00:00:00Z", headline: "This one", rating: "untrustworthy", trust_score: 10 },
-        { id: "def", created_at: "2026-11-02T00:00:00Z", headline: "Earlier check", rating: "untrustworthy", trust_score: 12 },
+        { id: "def", created_at: "2026-11-02T00:00:00Z", headline: "Earlier audit", rating: "untrustworthy", trust_score: 12 },
       ],
     };
     const t = buildTree(record(SAMPLE_NEWS_REPORT, { story }));
@@ -146,7 +146,7 @@ describe("evidence tree: everything from the report", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
     const next = groupOf(t, "next");
     if (SAMPLE_NEWS_REPORT.recommendations.length) expect(next!.leaves.filter((l) => l.id.startsWith("next-")).length).toBe(SAMPLE_NEWS_REPORT.recommendations.length);
-    if (SAMPLE_NEWS_REPORT.limitations.length) expect(next!.leaves.some((l) => l.badge === "Couldn't check")).toBe(true);
+    if (SAMPLE_NEWS_REPORT.limitations.length) expect(next!.leaves.some((l) => l.badge === "Couldn't verify")).toBe(true);
   });
 
   it("puts what was checked at the top, and the verdict in words on Take", () => {
@@ -193,11 +193,11 @@ describe("evidence tree: everything from the report", () => {
     const t = buildTree(rec, Date.parse("2026-12-01T10:05:00Z"));
     expect(t.root.confidence).toMatch(/confidence$/);
     expect(t.root.why).toBe(SAMPLE_VENDOR_REPORT.verdict.score_reason ?? "");
-    expect(t.root.meta).toContain("Quick check");
+    expect(t.root.meta).toContain("Quick audit");
     expect(t.root.meta).toContain("took 42s");
     expect(t.root.disputed).toBe(true);
     const verdict = groupOf(t, "verdict")!;
-    expect(verdict.note).toContain("Quick check");
+    expect(verdict.note).toContain("Quick audit");
     expect(verdict.warning).toMatch(/flagged/);
   });
 });
@@ -260,6 +260,57 @@ describe("3D tree", () => {
     const q = rotate(p, 4 * (Math.PI / 180), 0, 150);
     expect(Math.hypot(q.x, q.z)).toBeCloseTo(120, 6);
     expect(q.y).toBeCloseTo(150, 6);
+  });
+});
+
+describe("dragging the tree", () => {
+  it("follows a small drag, then resists, and never turns or tips past its limits", () => {
+    expect(soften(1, STEER.yaw)).toBeCloseTo(1, 2);
+    expect(soften(500, STEER.yaw)).toBeLessThan(STEER.yaw);
+    expect(soften(-500, STEER.yaw)).toBeGreaterThan(-STEER.yaw);
+    expect(soften(40, STEER.yaw)).toBeGreaterThan(soften(30, STEER.yaw));
+    for (const raw of [-900, -40, -3, 0, 3, 40, 900]) {
+      const s = steerFor({ yaw: raw, pitch: raw });
+      expect(Math.abs(s.yaw)).toBeLessThanOrEqual(STEER.yaw);
+      expect(s.pitch).toBeLessThanOrEqual(STEER.pitchUp);
+      expect(s.pitch).toBeGreaterThanOrEqual(-STEER.pitchDown);
+    }
+    // Strict: it can't be spun round.
+    expect(STEER.yaw).toBeLessThanOrEqual(30);
+  });
+
+  it("keeps every screen on the stage, below the subject, and on the phone, however far it's dragged", () => {
+    const DEG = Math.PI / 180;
+    for (const width of [320, 375, 393, 430]) {
+      for (const n of [1, 2, 3, 5, 8, 10]) {
+        const g = stageLayout(width, 76, 14, 30, cardWidth(n));
+        for (const yawD of [-(STEER.yaw + SWAY.yaw), 0, STEER.yaw + SWAY.yaw]) {
+          for (const pitchD of [-(STEER.pitchDown + SWAY.pitch), 0, STEER.pitchUp + SWAY.pitch]) {
+            const seen = (p: { x: number; y: number; z: number }) => project(rotate(p, yawD * DEG, RING.pitch + pitchD * DEG, g.trunk), g.view);
+            // The subject box stays put: everything else moves under it.
+            const lift = g.rootY - seen({ x: 0, y: 0, z: 0 }).y;
+            for (let i = 0; i < n; i++) {
+              const world = ringPoint(ringAngle(i, n), g.radius, g.trunk);
+              const p = seen(world);
+              const k = Math.max(RING.minCardScale, Math.min(RING.maxCardScale, project(rotate(world, 0, RING.pitch, g.trunk), g.view).scale));
+              const half = { w: (cardWidth(n) * k) / 2, h: (RING.cardH * k) / 2 };
+              expect(p.y + lift - half.h).toBeGreaterThan(g.rootY + 4);
+              expect(p.y + lift + half.h).toBeLessThan(g.height - 28);
+              expect(p.x - half.w).toBeGreaterThan(4);
+              expect(p.x + half.w).toBeLessThan(width - 4);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it("ends a branch where it meets its screen's edge", () => {
+    expect(edgePoint({ x: 0, y: 0 }, { x: 100, y: 0 }, 40, 20)).toEqual({ x: 80, y: 0 });
+    expect(edgePoint({ x: 50, y: 0 }, { x: 50, y: 100 }, 40, 20)).toEqual({ x: 50, y: 90 });
+    const p = edgePoint({ x: 0, y: 0 }, { x: 100, y: 100 }, 40, 20);
+    expect(p.y).toBeCloseTo(90, 9);
+    expect(p.x).toBeCloseTo(90, 9);
   });
 });
 

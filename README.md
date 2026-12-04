@@ -1,14 +1,14 @@
 # troonooz
 
-**Can you trust it?** troonooz uses Claude to check screenshots of social media posts and content captured from your browser for three things:
+**Can you trust it?** troonooz uses Claude to audit screenshots of social media posts and content captured from your browser for three things:
 
-| Check | What it looks at |
+| Audit | What it looks at |
 |---|---|
-| **News legitimacy** | Pulls out the checkable claims, searches for independent corroboration, and flags recycled stories, impersonated or satirical sources, misattributed quotes, and manipulation tactics. |
+| **News legitimacy** | Pulls out the verifiable claims, searches for independent corroboration, and flags recycled stories, impersonated or satirical sources, misattributed quotes, and manipulation tactics. |
 | **Vendor trustworthiness** | Identifies the seller, store, or advertiser; looks up reviews, complaints, regulator warnings, and domain age; spots scam patterns like fake discounts, countdown urgency, and payment methods with no buyer protection. |
 | **Image & video authenticity** | Zooms into fine detail for signs of AI generation or editing, spots fabricated post and article screenshots, reads embedded provenance metadata (C2PA, IPTC AI labels, generator settings), samples frames from video, and searches for the original context. |
 
-troonooz also remembers what it has learned. If someone checks content that was already checked, they get the earlier result instantly at no cost. Findings about claims, sellers, accounts, and images also carry over to new checks (see [Shared knowledge](#shared-knowledge)).
+troonooz also remembers what it has learned. If someone audits content that was already audited, they get the earlier result instantly at no cost. Findings about claims, sellers, accounts, and images also carry over to new audits (see [Shared knowledge](#shared-knowledge)).
 
 Every report starts with a plain-language **What's going on**: the background of what you're looking at, with **Explain more** for deeper sections (who's involved, how we got here, why it's circulating, what's disputed).
 
@@ -21,13 +21,13 @@ Every report has an overall trust score (0–100), a verdict and confidence leve
 - **30–49:** questionable
 - **0–29:** false, fabricated, or a likely scam
 
-The trust score is shown as a horizontal bar, with the check's most important **red flags** and **green flags** right under it. Below those, separate score boxes appear when they apply: **Article confidence** (how accurate and well sourced the news is), **Vendor score** (how trustworthy the seller is), and **Product quality** (the product's quality and value for money, judged separately from the seller). Tapping a box jumps to its section. Every report says **why** it got its score and **what would raise it**. Content with nothing to check (an ordinary chat, a settings screen, a personal photo with no claim) is rated **Nothing to verify** and shows no number. A score of 100 needs strong independent confirmation, so everyday content that only "looks fine" lands lower by design.
+The trust score is shown as a horizontal bar, with the audit's most important **red flags** and **green flags** right under it. Below those, separate score boxes appear when they apply: **Article confidence** (how accurate and well sourced the news is), **Vendor score** (how trustworthy the seller is), and **Product quality** (the product's quality and value for money, judged separately from the seller). Tapping a box jumps to its section. Every report says **why** it got its score and **what would raise it**. Content with nothing to verify (an ordinary chat, a settings screen, a personal photo with no claim) is rated **Nothing to verify** and shows no number. A score of 100 needs strong independent confirmation, so everyday content that only "looks fine" lands lower by design.
 
 There are several ways to submit content:
 
 - **Web app**: drop, paste (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>V</kbd>), or browse for screenshots, photos, and videos, and add text or links.
-- **Chrome extension**: select a post or area on any page, check the whole visible page, capture frames from a playing video, or right-click an image, link, or selected text.
-- **iPhone**: double-tap the back of the phone to check whatever is on screen, and read the result in the browser or in the **troonooz iPhone app**, which shows each check as a 3D evidence tree.
+- **Chrome extension**: select a post or area on any page, audit the whole visible page, capture frames from a playing video, or right-click an image, link, or selected text.
+- **iPhone**: double-tap the back of the phone to audit whatever is on screen, and read the result in the browser or in the **troonooz iPhone app**, which shows each audit as a 3D evidence tree.
 
 ## Quick start
 
@@ -39,13 +39,13 @@ export ANTHROPIC_API_KEY=sk-ant-...      # or put it in .env (see .env.example),
 npm run dev                              # http://localhost:8787
 ```
 
-To try the interface without an API key, run `npm run demo`. Every check then returns one of two fixed sample reports, and they are clearly labeled as demo data.
+To try the interface without an API key, run `npm run demo`. Every audit then returns one of two fixed sample reports, and they are clearly labeled as demo data.
 
 For production, run `npm run build && npm start`.
 
 ### Scan your iPhone screen
 
-troonooz can check whatever is on your iPhone's screen (social media apps, Safari, messages, anything). Double-tap the back of the phone and a Shortcut screenshots the current app, sends it to troonooz, and opens the result: the verdict, a plain-language **What's going on** explanation, and **Explain more** for the background. iOS doesn't let apps read other apps' screens, so a screenshot is how this works.
+troonooz can audit whatever is on your iPhone's screen (social media apps, Safari, messages, anything). Double-tap the back of the phone and a Shortcut screenshots the current app, sends it to troonooz, and opens the result: the verdict, a plain-language **What's going on** explanation, and **Explain more** for the background. iOS doesn't let apps read other apps' screens, so a screenshot is how this works.
 
 1. **Connect the phone to troonooz with [Tailscale](https://tailscale.com)** (free for personal use). Install it on the PC running troonooz and on the iPhone, and sign in to the same account on both. Then run this once on the PC:
    ```
@@ -64,23 +64,23 @@ If the Shortcut opens the wrong address, the Phone page says so and gives the li
 
 ### The troonooz iPhone app
 
-Instead of opening results in Safari, the Shortcut can open them in the troonooz app (in `mobile/`). The app opens straight into a **3D evidence tree** of the check running now, or of the most recent check. The tree doesn't spin; it sways very slowly, a few degrees side to side and up and down (never more than 5°):
+Instead of opening results in Safari, the Shortcut can open them in the troonooz app (in `mobile/`). The app opens straight into a **3D evidence tree** of the audit running now, or of the most recent audit, and whenever a new audit starts (from Back Tap, the Share sheet, or the computer) it goes straight to that audit's screen. On its own the tree doesn't spin; it sways very slowly, a few degrees side to side and up and down (never more than 5°). **Drag it sideways** to turn it (never more than 28° each way) and up or down to tip it a little: the subject's screen at the top stays put in the middle while the tree moves under it, and a moment after you let go the tree turns back to face you. Every block of text sits on a see-through **glass screen** with a little thickness, and the screens on the tree turn in 3D with it:
 
-- **At the top of the tree**, a box with what was checked, in a few words ("Facebook post: shark on a flooded I-95"), and its trust score. A trunk runs down from it.
+- **At the top of the tree**, a screen with what was audited, in a few words ("Facebook post: shark on a flooded I-95"), and its trust score. A trunk runs down from it.
 - **Underneath, at the same height**, three branches spread out from the trunk in a ring, seen from a little above, so the nearest one is lower and larger:
-  - **Take**: the verdict, what's going on, the claims, what to do, and related checks.
+  - **Take**: the verdict, what's going on, the claims, what to do, and related audits.
   - **Signals**: the red flags and green flags together.
   - **Authenticity**: images and video, the seller, the product, and the websites involved (how old each one is), with the sources at the bottom.
 
   Each branch is green when it found something reassuring, amber when mixed, and red when concerning.
-- **Tap a branch** and its sections open under the tree, hanging from it by a line. Tap a section to open or close it; tap a finding to read the detail and open its source. Tap the branch again (or ✕) to close it. "Report a problem" is at the bottom.
-- **While a check runs**, a branch grows out of the trunk for each step (searches, pages read, the report being written), and the verdict so far hangs underneath as soon as there is one.
+- **Tap a branch** and its sections open on a glass screen under the tree, hanging from it by a line. Tap a section to open or close it; tap a finding to read the detail and open its source. Tap the branch again (or ✕) to close it. "Report a problem" is at the bottom.
+- **While an audit runs**, a branch grows out of the trunk for each step (searches, pages read, the report being written), and the verdict so far hangs underneath as soon as there is one.
 
-The title bar is half the usual height, so the tree gets more of the screen. **Recent** (top left) lists every check; **+** (top right) checks a screenshot or photo from your library. It respects Reduce Motion (the tree stays still) and Dark Mode.
+The title bar is compact, with **Recent** on the left, the title in the middle, and **Settings** on the right, all on one line. **Recent** lists every audit, and its **Audit a screenshot or photo** button audits one from your library. The app respects Reduce Motion (the tree stays still unless you drag it) and Dark Mode.
 
-While a check runs, a status bar at the top of the app shows its progress ("Checking · 0:45 · Reading the material") and then the verdict; tap it to open the check. With notifications on, you don't need the app open at all: double-tap, keep scrolling, and a notification says "Analyzing…" straight away (tap it to watch the check in troonooz), then pops up again as the check reaches each stage ("Checking · 24s", "Searched: …"), then turns into the verdict. It's one notification that keeps being replaced; to keep it on screen until you swipe it away, set iPhone **Settings → Notifications → troonooz → Banner Style** to **Persistent**.
+While an audit runs, a status bar at the top of the app shows its progress ("Auditing · 0:45 · Reading the material") and then the verdict; tap it to open the audit. With notifications on, you don't need the app open at all: double-tap, keep scrolling, and a notification says "Analyzing…" straight away (tap it to watch the audit in troonooz), then pops up again as the audit reaches each stage ("Auditing · 24s", "Searched: …"), then turns into the verdict. It's one notification that keeps being replaced; to keep it on screen until you swipe it away, set iPhone **Settings → Notifications → troonooz → Banner Style** to **Persistent**.
 
-With the app installed, Back Tap gets simpler: the app's **Set up** screen has four steps, most of them one tap (notifications; a button to troonooz's page in Settings for Persistent banners; the shortcut; and where to find Back Tap, which iOS doesn't let apps open). The shortcut sends the screenshot straight to your server, so troonooz doesn't open. Once it works, copy its iCloud link in Shortcuts (Share → Copy iCloud Link) and tap **Save the copied link** on that screen: your server keeps it (`data/setup.json`), and adding the shortcut becomes one tap on any iPhone connected to it. The screen also has the version that opens troonooz to watch the check live (Take Screenshot → Copy to Clipboard → Open `troonooz://scan`). And **Share → Check with troonooz** works from any app's Share button for screenshots, photos, links, and text.
+With the app installed, Back Tap gets simpler: the app's **Set up** screen has four steps, most of them one tap (notifications; a button to troonooz's page in Settings for Persistent banners; the shortcut; and where to find Back Tap, which iOS doesn't let apps open). The shortcut sends the screenshot straight to your server, so troonooz doesn't open. Once it works, copy its iCloud link in Shortcuts (Share → Copy iCloud Link) and tap **Save the copied link** on that screen: your server keeps it (`data/setup.json`), and adding the shortcut becomes one tap on any iPhone connected to it. The screen also has the version that opens troonooz to watch the audit live (Take Screenshot → Copy to Clipboard → Open `troonooz://scan`). And **Share → Audit with troonooz** works from any app's Share button for screenshots, photos, links, and text (app version 1.1 and earlier call it Check with troonooz).
 
 To use it with the Shortcut, change step 3 (Get Dictionary Value) from `open_url` to `app_url`. The first link the app opens tells it your server's address, so there's nothing to type. Building it and installing it through TestFlight is covered in [mobile/README.md](mobile/README.md); it needs an Apple Developer account, but no Mac.
 
@@ -127,10 +127,10 @@ To update right away, run `.\scripts\windows\update.cmd`. troonooz runs in a mod
 
 Ways to use it:
 
-- **Toolbar popup** (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>) offers *Select a post or area*, *Check this page*, and *Capture a playing video* (5 frames over about 5 seconds).
-- **Right-click menu** offers *check this image*, *check this video*, *fact-check "selected text"*, *check this link*, *check this page*, and *select an area*.
+- **Toolbar popup** (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>) offers *Select a post or area*, *Audit this page*, and *Capture a playing video* (5 frames over about 5 seconds).
+- **Right-click menu** offers *audit this image*, *audit this video*, *audit "selected text"*, *audit this link*, *audit this page*, and *select an area*.
 
-Each check opens its live report in a new tab of the web app.
+Each audit opens its live report in a new tab of the web app.
 
 ## How it works
 
@@ -174,7 +174,7 @@ Key files:
 | `src/knowledge/fingerprint.ts` | Image/video/link/text fingerprints and the two-stage image comparison |
 | `src/knowledge/base.ts` | SQLite knowledge base: instant matches, entity findings, full-text search, RDAP cache |
 | `src/knowledge/findings.ts` | Extracting entities from reports and formatting them for Claude |
-| `src/knowledge/triage.ts` | Story triage: the short pre-check that recognizes a story already checked |
+| `src/knowledge/triage.ts` | Story triage: the short pre-check that recognizes a story already audited |
 | `src/server/app.ts` | HTTP API, job runner, SSE |
 | `public/` | Web app (vanilla JS, no build step) |
 | `extension/` | Chrome MV3 extension |
@@ -193,12 +193,12 @@ Every finished report feeds a SQLite database at `data/knowledge.sqlite`. This d
 | Text | SHA-256 of the normalized text (40+ characters; shorter notes are ignored) | Case, punctuation, whitespace | Any wording change |
 
 An earlier report is reused only when **every** fingerprinted item matches and all of the following hold:
-- It is recent enough: 24 hours for news, 14 days for sellers, 30 days for media-only checks.
+- It is recent enough: 24 hours for news, 14 days for sellers, 30 days for media-only audits.
 - Nobody has flagged it as wrong.
 - It used web research if the new request does.
 - It covered the requested focus.
 
-If an item can't be fingerprinted (for example a blank image), no reuse happens. The user sees an **Already checked** card with the earlier result and a **Check again anyway** button, which runs a fresh check without re-uploading. Screenshots of the same post taken on two different phones won't match, because each crops differently; the second layer handles that case.
+If an item can't be fingerprinted (for example a blank image), no reuse happens. The user sees an **Already audited** card with the earlier result and an **Audit again anyway** button, which runs a fresh audit without re-uploading. Screenshots of the same post taken on two different phones won't match, because each crops differently; the second layer handles that case.
 
 Why two stages for images: a perceptual hash alone can't tell apart two posts in the same app layout. The text is a sliver of the image and the rest is identical white space, so in testing two different posts were 4 bits apart out of 256. The thumbnail check catches a single changed word or price.
 
@@ -210,34 +210,34 @@ Why two stages for images: a perceptual hash alone can't tell apart two posts in
 
 Only conclusions are stored, never screenshots or who submitted them, and senders of private messages are not stored as accounts.
 
-New checks use these findings in two ways:
+New audits use these findings in two ways:
 - **Automatically:** findings tied to the same content or seller domain are added to Claude's evidence as dated "Prior troonooz findings".
 - **On demand:** Claude gets a `lookup_prior_findings` tool (full-text search) and is told to use it before web searching for the main claims, sellers, and accounts.
 
 Findings are presented as dated leads with agreement counts (for example "seen in 3 checks: contradicted ×3"). Claude is told to re-verify anything stale, thin, disputed, or about a developing story.
 
-**3. Stories.** A story groups every check of the same claim, event, piece of media, or offer. Screenshots of one viral post taken on different phones, or a hoax photo reused with a new caption, end up as one story. Each report shows its story's other checks under **Related checks**.
+**3. Stories.** A story groups every audit of the same claim, event, piece of media, or offer. Screenshots of one viral post taken on different phones, or a hoax photo reused with a new caption, end up as one story. Each report shows its story's other audits under **Related audits**.
 
-Stories need reading, not just fingerprints. So when the database holds at least one story, a short **triage** call to Claude (`TROONOOZ_TRIAGE_MODEL`, low effort, images at most 1568px) runs before the full check:
+Stories need reading, not just fingerprints. So when the database holds at least one story, a short **triage** call to Claude (`TROONOOZ_TRIAGE_MODEL`, low effort, images at most 1568px) runs before the full audit:
 1. Claude describes the material (summary, claims, named entities, search terms) and calls `find_stories`, which searches the story database. If nothing is similar, triage ends after this one call.
 2. If there are candidates, Claude sees each one's summary, verdict, and thumbnail, and calls `report_story_match` with a confidence. The submitted images are read from the prompt cache on this turn.
-3. With a **high**-confidence match to a story that is fresh, undisputed, used web research if the new request does, and covered the requested focus, the user sees **Already checked: same story** with the latest result and a **Check this one anyway** button.
-4. Otherwise, a **high** or **medium** match is passed to the full check as context, and with high confidence the new report joins that story.
+3. With a **high**-confidence match to a story that is fresh, undisputed, used web research if the new request does, and covered the requested focus, the user sees **Already audited: same story** with the latest result and an **Audit this one anyway** button.
+4. Otherwise, a **high** or **medium** match is passed to the full audit as context, and with high confidence the new report joins that story.
 
-Reports also join a story automatically when they share a link, text, image, seller website, or identical claim with one of its reports. Triage is only an optimization: if it fails, the full check runs as usual.
+Reports also join a story automatically when they share a link, text, image, seller website, or identical claim with one of its reports. Triage is only an optimization: if it fails, the full audit runs as usual.
 
-Each triage call has a cost. It pays off only when people often check the same stories, so watch the `triage:` lines in the server log (candidates, verdict, tokens). Turn it off with `TROONOOZ_STORY_TRIAGE=off`; the deterministic story grouping keeps working without it.
+Each triage call has a cost. It pays off only when people often audit the same stories, so watch the `triage:` lines in the server log (candidates, verdict, tokens). Turn it off with `TROONOOZ_STORY_TRIAGE=off`; the deterministic story grouping keeps working without it.
 
-**Report a problem.** The button on each report marks it as disputed. A disputed report is never reused for an instant match, and its findings carry a warning when they come up in later checks.
+**Report a problem.** The button on each report marks it as disputed. A disputed report is never reused for an instant match, and its findings carry a warning when they come up in later audits.
 
 The database also caches domain-registration (RDAP) lookups for 7 days. Turn the whole feature off with `TROONOOZ_KNOWLEDGE=off`.
 
 ## Speed
 
-Every report records where its time went: preparing evidence, looking for earlier checks, researching, and writing the report. The breakdown appears under **How this check was done** and in the server log (for example `done in 64.2s (thorough: prepare 1.1s, earlier checks 0.0s, research 41.5s, writing 21.6s; …)`).
+Every report records where its time went: preparing evidence, looking for earlier audits, researching, and writing the report. The breakdown appears under **How this audit was done** and in the server log (for example `done in 64.2s (thorough: prepare 1.1s, earlier audits 0.0s, research 41.5s, writing 21.6s; …)`).
 
-Two features make checks faster or feel faster:
-- **Quick check** (a choice on the form, a checkbox in the extension popup, and the default for the iPhone shortcut): Claude Haiku 5.5 instead of Opus, medium effort, at most 3 searches and 1 page read, no zooming, and a shorter report. A quick result is never reused for someone who asks for a thorough check.
+Two features make audits faster or feel faster:
+- **Quick audit** (a choice on the form, a checkbox in the extension popup, and the default for the iPhone shortcut): Claude Haiku 5.5 instead of Opus, medium effort, at most 3 searches and 1 page read, no zooming, and a shorter report. A quick result is never reused for someone who asks for a thorough audit.
 - **Early verdict:** the report schema puts the verdict first. While Claude writes the report, the score, verdict, and summary appear as a **Preliminary result**, before the full report is finished. These drafts are streamed live but not kept in the job history.
 
 ### Design choices worth knowing
@@ -257,24 +257,24 @@ All settings are environment variables; `.env` is loaded automatically. See `.en
 | `PORT` / `HOST` | `8787` / `127.0.0.1` | Listen address |
 | `TROONOOZ_API_TOKEN` | – | Require `Authorization: Bearer <token>` on `/api` (set this before exposing the server) |
 | `TROONOOZ_MODEL` | `claude-opus-5-5` | Model |
-| `TROONOOZ_EFFORT` | `high` | Effort for thorough checks: `low` · `medium` · `high` · `xhigh` · `max` |
-| `TROONOOZ_QUICK_MODEL` | `claude-haiku-5-5` | Model for quick checks (thorough checks use `TROONOOZ_MODEL`). If it declines a check, troonooz retries on `TROONOOZ_MODEL`. |
-| `TROONOOZ_QUICK_EFFORT` | `medium` | Effort for quick checks |
-| `TROONOOZ_QUICK_SEARCHES` | `3` | Web searches allowed in a quick check (it also reads at most 1 page and doesn't zoom) |
+| `TROONOOZ_EFFORT` | `high` | Effort for thorough audits: `low` · `medium` · `high` · `xhigh` · `max` |
+| `TROONOOZ_QUICK_MODEL` | `claude-haiku-5-5` | Model for quick audits (thorough audits use `TROONOOZ_MODEL`). If it declines an audit, troonooz retries on `TROONOOZ_MODEL`. |
+| `TROONOOZ_QUICK_EFFORT` | `medium` | Effort for quick audits |
+| `TROONOOZ_QUICK_SEARCHES` | `3` | Web searches allowed in a quick audit (it also reads at most 1 page and doesn't zoom) |
 | `TROONOOZ_FALLBACKS` | `on` | Server-side refusal fallbacks |
-| `TROONOOZ_WEB_SEARCH_MAX_USES` | `8` | Searches per check (0 disables) |
-| `TROONOOZ_WEB_FETCH_MAX_USES` | `5` | Page fetches per check (0 disables) |
-| `TROONOOZ_MAX_ZOOMS` | `6` | `inspect_region` calls per check (0 disables) |
+| `TROONOOZ_WEB_SEARCH_MAX_USES` | `8` | Searches per audit (0 disables) |
+| `TROONOOZ_WEB_FETCH_MAX_USES` | `5` | Page fetches per audit (0 disables) |
+| `TROONOOZ_MAX_ZOOMS` | `6` | `inspect_region` calls per audit (0 disables) |
 | `TROONOOZ_RDAP` | `on` | Domain-age lookups via rdap.org |
 | `TROONOOZ_KNOWLEDGE` | `on` | Shared knowledge: instant matches, earlier findings, and stories |
 | `TROONOOZ_STORY_TRIAGE` | `on` | Short pre-check that recognizes a story already checked from a different screenshot |
-| `TROONOOZ_PUSH` | `on` | Notify the troonooz iPhone app when checks started from it finish (through Expo's push service) |
-| `TROONOOZ_PUSH_STAGE_SECONDS` | `5` | While such a check runs, its notification pops up again at each new stage, at most this often (0: only the verdict) |
+| `TROONOOZ_PUSH` | `on` | Notify the troonooz iPhone app when audits started from it finish (through Expo's push service) |
+| `TROONOOZ_PUSH_STAGE_SECONDS` | `5` | While such an audit runs, its notification pops up again at each new stage, at most this often (0: only the verdict) |
 | `TROONOOZ_TRIAGE_MODEL` | `claude-opus-5-5` | Model for story triage (always low effort) |
 | `TROONOOZ_MAX_FILES` / `_MAX_FILE_MB` | `20` / `100` | Upload limits |
-| `TROONOOZ_MAX_IMAGES` | `40` | Images sent to Claude per check (after tiling and frame sampling) |
+| `TROONOOZ_MAX_IMAGES` | `40` | Images sent to Claude per audit (after tiling and frame sampling) |
 | `TROONOOZ_VIDEO_FRAMES` | `8` | Frames sampled per server-processed video |
-| `TROONOOZ_MAX_CONCURRENT` | `3` | Concurrent checks (more get HTTP 429) |
+| `TROONOOZ_MAX_CONCURRENT` | `3` | Concurrent audits (more get HTTP 429) |
 | `TROONOOZ_DATA_DIR` | `data` | Where reports are stored |
 | `TROONOOZ_PUBLIC_URL` | – | Address put in links for other apps (the iPhone Shortcut). Worked out from each request when unset. |
 | `TROONOOZ_DEMO` | `0` | Fixed sample reports, no API calls |
@@ -288,10 +288,10 @@ All settings are environment variables; `.env` is loaded automatically. See `.en
 | `files` | file (repeatable) | Images or videos |
 | `frames` + `frame_info` | files + JSON array | Pre-extracted video frames, with `[{video, time, duration}]` in the same order |
 | `text` | string | Pasted post text or context |
-| `urls` | JSON array or newline list | Links to check |
+| `urls` | JSON array or newline list | Links to audit |
 | `image_urls` | JSON array | Remote images. The Claude API fetches these; this server never does. |
 | `page` | JSON | Browser capture: `{url, title, site_name, description, author, published, canonical, lang, selection, text, capture_mode}` |
-| `focus` | JSON array | Any of `news`, `vendor`, `media`. Empty means check everything relevant. |
+| `focus` | JSON array | Any of `news`, `vendor`, `media`. Empty means audit everything relevant. |
 | `web` | `true`/`false` | Live web research (default `true`) |
 | `mode` | `thorough`/`quick` | Quick: medium effort, at most 3 searches and 1 page read, no zooming, shorter report (default `thorough`) |
 | `reuse` | `true`/`false` | Allow an instant match with an earlier report (default `true`) |
@@ -301,9 +301,9 @@ Other endpoints:
 
 - `GET /api/jobs/:id/events` is a Server-Sent Events stream of `progress` events (`status`, `thinking`, `search`, `fetch`, `lookup`, `zoom`, `writing`, `draft`, `fallback`) that ends with `done`, `match` (an earlier report covers this content), or `error`. Each event has an `id`, so a reconnecting client resumes where it left off. `draft` events (the verdict while the report is written) are live only and carry no `id`. Because `EventSource` can't send headers, this endpoint also accepts the token as `?token=`.
 - `GET /api/jobs/:id` returns the job's `status` (`running`, `done`, `matched`, or `error`), its `events`, and, while it runs, the newest verdict `draft`. The iPhone app polls this instead of using the event stream.
-- `GET /api/reports/:id` returns the full record (report, inputs, thumbnails, automated signals, research log, token usage) and its `story` (other checks of the same story). `GET /api/reports` lists recent reports, and `DELETE /api/reports/:id` deletes one.
+- `GET /api/reports/:id` returns the full record (report, inputs, thumbnails, automated signals, research log, token usage) and its `story` (other audits of the same story). `GET /api/reports` lists recent reports, and `DELETE /api/reports/:id` deletes one.
 - `POST /api/scan` is for one-tap clients such as the iPhone Shortcut. The body is a raw screenshot (or a shared link or text as `text/plain`, or the same form as `/api/analyze`). Options go in the query string: `mode` (default `quick`), `focus`, `web`, and `reuse`. It returns the same JSON as `/api/analyze`, including `open_url` and `app_url`.
-- `POST /api/jobs/:id/rerun` runs a fresh check on content from a matched job, without re-uploading it.
+- `POST /api/jobs/:id/rerun` runs a fresh audit on content from a matched job, without re-uploading it.
 - `POST /api/reports/:id/dispute` with `{"note": "..."}` flags a report as possibly wrong.
 - `GET /api/setup` returns `{"shortcut_url": …}`, the iCloud link to the Back Tap shortcut made for this server (or `null`), which the iPhone app's Set up screen turns into a one-tap button. `PUT /api/setup` with `{"shortcut_url": "https://www.icloud.com/shortcuts/…"}` saves it (`null` forgets it).
 - `GET /api/health` returns the server status, including knowledge-base counts.
@@ -317,11 +317,11 @@ curl -F files=@post.png -F 'focus=["news"]' http://localhost:8787/api/analyze
 ## Privacy and security
 
 - Submitted content and screenshots go to the Anthropic API for analysis. With RDAP on, the domain names of submitted links also go to rdap.org.
-- When the iPhone app has notifications on, the progress steps (such as search queries), verdict, and headline of each check started from the iPhone pass through Expo's push service and Apple's to reach the phone. Turn this off with `TROONOOZ_PUSH=off`.
+- When the iPhone app has notifications on, the progress steps (such as search queries), verdict, and headline of each audit started from the iPhone pass through Expo's push service and Apple's to reach the phone. Turn this off with `TROONOOZ_PUSH=off`.
 - Reports, including small thumbnails, are stored as JSON files in `TROONOOZ_DATA_DIR` on your server.
-- With shared knowledge on, one user's check can inform another user's result on the same server: instant matches show the earlier report, and findings (claims, sellers, accounts, media verdicts) are reused. The History page also lists every check on the server. Keep that in mind before letting people you don't know use one server.
+- With shared knowledge on, one user's audit can inform another user's result on the same server: instant matches show the earlier report, and findings (claims, sellers, accounts, media verdicts) are reused. The History page also lists every audit on the server. Keep that in mind before letting people you don't know use one server.
 - The extension sends data only when you click one of its actions, and only to the server address you configured.
-- The server listens on localhost by default. Before exposing it, set `TROONOOZ_API_TOKEN`, because every check spends API credits.
+- The server listens on localhost by default. Before exposing it, set `TROONOOZ_API_TOKEN`, because every audit spends API credits.
 - The web UI renders all model output and page content as text (never as HTML) under a strict Content-Security-Policy, and only http(s) links are made clickable.
 
 ## Limitations
@@ -330,7 +330,7 @@ curl -F files=@post.png -F 'focus=["news"]' http://localhost:8787/api/analyze
 - AI-image and deepfake detection by inspection is probabilistic. A clean result is not proof of authenticity, and the reports say so.
 - For video, troonooz sees sampled frames only, so motion, audio, and lip-sync are not evaluated.
 - Social platforms strip metadata, so most screenshots carry no provenance signals.
-- Results depend on what is findable on the web at the time of the check. Breaking news may simply be unverifiable yet.
+- Results depend on what is findable on the web at the time of the audit. Breaking news may simply be unverifiable yet.
 
 ## Development
 
@@ -340,6 +340,6 @@ npm run typecheck
 npm run build
 ```
 
-The iPhone app has its own checks: `cd mobile && npm install && npm test && npm run typecheck`.
+The iPhone app has its own tests: `cd mobile && npm install && npm test && npm run typecheck`.
 
 The analyzer takes a `Streamer` function, so tests and demo mode can substitute a scripted model (`src/analysis/demo.ts`, `test/helpers.ts`). The real implementation wraps `client.beta.messages.stream(...)`.

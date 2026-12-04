@@ -2,7 +2,7 @@
   "name": "troonooz",
   "version": "0.1.0",
   "private": true,
-  "description": "AI-powered checks for news legitimacy, vendor trustworthiness, and image/video authenticity from screenshots and browser content.",
+  "description": "AI-powered audits for news legitimacy, vendor trustworthiness, and image/video authenticity from screenshots and browser content.",
   "type": "module",
   "license": "UNLICENSED",
   "engines": {

@@ -1,7 +1,8 @@
 import { Stack, router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { CheckView } from "../components/CheckView";
+import { TopBarButton } from "../components/TopBar";
 import { Body, Button, Card } from "../components/ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import { useSettings } from "../lib/settings";
@@ -9,14 +10,14 @@ import { useColors } from "../lib/theme";
 import type { ActiveJob } from "../lib/types";
 import { usePickCheck } from "../lib/usePickCheck";
 
-/** The check to show for a job from the server's list: its report once done, else the job itself. */
+/** The audit to show for a job from the server's list: its report once done, else the job itself. */
 function checkOf(job: ActiveJob): string {
   return job.status === "done" ? (job.result?.report_id ?? job.id) : job.id;
 }
 
 /**
- * troonooz opens straight into a check in 3D: the one running now if there is one (however it was
- * started), otherwise the most recent. Recent checks and Settings are in the title bar.
+ * troonooz opens straight into an audit in 3D: the one running now if there is one (however it was
+ * started), otherwise the most recent. Recent audits and Settings are in the title bar.
  */
 export default function Home() {
   const c = useColors();
@@ -45,7 +46,7 @@ export default function Home() {
     }, [load]),
   );
 
-  // When a check finishes, it becomes the most recent one.
+  // When an audit finishes, it becomes the most recent one.
   const finished = jobs
     .filter((j) => j.status !== "running")
     .map((j) => j.id)
@@ -55,7 +56,7 @@ export default function Home() {
   }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const newest = [...jobs].sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))[0];
-  // A check just started here shows at once, before the server's list of running checks catches up.
+  // An audit just started here shows at once, before the server's list of running audits catches up.
   const id = pinned && !jobs.some((j) => j.id === pinned) ? pinned : newest ? checkOf(newest) : (latest ?? null);
 
   const startCheck = async () => {
@@ -63,31 +64,12 @@ export default function Home() {
     if (started) setPinned(started);
   };
 
+  // Recent on the left and Settings on the right. Audits start from Back Tap, the Share sheet, or Recent.
   const header = (
     <Stack.Screen
       options={{
-        headerLeft: () =>
-          server ? (
-            <Pressable onPress={() => router.push("/history")} accessibilityRole="button" accessibilityLabel="Recent checks" hitSlop={12}>
-              <Text style={[styles.headerText, { color: c.accent }]}>Recent</Text>
-            </Pressable>
-          ) : null,
-        headerRight: () => (
-          <View style={styles.headerRight}>
-            {server ? (
-              busy ? (
-                <ActivityIndicator color={c.accent} size="small" style={styles.spinner} />
-              ) : (
-                <Pressable onPress={startCheck} accessibilityRole="button" accessibilityLabel="Check a screenshot or photo" hitSlop={12}>
-                  <Text style={[styles.plus, { color: c.accent }]}>+</Text>
-                </Pressable>
-              )
-            ) : null}
-            <Pressable onPress={() => router.push("/settings")} accessibilityRole="button" accessibilityLabel="Settings" hitSlop={12}>
-              <Text style={[styles.headerText, { color: c.accent }]}>Settings</Text>
-            </Pressable>
-          </View>
-        ),
+        headerLeft: () => (server ? <TopBarButton label="Recent" accessibilityLabel="Recent audits" onPress={() => router.push("/history")} /> : null),
+        headerRight: () => <TopBarButton label="Settings" onPress={() => router.push("/settings")} />,
       }}
     />
   );
@@ -129,11 +111,11 @@ export default function Home() {
     <View style={styles.page}>
       {header}
       <Card>
-        <Text style={[styles.title, { color: c.text }]}>{error ? "Can't reach your troonooz server" : "No checks yet"}</Text>
+        <Text style={[styles.title, { color: c.text }]}>{error ? "Can't reach your troonooz server" : "No audits yet"}</Text>
         <Body muted>
-          {error ?? "Double-tap the back of your iPhone in any app to check what's on screen, or pick a screenshot or photo. Each check opens here as a 3D tree."}
+          {error ?? "Double-tap the back of your iPhone in any app to audit what's on screen, or pick a screenshot or photo. Each audit opens here as a 3D tree."}
         </Body>
-        {error ? <Button title="Try again" onPress={() => void load()} style={styles.gap} /> : <Button title="Check a screenshot or photo" busy={busy} onPress={startCheck} style={styles.gap} />}
+        {error ? <Button title="Try again" onPress={() => void load()} style={styles.gap} /> : <Button title="Audit a screenshot or photo" busy={busy} onPress={startCheck} style={styles.gap} />}
         <Button title="Set up Back Tap" kind="secondary" onPress={() => router.push("/backtap")} style={styles.gapSmall} />
       </Card>
     </View>
@@ -146,8 +128,4 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: "800", marginBottom: 6 },
   gap: { marginTop: 14 },
   gapSmall: { marginTop: 8 },
-  headerRight: { flexDirection: "row", alignItems: "center", gap: 16 },
-  headerText: { fontSize: 13, fontWeight: "600" },
-  spinner: { transform: [{ scale: 0.7 }] },
-  plus: { fontSize: 20, fontWeight: "500", lineHeight: 22 },
 });

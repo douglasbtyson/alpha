@@ -63,11 +63,11 @@ describe("the notification for a finished check", () => {
 
     const matched = jobs.create();
     matched.matched({ id: "earlier1", created_at: "", matched_on: ["image"], headline: "Recycled hoax", rating: "untrustworthy", trust_score: 8, thumbnail: null }, null as never);
-    expect(finishedMessage(matched, () => null)).toEqual({ title: "Checked before: Untrustworthy · 8", body: "Recycled hoax", data: { reportId: "earlier1" } });
+    expect(finishedMessage(matched, () => null)).toEqual({ title: "Audited before: Untrustworthy · 8", body: "Recycled hoax", data: { reportId: "earlier1" } });
 
     const failed = jobs.create();
     failed.fail("input", "No screenshot received.");
-    expect(finishedMessage(failed, () => null)).toEqual({ title: "troonooz couldn't finish the check", body: "No screenshot received.", data: { jobId: failed.id } });
+    expect(finishedMessage(failed, () => null)).toEqual({ title: "troonooz couldn't finish the audit", body: "No screenshot received.", data: { jobId: failed.id } });
   });
 });
 
@@ -94,7 +94,7 @@ describe("notifications while a check runs", () => {
     // Events that arrive together become one update with the newest stage.
     expect(expo.sent.map((m) => m.body)).toEqual(["Searched: “shark highway”"]);
     expect(expo.sent[0]).toMatchObject({ to: TOKEN, data: { jobId: job.id }, collapseId: job.id });
-    expect(expo.sent[0]!.title).toMatch(/^Checking · \d+s$/);
+    expect(expo.sent[0]!.title).toMatch(/^Auditing · \d+s$/);
     expect(expo.sent[0]!.sound).toBeUndefined();
 
     job.progress({ type: "search", query: "shark highway" });
@@ -155,7 +155,7 @@ describe("notifications while a check runs", () => {
     await push.add(TOKEN, "ios");
     const job = jobs.create();
     const stages = push.followStages(job, 5000);
-    job.progress({ type: "status", message: "Looking for earlier checks of the same content" });
+    job.progress({ type: "status", message: "Looking for earlier audits of the same content" });
     job.done();
     await stages.stop();
     await sleep(20);

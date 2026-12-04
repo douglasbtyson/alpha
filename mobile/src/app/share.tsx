@@ -11,8 +11,8 @@ import { useIncomingShare } from "../lib/share";
 const WAIT_MS = 4000;
 
 /**
- * The Share sheet's "Check with troonooz" opens this: it sends the shared screenshot, photo, link,
- * or text for a check and shows the report.
+ * The Share sheet's "Audit with troonooz" opens this: it sends the shared screenshot, photo, link,
+ * or text for an audit and shows the report.
  */
 export default function ShareScreen() {
   const { ready, client, mode } = useSettings();
@@ -39,7 +39,7 @@ export default function ShareScreen() {
     const input = checkInputFromShare(share.content);
     if (!input) {
       share.reset();
-      setState({ phase: "problem", title: "troonooz can't check this", message: "Share a screenshot, photo, link, or text. Videos and other files aren't supported from the Share sheet yet." });
+      setState({ phase: "problem", title: "troonooz can't audit this", message: "Share a screenshot, photo, link, or text. Videos and other files aren't supported from the Share sheet yet." });
       return;
     }
     if (!client) {
@@ -60,7 +60,7 @@ export default function ShareScreen() {
         setState(unreachable);
         return;
       }
-      setState({ phase: "working", message: mode === "thorough" ? "Starting a thorough check…" : "Starting a quick check…" });
+      setState({ phase: "working", message: mode === "thorough" ? "Starting a thorough audit…" : "Starting a quick audit…" });
       const copies = await localCopies(input.images);
       try {
         const job = await client.check({ ...input, images: copies.images }, mode);
@@ -78,7 +78,7 @@ export default function ShareScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: "Checking" }} />
+      <Stack.Screen options={{ title: "Auditing" }} />
       <Sending state={state} />
     </>
   );

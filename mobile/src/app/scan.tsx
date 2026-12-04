@@ -12,7 +12,7 @@ import { useSettings } from "../lib/settings";
 
 /**
  * Opened by the Back Tap shortcut (troonooz://scan): the shortcut has just taken a screenshot and
- * copied it, so this reads it from the clipboard, sends it for a check, and shows the report.
+ * copied it, so this reads it from the clipboard, sends it for an audit, and shows the report.
  * The app does the upload, so the shortcut needs no server address.
  */
 export default function ScanScreen() {
@@ -46,7 +46,7 @@ export default function ScanScreen() {
         if (!(await Clipboard.hasImageAsync())) {
           setState({
             phase: "problem",
-            title: "No screenshot to check",
+            title: "No screenshot to audit",
             message: "troonooz opens a screenshot your shortcut copies. Check that the shortcut has Take Screenshot, then Copy to Clipboard, then Open URLs. The setup page has the exact steps.",
             action: { title: "Show setup steps", onPress: () => router.replace("/backtap") },
           });
@@ -65,7 +65,7 @@ export default function ScanScreen() {
         }
         // Don't leave the screenshot sitting in the clipboard.
         void Clipboard.setStringAsync("").catch(() => {});
-        setState({ phase: "working", message: mode === "thorough" ? "Starting a thorough check…" : "Starting a quick check…" });
+        setState({ phase: "working", message: mode === "thorough" ? "Starting a thorough audit…" : "Starting a quick audit…" });
         let uri = image.data;
         if (Platform.OS !== "web") {
           temp = new File(Paths.cache, `backtap-${Date.now()}.jpg`);
@@ -90,7 +90,7 @@ export default function ScanScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: "Checking" }} />
+      <Stack.Screen options={{ title: "Auditing" }} />
       <Sending state={state} />
     </>
   );

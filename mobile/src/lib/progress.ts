@@ -19,7 +19,7 @@ export function stepFor(event: ProgressEvent): Step | null {
     case "zoom":
       return { icon: "\u{1F50D}", text: `Zoomed into ${event.image}: ${event.reason}` };
     case "lookup":
-      return { icon: "\u{1F4DA}", text: `Checked earlier findings: “${event.query}”` };
+      return { icon: "\u{1F4DA}", text: `Looked up earlier findings: “${event.query}”` };
     case "writing":
       return { icon: "✍", text: "Writing the report" };
     case "fallback":

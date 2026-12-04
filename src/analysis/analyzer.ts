@@ -483,7 +483,7 @@ export async function analyze(
     } catch (err) {
       // Garbled tool input there was no repairing: ask again once (there is no tool_use to answer).
       if (!(err instanceof ToolInputError) || ++badJson > MAX_BAD_JSON) {
-        if (err instanceof ToolInputError) throw new AnalysisError("invalid_output", "The model's report came back garbled twice. Try the check again.");
+        if (err instanceof ToolInputError) throw new AnalysisError("invalid_output", "The model's report came back garbled twice. Try the audit again.");
         throw err;
       }
       progress({ type: "status", message: "The report came back garbled; asking again" });

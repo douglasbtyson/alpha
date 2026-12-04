@@ -63,7 +63,7 @@ const server = app.listen(config.port, config.host, async (err?: Error) => {
     console.log("DEMO MODE: every analysis returns a fixed sample report. Unset TROONOOZ_DEMO to use Claude.");
   } else {
     console.log(
-      `Thorough checks: ${config.model} (effort ${config.effort}). Quick checks: ${config.quickModel} (effort ${config.quickEffort}). Web search ${config.webSearchMaxUses > 0 ? "on" : "off"}.`,
+      `Thorough audits: ${config.model} (effort ${config.effort}). Quick audits: ${config.quickModel} (effort ${config.quickEffort}). Web search ${config.webSearchMaxUses > 0 ? "on" : "off"}.`,
     );
   }
   if (!(await hasFfmpeg())) console.log("ffmpeg not found: raw video uploads need browser-side frame extraction.");

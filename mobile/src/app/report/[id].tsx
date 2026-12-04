@@ -16,7 +16,7 @@ export default function ReportScreen() {
   const [switchTo, setSwitchTo] = useState<string | null>(null);
   const [declined, setDeclined] = useState(false);
 
-  // A link from the shortcut names the server that ran the check (troonooz://report/<id>?server=…).
+  // A link from the shortcut names the server that ran the audit (troonooz://report/<id>?server=…).
   useEffect(() => {
     if (!settings.ready) return;
     const inc = incomingServer(params.server, settings.server);
@@ -32,7 +32,7 @@ export default function ReportScreen() {
         <Card>
           <Text style={[styles.title, { color: c.text }]}>Switch troonooz server?</Text>
           <Body muted style={{ marginTop: 6 }}>
-            This check ran on {hostOf(switchTo)}, but the app is set up for {settings.server ? hostOf(settings.server) : "another server"}. Only switch if {hostOf(switchTo)} is your own troonooz server.
+            This audit ran on {hostOf(switchTo)}, but the app is set up for {settings.server ? hostOf(settings.server) : "another server"}. Only switch if {hostOf(switchTo)} is your own troonooz server.
           </Body>
           <Button
             title={`Switch to ${hostOf(switchTo)}`}
@@ -75,7 +75,7 @@ export default function ReportScreen() {
     );
   }
 
-  return <CheckView key={`${settings.server}|${id}`} id={id} client={settings.client} note={declined ? "This check is on a different troonooz server." : undefined} />;
+  return <CheckView key={`${settings.server}|${id}`} id={id} client={settings.client} note={declined ? "This audit is on a different troonooz server." : undefined} />;
 }
 
 const styles = StyleSheet.create({

@@ -39,7 +39,7 @@ describe("check status banner", () => {
     const nothing = bannerFor([done("j2", 5, { report_id: "j2", rating: "nothing_to_check", trust_score: 50, headline: "A chat" })], opts);
     expect(nothing).toMatchObject({ title: "Nothing to verify", tone: "neutral" });
     const matched = bannerFor([{ ...done("j3", 5, { report_id: "earlier", rating: "untrustworthy", trust_score: 8, headline: "Recycled hoax", matched: true }), status: "matched" }], opts);
-    expect(matched).toMatchObject({ kind: "done", reportId: "earlier", title: "Checked before: Untrustworthy · 8" });
+    expect(matched).toMatchObject({ kind: "done", reportId: "earlier", title: "Audited before: Untrustworthy · 8" });
     const failed = bannerFor([{ ...done("j4", 5, null), status: "error", error: "No screenshot received." }], opts);
     expect(failed).toEqual({ kind: "failed", jobId: "j4", message: "No screenshot received." });
   });

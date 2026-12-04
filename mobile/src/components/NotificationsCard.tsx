@@ -6,7 +6,7 @@ import { askForNotifications, notificationPermission, notificationsAvailable, re
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
 
-/** Turn on "check finished" notifications, and show whether they work. `bare` drops the card and title (for use inside another card). */
+/** Turn on "audit finished" notifications, and show whether they work. `bare` drops the card and title (for use inside another card). */
 export function NotificationsCard({ style, bare }: { style?: object; bare?: boolean }) {
   const c = useColors();
   const { client } = useSettings();
@@ -49,7 +49,7 @@ export function NotificationsCard({ style, bare }: { style?: object; bare?: bool
       ? registered === false
         ? { ok: false, text: client ? "Allowed, but your troonooz server didn't answer. Check that it's running and up to date, then try again." : "Allowed. Connect to your troonooz server above to finish." }
         : registered
-          ? { ok: true, text: "On. Checks you start on this iPhone show their progress and verdict as a notification." }
+          ? { ok: true, text: "On. Audits you start on this iPhone show their progress and verdict as a notification." }
           : null
       : permission === "denied"
         ? { ok: false, text: "Notifications are off for troonooz. Turn them on in Settings → Notifications → troonooz." }
@@ -58,8 +58,8 @@ export function NotificationsCard({ style, bare }: { style?: object; bare?: bool
   const Wrap = bare ? View : Card;
   return (
     <Wrap style={style}>
-      {bare ? null : <Text style={[styles.title, { color: c.text }]}>Notify me when a check finishes</Text>}
-      <Body muted>Double-tap in any app and keep scrolling: a notification shows each step of the check, then the verdict, usually within a minute or two. Tap it to see the full check.</Body>
+      {bare ? null : <Text style={[styles.title, { color: c.text }]}>Notify me when an audit finishes</Text>}
+      <Body muted>Double-tap in any app and keep scrolling: a notification shows each step of the audit, then the verdict, usually within a minute or two. Tap it to see the full audit.</Body>
       {status ? (
         <Text style={[styles.status, { color: status.ok ? c.tone.good : c.tone.warn }]} accessibilityLiveRegion="polite">
           {status.text}

@@ -3,13 +3,19 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "../lib/theme";
 
-/** Half the height of the standard iOS title bar (44 points), so the tree gets more of the screen. */
-export const TOP_BAR_HEIGHT = 22;
+/** The compact title bar is 20% larger than it first was (22 points tall, with 13-point words). */
+const GROW = 1.2;
+export const TOP_BAR_HEIGHT = 22 * GROW;
+/** Every word in the bar (the title and the buttons) is the same size and line height, so they all sit on one line. */
+const FONT = 13 * GROW;
+const LINE = 20;
+/** Buttons keep a full-size touch area even though the bar is short. */
+const HIT = { top: 12, bottom: 12, left: 16, right: 16 };
 
 /**
- * A compact title bar: the screen's title in the middle, a back button when there's somewhere to
- * go back to, and the screen's own buttons (headerLeft / headerRight) at the sides. Each button
- * keeps a full-size touch area through hitSlop, even though the bar is short.
+ * A compact title bar: the screen's title in the middle, and the screen's own buttons (headerLeft /
+ * headerRight, or Back) at the sides, all on one horizontal line. The two sides are always the same
+ * width, so the title sits exactly in the middle.
  */
 export function TopBar({ navigation, options, back }: NativeStackHeaderProps) {
   const c = useColors();
@@ -22,28 +28,39 @@ export function TopBar({ navigation, options, back }: NativeStackHeaderProps) {
   return (
     <View style={[styles.bar, { paddingTop: insets.top, backgroundColor: c.surface, borderBottomColor: c.border }]}>
       <View style={styles.row}>
+        <View style={[styles.side, styles.left]}>
+          {showBack ? <TopBarButton label="‹ Back" accessibilityLabel="Back" onPress={() => navigation.goBack()} /> : null}
+          {left}
+        </View>
         <Text style={[styles.title, { color: c.text }]} numberOfLines={1} accessibilityRole="header">
           {title}
         </Text>
-        <View style={styles.side}>
-          {showBack ? (
-            <Pressable onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back" hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}>
-              <Text style={[styles.back, { color: c.accent }]}>‹ Back</Text>
-            </Pressable>
-          ) : null}
-          {left}
-        </View>
         <View style={[styles.side, styles.right]}>{right}</View>
       </View>
     </View>
   );
 }
 
+/** A word in the title bar that does something (Recent, Settings, Back), the same size as the title and on its line. */
+export function TopBarButton({ label, onPress, accessibilityLabel }: { label: string; onPress(): void; accessibilityLabel?: string }) {
+  const c = useColors();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} hitSlop={HIT}>
+      <Text style={[styles.word, styles.button, { color: c.accent }]} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   bar: { borderBottomWidth: StyleSheet.hairlineWidth },
-  row: { height: TOP_BAR_HEIGHT, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14 },
-  title: { position: "absolute", left: 90, right: 90, textAlign: "center", fontSize: 13, fontWeight: "700" },
-  side: { flexDirection: "row", alignItems: "center", gap: 12, minWidth: 60 },
+  row: { height: TOP_BAR_HEIGHT, flexDirection: "row", alignItems: "center", paddingHorizontal: 16 },
+  // Both sides share the room left over by the title equally, which keeps the title centered.
+  side: { flex: 1, flexDirection: "row", alignItems: "center", gap: 14 },
+  left: { justifyContent: "flex-start" },
   right: { justifyContent: "flex-end" },
-  back: { fontSize: 13, fontWeight: "600" },
+  title: { flexShrink: 1, maxWidth: "50%", paddingHorizontal: 8, textAlign: "center", fontSize: FONT, lineHeight: LINE, fontWeight: "700" },
+  word: { fontSize: FONT, lineHeight: LINE },
+  button: { fontWeight: "600" },
 });

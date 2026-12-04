@@ -15,21 +15,21 @@ import { buildTree, type TreeTopic } from "../lib/tree";
 import type { AnalysisRecord, JobEvent, MatchInfo, ReportDraft } from "../lib/types";
 import { useCheck } from "../lib/useCheck";
 
-/** Steps of a running check shown as branches on the growing tree. */
+/** Steps of a running audit shown as branches on the growing tree. */
 const STEPS_SHOWN = 8;
 
 const openReport = (rid: string) => router.push({ pathname: "/report/[id]", params: { id: rid } });
 
 /**
- * One check, as a tree in 3D: while it runs, a branch grows out for each step; once it's done, the
- * evidence tree, each branch opening underneath. Used by the home screen and by each check's page.
+ * One audit, as a tree in 3D: while it runs, a branch grows out for each step; once it's done, the
+ * evidence tree, each branch opening underneath. Used by the home screen and by each audit's page.
  */
 export function CheckView({ id, client, note }: { id: string; client: Client | null; note?: string }) {
   const c = useColors();
   const { setViewing } = useActiveChecks();
   const { state, reload } = useCheck(client, id);
 
-  // The status banner doesn't repeat the check that's on screen.
+  // The status banner doesn't repeat the audit that's on screen.
   useFocusEffect(
     useCallback(() => {
       setViewing(id);
@@ -53,7 +53,7 @@ export function CheckView({ id, client, note }: { id: string; client: Client | n
         <View style={styles.page}>
           <Card>
             <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
-              {state.code === "not_found" ? "Check not found" : "The check didn't finish"}
+              {state.code === "not_found" ? "Audit not found" : "The audit didn't finish"}
             </Text>
             <Body muted style={{ marginTop: 6 }}>
               {note ? `${note} ` : ""}
@@ -77,7 +77,7 @@ function useNow(): number {
   return now;
 }
 
-/** A running check: what's being checked at the top, and a branch growing out for each step as it happens. */
+/** A running audit: what's being audited at the top, and a branch growing out for each step as it happens. */
 function Growing({ events, draft, startedAt, reconnecting }: { events: JobEvent[]; draft: ReportDraft | null; startedAt: number; reconnecting: boolean }) {
   const c = useColors();
   const { reduceMotion } = useSettings();
@@ -110,9 +110,9 @@ function Growing({ events, draft, startedAt, reconnecting }: { events: JobEvent[
     value: tone && draft?.trust_score != null ? scoreText(draft.trust_score, draft.rating ?? undefined) : "…",
     color: tone ? c.tone[tone] : c.accent,
     soft: tone ? c.toneSoft[tone] : c.accentSoft,
-    subject: draft?.subject || "Checking…",
-    sub: `Checking · ${elapsed}s${reconnecting ? " · reconnecting…" : ""}. You can leave the app: a notification tells you when it's done.`,
-    label: verdict ? `Checking, ${verdict} so far` : "Checking",
+    subject: draft?.subject || "Auditing…",
+    sub: `Auditing · ${elapsed}s${reconnecting ? " · reconnecting…" : ""}. You can leave the app: a notification tells you when it's done.`,
+    label: verdict ? `Auditing, ${verdict} so far` : "Auditing",
     working: true,
   };
   // Until you pick a branch, the verdict so far (or else the step it's on) is open under the tree.
@@ -130,7 +130,7 @@ function Growing({ events, draft, startedAt, reconnecting }: { events: JobEvent[
   );
 }
 
-/** A finished check: what was checked at the top, then the verdict and the rest of the check as branches. */
+/** A finished audit: what was audited at the top, then the verdict and the rest of the audit as branches. */
 function Done({ record, client, onChanged }: { record: AnalysisRecord; client: Client | null; onChanged(): void }) {
   const c = useColors();
   const { reduceMotion } = useSettings();
@@ -172,7 +172,7 @@ function Dispute({ record, client, onDisputed }: { record: AnalysisRecord; clien
   };
   const ask = () => {
     const title = "What looks wrong?";
-    const message = "troonooz won't reuse this result for other checks, and will warn when its findings come up again.";
+    const message = "troonooz won't reuse this result for other audits, and will warn when its findings come up again.";
     if (Platform.OS === "ios") Alert.prompt(title, message, [{ text: "Cancel", style: "cancel" }, { text: "Send", onPress: (note?: string) => void send(note ?? "") }], "plain-text");
     else if (Platform.OS === "web") {
       const note = globalThis.prompt?.(`${title}\n${message}`);
@@ -180,7 +180,7 @@ function Dispute({ record, client, onDisputed }: { record: AnalysisRecord; clien
     } else void send("");
   };
   return (
-    <View style={[styles.dispute, { borderTopColor: c.border }]}>
+    <View style={styles.dispute}>
       <Text style={[styles.disputeTitle, { color: c.text }]}>Think this is wrong?</Text>
       {sent ? <Body muted>Thanks. This result is marked as disputed and won't be reused.</Body> : <Button title="Report a problem" kind="secondary" onPress={ask} />}
     </View>
@@ -220,6 +220,6 @@ const styles = StyleSheet.create({
   page: { flex: 1, padding: 16 },
   center: { alignItems: "center", justifyContent: "center" },
   title: { fontSize: 20, fontWeight: "800" },
-  dispute: { marginTop: 22, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth, gap: 8 },
+  dispute: { gap: 8 },
   disputeTitle: { fontSize: 16, fontWeight: "700" },
 });

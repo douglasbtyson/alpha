@@ -1,9 +1,10 @@
 /**
- * The 3D evidence tree's geometry: what was checked sits in a box at the top of a trunk, and every
- * branch of the check spreads out from the bottom of the trunk at the same height, in a ring, like
+ * The 3D evidence tree's geometry: what was audited sits in a box at the top of a trunk, and every
+ * branch of the audit spreads out from the bottom of the trunk at the same height, in a ring, like
  * the spokes of an umbrella. We look down on the ring a little, so the front branches are lower and
- * larger and the back ones higher and smaller, and every branch stays in view. The tree doesn't
- * turn; it only sways a few degrees (see sway.ts).
+ * larger and the back ones higher and smaller, and every branch stays in view. On its own the tree
+ * only sways a few degrees (see sway.ts); dragging it turns and tips it, within strict limits (STEER),
+ * and it never spins round.
  *
  * Drawing it is ordinary 2D views placed by these projections (no WebGL, and no native 3D
  * transforms, which can stop nearby text being drawn on iOS). World units are points, y down.
@@ -103,6 +104,43 @@ export function project(p: Vec3, v: View3D): Projected {
     scale,
     depth: clamp((p.z + v.reach) / (2 * v.reach), 0, 1),
   };
+}
+
+/**
+ * Dragging the tree turns it about its trunk and tips it, within strict limits, and the subject box
+ * stays put at the top, in the middle. Degrees.
+ */
+export const STEER = {
+  /** The most it turns left or right. */
+  yaw: 28,
+  /** The most it tips toward a view from above, and toward a view from the side. */
+  pitchUp: 6,
+  pitchDown: 14,
+  /** Degrees per point of drag. */
+  yawPerPoint: 0.22,
+  pitchPerPoint: 0.12,
+  /** After you let go, it holds still this long (ms), then turns back to face you. */
+  holdMs: 1200,
+  /** How quickly it turns back: about two thirds of the way in this time (ms). */
+  returnMs: 260,
+};
+
+/** A soft limit: follows the drag at first, then resists more and more, and never goes past `limit`. */
+export function soften(raw: number, limit: number): number {
+  return limit * Math.tanh(raw / limit);
+}
+
+/** The turn and tip (degrees) for how far the tree has been dragged (degrees before the limits). */
+export function steerFor(raw: { yaw: number; pitch: number }): { yaw: number; pitch: number } {
+  return { yaw: soften(raw.yaw, STEER.yaw), pitch: soften(raw.pitch, raw.pitch >= 0 ? STEER.pitchUp : STEER.pitchDown) };
+}
+
+/** Where a line from `from` toward the middle of a `w` × `h` box centered on `to` meets the box's edge. */
+export function edgePoint(from: { x: number; y: number }, to: { x: number; y: number }, w: number, h: number): { x: number; y: number } {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const t = Math.min(1, dx ? w / 2 / Math.abs(dx) : Infinity, dy ? h / 2 / Math.abs(dy) : Infinity);
+  return { x: to.x - dx * t, y: to.y - dy * t };
 }
 
 /** The signed shortest turn from a to b. */

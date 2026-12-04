@@ -1,6 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { useCallback, useState, type ReactNode } from "react";
 import { LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { GlassScreen } from "./Glass";
 import { Tree3D, type Head3D } from "./Tree3D";
 import { hostOf } from "../lib/labels";
 import { useColors } from "../lib/theme";
@@ -9,13 +10,15 @@ import { branchColor, type TreeGroup, type TreeLeaf, type TreeTopic } from "../l
 export type TreeHead = Head3D;
 
 const LINE = 2;
-const PAD = 16;
+/** The glass screens under the tree: their distance from the sides of the phone, and their padding. */
+const SCREEN_X = 12;
+const SCREEN_PAD = 11;
 const BUBBLE = 34;
 /** The column under an open branch's icon, where its findings hang. */
 const RAIL_W = BUBBLE;
 const RAIL_X = BUBBLE / 2 - LINE / 2;
-/** Where the line from the 3D tree comes down to the open branch's icon. */
-const DROP_X = PAD + BUBBLE / 2;
+/** Where the line from the 3D tree comes down into the open branch's screen, onto its icon. */
+const DROP_X = SCREEN_X + SCREEN_PAD + BUBBLE / 2;
 const LEAF_Y = 14.5;
 
 interface Props {
@@ -32,8 +35,9 @@ interface Props {
 }
 
 /**
- * A check as a tree in 3D: what was checked at the top, and every branch spreading out at the same
- * height underneath it. Tap a branch and its details open under the tree, hanging from it.
+ * An audit as a tree in 3D: what was audited at the top, and every branch spreading out at the same
+ * height underneath it, each on a glass screen. Tap a branch and its details open on a glass screen
+ * under the tree, hanging from it. While a drag turns the tree, the page doesn't scroll.
  */
 export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, footer }: Props) {
   const c = useColors();
@@ -41,6 +45,7 @@ export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMoti
   const [own, setOwn] = useState<string | null>(null);
   const selected = chosen !== undefined ? chosen : own;
   const [openLeaf, setOpenLeaf] = useState<string | null>(null);
+  const [steering, setSteering] = useState(false);
 
   const select = useCallback(
     (id: string | null) => {
@@ -68,8 +73,17 @@ export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMoti
   const open = topics.find((t) => t.id === selected) ?? null;
 
   return (
-    <ScrollView style={styles.flex} contentContainerStyle={styles.content}>
-      <Tree3D head={head} branches={branches} selected={open ? open.id : null} onSelect={select} reduceMotion={reduceMotion} width={width} dropX={DROP_X} />
+    <ScrollView style={styles.flex} contentContainerStyle={styles.content} scrollEnabled={!steering}>
+      <Tree3D
+        head={head}
+        branches={branches}
+        selected={open ? open.id : null}
+        onSelect={select}
+        reduceMotion={reduceMotion}
+        width={width}
+        dropX={DROP_X}
+        onSteering={setSteering}
+      />
       {open ? (
         <BranchDetail
           key={open.id}
@@ -83,9 +97,15 @@ export function CheckTree({ head, topics, selected: chosen, onSelect, reduceMoti
           reduceMotion={reduceMotion}
         />
       ) : topics.length ? (
-        <Text style={[styles.hint, { color: c.text3 }]}>Tap a branch to open it here.</Text>
+        <GlassScreen color={c.tone.neutral} strength="dim" style={styles.screenGap} contentStyle={styles.hintScreen}>
+          <Text style={[styles.hint, { color: c.text3 }]}>Tap a branch to open it here.</Text>
+        </GlassScreen>
       ) : null}
-      {footer ? <View style={styles.footer}>{footer}</View> : null}
+      {footer ? (
+        <GlassScreen color={c.tone.neutral} strength="dim" style={[styles.screenGap, styles.footerGap]} contentStyle={styles.footerScreen}>
+          {footer}
+        </GlassScreen>
+      ) : null}
     </ScrollView>
   );
 }
@@ -165,7 +185,7 @@ function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl
     });
 
   return (
-    <View style={styles.detail}>
+    <GlassScreen color={color} style={styles.screenGap} contentStyle={styles.detail}>
       <Pressable
         onPress={onClose}
         style={styles.header}
@@ -193,7 +213,7 @@ function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl
           {item.node}
         </Rail>
       ))}
-    </View>
+    </GlassScreen>
   );
 }
 
@@ -312,7 +332,7 @@ function LeafRow({ leaf, open, onToggle, onOpenUrl, onOpenReport }: { leaf: Tree
           ) : null}
           {leaf.reportId ? (
             <Pressable onPress={() => onOpenReport(leaf.reportId!)} accessibilityRole="link" hitSlop={6}>
-              <Text style={[styles.action, { color: c.accent }]}>Open this check ›</Text>
+              <Text style={[styles.action, { color: c.accent }]}>Open this audit ›</Text>
             </Pressable>
           ) : null}
         </View>
@@ -324,8 +344,10 @@ function LeafRow({ leaf, open, onToggle, onOpenUrl, onOpenReport }: { leaf: Tree
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingBottom: 56 },
-  hint: { fontSize: 14, textAlign: "center", marginTop: 2, paddingHorizontal: PAD },
-  detail: { paddingHorizontal: PAD },
+  hint: { fontSize: 14, textAlign: "center" },
+  screenGap: { marginHorizontal: SCREEN_X },
+  hintScreen: { paddingVertical: 14, paddingHorizontal: 16 },
+  detail: { paddingHorizontal: SCREEN_PAD, paddingBottom: 12 },
   header: { flexDirection: "row", alignItems: "stretch", minHeight: BUBBLE + 10 },
   dropIn: { position: "absolute", left: RAIL_X, top: 0, height: 10, width: LINE },
   headLabel: { paddingLeft: 10, paddingTop: 12, paddingBottom: 4 },
@@ -357,5 +379,6 @@ const styles = StyleSheet.create({
   groupTitle: { fontSize: 16, fontWeight: "700", lineHeight: 21 },
   chevron: { fontSize: 14, lineHeight: 20, width: 18, textAlign: "center" },
   groupBody: { marginLeft: 4, marginTop: 6, marginBottom: 4, paddingLeft: 13, borderLeftWidth: 2, gap: 8 },
-  footer: { paddingHorizontal: PAD },
+  footerGap: { marginTop: 14 },
+  footerScreen: { padding: 16 },
 });

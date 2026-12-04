@@ -2,7 +2,7 @@ import { extractPageContent, selectArea, showToast } from "./lib/injected.js";
 import { getSettings } from "./lib/settings.js";
 
 /*
- * Service worker: captures what the user wants checked, sends it to the
+ * Service worker: captures what the user wants audited, sends it to the
  * troonooz server, and opens the live report in a new tab.
  */
 
@@ -17,12 +17,12 @@ const MENU = {
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: MENU.page, title: "troonooz: check this page", contexts: ["page"] });
-    chrome.contextMenus.create({ id: MENU.area, title: "troonooz: select an area to check", contexts: ["page", "frame"] });
-    chrome.contextMenus.create({ id: MENU.image, title: "troonooz: check this image", contexts: ["image"] });
-    chrome.contextMenus.create({ id: MENU.video, title: "troonooz: check this video (capture frames)", contexts: ["video"] });
-    chrome.contextMenus.create({ id: MENU.selection, title: "troonooz: fact-check “%s”", contexts: ["selection"] });
-    chrome.contextMenus.create({ id: MENU.link, title: "troonooz: check this link", contexts: ["link"] });
+    chrome.contextMenus.create({ id: MENU.page, title: "troonooz: audit this page", contexts: ["page"] });
+    chrome.contextMenus.create({ id: MENU.area, title: "troonooz: select an area to audit", contexts: ["page", "frame"] });
+    chrome.contextMenus.create({ id: MENU.image, title: "troonooz: audit this image", contexts: ["image"] });
+    chrome.contextMenus.create({ id: MENU.video, title: "troonooz: audit this video (capture frames)", contexts: ["video"] });
+    chrome.contextMenus.create({ id: MENU.selection, title: "troonooz: audit “%s”", contexts: ["selection"] });
+    chrome.contextMenus.create({ id: MENU.link, title: "troonooz: audit this link", contexts: ["link"] });
   });
 });
 
@@ -172,7 +172,7 @@ async function scanArea(tab, focus) {
     const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: selectArea });
     rect = res?.result;
   } catch {
-    throw new Error("Area selection isn't available on this page. Use “check this page” instead.");
+    throw new Error("Area selection isn't available on this page. Use “audit this page” instead.");
   }
   if (!rect) return; // canceled
   const [shot, page] = await Promise.all([captureVisible(tab), pageContext(tab)]);

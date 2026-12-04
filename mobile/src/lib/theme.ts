@@ -3,6 +3,7 @@ import type { Tone } from "./labels";
 
 /** The same palette as the web app (public/styles.css), light and dark. */
 const light = {
+  isDark: false,
   bg: "#f6f7f9",
   surface: "#ffffff",
   surface2: "#f1f3f6",
@@ -18,9 +19,19 @@ const light = {
   hue: { sky: "#0369a1", violet: "#6d28d9", rose: "#be185d" },
   tone: { good: "#15803d", ok: "#4d7c0f", caution: "#b45309", warn: "#c2410c", bad: "#b91c1c", neutral: "#64748b" } as Record<Tone, string>,
   toneSoft: { good: "#e6f4ea", ok: "#eef6e1", caution: "#fdf3e2", warn: "#fdece3", bad: "#fde8e8", neutral: "#eef1f5" } as Record<Tone, string>,
+  /** The see-through panes the 3D tree's text sits on (see glass.ts). */
+  glass: {
+    isDark: false,
+    tint: "#ffffff",
+    fill: 0.5,
+    sheen: "linear-gradient(170deg, rgba(255, 255, 255, 0.85) 0px, rgba(255, 255, 255, 0.3) 28px, rgba(255, 255, 255, 0) 60px)",
+    rim: "rgba(255, 255, 255, 0.95)",
+    shadow: "rgba(15, 23, 42, 0.12)",
+  },
 };
 
 const dark: typeof light = {
+  isDark: true,
   bg: "#0d1117",
   surface: "#151b23",
   surface2: "#1c232d",
@@ -35,6 +46,14 @@ const dark: typeof light = {
   hue: { sky: "#38bdf8", violet: "#a78bfa", rose: "#f472b6" },
   tone: { good: "#4ade80", ok: "#a3d65c", caution: "#fbbf24", warn: "#fb923c", bad: "#f87171", neutral: "#94a3b8" },
   toneSoft: { good: "#0f2d1b", ok: "#1e2b10", caution: "#33260b", warn: "#36190b", bad: "#3a1414", neutral: "#1f2732" },
+  glass: {
+    isDark: true,
+    tint: "#121a25",
+    fill: 0.38,
+    sheen: "linear-gradient(170deg, rgba(255, 255, 255, 0.13) 0px, rgba(255, 255, 255, 0.04) 28px, rgba(255, 255, 255, 0) 60px)",
+    rim: "rgba(255, 255, 255, 0.25)",
+    shadow: "rgba(0, 0, 0, 0.45)",
+  },
 };
 
 export type Colors = typeof light;

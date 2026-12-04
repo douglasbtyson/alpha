@@ -1,8 +1,8 @@
 /**
- * Push notifications to the troonooz iPhone app through Expo's push service: when a check starts
+ * Push notifications to the troonooz iPhone app through Expo's push service: when an audit starts
  * from Back Tap the phone says so at once, then while it runs shows what it's doing at each stage,
- * then the verdict, even if you stayed in another app. A check keeps a single notification: each
- * update replaces the last, and tapping it opens the check in troonooz.
+ * then the verdict, even if you stayed in another app. An audit keeps a single notification: each
+ * update replaces the last, and tapping it opens the audit in troonooz.
  */
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -43,22 +43,22 @@ function verdictTitle(rating: string, score: number): string {
   return rating === "nothing_to_check" ? label : `${label} · ${score}`;
 }
 
-/** The notification for a finished check, or null while it is still running. */
+/** The notification for a finished audit, or null while it is still running. */
 export function finishedMessage(job: Job, summary: (id: string) => RecordSummary | null): PushMessage | null {
   if (job.status === "done") {
     const s = summary(job.id);
-    if (!s) return { title: "troonooz: check finished", body: "Tap to see the result.", data: { reportId: job.id } };
+    if (!s) return { title: "troonooz: audit finished", body: "Tap to see the result.", data: { reportId: job.id } };
     return { title: verdictTitle(s.rating, s.trust_score), body: s.headline, data: { reportId: job.id } };
   }
   if (job.status === "matched") {
     const e = job.events.find((x) => x.type === "match");
     const m: MatchInfo | undefined = e && e.type === "match" ? e.match : undefined;
     if (!m) return null;
-    return { title: `Checked before: ${verdictTitle(m.rating, m.trust_score)}`, body: m.headline, data: { reportId: m.id } };
+    return { title: `Audited before: ${verdictTitle(m.rating, m.trust_score)}`, body: m.headline, data: { reportId: m.id } };
   }
   if (job.status === "error") {
     const e = job.events.find((x) => x.type === "error");
-    return { title: "troonooz couldn't finish the check", body: e && e.type === "error" ? e.message : "Something went wrong.", data: { jobId: job.id } };
+    return { title: "troonooz couldn't finish the audit", body: e && e.type === "error" ? e.message : "Something went wrong.", data: { jobId: job.id } };
   }
   return null;
 }
@@ -85,7 +85,7 @@ export function stageText(event: ProgressEvent): string | null {
     case "zoom":
       return `Zoomed into ${event.image}: ${event.reason}`;
     case "lookup":
-      return `Checked earlier findings: “${event.query}”`;
+      return `Looked up earlier findings: “${event.query}”`;
     case "writing":
       return "Writing the report";
     case "fallback":
@@ -100,9 +100,9 @@ function elapsedText(ms: number): string {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** The "still checking" notification: how long the check has run and what it's doing now. */
+/** The "still auditing" notification: how long the audit has run and what it's doing now. */
 export function stageMessage(job: Job, stage: string, now = Date.now()): PushMessage {
-  return { title: `Checking · ${elapsedText(now - job.createdAt)}`, body: stage, data: { jobId: job.id }, replaces: job.id, quiet: true };
+  return { title: `Auditing · ${elapsedText(now - job.createdAt)}`, body: stage, data: { jobId: job.id }, replaces: job.id, quiet: true };
 }
 
 /**
@@ -110,7 +110,7 @@ export function stageMessage(job: Job, stage: string, now = Date.now()): PushMes
  * tapping it opens the check in the app (a Shortcut's own Show Notification opens the Shortcuts app).
  */
 export function startedMessage(job: Job): PushMessage {
-  return { title: "Analyzing…", body: "troonooz is checking your screenshot. Tap to watch.", data: { jobId: job.id }, replaces: job.id, quiet: true };
+  return { title: "Analyzing…", body: "troonooz is auditing your screenshot. Tap to watch.", data: { jobId: job.id }, replaces: job.id, quiet: true };
 }
 
 /** How long the last update gets to arrive before the verdict, so it can't land after it and replace it. */
@@ -201,7 +201,7 @@ export class PushNotifier {
 
   /**
    * While a check runs, keeps one notification on the iPhone for it. `opening` (if given) is sent
-   * straight away. Then, if `gapMs` is above 0, a "Checking · 24s / Searched: …" update replaces it
+   * straight away. Then, if `gapMs` is above 0, an "Auditing · 24s / Searched: …" update replaces it
    * whenever the check reaches a new stage, at most every `gapMs`, so the banner pops back up as the
    * check moves on. Without an opening, the first update waits `firstAfterMs`, so instant answers only
    * get the verdict. Call stop() when the check ends, before sending the verdict (which replaces it).

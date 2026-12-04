@@ -91,7 +91,7 @@ describe("analyze", () => {
     expect(tools).toEqual(["web_search", "web_fetch", "submit_report"]);
     expect(p.tools!.find((t) => "name" in t && t.name === "web_search")).toMatchObject({ max_uses: 3 });
     expect(p.tools!.find((t) => "name" in t && t.name === "web_fetch")).toMatchObject({ max_uses: 1 });
-    expect(JSON.stringify(p.messages[0]!.content)).toContain("Quick check requested");
+    expect(JSON.stringify(p.messages[0]!.content)).toContain("Quick audit requested");
   });
 
   it("streams the verdict while the report is written and times both phases", async () => {

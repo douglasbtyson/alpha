@@ -6,6 +6,8 @@ import type { ActiveJob } from "./types";
 
 interface ActiveChecks {
   jobs: ActiveJob[];
+  /** True once the server's list has arrived (false again after switching servers). */
+  loaded: boolean;
   dismissed: ReadonlySet<string>;
   dismiss(jobId: string): void;
   /** Look again now, for example right after starting a check. */
@@ -15,7 +17,7 @@ interface ActiveChecks {
   setViewing: Dispatch<SetStateAction<string | null>>;
 }
 
-const Context = createContext<ActiveChecks>({ jobs: [], dismissed: new Set(), dismiss: () => {}, refresh: () => {}, viewing: null, setViewing: () => {} });
+const Context = createContext<ActiveChecks>({ jobs: [], loaded: false, dismissed: new Set(), dismiss: () => {}, refresh: () => {}, viewing: null, setViewing: () => {} });
 
 /** How often to ask the server while the app is open: often while a check runs, rarely otherwise. */
 const BUSY_MS = 2500;
@@ -28,6 +30,7 @@ const IDLE_MS = 5_000;
 export function ActiveChecksProvider({ children }: { children: ReactNode }) {
   const { client } = useSettings();
   const [jobs, setJobs] = useState<ActiveJob[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
   const [active, setActive] = useState(AppState.currentState === "active");
   const [tick, setTick] = useState(0);
@@ -42,6 +45,7 @@ export function ActiveChecksProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     unsupported.current = false;
     setJobs([]);
+    setLoaded(false);
   }, [client]);
 
   useEffect(() => {
@@ -54,6 +58,7 @@ export function ActiveChecksProvider({ children }: { children: ReactNode }) {
         const list = await client.activeJobs();
         if (!alive) return;
         setJobs((previous) => keepLastLine(previous, list));
+        setLoaded(true);
         if (list.some((j) => j.status === "running")) next = BUSY_MS;
       } catch (err) {
         // A server from before the banner existed has no /api/jobs list: stop asking.
@@ -73,7 +78,7 @@ export function ActiveChecksProvider({ children }: { children: ReactNode }) {
 
   const dismiss = useCallback((jobId: string) => setDismissed((d) => new Set(d).add(jobId)), []);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
-  const value = useMemo(() => ({ jobs, dismissed, dismiss, refresh, viewing, setViewing }), [jobs, dismissed, dismiss, refresh, viewing]);
+  const value = useMemo(() => ({ jobs, loaded, dismissed, dismiss, refresh, viewing, setViewing }), [jobs, loaded, dismissed, dismiss, refresh, viewing]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

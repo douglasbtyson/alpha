@@ -175,7 +175,7 @@ function scoreBox(label, score, ratingMap, rating, note, targetId) {
 }
 
 /**
- * Red and green flags from the whole check, side by side under the trust score.
+ * Red and green flags from the whole audit, side by side under the trust score.
  * Reports made before overall green flags existed fall back to the seller's.
  */
 function renderFlags(rep) {
@@ -212,7 +212,7 @@ function scoreBoxes(rep) {
   const boxes = [];
   if (rep.news) {
     const n = rep.news.claims.length;
-    boxes.push(scoreBox("Article confidence", rep.news.score, NEWS, rep.news.rating, n ? `${n} claim${n === 1 ? "" : "s"} checked` : "", "sec-news"));
+    boxes.push(scoreBox("Article confidence", rep.news.score, NEWS, rep.news.rating, n ? `${n} claim${n === 1 ? "" : "s"} audited` : "", "sec-news"));
   }
   if (rep.vendor) boxes.push(scoreBox("Vendor score", rep.vendor.score, VENDOR, rep.vendor.rating, rep.vendor.name || rep.vendor.website, "sec-vendor"));
   if (rep.product) boxes.push(scoreBox("Product quality", rep.product.score, PRODUCT, rep.product.rating, rep.product.name, "sec-product"));
@@ -307,13 +307,13 @@ function renderNews(news, sourceSeen) {
           ),
         ),
       )
-    : h("p", { class: "muted" }, "No specific checkable claims were identified.");
+    : h("p", { class: "muted" }, "No specific verifiable claims were identified.");
 
   return section(
     "news",
     ["News & claims", badge(NEWS, news.rating), scoreBar(news.score)],
     [
-      h("h3", {}, "Claims checked"),
+      h("h3", {}, "Claims audited"),
       claims,
       news.source_assessment ? [h("h3", {}, "Who published it"), h("p", {}, news.source_assessment)] : null,
       news.context ? [h("h3", {}, "Missing context"), h("p", {}, news.context)] : null,
@@ -415,7 +415,7 @@ function renderSignals(record) {
     items.push(h("li", {}, h("strong", {}, `${d.domain}: `), young ? h("span", { class: "signal-provenance" }, text) : text));
   }
   if (!items.length) return null;
-  return section("signals", "Automated checks", [h("p", { class: "muted" }, "Checked before the AI analysis. Missing metadata is normal."), h("ul", { class: "signals" }, items)]);
+  return section("signals", "Automated signals", [h("p", { class: "muted" }, "Looked at before the AI analysis. Missing metadata is normal."), h("ul", { class: "signals" }, items)]);
 }
 
 /** What moved the score, and what would raise it. Older reports have neither. */
@@ -452,12 +452,12 @@ function renderWhatsGoingOn(rep) {
   ], { open: true, class: "background" });
 }
 
-/** Other checks of the same story (claim, event, media, or offer). */
+/** Other audits of the same story (claim, event, media, or offer). */
 function renderStory(record) {
   const story = record.story;
   if (!story || story.members.length < 2) return null;
   const others = story.members.filter((m) => m.id !== record.id);
-  return section("related", ["Related checks", h("span", { class: "badge tone-neutral" }, `${story.checks} checks of this story`)], [
+  return section("related", ["Related audits", h("span", { class: "badge tone-neutral" }, `${story.checks} audits of this story`)], [
     h("p", { class: "muted" }, "Other submissions of the same story. Verdicts can change as it develops."),
     h(
       "ul",
@@ -497,7 +497,7 @@ function renderSources(report) {
             hostOf(s.url),
             s.seen
               ? h("span", { class: "badge tone-good" }, "Found in research")
-              : h("span", { class: "badge tone-caution", title: "This URL did not appear in the search or fetch results for this check. Verify it before relying on it." }, "Not in research results"),
+              : h("span", { class: "badge tone-caution", title: "This URL did not appear in the search or fetch results for this audit. Verify it before relying on it." }, "Not in research results"),
           ),
           s.supports ? h("p", {}, s.supports) : null,
         ),
@@ -509,7 +509,7 @@ function renderSources(report) {
 function timingText(t) {
   const s = (ms) => `${Math.round(ms / 1000)}s`;
   const parts = [`researching ${s(t.research_ms)}`, `writing the report ${s(t.writing_ms)}`, `preparing ${s(t.prepare_ms)}`];
-  if (t.reuse_ms >= 500) parts.push(`checking earlier results ${s(t.reuse_ms)}`);
+  if (t.reuse_ms >= 500) parts.push(`looking up earlier results ${s(t.reuse_ms)}`);
   return `${s(t.total_ms)} in total: ${parts.join(", ")}`;
 }
 
@@ -517,10 +517,10 @@ function renderResearch(record) {
   const r = record.research ?? { queries: [], fetched: [] };
   const u = record.usage ?? {};
   const secs = record.duration_ms ? Math.round(record.duration_ms / 1000) : null;
-  const done = `${record.input?.mode === "quick" ? "Quick check \u00b7 " : ""}${r.queries.length} search${r.queries.length === 1 ? "" : "es"}, ${r.fetched.length} page${r.fetched.length === 1 ? "" : "s"} read${record.zooms ? `, ${record.zooms} zoom-in${record.zooms === 1 ? "" : "s"}` : ""}${r.lookups?.length ? `, ${r.lookups.length} earlier-findings lookup${r.lookups.length === 1 ? "" : "s"}` : ""}`;
+  const done = `${record.input?.mode === "quick" ? "Quick audit \u00b7 " : ""}${r.queries.length} search${r.queries.length === 1 ? "" : "es"}, ${r.fetched.length} page${r.fetched.length === 1 ? "" : "s"} read${record.zooms ? `, ${record.zooms} zoom-in${record.zooms === 1 ? "" : "s"}` : ""}${r.lookups?.length ? `, ${r.lookups.length} earlier-findings lookup${r.lookups.length === 1 ? "" : "s"}` : ""}`;
   return section(
     "research",
-    ["How this check was done", h("span", { class: "badge tone-neutral" }, done)],
+    ["How this audit was done", h("span", { class: "badge tone-neutral" }, done)],
     h(
       "div",
       { class: "research-body" },
@@ -553,7 +553,7 @@ export function renderReport(root, record, actions) {
       ? h(
           "div",
           { class: "demo-flag", role: "note" },
-          `A user flagged this result as possibly wrong (${new Date(record.disputed.at).toLocaleDateString()})${record.disputed.note ? `: \u201c${record.disputed.note}\u201d` : ""}. It won't be reused for other people's checks.`,
+          `A user flagged this result as possibly wrong (${new Date(record.disputed.at).toLocaleDateString()})${record.disputed.note ? `: \u201c${record.disputed.note}\u201d` : ""}. It won't be reused for other people's audits.`,
         )
       : null,
     h(
@@ -591,7 +591,7 @@ export function renderReport(root, record, actions) {
     h(
       "div",
       { class: "report-actions" },
-      h("a", { class: "btn btn-primary", href: "#/" }, "Check something else"),
+      h("a", { class: "btn btn-primary", href: "#/" }, "Audit something else"),
       h("button", { type: "button", class: "btn", onclick: actions.copyLink }, "Copy link"),
       h("button", { type: "button", class: "btn", onclick: actions.copySummary }, "Copy summary"),
       h("button", { type: "button", class: "btn", onclick: actions.dispute, disabled: Boolean(record.disputed) }, record.disputed ? "Flagged as possibly wrong" : "Report a problem"),

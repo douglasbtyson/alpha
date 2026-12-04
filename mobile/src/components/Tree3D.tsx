@@ -1,35 +1,36 @@
 import * as Haptics from "expo-haptics";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Image, PanResponder, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { GLASS, fanOf, glassLook, panePose, withAlpha, type PanePose } from "../lib/glass";
 import { swayAt } from "../lib/sway";
 import { useColors } from "../lib/theme";
-import { RING, angleDiff, cardWidth, project, ringAngle, ringPoint, rotate, stageLayout } from "../lib/tree3d";
+import { RING, STEER, angleDiff, cardWidth, edgePoint, project, ringAngle, ringPoint, rotate, stageLayout, steerFor, type Vec3 } from "../lib/tree3d";
 
 export interface Branch3D {
   id: string;
   title: string;
   badge?: string;
   icon: string;
-  /** The color of the branch and its card's edge. */
+  /** The color of the branch and its screen's edge. */
   color: string;
-  /** Draw attention to this branch (the step a running check is on). */
+  /** Draw attention to this branch (the step a running audit is on). */
   glow?: boolean;
 }
 
 export interface Head3D {
-  /** In the circle: the score, or "…" while checking. */
+  /** In the circle: the score, or "…" while auditing. */
   value: string;
   color: string;
   soft: string;
-  /** What was checked. */
+  /** What was audited. */
   subject: string;
-  /** A small line under the subject (while checking: how long it has taken). */
+  /** A small line under the subject (while auditing: how long it has taken). */
   sub?: string;
   thumbnail?: string;
   /** Read out for the score, e.g. "Trust score 72, Mostly trustworthy". */
   label: string;
-  /** A check still running: the score pulses. */
+  /** An audit still running: the score pulses. */
   working?: boolean;
 }
 
@@ -42,16 +43,27 @@ interface Props {
   width: number;
   /** Where (across the screen) the open branch's details start, for the line that leads down to them. */
   dropX: number;
+  /** Told when a drag starts turning the tree and when it ends, so the page doesn't scroll meanwhile. */
+  onSteering?(steering: boolean): void;
 }
 
 const PAD_TOP = 14;
-/** Room under the front cards for the line down to an open branch's details. */
+/** Room under the front screens for the line down to an open branch's details. */
 const BELOW = 30;
 const ROOT_D = 46;
 const LINE = 2;
 /** Redraw the sway about 30 times a second: it moves a few points a second. */
 const FRAME_MS = 33;
 const DEG = Math.PI / 180;
+/** A drag that goes this far sideways (points) before it goes as far up or down turns the tree; others scroll the page. */
+const GRAB = 8;
+/** How far past the limits a drag still counts, so letting go starts the turn back at once. */
+const OVERDRAG = 2.2;
+
+/** The flat transforms that turn a screen in 3D (see lib/glass.ts). */
+function turn(pose: PanePose) {
+  return [{ skewY: `${pose.skewY.toFixed(3)}deg` }, { scaleX: pose.scaleX }, { scaleY: pose.scaleY }];
+}
 
 function Line({ a, b, color, width, opacity = 1 }: { a: { x: number; y: number }; b: { x: number; y: number }; color: string; width: number; opacity?: number }) {
   const dx = b.x - a.x;
@@ -77,12 +89,73 @@ function Line({ a, b, color, width, opacity = 1 }: { a: { x: number; y: number }
 }
 
 /**
- * The check in 3D: what was checked in a box at the top of a trunk, and every branch spreading out
- * in a ring at the same height underneath it. The tree sways very slightly and slowly (never more
- * than 5°) and doesn't turn. New branches grow out from the trunk. Tap a branch to open it: a line
- * runs from it down to its details under the tree.
+ * A screen's thickness: its outline stepping back behind it, the way its back faces, as the back
+ * edges of clear glass show through it. The back face is faintly tinted.
  */
-export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width, dropX }: Props) {
+function Edge({
+  left,
+  top,
+  width,
+  height,
+  radius,
+  line,
+  pose,
+  color,
+  back,
+  opacity = 1,
+  origin,
+}: {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  radius: number;
+  line: number;
+  pose: PanePose;
+  color: string;
+  back: string;
+  opacity?: number;
+  origin?: string;
+}) {
+  return (
+    <>
+      {Array.from({ length: GLASS.slices }, (_, i) => {
+        const f = (i + 1) / GLASS.slices;
+        return (
+          <View
+            key={i}
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              left: left + pose.edgeX * f,
+              top: top + pose.edgeY * f,
+              width,
+              height,
+              borderRadius: radius,
+              borderWidth: line,
+              borderColor: color,
+              backgroundColor: i === GLASS.slices - 1 ? back : "transparent",
+              opacity,
+              transform: turn(pose),
+              transformOrigin: origin,
+            }}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+/**
+ * The audit in 3D: what was audited on a glass screen at the top of a trunk, and every branch on a
+ * glass screen of its own, spreading out in a ring at the same height underneath it. The screens
+ * are see-through and have a little thickness, and they turn in 3D with the tree. On its own the
+ * tree sways very slightly and slowly (never more than 5°). Drag it sideways to turn it and up or
+ * down to tip it, within strict limits (it never spins round): the subject screen stays put at the
+ * top, in the middle, and shortly after you let go the tree turns back to face you. New branches
+ * grow out from the trunk. Tap a branch to open it: a line runs from it down to its details.
+ */
+export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width, dropX, onSteering }: Props) {
   const c = useColors();
   const [boxH, setBoxH] = useState(70);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
@@ -100,6 +173,14 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
   const focused = useRef(true);
   const motion = useRef(!reduceMotion);
   motion.current = !reduceMotion;
+
+  // Dragging: how far the tree has been turned and tipped by hand, in degrees before the limits.
+  const steer = useRef({ yaw: 0, pitch: 0 });
+  const grab = useRef<{ yaw: number; pitch: number; dx: number; dy: number } | null>(null);
+  const letGo = useRef(0);
+  const dragged = useRef(false);
+  const steering = useRef(onSteering);
+  steering.current = onSteering;
 
   const settle = useCallback((dt: number) => {
     const k = motion.current ? 1 - Math.exp(-dt / 320) : 1;
@@ -128,6 +209,22 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     return moving;
   }, []);
 
+  /** After a drag, holds the tree still for a moment, then eases it back to face you. */
+  const turnBack = useCallback((dt: number): "idle" | "holding" | "turning" => {
+    const r = steer.current;
+    if (grab.current) return "holding";
+    if (!r.yaw && !r.pitch) return "idle";
+    if (clock.current.t - letGo.current < STEER.holdMs) return "holding";
+    const k = motion.current ? Math.exp(-dt / STEER.returnMs) : 0;
+    r.yaw *= k;
+    r.pitch *= k;
+    if (Math.abs(r.yaw) < 0.05 && Math.abs(r.pitch) < 0.05) {
+      r.yaw = 0;
+      r.pitch = 0;
+    }
+    return "turning";
+  }, []);
+
   const step = useCallback(
     (t: number) => {
       const s = clock.current;
@@ -135,22 +232,64 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
       s.last = t;
       s.t += dt;
       const moving = settle(dt);
-      if (moving || (motion.current && t - s.drawn >= FRAME_MS)) {
+      const back = turnBack(dt);
+      const byHand = dragged.current;
+      dragged.current = false;
+      if (moving || byHand || back === "turning" || (motion.current && t - s.drawn >= FRAME_MS)) {
         s.drawn = t;
         redraw();
       }
-      if (focused.current && (motion.current || moving)) frame.current = requestAnimationFrame(step);
+      if (focused.current && (motion.current || moving || back !== "idle")) frame.current = requestAnimationFrame(step);
       else {
         frame.current = null;
         s.last = 0;
       }
     },
-    [settle],
+    [settle, turnBack],
   );
 
   const kick = useCallback(() => {
     if (frame.current === null) frame.current = requestAnimationFrame(step);
   }, [step]);
+  const kickRef = useRef(kick);
+  kickRef.current = kick;
+
+  const [pan] = useState(() => {
+    const release = () => {
+      if (!grab.current) return;
+      grab.current = null;
+      letGo.current = clock.current.t;
+      steering.current?.(false);
+      kickRef.current();
+    };
+    const most = (limit: number) => limit * OVERDRAG;
+    return PanResponder.create({
+      // A drag that starts out sideways turns the tree (and tips it as you go up or down); one that
+      // starts out up or down scrolls the page as usual. Taps still go to the screens.
+      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > GRAB && Math.abs(g.dx) > Math.abs(g.dy),
+      onPanResponderGrant: (_e, g) => {
+        grab.current = { ...steer.current, dx: g.dx, dy: g.dy };
+        steering.current?.(true);
+        kickRef.current();
+      },
+      onPanResponderMove: (_e, g) => {
+        const from = grab.current;
+        if (!from) return;
+        const yaw = from.yaw + (g.dx - from.dx) * STEER.yawPerPoint;
+        const pitch = from.pitch + (g.dy - from.dy) * STEER.pitchPerPoint;
+        steer.current = {
+          yaw: Math.max(-most(STEER.yaw), Math.min(most(STEER.yaw), yaw)),
+          pitch: Math.max(-most(STEER.pitchDown), Math.min(most(STEER.pitchUp), pitch)),
+        };
+        dragged.current = true;
+        kickRef.current();
+      },
+      onPanResponderRelease: release,
+      onPanResponderTerminate: release,
+      // Keep turning the tree even if the page would like to scroll.
+      onPanResponderTerminationRequest: () => false,
+    });
+  });
 
   const shape = branches.map((b) => b.id).join("|");
   useEffect(() => {
@@ -160,6 +299,7 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     () => () => {
       if (frame.current !== null) cancelAnimationFrame(frame.current);
       frame.current = null;
+      if (grab.current) steering.current?.(false);
     },
     [],
   );
@@ -184,16 +324,28 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
 
   // ---- Place the scene for this frame ----
   const sway = reduceMotion ? { yaw: 0, pitch: 0 } : swayAt(clock.current.t / 1000);
-  const yaw = sway.yaw * DEG;
-  const pitch = RING.pitch + sway.pitch * DEG;
+  const hand = steerFor(steer.current);
+  const yawDeg = sway.yaw + hand.yaw;
+  const pitchDeg = sway.pitch + hand.pitch;
+  const yaw = yawDeg * DEG;
+  const pitch = RING.pitch + pitchDeg * DEG;
   const { view } = layout;
-  const at = (p: { x: number; y: number; z: number }) => project(rotate(p, yaw, pitch, L), view);
-  // Card sizes come from the tree at rest, so text doesn't change size as it sways.
-  const rest = (p: { x: number; y: number; z: number }) => project(rotate(p, 0, RING.pitch, L), view);
+  const seenAt = (p: Vec3) => project(rotate(p, yaw, pitch, L), view);
+  // The subject screen stays put at the top, in the middle: the rest of the tree moves under it.
+  const lift = layout.rootY - seenAt({ x: 0, y: 0, z: 0 }).y;
+  const at = (p: Vec3) => {
+    const q = seenAt(p);
+    return { ...q, y: q.y + lift };
+  };
+  // Screen sizes come from the tree at rest, so text doesn't change size as it sways or turns.
+  const rest = (p: Vec3) => project(rotate(p, 0, RING.pitch, L), view);
   const root = at({ x: 0, y: 0, z: 0 });
   const hub = at({ x: 0, y: L, z: 0 });
   const front = at(ringPoint(0, R, L));
   const back = at(ringPoint(Math.PI, R, L));
+  // Screens turn and tip with the tree (a share of it, so they stay easy to read) and lean back a little.
+  const screenYaw = GLASS.follow * yawDeg;
+  const screenPitch = GLASS.follow * pitchDeg - GLASS.leanBack;
 
   const layers: { depth: number; node: ReactNode }[] = [];
   const boxW = Math.min(width - 40, 340);
@@ -227,13 +379,42 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     const r = rest(world);
     const k = Math.max(RING.minCardScale, Math.min(RING.maxCardScale, r.scale)) * Math.max(0.35, s.r / R);
     const isSel = selected === b.id;
-    const o = isSel ? 1 : selected ? 0.5 : 0.7 + 0.3 * r.depth;
+    const o = isSel ? 1 : selected ? 0.55 : 0.72 + 0.28 * r.depth;
     const cw = cardWidth(branches.length) * k;
     const ch = RING.cardH * k;
+    const radius = 12 * k;
+    const pose = panePose(screenYaw + fanOf(s.a), screenPitch, GLASS.depth * k);
+    const look = glassLook(b.color, c.glass, isSel || b.glow ? "strong" : "normal");
+    // The branch stops where it meets its screen, so it doesn't show through the glass.
+    const joint = edgePoint(hub, p, cw * pose.scaleX, ch * pose.scaleY);
+    layers.push({ depth: p.depth - 0.0002, node: <Line key={`spoke-${b.id}`} a={hub} b={joint} color={b.color} width={2.6 * k} opacity={isSel ? 1 : 0.85 * o} /> });
     layers.push({
-      // Just behind its own card, so the card covers the end of it.
+      depth: p.depth - 0.00015,
+      node: (
+        <View
+          key={`joint-${b.id}`}
+          pointerEvents="none"
+          style={[styles.joint, { left: joint.x - 3.5 * k, top: joint.y - 3.5 * k, width: 7 * k, height: 7 * k, borderRadius: 3.5 * k, backgroundColor: b.color, opacity: isSel ? 1 : o }]}
+        />
+      ),
+    });
+    layers.push({
       depth: p.depth - 0.0001,
-      node: <Line key={`spoke-${b.id}`} a={hub} b={p} color={b.color} width={2.6 * k} opacity={isSel ? 1 : 0.85 * o} />,
+      node: (
+        <Edge
+          key={`edge-${b.id}`}
+          left={p.x - cw / 2}
+          top={p.y - ch / 2}
+          width={cw}
+          height={ch}
+          radius={radius}
+          line={1.5 * k}
+          pose={pose}
+          color={look.edge}
+          back={look.back}
+          opacity={o}
+        />
+      ),
     });
     layers.push({
       depth: p.depth,
@@ -248,18 +429,20 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
           accessibilityHint={isSel ? "Hides the details" : "Shows the details under the tree"}
           style={[
             styles.card,
-            styles.lifted,
             {
               left: p.x - cw / 2,
               top: p.y - ch / 2,
               width: cw,
               height: ch,
-              borderRadius: 12 * k,
+              borderRadius: radius,
               paddingHorizontal: 7 * k,
-              borderColor: b.color,
-              borderWidth: isSel || b.glow ? 3 : 2,
-              backgroundColor: b.glow ? c.toneSoft.caution : isSel ? c.surface2 : c.surface,
+              borderColor: look.border,
+              borderWidth: isSel || b.glow ? 2.5 : 1.5,
+              backgroundColor: look.fill,
+              backgroundImage: look.sheen,
+              boxShadow: look.shadow,
               opacity: o,
+              transform: turn(pose),
             },
           ]}
         >
@@ -283,7 +466,7 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     // The line from the open branch down to its details under the tree.
     if (isSel) {
       const y = layout.height - 12;
-      const from = { x: p.x, y: p.y + ch / 2 };
+      const from = { x: p.x, y: p.y + (ch / 2) * pose.scaleY };
       layers.push({
         depth: p.depth + 0.0001,
         node: (
@@ -300,19 +483,29 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
   layers.sort((p, q) => p.depth - q.depth);
 
   return (
-    <View style={[styles.stage, { height: layout.height }]}>
+    <View style={[styles.stage, { height: layout.height }]} {...pan.panHandlers}>
       {layers.map((l) => l.node)}
-      <SubjectBox head={head} x={root.x} bottom={root.y} width={boxW} reduceMotion={reduceMotion} onHeight={setBoxH} onPress={() => choose(null)} />
+      <SubjectBox
+        head={head}
+        x={root.x}
+        bottom={layout.rootY}
+        width={boxW}
+        pose={panePose(GLASS.subjectFollow * yawDeg, GLASS.subjectFollow * pitchDeg - GLASS.leanBack)}
+        reduceMotion={reduceMotion}
+        onHeight={setBoxH}
+        onPress={() => choose(null)}
+      />
     </View>
   );
 }
 
-/** The top of the tree: what was checked, with its score. */
+/** The top of the tree: what was audited, with its score, on a glass screen that stays put. */
 function SubjectBox({
   head,
   x,
   bottom,
   width,
+  pose,
   reduceMotion,
   onHeight,
   onPress,
@@ -321,6 +514,7 @@ function SubjectBox({
   x: number;
   bottom: number;
   width: number;
+  pose: PanePose;
   reduceMotion: boolean;
   onHeight(h: number): void;
   onPress(): void;
@@ -334,52 +528,77 @@ function SubjectBox({
     loop.start();
     return () => loop.stop();
   }, [pulse, head.working, reduceMotion]);
+  const look = glassLook(head.color, c.glass, head.working ? "strong" : "normal");
+  const left = x - width / 2;
+  const top = bottom - h;
+  // It stands on the trunk, so it turns and leans about its bottom edge.
+  const origin = "50% 100%";
   return (
-    <Pressable
-      onPress={onPress}
-      accessible={false}
-      onLayout={(e) => {
-        const next = Math.round(e.nativeEvent.layout.height);
-        if (Math.abs(next - h) > 1) {
-          setH(next);
-          onHeight(next);
-        }
-      }}
-      style={[styles.box, styles.lifted, { left: x - width / 2, top: bottom - h, width, backgroundColor: c.surface, borderColor: head.color }]}
-    >
-      {head.thumbnail ? <Image source={{ uri: head.thumbnail }} style={[styles.thumb, { backgroundColor: c.surface2 }]} accessibilityLabel="What was checked" /> : null}
-      <View style={styles.boxText}>
-        <Text style={[styles.subject, { color: c.text }]} accessibilityRole="header" numberOfLines={3} maxFontSizeMultiplier={1.3}>
-          {head.subject}
-        </Text>
-        {head.sub ? (
-          <Text style={[styles.sub, { color: c.text3 }]} accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.3}>
-            {head.sub}
+    <>
+      <Edge left={left} top={top} width={width} height={h} radius={16} line={1.5} pose={pose} color={look.edge} back={look.back} origin={origin} />
+      <Pressable
+        onPress={onPress}
+        accessible={false}
+        onLayout={(e) => {
+          const next = Math.round(e.nativeEvent.layout.height);
+          if (Math.abs(next - h) > 1) {
+            setH(next);
+            onHeight(next);
+          }
+        }}
+        style={[
+          styles.box,
+          {
+            left,
+            top,
+            width,
+            backgroundColor: look.fill,
+            backgroundImage: look.sheen,
+            borderColor: look.border,
+            boxShadow: look.shadow,
+            transform: turn(pose),
+            transformOrigin: origin,
+          },
+        ]}
+      >
+        {head.thumbnail ? <Image source={{ uri: head.thumbnail }} style={[styles.thumb, { backgroundColor: c.surface2 }]} accessibilityLabel="What was audited" /> : null}
+        <View style={styles.boxText}>
+          <Text style={[styles.subject, { color: c.text }]} accessibilityRole="header" numberOfLines={3} maxFontSizeMultiplier={1.3}>
+            {head.subject}
           </Text>
-        ) : null}
-      </View>
-      <View style={styles.scoreBox}>
-        {head.working && !reduceMotion ? (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.score,
-              styles.scoreRing,
-              {
-                borderColor: head.color,
-                opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }),
-                transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) }],
-              },
-            ]}
-          />
-        ) : null}
-        <View style={[styles.score, { borderColor: head.color, backgroundColor: head.soft }]} accessible accessibilityLabel={head.label}>
-          <Text style={[styles.scoreText, { color: head.color }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
-            {head.value}
-          </Text>
+          {head.sub ? (
+            <Text style={[styles.sub, { color: c.text3 }]} accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.3}>
+              {head.sub}
+            </Text>
+          ) : null}
         </View>
-      </View>
-    </Pressable>
+        <View style={styles.scoreBox}>
+          {head.working && !reduceMotion ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.score,
+                styles.scoreRing,
+                {
+                  borderColor: head.color,
+                  opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }),
+                  transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) }],
+                },
+              ]}
+            />
+          ) : null}
+          <View
+            style={[styles.score, { borderColor: head.color, backgroundColor: head.soft, boxShadow: `0px 0px 12px ${withAlpha(head.color, 0.45)}` }]}
+            accessible
+            accessibilityLabel={head.label}
+          >
+            <Text style={[styles.scoreText, { color: head.color }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
+              {head.value}
+            </Text>
+          </View>
+        </View>
+      </Pressable>
+    </>
   );
 }
 
@@ -387,8 +606,7 @@ const styles = StyleSheet.create({
   stage: { overflow: "hidden" },
   ring: { position: "absolute", borderWidth: 1.5, borderStyle: "dashed" },
   hub: { position: "absolute", width: 12, height: 12, borderRadius: 6 },
-  // A soft shadow lifts the cards off the page.
-  lifted: { boxShadow: "0px 4px 10px rgba(0, 0, 0, 0.18)" },
+  joint: { position: "absolute" },
   card: { position: "absolute", justifyContent: "center" },
   cardTitle: { fontWeight: "700" },
   cardBadge: { fontWeight: "700", marginTop: 1 },

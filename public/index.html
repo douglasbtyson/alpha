@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="troonooz" />
     <title>troonooz</title>
-    <meta name="description" content="Check whether news, sellers, and images or videos you see online can be trusted." />
+    <meta name="description" content="Audit news, sellers, and images or videos you see online to see whether they can be trusted." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/styles.css" />
     <script type="module" src="/app.js"></script>
@@ -25,7 +25,7 @@
         <span class="brand-name">troo<span>nooz</span></span>
       </a>
       <nav class="nav">
-        <a href="#/" data-nav="check">Check</a>
+        <a href="#/" data-nav="check">Audit</a>
         <a href="#/history" data-nav="history">History</a>
         <a href="#/phone" data-nav="phone">Phone</a>
       </nav>
@@ -50,7 +50,7 @@
       <section class="hero">
         <h1>Can you trust it?</h1>
         <p class="lede">
-          Drop in a screenshot of a post, ad, or article, a photo, or a video. troonooz checks the claims, the seller,
+          Drop in a screenshot of a post, ad, or article, a photo, or a video. troonooz audits the claims, the seller,
           and whether the media is real.
         </p>
       </section>
@@ -74,12 +74,12 @@
         </label>
 
         <label class="field">
-          <span class="field-label">Links to check <span class="optional">optional</span></span>
+          <span class="field-label">Links to audit <span class="optional">optional</span></span>
           <textarea id="urls-input" rows="2" placeholder="https://&hellip; (one per line): an article, a store, a post"></textarea>
         </label>
 
         <fieldset class="field">
-          <legend class="field-label">What should we check?</legend>
+          <legend class="field-label">What should we audit?</legend>
           <div class="chips" role="group">
             <label class="chip"><input type="checkbox" name="focus" value="auto" checked /><span>Everything relevant</span></label>
             <label class="chip"><input type="checkbox" name="focus" value="news" /><span>News &amp; claims</span></label>
@@ -111,15 +111,15 @@
         <p id="form-error" class="form-error" role="alert" hidden></p>
 
         <div class="form-actions">
-          <button type="submit" class="btn btn-primary" id="submit-button">Check it</button>
-          <span class="form-hint" id="mode-hint">Thorough checks usually take 1&ndash;2 minutes.</span>
+          <button type="submit" class="btn btn-primary" id="submit-button">Audit it</button>
+          <span class="form-hint" id="mode-hint">Thorough audits usually take 1&ndash;2 minutes.</span>
         </div>
       </form>
 
       <section class="how">
         <div class="how-item">
           <h3>News &amp; claims</h3>
-          <p>Finds the checkable claims, searches for independent corroboration, and flags recycled stories, impersonated sources, and manipulation tactics.</p>
+          <p>Finds the verifiable claims, searches for independent corroboration, and flags recycled stories, impersonated sources, and manipulation tactics.</p>
         </div>
         <div class="how-item">
           <h3>Sellers &amp; ads</h3>
@@ -137,7 +137,7 @@
         <div class="progress-head">
           <div class="spinner" aria-hidden="true"></div>
           <div>
-            <h2 id="progress-title">Checking&hellip;</h2>
+            <h2 id="progress-title">Auditing&hellip;</h2>
             <p class="muted"><span id="progress-elapsed">0s</span> elapsed</p>
           </div>
         </div>
@@ -152,7 +152,7 @@
     <template id="tpl-phone">
       <section class="history-head">
         <h1>Scan your iPhone screen</h1>
-        <p class="muted">Double-tap the back of your iPhone in any app (social media, Safari, messages, anything) to check what's on screen and see what's going on.</p>
+        <p class="muted">Double-tap the back of your iPhone in any app (social media, Safari, messages, anything) to audit what's on screen and see what's going on.</p>
       </section>
       <div id="phone-warning" class="card error-card" hidden>
         <h2>Open this page on your iPhone</h2>
@@ -169,7 +169,7 @@
         </li>
         <li class="card setup-step">
           <h2>2. Create the shortcut</h2>
-          <p>On your iPhone, open the <strong>Shortcuts</strong> app, tap <strong>+</strong>, name it <strong>Check with troonooz</strong>, and add these four actions in order:</p>
+          <p>On your iPhone, open the <strong>Shortcuts</strong> app, tap <strong>+</strong>, name it <strong>Audit with troonooz</strong>, and add these four actions in order:</p>
           <ol class="actions-list">
             <li><strong>Take Screenshot</strong></li>
             <li>
@@ -180,21 +180,21 @@
             </li>
             <li>
               <strong>Get Dictionary Value</strong>: get <em>Value</em> for key <code>open_url</code> in <em>Contents of URL</em>.
-              <span class="muted">Installed the troonooz iPhone app? Use the key <code>app_url</code> instead, and checks open in the app as a 3D evidence tree.</span>
+              <span class="muted">Installed the troonooz iPhone app? Use the key <code>app_url</code> instead, and audits open in the app as a 3D evidence tree.</span>
             </li>
             <li><strong>Open URLs</strong> (it opens the <em>Dictionary Value</em>).</li>
           </ol>
-          <p class="muted">The scan uses a quick check. For a thorough check, use this URL instead:</p>
+          <p class="muted">The scan uses a quick audit. For a thorough audit, use this URL instead:</p>
           <div class="copy-row"><code id="scan-url-thorough"></code><button type="button" class="btn btn-small" data-copy="scan-url-thorough">Copy</button></div>
         </li>
         <li class="card setup-step">
           <h2>3. Make it one tap</h2>
-          <p><strong>Back Tap:</strong> Settings &rarr; Accessibility &rarr; Touch &rarr; Back Tap &rarr; Double Tap &rarr; <em>Check with troonooz</em>. Then double-tap the back of your iPhone in any app.</p>
-          <p><strong>Action Button</strong> (iPhone 15 Pro and later): Settings &rarr; Action Button &rarr; Shortcut &rarr; <em>Check with troonooz</em>.</p>
+          <p><strong>Back Tap:</strong> Settings &rarr; Accessibility &rarr; Touch &rarr; Back Tap &rarr; Double Tap &rarr; <em>Audit with troonooz</em>. Then double-tap the back of your iPhone in any app.</p>
+          <p><strong>Action Button</strong> (iPhone 15 Pro and later): Settings &rarr; Action Button &rarr; Shortcut &rarr; <em>Audit with troonooz</em>.</p>
         </li>
         <li class="card setup-step">
           <h2>4. Put troonooz on your Home Screen (optional)</h2>
-          <p>In Safari on your iPhone, open troonooz at the address above, tap <strong>Share</strong> &rarr; <strong>Add to Home Screen</strong>. Use it to see your history and run checks from photos you've saved.</p>
+          <p>In Safari on your iPhone, open troonooz at the address above, tap <strong>Share</strong> &rarr; <strong>Add to Home Screen</strong>. Use it to see your history and run audits from photos you've saved.</p>
         </li>
       </ol>
     </template>
@@ -202,7 +202,7 @@
     <template id="tpl-history">
       <section class="history-head">
         <h1>History</h1>
-        <p class="muted">Checks run on this server, newest first.</p>
+        <p class="muted">Audits run on this server, newest first.</p>
       </section>
       <ul id="history-list" class="history-list"></ul>
     </template>

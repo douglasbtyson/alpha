@@ -9,7 +9,7 @@ import { useColors } from "../lib/theme";
 import type { RecordSummary } from "../lib/types";
 import { usePickCheck } from "../lib/usePickCheck";
 
-/** Every check on the server, newest first. Tap one to open it in 3D. */
+/** Every audit on the server, newest first. Tap one to open it in 3D. */
 export default function History() {
   const c = useColors();
   const { server, client } = useSettings();
@@ -35,7 +35,7 @@ export default function History() {
     }, [load]),
   );
 
-  // When a check finishes (however it was started), show it here.
+  // When an audit finishes (however it was started), show it here.
   const finished = activeJobs
     .filter((j) => j.status !== "running")
     .map((j) => j.id)
@@ -54,7 +54,7 @@ export default function History() {
     <View style={styles.head}>
       {server ? (
         <Button
-          title="Check a screenshot or photo"
+          title="Audit a screenshot or photo"
           busy={busy}
           onPress={async () => {
             const id = await pick();
@@ -77,7 +77,7 @@ export default function History() {
       ListHeaderComponent={header}
       contentContainerStyle={styles.list}
       refreshControl={server ? <RefreshControl refreshing={refreshing} onRefresh={refresh} /> : undefined}
-      ListEmptyComponent={server && reports ? <Body muted>No checks yet.</Body> : undefined}
+      ListEmptyComponent={server && reports ? <Body muted>No audits yet.</Body> : undefined}
       renderItem={({ item }) => <ReportRow item={item} image={item.thumbnail_url && client ? client.image(item.thumbnail_url) : item.thumbnail ? { uri: item.thumbnail } : null} />}
       initialNumToRender={8}
       windowSize={5}

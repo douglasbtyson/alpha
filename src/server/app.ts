@@ -428,7 +428,7 @@ export function createApp(deps: AppDeps): express.Express {
 
       // Layer 1: the same content was already checked recently.
       if (kb && opts.reuse && evidence.matchable) {
-        status("Looking for earlier checks of the same content");
+        status("Looking for earlier audits of the same content");
         const m = await kb.findMatch(evidence.fingerprints, { focus: input.focus, webResearch: input.webResearch, demo: config.demo, mode });
         const summary = m ? store.summary(m.id) : null;
         if (m && summary) {
@@ -455,7 +455,7 @@ export function createApp(deps: AppDeps): express.Express {
       let storyLeads: StoryCard[] = [];
       const readable = evidence.images.length + evidence.remoteImages.length > 0 || Boolean(evidence.text || evidence.page?.text || evidence.page?.selection);
       if (kb && deps.triage && config.storyTriage && opts.reuse && !linkTo && readable && kb.storyCount(config.demo) > 0) {
-        status("Comparing with stories checked before");
+        status("Comparing with stories audited before");
         try {
           const t = await deps.triage(evidence, (text) => kb.findStories(text, { demo: config.demo }));
           signature = t.signature;
@@ -510,7 +510,7 @@ export function createApp(deps: AppDeps): express.Express {
         if (parts.length) {
           evidence.priorFindings = parts.join("\n");
           const n = stories.length + related.length;
-          status(`Found ${n} related item${n === 1 ? "" : "s"} from earlier checks`);
+          status(`Found ${n} related item${n === 1 ? "" : "s"} from earlier audits`);
         }
         knowledge = {
           search: (query, kind) => {
@@ -524,7 +524,7 @@ export function createApp(deps: AppDeps): express.Express {
       }
 
       prepareMs += Date.now() - relatedStarted;
-      status(config.demo ? "Running demo analysis (sample data)" : mode === "quick" ? "Running a quick check with Claude" : "Analyzing with Claude");
+      status(config.demo ? "Running demo analysis (sample data)" : mode === "quick" ? "Running a quick audit with Claude" : "Analyzing with Claude");
       const run = (model?: string) =>
         analyze(evidence!, { focus: input.focus, webResearch: input.webResearch, source: input.source, knowledge, mode, model }, config, deps.streamer!, (e) =>
           job.progress(e),
@@ -535,7 +535,7 @@ export function createApp(deps: AppDeps): express.Express {
       } catch (err) {
         // The quick model has no server-side refusal fallback; retry a declined quick check on the main model.
         if (!(err instanceof AnalysisError && err.code === "refusal" && mode === "quick" && config.quickModel !== config.model)) throw err;
-        log(`[troonooz] ${job.id} quick check declined by ${config.quickModel}; retrying on ${config.model}`);
+        log(`[troonooz] ${job.id} quick audit declined by ${config.quickModel}; retrying on ${config.model}`);
         status(`Retrying with ${config.model}`);
         result = await run(config.model);
       }
@@ -586,7 +586,7 @@ export function createApp(deps: AppDeps): express.Express {
       job.done();
       const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
       log(
-        `[troonooz] ${job.id} done in ${sec(Date.now() - started)} (${mode}: prepare ${sec(prepareMs)}, earlier checks ${sec(reuseMs)}, research ${sec(result.timing.research_ms)}, writing ${sec(result.timing.writing_ms)}; ${result.turns} turns, ${result.research.queries.length} searches)`,
+        `[troonooz] ${job.id} done in ${sec(Date.now() - started)} (${mode}: prepare ${sec(prepareMs)}, earlier audits ${sec(reuseMs)}, research ${sec(result.timing.research_ms)}, writing ${sec(result.timing.writing_ms)}; ${result.turns} turns, ${result.research.queries.length} searches)`,
       );
     } catch (err) {
       const fe = friendlyError(err, config.model, claudeConfigured);
@@ -626,7 +626,7 @@ export function createApp(deps: AppDeps): express.Express {
     }
     if (j.status === "error") {
       const e = j.events.find((x) => x.type === "error");
-      return { ...base, error: e && e.type === "error" ? e.message : "The check failed." };
+      return { ...base, error: e && e.type === "error" ? e.message : "The audit failed." };
     }
     return base;
   };
@@ -698,7 +698,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.post("/api/jobs/:id/rerun", requireAuth, (req, res) => {
     const previous = jobs.get(String(req.params.id));
     if (!previous || previous.status !== "matched" || !previous.retained) {
-      res.status(404).json({ error: "not_found", message: "This check can no longer be re-run. Submit the content again." });
+      res.status(404).json({ error: "not_found", message: "This audit can no longer be re-run. Submit the content again." });
       return;
     }
     if (jobs.runningCount() >= config.maxConcurrent) {
