@@ -15,7 +15,7 @@ import { useColors } from "../lib/theme";
 import { titleOf } from "../lib/title";
 import { buildTree, type TreeTopic } from "../lib/tree";
 import type { AnalysisRecord, JobEvent, MatchInfo, RelatedAudits, ReportDraft } from "../lib/types";
-import { UMBRELLA, UMBRELLA_KINDS, umbrellaHint, umbrellaTopics, type UmbrellaKind } from "../lib/umbrella";
+import { UMBRELLA, UMBRELLA_KINDS, umbrellaTopics, type UmbrellaKind } from "../lib/umbrella";
 import { useCheck } from "../lib/useCheck";
 
 /** Steps of a running audit shown as branches on the growing tree. */
@@ -164,8 +164,9 @@ function useRelated(client: Client | null, id: string): [RelatedAudits | null, (
 /**
  * A finished audit: its two parents (Recent Audits, Similar Audits) and what was audited at the top,
  * then the verdict and the rest of the audit as branches. Tap a parent and, with this audit staying
- * where it is, its branches fade out and the parent's other audits fade in below it, each hanging
- * from the parent; the other parent fades to 30%. Tap the parent again, or this audit, to go back.
+ * where it is, its branches fade out and the parent's other audits fade in below it as a list (newest
+ * or most alike first), hanging from the parent; the other parent fades to 30%. Tap one to open it,
+ * or tap the parent again, or this audit, to go back to this audit's own branches.
  */
 function Done({ record, client, via, onChanged }: { record: AnalysisRecord; client: Client | null; via?: string; onChanged(): void }) {
   const c = useColors();
@@ -217,7 +218,7 @@ function Done({ record, client, via, onChanged }: { record: AnalysisRecord; clie
         topics={topics}
         onOpenReport={shown ? (rid) => router.push({ pathname: "/report/[id]", params: { id: rid, via: shown } }) : openReport}
         onHead={shown ? () => setChosen(null) : undefined}
-        hint={shown && related ? `${umbrellaHint(shown, related)} · Tap one to open it` : undefined}
+        hint={shown ? null : undefined}
         extra={
           shown && !topics.length ? (
             <Body muted style={styles.empty}>

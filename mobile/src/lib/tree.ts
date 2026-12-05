@@ -68,8 +68,10 @@ export interface TreeTopic extends TreeGroup {
   groups?: TreeGroup[];
   /** Shown on the card instead of the badge. */
   summary?: TreeSummary;
-  /** Another audit this branch stands for: its open screen has a link to open it (a parent's audits). */
+  /** Another audit this branch stands for (a parent's audits): tapping its screen in the list opens it. */
   reportId?: string;
+  /** On a parent's list, gray words before the badge: when the audit ran, or why it's alike. */
+  meta?: string;
 }
 
 export interface TreeRoot {

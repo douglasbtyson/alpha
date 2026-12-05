@@ -1,13 +1,13 @@
 /**
  * The two umbrella trees every audit belongs to, its parents on the tree: Recent Audits (the last
  * 5–10 from the past 24 hours, or the newest 5) and Similar Audits (ones that share a story, picture,
- * seller, website, topic, or kind of thing with it). Tapping a parent shows its other audits under
- * this one, each a branch hanging from the parent; opening a branch shows its verdict, why it's
- * similar, and a link to open it. No React Native imports, so it is unit-tested.
+ * seller, website, topic, or kind of thing with it). Tapping a parent shows its other audits as a list
+ * under this one, hanging from the parent; tapping one opens it. No React Native imports, so it is
+ * unit-tested.
  */
-import { OVERALL, label, scoreText, scoreTone, timeAgo } from "./labels";
+import { OVERALL, auditTime, label, scoreText, scoreTone } from "./labels";
 import { titleOf } from "./title";
-import { clipWords, type TreeTopic } from "./tree";
+import type { TreeTopic } from "./tree";
 import type { RelatedAudit, RelatedAudits } from "./types";
 
 export type UmbrellaKind = "recent" | "similar";
@@ -59,8 +59,10 @@ export function shortReason(reason: string): string {
 }
 
 /**
- * The parent's other audits, each a branch hanging from it under the audit you're on (`from`, which
- * stays where it is, so it isn't one of them).
+ * The parent's other audits, in the server's order (Recent newest first, Similar most alike first),
+ * each a screen in the list under the audit you're on (`from`, which stays where it is, so it isn't
+ * one of them). Each shows its title, when it ran (Recent) or why it's alike (Similar), and its
+ * verdict and score; tapping it opens that audit.
  */
 export function umbrellaTopics(kind: UmbrellaKind, data: RelatedAudits, from: string, now = Date.now()): TreeTopic[] {
   const list = (kind === "recent" ? data.recent : data.similar).filter((a) => a.id !== from);
@@ -69,34 +71,16 @@ export function umbrellaTopics(kind: UmbrellaKind, data: RelatedAudits, from: st
     const t = scoreTone(a.trust_score, a.rating);
     const { kind: k, about, full } = titleParts(a);
     const score = scoreText(a.trust_score, a.rating);
-    const when = timeAgo(a.created_at, now);
     return {
       id: a.id,
       title: about,
       icon: KIND_ICON[k] ?? "🔎",
       tone: tone === "neutral" ? "neutral" : t,
-      // On the card: why it's similar, or its verdict.
-      badge: kind === "similar" && a.reasons[0] ? shortReason(a.reasons[0]) : verdict,
-      // Open: its verdict, why it's similar, when, and a link to open it.
+      meta: kind === "recent" ? auditTime(a.created_at, now) : a.reasons[0] ? shortReason(a.reasons[0]) : undefined,
+      badge: `${verdict}${score !== "–" ? ` · ${score}` : ""}${a.disputed ? " · Disputed" : ""}`,
       detail: a.headline || full,
-      lead: true,
       reportId: a.id,
-      leaves: [
-        { id: `${a.id}-verdict`, title: `${verdict}${score !== "–" ? ` · ${score}` : ""}${k ? ` · ${k}` : ""}`, tone: tone === "neutral" ? "neutral" : t, detail: "" },
-        // One line, two at most; the rest when tapped.
-        ...(a.summary ? [{ id: `${a.id}-summary`, title: clipWords(a.summary, 80), tone: "neutral" as const, detail: a.summary }] : []),
-        ...a.reasons.map((r, i) => ({ id: `${a.id}-why-${i}`, title: r, tone: "neutral" as const, detail: "" })),
-      ],
-      note: [when ? `Audited ${when}` : "", a.disputed ? "Marked as disputed" : ""].filter(Boolean).join(" · "),
+      leaves: [],
     };
   });
-}
-
-/** What a parent's audits are, said under the tree while they show (no counts): "From the last 24 hours". */
-export function umbrellaHint(kind: UmbrellaKind, data: RelatedAudits, now = Date.now()): string {
-  if (kind === "similar") return "Audits like this one";
-  const since = data.recent_since ? Date.parse(data.recent_since) : NaN;
-  const hours = data.recent_hours ?? 24;
-  const within = Number.isFinite(since) && now - since <= hours * 3_600_000;
-  return within ? `From the last ${hours} hours` : "The newest audits";
 }

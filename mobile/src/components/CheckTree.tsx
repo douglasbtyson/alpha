@@ -33,8 +33,8 @@ interface Props {
   reduceMotion: boolean;
   onOpenUrl(url: string): void;
   onOpenReport(id: string): void;
-  /** The words under the tree, instead of "Tap to open branch". */
-  hint?: string;
+  /** The words under the tree, instead of "Tap to open branch" (null: none). */
+  hint?: string | null;
   /** Shown under the tree, scrolling with it (e.g. when a parent has no other audits, a line saying so). */
   extra?: ReactNode;
   /** Kept at the bottom of the screen, over the starry sky, e.g. Feedback / Input. */
@@ -81,13 +81,17 @@ export function CheckTree({ head, parents, topics, selected: chosen, onSelect, r
     [reduceMotion],
   );
 
+  // While a parent is chosen, the topics are its audits, shown as a list under the audit.
+  const hang = parents?.find((p) => p.chosen)?.id ?? null;
   const colorOf = (t: TreeTopic) => (t.glow ? c.tone.caution : branchColor(t, c));
   // Cards are small: a long badge ("Untrustworthy · High confidence") shows its first part there.
   const short = (b?: string) => (b && b.length > 16 ? b.split(" · ")[0] : b);
   const branches: Branch3D[] = topics.map((t) => ({
     id: t.id,
     title: t.title,
-    badge: short(t.badge),
+    // A parent's list has room for the whole badge ("Untrustworthy · 8").
+    badge: hang ? t.badge : short(t.badge),
+    meta: t.meta,
     icon: t.icon,
     color: colorOf(t),
     glow: t.glow,
@@ -96,10 +100,15 @@ export function CheckTree({ head, parents, topics, selected: chosen, onSelect, r
   const open = topics.find((t) => t.id === selected) ?? null;
 
   // Choosing a parent (or going back) closes any open branch: the branches change.
-  const hang = parents?.find((p) => p.chosen)?.id ?? null;
   useEffect(() => {
     select(null);
   }, [hang]); // eslint-disable-line react-hooks/exhaustive-deps
+  // On a parent's list, tapping an audit opens it.
+  const pick = (id: string | null) => {
+    const audit = hang && id ? topics.find((t) => t.id === id)?.reportId : undefined;
+    if (audit) onOpenReport(audit);
+    else select(id);
+  };
 
   return (
     <View style={styles.flex}>
@@ -111,7 +120,7 @@ export function CheckTree({ head, parents, topics, selected: chosen, onSelect, r
         onHead={onHead}
         branches={branches}
         selected={open ? open.id : null}
-        onSelect={select}
+        onSelect={pick}
         reduceMotion={reduceMotion}
         width={width}
         detail={
@@ -133,7 +142,7 @@ export function CheckTree({ head, parents, topics, selected: chosen, onSelect, r
         steerable={steerable}
         onTurn={sky.set}
       />
-      {!open && topics.length ? <Text style={[styles.hint, styles.screenGap, { color: c.text3 }]}>{hint ?? "Tap to open branch"}</Text> : null}
+      {!open && topics.length && hint !== null ? <Text style={[styles.hint, styles.screenGap, { color: c.text3 }]}>{hint ?? "Tap to open branch"}</Text> : null}
       {extra ? <View style={[styles.screenGap, styles.extraGap]}>{extra}</View> : null}
       </ScrollView>
       {footer ? <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 10) }]}>{footer}</View> : null}

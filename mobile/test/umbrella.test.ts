@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RelatedAudit, RelatedAudits } from "../src/lib/types";
-import { shortReason, titleParts, umbrellaHint, umbrellaKind, umbrellaTopics } from "../src/lib/umbrella";
+import { auditTime } from "../src/lib/labels";
+import { shortReason, titleParts, umbrellaKind, umbrellaTopics } from "../src/lib/umbrella";
 
 const NOW = Date.parse("2026-12-04T12:00:00Z");
 const HOUR = 3_600_000;
@@ -33,33 +34,28 @@ const data = (over: Partial<RelatedAudits> = {}): RelatedAudits => ({
 });
 
 describe("umbrella trees", () => {
-  it("makes each other recent audit a branch, leaving out the one you're on", () => {
-    const topics = umbrellaTopics("recent", data(), "a1", NOW);
-    // a1 stays where it is, at the top of the tree, so it isn't one of the branches.
-    expect(topics.map((t) => [t.id, t.title, t.icon, t.badge, t.tone])).toEqual([["a2", "Shark on a flooded I-95", "💬", "Trustworthy", "good"]]);
-    // Every branch links to its audit.
-    expect(topics[0]!.reportId).toBe("a2");
-    expect(topics[0]!.note).toBe("Audited 1 hr ago");
-    expect(topics[0]!.detail).toBe("Likely scam store: weeks-old site");
-    expect(topics[0]!.leaves[0]!.title).toBe("Trustworthy · 91 · Post");
-    // The only audit there is: no branches.
+  it("lists each other recent audit, newest first, with when it ran and its verdict", () => {
+    const list = data({ recent: [audit("a2", { subject: "Post: shark on a flooded I-95", content_type: "social_post", rating: "trustworthy", trust_score: 91 }), audit("a1"), audit("a5", { created_at: new Date(NOW - 3 * HOUR).toISOString() })] });
+    const topics = umbrellaTopics("recent", list, "a1", NOW);
+    // a1 stays where it is, at the top of the tree, so it isn't in the list; the order is the server's (newest first).
+    expect(topics.map((t) => [t.id, t.title, t.icon, t.badge, t.tone])).toEqual([
+      ["a2", "Shark on a flooded I-95", "💬", "Trustworthy · 91", "good"],
+      ["a5", "90%-off designer handbags", "📣", "Untrustworthy · 8", "bad"],
+    ]);
+    expect(topics[0]!.meta).toBe(auditTime(new Date(NOW - HOUR).toISOString(), NOW));
+    // Tapping one opens it.
+    expect(topics.map((t) => t.reportId)).toEqual(["a2", "a5"]);
+    // The only audit there is: an empty list.
     expect(umbrellaTopics("recent", data({ recent: [audit("a1")] }), "a1", NOW)).toEqual([]);
   });
 
-  it("shows why each similar audit is alike, short on the card and in full when open", () => {
-    const topics = umbrellaTopics("similar", data(), "a1", NOW);
-    expect(topics.map((t) => [t.id, t.badge])).toEqual([
-      ["a3", "Same seller"],
-      ["a4", "About handbag"],
+  it("lists similar audits most alike first, with why each is alike", () => {
+    const topics = umbrellaTopics("similar", data({ similar: [...data().similar, audit("a6", { disputed: true })] }), "a1", NOW);
+    expect(topics.map((t) => [t.id, t.meta, t.badge])).toEqual([
+      ["a3", "Same seller", "Untrustworthy · 8"],
+      ["a4", "About handbag", "Untrustworthy · 8"],
+      ["a6", undefined, "Untrustworthy · 8 · Disputed"],
     ]);
-    expect(topics[0]!.leaves.map((l) => l.title)).toEqual(["Untrustworthy · 8 · Ad", "Don't buy: the store is weeks old.", "Same seller: Luxe Bags Outlet", "Also an ad"]);
-  });
-
-  it("says what each parent's audits are", () => {
-    // No counts.
-    expect(umbrellaHint("recent", data(), NOW)).toBe("From the last 24 hours");
-    expect(umbrellaHint("recent", data({ recent_since: new Date(NOW - 50 * HOUR).toISOString() }), NOW)).toBe("The newest audits");
-    expect(umbrellaHint("similar", data(), NOW)).toBe("Audits like this one");
   });
 
   it("reads titles, reasons and tree names", () => {

@@ -21,6 +21,8 @@ export interface Branch3D {
    * lines, with an optional line in the branch's color above them (Insight: "Mixed · 55").
    */
   summary?: { kind: "scores" | "lines"; head?: string; items: { label: string; value?: string; color: string }[] };
+  /** On a parent's list, gray words before the badge: when the audit ran, or why it's alike. */
+  meta?: string;
 }
 
 export interface Head3D {
@@ -43,7 +45,7 @@ export interface Head3D {
 
 /**
  * A parent of the audit above its screen (Recent Audits, Similar Audits). Tap it and its audits
- * become the branches, each hanging from it on an arm of its own.
+ * show as a list of screens under the audit, hanging from it.
  */
 export interface Parent3D {
   id: string;
@@ -53,8 +55,8 @@ export interface Parent3D {
   hint?: string;
   onPress(): void;
   /**
-   * Its audits are the branches now, each hanging from it by an arm, and its arm to this audit is the
-   * way you just came: violet (at this audit) to blue (at it).
+   * Its audits are the branches now, as a list under the audit, each hanging from it by an arm; its
+   * arm to this audit is the way you just came: violet (at this audit) to blue (at it).
    */
   chosen?: boolean;
   /** Faded to 30%, with its arm: the other parent, while one is chosen. */
@@ -133,6 +135,15 @@ const SWAP_WINDOW = 1200;
 const DIM = 0.3;
 const PARENT_MS = 300;
 
+/**
+ * A parent's audits, as a list of screens under the subject's screen (points): each screen's height,
+ * the room between them and above the first; how much narrower than the subject's screen they are,
+ * on the side the rail comes down; how far outside the subject's screen the rail runs; how far in from
+ * the parent's outer corner the rail starts; and how far in front of the trunk they sit, so they
+ * shift the other way from the parents when the tree turns.
+ */
+const LIST = { h: 54, gap: 10, top: 24, inset: 12, rail: 7, corner: 14, front: 40 };
+
 /** A branch that has just been replaced (choosing a parent, or going back), fading out where it was. */
 interface Ghost {
   b: Branch3D;
@@ -141,7 +152,9 @@ interface Ghost {
   rf: number;
   /** Its card's width before it is sized for its distance. */
   w: number;
-  /** The parent it hung from, or null for the trunk. */
+  /** On a parent's list: its place in the list (-1 on the ring). */
+  i: number;
+  /** The parent whose list it was on, or null for the ring. */
   from: string | null;
   /** Its opacity, 1 down to 0. */
   o: number;
@@ -283,8 +296,9 @@ interface Spin {
  * (or the subject) to close it. New branches grow out from the trunk.
  *
  * Tap a parent above the subject and the subject stays put while its branches fade out and the
- * parent's audits fade in below it, each on its own screen, hanging from the parent by an arm; the
- * other parent fades to 30%. Tap the parent again (or the subject) to go back.
+ * parent's audits fade in below it as a list, the newest or most alike at the top, each on its own
+ * screen with an arm to a rail that comes down from the parent; the other parent fades to 30%. Tap
+ * one of them to open it (the caller does that), or the parent again (or the subject) to go back.
  */
 export function Tree3D({ head, parents = [], branches, selected, onSelect, reduceMotion, width, detail, onSteering, steerable = true, onTurn, onHead }: Props) {
   const c = useColors();
@@ -292,8 +306,14 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
   const [openH, setOpenH] = useState(0);
   const [, redraw] = useReducer((x: number) => x + 1, 0);
   const n = branches.length;
-  const cardW = cardWidth(n);
-  const tallest = Math.max(RING.cardH, ...branches.map(cardH));
+  // The parent whose audits are the branches, shown as a list under the subject (null: this audit's
+  // own branches, in a ring). The ring keeps its shape meanwhile, so the audit's own branches fade out
+  // and back in where they were.
+  const hang = parents.find((pa) => pa.chosen)?.id ?? null;
+  const ringShape = useRef({ n, tallest: RING.cardH });
+  if (!hang) ringShape.current = { n, tallest: Math.max(RING.cardH, ...branches.map(cardH)) };
+  const cardW = cardWidth(ringShape.current.n);
+  const tallest = ringShape.current.tallest;
   // The parents, when there are any, sit above the subject's screen, with room under them for the arms.
   const padTop = PAD_TOP + (parents.length ? PARENTS.h + PARENTS.arm : 0);
   const layout = stageLayout(width, boxH, padTop, BELOW, cardW, tallest);
@@ -324,10 +344,8 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
   // Which branch's screen is open (or opening, or closing), and how far open it is (0–1).
   const open = useRef<{ id: string | null; t: number }>({ id: null, t: 0 });
 
-  // The parent whose audits are the branches (null: this audit's own branches hang from the trunk).
-  // When it changes, the branches there were fade out where they are, the ring turns back to face you,
-  // and the new branches fade in. `hangAt` is how far the trunk has faded away (1: gone).
-  const hang = parents.find((pa) => pa.chosen)?.id ?? null;
+  // When the chosen parent changes, the branches there were fade out where they are, the ring turns
+  // back to face you, and the new branches fade in. `hangAt` is how far the trunk has faded away (1: gone).
   const hangWant = useRef(hang);
   hangWant.current = hang;
   const hangAt = useRef(hang ? 1 : 0);
@@ -620,16 +638,21 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
   }, [turnNow, tipNow]);
   // Just after choosing a parent or going back, new branches fade in where they belong.
   const fresh = hang !== null || clock.current.t - swapAt.current < SWAP_WINDOW;
-  const placed = branches.map((b) => {
-    const s = anim.current.get(b.id) ?? { a: targets.current.find((t) => t.id === b.id)?.a ?? 0, r: reduceMotion || fresh ? R : 0, o: reduceMotion || !fresh ? 1 : 0, wait: 0 };
+  const animOf = (b: Branch3D) => anim.current.get(b.id) ?? { a: targets.current.find((t) => t.id === b.id)?.a ?? 0, r: reduceMotion || fresh ? R : 0, o: reduceMotion || !fresh ? 1 : 0, wait: 0 };
+  const placed = (hang ? [] : branches).map((b) => {
+    const s = animOf(b);
     const angle = s.a + turned;
     const world = ringPoint(angle, s.r, L);
     const r = rest(world);
     const k = cardSize(r.scale) * Math.max(0.35, s.r / R);
     return { b, angle, rf: s.r / R, fade: s.o, p: at(world), near: r.depth, k, w: cardW * k, h: cardH(b) * k, pose: panePose(screenYaw + fanOf(angle), screenPitch, GLASS.depth * k) };
   });
+  // A parent's audits, in order: the newest (or most alike) at the top.
+  const listed = (hang ? branches : []).map((b, i) => ({ b, i, fade: animOf(b).o }));
   // Kept for the next frame: if a parent is chosen (or you go back) meanwhile, these fade out where they are.
-  lastPlaced.current = placed.map((q) => ({ b: q.b, angle: q.angle, rf: q.rf, w: cardW, from: hang, o: q.fade }));
+  lastPlaced.current = hang
+    ? listed.map((q) => ({ b: q.b, angle: 0, rf: 1, w: 0, i: q.i, from: hang, o: q.fade }))
+    : placed.map((q) => ({ b: q.b, angle: q.angle, rf: q.rf, w: cardW, i: -1, from: null, o: q.fade }));
 
   // ---- The parents ----
   // Above the subject's screen, each on a diagonal arm from the middle of its top edge. They turn and
@@ -650,18 +673,47 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
     const off = (root.x - x) * PARENTS.attach * pose.scaleX;
     parentAt.set(pa.id, { x, bottom, w: spot.w, pose, end: { x: x + off, y: bottom + off * Math.tan(pose.skewY * DEG) } });
   });
-  // Where the branches hang from: the hub at the bottom of the trunk, or the chosen parent (its audits).
-  const stemOf = (id: string | null) => (id ? parentAt.get(id)?.end : undefined) ?? hub;
-  const stem = stemOf(hang);
-  // The trunk fades away while the branches hang from a parent.
+  // The trunk and the ring fade away while a parent's audits show.
   const trunkO = 1 - hangAt.current;
+
+  // ---- A parent's audits, as a list ----
+  // Under the subject's screen and nearly as wide, each on a glass screen of its own that turns and
+  // leans like it and sits a little in front of the trunk, so the list shifts the other way from the
+  // parents when the tree turns. A rail comes down from the parent's outer corner, past the side of
+  // the subject's screen and down beside the list, with an arm from it to each screen.
+  const listYaw = GLASS.subjectFollow * yaw;
+  const shiftList = (x: number) => root.x + (x - root.x) * Math.cos(listYaw) + LIST.front * Math.sin(listYaw);
+  const listPose = panePose(subjectYaw, subjectPitch, GLASS.depth * 0.8);
+  const listW = boxW - LIST.inset;
+  const sideOf = (pid: string) => ((parentAt.get(pid)?.x ?? root.x) < root.x ? -1 : 1);
+  const rowY = (i: number) => layout.rootY + LIST.top + i * (LIST.h + LIST.gap) + LIST.h / 2;
+  const listSpot = (i: number, pid: string) => {
+    const side = sideOf(pid);
+    return {
+      p: { x: shiftList(root.x - (side * LIST.inset) / 2), y: rowY(i), scale: 1, depth: 0.6 + i * 0.001 },
+      k: 1,
+      w: listW,
+      h: LIST.h,
+      pose: listPose,
+    };
+  };
+  const railOf = (pid: string) => {
+    const g = parentAt.get(pid)!;
+    const side = sideOf(pid);
+    const off = side * (g.w / 2 - LIST.corner) * g.pose.scaleX;
+    const x = shiftList(root.x + side * (boxW / 2 + LIST.rail));
+    return { side, x, start: { x: g.x + off, y: g.bottom + off * Math.tan(g.pose.skewY * DEG) }, bend: { x, y: layout.rootY + LIST.top / 2 } };
+  };
+  const listBottom = (count: number) => layout.rootY + LIST.top + count * (LIST.h + LIST.gap) - LIST.gap + BELOW;
 
   // The open branch's screen grows from its place at the front of the ring into a screen across the
   // phone. Open, it holds still while the tree sways, and only turns a little when it is dragged.
   const o = open.current;
   const opening = o.id && o.t > 0 ? (placed.find((q) => q.b.id === o.id) ?? null) : null;
   let sheet: { left: number; top: number; w: number; h: number; corner: number; pose: PanePose; e: number; t: number } | null = null;
-  let stageH = layout.height;
+  // The stage holds the ring (or the list), and whatever is still fading out.
+  let stageH = hang ? listBottom(listed.length) : layout.height;
+  for (const g of ghosts.current) stageH = Math.max(stageH, g.from ? listBottom(g.i + 1) : layout.height);
   if (opening) {
     const e = easeInOut(clamp01(o.t / 0.55));
     const eDown = easeInOut(clamp01((o.t - 0.25) / 0.75));
@@ -699,6 +751,7 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
   // The ring the branches sit on.
   const rx = R * hub.scale;
   const ry = Math.max(1, (front.y - back.y) / 2);
+  if (trunkO > 0.01)
   layers.push({
     depth: -1,
     node: (
@@ -707,7 +760,7 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
         pointerEvents="none"
         style={[
           styles.ring,
-          { left: hub.x - rx, top: (front.y + back.y) / 2 - rx, width: rx * 2, height: rx * 2, borderRadius: rx, borderColor: c.border, transform: [{ scaleY: ry / rx }] },
+          { left: hub.x - rx, top: (front.y + back.y) / 2 - rx, width: rx * 2, height: rx * 2, borderRadius: rx, borderColor: c.border, opacity: trunkO, transform: [{ scaleY: ry / rx }] },
         ]}
       />
     ),
@@ -720,22 +773,26 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
     });
   }
 
-  /** A branch's screen on the ring, and the line it hangs from (to the hub, or up to a parent). */
+  /**
+   * A branch's screen, and the line it hangs from: to the hub, on the ring; or on a parent's list,
+   * an arm from the rail (`list`, in the parent's color).
+   */
   const pushCard = (
     key: string,
-    q: { b: Branch3D; p: ReturnType<typeof at>; k: number; w: number; h: number; pose: PanePose },
+    q: { b: Branch3D; p: { x: number; y: number; depth: number }; k: number; w: number; h: number; pose: PanePose },
     o: number,
     lineO: number,
     from: { x: number; y: number },
     isSel: boolean,
     onPress?: () => void,
+    list?: { color: string },
   ) => {
     const { b, p, k, w: cw, h: ch, pose } = q;
-    const radius = 12 * k;
+    const radius = (list ? 14 : 12) * k;
     const look = glassLook(b.color, c.glass, isSel || b.glow ? "strong" : "normal");
     // The line stops where it meets the screen, so it doesn't show through the glass.
     const joint = edgePoint(from, p, cw * pose.scaleX, ch * pose.scaleY);
-    layers.push({ depth: p.depth - 0.0002, node: <Line key={`${key}spoke`} a={from} b={joint} color={b.color} width={2.6 * k} opacity={lineO} /> });
+    layers.push({ depth: p.depth - 0.0002, node: <Line key={`${key}spoke`} a={from} b={joint} color={list?.color ?? b.color} width={(list ? 2.2 : 2.6) * k} opacity={lineO} /> });
     layers.push({
       depth: p.depth - 0.00015,
       node: (
@@ -764,7 +821,7 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
           accessibilityRole="button"
           accessibilityLabel={spoken(b)}
           accessibilityState={{ expanded: isSel }}
-          accessibilityHint={isSel ? "Hides the details" : "Turns it to the front and shows its details"}
+          accessibilityHint={list ? "Opens this audit" : isSel ? "Hides the details" : "Turns it to the front and shows its details"}
           style={[
             styles.card,
             {
@@ -773,7 +830,7 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
               width: cw,
               height: ch,
               borderRadius: radius,
-              paddingHorizontal: 7 * k,
+              paddingHorizontal: (list ? 12 : 7) * k,
               paddingVertical: b.summary ? 5 * k : 0,
               borderColor: look.border,
               borderWidth: isSel || b.glow ? 2.5 : 1.5,
@@ -785,7 +842,7 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
             },
           ]}
         >
-          <CardText branch={b} k={k} />
+          {list ? <ListText branch={b} /> : <CardText branch={b} k={k} />}
         </Pressable>
       ),
     });
@@ -799,8 +856,8 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
       // The branch fades away as its screen opens: no line joins the open screen to the tree.
       const fade = 1 - sheet.e;
       if (fade > 0.02) {
-        const joint = edgePoint(stem, { x: (cover.l + cover.r) / 2, y: (cover.t + cover.b) / 2 }, cover.r - cover.l, cover.b - cover.t);
-        layers.push({ depth: p.depth - 0.0002, node: <Line key={`b-${b.id}-spoke`} a={stem} b={joint} color={b.color} width={2.6 * k} opacity={fade} /> });
+        const joint = edgePoint(hub, { x: (cover.l + cover.r) / 2, y: (cover.t + cover.b) / 2 }, cover.r - cover.l, cover.b - cover.t);
+        layers.push({ depth: p.depth - 0.0002, node: <Line key={`b-${b.id}-spoke`} a={hub} b={joint} color={b.color} width={2.6 * k} opacity={fade} /> });
         layers.push({
           depth: p.depth - 0.00015,
           node: (
@@ -823,18 +880,51 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
       behind = across * down * sheet.e;
     }
     const o = (isSel ? 1 : selected ? 0.55 : 0.72 + 0.28 * q.near) * (1 - (1 - BEHIND) * behind) * q.fade;
-    pushCard(`b-${b.id}-`, q, o, isSel ? q.fade : 0.85 * o, stem, isSel, () => choose(isSel ? null : b.id));
+    pushCard(`b-${b.id}-`, q, o, isSel ? q.fade : 0.85 * o, hub, isSel, () => choose(isSel ? null : b.id));
   }
+
+  // A parent's audits: each screen in the list, with its arm to the rail, and the rail itself, from
+  // the parent's outer corner down to the last screen. Those fading out keep their own rail.
+  const colorOf = (pid: string) => parents.find((pa) => pa.id === pid)?.color ?? c.borderStrong;
+  const rails = new Map<string, { last: number; o: number }>();
+  const pushRow = (key: string, b: Branch3D, i: number, pid: string, o: number, onPress?: () => void) => {
+    const rail = railOf(pid);
+    const q = { b, ...listSpot(i, pid) };
+    pushCard(key, q, o, 0.8 * o, { x: rail.x, y: q.p.y }, false, onPress, { color: colorOf(pid) });
+    const r = rails.get(pid) ?? { last: 0, o: 0 };
+    rails.set(pid, { last: Math.max(r.last, q.p.y), o: Math.max(r.o, o) });
+  };
+  if (hang) for (const q of listed) pushRow(`l-${q.b.id}-`, q.b, q.i, hang, q.fade, () => choose(q.b.id));
 
   // The branches there were before a parent was chosen (or before going back), fading out where they were.
   for (const g of ghosts.current) {
+    if (g.from) {
+      if (parentAt.has(g.from)) pushRow(`gl-${g.from}-${g.b.id}-`, g.b, g.i, g.from, g.o);
+      continue;
+    }
     const world = ringPoint(g.angle, g.rf * R, L);
     const r = rest(world);
     const k = cardSize(r.scale) * Math.max(0.35, g.rf);
     const q = { b: g.b, p: at(world), k, w: g.w * k, h: cardH(g.b) * k, pose: panePose(screenYaw + fanOf(g.angle), screenPitch, GLASS.depth * k) };
     const o = (0.72 + 0.28 * r.depth) * g.o;
-    pushCard(`g-${g.b.id}-`, q, o, 0.85 * o, stemOf(g.from), false);
+    pushCard(`g-${g.b.id}-`, q, o, 0.85 * o, hub, false);
   }
+  for (const [pid, r] of rails) {
+    const rail = railOf(pid);
+    const color = colorOf(pid);
+    const o = 0.8 * r.o;
+    layers.push({ depth: 0.55, node: <Line key={`rail-${pid}-top`} a={rail.start} b={rail.bend} color={color} width={2.6} opacity={o} /> });
+    layers.push({ depth: 0.55, node: <Line key={`rail-${pid}`} a={rail.bend} b={{ x: rail.x, y: r.last }} color={color} width={2.6} opacity={o} /> });
+    layers.push({
+      depth: 0.55,
+      node: <View key={`rail-${pid}-bend`} pointerEvents="none" style={[styles.joint, { left: rail.bend.x - 1.3, top: rail.bend.y - 1.3, width: 2.6, height: 2.6, borderRadius: 1.3, backgroundColor: color, opacity: o }]} />,
+    });
+    layers.push({
+      depth: 0.55,
+      node: <View key={`rail-${pid}-start`} pointerEvents="none" style={[styles.joint, { left: rail.start.x - 4, top: rail.start.y - 4, width: 8, height: 8, borderRadius: 4, backgroundColor: color, opacity: r.o }]} />,
+    });
+  }
+
   layers.sort((p, q) => p.depth - q.depth);
 
   let sheetNode: ReactNode = null;
@@ -999,6 +1089,22 @@ function CardText({ branch: b, k }: { branch: Branch3D; k: number }) {
           {b.badge}
         </Text>
       ) : null}
+    </>
+  );
+}
+
+/** A parent's audit on its screen in the list: its name, then when it ran (or why it's alike) and its verdict. */
+function ListText({ branch: b }: { branch: Branch3D }) {
+  const c = useColors();
+  return (
+    <>
+      <Text style={[styles.listTitle, { color: c.text }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+        {b.icon} {b.title}
+      </Text>
+      <Text style={[styles.listMeta, { color: c.text3 }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+        {b.meta ? `${b.meta} · ` : ""}
+        <Text style={[styles.listBadge, { color: b.color }]}>{b.badge}</Text>
+      </Text>
     </>
   );
 }
@@ -1190,6 +1296,9 @@ const styles = StyleSheet.create({
   card: { position: "absolute", justifyContent: "center" },
   cardTitle: { fontWeight: "700" },
   cardBadge: { fontWeight: "700", marginTop: 1 },
+  listTitle: { fontSize: 15, fontWeight: "700", lineHeight: 19 },
+  listMeta: { fontSize: 12.5, fontWeight: "600", lineHeight: 16, marginTop: 2 },
+  listBadge: { fontWeight: "700" },
   scores: { flexDirection: "row", flexWrap: "wrap" },
   scoreItem: { fontWeight: "600" },
   scoreValue: { fontWeight: "800", fontVariant: ["tabular-nums"] },
