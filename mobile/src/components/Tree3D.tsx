@@ -32,8 +32,10 @@ export interface Head3D {
   soft: string;
   /** What was audited. */
   subject: string;
-  /** A small line under the subject (while auditing: how long it has taken). */
+  /** A small line under the subject (while auditing: how long it has taken; once done: the verdict in words). */
   sub?: string;
+  /** The small line's color, when it isn't gray (the verdict's color). */
+  subColor?: string;
   thumbnail?: string;
   /** Tapping the picture opens what was audited, full size. */
   onOpenImage?(): void;
@@ -77,9 +79,10 @@ interface Props {
   /** The open branch's details: shown on that branch's own screen, under its title, once it has turned to the front. */
   detail?: ReactNode;
   /**
-   * Everything about the audit, on the subject's own screen under its title (a finished audit:
-   * Insight, Authenticity and Signals). Given at all (even null, while a parent's audits show), there
-   * is no trunk or ring: the subject's screen is as wide as the phone allows and hangs from its top edge.
+   * Everything about the audit, on the subject's own screen under its title (a finished audit: its
+   * briefing, with the full audit folded under it). Given at all (even null, while a parent's audits
+   * show), there is no trunk or ring: the subject's screen is as wide as the phone allows and hangs
+   * from its top edge.
    */
   inside?: ReactNode;
   /** Told when a drag starts turning the tree and when it ends, so the page doesn't scroll meanwhile. */
@@ -1277,7 +1280,7 @@ function SubjectBox({
             {head.subject}
           </Text>
           {head.sub ? (
-            <Text style={[styles.sub, { color: c.text3 }]} accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.3}>
+            <Text style={[styles.sub, head.subColor ? styles.subStrong : null, { color: head.subColor ?? c.text3 }]} accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.3}>
               {head.sub}
             </Text>
           ) : null}
@@ -1348,6 +1351,7 @@ const styles = StyleSheet.create({
   boxText: { flex: 1, gap: 2 },
   subject: { fontSize: 16, fontWeight: "800", lineHeight: 21 },
   sub: { fontSize: 12.5, lineHeight: 16 },
+  subStrong: { fontSize: 13, fontWeight: "700" },
   scoreBox: { width: ROOT_D, height: ROOT_D },
   score: { position: "absolute", left: 0, top: 0, width: ROOT_D, height: ROOT_D, borderRadius: ROOT_D / 2, borderWidth: 3, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
   scoreRing: { backgroundColor: "transparent" },

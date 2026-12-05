@@ -15,9 +15,28 @@ type ContentBlock = Anthropic.Beta.BetaContentBlock;
 const DEMO_NOTICE = "DEMO MODE: this is a fixed sample report, not an analysis of what you submitted.";
 
 export const SAMPLE_NEWS_REPORT: Report = {
-  summary:
-    `${DEMO_NOTICE} The post claims a shark was photographed swimming on a flooded highway after this week's hurricane. ` +
-    "The same photo has circulated after several storms since 2011 and is a composite: the shark was pasted into a flood photo. The claim is false.",
+  synopsis:
+    "A storm page's post shows a shark swimming beside cars on a flooded I-95 \"right now\". The photo is a well-known fake that resurfaces after big storms.",
+  key_issues: [
+    {
+      label: "Photo origin",
+      text: "A 2011 composite: a magazine shark pasted into a flood photo",
+      signal: "concern",
+      source_url: "https://example.org/fact-check/shark-highway-photo",
+    },
+    { label: "Timing", text: "Years-old image captioned as happening \"right now\"", signal: "concern", source_url: "https://example.org/storm-hoaxes" },
+    { label: "The page", text: "New, anonymous page posting alarm-style storm content", signal: "concern", source_url: "" },
+  ],
+  reviews: {
+    kind: "coverage",
+    source: "Fact-checkers",
+    rating: "",
+    count: "",
+    tone: "negative",
+    text: "Debunked after Irene, Sandy, Harvey, and Florence; no shark sightings reported this week.",
+    source_url: "https://example.org/fact-check/shark-highway-photo",
+  },
+  summary: `${DEMO_NOTICE} Don't share it: the shark photo is a 2011 fake. For real flood updates, follow your local emergency officials.`,
   background: {
     simple:
       "Every time a big hurricane hits the US, the same photo of a shark swimming next to cars on a flooded highway goes viral again. " +
@@ -123,9 +142,23 @@ export const SAMPLE_NEWS_REPORT: Report = {
 };
 
 export const SAMPLE_VENDOR_REPORT: Report = {
-  summary:
-    `${DEMO_NOTICE} The ad promotes 90% off designer handbags from a "closing down" boutique. ` +
-    "The store's domain was registered weeks ago, the product photos are copied from the brand's official site, and payment is only accepted by bank transfer. This matches a common online-store scam.",
+  synopsis:
+    "Luxe Bags Outlet advertises designer handbags at 90% off in a \"closing down\" sale. The store looks like a classic fake online shop, not a real boutique.",
+  key_issues: [
+    { label: "Domain & owner", text: "Registered 23 days ago; no company name or address", signal: "concern", source_url: "" },
+    { label: "Photos", text: "Product shots copied from the brand's own website", signal: "concern", source_url: "" },
+    { label: "Payment", text: "Bank transfer only, so no way to get money back", signal: "concern", source_url: "https://example.org/fake-online-stores" },
+  ],
+  reviews: {
+    kind: "customer_reviews",
+    source: "Consumer forums",
+    rating: "",
+    count: "2 threads",
+    tone: "negative",
+    text: "No real reviews; buyers of an identical store say orders never arrived.",
+    source_url: "",
+  },
+  summary: `${DEMO_NOTICE} Don't buy: this matches a common fake-store scam. If you already paid, call your bank now.`,
   background: {
     simple:
       "This is a style of online-store scam that is common on social media: an ad for luxury goods at huge discounts that leads to a newly created website. " +
@@ -221,6 +254,9 @@ export const SAMPLE_NOTHING_REPORT: Report = {
     score_reason: "The screenshot shows a private conversation with no factual claims, nothing for sale, and no images whose authenticity matters.",
     would_raise: "",
   },
+  synopsis: "An everyday chat conversation: no news claims, nothing for sale, and no photos whose origin matters.",
+  key_issues: [{ label: "Content", text: "Ordinary conversation with nothing to verify", signal: "neutral", source_url: "" }],
+  reviews: { kind: "coverage", source: "", rating: "", count: "", tone: "none", text: "", source_url: "" },
   summary: `${DEMO_NOTICE} This is a screenshot of an everyday chat. There is nothing in it to fact-check or worry about.`,
   background: {
     simple: "This is a conversation in a messaging or AI chat app. It contains everyday discussion rather than news, offers, or shared media.",
@@ -315,11 +351,12 @@ export function demoStreamer(opts: { delayMs?: number } = {}): Streamer {
         })),
       } as ContentBlock);
     }
-    // Stream the report the way the API does, verdict first, so the early-verdict view can be tried in demo mode.
+    // Stream the report the way the API does, in the schema's order (verdict and briefing first), so the
+    // early-verdict view can be tried in demo mode.
     const submit = { type: "tool_use", id: "toolu_demo_1", name: "submit_report", input: sample } as ContentBlock;
     hooks.onBlockStart?.(submit);
-    const { verdict, summary, ...rest } = sample;
-    const json = JSON.stringify({ verdict, summary, ...rest });
+    const { verdict, synopsis, key_issues, reviews, summary, ...rest } = sample;
+    const json = JSON.stringify({ verdict, synopsis, key_issues, reviews, summary, ...rest });
     const steps = 12;
     for (let i = 0; i < steps; i++) {
       await sleep(delay / 3);

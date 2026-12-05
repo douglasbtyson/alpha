@@ -17,6 +17,8 @@ export interface ReportDraft {
   explanation: string;
   /** What was checked, in a few words (content.subject), once it's written. */
   subject?: string;
+  /** The brief high-level synopsis, once it has started (reports from December 2026 on). */
+  synopsis?: string;
 }
 
 const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f" };
@@ -74,8 +76,9 @@ export function extractDraft(buf: string): ReportDraft | null {
   }
   const summary = stringField(buf, "summary")?.value ?? "";
   const explanation = stringField(buf, "simple")?.value ?? "";
+  const synopsis = stringField(buf, "synopsis")?.value ?? "";
   const subject = stringField(buf, "subject");
   const named = subject?.complete ? withoutDevice(subject.value) : "";
-  if (rating === null && trust === null && !headline && !summary && !explanation && !subject?.complete) return null;
-  return { rating, trust_score: trust, confidence, headline, summary, explanation, ...(named ? { subject: named } : {}) };
+  if (rating === null && trust === null && !headline && !summary && !explanation && !synopsis && !subject?.complete) return null;
+  return { rating, trust_score: trust, confidence, headline, summary, explanation, ...(named ? { subject: named } : {}), ...(synopsis ? { synopsis } : {}) };
 }

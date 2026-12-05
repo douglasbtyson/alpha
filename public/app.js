@@ -289,7 +289,9 @@ function renderReportView(id) {
           : null,
         h("div", {}, label ? h("span", { class: `badge tone-${tone}` }, label) : null, d.headline ? h("p", { class: "draft-headline" }, d.headline) : null),
       ),
-      d.summary ? h("p", { class: "draft-summary" }, d.summary) : null,
+      // The briefing's synopsis comes first (servers from December 2026 on), then the bottom line.
+      d.synopsis ? h("p", { class: "draft-summary" }, d.synopsis) : null,
+      d.summary ? h("p", { class: "draft-summary" }, h("strong", {}, "Bottom line: "), d.summary) : null,
       d.explanation ? h("p", { class: "draft-explanation" }, h("strong", {}, "What's going on: "), d.explanation) : null,
     );
   };

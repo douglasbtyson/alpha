@@ -58,4 +58,15 @@ describe("UrlLedger", () => {
     expect(unseen).toEqual([SAMPLE_NEWS_REPORT.sources[1]!.url]);
     expect(ledger.has("https://user.example/submitted")).toBe(true);
   });
+
+  it("keeps a key issue's or the reviews' link only when the research surfaced it", () => {
+    const ledger = new UrlLedger();
+    ledger.add(SAMPLE_NEWS_REPORT.sources[0]!.url);
+    const invented = "https://invented.example/review";
+    const input = { ...SAMPLE_NEWS_REPORT, reviews: { ...SAMPLE_NEWS_REPORT.reviews, source_url: invented } };
+    const { report, unseen } = applyGrounding(input, ledger, []);
+    expect(report.key_issues.map((k) => k.source_url)).toEqual([SAMPLE_NEWS_REPORT.sources[0]!.url, "", ""]);
+    expect(report.reviews.source_url).toBe("");
+    expect(unseen).toEqual([SAMPLE_NEWS_REPORT.sources[1]!.url, invented]);
+  });
 });

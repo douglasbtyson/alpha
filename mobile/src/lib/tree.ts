@@ -1,18 +1,26 @@
 /**
- * Turns a report into the evidence tree: what was audited at the top, then three branches, each
- * made of sections that hold the findings:
+ * Turns a report into what an audit's screen shows: what was audited at the top, with its one score
+ * and its verdict in words, then a short briefing made to fit on one phone screen (the brief):
  *
- * - Insight: the verdict, the claims, and related audits.
- * - Signals: red flags and green flags. Its card shows the most significant ones in a few words.
- * - Authenticity: images and video, the seller, the product, the websites, and the sources. Its
- *   card shows every score that applies (Images, Vendor, Product, and Site for little-known sites).
+ * - the verdict's headline and a brief high-level synopsis,
+ * - the key issues, each a bold label and what was found, with the site that backs it,
+ * - what people say: Reviews (customers) or What others say (fact-checkers, outlets, other people),
+ * - the bottom line.
  *
- * Claims also list the sources that back them.
+ * Under it, folded away until tapped, is the full audit in three sections that hold the findings,
+ * with no scores of their own (an audit shows one score):
+ *
+ * - Insight: the claims, and related audits.
+ * - Authenticity: images and video, the seller, the product, the websites, and the sources.
+ * - Signals: red flags and green flags.
+ *
+ * Reports made before the briefing existed get one built from the rest of the report. Claims also
+ * list the sources that back them.
  */
 import { CLAIM, CONTENT_TYPES, LIKELIHOOD, MEDIA, NEWS, OVERALL, PRODUCT, SEVERITY, VENDOR, hostOf, label, scoreText, scoreTone, timeAgo, type Tone } from "./labels";
 import type { Colors } from "./theme";
 import { titleOf } from "./title";
-import type { AnalysisRecord, Report } from "./types";
+import type { AnalysisRecord, Report, Reviews } from "./types";
 
 export interface TreeLink {
   title: string;
@@ -54,13 +62,13 @@ export interface TreeGroup {
 export interface TreeSummary {
   /** "scores": short label and number pairs that sit side by side; "lines": one short line each. */
   kind: "scores" | "lines";
-  /** A line in the branch's color above the items: the verdict and its score on Insight ("Mixed · 55"). */
+  /** A line in the branch's color above the items. */
   head?: string;
   items: { label: string; value?: string; tone: Tone }[];
 }
 
 export interface TreeTopic extends TreeGroup {
-  /** Shown first when the branch is open, in larger type (the verdict's headline). */
+  /** Shown first when the branch is open, in larger type. */
   lead?: boolean;
   /** Highlight this branch (the step a running check is on). */
   glow?: boolean;
@@ -78,14 +86,10 @@ export interface TreeRoot {
   /** What was audited, as its title, e.g. "Post: shark on a flooded I-95" (see title.ts). */
   subject: string;
   verdict: string;
-  /** The trust score ("–" when there was nothing to score). */
+  /** The trust score ("–" when there was nothing to score): the one score an audit shows. */
   value: string;
   tone: Tone;
   headline: string;
-  /** Up to three key points, each on one line. */
-  bullets: TreeLeaf[];
-  /** The one or two main reasons in a few words, under the verdict on the Insight card. */
-  points: string[];
   /** "High confidence" etc. */
   confidence: string;
   /** Why the score is what it is. */
@@ -97,17 +101,63 @@ export interface TreeRoot {
   thumbnail?: string;
 }
 
+/** A small link after a finding: the site's short name ("scamraven") and the page. */
+export interface BriefLink {
+  name: string;
+  url: string;
+}
+
+/** One of the findings that matter most: a bold label, then what was found. */
+export interface BriefIssue {
+  id: string;
+  /** "" when there is none (older reports' flags about nothing in particular). */
+  label: string;
+  text: string;
+  tone: Tone;
+  link?: BriefLink;
+}
+
+/** What people say, under its heading. */
+export interface BriefReviews {
+  /** "Reviews" (customers), or "What others say" (fact-checkers, outlets, other people). */
+  title: string;
+  /** Where from, the rating, and how many, e.g. "Trustpilot 4.0/5 · ~300 reviews" ("" when not known). */
+  from: string;
+  /** The gist in a word, in its tone before the text ("Mixed", "Debunked"); "" when there is none. */
+  verdict: string;
+  tone: Tone;
+  text: string;
+  link?: BriefLink;
+}
+
+/** The audit as a short briefing that fits on one phone screen, under its title and its one score. */
+export interface Brief {
+  headline: string;
+  synopsis: string;
+  /** "Key issues", or "Key findings" when none of them counts against it. */
+  issuesTitle: string;
+  issues: BriefIssue[];
+  reviews: BriefReviews | null;
+  bottomLine: string;
+  /** How it was audited: "Quick audit · 5 min ago · took 20s". */
+  note: string;
+  warning?: string;
+}
+
 export interface Tree {
   root: TreeRoot;
+  /** The one-screen briefing. */
+  brief: Brief;
+  /** The full audit, folded under the briefing: Insight, Authenticity, and Signals, in that order. */
   topics: TreeTopic[];
 }
 
 /**
- * How much shows. Every finding is a bullet that fits on one line of a phone (about 38 characters),
- * two only when it must (`bullet`); a cut one shows in full when tapped. `line` is for names, such
- * as a source's title.
+ * How much shows. Every finding in the full audit is a bullet that fits on one line of a phone
+ * (about 38 characters), two only when it must (`bullet`); a cut one shows in full when tapped.
+ * `line` is for names, such as a source's title. The briefing shows at most three key issues.
  */
-const LIMITS = { claims: 6, media: 4, flags: 6, sources: 10, pros: 3, related: 6, bullet: 80, line: 46, cardFlags: 3, cardFlag: 26, points: 2 };
+const LIMITS = { claims: 6, media: 4, flags: 6, sources: 10, pros: 3, related: 6, bullet: 80, line: 46, issues: 3, label: 24 };
 
 const sameUrl = (a: string, b: string) => a.trim().replace(/\/+$/, "").toLowerCase() === b.trim().replace(/\/+$/, "").toLowerCase();
 
@@ -121,22 +171,35 @@ export function branchColor(topic: Pick<TreeGroup, "id" | "tone">, c: Colors): s
   return c.tone.neutral;
 }
 
+const SHOT = String.raw`(?:screen\s?shot|screen\s?grab|screen\s?capture|screen\s?recording)s?`;
+const DEVICE = String.raw`(?:apple\s+)?(?:iphone|ipad|ios|android|phone|mobile|smartphone|cell\s?phone)`;
+const JOINER = String.raw`(?:\s+(?:of|showing|from|with|taken\s+(?:of|on)))?\s*[:\-–—]?\s*`;
+
 /**
  * Takes out any mention that the material is a screenshot or which device it came from ("iPhone
  * screenshot of …"): what matters is what it shows.
  */
 export function withoutDevice(s: string): string {
   let t = s.trim().replace(/\s+/g, " ");
-  const shot = String.raw`(?:screen\s?shot|screen\s?grab|screen\s?capture|screen\s?recording)s?`;
-  const device = String.raw`(?:apple\s+)?(?:iphone|ipad|ios|android|phone|mobile|smartphone|cell\s?phone)`;
-  const joiner = String.raw`(?:\s+(?:of|showing|from|with|taken\s+(?:of|on)))?\s*[:\-–—]?\s*`;
-  t = t.replace(new RegExp(String.raw`\b(?:an?\s+|the\s+)?${device}\s+${shot}${joiner}`, "gi"), "");
-  t = t.replace(new RegExp(String.raw`^(?:an?\s+|the\s+)?${shot}${joiner}`, "i"), "");
-  t = t.replace(new RegExp(String.raw`\s*\(?\b(?:on|from|via)\s+(?:an?\s+)?${device}\)?\s*$`, "i"), "");
-  t = t.replace(new RegExp(String.raw`\s*\(?\b${shot}\)?\s*$`, "i"), "");
+  t = t.replace(new RegExp(String.raw`\b(?:an?\s+|the\s+)?${DEVICE}\s+${SHOT}${JOINER}`, "gi"), "");
+  t = t.replace(new RegExp(String.raw`^(?:an?\s+|the\s+)?${SHOT}${JOINER}`, "i"), "");
+  t = t.replace(new RegExp(String.raw`\s*\(?\b(?:on|from|via)\s+(?:an?\s+)?${DEVICE}\)?\s*$`, "i"), "");
+  t = t.replace(new RegExp(String.raw`\s*\(?\b${SHOT}\)?\s*$`, "i"), "");
   t = t.replace(/\(\s*\)|\[\s*\]/g, "").replace(/\s{2,}/g, " ");
   t = t.replace(/^(?:an?|the)\s+/i, "").replace(/^[\s:,\-–—]+|[\s:,\-–—]+$/g, "");
   return t ? `${t[0]!.toUpperCase()}${t.slice(1)}` : "";
+}
+
+/**
+ * For a sentence: only a leading "An iPhone screenshot of …" is taken out, since later mentions may
+ * be part of what the material shows ("a post sharing a screenshot of a tweet").
+ */
+function withoutDeviceLead(s: string): string {
+  const t = s.trim().replace(/\s+/g, " ");
+  const m = new RegExp(String.raw`^(?:(?:this\s+is\s+)?(?:an?\s+|the\s+)?(?:${DEVICE}\s+)?${SHOT}${JOINER})`, "i").exec(t);
+  if (!m || !m[0]) return t;
+  const rest = t.slice(m[0].length).replace(/^(?:an?|the)\s+/i, "");
+  return rest ? `${rest[0]!.toUpperCase()}${rest.slice(1)}` : t;
 }
 
 /** Cuts at a word boundary, for titles and bullets. */
@@ -167,13 +230,6 @@ export function subjectOf(content: Report["content"]): string {
   return CONTENT_TYPES[content.type] ?? "Content";
 }
 
-/** The first sentence of a paragraph (or the whole thing, if it's short). */
-function firstSentence(s: string): string {
-  const t = s.trim().replace(/\s+/g, " ");
-  const m = /^(.{40,}?[.!?])\s/.exec(t);
-  return m ? m[1]! : t;
-}
-
 /**
  * A finding as a bullet: one line, two at most (cut at a word, with the rest when tapped). `more` is
  * what tapping it shows besides the full text.
@@ -185,57 +241,133 @@ function bullet(id: string, text: string, tone: Tone, more = "", badge?: string,
   return { id, title, badge, tone, detail: detail || title };
 }
 
-/**
- * The few points worth reading before anything else, one line each: why the score, the top worry,
- * the top reassurance.
- */
-export function keyBullets(r: Report): TreeLeaf[] {
-  const out: TreeLeaf[] = [];
-  const why = r.verdict.score_reason || firstSentence(r.summary || "");
-  if (why) out.push(bullet("verdict-why", why, scoreTone(r.verdict.trust_score, r.verdict.rating)));
-  const worst = [...r.red_flags].sort((a, b) => rank(b.severity) - rank(a.severity))[0];
-  if (worst) out.push({ ...bullet("verdict-concern", worst.short?.trim() || succinct(worst.description, LIMITS.line), "bad", "", "Concern"), detail: worst.description });
-  const good = r.green_flags?.[0];
-  if (good) out.push(bullet("verdict-good", good, "good", "", "Reassuring", LIMITS.line));
-  return out.slice(0, 3);
-}
-
-/**
- * The one or two main reasons for the verdict in a few words, for the Insight card under the
- * verdict: the report's own points, or (for older reports) the verdict's headline and worst flag.
- */
-export function verdictPoints(r: Report): string[] {
-  const own = (r.verdict.points ?? []).map((p) => clipWords(p, LIMITS.cardFlag)).filter(Boolean);
-  if (own.length) return own.slice(0, LIMITS.points);
-  const out: string[] = [];
-  const after = /^[^:]{2,40}:\s*(.+)$/.exec(r.verdict.headline ?? "");
-  if (after) out.push(succinct(after[1]!));
-  const worst = [...r.red_flags].sort((a, b) => rank(b.severity) - rank(a.severity))[0];
-  if (worst) out.push(clipWords(worst.short?.trim() || succinct(worst.description), LIMITS.cardFlag));
-  else if (r.green_flags?.[0]) out.push(succinct(r.green_flags[0]));
-  if (!out.length && r.verdict.score_reason) out.push(succinct(r.verdict.score_reason));
-  const seen = new Set<string>();
-  return out.filter((p) => p && !seen.has(p.toLowerCase()) && seen.add(p.toLowerCase())).slice(0, LIMITS.points);
-}
-
 function rank(severity: string): number {
   return ({ critical: 4, high: 3, medium: 2, low: 1 } as Record<string, number>)[severity] ?? 0;
+}
+
+/** The verdict in words and how sure it is, next to the score: "Questionable · High confidence". */
+export function verdictLine(root: Pick<TreeRoot, "verdict" | "value" | "confidence">): string {
+  // "Nothing to verify" has no score, and no confidence worth giving.
+  return [root.verdict, root.value !== "–" ? root.confidence : ""].filter(Boolean).join(" · ");
+}
+
+/** A site's short name, for the small link after a finding: "https://www.scamraven.com/x" → "scamraven". */
+export function siteName(url: string): string {
+  const parts = hostOf(url).toLowerCase().split(".").filter(Boolean);
+  const n = parts.length;
+  if (n < 2) return parts[0] ?? "";
+  // "bbc.co.uk", "abc.net.au": the name comes before the two-part ending.
+  const twoPart = n >= 3 && parts[n - 1]!.length === 2 && /^(?:co|com|net|org|gov|ac|edu)$/.test(parts[n - 2]!);
+  return parts[twoPart ? n - 3 : n - 2]!;
+}
+
+function linkOf(url: string | undefined): BriefLink | undefined {
+  const u = (url ?? "").trim();
+  if (!/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(u)) return undefined;
+  const name = siteName(u);
+  return name ? { name, url: u } : undefined;
+}
+
+/** What an older report's red flag is about, as a key issue's label. */
+const FLAG_ABOUT: Record<string, string> = { news: "Claims", vendor: "Seller", media: "Image", general: "" };
+
+/** A concern in the verdict's own color when the verdict is a poor one; otherwise in amber. */
+const concernTone = (verdict: Tone): Tone => (verdict === "bad" || verdict === "warn" ? verdict : "caution");
+
+/**
+ * The findings that matter most, at most three: the report's own key issues, or (for reports made
+ * before them) its worst red flags, or else its best green ones.
+ */
+export function keyIssues(r: Report, verdict: Tone): BriefIssue[] {
+  const own = (r.key_issues ?? []).filter((k) => k.text?.trim());
+  if (own.length) {
+    return own.slice(0, LIMITS.issues).map((k, i) => ({
+      id: `issue-${i}`,
+      label: clipWords((k.label ?? "").replace(/[\s:]+$/, ""), LIMITS.label),
+      text: k.text.trim().replace(/\s+/g, " "),
+      tone: k.signal === "concern" ? concernTone(verdict) : k.signal === "reassuring" ? "good" : "neutral",
+      link: linkOf(k.source_url),
+    }));
+  }
+  const red = [...r.red_flags].sort((a, b) => rank(b.severity) - rank(a.severity)).slice(0, LIMITS.issues);
+  if (red.length) {
+    return red.map((f, i) => {
+      const [, t] = label(SEVERITY, f.severity);
+      return { id: `issue-${i}`, label: FLAG_ABOUT[f.category] ?? "", text: f.description.trim().replace(/\s+/g, " "), tone: t === "neutral" ? "caution" : t };
+    });
+  }
+  return (r.green_flags ?? [])
+    .filter((g) => g.trim())
+    .slice(0, LIMITS.issues)
+    .map((g, i) => ({ id: `issue-${i}`, label: "", text: g.trim(), tone: "good" as Tone }));
+}
+
+/** The gist of what people say, in a word, by what they are talking about. */
+const REVIEW_WORDS: Record<Reviews["kind"], Record<Reviews["tone"], string>> = {
+  customer_reviews: { positive: "Positive", mixed: "Mixed", negative: "Negative", none: "" },
+  coverage: { positive: "Backed up", mixed: "Disputed", negative: "Debunked", none: "" },
+};
+const REVIEW_TONES: Record<Reviews["tone"], Tone> = { positive: "good", mixed: "caution", negative: "bad", none: "neutral" };
+
+/** Where reviews come from, with the rating and how many: "Trustpilot 4.0/5 · ~300 reviews". */
+function reviewsFrom(v: Reviews): string {
+  const where = [v.source?.trim(), v.rating?.trim()].filter(Boolean).join(" ");
+  let count = (v.count ?? "").trim();
+  // "~300" → "~300 reviews"; "2 threads" and "12K ratings" say what they count already.
+  if (count && v.kind === "customer_reviews" && !/[a-z]{3,}/i.test(count)) count = `${count} reviews`;
+  return [where, count].filter(Boolean).join(" · ");
+}
+
+/**
+ * What customers say about the seller, store, or product, or what fact-checkers, outlets, and other
+ * people say about a post or story. Reports made before reviews use what independent sources said
+ * about the product or the seller; null when there is nothing to report.
+ */
+export function reviewsOf(r: Report): BriefReviews | null {
+  const own = r.reviews;
+  if (own && own.text?.trim()) {
+    const kind: Reviews["kind"] = own.kind === "customer_reviews" ? "customer_reviews" : "coverage";
+    return {
+      title: kind === "customer_reviews" ? "Reviews" : "What others say",
+      from: reviewsFrom({ ...own, kind }),
+      verdict: REVIEW_WORDS[kind][own.tone] ?? "",
+      tone: REVIEW_TONES[own.tone] ?? "neutral",
+      text: own.text.trim().replace(/\s+/g, " "),
+      link: linkOf(own.source_url),
+    };
+  }
+  const older = (map: Record<string, [string, Tone]>, rating: string, text: string | undefined): BriefReviews | null => {
+    const t = text?.trim().replace(/\s+/g, " ");
+    if (!t) return null;
+    const [word, tone] = label(map, rating);
+    const known = rating !== "unknown";
+    return { title: "Reviews", from: "", verdict: known ? word : "", tone: known ? tone : "neutral", text: t };
+  };
+  return (r.product && older(PRODUCT, r.product.rating, r.product.summary)) || (r.vendor && older(VENDOR, r.vendor.rating, r.vendor.reputation_summary)) || null;
+}
+
+/** A brief high-level synopsis: the report's own, or (for older reports) its background, or what it shows. */
+export function synopsisOf(r: Report): string {
+  const own = withoutDeviceLead(r.synopsis ?? "");
+  if (own) return own;
+  const simple = (r.background?.simple ?? "").trim().replace(/\s+/g, " ");
+  if (simple) return simple;
+  return withoutDeviceLead(r.content.description ?? "");
 }
 
 type TreeRecord = Pick<AnalysisRecord, "id" | "report"> & Partial<Pick<AnalysisRecord, "story" | "input" | "created_at" | "duration_ms" | "demo" | "disputed" | "domains">>;
 
 export function buildTree(record: TreeRecord, now = Date.now()): Tree {
   const r = record.report;
-  // Every section of the check, gathered into three branches at the end.
+  // Every section of the full audit, gathered into three branches at the end. None shows a score.
   const topics: TreeGroup[] = [];
   const sources = r.sources.slice(0, LIMITS.sources);
 
   if (r.news) {
-    const [badge] = label(NEWS, r.news.rating);
     topics.push({
       id: "news",
       title: "Claims",
-      badge: `${badge} · ${r.news.score}`,
+      badge: label(NEWS, r.news.rating)[0],
       tone: scoreTone(r.news.score),
       icon: "\u{1F4F0}",
       detail: [r.news.source_assessment, r.news.context].filter(Boolean).join(" "),
@@ -248,12 +380,11 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
   }
 
   if (r.vendor) {
-    const [badge] = label(VENDOR, r.vendor.rating);
     const v = r.vendor;
     topics.push({
       id: "seller",
       title: v.name || "The seller",
-      badge: `${badge} · ${v.score}`,
+      badge: label(VENDOR, v.rating)[0],
       tone: scoreTone(v.score),
       icon: "\u{1F6CD}️",
       detail: [v.reputation_summary, v.offer_assessment].filter(Boolean).join(" "),
@@ -266,11 +397,10 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
   }
 
   if (r.product) {
-    const [badge] = label(PRODUCT, r.product.rating);
     topics.push({
       id: "product",
       title: r.product.name || "The product",
-      badge: `${badge} · ${r.product.score}`,
+      badge: label(PRODUCT, r.product.rating)[0],
       tone: scoreTone(r.product.score),
       icon: "\u{1F4E6}",
       detail: r.product.summary,
@@ -283,14 +413,16 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
 
   const media = r.media?.items ?? [];
   if (media.length) {
-    const avg = Math.round(media.reduce((s, m) => s + m.authenticity_score, 0) / media.length);
+    // The section is as good as its least authentic item.
+    const worst = media.reduce((a, m) => (m.authenticity_score < a.authenticity_score ? m : a));
+    const n = media.length;
     topics.push({
       id: "media",
       title: "Images & video",
-      badge: `Authenticity ${avg}`,
-      tone: scoreTone(avg),
+      badge: `${label(MEDIA, worst.rating)[0]}${n > 1 ? ` · ${n} items` : ""}`,
+      tone: scoreTone(worst.authenticity_score),
       icon: "\u{1F5BC}️",
-      detail: `${media.length} item${media.length === 1 ? "" : "s"} audited for editing, AI generation, and original context.`,
+      detail: `${n} item${n === 1 ? "" : "s"} audited for editing, AI generation, and original context.`,
       leaves: media.slice(0, LIMITS.media).map((m, i) => {
         const [b, t] = label(MEDIA, m.rating);
         const findings = m.findings.slice(0, 4).map((f) => `• ${f.observation}`);
@@ -346,7 +478,7 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
     topics.push({
       id: "websites",
       title: count === 1 ? "Website" : "Websites",
-      badge: site && !site.well_known ? `Site ${site.score}` : `${count} audited`,
+      badge: site ? siteKind(site) : `${count} audited`,
       tone: site && !site.well_known ? scoreTone(site.score) : "neutral",
       icon: "\u{1F310}",
       detail: site ? "Who runs the website and how long it has existed. Brand-new sites selling things are a common scam sign." : "How long each website has existed. Brand-new sites selling things are a common scam sign.",
@@ -386,7 +518,7 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
       icon: "\u{1F9E9}",
       detail: record.story?.title ? `Other audits of the same story: ${record.story.title}` : "Other audits of the same story.",
       leaves: related.map((m) => ({
-        ...bullet(`related-${m.id}`, m.headline, scoreTone(m.trust_score, m.rating), label(OVERALL, m.rating)[0], scoreText(m.trust_score, m.rating)),
+        ...bullet(`related-${m.id}`, m.headline, scoreTone(m.trust_score, m.rating), "", label(OVERALL, m.rating)[0]),
         reportId: m.id,
       })),
     });
@@ -406,15 +538,24 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
     value: scoreText(r.verdict.trust_score, r.verdict.rating),
     tone: scoreTone(r.verdict.trust_score, r.verdict.rating),
     headline: r.verdict.headline,
-    bullets: keyBullets(r),
-    points: verdictPoints(r),
     confidence: conf ? `${conf[0]!.toUpperCase()}${conf.slice(1)} confidence` : "",
     why: r.verdict.score_reason ?? "",
     meta: meta.join(" · "),
     disputed: Boolean(record.disputed),
     thumbnail: record.input?.thumbnails.find((t) => t.dataUrl)?.dataUrl ?? undefined,
   };
-  return { root, topics: branches(root, topics, r) };
+  const issues = keyIssues(r, root.tone);
+  const brief: Brief = {
+    headline: (r.verdict.headline ?? "").trim(),
+    synopsis: synopsisOf(r),
+    issuesTitle: issues.some((k) => k.tone !== "good" && k.tone !== "neutral") || !issues.length ? "Key issues" : "Key findings",
+    issues,
+    reviews: reviewsOf(r),
+    bottomLine: (r.summary ?? "").trim().replace(/\s+/g, " "),
+    note: root.meta,
+    warning: root.disputed ? "You flagged this result as possibly wrong." : undefined,
+  };
+  return { root, brief, topics: branches(topics) };
 }
 
 type Site = NonNullable<Report["site"]>;
@@ -430,30 +571,20 @@ function siteOf(r: Report): Site | null {
   return r.site && domain ? { ...r.site, domain } : null;
 }
 
-/** The main website: its score (unless it's a well-known site) and why, with its age when known. */
+/** What kind of website it is, in words (its score isn't shown: an audit shows one score). */
+const siteKind = (site: Site) => (site.well_known ? "Well-known site" : "Little-known site");
+
+/** The main website: whether it's well known and why it's trusted or not, with its age when known. */
 function siteLeaf(site: Site, age: NonNullable<TreeRecord["domains"]>[number] | undefined): TreeLeaf {
   const aged = age ? websiteLeaf(age, 0) : null;
   return {
     id: "site-main",
     title: site.domain,
-    badge: site.well_known ? "Well-known site" : `Site ${site.score}`,
+    badge: siteKind(site),
     tone: site.well_known ? "good" : scoreTone(site.score),
     detail: [site.summary, aged && aged.badge && !aged.detail.startsWith("Registration data") ? `${aged.badge}: ${aged.detail}` : ""].filter(Boolean).join(" "),
     url: `https://${site.domain}`,
   };
-}
-
-/**
- * A flag in a few words, for a small card: "The image is a known composite that has been debunked
- * repeatedly." → "Image is a known composite". Prefers the report's own short label.
- */
-export function succinct(text: string, max = LIMITS.cardFlag): string {
-  let t = text.trim().replace(/\s+/g, " ").replace(/[.!]+$/, "");
-  t = t.replace(/^(?:the|a|an)\s+/i, "");
-  const cut = t.search(/[,;:(]|\s[–—-]\s|\s(?:that|which|because|while|so|but|who|since|as)\s/i);
-  if (cut >= 8) t = t.slice(0, cut);
-  t = t.trim();
-  return t ? clipWords(`${t[0]!.toUpperCase()}${t.slice(1)}`, max) : "";
 }
 
 /** How long a website has existed, from its registration record. */
@@ -467,81 +598,49 @@ function websiteLeaf(d: NonNullable<TreeRecord["domains"]>[number], i: number): 
   return { id: `site-${i}`, title: d.domain, badge: age, tone, detail, url };
 }
 
-/** The verdict and its score, e.g. "Mixed · 55" ("Nothing to verify" has no score). */
-const verdictText = (root: TreeRoot) => [root.verdict, root.value !== "–" ? root.value : ""].filter(Boolean).join(" · ");
-
-/** The verdict as a section of Insight: the key points, then how sure and how it was audited. */
-function verdictGroup(root: TreeRoot): TreeGroup {
-  return {
-    id: "verdict",
-    title: "Verdict",
-    badge: verdictText(root),
-    tone: root.tone,
-    icon: "⚖️",
-    detail: "",
-    leaves: root.bullets,
-    note: [root.confidence, root.meta].filter(Boolean).join(" · ") || undefined,
-    warning: root.disputed ? "You flagged this result as possibly wrong." : undefined,
-  };
-}
-
 const SEVERE = new Set(["Critical", "High"]);
+/** What Authenticity's sections are called in its badge. */
+const SHORT: Record<string, string> = { media: "Images", seller: "Seller", product: "Product", sources: "Sources" };
+/** Worst first, for a branch's color: the color of its most worrying section. */
+const WORRY: Tone[] = ["bad", "warn", "caution", "ok", "good"];
 
-/** The most significant flags in a few words each: the worst red flags first, then the best green ones. */
-function flagLines(r: Report): TreeSummary["items"] {
-  const red = [...r.red_flags].sort((a, b) => rank(b.severity) - rank(a.severity));
-  const green = r.green_flags ?? [];
-  const reds = red.slice(0, green.length ? LIMITS.cardFlags - 1 : LIMITS.cardFlags);
-  const items: TreeSummary["items"] = reds.map((f) => {
-    const [, t] = label(SEVERITY, f.severity);
-    return { label: clipWords(f.short?.trim() || succinct(f.description), LIMITS.cardFlag), tone: t === "neutral" ? "caution" : t };
-  });
-  for (const g of green.slice(0, LIMITS.cardFlags - items.length)) items.push({ label: succinct(g), tone: "good" });
-  return items.filter((x) => x.label);
-}
-
-/** Gathers the sections into the three branches, in the order they show on the audit's screen: Insight, Authenticity, Signals. */
-function branches(root: TreeRoot, parts: TreeGroup[], r: Report): TreeTopic[] {
+/**
+ * Gathers the sections into the full audit's three branches, in the order they show under the
+ * briefing: Insight, Authenticity, Signals. Their badges say what's in them, with no scores.
+ */
+function branches(parts: TreeGroup[]): TreeTopic[] {
   const part = (id: string) => parts.find((p) => p.id === id);
   const some = (...ids: string[]) => ids.map(part).filter((p): p is TreeGroup => Boolean(p));
-  const out: TreeTopic[] = [
-    {
+  const out: TreeTopic[] = [];
+
+  const insight = some("news", "related");
+  if (insight.length) {
+    const claims = part("news")?.leaves.length ?? 0;
+    const related = part("related")?.leaves.length ?? 0;
+    out.push({
       id: "insight",
       title: "Insight",
-      badge: verdictText(root),
-      tone: root.tone,
+      badge: [claims ? `${claims} claim${claims === 1 ? "" : "s"}` : "", related ? `${related} related` : ""].filter(Boolean).join(" · ") || undefined,
+      tone: part("news")?.tone ?? "neutral",
       icon: "⚖️",
-      detail: root.headline,
-      lead: true,
+      detail: "",
       leaves: [],
-      groups: [verdictGroup(root), ...some("news", "related")],
-      // On the card: the verdict and its score, with the one or two main reasons under it.
-      summary: { kind: "lines", head: verdictText(root), items: root.points.map((p) => ({ label: p, tone: root.tone })) },
-    },
-  ];
+      groups: insight,
+    });
+  }
 
   const checks = some("media", "seller", "product", "websites", "sources");
   if (checks.length) {
-    // Every score that applies, on the card: a website's only when it's a little-known site.
-    const site = siteOf(r);
-    const scores = [
-      { label: "Images", score: scoreIn(part("media")) },
-      { label: "Vendor", score: scoreIn(part("seller")) },
-      { label: "Product", score: scoreIn(part("product")) },
-      { label: "Site", score: site && !site.well_known ? site.score : null },
-    ].filter((x): x is { label: string; score: number } => x.score !== null);
-    const lowest = scores.length ? Math.min(...scores.map((x) => x.score)) : null;
-    const sources = part("sources");
+    const judged = new Set<Tone>(checks.map((g) => g.tone));
     out.push({
       id: "authenticity",
       title: "Authenticity",
-      badge: scores.length ? scores.map((x) => `${x.label} ${x.score}`).join(" · ") : sources?.badge,
-      tone: lowest !== null ? scoreTone(lowest) : "neutral",
+      badge: checks.map((g) => SHORT[g.id] ?? g.title).join(" · "),
+      tone: WORRY.find((t) => judged.has(t)) ?? "neutral",
       icon: "\u{1F50D}",
       detail: "",
       leaves: [],
       groups: checks,
-      summary: scores.length ? { kind: "scores", items: scores.map((x) => ({ label: x.label, value: String(x.score), tone: scoreTone(x.score) })) } : undefined,
     });
   }
 
@@ -558,14 +657,7 @@ function branches(root: TreeRoot, parts: TreeGroup[], r: Report): TreeTopic[] {
       detail: "",
       leaves: [],
       groups: some("red", "green"),
-      summary: { kind: "lines", items: flagLines(r) },
     });
   }
   return out;
-}
-
-/** The score in a section's badge ("Authenticity 6", "Likely scam · 12"). */
-function scoreIn(g: TreeGroup | undefined): number | null {
-  const m = g?.badge ? /(\d+)\s*$/.exec(g.badge) : null;
-  return m ? Number(m[1]) : null;
 }

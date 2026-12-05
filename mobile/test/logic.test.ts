@@ -7,7 +7,7 @@ import { incomingServer, normalizeServer, tokenKey } from "../src/lib/server";
 import type { Colors } from "../src/lib/theme";
 import { SWAY, swayAt } from "../src/lib/sway";
 import { createSky, makeStars, SKY, skyShift } from "../src/lib/stars";
-import { branchColor, buildTree, subjectOf, succinct, verdictPoints, withoutDevice } from "../src/lib/tree";
+import { branchColor, buildTree, keyIssues, reviewsOf, siteName, subjectOf, synopsisOf, verdictLine, withoutDevice } from "../src/lib/tree";
 import { PARENTS, RING, STEER, angleDiff, cardWidth, edgePoint, frontSpin, parentShift, parentSpots, project, ringAngle, ringPoint, rotate, soften, stageLayout, steerFor } from "../src/lib/tree3d";
 import type { JobEvent, Report } from "../src/lib/types";
 
@@ -43,124 +43,204 @@ describe("server address", () => {
   });
 });
 
-/** A section of the tree, wherever it sits. */
+/** A section of the full audit, wherever it sits. */
 const groupOf = (t: ReturnType<typeof buildTree>, id: string) => t.topics.flatMap((x) => x.groups ?? []).find((g) => g.id === id);
 
-describe("evidence tree", () => {
+/** A report as it was before the briefing existed (no synopsis, key issues, or reviews). */
+const older = (r: Report): Report => {
+  const { synopsis: _s, key_issues: _k, reviews: _r, ...rest } = r;
+  return rest;
+};
+
+describe("audit briefing", () => {
   for (const [name, report] of [
     ["news", SAMPLE_NEWS_REPORT],
     ["vendor", SAMPLE_VENDOR_REPORT],
     ["nothing to check", SAMPLE_NOTHING_REPORT],
   ] as const) {
-    it(`builds a well-formed tree for the ${name} sample`, () => {
-      const t = buildTree(record(report));
-      expect(t.root.verdict.length).toBeGreaterThan(0);
-      expect(t.root.headline).toBe(report.verdict.headline);
-      expect(t.root.bullets.length).toBeLessThanOrEqual(3);
-      expect(t.topics.length).toBeLessThanOrEqual(3);
-      const ids = t.topics.flatMap((topic) => [topic.id, ...(topic.groups ?? []).flatMap((g) => [g.id, ...g.leaves.map((l) => l.id)])]);
-      expect(new Set(ids).size).toBe(ids.length);
-      for (const topic of t.topics) {
-        expect(topic.icon.length).toBeGreaterThan(0);
-        for (const g of topic.groups ?? []) expect(g.leaves.length).toBeLessThanOrEqual(10);
+    it(`builds a one-screen briefing for the ${name} sample, now and from before the briefing existed`, () => {
+      for (const r of [report, older(report)]) {
+        const { brief } = buildTree(record(r));
+        expect(brief.headline).toBe(report.verdict.headline);
+        expect(brief.synopsis.length).toBeGreaterThan(0);
+        expect(brief.issues.length).toBeLessThanOrEqual(3);
+        expect(new Set(brief.issues.map((k) => k.id)).size).toBe(brief.issues.length);
+        expect(brief.bottomLine).toBe(report.summary);
       }
     });
   }
 
+  it("leads with a synopsis, then the key issues with the sites that back them, what people say, and the bottom line", () => {
+    const r = SAMPLE_NEWS_REPORT;
+    const { brief } = buildTree(record(r));
+    expect(brief.synopsis).toBe(r.synopsis);
+    expect(brief.issuesTitle).toBe("Key issues");
+    expect(brief.issues[0]).toEqual({
+      id: "issue-0",
+      label: "Photo origin",
+      text: r.key_issues![0]!.text,
+      tone: "bad",
+      link: { name: "example", url: r.key_issues![0]!.source_url },
+    });
+    // No link when the report has none.
+    expect(brief.issues[2]!.link).toBeUndefined();
+    // Posts and stories: what fact-checkers and others say.
+    expect(brief.reviews).toEqual({
+      title: "What others say",
+      from: "Fact-checkers",
+      verdict: "Debunked",
+      tone: "bad",
+      text: r.reviews!.text,
+      link: { name: "example", url: r.reviews!.source_url },
+    });
+    expect(brief.bottomLine).toBe(r.summary);
+  });
+
+  it("says Reviews for what customers say, with where from, the rating, and how many", () => {
+    const reviews = { kind: "customer_reviews" as const, source: "Trustpilot", rating: "4.0/5", count: "~300", tone: "mixed" as const, text: "Designs praised; slow shipping.", source_url: "https://www.trustpilot.com/review/x" };
+    const b = buildTree(record({ ...SAMPLE_VENDOR_REPORT, reviews })).brief.reviews!;
+    expect(b).toMatchObject({ title: "Reviews", from: "Trustpilot 4.0/5 · ~300 reviews", verdict: "Mixed", tone: "caution", link: { name: "trustpilot" } });
+    // A count that says what it counts is left as it is.
+    expect(buildTree(record(SAMPLE_VENDOR_REPORT)).brief.reviews!.from).toBe("Consumer forums · 2 threads");
+    // Nothing to report: no reviews at all.
+    expect(buildTree(record(SAMPLE_NOTHING_REPORT)).brief.reviews).toBeNull();
+  });
+
+  it("builds the briefing for reports made before it existed from the rest of the report", () => {
+    const news = buildTree(record(older(SAMPLE_NEWS_REPORT))).brief;
+    expect(news.synopsis).toBe(SAMPLE_NEWS_REPORT.background.simple);
+    // The worst red flags, worst first, each labeled by what it's about.
+    expect(news.issues.map((k) => [k.label, k.tone])).toEqual([
+      ["Image", "bad"],
+      ["Claims", "warn"],
+      ["", "caution"],
+    ]);
+    expect(news.issues[0]!.text).toBe(SAMPLE_NEWS_REPORT.red_flags[0]!.description);
+    expect(news.reviews).toBeNull();
+    // What independent sources said about the product (or else the seller).
+    const vendor = buildTree(record(older(SAMPLE_VENDOR_REPORT))).brief;
+    expect(vendor.reviews).toEqual({ title: "Reviews", from: "", verdict: "Poor", tone: "bad", text: SAMPLE_VENDOR_REPORT.product!.summary });
+    expect(reviewsOf({ ...older(SAMPLE_VENDOR_REPORT), product: null })).toMatchObject({ verdict: "Likely scam", text: SAMPLE_VENDOR_REPORT.vendor!.reputation_summary });
+    // No red flags: the green ones, as key findings.
+    const nothing = buildTree(record(older(SAMPLE_NOTHING_REPORT))).brief;
+    expect(nothing.issuesTitle).toBe("Key findings");
+    expect(nothing.issues).toEqual([{ id: "issue-0", label: "", text: SAMPLE_NOTHING_REPORT.green_flags![0], tone: "good" }]);
+    // No background either: what the material shows, without calling it a screenshot.
+    expect(synopsisOf({ ...older(SAMPLE_NOTHING_REPORT), background: undefined })).toBe("Chat conversation.");
+  });
+
+  it("colors concerns by the verdict and calls reassuring findings key findings", () => {
+    const issue = (signal: "concern" | "reassuring" | "neutral") => ({ label: "Source", text: "Something found", signal, source_url: "" });
+    expect(keyIssues({ ...SAMPLE_NEWS_REPORT, key_issues: [issue("concern")] }, "bad")[0]!.tone).toBe("bad");
+    expect(keyIssues({ ...SAMPLE_NEWS_REPORT, key_issues: [issue("concern")] }, "caution")[0]!.tone).toBe("caution");
+    expect(keyIssues({ ...SAMPLE_NEWS_REPORT, key_issues: [issue("concern")] }, "good")[0]!.tone).toBe("caution");
+    const fine = { ...SAMPLE_NEWS_REPORT, verdict: { ...SAMPLE_NEWS_REPORT.verdict, rating: "trustworthy" as const, trust_score: 92 }, key_issues: [issue("reassuring"), issue("neutral")] };
+    const { brief } = buildTree(record(fine));
+    expect(brief.issues.map((k) => k.tone)).toEqual(["good", "neutral"]);
+    expect(brief.issuesTitle).toBe("Key findings");
+  });
+
+  it("shows at most three key issues, and links only to web pages", () => {
+    const many = Array.from({ length: 5 }, (_, i) => ({ label: `L${i}`, text: `Finding ${i}`, signal: "concern" as const, source_url: i === 0 ? "javascript:alert(1)" : "" }));
+    const issues = keyIssues({ ...SAMPLE_NEWS_REPORT, key_issues: many }, "bad");
+    expect(issues).toHaveLength(3);
+    expect(issues[0]!.link).toBeUndefined();
+  });
+
+  it("gives the site behind each finding a short name", () => {
+    expect(siteName("https://www.scamraven.com/check/soulisfree")).toBe("scamraven");
+    expect(siteName("https://www.trustpilot.com/review/x")).toBe("trustpilot");
+    expect(siteName("https://news.bbc.co.uk/story")).toBe("bbc");
+    expect(siteName("https://en.wikipedia.org/wiki/X")).toBe("wikipedia");
+    expect(siteName("https://localhost/x")).toBe("localhost");
+  });
+
+  it("shows the verdict in words next to the score, with how sure it is", () => {
+    const t = buildTree(record(SAMPLE_VENDOR_REPORT));
+    expect(t.root.value).toBe("12");
+    expect(verdictLine(t.root)).toBe("Untrustworthy · High confidence");
+    expect(verdictLine(buildTree(record(SAMPLE_NOTHING_REPORT)).root)).toBe("Nothing to verify");
+  });
+});
+
+describe("full audit", () => {
   it("has three sections, in order: Insight, Authenticity, and Signals", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
     expect(t.topics.map((x) => x.title)).toEqual(["Insight", "Authenticity", "Signals"]);
     expect(t.topics.map((x) => x.id)).toEqual(["insight", "authenticity", "signals"]);
-    // Insight: the verdict and the claims (and related audits when there are some).
-    expect(t.topics[0]!.groups!.map((g) => g.id)).toEqual(["verdict", "news"]);
+    // Insight: the claims (and related audits when there are some). The verdict is in the briefing.
+    expect(t.topics[0]!.groups!.map((g) => g.id)).toEqual(["news"]);
+    expect(t.topics[0]!.badge).toBe("1 claim");
     // Signals: red and green flags together.
     expect(t.topics[2]!.groups!.map((g) => g.id)).toEqual(["red", "green"].filter((id) => groupOf(t, id)));
     // Authenticity: what was checked for being genuine, then the sources at the bottom.
     const auth = t.topics[1]!.groups!.map((g) => g.id);
     expect(auth[auth.length - 1]).toBe("sources");
     expect(auth).toContain("media");
+    for (const topic of t.topics) expect(topic.icon.length).toBeGreaterThan(0);
+    const ids = t.topics.flatMap((topic) => [topic.id, ...(topic.groups ?? []).flatMap((g) => [g.id, ...g.leaves.map((l) => l.id)])]);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("puts the seller, the product, and the websites under Authenticity, with every score on its card", () => {
+  it("leaves Insight out when there are no claims or related audits", () => {
+    expect(buildTree(record(SAMPLE_VENDOR_REPORT)).topics.map((x) => x.id)).toEqual(["authenticity", "signals"]);
+  });
+
+  it("puts the seller, the product, and the websites under Authenticity, with no scores of their own", () => {
     const rec = { ...record(SAMPLE_VENDOR_REPORT), domains: [{ domain: "luxebags-outlet.shop", registered: "2026-10-01", ageDays: 21, registrar: "Example Registrar", error: null }] };
     const t = buildTree(rec);
     const auth = t.topics.find((x) => x.id === "authenticity")!;
-    expect(auth.groups!.map((g) => g.id)).toEqual(["seller", "product", "websites", "sources"].filter((id) => groupOf(t, id)));
-    // The card shows every score that applies, before the branch is opened.
-    const v = SAMPLE_VENDOR_REPORT;
-    expect(auth.summary).toEqual({
-      kind: "scores",
-      items: [
-        { label: "Vendor", value: String(v.vendor!.score), tone: scoreTone(v.vendor!.score) },
-        { label: "Product", value: String(v.product!.score), tone: scoreTone(v.product!.score) },
-        { label: "Site", value: String(v.site!.score), tone: scoreTone(v.site!.score) },
-      ],
-    });
+    expect(auth.groups!.map((g) => g.id)).toEqual(["seller", "product", "websites", "sources"]);
+    expect(auth.badge).toBe("Seller · Product · Websites · Sources");
+    expect(auth.tone).toBe("bad");
+    expect(auth.summary).toBeUndefined();
+    expect(groupOf(t, "seller")!.badge).toBe("Likely scam");
+    expect(groupOf(t, "product")!.badge).toBe("Poor");
     // The main website's assessment comes first, then how old each other website is.
+    const v = SAMPLE_VENDOR_REPORT;
     const sites = groupOf(t, "websites")!;
-    expect(sites.badge).toBe(`Site ${v.site!.score}`);
-    expect(sites.leaves[0]).toMatchObject({ title: v.site!.domain, badge: `Site ${v.site!.score}`, detail: v.site!.summary, url: `https://${v.site!.domain}` });
+    expect(sites.badge).toBe("Little-known site");
+    expect(sites.leaves[0]).toMatchObject({ title: v.site!.domain, badge: "Little-known site", tone: "bad", detail: v.site!.summary, url: `https://${v.site!.domain}` });
     expect(sites.leaves[1]).toMatchObject({ title: "luxebags-outlet.shop", badge: "21 days old", tone: "warn", url: "https://luxebags-outlet.shop" });
-    expect(t.root.value).toBe(String(v.verdict.trust_score));
   });
 
-  it("shows a website's score only for a little-known site, and folds in its age", () => {
+  it("shows one score: the trust score, and no other number anywhere", () => {
+    for (const report of [SAMPLE_NEWS_REPORT, SAMPLE_VENDOR_REPORT]) {
+      const t = buildTree(record(report));
+      expect(t.root.value).toBe(String(report.verdict.trust_score));
+      const shown = JSON.stringify({ topics: t.topics, brief: t.brief });
+      expect(shown).not.toMatch(/\b(?:Vendor|Product|Site|Images|Authenticity|Article)\s+\d+\b/);
+      expect(shown).not.toMatch(/ · \d+"/);
+      expect(groupOf(t, "media")?.badge ?? "Manipulated").toBe("Manipulated");
+    }
+  });
+
+  it("says whether the main website is well known, and folds in its age", () => {
     const known = { ...SAMPLE_VENDOR_REPORT, site: { domain: "www.Amazon.com", well_known: true, score: 92, summary: "A long-established store." } };
     const t = buildTree({ ...record(known), domains: [{ domain: "amazon.com", registered: "1994-11-01", ageDays: 11700, registrar: "MarkMonitor", error: null }] });
-    expect(t.topics.find((x) => x.id === "authenticity")!.summary!.items.map((x) => x.label)).toEqual(["Vendor", "Product"]);
     const sites = groupOf(t, "websites")!;
+    expect(sites.badge).toBe("Well-known site");
     expect(sites.leaves).toHaveLength(1);
     expect(sites.leaves[0]).toMatchObject({ title: "amazon.com", badge: "Well-known site", tone: "good" });
     expect(sites.leaves[0]!.detail).toContain("32 years old");
     // Older reports have no website assessment: only the ages.
-    const old = buildTree(record({ ...SAMPLE_VENDOR_REPORT, site: undefined }));
-    expect(old.topics.find((x) => x.id === "authenticity")!.summary!.items.map((x) => x.label)).toEqual(["Vendor", "Product"]);
+    const old = buildTree({ ...record({ ...SAMPLE_VENDOR_REPORT, site: undefined }), domains: [{ domain: "a.example", registered: "2020-01-01", ageDays: 2000, registrar: null, error: null }] });
+    expect(groupOf(old, "websites")!.badge).toBe("1 audited");
   });
 
-  it("shows the most significant flags on the Signals card in a few words, worst first", () => {
-    const t = buildTree(record(SAMPLE_NEWS_REPORT));
-    const signals = t.topics.find((x) => x.id === "signals")!;
-    expect(signals.summary).toEqual({
-      kind: "lines",
-      items: [
-        { label: "Known composite photo", tone: "bad" },
-        { label: "Old photo shown as new", tone: "warn" },
-        { label: "New anonymous page", tone: "caution" },
-      ],
-    });
-    // With green flags too: the two worst red flags, then the best green one. Older reports without short labels are shortened.
-    const mixed = {
-      ...SAMPLE_NEWS_REPORT,
-      red_flags: SAMPLE_NEWS_REPORT.red_flags.map(({ short: _short, ...f }) => f),
-      green_flags: ["The road signs match a real US highway, which suggests a real photo"],
-    };
-    const lines = buildTree(record(mixed)).topics.find((x) => x.id === "signals")!.summary!.items;
-    expect(lines.map((x) => x.tone)).toEqual(["bad", "warn", "good"]);
-    expect(lines[0]!.label).toBe("Image is a known composite");
-    expect(lines[2]!.label).toBe("Road signs match a real…");
-    for (const l of lines) expect(l.label.length).toBeLessThanOrEqual(26);
-  });
-
-  it("leads with why the score is what it is, then the worst concern", () => {
-    const t = buildTree(record(SAMPLE_NEWS_REPORT));
-    const r = SAMPLE_NEWS_REPORT;
-    // Each on one line (two at most): cut at a word, in full when tapped.
-    expect(t.root.bullets[0]!.title).toBe("Fact-checkers have traced the image to two older photos, and the page presents…");
-    expect(t.root.bullets[0]!.detail).toBe(r.verdict.score_reason);
-    expect(t.root.bullets[1]).toMatchObject({ badge: "Concern", title: "Known composite photo", detail: r.red_flags[0]!.description });
-    // Red flags are listed most serious first.
-    const red = groupOf(t, "red");
-    if (red && red.leaves.length > 1) {
-      const order = ["Critical", "High", "Medium", "Low"];
-      const ranks = red.leaves.map((l) => order.indexOf(l.badge!));
-      expect([...ranks].sort((a, b) => a - b)).toEqual(ranks);
-    }
+  it("lists red flags most serious first, each by its short label, in full when tapped", () => {
+    const red = groupOf(buildTree(record(SAMPLE_NEWS_REPORT)), "red")!;
+    expect(red.leaves[0]).toMatchObject({ title: "Known composite photo", badge: "Critical", detail: SAMPLE_NEWS_REPORT.red_flags[0]!.description });
+    const order = ["Critical", "High", "Medium", "Low"];
+    const ranks = red.leaves.map((l) => order.indexOf(l.badge!));
+    expect([...ranks].sort((a, b) => a - b)).toEqual(ranks);
   });
 
   it("keeps source links and lists the sources each claim cites", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
     expect(groupOf(t, "sources")!.leaves[0]!.url).toBe(SAMPLE_NEWS_REPORT.sources[0]!.url);
     const claims = groupOf(t, "news")!;
+    expect(claims.badge).toBe("False");
     const cited = SAMPLE_NEWS_REPORT.news!.claims.some((c) => c.source_urls.some((u) => SAMPLE_NEWS_REPORT.sources.some((s) => s.url === u)));
     expect(claims.leaves.some((l) => l.links?.length)).toBe(cited);
   });
@@ -180,7 +260,10 @@ describe("evidence tree", () => {
       ],
     };
     const t = buildTree(record(SAMPLE_NEWS_REPORT, { story }));
-    expect(t.topics[0]!.groups!.find((g) => g.id === "related")!.leaves.map((l) => l.reportId)).toEqual(["def"]);
+    const related = t.topics[0]!.groups!.find((g) => g.id === "related")!;
+    expect(related.leaves.map((l) => l.reportId)).toEqual(["def"]);
+    expect(related.leaves[0]!.badge).toBe("Untrustworthy");
+    expect(t.topics[0]!.badge).toBe("1 claim · 1 related");
   });
 
   it("gives information sections their own colors and judged ones their verdict color", () => {
@@ -194,28 +277,15 @@ describe("evidence tree", () => {
 });
 
 describe("evidence tree: everything from the report", () => {
-  it("leaves what's going on and what to do out of Insight", () => {
+  it("leaves what's going on and what to do out", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
-    for (const id of ["story", "next"]) expect(groupOf(t, id)).toBeUndefined();
+    for (const id of ["story", "next", "verdict"]) expect(groupOf(t, id)).toBeUndefined();
   });
 
-  it("shortens a flag to a few words", () => {
-    expect(succinct("The image is a known composite that has been debunked repeatedly.")).toBe("Image is a known composite");
-    expect(succinct("Bank-transfer-only payment, so no way to recover money")).toBe("Bank-transfer-only payment");
-    expect(succinct("Verified")).toBe("Verified");
-    expect(succinct("")).toBe("");
-  });
-
-  it("puts what was audited at the top, and the verdict in words on Insight", () => {
+  it("puts what was audited at the top, without the verdict's words", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
     expect(t.root.subject).toBe(SAMPLE_NEWS_REPORT.content.subject);
-    const insight = t.topics[0]!;
-    expect(insight.id).toBe("insight");
-    expect(insight.badge).toContain(t.root.verdict);
-    expect(insight.detail).toBe(SAMPLE_NEWS_REPORT.verdict.headline);
-    expect(insight.lead).toBe(true);
-    expect(insight.groups![0]!.leaves).toEqual(t.root.bullets);
-    // The verdict's words appear on Insight, not next to the subject.
+    expect(t.root.headline).toBe(SAMPLE_NEWS_REPORT.verdict.headline);
     expect(t.root.subject).not.toContain(t.root.verdict);
   });
 
@@ -242,45 +312,21 @@ describe("evidence tree: everything from the report", () => {
       expect(subjectOf({ ...content, subject: input })).toBe(title);
     }
     expect(subjectOf({ ...content, description: "An iPhone screenshot of a news article about a storm." })).toBe("Article: storm");
-    const t = buildTree(record({ ...SAMPLE_NEWS_REPORT, content: { ...SAMPLE_NEWS_REPORT.content, platform: "iPhone screenshot" } }));
+    const t = buildTree(record({ ...SAMPLE_NEWS_REPORT, synopsis: "An iPhone screenshot of a post claiming a shark swam on I-95.", content: { ...SAMPLE_NEWS_REPORT.content, platform: "iPhone screenshot" } }));
+    expect(t.brief.synopsis).toBe("Post claiming a shark swam on I-95.");
     expect(JSON.stringify(t)).not.toMatch(/iphone screenshot/i);
   });
 
-  it("keeps the verdict's details", () => {
+  it("keeps how sure and how it was audited, and any dispute, under the briefing", () => {
     const rec = { ...record(SAMPLE_VENDOR_REPORT), created_at: "2026-12-01T10:00:00Z", duration_ms: 42_000, input: { source: "app", mode: "quick" as const, thumbnails: [] }, disputed: { at: "x", note: "" } };
     const t = buildTree(rec, Date.parse("2026-12-01T10:05:00Z"));
-    expect(t.root.confidence).toMatch(/confidence$/);
+    expect(t.root.confidence).toBe("High confidence");
     expect(t.root.why).toBe(SAMPLE_VENDOR_REPORT.verdict.score_reason ?? "");
-    expect(t.root.meta).toContain("Quick audit");
-    expect(t.root.meta).toContain("took 42s");
     expect(t.root.disputed).toBe(true);
-    const verdict = groupOf(t, "verdict")!;
-    expect(verdict.note).toBe("High confidence · Quick audit · 5 min ago · took 42s");
-    expect(verdict.warning).toMatch(/flagged/);
+    expect(t.brief.note).toBe("Quick audit · 5 min ago · took 42s");
+    expect(t.brief.warning).toMatch(/flagged/);
     // Nothing about what would raise the score, or what kind of thing it was and where.
-    expect(verdict.leaves.map((l) => l.id)).toEqual(["verdict-why", "verdict-concern"]);
-    expect(JSON.stringify(t.topics[0])).not.toMatch(/would raise|on Instagram|Advertisement on/i);
-  });
-
-  it("shows the verdict and its score on the Insight card, with the main reasons under it", () => {
-    const t = buildTree(record(SAMPLE_VENDOR_REPORT));
-    const insight = t.topics[0]!;
-    expect(insight.badge).toBe("Untrustworthy · 12");
-    expect(insight.summary).toEqual({
-      kind: "lines",
-      head: "Untrustworthy · 12",
-      items: [
-        { label: "Store is weeks old", tone: "bad" },
-        { label: "Photos copied from brand", tone: "bad" },
-      ],
-    });
-    expect(buildTree(record(SAMPLE_NOTHING_REPORT)).topics[0]!.summary!.head).toBe("Nothing to verify");
-  });
-
-  it("finds the main reasons in reports made before they had their own", () => {
-    const old = { ...SAMPLE_NEWS_REPORT, verdict: { ...SAMPLE_NEWS_REPORT.verdict, points: undefined } };
-    expect(verdictPoints(old)).toEqual(["Doctored shark photo…", "Known composite photo"]);
-    expect(verdictPoints({ ...old, red_flags: [], verdict: { ...old.verdict, headline: "No colon here" } })).toEqual(["Fact-checkers have…"]);
+    expect(JSON.stringify(t.brief)).not.toMatch(/would raise|on Instagram|Advertisement on/i);
   });
 
   it("keeps every finding to one line, two at most, and shows the rest when tapped", () => {
@@ -293,9 +339,6 @@ describe("evidence tree: everything from the report", () => {
         }
       }
     }
-    // A red flag shows its short label; tapping it shows the whole flag.
-    const red = groupOf(buildTree(record(SAMPLE_NEWS_REPORT)), "red")!;
-    expect(red.leaves[0]).toMatchObject({ title: "Known composite photo", badge: "Critical", detail: SAMPLE_NEWS_REPORT.red_flags[0]!.description });
   });
 });
 

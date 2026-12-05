@@ -88,6 +88,14 @@ export const LIKELIHOODS = ["very_low", "low", "moderate", "high", "very_high", 
 export const SEVERITIES = ["low", "medium", "high", "critical"] as const;
 export const FLAG_CATEGORIES = ["news", "vendor", "media", "general"] as const;
 export const SIGNALS = ["authentic", "suspicious", "neutral"] as const;
+/** Whether a key issue counts against trusting the material, for it, or neither. */
+export const ISSUE_SIGNALS = ["concern", "reassuring", "neutral"] as const;
+/** What the reviews section holds: customers' reviews, or what fact-checkers, outlets, and others say. */
+export const REVIEW_KINDS = ["customer_reviews", "coverage"] as const;
+export const REVIEW_TONES = ["positive", "mixed", "negative", "none"] as const;
+
+/** The most key issues an audit's one-screen briefing shows. */
+export const MAX_KEY_ISSUES = 3;
 
 const score = (what: string) =>
   z.number().describe(`Integer 0-100. ${what}`);
@@ -202,6 +210,39 @@ const SourceSchema = z.object({
   supports: z.string().describe("What this source shows, in one short sentence (under 15 words)."),
 });
 
+const KeyIssueSchema = z.object({
+  label: z
+    .string()
+    .describe('What it is about, in 1-3 words, shown in bold, e.g. "Domain & owner", "Trust scores", "Stolen artwork", "Photo origin", "The quote".'),
+  text: z
+    .string()
+    .describe(
+      'What you found, specific and concrete (names, dates, numbers, who says so), in about 10 words (under 70 characters), e.g. "Registered March 2024 via Alibaba Cloud; owner hidden".',
+    ),
+  signal: z.enum(ISSUE_SIGNALS).describe("concern if it counts against trusting the material, reassuring if it counts for it, neutral otherwise."),
+  source_url: z.string().describe('The URL from your research that best backs this, shown as a small link after it. "" if none.'),
+});
+
+const ReviewsSchema = z.object({
+  kind: z
+    .enum(REVIEW_KINDS)
+    .describe(
+      "customer_reviews for ratings and reviews of a seller, store, product, app, or service; coverage for what fact-checkers, news outlets, or other people say about a post, claim, image, or story.",
+    ),
+  source: z.string().describe('Where they come from, e.g. "Trustpilot", "Amazon", "Reddit", "Snopes and AFP". "" if from many places.'),
+  rating: z.string().describe('The average rating as shown there, e.g. "4.0/5" or "2.1 stars". "" if none.'),
+  count: z.string().describe('How many reviews or ratings, e.g. "~300" or "12K". "" if unknown.'),
+  tone: z
+    .enum(REVIEW_TONES)
+    .describe(
+      "Overall, what people say: positive, mixed, or negative (for coverage: positive if it backs the material up, negative if it debunks it); none if there is little or nothing.",
+    ),
+  text: z
+    .string()
+    .describe('The gist in one short sentence (under 20 words): what people praise, then what they complain about. "" if there is nothing to report.'),
+  source_url: z.string().describe('The URL from your research that best backs this. "" if none.'),
+});
+
 export const ReportSchema = z.object({
   verdict: z.object({
     rating: z.enum(OVERALL_RATINGS),
@@ -222,7 +263,24 @@ export const ReportSchema = z.object({
       .string()
       .describe('What evidence would move the score higher, in one short sentence. "" if nothing could, or for nothing_to_check.'),
   }),
-  summary: z.string().describe("Plain-language bottom line for a non-expert, in 1-2 short sentences (under 45 words)."),
+  synopsis: z
+    .string()
+    .describe(
+      'A brief high-level synopsis, in 1-2 short sentences (under 30 words): what this is and the overall picture, e.g. "Soulisfree.com is a real clothing store that ships orders, but it shows several red flags common to dropshipping operations."',
+    ),
+  key_issues: z
+    .array(KeyIssueSchema)
+    .describe(
+      `The findings that matter most, most important first (at most ${MAX_KEY_ISSUES}; fewer when there is little to say). Concerns first; for trustworthy material, what makes it trustworthy.`,
+    ),
+  reviews: ReviewsSchema.describe(
+    'What customers say about the seller, store, or product; or, for posts, claims, images, and stories, what fact-checkers, outlets, and other people say. Text "" and tone none when there is nothing to report.',
+  ),
+  summary: z
+    .string()
+    .describe(
+      'The bottom line, in 1-2 short sentences (under 35 words): what it means for the reader and what to do, e.g. "Not a pay-and-vanish scam, but quality and shipping are poor. Buy only with a card you can dispute."',
+    ),
   background: BackgroundSchema.describe("Plain-language background so the reader understands what they are looking at."),
   content: z.object({
     type: z.enum(CONTENT_TYPES),
@@ -264,6 +322,19 @@ export type FinalReport = Omit<Report, "sources"> & { sources: GroundedSource[] 
 
 const clampScore = (n: number) => Math.max(0, Math.min(100, Math.round(Number.isFinite(n) ? n : 0)));
 
+export type Reviews = z.infer<typeof ReviewsSchema>;
+
+/** What a report says when there are no reviews or reactions to report. */
+export const NO_REVIEWS: Reviews = { kind: "coverage", source: "", rating: "", count: "", tone: "none", text: "", source_url: "" };
+
+/** Tidies the reviews; with nothing in them, they read as none. */
+function normalizeReviews(r: Reviews | undefined): Reviews {
+  if (!r) return NO_REVIEWS;
+  const text = r.text.trim();
+  if (!text) return NO_REVIEWS;
+  return { ...r, source: r.source.trim(), rating: r.rating.trim(), count: r.count.trim(), text, source_url: r.source_url.trim() };
+}
+
 /** Clamp scores and tidy strings. Grounding is applied separately (see grounding.ts). */
 export function normalizeReport(report: Report): Report {
   return {
@@ -275,6 +346,13 @@ export function normalizeReport(report: Report): Report {
       score_reason: report.verdict.score_reason.trim(),
       would_raise: report.verdict.rating === "nothing_to_check" ? "" : report.verdict.would_raise.trim(),
     },
+    synopsis: withoutDeviceLead(report.synopsis ?? ""),
+    key_issues: (report.key_issues ?? [])
+      .map((k) => ({ ...k, label: k.label.trim().replace(/[\s:]+$/, ""), text: k.text.trim(), source_url: k.source_url.trim() }))
+      .filter((k) => k.text)
+      .slice(0, MAX_KEY_ISSUES),
+    reviews: normalizeReviews(report.reviews),
+    summary: report.summary.trim(),
     content: {
       ...report.content,
       platform: cleanPlatform(report.content.platform),

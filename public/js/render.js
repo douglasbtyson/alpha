@@ -1,4 +1,4 @@
-import { externalLink, h, hostOf } from "./dom.js";
+import { externalLink, h, hostOf, safeHref } from "./dom.js";
 
 const OVERALL = {
   trustworthy: ["Trustworthy", "good"],
@@ -148,34 +148,8 @@ function trustMeter(score, rating) {
   );
 }
 
-/** One small meter in its own box; tapping it scrolls to the matching section. */
-function scoreBox(label, score, ratingMap, rating, note, targetId) {
-  const [ratingLabel, ratingTone] = ratingMap[rating] ?? [rating, "neutral"];
-  const tone = rating === "unknown" ? "neutral" : scoreTone(score);
-  const fill = h("span", { style: { width: "0%", background: TONE_VAR[tone] } });
-  requestAnimationFrame(() => requestAnimationFrame(() => (fill.style.width = `${score}%`)));
-  return h(
-    "button",
-    {
-      type: "button",
-      class: "card score-box",
-      "aria-label": `${label}: ${score} out of 100, ${ratingLabel}. Show details.`,
-      onclick: () => {
-        const target = document.getElementById(targetId);
-        if (!target) return;
-        target.open = true;
-        target.scrollIntoView({ behavior: "smooth", block: "start" });
-      },
-    },
-    h("span", { class: "score-box-head" }, h("span", { class: "score-box-label" }, label), h("span", { class: "score-box-value", style: { color: TONE_VAR[tone] } }, score)),
-    h("span", { class: "score-box-track", "aria-hidden": "true" }, fill),
-    h("span", { class: `badge tone-${ratingTone}` }, ratingLabel),
-    note ? h("span", { class: "score-box-note" }, note) : null,
-  );
-}
-
 /**
- * Red and green flags from the whole audit, side by side under the trust score.
+ * Red and green flags from the whole audit, side by side, in the full audit.
  * Reports made before overall green flags existed fall back to the seller's.
  */
 function renderFlags(rep) {
@@ -204,29 +178,146 @@ function renderFlags(rep) {
         : h("p", { class: "muted" }, "None found"),
     ),
     h("div", { class: "flag-col good" }, h("h3", {}, "Green flags"), green.length ? list(green) : h("p", { class: "muted" }, "None found")),
-  ), { open: true, class: "flags-top" });
+  ));
 }
 
-/** Article confidence, vendor score, and product quality, each only when it applies. */
-function scoreBoxes(rep) {
-  const boxes = [];
-  if (rep.news) {
-    const n = rep.news.claims.length;
-    boxes.push(scoreBox("Article confidence", rep.news.score, NEWS, rep.news.rating, n ? `${n} claim${n === 1 ? "" : "s"} audited` : "", "sec-news"));
+/* ---------- The briefing: what the audit opens with, under its one score ---------- */
+
+const REVIEW_WORDS = {
+  customer_reviews: { positive: "Positive", mixed: "Mixed", negative: "Negative", none: "" },
+  coverage: { positive: "Backed up", mixed: "Disputed", negative: "Debunked", none: "" },
+};
+const REVIEW_TONES = { positive: "good", mixed: "caution", negative: "bad", none: "neutral" };
+/** What an older report's red flag is about, as a key issue's label. */
+const FLAG_ABOUT = { news: "Claims", vendor: "Seller", media: "Image", general: "" };
+const SEVERITY_RANK = { critical: 4, high: 3, medium: 2, low: 1 };
+const MAX_ISSUES = 3;
+
+/** A site's short name, for the small link after a finding: "https://www.scamraven.com/x" → "scamraven". */
+export function siteName(url) {
+  const parts = hostOf(url).toLowerCase().split(".").filter(Boolean);
+  const n = parts.length;
+  if (n < 2) return parts[0] ?? "";
+  // "bbc.co.uk", "abc.net.au": the name comes before the two-part ending.
+  const twoPart = n >= 3 && parts[n - 1].length === 2 && /^(?:co|com|net|org|gov|ac|edu)$/.test(parts[n - 2]);
+  return parts[twoPart ? n - 3 : n - 2];
+}
+
+function linkOf(url) {
+  const u = (url ?? "").trim();
+  if (!/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(u)) return null;
+  const name = siteName(u);
+  return name ? { name, url: u } : null;
+}
+
+/** Where reviews come from, with the rating and how many: "Trustpilot 4.0/5 · ~300 reviews". */
+function reviewsFrom(v) {
+  const where = [v.source?.trim(), v.rating?.trim()].filter(Boolean).join(" ");
+  let count = (v.count ?? "").trim();
+  if (count && v.kind === "customer_reviews" && !/[a-z]{3,}/i.test(count)) count = `${count} reviews`;
+  return [where, count].filter(Boolean).join(" · ");
+}
+
+/**
+ * The audit as a short briefing, the same as the app's: the headline, a brief synopsis, the key
+ * issues, what people say, and the bottom line. Reports made before the briefing existed get one
+ * built from the rest of the report.
+ */
+export function briefOf(rep) {
+  const verdictTone = scoreTone(rep.verdict.trust_score, rep.verdict.rating);
+  const concern = verdictTone === "bad" || verdictTone === "warn" ? verdictTone : "caution";
+  let issues = (rep.key_issues ?? [])
+    .filter((k) => k.text?.trim())
+    .slice(0, MAX_ISSUES)
+    .map((k) => ({
+      label: (k.label ?? "").trim().replace(/[\s:]+$/, ""),
+      text: k.text.trim(),
+      tone: k.signal === "concern" ? concern : k.signal === "reassuring" ? "good" : "neutral",
+      link: linkOf(k.source_url),
+    }));
+  if (!issues.length) {
+    const red = [...rep.red_flags].sort((a, b) => (SEVERITY_RANK[b.severity] ?? 0) - (SEVERITY_RANK[a.severity] ?? 0));
+    issues = red.length
+      ? red.slice(0, MAX_ISSUES).map((f) => {
+          const tone = SEVERITY[f.severity]?.[1] ?? "caution";
+          return { label: FLAG_ABOUT[f.category] ?? "", text: f.description, tone: tone === "neutral" ? "caution" : tone, link: null };
+        })
+      : (rep.green_flags ?? []).filter((g) => g.trim()).slice(0, MAX_ISSUES).map((g) => ({ label: "", text: g, tone: "good", link: null }));
   }
-  if (rep.vendor) boxes.push(scoreBox("Vendor score", rep.vendor.score, VENDOR, rep.vendor.rating, rep.vendor.name || rep.vendor.website, "sec-vendor"));
-  if (rep.product) boxes.push(scoreBox("Product quality", rep.product.score, PRODUCT, rep.product.rating, rep.product.name, "sec-product"));
-  return boxes.length ? h("div", { class: "score-boxes" }, boxes) : null;
+
+  let reviews = null;
+  const own = rep.reviews;
+  if (own?.text?.trim()) {
+    const kind = own.kind === "customer_reviews" ? "customer_reviews" : "coverage";
+    reviews = {
+      title: kind === "customer_reviews" ? "Reviews" : "What others say",
+      from: reviewsFrom({ ...own, kind }),
+      verdict: REVIEW_WORDS[kind][own.tone] ?? "",
+      tone: REVIEW_TONES[own.tone] ?? "neutral",
+      text: own.text.trim(),
+      link: linkOf(own.source_url),
+    };
+  } else {
+    // Older reports: what independent sources said about the product, or else the seller.
+    const older = (map, rating, text) => {
+      if (!text?.trim()) return null;
+      const [word, tone] = map[rating] ?? [rating, "neutral"];
+      const known = rating !== "unknown";
+      return { title: "Reviews", from: "", verdict: known ? word : "", tone: known ? tone : "neutral", text: text.trim(), link: null };
+    };
+    reviews = (rep.product && older(PRODUCT, rep.product.rating, rep.product.summary)) || (rep.vendor && older(VENDOR, rep.vendor.rating, rep.vendor.reputation_summary)) || null;
+  }
+
+  return {
+    headline: rep.verdict.headline,
+    synopsis: rep.synopsis?.trim() || rep.background?.simple?.trim() || rep.content?.description?.trim() || "",
+    issuesTitle: !issues.length || issues.some((k) => k.tone !== "good" && k.tone !== "neutral") ? "Key issues" : "Key findings",
+    issues,
+    reviews,
+    bottomLine: (rep.summary ?? "").trim(),
+  };
 }
 
-function scoreBar(score, label = "Score") {
-  const tone = scoreTone(score);
-  return h(
-    "span",
-    { class: "section-score", title: `${label}: ${score}/100` },
-    h("span", { class: "bar", "aria-hidden": "true" }, h("span", { style: { width: `${score}%`, background: TONE_VAR[tone] } })),
-    `${score}/100`,
-  );
+/** The site that backs a finding, as a small link after it. */
+function chip(link) {
+  if (!link) return null;
+  const href = safeHref(link.url);
+  return href ? h("a", { class: "chip", href, target: "_blank", rel: "noopener noreferrer nofollow", title: link.url }, link.name) : null;
+}
+
+/** The briefing, under the trust score and headline, in the same card. */
+function renderBrief(b) {
+  const part = (title, from, ...body) =>
+    h("div", { class: "brief-part" }, h("h2", {}, title, from ? h("span", { class: "brief-from" }, ` · ${from}`) : null), ...body);
+  return [
+    b.synopsis ? h("p", { class: "brief-synopsis" }, b.synopsis) : null,
+    b.issues.length
+      ? part(
+          b.issuesTitle,
+          "",
+          h(
+            "ul",
+            { class: "brief-issues" },
+            b.issues.map((k) =>
+              h(
+                "li",
+                {},
+                h("span", { class: "issue-dot", style: { background: TONE_VAR[k.tone] }, "aria-hidden": "true" }),
+                h("span", {}, k.label ? h("strong", {}, `${k.label}: `) : null, k.text, chip(k.link)),
+              ),
+            ),
+          ),
+        )
+      : null,
+    b.reviews
+      ? part(
+          b.reviews.title,
+          b.reviews.from,
+          h("p", {}, b.reviews.verdict ? h("strong", { style: { color: TONE_VAR[b.reviews.tone] } }, `${b.reviews.verdict}. `) : null, b.reviews.text, chip(b.reviews.link)),
+        )
+      : null,
+    b.bottomLine ? part("Bottom line", "", h("p", { class: "brief-bottom" }, b.bottomLine)) : null,
+  ];
 }
 
 const SECTIONS_KEY = "troonooz.sections";
@@ -311,7 +402,7 @@ function renderNews(news, sourceSeen) {
 
   return section(
     "news",
-    ["News & claims", badge(NEWS, news.rating), scoreBar(news.score)],
+    ["News & claims", badge(NEWS, news.rating)],
     [
       h("h3", {}, "Claims audited"),
       claims,
@@ -327,7 +418,7 @@ function renderVendor(v) {
   const identity = [v.name, v.website].filter(Boolean).join(" · ");
   return section(
     "vendor",
-    ["Seller / vendor", badge(VENDOR, v.rating), scoreBar(v.score)],
+    ["Seller / vendor", badge(VENDOR, v.rating)],
     [
       identity ? h("p", {}, h("strong", {}, identity)) : null,
       v.reputation_summary ? [h("h3", {}, "Reputation"), h("p", {}, v.reputation_summary)] : null,
@@ -340,7 +431,7 @@ function renderVendor(v) {
 function renderProduct(p) {
   return section(
     "product",
-    ["Product quality", badge(PRODUCT, p.rating), scoreBar(p.score, "Product quality")],
+    ["Product quality", badge(PRODUCT, p.rating)],
     [
     p.name ? h("p", {}, h("strong", {}, p.name)) : null,
     p.summary ? h("p", {}, p.summary) : null,
@@ -371,7 +462,6 @@ function renderMedia(media) {
           h("h3", {}, m.label),
           badge(MEDIA, m.rating),
           h("span", { class: "badge tone-neutral" }, m.ref),
-          scoreBar(m.authenticity_score, "Authenticity"),
         ),
         h("div", { class: "meters" }, likelihoodMeter("AI-generated", m.ai_generated_likelihood), likelihoodMeter("Edited or manipulated", m.manipulation_likelihood)),
         m.findings.length
@@ -430,11 +520,14 @@ function scoreWhy(verdict) {
   );
 }
 
-/** The bottom line and plain-language context, with deeper sections behind "Explain more". Older reports have no background. */
+/**
+ * Plain-language background (the bottom line is in the briefing), why the score is what it is, and
+ * deeper sections behind "Explain more". Older reports have no background.
+ */
 function renderWhatsGoingOn(rep) {
   const bg = rep.background;
+  if (!bg?.simple && !bg?.sections?.length && !rep.verdict.score_reason && !rep.verdict.would_raise) return null;
   return section("background", "What's going on", [
-    h("p", { class: "background-summary" }, rep.summary),
     bg?.simple ? h("p", { class: "background-simple" }, bg.simple) : null,
     scoreWhy(rep.verdict),
     bg?.sections?.length
@@ -449,7 +542,7 @@ function renderWhatsGoingOn(rep) {
           ),
         )
       : null,
-  ], { open: true, class: "background" });
+  ], { class: "background" });
 }
 
 /** Other audits of the same story (claim, event, media, or offer). */
@@ -575,16 +668,19 @@ export function renderReport(root, record, actions) {
         ),
         h("h1", {}, rep.verdict.headline),
       ),
+      // The briefing: synopsis, key issues, what people say, and the bottom line.
+      h("div", { class: "brief" }, renderBrief(briefOf(rep))),
     ),
+    // Everything else is the full audit, each section folded until opened (with no scores of its own).
+    h("h2", { class: "full-audit-title" }, "Full audit"),
     renderFlags(rep),
-    scoreBoxes(rep),
     renderWhatsGoingOn(rep),
 
     rep.news ? renderNews(rep.news, sourceSeen) : null,
     rep.vendor ? renderVendor(rep.vendor) : null,
     rep.product ? renderProduct(rep.product) : null,
     rep.media && rep.media.items.length ? renderMedia(rep.media) : null,
-    rep.recommendations.length ? section("next", "What to do", list(rep.recommendations), { open: true }) : null,
+    rep.recommendations.length ? section("next", "What to do", list(rep.recommendations)) : null,
     renderStory(record),
     renderSignals(record),
     renderSources(rep),
@@ -604,16 +700,20 @@ export function renderReport(root, record, actions) {
   root.replaceChildren(...children.filter(Boolean));
 }
 
+/** The briefing as plain text, for Copy summary. */
 export function summaryText(record) {
   const r = record.report;
+  const b = briefOf(r);
   const [label] = OVERALL[r.verdict.rating] ?? [r.verdict.rating];
   const score = r.verdict.rating === "nothing_to_check" ? "" : ` (${r.verdict.trust_score}/100)`;
-  const lines = [`troonooz: ${label}${score}`, r.verdict.headline, "", r.summary];
-  if (r.verdict.score_reason) lines.push("", `Why: ${r.verdict.score_reason}`);
-  if (r.red_flags.length) {
-    lines.push("", "Red flags:");
-    for (const f of r.red_flags) lines.push(`- ${f.description}`);
+  const lines = [`troonooz: ${label}${score}`, r.verdict.headline];
+  if (b.synopsis) lines.push("", b.synopsis);
+  if (b.issues.length) {
+    lines.push("", `${b.issuesTitle}:`);
+    for (const k of b.issues) lines.push(`- ${k.label ? `${k.label}: ` : ""}${k.text}`);
   }
+  if (b.reviews) lines.push("", `${b.reviews.title}${b.reviews.from ? ` (${b.reviews.from})` : ""}: ${b.reviews.verdict ? `${b.reviews.verdict}. ` : ""}${b.reviews.text}`);
+  if (b.bottomLine) lines.push("", `Bottom line: ${b.bottomLine}`);
   if (r.sources.length) {
     lines.push("", "Sources:");
     for (const s of r.sources) lines.push(`- ${s.title}: ${s.url}`);

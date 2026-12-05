@@ -2,7 +2,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { describe, expect, it } from "vitest";
 import { SAMPLE_NEWS_REPORT, SAMPLE_NOTHING_REPORT, SAMPLE_VENDOR_REPORT } from "../src/analysis/demo.js";
 import { SYSTEM_PROMPT } from "../src/analysis/prompts.js";
-import { normalizeReport, ReportSchema } from "../src/analysis/schema.js";
+import { NO_REVIEWS, normalizeReport, ReportSchema } from "../src/analysis/schema.js";
 import { cleanPlatform, withoutDevice, withoutDeviceLead } from "../src/analysis/wording.js";
 
 const UNSUPPORTED = ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength", "minItems", "maxItems", "pattern"];
@@ -41,8 +41,42 @@ describe("report schema", () => {
     expect(unions).toBe(4);
   });
 
-  it("puts the verdict, summary, and background first so they are written (and shown) first", () => {
-    expect(Object.keys(schema.properties as object).slice(0, 3)).toEqual(["verdict", "summary", "background"]);
+  it("puts the verdict and the one-screen briefing first, in the order it shows, so they are written (and shown) first", () => {
+    expect(Object.keys(schema.properties as object).slice(0, 6)).toEqual(["verdict", "synopsis", "key_issues", "reviews", "summary", "background"]);
+  });
+
+  it("asks for a briefing that fits on one phone screen: synopsis, key issues with their sources, reviews, bottom line", () => {
+    type Node = { description?: string; items?: Node; properties?: Record<string, Node>; $ref?: string };
+    const defs = (schema as { $defs?: Record<string, Node> }).$defs ?? {};
+    const deref = (n: Node): Node => (n.$ref ? deref(defs[n.$ref.replace("#/$defs/", "")]!) : n);
+    const props = schema.properties as Record<string, Node>;
+    expect(schema.required as string[]).toEqual(expect.arrayContaining(["synopsis", "key_issues", "reviews", "summary"]));
+    expect(Object.keys(deref(props.key_issues!.items!).properties!)).toEqual(["label", "text", "signal", "source_url"]);
+    expect(Object.keys(deref(props.reviews!).properties!)).toEqual(["kind", "source", "rating", "count", "tone", "text", "source_url"]);
+    expect(props.key_issues!.description).toMatch(/at most 3/);
+    expect(props.summary!.description).toMatch(/^The bottom line/);
+    expect(SYSTEM_PROMPT).toMatch(/fits on one phone screen, under a single score/);
+    expect(SYSTEM_PROMPT).toMatch(/1\. verdict\.headline[\s\S]*2\. synopsis[\s\S]*3\. key_issues[\s\S]*4\. reviews[\s\S]*5\. summary/);
+  });
+
+  it("tidies the briefing: at most three key issues with text, labels without colons, empty reviews as none", () => {
+    const issue = (text: string, label = "Domain:") => ({ label, text: `  ${text} `, signal: "concern" as const, source_url: " https://example.org/a " });
+    const r = normalizeReport({
+      ...SAMPLE_VENDOR_REPORT,
+      synopsis: "An iPhone screenshot of an ad for handbags at 90% off.",
+      key_issues: [issue("One"), issue(" "), issue("Two", " Photos "), issue("Three"), issue("Four")],
+      reviews: { ...SAMPLE_VENDOR_REPORT.reviews, text: "  " },
+      summary: "  Don't buy.  ",
+    });
+    expect(r.synopsis).toBe("Ad for handbags at 90% off.");
+    expect(r.key_issues.map((k) => [k.label, k.text, k.source_url])).toEqual([
+      ["Domain", "One", "https://example.org/a"],
+      ["Photos", "Two", "https://example.org/a"],
+      ["Domain", "Three", "https://example.org/a"],
+    ]);
+    expect(r.reviews).toEqual(NO_REVIEWS);
+    expect(r.summary).toBe("Don't buy.");
+    expect(normalizeReport(SAMPLE_NEWS_REPORT).reviews).toEqual(SAMPLE_NEWS_REPORT.reviews);
   });
 
   it("asks for green flags alongside red flags and drops empty ones", () => {
