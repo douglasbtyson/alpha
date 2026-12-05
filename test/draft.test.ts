@@ -45,6 +45,13 @@ describe("extractDraft", () => {
     expect(at('"subject"', 20)?.subject).toBeUndefined();
   });
 
+  it("gives a true story with the wrong date at least 50 while it's written, too", () => {
+    const text = (flag: boolean) =>
+      `{"verdict":{"true_story_wrong_date":${flag},"rating":"untrustworthy","trust_score":20,"confidence":"high","tag":"True story • wrong date","headline":"Old story, new date"},"synopsis":"x`;
+    expect(extractDraft(text(true))).toMatchObject({ rating: "mixed", trust_score: 50, settled: true });
+    expect(extractDraft(text(false))).toMatchObject({ rating: "untrustworthy", trust_score: 20 });
+  });
+
   it("decodes escapes and ignores look-alike keys", () => {
     const d = extractDraft('{"vendor":{"reputation_summary":"no"},"verdict":{"headline":"Say \\"hi\\"\\n\\u00e9"},"summary":"ok"}');
     expect(d).toMatchObject({ headline: 'Say "hi"\né', summary: "ok" });

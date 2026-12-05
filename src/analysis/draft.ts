@@ -5,6 +5,7 @@
  * is still being written, and never throws on malformed or partial input.
  */
 
+import { withTrueStoryFloor } from "./schema.js";
 import { withoutDevice } from "./wording.js";
 
 export interface ReportDraft {
@@ -82,6 +83,12 @@ export function extractDraft(buf: string): ReportDraft | null {
     // Only a number followed by a delimiter is complete ("8" might still become "85").
     const t = /"trust_score"\s*:\s*(-?\d+(?:\.\d+)?)\s*[,}]/.exec(buf.slice(scope.from, vEnd === -1 ? buf.length : vEnd + 1));
     if (t) trust = Math.max(0, Math.min(100, Math.round(Number(t[1]))));
+    // A true story with the wrong date scores at least 50 (it comes first in the verdict).
+    if (/"true_story_wrong_date"\s*:\s*true\b/.test(buf.slice(scope.from, scope.to)) && rating !== null && trust !== null) {
+      const floored = withTrueStoryFloor(rating, trust, true);
+      rating = floored.rating;
+      trust = floored.score;
+    }
   }
   const summary = stringField(buf, "summary")?.value ?? "";
   const explanation = stringField(buf, "simple")?.value ?? "";

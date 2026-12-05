@@ -123,6 +123,27 @@ describe("report schema", () => {
     expect(r.verdict).toMatchObject({ rating: "nothing_to_check", trust_score: 50, would_raise: "" });
   });
 
+  it("gives a true story with the wrong date at least 50, and says so in a few words", () => {
+    const misdated = (over: Partial<typeof SAMPLE_NEWS_REPORT.verdict>) =>
+      normalizeReport({ ...SAMPLE_NEWS_REPORT, verdict: { ...SAMPLE_NEWS_REPORT.verdict, true_story_wrong_date: true, tag: "", ...over } }).verdict;
+    expect(misdated({ rating: "untrustworthy", trust_score: 20 })).toMatchObject({ rating: "mixed", trust_score: 50, tag: "True story • wrong date" });
+    expect(misdated({ rating: "questionable", trust_score: 45, tag: "True story - wrong date." })).toMatchObject({ rating: "mixed", trust_score: 50, tag: "True story • wrong date" });
+    // Already at or above the floor: left as it is.
+    expect(misdated({ rating: "mostly_trustworthy", trust_score: 72, tag: "Real event · old date" })).toMatchObject({ rating: "mostly_trustworthy", trust_score: 72, tag: "Real event • old date" });
+    // Anything else keeps Claude's score.
+    expect(normalizeReport(SAMPLE_NEWS_REPORT).verdict).toMatchObject({ rating: "untrustworthy", trust_score: 8, true_story_wrong_date: false });
+  });
+
+  it("asks for a short headline-style title and the verdict in a few words, first in the verdict", () => {
+    const verdict = (schema.properties as Record<string, { properties: Record<string, { description?: string }> }>).verdict!;
+    expect(Object.keys(verdict.properties)[0]).toBe("true_story_wrong_date");
+    expect(verdict.properties.tag!.description).toContain("True story • wrong date");
+    expect(SYSTEM_PROMPT).toContain("scores at least 50");
+    const content = (schema.properties as Record<string, { properties: Record<string, { description?: string }> }>).content!;
+    expect(content.properties.subject!.description).toContain("Dallas Airport iPad Theft");
+    expect(content.properties.subject!.description).toContain("No kind of thing before it");
+  });
+
   it("normalizeReport clamps and rounds scores and drops empty source URLs", () => {
     const r = normalizeReport({
       ...SAMPLE_NEWS_REPORT,

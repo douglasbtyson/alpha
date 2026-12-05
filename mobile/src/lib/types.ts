@@ -114,6 +114,10 @@ export interface Report {
     trust_score: number;
     confidence: "low" | "medium" | "high";
     headline: string;
+    /** The verdict in a few plain words, under the title: "True story • wrong date" (reports made before December 2026 have none). */
+    tag?: string;
+    /** It really happened, but it's an old story shared as new or given the wrong date (it then scores at least 50). */
+    true_story_wrong_date?: boolean;
     /** The 1–2 main reasons in a few words (reports made before December 2026 have none). */
     points?: string[];
     score_reason?: string;
@@ -183,7 +187,7 @@ export interface RecordSummary {
   id: string;
   created_at: string;
   demo: boolean;
-  /** What was audited, as its title ("Post: shark on a flooded I-95"); servers before December 2026 leave it out. */
+  /** What was audited, as its title ("Dallas Airport iPad Theft"); servers before December 2026 leave it out. */
   subject?: string;
   headline: string;
   rating: OverallRating;

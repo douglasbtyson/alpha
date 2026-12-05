@@ -6,7 +6,7 @@
  * unit-tested.
  */
 import { OVERALL, auditTime, label, scoreText, scoreTone } from "./labels";
-import { auditTitle } from "./title";
+import { KIND_OF_TYPE, auditTitle } from "./title";
 import type { TreeTopic } from "./tree";
 import type { RelatedAudit, RelatedAudits } from "./types";
 
@@ -23,7 +23,7 @@ export function umbrellaKind(value: unknown): UmbrellaKind | null {
   return value === "recent" || value === "similar" ? value : null;
 }
 
-/** An emoji for each kind of thing an audit's title names ("Ad: …" → 📣). */
+/** An emoji for each kind of thing an audit is (an ad → 📣). */
 const KIND_ICON: Record<string, string> = {
   Ad: "📣",
   Post: "💬",
@@ -40,14 +40,11 @@ const KIND_ICON: Record<string, string> = {
   Claim: "🗣️",
 };
 
-/** An audit's title split into its kind and what it's about: "Ad: 90%-off handbags" → ["Ad", "90%-off handbags"]. */
+/** An audit's title ("90%-Off Designer Handbags") and the kind of thing it is ("Ad", from the report's content type). */
 export function titleParts(a: Pick<RelatedAudit, "subject" | "headline" | "content_type" | "platform">): { kind: string; about: string; full: string } {
   const full = auditTitle(a);
-  const m = /^([^:]{1,24}):\s+(.+)$/.exec(full);
-  return m ? { kind: m[1]!, about: capitalize(m[2]!), full } : { kind: "", about: full, full };
+  return { kind: KIND_OF_TYPE[a.content_type ?? ""] ?? "", about: full, full };
 }
-
-const capitalize = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
 
 /** A reason short enough for a card: "Same seller: Luxe Bags" → "Same seller", "Also about shark, flood" → "About shark". */
 export function shortReason(reason: string): string {

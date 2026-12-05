@@ -1,52 +1,48 @@
 import { describe, expect, it } from "vitest";
-import { auditTitle, titleOf, withoutVerdict } from "../src/lib/title";
+import { auditTitle, titleCase, titleOf, withoutVerdict } from "../src/lib/title";
 
 describe("an audit's title", () => {
-  it("names the kind of thing and what it's about, not where it was seen", () => {
+  it("names what it's about like a headline: no kind of thing, not where it was seen", () => {
     const cases: [string, { type?: string; platform?: string }, string][] = [
-      ["Facebook post: shark on a flooded I-95", { type: "social_post", platform: "Facebook" }, "Post: shark on a flooded I-95"],
-      ["Instagram ad for 90%-off designer handbags", { type: "advertisement", platform: "Instagram" }, "Ad: 90%-off designer handbags"],
-      ["Sponsored Instagram post: designer bags at 90% off", {}, "Ad: designer bags at 90% off"],
-      ["Instagram reel about tariffs", {}, "Video: tariffs"],
-      ["TikTok video claiming the moon landing was faked", {}, "Video: claiming the moon landing was faked"],
-      ["CNN article on storm damage in Florida", { type: "news_article", platform: "CNN" }, "Article: storm damage in Florida"],
-      ["News article about a storm", {}, "Article: storm"],
-      ["Amazon listing: wireless earbuds for $9", { type: "marketplace_listing", platform: "Amazon" }, "Product: wireless earbuds for $9"],
-      ["Facebook Marketplace listing for a used Honda Civic", {}, "Product: used Honda Civic"],
-      ["Online store selling discount sneakers", { type: "online_store" }, "Vendor: discount sneakers"],
-      ["Shop page: luxebagsoutlet.shop", {}, "Vendor: luxebagsoutlet.shop"],
-      ["Facebook event: free concert in Central Park", {}, "Event: free concert in Central Park"],
-      ["Event flyer: city-wide garage sale Saturday", {}, "Event: city-wide garage sale Saturday"],
-      ["Text message from “USPS” about a package", { type: "message" }, "Message: from “USPS” about a package"],
-      ["Email about a refund from PayPal", {}, "Email: refund from PayPal"],
-      ["X post: celebrity endorsement of a crypto coin", { platform: "X" }, "Post: celebrity endorsement of a crypto coin"],
-      ["nytimes.com article: Fed raises rates", {}, "Article: Fed raises rates"],
-      ["Product review video: robot vacuum", {}, "Video: robot vacuum"],
-      ["Blog post about a miracle diet", {}, "Article: miracle diet"],
+      ["Facebook post: shark on a flooded I-95", { type: "social_post", platform: "Facebook" }, "Shark on a Flooded I-95"],
+      ["Instagram ad for 90%-off designer handbags", { type: "advertisement", platform: "Instagram" }, "90%-Off Designer Handbags"],
+      ["Sponsored Instagram post: designer bags at 90% off", {}, "Designer Bags at 90% Off"],
+      ["Instagram reel about tariffs", {}, "Tariffs"],
+      ["TikTok video claiming the moon landing was faked", {}, "Video Claiming the Moon Landing Was Faked"],
+      ["CNN article on storm damage in Florida", { type: "news_article", platform: "CNN" }, "Storm Damage in Florida"],
+      ["Amazon listing: wireless earbuds for $9", { type: "marketplace_listing", platform: "Amazon" }, "Wireless Earbuds for $9"],
+      ["Facebook Marketplace listing for a used Honda Civic", {}, "Used Honda Civic"],
+      ["Online store selling discount sneakers", { type: "online_store" }, "Discount Sneakers"],
+      ["Shop page: luxebagsoutlet.shop", {}, "luxebagsoutlet.shop"],
+      ["Facebook event: free concert in Central Park", {}, "Free Concert in Central Park"],
+      ["Event flyer: city-wide garage sale Saturday", {}, "City-Wide Garage Sale Saturday"],
+      ["Text message from “USPS” about a package", { type: "message" }, "Message from “USPS” About a Package"],
+      ["Email about a refund from PayPal", {}, "Refund from PayPal"],
+      ["X post: celebrity endorsement of a crypto coin", { platform: "X" }, "Celebrity Endorsement of a Crypto Coin"],
+      ["nytimes.com article: Fed raises rates", {}, "Fed Raises Rates"],
+      ["Post: iPad ringing in backpack at Dallas airport", { type: "social_post" }, "iPad Ringing in Backpack at Dallas Airport"],
+      ["Giveaway: free iPhone 17", {}, "Free iPhone 17"],
     ];
     for (const [subject, content, title] of cases) expect(titleOf(subject, content)).toBe(title);
   });
 
   it("keeps titles already written that way", () => {
-    for (const t of ["Ad: 90%-off designer handbags", "Article: storm floods I-95", "Event: free concert Saturday", "Vendor: luxebagsoutlet.shop", "Product: AirPods Pro 3 for $29", "Claim: drinking bleach cures colds"]) {
+    for (const t of ["Dallas Airport iPad Theft", "Shark on Flooded I-95", "90%-Off Designer Handbags", "Soulisfree.com Clothing Store", "AI-Generated Pope Photo", "Moon Landing Hoax Claim"]) {
       expect(titleOf(t, { type: "social_post", platform: "Facebook" })).toBe(t);
     }
-    // A kind it doesn't know is kept, without the site.
-    expect(titleOf("Giveaway: free iPhone 17", {})).toBe("Giveaway: free iPhone 17");
-    expect(titleOf("Facebook giveaway: free iPhone 17", {})).toBe("Giveaway: free iPhone 17");
   });
 
-  it("adds the kind from the report when the title only says what it's about", () => {
-    expect(titleOf("Shark on a flooded I-95", { type: "social_post" })).toBe("Post: Shark on a flooded I-95");
-    expect(titleOf("Shark photo on I-95", { type: "image" })).toBe("Image: Shark photo on I-95");
-    expect(titleOf("Storm floods I-95 on Facebook", { type: "social_post", platform: "Facebook" })).toBe("Post: Storm floods I-95");
-    // Without a kind, just what it's about.
-    expect(titleOf("Shark on a flooded I-95", { type: "other" })).toBe("Shark on a flooded I-95");
+  it("writes it in Title Case, keeping capitals, iPad and web addresses as they are", () => {
+    expect(titleCase("shark on a flooded I-95")).toBe("Shark on a Flooded I-95");
+    expect(titleCase("Dallas Airport iPad theft")).toBe("Dallas Airport iPad Theft");
+    expect(titleCase("the DFW iPad Theft On The Plane")).toBe("The DFW iPad Theft on the Plane");
+    expect(titleCase("refund from PayPal via nytimes.com")).toBe("Refund from PayPal via nytimes.com");
+    expect(titleCase("Musk's $500K match: what we know")).toBe("Musk's $500K Match: What We Know");
   });
 
   it("names only the kind when that's all there is", () => {
-    expect(titleOf("Chat conversation", { type: "message", platform: "Chat app" })).toBe("Chat conversation");
-    expect(titleOf("Social media post on Facebook", {})).toBe("Social media post");
+    expect(titleOf("Chat conversation", { type: "message", platform: "Chat app" })).toBe("Chat Conversation");
+    expect(titleOf("Social media post on Facebook", {})).toBe("Social Media Post");
     expect(titleOf("TikTok video", {})).toBe("Video");
     expect(titleOf("Instagram post", { platform: "Instagram" })).toBe("Post");
     expect(titleOf("Facebook", { type: "social_post", platform: "Facebook" })).toBe("Post");
@@ -54,8 +50,8 @@ describe("an audit's title", () => {
   });
 
   it("keeps a site or brand that is what it's about", () => {
-    expect(titleOf("Article: Amazon layoffs", { type: "news_article", platform: "CNN" })).toBe("Article: Amazon layoffs");
-    expect(titleOf("Facebook ad for iPhone 17 cases", {})).toBe("Ad: iPhone 17 cases");
+    expect(titleOf("Article: Amazon layoffs", { type: "news_article", platform: "CNN" })).toBe("Amazon Layoffs");
+    expect(titleOf("Facebook ad for iPhone 17 cases", {})).toBe("iPhone 17 Cases");
   });
 });
 
@@ -69,9 +65,9 @@ describe("an audit's title line", () => {
 
   it("uses the audit's own title, or else its headline without the verdict", () => {
     expect(auditTitle({ subject: "Facebook post: shark on a flooded I-95", headline: "Recycled hoax: doctored shark photo", content_type: "social_post", platform: "Facebook" })).toBe(
-      "Post: shark on a flooded I-95",
+      "Shark on a Flooded I-95",
     );
-    expect(auditTitle({ headline: "Mostly accurate: storm closed I-95 on Monday", content_type: "news_article" })).toBe("Article: storm closed I-95 on Monday");
+    expect(auditTitle({ headline: "Mostly accurate: storm closed I-95 on Monday", content_type: "news_article" })).toBe("Storm Closed I-95 on Monday");
     expect(auditTitle({ headline: "" })).toBe("Audit");
   });
 });

@@ -1,9 +1,10 @@
 /**
- * An audit's title, at the top of its tree: the kind of thing that was audited, then what it is
- * about, e.g. "Ad: 90%-off designer handbags", "Article: storm floods I-95" or "Event: free concert
- * Saturday". Never where it was seen: not "Facebook post: …" or "Instagram ad for …". Reports ask for
- * this; titleOf turns older titles (and any that slip through) into the same form. No React Native
- * imports, so it is unit-tested.
+ * An audit's title, at the top of its tree: a short name for what it's about, like a newspaper
+ * headline, in Title Case: "Dallas Airport iPad Theft", "Shark on Flooded I-95", "90%-Off Designer
+ * Handbags". Never the kind of thing ("Post: …", "Ad: …"; the owner asked for this in December 2026)
+ * and never where it was seen ("Facebook post …"). Reports ask for this; titleOf turns older titles
+ * ("Facebook post: shark on a flooded I-95") and any that slip through into the same form. No React
+ * Native imports, so it is unit-tested.
  */
 
 /** What a title calls each kind of content a report names (the report's content.type). */
@@ -102,11 +103,53 @@ function topicOf(text: string, platform: string): string {
   return t;
 }
 
-const join = (k: string, topic: string) => (!topic ? k : k ? `${k}: ${topic}` : capitalize(topic));
+/** Little words a title keeps in lowercase, unless they start or end it. */
+const SMALL = new Set("a an the and but or nor for so yet as at by in of off on onto per to up via vs vs. from with into than".split(" "));
+
+/** A web address, kept as written ("luxebagsoutlet.shop"). */
+const DOMAIN = /^[("“‘']?(?=[\w-]*[a-z])[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}[)"”’',.:;!?]*$/i;
+
+/** One word, or a part of a hyphenated one, with its first letter capitalized; "iPad" and "eBay" stay as they are. */
+function capitalWord(w: string): string {
+  const at = w.search(/[a-z]/i);
+  if (at === -1 || /[A-Z]/.test(w.slice(at + 1))) return w;
+  return `${w.slice(0, at)}${w[at]!.toUpperCase()}${w.slice(at + 1)}`;
+}
 
 /**
- * The title for what was audited: "Kind: what it is about". `subject` is the report's own title (or
- * a description), and `content` its content type and platform, when known.
+ * Title Case, as headlines use it: "shark on a flooded I-95" → "Shark on a Flooded I-95". Words in
+ * capitals (DFW, I-95), with a capital inside (iPad, PayPal) and web addresses stay as they are.
+ */
+export function titleCase(text: string): string {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  return words
+    .map((w, i) => {
+      const letters = w.replace(/[^a-z]/gi, "");
+      if (!letters || DOMAIN.test(w)) return w;
+      if (letters.length >= 2 && letters === letters.toUpperCase()) return w;
+      const first = i === 0 || /[:–—]$/.test(words[i - 1]!);
+      const core = w.toLowerCase().replace(/^[^a-z]+/, "").replace(/[^a-z.]+$/, "");
+      if (!first && i < words.length - 1 && SMALL.has(core)) return w.toLowerCase();
+      return w.split("-").map(capitalWord).join("-");
+    })
+    .join(" ");
+}
+
+/**
+ * The title from what kind of thing it is and what it's about: just what it's about, in Title Case.
+ * When the title says what the thing does ("Video claiming the moon landing was faked"), the kind
+ * stays in front, so it doesn't read as if it were true.
+ */
+const join = (k: string, topic: string) => {
+  if (!topic) return k;
+  const says = KEEP.has(bare(topic.split(" ")[0] ?? ""));
+  return titleCase(says && k ? `${k} ${topic}` : topic);
+};
+
+/**
+ * The title for what was audited: what it is about, in Title Case ("Shark on a Flooded I-95").
+ * `subject` is the report's own title (or a description), and `content` its content type and
+ * platform, when known. Only when nothing else is known is it the kind of thing ("Post").
  */
 export function titleOf(subject: string, content: { type?: string; platform?: string } = {}): string {
   const s = subject.trim().replace(/\s+/g, " ");
@@ -114,11 +157,11 @@ export function titleOf(subject: string, content: { type?: string; platform?: st
   const platform = content.platform ?? "";
   const fallback = KIND_OF_TYPE[content.type ?? ""] ?? "";
 
-  // "Facebook post: shark on a flooded I-95" → "Post: shark on a flooded I-95".
+  // "Facebook post: shark on a flooded I-95" → "Shark on a Flooded I-95".
   const colon = /^([^:]{1,40}):\s+(.+)$/.exec(s);
   if (colon && colon[1]!.split(" ").length <= 5) return join(kindOf(colon[1]!, platform) || fallback, topicOf(colon[2]!, platform));
 
-  // "Instagram ad for 90%-off designer handbags" → "Ad: 90%-off designer handbags". Only when the
+  // "Instagram ad for 90%-off designer handbags" → "90%-Off Designer Handbags". Only when the
   // words before the kind just say where it was or what sort it is: in "Shark photo on I-95" the
   // shark is what it's about.
   const words = s.split(" ");
@@ -137,11 +180,11 @@ export function titleOf(subject: string, content: { type?: string; platform?: st
   // Only a kind of thing, like "Chat conversation" or "Social media post on Facebook": nothing to add.
   const plain = withoutSources(s, platform);
   const plainWords = plain.split(" ").map(bare).filter(Boolean);
-  if (plainWords.length && plainWords.every((w) => KIND_WORDS[w] || MODIFIERS.has(w)) && plainWords.some((w) => KIND_WORDS[w])) return capitalize(plain);
+  if (plainWords.length && plainWords.every((w) => KIND_WORDS[w] || MODIFIERS.has(w)) && plainWords.some((w) => KIND_WORDS[w])) return titleCase(plain);
   if (!plain) return fallback || s;
 
-  // Just what it is about: the kind comes from the report.
-  return join(fallback, topicOf(s, platform));
+  // Just what it is about.
+  return join("", topicOf(s, platform));
 }
 
 /**
@@ -158,7 +201,7 @@ export function withoutVerdict(headline: string): string {
 }
 
 /**
- * An audit's title line, as on its tree ("Post: shark on a flooded I-95"): from the report's own
+ * An audit's title line, as on its tree ("Dallas Airport iPad Theft"): from the report's own
  * subject, or, for older reports and servers, its headline without the verdict words.
  */
 export function auditTitle(a: { subject?: string | null; headline?: string | null; content_type?: string; platform?: string }): string {

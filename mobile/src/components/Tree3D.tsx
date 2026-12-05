@@ -26,7 +26,7 @@ export interface Branch3D {
 }
 
 export interface Head3D {
-  /** In the circle: the score, or "…" while auditing. */
+  /** Next to the title, with no circle: the score, or "…" while auditing. */
   value: string;
   color: string;
   soft: string;
@@ -1285,31 +1285,21 @@ function SubjectBox({
             </Text>
           ) : null}
         </View>
-        <View style={styles.scoreBox}>
-          {head.working && !reduceMotion ? (
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.score,
-                styles.scoreRing,
-                {
-                  borderColor: head.color,
-                  opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }),
-                  transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) }],
-                },
-              ]}
-            />
-          ) : null}
-          <View
-            style={[styles.score, { borderColor: head.color, backgroundColor: head.soft, boxShadow: `0px 0px 12px ${withAlpha(head.color, 0.45)}` }]}
-            accessible
-            accessibilityLabel={head.label}
+        {/* The score on its own, in the verdict's color, with no circle around it (the owner asked for this in December 2026). It pulses while auditing. */}
+        <Animated.View
+          style={[styles.scoreBox, head.working && !reduceMotion ? { opacity: pulse.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.4, 1] }) } : null]}
+          accessible
+          accessibilityLabel={head.label}
+        >
+          <Text
+            style={[styles.scoreText, { color: head.color, textShadowColor: withAlpha(head.color, 0.5) }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.2}
           >
-            <Text style={[styles.scoreText, { color: head.color }]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>
-              {head.value}
-            </Text>
-          </View>
-        </View>
+            {head.value}
+          </Text>
+        </Animated.View>
       </Pressable>
       {/* Everything about the audit, under its title on this same screen. */}
       {inside ? <View style={[styles.inside, { borderTopColor: look.border, opacity: insideOpacity }]}>{inside}</View> : null}
@@ -1352,8 +1342,6 @@ const styles = StyleSheet.create({
   subject: { fontSize: 16, fontWeight: "800", lineHeight: 21 },
   sub: { fontSize: 12.5, lineHeight: 16 },
   subStrong: { fontSize: 13, fontWeight: "700" },
-  scoreBox: { width: ROOT_D, height: ROOT_D },
-  score: { position: "absolute", left: 0, top: 0, width: ROOT_D, height: ROOT_D, borderRadius: ROOT_D / 2, borderWidth: 3, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
-  scoreRing: { backgroundColor: "transparent" },
-  scoreText: { fontSize: 17, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  scoreBox: { minWidth: ROOT_D, alignItems: "center", justifyContent: "center" },
+  scoreText: { fontSize: 30, lineHeight: 36, fontWeight: "800", fontVariant: ["tabular-nums"], textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 10 },
 });

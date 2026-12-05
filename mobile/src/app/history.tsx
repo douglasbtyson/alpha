@@ -92,7 +92,7 @@ function ReportRow({ item, image }: { item: RecordSummary; image: { uri: string;
   const tone = scoreTone(item.trust_score, item.rating);
   const [ratingLabel] = label(OVERALL, item.rating);
   const kind = [CONTENT_TYPES[item.content_type], item.platform].filter(Boolean).join(" · ");
-  // The audit's own title ("Post: shark on a flooded I-95"), never the verdict words ("Recycled hoax: …").
+  // The audit's own title ("Dallas Airport iPad Theft"), never the verdict words ("Recycled hoax: …").
   const title = auditTitle(item);
   return (
     <Pressable

@@ -155,10 +155,13 @@ describe("audit briefing", () => {
     expect(siteName("https://localhost/x")).toBe("localhost");
   });
 
-  it("shows the verdict in words next to the score, with how sure it is", () => {
+  it("shows the verdict in a few words under the title, next to the score", () => {
     const t = buildTree(record(SAMPLE_VENDOR_REPORT));
     expect(t.root.value).toBe("12");
-    expect(verdictLine(t.root)).toBe("Untrustworthy · High confidence");
+    expect(verdictLine(t.root)).toBe("Likely scam store");
+    expect(verdictLine(buildTree(record({ ...SAMPLE_NEWS_REPORT, verdict: { ...SAMPLE_NEWS_REPORT.verdict, tag: "True story • wrong date" } })).root)).toBe("True story • wrong date");
+    // Older reports have no such words: their verdict, without how sure it is.
+    expect(verdictLine(buildTree(record({ ...SAMPLE_VENDOR_REPORT, verdict: { ...SAMPLE_VENDOR_REPORT.verdict, tag: undefined } } as never)).root)).toBe("Untrustworthy");
     expect(verdictLine(buildTree(record(SAMPLE_NOTHING_REPORT)).root)).toBe("Nothing to verify");
   });
 });
@@ -291,27 +294,27 @@ describe("evidence tree: everything from the report", () => {
 
   it("titles audits made before reports had a subject from what they show, without the site", () => {
     const content = { ...SAMPLE_NEWS_REPORT.content, subject: undefined };
-    expect(subjectOf(content)).toBe("Post: flooded multi-lane highway with a shark fin and body visible…");
-    expect(subjectOf({ ...content, description: "A screenshot of a chat conversation." })).toBe("Chat conversation");
+    expect(subjectOf(content)).toBe("Flooded Multi-Lane Highway with a Shark Fin and Body Visible Beside…");
+    expect(subjectOf({ ...content, description: "A screenshot of a chat conversation." })).toBe("Chat Conversation");
     expect(subjectOf({ ...content, description: "" })).toBe("Social media post");
-    expect(subjectOf({ ...content, subject: "  Facebook post: shark on I-95 " })).toBe("Post: shark on I-95");
-    expect(subjectOf({ ...content, subject: "Instagram ad for 90%-off designer handbags", type: "advertisement", platform: "Instagram" })).toBe("Ad: 90%-off designer handbags");
+    expect(subjectOf({ ...content, subject: "  Facebook post: shark on I-95 " })).toBe("Shark on I-95");
+    expect(subjectOf({ ...content, subject: "Instagram ad for 90%-off designer handbags", type: "advertisement", platform: "Instagram" })).toBe("90%-Off Designer Handbags");
   });
 
   it("never says the material is an iPhone screenshot", () => {
     const content = { ...SAMPLE_NEWS_REPORT.content, subject: undefined };
     for (const [input, out, title] of [
-      ["iPhone screenshot of an Instagram reel about tariffs", "Instagram reel about tariffs", "Video: tariffs"],
+      ["iPhone screenshot of an Instagram reel about tariffs", "Instagram reel about tariffs", "Tariffs"],
       ["An iPhone screenshot showing a TikTok video", "TikTok video", "Video"],
-      ["iPhone screenshot: Facebook ad for cheap sneakers", "Facebook ad for cheap sneakers", "Ad: cheap sneakers"],
+      ["iPhone screenshot: Facebook ad for cheap sneakers", "Facebook ad for cheap sneakers", "Cheap Sneakers"],
       ["Instagram post (iPhone screenshot)", "Instagram post", "Post"],
       ["Reddit thread, screenshot from an iPhone", "Reddit thread", "Thread"],
-      ["Facebook ad for iPhone 17 cases", "Facebook ad for iPhone 17 cases", "Ad: iPhone 17 cases"],
+      ["Facebook ad for iPhone 17 cases", "Facebook ad for iPhone 17 cases", "iPhone 17 Cases"],
     ] as const) {
       expect(withoutDevice(input)).toBe(out);
       expect(subjectOf({ ...content, subject: input })).toBe(title);
     }
-    expect(subjectOf({ ...content, description: "An iPhone screenshot of a news article about a storm." })).toBe("Article: storm");
+    expect(subjectOf({ ...content, description: "An iPhone screenshot of a news article about a storm." })).toBe("Storm");
     const t = buildTree(record({ ...SAMPLE_NEWS_REPORT, synopsis: "An iPhone screenshot of a post claiming a shark swam on I-95.", content: { ...SAMPLE_NEWS_REPORT.content, platform: "iPhone screenshot" } }));
     expect(t.brief.synopsis).toBe("Post claiming a shark swam on I-95.");
     expect(JSON.stringify(t)).not.toMatch(/iphone screenshot/i);
@@ -323,7 +326,7 @@ describe("evidence tree: everything from the report", () => {
     expect(t.root.confidence).toBe("High confidence");
     expect(t.root.why).toBe(SAMPLE_VENDOR_REPORT.verdict.score_reason ?? "");
     expect(t.root.disputed).toBe(true);
-    expect(t.brief.note).toBe("Quick audit · 5 min ago · took 42s");
+    expect(t.brief.note).toBe("High confidence · Quick audit · 5 min ago · took 42s");
     expect(t.brief.warning).toMatch(/flagged/);
     // Nothing about what would raise the score, or what kind of thing it was and where.
     expect(JSON.stringify(t.brief)).not.toMatch(/would raise|on Instagram|Advertisement on/i);

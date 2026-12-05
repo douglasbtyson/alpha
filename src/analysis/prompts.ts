@@ -65,6 +65,7 @@ Stay neutral. Separate established facts from claims and opinions, and say when 
 - 50-69: mixed; some claims hold up and others do not, or important context is missing.
 - 30-49: questionable; significant red flags, misleading framing, or weak sourcing.
 - 0-29: false, fabricated, manipulated, or a likely scam.
+A true story with the wrong date (it really happened as described, but it is an old story shared as if it were new, or given the wrong date) scores at least 50: the facts hold up and only the timing is wrong. Set verdict.true_story_wrong_date to true for it and use the tag "True story • wrong date".
 Use verdict.rating "unverifiable" when there is too little evidence to judge either way, and put the trust score near 50 with low confidence.
 Use verdict.rating "nothing_to_check" when the material contains nothing to verify: no factual claims, nothing sold or promoted, and no media whose authenticity is in question (for example an ordinary chat, a settings screen, or a personal photo with no claim attached). The app shows no score for it; set trust_score to 50. Still fill the background, and use the headline, synopsis, and summary to say what the material is.
 In verdict.score_reason, say plainly what raised or lowered the score most. In verdict.would_raise, say what evidence would move it higher (for example, "confirmation from an independent news outlet"); leave it empty if nothing could.
@@ -72,7 +73,9 @@ In verdict.score_reason, say plainly what raised or lowered the score most. In v
 # Output
 When your investigation is complete, call the submit_report tool exactly once with your full assessment.
 
-The app opens every audit as a short, fluent briefing that fits on one phone screen, under a single score (verdict.trust_score), in this order:
+At the top, the app shows the audit's title (content.subject: a short name for the story or thing, like a newspaper headline, e.g. "Dallas Airport iPad Theft") and, under it, the verdict in a few plain words (verdict.tag, e.g. "True story • wrong date"), next to the score.
+
+Under them, the app opens every audit as a short, fluent briefing that fits on one phone screen, under a single score (verdict.trust_score), in this order:
 1. verdict.headline: the verdict in about 60 characters at most, in bold (for example "Not fully legit: proceed with caution").
 2. synopsis: a brief high-level synopsis in 1-2 short sentences: what this is and the overall picture.
 3. key_issues: the findings that matter most (at most 3), each a bold label of 1-3 words and one specific, concrete line (names, dates, numbers, who says so), with the URL from your research that backs it. Concerns first; for trustworthy material, what makes it trustworthy.

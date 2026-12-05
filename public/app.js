@@ -537,13 +537,14 @@ async function renderPhone() {
 
 /* ---------------- Token dialog ---------------- */
 /**
- * An audit's title line, as in the app ("Post: shark on a flooded I-95"): its own subject, or for
- * older reports the verdict's headline without the verdict words ("Recycled hoax: …").
+ * An audit's title line, as in the app ("Dallas Airport iPad Theft"): its own subject, or for older
+ * reports the verdict's headline without the verdict words ("Recycled hoax: …"). Older titles lose
+ * the kind of thing before them ("Post: …").
  */
 function auditTitle(r) {
-  if (r.subject) return r.subject;
-  const m = /^([^:]{1,40}):\s+(.+)$/.exec(r.headline ?? "");
-  return m && m[1].split(" ").length <= 3 ? m[2][0].toUpperCase() + m[2].slice(1) : r.headline;
+  const m = /^([^:]{1,40}):\s+(.+)$/.exec(r.subject || r.headline || "");
+  const t = m && m[1].split(" ").length <= 3 ? m[2] : r.subject || r.headline || "Audit";
+  return t[0].toUpperCase() + t.slice(1);
 }
 
 function promptToken() {

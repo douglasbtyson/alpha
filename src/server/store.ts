@@ -63,7 +63,7 @@ export interface RecordSummary {
   id: string;
   created_at: string;
   demo: boolean;
-  /** What was audited, as its title ("Post: shark on a flooded I-95"), when the report has one. */
+  /** What was audited, as its title ("Dallas Airport iPad Theft"), when the report has one. */
   subject: string;
   headline: string;
   rating: FinalReport["verdict"]["rating"];

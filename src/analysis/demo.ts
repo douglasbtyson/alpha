@@ -63,12 +63,14 @@ export const SAMPLE_NEWS_REPORT: Report = {
     published: "Shown as \"2h\" in the screenshot",
     description:
       "A screenshot of a Facebook post showing a flooded multi-lane highway with a shark fin and body visible beside a car, captioned \"SHARK on I-95 right now!! Stay inside!!\".",
-    subject: "Post: shark on a flooded I-95",
+    subject: "Shark on Flooded I-95",
   },
   verdict: {
+    true_story_wrong_date: false,
     rating: "untrustworthy",
     trust_score: 8,
     confidence: "high",
+    tag: "Doctored photo • old hoax",
     headline: "Recycled hoax: doctored shark photo from 2011",
     points: ["Photo is a 2011 fake", "Old hoax shown as new"],
     score_reason: "Fact-checkers have traced the image to two older photos, and the page presents a years-old fake as happening now.",
@@ -180,12 +182,14 @@ export const SAMPLE_VENDOR_REPORT: Report = {
     author: "luxebagsoutlet-sale",
     published: "Sponsored",
     description: "A sponsored post advertising designer handbags at 90% off with a countdown timer and a link to a web store.",
-    subject: "Ad: 90%-off designer handbags",
+    subject: "90%-Off Designer Handbags",
   },
   verdict: {
+    true_story_wrong_date: false,
     rating: "untrustworthy",
     trust_score: 12,
     confidence: "high",
+    tag: "Likely scam store",
     headline: "Likely scam store: weeks-old site, stolen photos",
     points: ["Store is weeks old", "Photos copied from brand"],
     score_reason: "The store's website is weeks old, its photos are copied from the brand, and it only takes bank transfers.",
@@ -246,9 +250,11 @@ export const SAMPLE_VENDOR_REPORT: Report = {
 
 export const SAMPLE_NOTHING_REPORT: Report = {
   verdict: {
+    true_story_wrong_date: false,
     rating: "nothing_to_check",
     trust_score: 50,
     confidence: "high",
+    tag: "Nothing to verify",
     headline: "An ordinary chat with nothing to fact-check",
     points: ["Ordinary group chat"],
     score_reason: "The screenshot shows a private conversation with no factual claims, nothing for sale, and no images whose authenticity matters.",
@@ -268,7 +274,7 @@ export const SAMPLE_NOTHING_REPORT: Report = {
     author: "",
     published: "",
     description: "A screenshot of a chat conversation.",
-    subject: "Message: everyday chat",
+    subject: "Everyday Group Chat",
   },
   news: null,
   vendor: null,

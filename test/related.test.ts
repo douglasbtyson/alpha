@@ -131,11 +131,11 @@ describe("GET /api/reports/:id/related", () => {
     const app = createApp({ config: testConfig({ dataDir: dir }), streamer: null, store, jobs, log: () => {} });
     const res = await request(app).get(`/api/reports/${recs[0]!.id}/related`).expect(200);
     expect(res.body.recent.map((r: { id: string }) => r.id)).toEqual(recs.map((r) => r.id));
-    expect(res.body.recent[0]).toMatchObject({ subject: "Ad: 90%-off designer handbags", headline: recs[0]!.report.verdict.headline, rating: "untrustworthy", reasons: [] });
+    expect(res.body.recent[0]).toMatchObject({ subject: "90%-Off Designer Handbags", headline: recs[0]!.report.verdict.headline, rating: "untrustworthy", reasons: [] });
     expect(res.body.similar.map((r: { id: string }) => r.id)).toEqual([recs[1]!.id]);
     expect(res.body.similar[0].reasons[0]).toBe("Same seller: Luxe Bags Outlet");
     expect(res.body.recent_hours).toBe(24);
-    expect(res.body.audit).toMatchObject({ id: recs[0]!.id, subject: "Ad: 90%-off designer handbags" });
+    expect(res.body.audit).toMatchObject({ id: recs[0]!.id, subject: "90%-Off Designer Handbags" });
     await request(app).get("/api/reports/nosuchaudit/related").expect(404);
   });
 });

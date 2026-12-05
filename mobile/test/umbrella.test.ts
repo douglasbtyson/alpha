@@ -39,8 +39,8 @@ describe("umbrella trees", () => {
     const topics = umbrellaTopics("recent", list, "a1", NOW);
     // a1 stays where it is, at the top of the tree, so it isn't in the list; the order is the server's (newest first).
     expect(topics.map((t) => [t.id, t.title, t.icon, t.badge, t.tone])).toEqual([
-      ["a2", "Shark on a flooded I-95", "💬", "Trustworthy · 91", "good"],
-      ["a5", "90%-off designer handbags", "📣", "Untrustworthy · 8", "bad"],
+      ["a2", "Shark on a Flooded I-95", "💬", "Trustworthy · 91", "good"],
+      ["a5", "90%-Off Designer Handbags", "📣", "Untrustworthy · 8", "bad"],
     ]);
     expect(topics[0]!.meta).toBe(auditTime(new Date(NOW - HOUR).toISOString(), NOW));
     // Tapping one opens it.
@@ -59,8 +59,8 @@ describe("umbrella trees", () => {
   });
 
   it("reads titles, reasons and tree names", () => {
-    expect(titleParts(audit("x", { subject: "Facebook post: shark on I-95", content_type: "social_post" }))).toEqual({ kind: "Post", about: "Shark on I-95", full: "Post: shark on I-95" });
-    expect(titleParts(audit("x", { subject: "", headline: "Recycled hoax" })).about).toBe("Recycled hoax");
+    expect(titleParts(audit("x", { subject: "Facebook post: shark on I-95", content_type: "social_post" }))).toEqual({ kind: "Post", about: "Shark on I-95", full: "Shark on I-95" });
+    expect(titleParts(audit("x", { subject: "", headline: "Recycled hoax" })).about).toBe("Recycled Hoax");
     expect(shortReason("Same website: shop.example")).toBe("Same website");
     expect(shortReason("Same picture or video")).toBe("Same picture");
     expect(shortReason("Also a news story")).toBe("Also news");

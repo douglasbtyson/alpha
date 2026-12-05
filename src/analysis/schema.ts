@@ -245,9 +245,19 @@ const ReviewsSchema = z.object({
 
 export const ReportSchema = z.object({
   verdict: z.object({
+    true_story_wrong_date: z
+      .boolean()
+      .describe(
+        "true only when what it reports really happened, as described, and the main thing wrong is when: an old story shared as if it were new, or given the wrong date. Such a story scores at least 50. Otherwise false.",
+      ),
     rating: z.enum(OVERALL_RATINGS),
     trust_score: score("Overall trustworthiness (see rubric in the instructions)."),
     confidence: z.enum(CONFIDENCE_LEVELS),
+    tag: z
+      .string()
+      .describe(
+        'The verdict in 2-5 plain words, shown under the title next to the score (under 28 characters). When part is right and part is wrong, say both, joined by " • ": "True story • wrong date", "Real photo • fake caption", "Real store • fake discount". Otherwise one phrase: "Accurate", "Likely scam", "Doctored photo", "Legit store", "Satire". For nothing_to_check, "Nothing to verify". Never the confidence or the score.',
+      ),
     headline: z
       .string()
       .describe('Short verdict, at most about 60 characters, e.g. "Accurate: Musk Foundation matched Austin\'s $500K" or "Recycled hoax: doctored shark photo".'),
@@ -293,7 +303,7 @@ export const ReportSchema = z.object({
     subject: z
       .string()
       .describe(
-        'What was audited, as a short title (at most about 50 characters): the kind of thing it is, a colon, then what it is about, without judging it. Use a kind such as Ad, Post, Article, Video, Image, Message, Email, Product (an item for sale), Vendor (a store or seller), Website, Event, or Claim, e.g. "Post: shark on a flooded I-95", "Ad: 90%-off designer handbags", "Article: storm floods I-95", "Event: free concert in Central Park". Don\'t name the site or app it was seen on (not "Facebook post: …" or "Instagram ad for …"). Never call it a screenshot or name the device (such as iPhone).',
+        'The title: a short name for the story or thing, like a newspaper headline, in Title Case (2-5 words, under 32 characters), naming who or where and what, without judging it, e.g. "Dallas Airport iPad Theft", "Shark on Flooded I-95", "90%-Off Designer Handbags", "Soulisfree Clothing Store", "Free Central Park Concert". Name a false claim as a claim, never as fact ("Moon Landing Hoax Claim", not "Moon Landing Faked"). No kind of thing before it ("Post:", "Ad:"), and don\'t name the site or app it was seen on (not "Facebook Post …" or "Instagram Ad …"). Never call it a screenshot or name the device (such as iPhone).',
       ),
   }),
   news: NewsSchema.nullable().describe("News/claims assessment, or null if the material makes no news or factual claims."),
@@ -322,6 +332,31 @@ export type FinalReport = Omit<Report, "sources"> & { sources: GroundedSource[] 
 
 const clampScore = (n: number) => Math.max(0, Math.min(100, Math.round(Number.isFinite(n) ? n : 0)));
 
+/** The lowest score a true story with the wrong date gets: its facts hold up, only the timing is wrong. */
+export const TRUE_STORY_FLOOR = 50;
+
+/** Ratings below "mixed", which a true story with the wrong date is raised to. */
+const BELOW_MIXED = new Set<string>(["questionable", "untrustworthy", "unverifiable"]);
+
+/**
+ * The verdict's rating and score, with the floor for a true story shared with the wrong date (the
+ * owner asked for it in December 2026): at least 50 and "mixed", however harshly Claude scored it.
+ */
+export function withTrueStoryFloor<R extends string>(rating: R, score: number, trueStoryWrongDate: boolean): { rating: R | "mixed"; score: number } {
+  if (!trueStoryWrongDate || rating === "nothing_to_check") return { rating, score };
+  return { rating: BELOW_MIXED.has(rating) ? "mixed" : rating, score: Math.max(TRUE_STORY_FLOOR, score) };
+}
+
+/** The verdict's few words, tidied: one kind of separator, no trailing period. */
+function cleanTag(tag: string | undefined, trueStoryWrongDate: boolean): string {
+  const t = (tag ?? "")
+    .trim()
+    .replace(/\s*(?:[•·|]|\s-\s|\s–\s|\s—\s)\s*/g, " • ")
+    .replace(/[.\s]+$/, "")
+    .replace(/\s+/g, " ");
+  return t || (trueStoryWrongDate ? "True story • wrong date" : "");
+}
+
 export type Reviews = z.infer<typeof ReviewsSchema>;
 
 /** What a report says when there are no reviews or reactions to report. */
@@ -341,7 +376,12 @@ export function normalizeReport(report: Report): Report {
     ...report,
     verdict: {
       ...report.verdict,
-      trust_score: report.verdict.rating === "nothing_to_check" ? NOTHING_TO_CHECK_SCORE : clampScore(report.verdict.trust_score),
+      ...(() => {
+        const misdated = Boolean(report.verdict.true_story_wrong_date);
+        const score = report.verdict.rating === "nothing_to_check" ? NOTHING_TO_CHECK_SCORE : clampScore(report.verdict.trust_score);
+        const floored = withTrueStoryFloor(report.verdict.rating, score, misdated);
+        return { true_story_wrong_date: misdated, rating: floored.rating, trust_score: floored.score, tag: cleanTag(report.verdict.tag, misdated) };
+      })(),
       points: (report.verdict.points ?? []).map((p) => p.trim()).filter(Boolean).slice(0, 2),
       score_reason: report.verdict.score_reason.trim(),
       would_raise: report.verdict.rating === "nothing_to_check" ? "" : report.verdict.would_raise.trim(),

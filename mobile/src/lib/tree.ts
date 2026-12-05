@@ -83,9 +83,11 @@ export interface TreeTopic extends TreeGroup {
 }
 
 export interface TreeRoot {
-  /** What was audited, as its title, e.g. "Post: shark on a flooded I-95" (see title.ts). */
+  /** What was audited, as its title, e.g. "Dallas Airport iPad Theft" (see title.ts). */
   subject: string;
   verdict: string;
+  /** The verdict in a few plain words, under the title: "True story • wrong date" ("" for older reports). */
+  tag: string;
   /** The trust score ("–" when there was nothing to score): the one score an audit shows. */
   value: string;
   tone: Tone;
@@ -139,7 +141,7 @@ export interface Brief {
   issues: BriefIssue[];
   reviews: BriefReviews | null;
   bottomLine: string;
-  /** How it was audited: "Quick audit · 5 min ago · took 20s". */
+  /** How sure, and how it was audited: "High confidence · Quick audit · 5 min ago · took 20s". */
   note: string;
   warning?: string;
 }
@@ -212,8 +214,8 @@ export function clipWords(s: string, n: number): string {
 }
 
 /**
- * What was audited, as its title: the kind of thing, then what it's about, never the site it was on
- * ("Post: shark on a flooded I-95"; see title.ts). From the report's own subject, or (for reports
+ * What was audited, as its title: a short name for what it's about, in Title Case, never the kind of
+ * thing or the site it was on ("Dallas Airport iPad Theft"; see title.ts). From the report's own subject, or (for reports
  * made before it existed) the start of its description, or else the kind of content.
  */
 export function subjectOf(content: Report["content"]): string {
@@ -245,10 +247,13 @@ function rank(severity: string): number {
   return ({ critical: 4, high: 3, medium: 2, low: 1 } as Record<string, number>)[severity] ?? 0;
 }
 
-/** The verdict in words and how sure it is, next to the score: "Questionable · High confidence". */
-export function verdictLine(root: Pick<TreeRoot, "verdict" | "value" | "confidence">): string {
-  // "Nothing to verify" has no score, and no confidence worth giving.
-  return [root.verdict, root.value !== "–" ? root.confidence : ""].filter(Boolean).join(" · ");
+/**
+ * The verdict in a few plain words, under the title and next to the score: "True story • wrong
+ * date". Older reports have no such words, so it is their verdict ("Untrustworthy"). Nothing else:
+ * how sure it is shows at the bottom of the briefing (the owner asked for this in December 2026).
+ */
+export function verdictLine(root: Pick<TreeRoot, "verdict" | "tag">): string {
+  return root.tag || root.verdict;
 }
 
 /** A site's short name, for the small link after a finding: "https://www.scamraven.com/x" → "scamraven". */
@@ -535,6 +540,7 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
   const root: TreeRoot = {
     subject: subjectOf(r.content),
     verdict,
+    tag: (r.verdict.tag ?? "").trim().replace(/\s+/g, " "),
     value: scoreText(r.verdict.trust_score, r.verdict.rating),
     tone: scoreTone(r.verdict.trust_score, r.verdict.rating),
     headline: r.verdict.headline,
@@ -552,7 +558,8 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
     issues,
     reviews: reviewsOf(r),
     bottomLine: (r.summary ?? "").trim().replace(/\s+/g, " "),
-    note: root.meta,
+    // How sure first ("Nothing to verify" has no score, so no confidence worth giving).
+    note: [root.value !== "–" ? root.confidence : "", root.meta].filter(Boolean).join(" · "),
     warning: root.disputed ? "You flagged this result as possibly wrong." : undefined,
   };
   return { root, brief, topics: branches(topics) };
