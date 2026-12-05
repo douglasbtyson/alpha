@@ -16,6 +16,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     quickModel: "claude-haiku-5-5",
     quickEffort: "low",
     quickSearches: 2,
+    quickImagePixels: 1_200_000,
     fastMode: true,
     fallbacks: true,
     webSearchMaxUses: 8,

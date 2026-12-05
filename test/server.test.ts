@@ -148,7 +148,7 @@ describe("HTTP API", () => {
     const seen: Array<[string, boolean | undefined]> = [];
     job.on("event", (e, transient) => seen.push([e.event?.type ?? e.type, transient]));
     job.progress({ type: "writing" });
-    job.progress({ type: "draft", draft: { rating: "mixed", trust_score: 55, confidence: null, headline: "", summary: "", explanation: "" } });
+    job.progress({ type: "draft", draft: { rating: "mixed", trust_score: 55, confidence: null, headline: "", summary: "", explanation: "", settled: false } });
     expect(job.events.map((e) => (e.type === "progress" ? e.event.type : e.type))).toEqual(["writing"]);
     expect(job.latestDraft).not.toBeNull();
     expect(seen).toEqual([["writing", undefined], ["draft", true]]);
@@ -204,7 +204,7 @@ describe("HTTP API", () => {
       const { app } = await makeApp();
       const job = jobs.create();
       job.progress({ type: "writing" });
-      const draft = { rating: "mixed", trust_score: 55, confidence: "medium", headline: "Partly true", summary: "", explanation: "" };
+      const draft = { rating: "mixed", trust_score: 55, confidence: "medium", headline: "Partly true", summary: "", explanation: "", settled: false };
       job.progress({ type: "draft", draft });
       const running = await request(app).get(`/api/jobs/${job.id}`).expect(200);
       expect(running.body).toMatchObject({ status: "running", draft });

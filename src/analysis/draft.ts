@@ -17,6 +17,12 @@ export interface ReportDraft {
   explanation: string;
   /** What was checked, in a few words (content.subject), once it's written. */
   subject?: string;
+  /**
+   * The verdict is written in full: its rating, score and headline won't change (unless the report
+   * is rejected and written again). The iPhone gets the verdict notification at this point, before
+   * the rest of the report is written.
+   */
+  settled: boolean;
 }
 
 const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f" };
@@ -61,13 +67,16 @@ export function extractDraft(buf: string): ReportDraft | null {
   let rating: string | null = null;
   let confidence: string | null = null;
   let headline = "";
+  let headlineDone = false;
   let trust: number | null = null;
   if (scope) {
     const r = stringField(buf, "rating", scope.from, scope.to);
     if (r?.complete) rating = r.value;
     const c = stringField(buf, "confidence", scope.from, scope.to);
     if (c?.complete) confidence = c.value;
-    headline = stringField(buf, "headline", scope.from, scope.to)?.value ?? "";
+    const h = stringField(buf, "headline", scope.from, scope.to);
+    headline = h?.value ?? "";
+    headlineDone = Boolean(h?.complete);
     // Only a number followed by a delimiter is complete ("8" might still become "85").
     const t = /"trust_score"\s*:\s*(-?\d+(?:\.\d+)?)\s*[,}]/.exec(buf.slice(scope.from, vEnd === -1 ? buf.length : vEnd + 1));
     if (t) trust = Math.max(0, Math.min(100, Math.round(Number(t[1]))));
@@ -77,5 +86,7 @@ export function extractDraft(buf: string): ReportDraft | null {
   const subject = stringField(buf, "subject");
   const named = subject?.complete ? withoutDevice(subject.value) : "";
   if (rating === null && trust === null && !headline && !summary && !explanation && !subject?.complete) return null;
-  return { rating, trust_score: trust, confidence, headline, summary, explanation, ...(named ? { subject: named } : {}) };
+  // The verdict object has closed, so everything in it is final.
+  const settled = vEnd !== -1 && rating !== null && trust !== null && headlineDone && headline.trim() !== "";
+  return { rating, trust_score: trust, confidence, headline, summary, explanation, ...(named ? { subject: named } : {}), settled };
 }

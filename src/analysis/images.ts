@@ -77,9 +77,11 @@ function prefersPng(format: string): boolean {
  * Prepare an image for Claude: apply EXIF orientation, fit within the vision
  * limits, and tile very tall/wide captures along their long axis.
  */
-export async function prepareImage(buf: Buffer, opts: { maxEdge?: number } = {}): Promise<{ info: ImageInfo; blocks: PreparedImage[] }> {
+export async function prepareImage(buf: Buffer, opts: { maxEdge?: number; maxPixels?: number } = {}): Promise<{ info: ImageInfo; blocks: PreparedImage[] }> {
   const info = await probeImage(buf);
   const maxEdge = Math.min(opts.maxEdge ?? MAX_EDGE, MAX_EDGE);
+  // Fewer pixels for a quick audit: a smaller upload, and Claude starts sooner.
+  const maxPixels = Math.min(opts.maxPixels ?? MAX_PIXELS, MAX_PIXELS);
   const { width: w, height: h } = info;
   const png = prefersPng(info.format);
   const vertical = h >= w;
@@ -92,7 +94,7 @@ export async function prepareImage(buf: Buffer, opts: { maxEdge?: number } = {})
     let count = 0;
     for (;;) {
       const sShort = short * scale;
-      tileLen = Math.min(maxEdge, Math.floor(MAX_PIXELS / sShort));
+      tileLen = Math.min(maxEdge, Math.floor(maxPixels / sShort));
       const sLong = long * scale;
       count = sLong <= tileLen ? 1 : Math.ceil((sLong - TILE_OVERLAP) / (tileLen - TILE_OVERLAP));
       if (count <= MAX_TILES) break;
@@ -118,7 +120,7 @@ export async function prepareImage(buf: Buffer, opts: { maxEdge?: number } = {})
     return { info, blocks };
   }
 
-  const scale = Math.min(1, maxEdge / long, Math.sqrt(MAX_PIXELS / (w * h)));
+  const scale = Math.min(1, maxEdge / long, Math.sqrt(maxPixels / (w * h)));
   const outW = scale === 1 ? w : Math.max(1, Math.floor(w * scale));
   const outH = scale === 1 ? h : Math.max(1, Math.floor(h * scale));
   const pipeline = sharp(buf, { failOn: "none" }).rotate().resize(outW, outH);

@@ -7,6 +7,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ProgressEvent } from "../analysis/analyzer.js";
+import type { ReportDraft } from "../analysis/draft.js";
 import type { Job, JobEvent, MatchInfo } from "./jobs.js";
 import type { RecordSummary } from "./store.js";
 
@@ -41,6 +42,16 @@ const VERDICT: Record<string, string> = {
 function verdictTitle(rating: string, score: number): string {
   const label = VERDICT[rating] ?? rating;
   return rating === "nothing_to_check" ? label : `${label} · ${score}`;
+}
+
+/**
+ * The verdict, sent as soon as Claude has written it (it writes the verdict first), before the rest
+ * of the report: it is the answer, so it plays the sound. Null until the verdict is written in full.
+ * Tapping it opens the audit, which finishes in the app.
+ */
+export function earlyVerdictMessage(job: Job, draft: ReportDraft): PushMessage | null {
+  if (!draft.settled || draft.rating === null || draft.trust_score === null || !draft.headline.trim()) return null;
+  return { title: verdictTitle(draft.rating, draft.trust_score), body: draft.headline.trim(), data: { jobId: job.id }, replaces: job.id };
 }
 
 /** The notification for a finished audit, or null while it is still running. */
@@ -204,10 +215,14 @@ export class PushNotifier {
    * straight away. Then, if `gapMs` is above 0, an "Analyzing · 24s / Searched: …" update replaces it
    * whenever the check reaches a new stage, at most every `gapMs`, so the banner pops back up as the
    * check moves on. Without an opening, the first update waits `firstAfterMs`, so instant answers only
-   * get the verdict. Call stop() when the check ends, before sending the verdict (which replaces it).
+   * get the verdict. As soon as Claude has written the verdict (before the rest of the report), it is
+   * sent, with the sound, and the stage updates stop, so it stays on screen. Call stop() when the
+   * check ends, before sending the finished verdict (which replaces it); stop() says which early
+   * verdict was sent, if any, so the finished one can replace it quietly when it says the same.
    */
-  followStages(job: Job, gapMs: number, opts: { opening?: PushMessage; firstAfterMs?: number } = {}): { stop(): Promise<void> } {
+  followStages(job: Job, gapMs: number, opts: { opening?: PushMessage; firstAfterMs?: number } = {}): { stop(): Promise<{ early: PushMessage | null }> } {
     let pending: string | null = null;
+    let early: PushMessage | null = null;
     let lastText: string | null = null;
     let lastSentAt = 0;
     let nextAt = Date.now() + (opts.firstAfterMs ?? Math.min(gapMs, 2000));
@@ -235,8 +250,22 @@ export class PushNotifier {
       sending = sending.then(() => this.send(message));
     };
     const onEvent = (e: JobEvent, transient?: boolean) => {
-      // Drafts of the verdict stream in many times a second; the verdict itself follows soon.
-      if (stopped || transient || gapMs <= 0 || e.type !== "progress") return;
+      if (stopped || e.type !== "progress") return;
+      // Drafts of the report stream in a few times a second: the first one with the whole verdict
+      // written goes to the iPhone straight away.
+      if (e.event.type === "draft") {
+        const message = early ? null : earlyVerdictMessage(job, e.event.draft);
+        if (!message) return;
+        early = message;
+        pending = null;
+        if (timer) clearTimeout(timer);
+        timer = null;
+        lastSentAt = Date.now();
+        sending = sending.then(() => this.send(message));
+        return;
+      }
+      // Once the verdict is out, it stays on screen until the finished report replaces it.
+      if (early || transient || gapMs <= 0) return;
       const text = stageText(e.event);
       if (!text || text === (pending ?? lastText)) return;
       pending = text;
@@ -253,6 +282,7 @@ export class PushNotifier {
         await sending;
         const wait = lastSentAt ? lastSentAt + settleMs - Date.now() : 0;
         if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+        return { early };
       },
     };
   }

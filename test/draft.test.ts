@@ -28,7 +28,12 @@ describe("extractDraft", () => {
       summary,
       explanation: SAMPLE_NEWS_REPORT.background.simple,
       subject: SAMPLE_NEWS_REPORT.content.subject,
+      settled: true,
     });
+    // The verdict counts as settled only once its whole object is written.
+    expect(at('"headline"', 30)?.settled).toBe(false);
+    expect(at('"points"')?.settled).toBe(false);
+    expect(at('"summary"')?.settled).toBe(true);
     // The subject shows only once it's written in full.
     expect(at('"subject"', 20)?.subject).toBeUndefined();
   });

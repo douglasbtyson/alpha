@@ -19,6 +19,12 @@ export interface Config {
   quickEffort: Effort;
   /** Max web searches for quick checks. */
   quickSearches: number;
+  /**
+   * The largest picture a quick check sends Claude, in pixels (thorough checks send up to 3.75
+   * million). A phone screenshot is about 3 million; at 1.2 million its text is still easy to read,
+   * and it uploads in about a third of the time.
+   */
+  quickImagePixels: number;
   /** Run Opus 5.5 (thorough audits, and a declined quick audit's retry) in fast mode: faster writing, about twice the price. */
   fastMode: boolean;
   /** Max web searches Claude may run per analysis (0 disables web search). */
@@ -65,6 +71,15 @@ function int(name: string, fallback: number): number {
   return n;
 }
 
+/** A size in megapixels ("1.2"), as pixels. */
+function megapixels(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === "") return Math.round(fallback * 1_000_000);
+  const n = Number.parseFloat(raw);
+  if (!Number.isFinite(n) || n < 0.3 || n > 3.75) throw new Error(`${name} must be a number of megapixels from 0.3 to 3.75 (got "${raw}")`);
+  return Math.round(n * 1_000_000);
+}
+
 function bool(name: string, fallback: boolean): boolean {
   const raw = process.env[name]?.trim().toLowerCase();
   if (!raw) return fallback;
@@ -91,6 +106,7 @@ export function loadConfig(): Config {
     quickModel: process.env.TROONOOZ_QUICK_MODEL?.trim() || "claude-haiku-5-5",
     quickEffort: effort("TROONOOZ_QUICK_EFFORT", "low"),
     quickSearches: int("TROONOOZ_QUICK_SEARCHES", 2),
+    quickImagePixels: megapixels("TROONOOZ_QUICK_IMAGE_MP", 1.2),
     fastMode: bool("TROONOOZ_FAST_MODE", true),
     fallbacks: bool("TROONOOZ_FALLBACKS", true),
     webSearchMaxUses: int("TROONOOZ_WEB_SEARCH_MAX_USES", 8),

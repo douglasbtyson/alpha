@@ -24,6 +24,15 @@ describe("prepareImage", () => {
     expect(blocks[0]!.data.length).toBeLessThan(asPng.length / 2);
   });
 
+  it("sends fewer pixels when asked to (a quick audit), keeping the shape", async () => {
+    const { blocks } = await prepareImage(await solidPng(1179, 2556), { maxPixels: 1_200_000 });
+    const b = blocks[0]!;
+    expect(b.width * b.height).toBeLessThanOrEqual(1_200_000);
+    expect(b.width).toBe(743);
+    expect(b.height).toBeGreaterThan(1600);
+    expect(b.region).toEqual({ left: 0, top: 0, width: 1179, height: 2556 });
+  });
+
   it("scales large photos within the vision limits", async () => {
     const { blocks } = await prepareImage(await solidJpeg(6000, 4000));
     const b = blocks[0]!;

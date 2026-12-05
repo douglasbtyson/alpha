@@ -26,7 +26,7 @@ import {
 import { hasFfmpeg } from "../analysis/video.js";
 import type { Config } from "../config.js";
 import { JobStore, type Job, type JobEvent, type MatchInfo } from "./jobs.js";
-import { finishedMessage, isPushToken, startedMessage, type PushNotifier } from "./push.js";
+import { finishedMessage, isPushToken, startedMessage, type PushMessage, type PushNotifier } from "./push.js";
 import { pickRecent, pickSimilar, RECENT, relatedAudit } from "./related.js";
 import { ID_RE, ReportStore, SetupStore, shortcutLink, type AnalysisRecord, type SetupInfo } from "./store.js";
 
@@ -427,15 +427,20 @@ export function createApp(deps: AppDeps): express.Express {
     // Back Tap runs in another app, so say straight away that the screenshot arrived.
     const opening = input.source === "shortcut" ? startedMessage(job) : undefined;
     const gapMs = Math.max(0, config.pushStageSeconds * 1000);
-    const stages = push && (opening || gapMs > 0) ? push.followStages(job, gapMs, { opening }) : null;
+    // Follows the audit for the iPhone: its stages, and the verdict as soon as Claude has written it.
+    const stages = push ? push.followStages(job, gapMs, { opening }) : null;
+    let early: PushMessage | null = null;
     try {
       await runCheck(...args);
     } finally {
-      await stages?.stop();
+      early = (await stages?.stop())?.early ?? null;
     }
     if (push) {
       const message = finishedMessage(job, (id) => store.summary(id));
-      if (message) await push.send({ ...message, replaces: job.id });
+      // The phone already shows this verdict (sent as soon as it was written): replace it quietly, so
+      // it doesn't sound twice. Tapping it now opens the finished report.
+      const same = Boolean(early && message && early.title === message.title && early.body === message.body);
+      if (message) await push.send({ ...message, replaces: job.id, ...(same ? { quiet: true } : {}) });
     }
   };
 

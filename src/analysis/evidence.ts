@@ -125,10 +125,12 @@ export async function prepareEvidence(input: AnalysisInput, config: Config, prog
     else matchable = false;
   };
 
+  // A quick audit sends smaller pictures: they upload sooner, so Claude starts sooner.
+  const maxPixels = input.mode === "quick" ? config.quickImagePixels : undefined;
   const addImage = async (file: UploadedFile, label: string, maxEdge?: number): Promise<string | null> => {
     const id = `img${++imgN}`;
     try {
-      const { info, blocks } = await prepareImage(file.buffer, { maxEdge });
+      const { info, blocks } = await prepareImage(file.buffer, { maxEdge, maxPixels });
       blocks.forEach((b, i) => {
         images.push({
           id: blocks.length > 1 ? `${id}.${i + 1}` : id,

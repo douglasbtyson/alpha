@@ -44,6 +44,17 @@ describe("prepareEvidence", () => {
     expect(ev.notes[0]).toContain("notes.png");
   });
 
+  it("sends a quick audit's screenshot smaller, and a thorough audit's at full size", async () => {
+    const shot = { name: "s.png", mimeType: "image/png", buffer: await solidPng(1179, 2556) };
+    const quick = await prepareEvidence(input({ files: [shot], mode: "quick" }), config);
+    const q = quick.images[0]!;
+    expect(q.width * q.height).toBeLessThanOrEqual(config.quickImagePixels);
+    expect(q.width * q.height).toBeGreaterThan(config.quickImagePixels * 0.95);
+    expect(q.height / q.width).toBeCloseTo(2556 / 1179, 1);
+    const thorough = await prepareEvidence(input({ files: [shot], mode: "thorough" }), config);
+    expect(thorough.images[0]).toMatchObject({ width: 1179, height: 2556 });
+  });
+
   it("enforces the image budget", async () => {
     const files = await Promise.all(
       Array.from({ length: 3 }, async (_, i) => ({ name: `${i}.png`, mimeType: "image/png", buffer: await solidPng(100, 100) })),

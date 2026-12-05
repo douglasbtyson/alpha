@@ -253,13 +253,42 @@ describe("server: status banner and notifications", () => {
     const phone = await request(app).post("/api/scan").set("Content-Type", "image/png").send(await solidPng(200, 300)).expect(202);
     await waitFor(jobs.get(phone.body.id)!);
     // The verdict waits a moment after the "Analyzing…" notification, so it can't be overtaken.
-    while (expo.sent.length < 2) await new Promise((r) => setTimeout(r, 50));
-    expect(expo.sent).toHaveLength(2);
+    while (expo.sent.length < 3) await new Promise((r) => setTimeout(r, 50));
+    expect(expo.sent).toHaveLength(3);
     // Back Tap gets "Analyzing…" from troonooz straight away (tapping it opens the check in the app).
     expect(expo.sent[0]).toMatchObject({ title: "Analyzing…", data: { jobId: phone.body.id }, collapseId: phone.body.id });
-    // The verdict replaces it, and plays the sound.
-    expect(expo.sent[1]).toMatchObject({ to: TOKEN, data: { reportId: phone.body.id }, collapseId: phone.body.id, sound: "default" });
+    // The verdict replaces it as soon as Claude has written it, before the rest of the report, and plays the sound.
+    expect(expo.sent[1]).toMatchObject({ to: TOKEN, data: { jobId: phone.body.id }, collapseId: phone.body.id, sound: "default" });
     expect(expo.sent[1]!.title).toMatch(/· \d+$/);
+    // The finished report says the same, so it replaces that quietly; tapping it opens the report.
+    expect(expo.sent[2]).toMatchObject({ to: TOKEN, data: { reportId: phone.body.id }, collapseId: phone.body.id, title: expo.sent[1]!.title, body: expo.sent[1]!.body });
+    expect(expo.sent[2]!.sound).toBeUndefined();
+  });
+
+  it("sends the verdict as soon as it's written, and no more stages after it", async () => {
+    const expo = fakeExpo();
+    const push = new PushNotifier(dir, expo.fetchImpl, () => {});
+    await push.add(TOKEN, "ios");
+    const job = jobs.create();
+    const stages = push.followStages(job, 100, { firstAfterMs: 0 });
+    const draft = { rating: "untrustworthy", trust_score: 8, confidence: "high", headline: "Recycled hoax: doctored shark photo", summary: "", explanation: "" };
+    job.progress({ type: "search", query: "shark highway" });
+    await sleep(30);
+    // Half-written: not yet.
+    job.progress({ type: "draft", draft: { ...draft, settled: false } });
+    await sleep(20);
+    expect(expo.sent.map((m) => m.body)).toEqual(["Searched: “shark highway”"]);
+    job.progress({ type: "draft", draft: { ...draft, settled: true } });
+    await sleep(20);
+    expect(expo.sent[1]).toMatchObject({ title: "Untrustworthy · 8", body: draft.headline, data: { jobId: job.id }, collapseId: job.id, sound: "default" });
+    // Later drafts and stages don't replace it.
+    job.progress({ type: "draft", draft: { ...draft, settled: true, summary: "More" } });
+    job.progress({ type: "writing" });
+    await sleep(150);
+    expect(expo.sent).toHaveLength(2);
+    job.done();
+    const { early } = await stages.stop();
+    expect(early?.title).toBe("Untrustworthy · 8");
   });
 
   it("lists running and just-finished checks for the status banner, with each check's latest line", async () => {
