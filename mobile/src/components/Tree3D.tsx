@@ -76,6 +76,12 @@ interface Props {
   width: number;
   /** The open branch's details: shown on that branch's own screen, under its title, once it has turned to the front. */
   detail?: ReactNode;
+  /**
+   * Everything about the audit, on the subject's own screen under its title (a finished audit:
+   * Insight, Authenticity and Signals). Given at all (even null, while a parent's audits show), there
+   * is no trunk or ring: the subject's screen is as wide as the phone allows and hangs from its top edge.
+   */
+  inside?: ReactNode;
   /** Told when a drag starts turning the tree and when it ends, so the page doesn't scroll meanwhile. */
   onSteering?(steering: boolean): void;
   /** False: sideways drags don't turn the tree (a new audit's screen). It still sways. */
@@ -93,6 +99,8 @@ interface Props {
 const PAD_TOP = 14;
 /** Room under the front screens. */
 const BELOW = 18;
+/** With everything on the subject's screen: its distance from the sides of the phone. */
+const FLAT_X = 14;
 const ROOT_D = 46;
 /** Redraw the sway about 30 times a second: it moves a few points a second. */
 const FRAME_MS = 33;
@@ -299,13 +307,18 @@ interface Spin {
  * parent's audits fade in below it as a list, the newest or most alike at the top, each on its own
  * screen with an arm to a rail that comes down from the parent; the other parent fades to 30%. Tap
  * one of them to open it (the caller does that), or the parent again (or the subject) to go back.
+ *
+ * A finished audit has no trunk or ring (`inside`): everything about it is on the subject's own
+ * screen, under its title, and that screen hangs from its top edge below the parents.
  */
-export function Tree3D({ head, parents = [], branches, selected, onSelect, reduceMotion, width, detail, onSteering, steerable = true, onTurn, onHead }: Props) {
+export function Tree3D({ head, parents = [], branches, selected, onSelect, reduceMotion, width, detail, inside, onSteering, steerable = true, onTurn, onHead }: Props) {
   const c = useColors();
   const [boxH, setBoxH] = useState(70);
   const [openH, setOpenH] = useState(0);
   const [, redraw] = useReducer((x: number) => x + 1, 0);
   const n = branches.length;
+  // Everything on the subject's own screen: no trunk and no ring.
+  const flat = inside !== undefined;
   // The parent whose audits are the branches, shown as a list under the subject (null: this audit's
   // own branches, in a ring). The ring keeps its shape meanwhile, so the audit's own branches fade out
   // and back in where they were.
@@ -624,7 +637,7 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
   // Screens turn and tip with the tree (a share of it, so they stay easy to read) and lean back a little.
   const screenYaw = GLASS.follow * yawDeg;
   const screenPitch = GLASS.follow * pitchDeg - GLASS.leanBack;
-  const boxW = Math.min(width - 40, 340);
+  const boxW = flat ? width - 2 * FLAT_X : Math.min(width - 40, 340);
 
   // Every branch's screen, where it is around the ring now.
   const turned = spin.current.shown;
@@ -660,7 +673,8 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
   const subjectYaw = GLASS.subjectFollow * yawDeg;
   const subjectPitch = GLASS.subjectFollow * pitchDeg - GLASS.leanBack;
   const subjectPose = panePose(subjectYaw, subjectPitch);
-  const crown = { x: root.x, y: layout.rootY - boxH * subjectPose.scaleY };
+  // The arms meet the middle of its top edge (a full screen hangs from it; otherwise it stands on the trunk).
+  const crown = { x: root.x, y: flat ? layout.rootY - boxH : layout.rootY - boxH * subjectPose.scaleY };
   const spots = parentSpots(width, parents.length);
   const parentAt = new Map<string, { x: number; bottom: number; w: number; pose: PanePose; end: { x: number; y: number } }>();
   parents.forEach((pa, i) => {
@@ -673,8 +687,8 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
     const off = (root.x - x) * PARENTS.attach * pose.scaleX;
     parentAt.set(pa.id, { x, bottom, w: spot.w, pose, end: { x: x + off, y: bottom + off * Math.tan(pose.skewY * DEG) } });
   });
-  // The trunk and the ring fade away while a parent's audits show.
-  const trunkO = 1 - hangAt.current;
+  // The trunk and the ring fade away while a parent's audits show (and there are none with everything on the subject's screen).
+  const trunkO = flat ? 0 : 1 - hangAt.current;
 
   // ---- A parent's audits, as a list ----
   // Under the subject's screen and nearly as wide, each on a glass screen of its own that turns and
@@ -712,7 +726,7 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
   const opening = o.id && o.t > 0 ? (placed.find((q) => q.b.id === o.id) ?? null) : null;
   let sheet: { left: number; top: number; w: number; h: number; corner: number; pose: PanePose; e: number; t: number } | null = null;
   // The stage holds the ring (or the list), and whatever is still fading out.
-  let stageH = hang ? listBottom(listed.length) : layout.height;
+  let stageH = hang ? listBottom(listed.length) : flat ? layout.rootY + BELOW : layout.height;
   for (const g of ghosts.current) stageH = Math.max(stageH, g.from ? listBottom(g.i + 1) : layout.height);
   if (opening) {
     const e = easeInOut(clamp01(o.t / 0.55));
@@ -1022,6 +1036,9 @@ export function Tree3D({ head, parents = [], branches, selected, onSelect, reduc
         bottom={layout.rootY}
         width={boxW}
         pose={subjectPose}
+        hangs={flat}
+        inside={inside}
+        insideOpacity={1 - hangAt.current}
         reduceMotion={reduceMotion}
         onHeight={setBoxH}
         onPress={() => {
@@ -1181,6 +1198,9 @@ function SubjectBox({
   bottom,
   width,
   pose,
+  hangs,
+  inside,
+  insideOpacity,
   reduceMotion,
   onHeight,
   onPress,
@@ -1190,6 +1210,11 @@ function SubjectBox({
   bottom: number;
   width: number;
   pose: PanePose;
+  /** A full screen (everything on it) hangs from its top edge; otherwise it stands on the trunk. */
+  hangs: boolean;
+  /** Everything about the audit, under its title. */
+  inside?: ReactNode;
+  insideOpacity: number;
   reduceMotion: boolean;
   onHeight(h: number): void;
   onPress(): void;
@@ -1206,14 +1231,12 @@ function SubjectBox({
   const look = glassLook(head.color, c.glass, head.working ? "strong" : "normal");
   const left = x - width / 2;
   const top = bottom - h;
-  // It stands on the trunk, so it turns and leans about its bottom edge.
-  const origin = "50% 100%";
+  // It stands on the trunk, so it turns and leans about its bottom edge; a full screen hangs from its top edge.
+  const origin = hangs ? "50% 0%" : "50% 100%";
   return (
     <>
       <Edge left={left} top={top} width={width} height={h} radius={16} line={1.5} pose={pose} color={look.edge} back={look.back} origin={origin} />
-      <Pressable
-        onPress={onPress}
-        accessible={false}
+      <View
         onLayout={(e) => {
           const next = Math.round(e.nativeEvent.layout.height);
           if (Math.abs(next - h) > 1) {
@@ -1236,6 +1259,7 @@ function SubjectBox({
           },
         ]}
       >
+      <Pressable onPress={onPress} accessible={false} style={styles.boxRow}>
         {head.thumbnail ? (
           <Pressable
             onPress={head.onOpenImage}
@@ -1284,6 +1308,9 @@ function SubjectBox({
           </View>
         </View>
       </Pressable>
+      {/* Everything about the audit, under its title on this same screen. */}
+      {inside ? <View style={[styles.inside, { borderTopColor: look.border, opacity: insideOpacity }]}>{inside}</View> : null}
+      </View>
     </>
   );
 }
@@ -1311,7 +1338,9 @@ const styles = StyleSheet.create({
   closedCard: { position: "absolute", left: 0, top: 0, justifyContent: "center" },
   details: { position: "absolute", left: 0, top: 0 },
   sheetBorder: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0 },
-  box: { position: "absolute", flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 16, borderWidth: 1.5 },
+  box: { position: "absolute", borderRadius: 16, borderWidth: 1.5 },
+  boxRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10 },
+  inside: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 2 },
   parent: { position: "absolute", justifyContent: "center", paddingHorizontal: 12, borderRadius: 13 },
   parentTitle: { fontSize: 14.5, fontWeight: "800", lineHeight: 19 },
   flex: { flex: 1 },

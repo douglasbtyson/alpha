@@ -41,6 +41,12 @@ interface Props {
   steerable?: boolean;
   /** Tapping what was audited, with no branch open (e.g. to go back from a parent's audits to this audit's branches). */
   onHead?(): void;
+  /**
+   * A finished audit: every branch (Insight, Authenticity, Signals, in the order given) is on the
+   * audit's own screen, under its title, instead of on a ring of screens. A parent's audits still
+   * show as a list under it.
+   */
+  merged?: boolean;
 }
 
 /**
@@ -49,7 +55,7 @@ interface Props {
  * the tree turns it to the front, then its screen grows with its details under its title. While a
  * drag turns the tree, the page doesn't scroll.
  */
-export function CheckTree({ head, parents, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, extra, footer, steerable = true, onHead }: Props) {
+export function CheckTree({ head, parents, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, extra, footer, steerable = true, onHead, merged = false }: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -84,7 +90,8 @@ export function CheckTree({ head, parents, topics, selected: chosen, onSelect, r
   const colorOf = (t: TreeTopic) => (t.glow ? c.tone.caution : branchColor(t, c));
   // Cards are small: a long badge ("Untrustworthy · High confidence") shows its first part there.
   const short = (b?: string) => (b && b.length > 16 ? b.split(" · ")[0] : b);
-  const branches: Branch3D[] = topics.map((t) => ({
+  // With everything on the audit's own screen, only a parent's audits are screens of their own.
+  const branches: Branch3D[] = (merged && !hang ? [] : topics).map((t) => ({
     id: t.id,
     title: t.title,
     // A parent's list has room for the whole badge ("Untrustworthy · 8").
@@ -121,6 +128,13 @@ export function CheckTree({ head, parents, topics, selected: chosen, onSelect, r
         onSelect={pick}
         reduceMotion={reduceMotion}
         width={width}
+        inside={
+          merged ? (
+            hang ? null : (
+              <Sections topics={topics} openLeaf={openLeaf} onToggleLeaf={toggleLeaf} onOpenUrl={onOpenUrl} onOpenReport={onOpenReport} reduceMotion={reduceMotion} />
+            )
+          ) : undefined
+        }
         detail={
           open ? (
             <BranchDetail
@@ -147,11 +161,52 @@ export function CheckTree({ head, parents, topics, selected: chosen, onSelect, r
   );
 }
 
+/**
+ * A finished audit's branches, one after another on its own screen, under its title: Insight,
+ * Authenticity, then Signals, each with everything it found.
+ */
+function Sections({
+  topics,
+  openLeaf,
+  onToggleLeaf,
+  onOpenUrl,
+  onOpenReport,
+  reduceMotion,
+}: {
+  topics: TreeTopic[];
+  openLeaf: string | null;
+  onToggleLeaf(id: string): void;
+  onOpenUrl(url: string): void;
+  onOpenReport(id: string): void;
+  reduceMotion: boolean;
+}) {
+  const c = useColors();
+  return (
+    <View>
+      {topics.map((t, i) => (
+        <View key={t.id}>
+          {i ? <View style={[styles.between, { backgroundColor: c.border }]} /> : null}
+          <BranchDetail
+            topic={t}
+            color={branchColor(t, c)}
+            openLeaf={openLeaf}
+            onToggleLeaf={onToggleLeaf}
+            onOpenUrl={onOpenUrl}
+            onOpenReport={onOpenReport}
+            reduceMotion={reduceMotion}
+          />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 interface DetailProps {
   topic: TreeTopic;
   color: string;
   openLeaf: string | null;
-  onClose(): void;
+  /** Closes an open branch's screen (none: it's a section of the audit's own screen, always open). */
+  onClose?(): void;
   onToggleLeaf(id: string): void;
   onOpenUrl(url: string): void;
   onOpenReport(id: string): void;
@@ -219,27 +274,38 @@ function BranchDetail({ topic, color, openLeaf, onClose, onToggleLeaf, onOpenUrl
       ),
     });
 
+  const title = (
+    <>
+      <View style={styles.railCol}>
+        <View style={[styles.bubble, styles.lifted, { borderColor: color, backgroundColor: topic.glow ? c.toneSoft.caution : c.surface2 }]}>
+          <Text style={styles.icon}>{topic.icon}</Text>
+        </View>
+      </View>
+      <View style={[styles.flex, styles.headLabel]}>
+        <Text style={[styles.topicTitle, { color: c.text }]}>{topic.title}</Text>
+        {topic.badge ? <Text style={[styles.small, { color }]}>{topic.badge}</Text> : null}
+      </View>
+    </>
+  );
   return (
     <View style={styles.detail}>
-      <Pressable
-        onPress={onClose}
-        style={styles.header}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: true }}
-        accessibilityLabel={`${topic.title}${topic.badge ? `, ${topic.badge}` : ""}`}
-        accessibilityHint="Closes this branch"
-      >
-        <View style={styles.railCol}>
-          <View style={[styles.bubble, styles.lifted, { borderColor: color, backgroundColor: topic.glow ? c.toneSoft.caution : c.surface2 }]}>
-            <Text style={styles.icon}>{topic.icon}</Text>
-          </View>
+      {onClose ? (
+        <Pressable
+          onPress={onClose}
+          style={styles.header}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: true }}
+          accessibilityLabel={`${topic.title}${topic.badge ? `, ${topic.badge}` : ""}`}
+          accessibilityHint="Closes this branch"
+        >
+          {title}
+          <Text style={[styles.close, { color: c.text3 }]}>✕</Text>
+        </Pressable>
+      ) : (
+        <View style={styles.header} accessible accessibilityRole="header" accessibilityLabel={`${topic.title}${topic.badge ? `, ${topic.badge}` : ""}`}>
+          {title}
         </View>
-        <View style={[styles.flex, styles.headLabel]}>
-          <Text style={[styles.topicTitle, { color: c.text }]}>{topic.title}</Text>
-          {topic.badge ? <Text style={[styles.small, { color }]}>{topic.badge}</Text> : null}
-        </View>
-        <Text style={[styles.close, { color: c.text3 }]}>✕</Text>
-      </Pressable>
+      )}
       {below.map((item) => (
         <Row key={item.key}>{item.node}</Row>
       ))}
@@ -401,6 +467,8 @@ const styles = StyleSheet.create({
   chevron: { fontSize: 14, lineHeight: 20, width: 18, textAlign: "center" },
   groupBody: { marginLeft: 4, marginTop: 6, marginBottom: 4, paddingLeft: 15, gap: 8 },
   extraGap: { marginTop: 14 },
+  // Between the sections on an audit's own screen.
+  between: { height: StyleSheet.hairlineWidth, marginHorizontal: SCREEN_PAD },
   // Kept at the bottom of the screen, see-through, so the starry sky shows behind it.
   bottom: { alignItems: "center", paddingTop: 6, paddingHorizontal: SCREEN_X },
 });

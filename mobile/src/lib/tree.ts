@@ -500,7 +500,7 @@ function flagLines(r: Report): TreeSummary["items"] {
   return items.filter((x) => x.label);
 }
 
-/** Gathers the sections into the three branches: Insight, Signals, Authenticity. */
+/** Gathers the sections into the three branches, in the order they show on the audit's screen: Insight, Authenticity, Signals. */
 function branches(root: TreeRoot, parts: TreeGroup[], r: Report): TreeTopic[] {
   const part = (id: string) => parts.find((p) => p.id === id);
   const some = (...ids: string[]) => ids.map(part).filter((p): p is TreeGroup => Boolean(p));
@@ -519,23 +519,6 @@ function branches(root: TreeRoot, parts: TreeGroup[], r: Report): TreeTopic[] {
       summary: { kind: "lines", head: verdictText(root), items: root.points.map((p) => ({ label: p, tone: root.tone })) },
     },
   ];
-
-  const red = part("red");
-  const green = part("green");
-  if (red || green) {
-    const severe = red?.leaves.some((l) => SEVERE.has(l.badge ?? "")) ?? false;
-    out.push({
-      id: "signals",
-      title: "Signals",
-      badge: [red && `${red.leaves.length} red`, green && `${green.leaves.length} green`].filter(Boolean).join(" · "),
-      tone: red ? (severe ? "bad" : "caution") : "good",
-      icon: "\u{1F6A6}",
-      detail: "",
-      leaves: [],
-      groups: some("red", "green"),
-      summary: { kind: "lines", items: flagLines(r) },
-    });
-  }
 
   const checks = some("media", "seller", "product", "websites", "sources");
   if (checks.length) {
@@ -559,6 +542,23 @@ function branches(root: TreeRoot, parts: TreeGroup[], r: Report): TreeTopic[] {
       leaves: [],
       groups: checks,
       summary: scores.length ? { kind: "scores", items: scores.map((x) => ({ label: x.label, value: String(x.score), tone: scoreTone(x.score) })) } : undefined,
+    });
+  }
+
+  const red = part("red");
+  const green = part("green");
+  if (red || green) {
+    const severe = red?.leaves.some((l) => SEVERE.has(l.badge ?? "")) ?? false;
+    out.push({
+      id: "signals",
+      title: "Signals",
+      badge: [red && `${red.leaves.length} red`, green && `${green.leaves.length} green`].filter(Boolean).join(" · "),
+      tone: red ? (severe ? "bad" : "caution") : "good",
+      icon: "\u{1F6A6}",
+      detail: "",
+      leaves: [],
+      groups: some("red", "green"),
+      summary: { kind: "lines", items: flagLines(r) },
     });
   }
   return out;

@@ -67,16 +67,16 @@ describe("evidence tree", () => {
     });
   }
 
-  it("has three branches: Insight, Signals, and Authenticity", () => {
+  it("has three sections, in order: Insight, Authenticity, and Signals", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
-    expect(t.topics.map((x) => x.title)).toEqual(["Insight", "Signals", "Authenticity"]);
-    expect(t.topics.map((x) => x.id)).toEqual(["insight", "signals", "authenticity"]);
+    expect(t.topics.map((x) => x.title)).toEqual(["Insight", "Authenticity", "Signals"]);
+    expect(t.topics.map((x) => x.id)).toEqual(["insight", "authenticity", "signals"]);
     // Insight: the verdict and the claims (and related audits when there are some).
     expect(t.topics[0]!.groups!.map((g) => g.id)).toEqual(["verdict", "news"]);
     // Signals: red and green flags together.
-    expect(t.topics[1]!.groups!.map((g) => g.id)).toEqual(["red", "green"].filter((id) => groupOf(t, id)));
+    expect(t.topics[2]!.groups!.map((g) => g.id)).toEqual(["red", "green"].filter((id) => groupOf(t, id)));
     // Authenticity: what was checked for being genuine, then the sources at the bottom.
-    const auth = t.topics[2]!.groups!.map((g) => g.id);
+    const auth = t.topics[1]!.groups!.map((g) => g.id);
     expect(auth[auth.length - 1]).toBe("sources");
     expect(auth).toContain("media");
   });

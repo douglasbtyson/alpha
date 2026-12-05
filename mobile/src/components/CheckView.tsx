@@ -162,18 +162,18 @@ function useRelated(client: Client | null, id: string): [RelatedAudits | null, (
 }
 
 /**
- * A finished audit: its two parents (Recent Audits, Similar Audits) and what was audited at the top,
- * then the verdict and the rest of the audit as branches. Tap a parent and, with this audit staying
- * where it is, its branches fade out and the parent's other audits fade in below it as a list (newest
- * or most alike first), hanging from the parent; the other parent fades to 30%. Tap one to open it,
- * or tap the parent again, or this audit, to go back to this audit's own branches.
+ * A finished audit: its two parents (Recent Audits, Similar Audits) above it, and one screen with
+ * what was audited at the top and, under that title, Insight, Authenticity and Signals. Tap a parent
+ * and, with this audit staying where it is, its sections fold away and the parent's other audits fade
+ * in below it as a list (newest or most alike first), hanging from the parent; the other parent fades
+ * to 30%. Tap one to open it, or tap the parent again, or this audit's title, to go back.
  */
 function Done({ record, client, via, onChanged }: { record: AnalysisRecord; client: Client | null; via?: string; onChanged(): void }) {
   const c = useColors();
   const { reduceMotion } = useSettings();
   const tree = useMemo(() => buildTree(record), [record]);
   const [related, loadRelated] = useRelated(client, record.id);
-  // The parent whose audits are showing, or null for this audit's own branches.
+  // The parent whose audits are showing, or null for this audit's own sections.
   const [chosen, setChosen] = useState<UmbrellaKind | null>(null);
   const [viewing, setViewing] = useState(false);
   const { root } = tree;
@@ -193,7 +193,7 @@ function Done({ record, client, via, onChanged }: { record: AnalysisRecord; clie
     id: k,
     title: UMBRELLA[k].title,
     color: k === "recent" ? c.accent : c.hue.violet,
-    hint: shown === k ? "Goes back to this audit's branches" : k === "recent" ? "Shows the latest audits under this one" : "Shows audits like this one under it",
+    hint: shown === k ? "Goes back to this audit's sections" : k === "recent" ? "Shows the latest audits under this one" : "Shows audits like this one under it",
     onPress: () => void choose(k),
     chosen: shown === k,
     dim: shown !== null && shown !== k,
@@ -203,7 +203,7 @@ function Done({ record, client, via, onChanged }: { record: AnalysisRecord; clie
 
   return (
     <>
-      {/* One tree throughout, so choosing a parent stays in the same 3D scene and starry sky. */}
+      {/* One scene throughout, so choosing a parent stays in the same 3D scene and starry sky. Everything is on the audit's own screen (merged). */}
       <CheckTree
         head={{
           value: root.value,
@@ -230,6 +230,7 @@ function Done({ record, client, via, onChanged }: { record: AnalysisRecord; clie
         footer={<Dispute record={record} client={client} onDisputed={onChanged} />}
         reduceMotion={reduceMotion}
         onOpenUrl={openLink}
+        merged
       />
       <ImageViewer
         visible={viewing}
