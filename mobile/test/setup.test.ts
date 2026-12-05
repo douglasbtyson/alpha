@@ -32,7 +32,7 @@ describe("the double-tap audit checklist", () => {
     const steps = setupSteps(all);
     expect(steps.map((s) => s.id)).toEqual(["notifications", "banners", "shortcut", "backtap"]);
     expect(steps.every((s) => s.state === "done")).toBe(true);
-    expect(steps[2]!.detail).toBe("Working: it last sent an audit 5 min ago.");
+    expect(steps[2]!.detail).toBe("Working: it last sent a scoop 5 min ago.");
     expect(setupSummary(steps).text).toBe("All set");
   });
 

@@ -1,6 +1,6 @@
 /**
- * The 3D evidence tree's geometry: what was audited sits in a box at the top of a trunk, and every
- * branch of the audit spreads out from the bottom of the trunk at the same height, in a ring, like
+ * The 3D evidence tree's geometry: what was scooped sits in a box at the top of a trunk, and every
+ * branch of the scoop spreads out from the bottom of the trunk at the same height, in a ring, like
  * the spokes of an umbrella. We look down on the ring a little, so the front branches are lower and
  * larger and the back ones higher and smaller, and every branch stays in view. On its own the tree
  * only sways a few degrees (see sway.ts); dragging it turns and tips it, within strict limits (STEER),
@@ -151,38 +151,41 @@ export function edgePoint(from: { x: number; y: number }, to: { x: number; y: nu
 }
 
 /**
- * An audit's two parents, Recent Audits and Similar Audits: small glass screens side by side above
- * the subject's screen, each joined to the middle of its top edge by a diagonal arm, like the trunk
- * under it. They sit a little behind the subject's screen, so when the tree turns they shift a
- * little the other way and the arms swing with them.
+ * A finished scoop's child screens, the Full Scoop and its alternatives (Top Alternatives or
+ * Alternative Sources): small glass screens side by side under the scoop's screen, each hanging from
+ * the middle of its bottom edge on a diagonal arm. They sit a little in front of the scoop's screen,
+ * so when the tree turns they shift a little with it and the arms swing. Tapping one opens the next
+ * screen under them, grown out of it.
  */
-export const PARENTS = {
-  /** A parent screen's height, and the room under it for the arms, down to the subject's screen. */
+export const CHILDREN = {
+  /** A child screen's height, and the room above it for the arms, up to the scoop's screen. */
   h: 46,
-  arm: 44,
-  /** The widest a parent screen gets, the room between two, and their distance from the sides of the phone. */
-  maxW: 168,
+  arm: 40,
+  /** The widest a child screen gets, the room between two, and their distance from the sides of the phone. */
+  maxW: 172,
   gap: 14,
   edge: 14,
-  /** How far behind the subject's screen they sit (points). */
-  back: 60,
-  /** Where an arm meets its parent: this share of the way from the parent's middle toward the trunk. */
+  /** How far in front of the scoop's screen they sit (points). */
+  front: 50,
+  /** Where an arm meets its child: this share of the way from the child's middle toward the trunk. */
   attach: 0.3,
+  /** The room between the children and the screen one of them opens. */
+  open: 22,
 };
 
-/** Where `n` parents sit across a stage `width` wide: each one's middle and width. */
-export function parentSpots(width: number, n: number): { x: number; w: number }[] {
+/** Where `n` children sit across a stage `width` wide: each one's middle and width. */
+export function childSpots(width: number, n: number): { x: number; w: number }[] {
   if (n <= 0) return [];
-  const usable = Math.min(width - 2 * PARENTS.edge, 380);
-  const w = Math.min(PARENTS.maxW, (usable - PARENTS.gap * (n - 1)) / n);
-  const span = w * n + PARENTS.gap * (n - 1);
+  const usable = Math.min(width - 2 * CHILDREN.edge, 380);
+  const w = Math.min(CHILDREN.maxW, (usable - CHILDREN.gap * (n - 1)) / n);
+  const span = w * n + CHILDREN.gap * (n - 1);
   const first = width / 2 - span / 2 + w / 2;
-  return Array.from({ length: n }, (_, i) => ({ x: first + i * (w + PARENTS.gap), w }));
+  return Array.from({ length: n }, (_, i) => ({ x: first + i * (w + CHILDREN.gap), w }));
 }
 
-/** Where a parent's middle (`x`) is seen when the tree is turned by `yaw` radians about `cx`: it sits PARENTS.back behind. */
-export function parentShift(x: number, cx: number, yaw: number): number {
-  return cx + (x - cx) * Math.cos(yaw) - PARENTS.back * Math.sin(yaw);
+/** Where a child's middle (`x`) is seen when the tree is turned by `yaw` radians about `cx`: it sits CHILDREN.front in front. */
+export function childShift(x: number, cx: number, yaw: number): number {
+  return cx + (x - cx) * Math.cos(yaw) + CHILDREN.front * Math.sin(yaw);
 }
 
 /** The signed shortest turn from a to b. */

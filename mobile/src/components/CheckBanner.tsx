@@ -6,10 +6,10 @@ import { bannerFor } from "../lib/banner";
 import { useColors } from "../lib/theme";
 
 /**
- * A slim bar under the title bar while an audit runs: "Auditing · 0:45" over the stage it's on, the
+ * A slim bar under the title bar while a scoop runs: "Getting the scoop · 0:45" over the stage it's on, the
  * latest line of its progress (up to two lines of it, like "Searched: “shark on the highway”").
- * Then the verdict for a minute once it's done. Tap to open the audit. Screens that already show
- * the audit's progress pass `viewing` so the bar doesn't repeat it.
+ * Then the verdict for a minute once it's done. Tap to open the scoop. Screens that already show
+ * the scoop's progress pass `viewing` so the bar doesn't repeat it.
  */
 export function CheckBanner({ viewing }: { viewing: string | null }) {
   const c = useColors();
@@ -17,7 +17,7 @@ export function CheckBanner({ viewing }: { viewing: string | null }) {
   const [, setTick] = useState(0);
   const running = jobs.some((j) => j.status === "running");
 
-  // Re-render every second while an audit runs, so the timer counts up.
+  // Re-render every second while a scoop runs, so the timer counts up.
   useEffect(() => {
     if (!jobs.length) return;
     const t = setInterval(() => setTick((n) => n + 1), running ? 1000 : 5000);
@@ -35,10 +35,10 @@ export function CheckBanner({ viewing }: { viewing: string | null }) {
   const tone = state.kind === "done" ? c.tone[state.tone] : state.kind === "failed" ? c.tone.bad : c.accent;
   const title =
     state.kind === "running"
-      ? `Auditing · ${state.elapsed}${state.others ? ` · ${state.others + 1} audits running` : ""}`
+      ? `Getting the scoop · ${state.elapsed}${state.others ? ` · ${state.others + 1} scoops running` : ""}`
       : state.kind === "done"
         ? state.title
-        : "The audit didn't finish";
+        : "The scoop didn't finish";
   const detail = state.kind === "running" ? (state.step ?? "Starting…") : state.kind === "done" ? state.headline : state.message;
 
   return (
@@ -46,7 +46,7 @@ export function CheckBanner({ viewing }: { viewing: string | null }) {
       <Pressable
         onPress={open}
         accessibilityRole="button"
-        accessibilityLabel={`${title}. ${detail}. Open the audit.`}
+        accessibilityLabel={`${title}. ${detail}. Open the scoop.`}
         accessibilityLiveRegion="polite"
         style={({ pressed }) => [styles.bar, { backgroundColor: c.surface, borderColor: c.border, borderLeftColor: tone, opacity: pressed ? 0.85 : 1 }]}
       >

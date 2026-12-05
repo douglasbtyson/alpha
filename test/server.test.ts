@@ -180,7 +180,7 @@ describe("HTTP API", () => {
       expect(img.headers["content-type"]).toBe("image/png");
       expect(img.headers["cache-control"]).toContain("immutable");
       expect(Buffer.compare(img.body as Buffer, png)).toBe(0);
-      // Audits from links or text have no original; deleting an audit deletes its original.
+      // Scoops from links or text have no original; deleting a scoop deletes its original.
       await request(app).get("/api/reports/nope-nope-nope/original").expect(404);
       await request(app).delete(`/api/reports/${res.body.id}`).expect(204);
       expect(await store.original(res.body.id)).toBeNull();
@@ -478,7 +478,7 @@ describe("HTTP API", () => {
     });
 
     /**
-     * The story check runs alongside the audit. `during` is the second audit's model: it decides when
+     * The story check runs alongside the scoop. `during` is the second scoop's model: it decides when
      * the story check may answer (`release`) and waits for it with `settled`.
      */
     async function raceApp(during: (ctx: { release(): void; settled(): Promise<void> }) => Streamer) {

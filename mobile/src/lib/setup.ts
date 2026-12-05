@@ -1,5 +1,5 @@
 /**
- * Pure helpers for the Double-tap audit page (one-tap Back Tap setup, and the checklist that says
+ * Pure helpers for the Double-tap scoop page (one-tap Back Tap setup, and the checklist that says
  * which steps are done). No React Native imports, so they are unit-tested.
  */
 
@@ -58,7 +58,7 @@ export interface SetupFacts {
   /** Whether the app is connected to a troonooz server. */
   connected: boolean;
   /**
-   * When the shortcut last sent something to audit: an ISO time, null if never, undefined if the
+   * When the shortcut last sent something to scoop: an ISO time, null if never, undefined if the
    * server didn't say (offline, or a server from before the checklist).
    */
   shortcutUsedAt: string | null | undefined;
@@ -76,7 +76,7 @@ export function agoText(ms: number): string {
   return `${d} ${d === 1 ? "day" : "days"} ago`;
 }
 
-/** The four steps of setting up a double-tap audit, each with whether it's done. */
+/** The four steps of setting up a double-tap scoop, each with whether it's done. */
 export function setupSteps(f: SetupFacts): SetupStep[] {
   const used = typeof f.shortcutUsedAt === "string" && !Number.isNaN(Date.parse(f.shortcutUsedAt)) ? Date.parse(f.shortcutUsedAt) : null;
   const ago = used !== null ? agoText(f.now - used) : "";
@@ -84,7 +84,7 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
   const notifications: SetupStep = { id: "notifications", title: "Notifications", state: "unknown", detail: "Checking…" };
   if (f.permission === "granted") {
     if (!f.connected) Object.assign(notifications, { state: "todo", detail: "Allowed. Connect to your troonooz server to finish." });
-    else if (f.registered) Object.assign(notifications, { state: "done", detail: "On: each audit shows its progress and verdict." });
+    else if (f.registered) Object.assign(notifications, { state: "done", detail: "On: each scoop shows its progress and verdict." });
     else if (f.registered === false) Object.assign(notifications, { state: "todo", detail: "Allowed, but your troonooz server didn't answer." });
   } else if (f.permission === "denied") Object.assign(notifications, { state: "todo", detail: "Off for troonooz." });
   else if (f.permission === "undetermined") Object.assign(notifications, { state: "todo", detail: "Not turned on yet." });
@@ -93,19 +93,19 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
   if (f.permission === "denied" || f.permission === "undetermined") Object.assign(banners, { state: "todo", detail: "Turn on notifications first." });
   else if (f.banners === "persistent") Object.assign(banners, { state: "done", detail: "Persistent: each step stays at the top until the next one." });
   else if (f.banners === "temporary") Object.assign(banners, { state: "todo", detail: "Temporary: each step disappears after a few seconds." });
-  else if (f.banners === "off") Object.assign(banners, { state: "todo", detail: "Off: audits don't show at the top of the screen." });
+  else if (f.banners === "off") Object.assign(banners, { state: "todo", detail: "Off: scoops don't show at the top of the screen." });
   else if (f.banners === "unknown") Object.assign(banners, { state: "unknown", detail: "iOS didn't say. Check Banner Style in troonooz's notification settings." });
 
   const shortcut: SetupStep = { id: "shortcut", title: "Shortcut", state: "unknown", detail: "Checking…" };
   if (!f.connected) Object.assign(shortcut, { state: "todo", detail: "Connect to your troonooz server first." });
-  else if (used !== null) Object.assign(shortcut, { state: "done", detail: `Working: it last sent an audit ${ago}.` });
+  else if (used !== null) Object.assign(shortcut, { state: "done", detail: `Working: it last sent a scoop ${ago}.` });
   else if (f.shortcutUsedAt === null) Object.assign(shortcut, { state: "todo", detail: "Not used yet: add it, then double-tap to try it." });
   else if (f.shortcutUsedAt === undefined) Object.assign(shortcut, { state: "unknown", detail: "Couldn't check: your troonooz server didn't say (it may need updating)." });
 
-  // iOS gives apps no way to read the Back Tap setting; a double-tap audit arriving is the best sign.
+  // iOS gives apps no way to read the Back Tap setting; a double-tap scoop arriving is the best sign.
   const backtap: SetupStep =
     used !== null
-      ? { id: "backtap", title: "Back Tap", state: "done", detail: `Looks set up: your last double-tap audit was ${ago}.` }
+      ? { id: "backtap", title: "Back Tap", state: "done", detail: `Looks set up: your last double-tap scoop was ${ago}.` }
       : { id: "backtap", title: "Back Tap", state: "unknown", detail: "iOS doesn't let apps check this. Once it's on, double-tap the back of your iPhone to test it." };
 
   return [notifications, banners, shortcut, backtap];

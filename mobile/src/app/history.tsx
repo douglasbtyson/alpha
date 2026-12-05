@@ -10,7 +10,7 @@ import { useColors } from "../lib/theme";
 import type { RecordSummary } from "../lib/types";
 import { usePickCheck } from "../lib/usePickCheck";
 
-/** Every audit on the server, newest first. Tap one to open it in 3D. */
+/** Every scoop on the server, newest first. Tap one to open it in 3D. */
 export default function History() {
   const c = useColors();
   const { server, client } = useSettings();
@@ -36,7 +36,7 @@ export default function History() {
     }, [load]),
   );
 
-  // When an audit finishes (however it was started), show it here.
+  // When a scoop finishes (however it was started), show it here.
   const finished = activeJobs
     .filter((j) => j.status !== "running")
     .map((j) => j.id)
@@ -55,8 +55,8 @@ export default function History() {
     <View style={styles.head}>
       {server ? (
         <Button
-          title="New Audit"
-          accessibilityHint="Pick a screenshot or photo to audit"
+          title="New Scoop"
+          accessibilityHint="Pick a screenshot or photo to scoop"
           busy={busy}
           onPress={async () => {
             const id = await pick();
@@ -79,7 +79,7 @@ export default function History() {
       ListHeaderComponent={header}
       contentContainerStyle={styles.list}
       refreshControl={server ? <RefreshControl refreshing={refreshing} onRefresh={refresh} /> : undefined}
-      ListEmptyComponent={server && reports ? <Body muted>No audits yet.</Body> : undefined}
+      ListEmptyComponent={server && reports ? <Body muted>No scoops yet.</Body> : undefined}
       renderItem={({ item }) => <ReportRow item={item} image={item.thumbnail_url && client ? client.image(item.thumbnail_url) : item.thumbnail ? { uri: item.thumbnail } : null} />}
       initialNumToRender={8}
       windowSize={5}
@@ -92,7 +92,7 @@ function ReportRow({ item, image }: { item: RecordSummary; image: { uri: string;
   const tone = scoreTone(item.trust_score, item.rating);
   const [ratingLabel] = label(OVERALL, item.rating);
   const kind = [CONTENT_TYPES[item.content_type], item.platform].filter(Boolean).join(" · ");
-  // The audit's own title ("Dallas Airport iPad Theft"), never the verdict words ("Recycled hoax: …").
+  // The scoop's own title ("Dallas Airport iPad Theft"), never the verdict words ("Recycled hoax: …").
   const title = auditTitle(item);
   return (
     <Pressable
@@ -122,7 +122,7 @@ function ReportRow({ item, image }: { item: RecordSummary; image: { uri: string;
   );
 }
 
-// Compact rows (about half the height they were): one line for the audit's title, one for the verdict,
+// Compact rows (about half the height they were): one line for the scoop's title, one for the verdict,
 // kind and time, small margins.
 const styles = StyleSheet.create({
   list: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 40, gap: 6 },

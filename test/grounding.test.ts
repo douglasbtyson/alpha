@@ -69,4 +69,20 @@ describe("UrlLedger", () => {
     expect(report.reviews.source_url).toBe("");
     expect(unseen).toEqual([SAMPLE_NEWS_REPORT.sources[1]!.url, invented]);
   });
+
+  it("keeps an alternative's link when the research surfaced that page or another page on its site", () => {
+    const ledger = new UrlLedger();
+    ledger.add("https://www.apple.com/shop/buy-ipad/ipad");
+    const input = {
+      ...SAMPLE_NEWS_REPORT,
+      alternatives: [
+        { name: "Apple Store", why: "Official seller", url: "https://apple.com" },
+        { name: "Made-up Shop", why: "Cheaper", url: "https://made-up-shop.example/deal" },
+        { name: "No link", why: "Well known", url: "" },
+      ],
+    };
+    const { report, unseen } = applyGrounding(input, ledger, []);
+    expect(report.alternatives.map((a) => a.url)).toEqual(["https://apple.com", "", ""]);
+    expect(unseen).toContain("https://made-up-shop.example/deal");
+  });
 });

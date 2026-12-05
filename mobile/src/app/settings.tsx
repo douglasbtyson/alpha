@@ -40,7 +40,7 @@ export default function SettingsScreen() {
         if (!effective) throw new Error("Connected, but this server needs its API token. Type it above and tap Save and test again.");
         await makeClient(origin, effective).reports(1);
       }
-      const models = h.demo ? "demo mode (sample results)" : `${h.model}${h.quick_model ? `, quick audits on ${h.quick_model}` : ""}`;
+      const models = h.demo ? "demo mode (sample results)" : `${h.model}${h.quick_model ? `, quick scoops on ${h.quick_model}` : ""}`;
       setStatus({
         ok: h.claude_configured,
         text: h.claude_configured ? `Connected. troonooz is running with ${models}.` : "Connected, but the server has no Claude API key yet. Add one on the computer and restart troonooz.",
@@ -110,7 +110,7 @@ export default function SettingsScreen() {
             ]}
           />
           <Body muted style={styles.small}>
-            For screenshots and photos you audit from the app.{" "}
+            For screenshots and photos you scoop from the app.{" "}
             {mode === "quick" ? "Quick uses a lighter model and a few searches: usually under a minute." : "Thorough verifies the key claims with several searches: usually 1–2 minutes."}
             {reduceMotion ? " Reduce Motion is on, so the 3D tree won't turn by itself." : ""}
           </Body>

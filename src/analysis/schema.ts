@@ -94,8 +94,11 @@ export const ISSUE_SIGNALS = ["concern", "reassuring", "neutral"] as const;
 export const REVIEW_KINDS = ["customer_reviews", "coverage"] as const;
 export const REVIEW_TONES = ["positive", "mixed", "negative", "none"] as const;
 
-/** The most key issues an audit's one-screen briefing shows. */
+/** The most key issues a scoop's one-screen briefing shows. */
 export const MAX_KEY_ISSUES = 3;
+
+/** The most alternatives a scoop lists (Top Alternatives, or Alternative Sources). */
+export const MAX_ALTERNATIVES = 3;
 
 const score = (what: string) =>
   z.number().describe(`Integer 0-100. ${what}`);
@@ -243,6 +246,18 @@ const ReviewsSchema = z.object({
   source_url: z.string().describe('The URL from your research that best backs this. "" if none.'),
 });
 
+const AlternativeSchema = z.object({
+  name: z
+    .string()
+    .describe('A product, seller, or outlet, in 1-4 words (under 30 characters), e.g. "Apple Store", "Best Buy", "AP News", "Snopes".'),
+  why: z
+    .string()
+    .describe(
+      'Why it is a better choice, specific and concrete, in about 8 words (under 55 characters), e.g. "Official seller; same iPad from $329" or "Traces the photo to a 2011 hurricane".',
+    ),
+  url: z.string().describe('Its page from your research (the product, the store, or the article). "" if none.'),
+});
+
 export const ReportSchema = z.object({
   verdict: z.object({
     true_story_wrong_date: z
@@ -319,6 +334,11 @@ export const ReportSchema = z.object({
     .describe("The most important reassuring signals across news, seller, product, and media (at most 5). Each one a plain string (not an object like red_flags): a short phrase that fits on one line of a phone, about 6 words (under 40 characters). [] if none."),
   recommendations: z.array(z.string()).describe("Concrete next steps for the reader (1-3), under 12 words each."),
   sources: z.array(SourceSchema).describe("The sources your verdict relies on."),
+  alternatives: z
+    .array(AlternativeSchema)
+    .describe(
+      `Better choices for the reader, best first (at most ${MAX_ALTERNATIVES}). When something is sold or promoted: trustworthy alternatives, such as the official store, a reputable retailer, or a better-reviewed product. Otherwise, for a post, article, claim, image, or story: reliable sources that cover the same story (fact-checkers, reputable outlets, official sources). Only real, well-known ones you are confident about. [] if none.`,
+    ),
   limitations: z.array(z.string()).describe("What you could not check, briefly (1-3 short items)."),
 });
 
@@ -358,6 +378,7 @@ function cleanTag(tag: string | undefined, trueStoryWrongDate: boolean): string 
 }
 
 export type Reviews = z.infer<typeof ReviewsSchema>;
+export type Alternative = z.infer<typeof AlternativeSchema>;
 
 /** What a report says when there are no reviews or reactions to report. */
 export const NO_REVIEWS: Reviews = { kind: "coverage", source: "", rating: "", count: "", tone: "none", text: "", source_url: "" };
@@ -392,6 +413,10 @@ export function normalizeReport(report: Report): Report {
       .filter((k) => k.text)
       .slice(0, MAX_KEY_ISSUES),
     reviews: normalizeReviews(report.reviews),
+    alternatives: (report.alternatives ?? [])
+      .map((a) => ({ name: a.name.trim(), why: a.why.trim(), url: a.url.trim() }))
+      .filter((a) => a.name)
+      .slice(0, MAX_ALTERNATIVES),
     summary: report.summary.trim(),
     content: {
       ...report.content,

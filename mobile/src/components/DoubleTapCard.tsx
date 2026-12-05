@@ -7,8 +7,8 @@ import { useSetupStatus } from "../lib/setupStatus";
 import { useColors } from "../lib/theme";
 
 /**
- * Settings' Double-tap audit card: whether each step (notifications, banners, the shortcut, Back
- * Tap) is set up, with a link to every step that isn't, and a button to the Double-tap audit page.
+ * Settings' Double-tap scoop card: whether each step (notifications, banners, the shortcut, Back
+ * Tap) is set up, with a link to every step that isn't, and a button to the Double-tap scoop page.
  */
 export function DoubleTapCard({ style }: { style?: object }) {
   const c = useColors();
@@ -16,23 +16,23 @@ export function DoubleTapCard({ style }: { style?: object }) {
   const allSet = status.summary.done === status.summary.total;
 
   if (!notificationsAvailable) {
-    return <Button title="Set up double-tap audit" kind="secondary" onPress={() => router.push("/backtap")} style={style} />;
+    return <Button title="Set up double-tap scoop" kind="secondary" onPress={() => router.push("/backtap")} style={style} />;
   }
   return (
     <Card style={style}>
       <View style={styles.head}>
         <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
-          Double-tap audit
+          Double-tap scoop
         </Text>
         <Text style={[styles.summary, { color: allSet ? c.tone.good : c.text2 }]} accessibilityLiveRegion="polite">
           {status.summary.text}
         </Text>
       </View>
       <Body muted style={styles.small}>
-        Double-tap the back of your iPhone to audit what's on screen.
+        Double-tap the back of your iPhone to get the scoop on what's on screen.
       </Body>
       <SetupChecklist steps={status.steps} onGo={(step) => router.push({ pathname: "/backtap", params: { step } })} />
-      <Button title={allSet ? "Open Double-tap audit" : "Finish setting up"} kind="secondary" onPress={() => router.push("/backtap")} style={styles.gap} />
+      <Button title={allSet ? "Open Double-tap scoop" : "Finish setting up"} kind="secondary" onPress={() => router.push("/backtap")} style={styles.gap} />
     </Card>
   );
 }

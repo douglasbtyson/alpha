@@ -1,16 +1,16 @@
 # troonooz
 
-**Can you trust it?** troonooz uses Claude to audit screenshots of social media posts and content captured from your browser for three things:
+**Can you trust it?** troonooz uses Claude to scoop screenshots of social media posts and content captured from your browser for three things:
 
-| Audit | What it looks at |
+| Scoop | What it looks at |
 |---|---|
 | **News legitimacy** | Pulls out the verifiable claims, searches for independent corroboration, and flags recycled stories, impersonated or satirical sources, misattributed quotes, and manipulation tactics. |
 | **Vendor trustworthiness** | Identifies the seller, store, or advertiser; looks up reviews, complaints, regulator warnings, and domain age; spots scam patterns like fake discounts, countdown urgency, and payment methods with no buyer protection. |
 | **Image & video authenticity** | Zooms into fine detail for signs of AI generation or editing, spots fabricated post and article screenshots, reads embedded provenance metadata (C2PA, IPTC AI labels, generator settings), samples frames from video, and searches for the original context. |
 
-troonooz also remembers what it has learned. If someone audits content that was already audited, they get the earlier result instantly at no cost. Findings about claims, sellers, accounts, and images also carry over to new audits (see [Shared knowledge](#shared-knowledge)).
+troonooz also remembers what it has learned. If someone scoops content that was already scooped, they get the earlier result instantly at no cost. Findings about claims, sellers, accounts, and images also carry over to new scoops (see [Shared knowledge](#shared-knowledge)).
 
-Every report opens with a short briefing that fits on one phone screen, under a single trust score: the verdict's headline, a brief synopsis, the **key issues** (each with the site that backs it), **reviews** (what customers say, or for posts and stories what fact-checkers and others say), and the **bottom line**. Everything else is folded underneath as the **full audit**, including a plain-language **What's going on** with **Explain more** for deeper background (who's involved, how we got here, why it's circulating, what's disputed).
+Every report opens with a short briefing that fits on one phone screen, under a single trust score: the verdict's headline, a brief synopsis, the **key issues** (each with the site that backs it), **reviews** (what customers say, or for posts and stories what fact-checkers and others say), and the **bottom line**. Under it, **Sources** folds out the sources it used, and two more screens open from it: **Full Scoop**, with everything else, and **Top Alternatives** (for something sold or promoted: up to three trustworthy places to buy it or better products) or **Alternative Sources** (for articles, posts, and claims: up to three reliable outlets covering the same story). The full report includes a plain-language **What's going on** with **Explain more** for deeper background (who's involved, how we got here, why it's circulating, what's disputed).
 
 Every report has one overall trust score (0–100), a verdict and confidence level, red and green flags, per-section findings, recommendations, cited sources, and stated limitations. Each cited source is checked against the URLs the research actually returned, and any source that wasn't among them is flagged.
 
@@ -21,13 +21,13 @@ Every report has one overall trust score (0–100), a verdict and confidence lev
 - **30–49:** questionable
 - **0–29:** false, fabricated, or a likely scam
 
-The trust score is the only score a report shows: a horizontal bar on the website, and a number next to the audit's title in the app (no circle around it), with the verdict in a few words under the title ("True story • wrong date"). A true story shared with the wrong date (an old story passed off as new) scores at least 50: its facts hold up, only the timing is wrong. The full audit's sections (the claims, the seller, the product, which is judged separately from the seller, the images, and the websites) say what they found in words, such as "Likely scam", "Poor", or "Manipulated", with no scores of their own. Every report says **why** it got its score and **what would raise it** (under What's going on). Content with nothing to verify (an ordinary chat, a settings screen, a personal photo with no claim) is rated **Nothing to verify** and shows no number. A score of 100 needs strong independent confirmation, so everyday content that only "looks fine" lands lower by design.
+The trust score is the only score a report shows: a horizontal bar on the website, and a number next to the scoop's title in the app (no circle around it), with the verdict in a few words under the title ("True story • wrong date"). A true story shared with the wrong date (an old story passed off as new) scores at least 50: its facts hold up, only the timing is wrong. Full Scoop's sections (the claims, the seller, the product, which is judged separately from the seller, the images, and the websites) say what they found in words, such as "Likely scam", "Poor", or "Manipulated", with no scores of their own. Every report says **why** it got its score and **what would raise it** (under What's going on). Content with nothing to verify (an ordinary chat, a settings screen, a personal photo with no claim) is rated **Nothing to verify** and shows no number. A score of 100 needs strong independent confirmation, so everyday content that only "looks fine" lands lower by design.
 
 There are several ways to submit content:
 
 - **Web app**: drop, paste (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>V</kbd>), or browse for screenshots, photos, and videos, and add text or links.
-- **Chrome extension**: select a post or area on any page, audit the whole visible page, capture frames from a playing video, or right-click an image, link, or selected text.
-- **iPhone**: double-tap the back of the phone to audit whatever is on screen, and read the result in the browser or in the **troonooz iPhone app**, which shows each audit as a 3D evidence tree.
+- **Chrome extension**: select a post or area on any page, scoop the whole visible page, capture frames from a playing video, or right-click an image, link, or selected text.
+- **iPhone**: double-tap the back of the phone to scoop whatever is on screen, and read the result in the browser or in the **troonooz iPhone app**, which shows each scoop as a 3D evidence tree.
 
 ## Quick start
 
@@ -39,13 +39,13 @@ export ANTHROPIC_API_KEY=sk-ant-...      # or put it in .env (see .env.example),
 npm run dev                              # http://localhost:8787
 ```
 
-To try the interface without an API key, run `npm run demo`. Every audit then returns one of two fixed sample reports, and they are clearly labeled as demo data.
+To try the interface without an API key, run `npm run demo`. Every scoop then returns one of two fixed sample reports, and they are clearly labeled as demo data.
 
 For production, run `npm run build && npm start`.
 
 ### Scan your iPhone screen
 
-troonooz can audit whatever is on your iPhone's screen (social media apps, Safari, messages, anything). Double-tap the back of the phone and a Shortcut screenshots the current app, sends it to troonooz, and opens the result: the verdict and its one-screen briefing (synopsis, key issues, reviews, bottom line), with the full audit folded underneath. iOS doesn't let apps read other apps' screens, so a screenshot is how this works.
+troonooz can scoop whatever is on your iPhone's screen (social media apps, Safari, messages, anything). Double-tap the back of the phone and a Shortcut screenshots the current app, sends it to troonooz, and opens the result: the verdict and its one-screen briefing (synopsis, key issues, reviews, bottom line), with Full Scoop and the alternatives a tap away. iOS doesn't let apps read other apps' screens, so a screenshot is how this works.
 
 1. **Connect the phone to troonooz with [Tailscale](https://tailscale.com)** (free for personal use). Install it on the PC running troonooz and on the iPhone, and sign in to the same account on both. Then run this once on the PC:
    ```
@@ -64,23 +64,23 @@ If the Shortcut opens the wrong address, the Phone page says so and gives the li
 
 ### The troonooz iPhone app
 
-Instead of opening results in Safari, the Shortcut can open them in the troonooz app (in `mobile/`). The app opens straight into a **3D evidence tree** of the audit running now, or of the most recent audit, and whenever a new audit starts (from Back Tap, the Share sheet, or the computer) it goes straight to that audit's screen. On its own the tree doesn't spin; it sways very slowly, a few degrees side to side and up and down (never more than 5°). **Drag it sideways** to turn it (never more than 28° each way) and up or down to tip it a little: the subject's screen at the top stays put in the middle while the tree moves under it, and a moment after you let go the tree turns back to face you. While a new audit is still running, sideways swipes do nothing (the tree doesn't turn and the screen doesn't swipe back), so nothing moves under your finger as branches grow. The tree floats in a starry sky, and every block of text on it sits on a see-through **glass screen** with a visible thickness that turns in 3D with the tree:
+Instead of opening results in Safari, the Shortcut can open them in the troonooz app (in `mobile/`). The app opens straight into a **3D evidence tree** of the scoop running now, or of the most recent scoop, and whenever a new scoop starts (from Back Tap, the Share sheet, or the computer) it goes straight to that scoop's screen. On its own the tree doesn't spin; it sways very slowly, a few degrees side to side and up and down (never more than 5°). **Drag it sideways** to turn it (never more than 28° each way) and up or down to tip it a little: the subject's screen at the top stays put in the middle while the tree moves under it, and a moment after you let go the tree turns back to face you. While a new scoop is still running, sideways swipes do nothing (the tree doesn't turn and the screen doesn't swipe back), so nothing moves under your finger as branches grow. The tree floats in a starry sky, and every block of text on it sits on a see-through **glass screen** with a visible thickness that turns in 3D with the tree:
 
-- **Above the audit**, its two parents: **Recent Audits** (the last 5–10 audits from the past 24 hours, or the newest 5) and **Similar Audits** (audits that share a story, picture, seller, website, topic, or kind of thing with it), each on a diagonal arm. Tap one and, with the audit staying where it is, its briefing folds away and that parent's other audits fade in below it as a list (newest, or most alike, at the top), each on its own glass screen with an arm to the parent, showing when it ran or why it's alike, and its verdict; the other parent fades to 30%. Tap an audit in the list to open it; tap the parent again, or the audit's title, to go back.
-- **The audit's screen**, hanging under its parents: at the top, its picture, its title (a short name for what it's about, like a newspaper headline: "Dallas Airport iPad Theft", "90%-Off Designer Handbags"; never the kind of thing or the site it was on) and, under the title, the verdict in a few words ("True story • wrong date"; older audits show their verdict, such as "Untrustworthy"), with its trust score beside them, the only score it shows, with no circle around it. How sure the audit is shows at the bottom of the briefing. **Tap its picture** to see the original screenshot full size (pinch to zoom). Under the title, on that same screen, a briefing made to fit on one screen:
+- **The scoop's screen**, at the top of the tree: at the top, its picture, its title (a short name for what it's about, like a newspaper headline: "Dallas Airport iPad Theft", "90%-Off Designer Handbags"; never the kind of thing or the site it was on) and, under the title, the verdict in a few words ("True story • wrong date"; older scoops show their verdict, such as "Untrustworthy"), with its trust score beside them, the only score it shows, with no circle around it, and under the verdict how sure troonooz is and when the scoop ran ("High confidence · Dec 5, 9:35 PM"). **Tap its picture** to see the original screenshot full size (pinch to zoom). Under the title, on that same screen, a briefing made to fit on one screen:
   - the verdict's headline in bold, and a brief synopsis of what this is and the overall picture;
   - **Key issues**: the findings that matter most (at most three), each a bold label and what was found, with the site that backs it as a small gray link (tap it to open the page);
   - **Reviews**: what customers say (where from, the rating, how many), or, for posts and stories, **What others say** (fact-checkers, news outlets, other people);
   - **Bottom line**: what it means for you and what to do.
 
-  Each part shows a few lines; tap one to read all of it. Under the briefing is how the audit was done ("Quick audit · 5 min ago · took 20s") and **Full audit**, which unfolds the rest on the same screen in three sections: **Insight** (the claims and related audits), **Authenticity** (images and video, the seller, the product, and the websites involved, who runs each and how old it is, with the sources at the bottom), and **Signals** (the red and green flags). They say what they found in words, with no scores of their own: green when reassuring, amber when mixed, and red when concerning. Tap a part of a section to open or close it. Each finding fits on one line (two at most); tap it to read the rest and open its source. **Feedback / Input** is at the bottom.
-- **While an audit runs**, a trunk grows down from the audit's screen with a ring of branches, one for each step (searches, pages read, the report being written), and a **Verdict so far** branch appears as soon as there is one: tap a branch and the ring turns it to the front, then its screen grows with its details.
+  Each part shows a few lines; tap one to read all of it. Under the briefing is how the scoop was done ("Quick scoop · took 20s") and **Sources**, which folds out the sources it used, each with its site.
+- **Under the scoop's screen**, two smaller glass screens hang on diagonal arms: **Full Scoop** and **Top Alternatives** (for products, stores, and ads: trustworthy places to buy it or better products) or **Alternative Sources** (for articles, posts, and claims: reliable outlets covering the same story). Tap one and it lights up, its arm turns violet to blue, the other fades, the briefing folds away (leaving the title), and that screen's own glass screen grows out of it across the phone. Tap it again, its ✕, or the scoop's title to close it. **Full Scoop** holds the rest of the report in three sections: **Insight** (the claims and related scoops), **Authenticity** (images and video, the seller, the product, and the websites involved, who runs each and how old it is), and **Signals** (the red and green flags). They say what they found in words, with no scores of their own: green when reassuring, amber when mixed, and red when concerning. Tap a part of a section to open or close it. Each finding fits on one line (two at most); tap it to read the rest and open its source. The alternatives screen lists each one's name, why it's better, and its site (tap to open it); scoops from before December 2026 don't have alternatives. **Feedback / Input** is at the bottom.
+- **While a scoop runs**, a trunk grows down from the scoop's screen with a ring of branches, one for each step (searches, pages read, the report being written), and a **Verdict so far** branch appears as soon as there is one: tap a branch and the ring turns it to the front, then its screen grows with its details.
 
-The title bar is a little shorter than the usual one, with **All Audits** on the left, the title in the middle, and the **menu button** (three bars) on the right, which opens Settings. **All Audits** lists every audit in compact rows, each titled like the audit itself ("Post: shark on a flooded I-95", never the verdict's words) with when it ran ("Dec 4, 9:08 PM") first underneath, and its **New Audit** button audits a screenshot or photo from your library. Yellow arrows in the bottom corners go **back** to the screen you were on before (bottom left) and, after going back with it, **forward** again (bottom right); each shows only when it has somewhere to go. The app respects Reduce Motion (the tree stays still unless you drag it) and Dark Mode.
+The title bar is a little shorter than the usual one, with **All Scoops** on the left, the troonooz logo (or the screen's title) in the middle, and the **menu button** (three bars) on the right, which opens Settings. **All Scoops** lists every scoop in compact rows, each titled like the scoop itself ("Shark on Flooded I-95", never the verdict's words) with when it ran ("Dec 4, 9:08 PM") first underneath, and its **New Scoop** button scoops a screenshot or photo from your library. Yellow arrows in the bottom corners go **back** to the screen you were on before (bottom left) and, after going back with it, **forward** again (bottom right); each is bright when it has somewhere to go and faint when it doesn't. The app respects Reduce Motion (the tree stays still unless you drag it) and Dark Mode.
 
-While an audit runs, a status bar at the top of the app shows its progress ("Auditing · 0:45 · Reading the material") and then the verdict; tap it to open the audit. With notifications on, you don't need the app open at all: double-tap, keep scrolling, and a notification says "Analyzing…" straight away (tap it to watch the audit in troonooz), then pops up again as the audit reaches each stage ("Analyzing · 24s", "Searched: …"), then turns into the verdict as soon as Claude has written it, while the rest of the report is still being written (the finished audit replaces it quietly, with a sound only if the verdict changed). It's one notification that keeps being replaced; to keep it on screen until you swipe it away, set iPhone **Settings → Notifications → troonooz → Banner Style** to **Persistent**.
+While a scoop runs, a status bar at the top of the app shows its progress ("Getting the scoop · 0:45 · Reading the material") and then the verdict; tap it to open the scoop. With notifications on, you don't need the app open at all: double-tap, keep scrolling, and a notification says "Analyzing…" straight away (tap it to watch the scoop in troonooz), then pops up again as the scoop reaches each stage ("Analyzing · 24s", "Searched: …"), then turns into the verdict as soon as Claude has written it, while the rest of the report is still being written (the finished scoop replaces it quietly, with a sound only if the verdict changed). It's one notification that keeps being replaced; to keep it on screen until you swipe it away, set iPhone **Settings → Notifications → troonooz → Banner Style** to **Persistent**.
 
-With the app installed, Back Tap gets simpler: the app asks for notifications the first time it opens, and its **Double-tap audit** page (menu button → Double-tap audit) shows which of its four steps are done, with a link to each one that isn't. Most of them are one tap (notifications; a button to troonooz's page in Settings for Persistent banners; the shortcut; and where to find Back Tap, which iOS doesn't let apps open). The shortcut sends the screenshot straight to your server, so troonooz doesn't open. Once it works, copy its iCloud link in Shortcuts (Share → Copy iCloud Link) and tap **Save the copied link** on that page: your server keeps it (`data/setup.json`), and adding the shortcut becomes one tap on any iPhone connected to it. The page also has the version that opens troonooz to watch the audit live (Take Screenshot → Copy to Clipboard → Open `troonooz://scan`). And **Share → Audit with troonooz** works from any app's Share button for screenshots, photos, links, and text (app version 1.1 and earlier call it Check with troonooz).
+With the app installed, Back Tap gets simpler: the app asks for notifications the first time it opens, and its **Double-tap scoop** page (menu button → Double-tap scoop) shows which of its four steps are done, with a link to each one that isn't. Most of them are one tap (notifications; a button to troonooz's page in Settings for Persistent banners; the shortcut; and where to find Back Tap, which iOS doesn't let apps open). The shortcut sends the screenshot straight to your server, so troonooz doesn't open. Once it works, copy its iCloud link in Shortcuts (Share → Copy iCloud Link) and tap **Save the copied link** on that page: your server keeps it (`data/setup.json`), and adding the shortcut becomes one tap on any iPhone connected to it. The page also has the version that opens troonooz to watch the scoop live (Take Screenshot → Copy to Clipboard → Open `troonooz://scan`). And **Share → Audit with troonooz** works from any app's Share button for screenshots, photos, links, and text (app version 1.1 and earlier call it Check with troonooz).
 
 To use it with the Shortcut, change step 3 (Get Dictionary Value) from `open_url` to `app_url`. The first link the app opens tells it your server's address, so there's nothing to type. Building it and installing it through TestFlight is covered in [mobile/README.md](mobile/README.md); it needs an Apple Developer account, but no Mac.
 
@@ -127,10 +127,10 @@ To update right away, run `.\scripts\windows\update.cmd`. troonooz runs in a mod
 
 Ways to use it:
 
-- **Toolbar popup** (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>) offers *Select a post or area*, *Audit this page*, and *Capture a playing video* (5 frames over about 5 seconds).
-- **Right-click menu** offers *audit this image*, *audit this video*, *audit "selected text"*, *audit this link*, *audit this page*, and *select an area*.
+- **Toolbar popup** (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>) offers *Select a post or area*, *Scoop this page*, and *Capture a playing video* (5 frames over about 5 seconds).
+- **Right-click menu** offers *scoop this image*, *scoop this video*, *scoop "selected text"*, *scoop this link*, *scoop this page*, and *select an area*.
 
-Each audit opens its live report in a new tab of the web app.
+Each scoop opens its live report in a new tab of the web app.
 
 ## How it works
 
@@ -174,7 +174,7 @@ Key files:
 | `src/knowledge/fingerprint.ts` | Image/video/link/text fingerprints and the two-stage image comparison |
 | `src/knowledge/base.ts` | SQLite knowledge base: instant matches, entity findings, full-text search, RDAP cache |
 | `src/knowledge/findings.ts` | Extracting entities from reports and formatting them for Claude |
-| `src/knowledge/triage.ts` | Story triage: the short story check, run alongside each audit, that recognizes a story already audited |
+| `src/knowledge/triage.ts` | Story triage: the short story check, run alongside each scoop, that recognizes a story already scooped |
 | `src/server/app.ts` | HTTP API, job runner, SSE |
 | `public/` | Web app (vanilla JS, no build step) |
 | `extension/` | Chrome MV3 extension |
@@ -193,12 +193,12 @@ Every finished report feeds a SQLite database at `data/knowledge.sqlite`. This d
 | Text | SHA-256 of the normalized text (40+ characters; shorter notes are ignored) | Case, punctuation, whitespace | Any wording change |
 
 An earlier report is reused only when **every** fingerprinted item matches and all of the following hold:
-- It is recent enough: 24 hours for news, 14 days for sellers, 30 days for media-only audits.
+- It is recent enough: 24 hours for news, 14 days for sellers, 30 days for media-only scoops.
 - Nobody has flagged it as wrong.
 - It used web research if the new request does.
 - It covered the requested focus.
 
-If an item can't be fingerprinted (for example a blank image), no reuse happens. The user sees an **Already audited** card with the earlier result and an **Audit again anyway** button, which runs a fresh audit without re-uploading. Screenshots of the same post taken on two different phones won't match, because each crops differently; the second layer handles that case.
+If an item can't be fingerprinted (for example a blank image), no reuse happens. The user sees an **Already scooped** card with the earlier result and an **Scoop again anyway** button, which runs a fresh scoop without re-uploading. Screenshots of the same post taken on two different phones won't match, because each crops differently; the second layer handles that case.
 
 Why two stages for images: a perceptual hash alone can't tell apart two posts in the same app layout. The text is a sliver of the image and the rest is identical white space, so in testing two different posts were 4 bits apart out of 256. The thumbnail check catches a single changed word or price.
 
@@ -210,62 +210,62 @@ Why two stages for images: a perceptual hash alone can't tell apart two posts in
 
 Only conclusions are stored, never screenshots or who submitted them, and senders of private messages are not stored as accounts.
 
-New audits use these findings in two ways:
+New scoops use these findings in two ways:
 - **Automatically:** findings tied to the same content or seller domain are added to Claude's evidence as dated "Prior troonooz findings".
 - **On demand:** Claude gets a `lookup_prior_findings` tool (full-text search) and is told to use it before web searching for the main claims, sellers, and accounts.
 
 Findings are presented as dated leads with agreement counts (for example "seen in 3 checks: contradicted ×3"). Claude is told to re-verify anything stale, thin, disputed, or about a developing story.
 
-**3. Stories.** A story groups every audit of the same claim, event, piece of media, or offer. Screenshots of one viral post taken on different phones, or a hoax photo reused with a new caption, end up as one story. Each report shows its story's other audits under **Related audits**.
+**3. Stories.** A story groups every scoop of the same claim, event, piece of media, or offer. Screenshots of one viral post taken on different phones, or a hoax photo reused with a new caption, end up as one story. Each report shows its story's other scoops under **Related scoops**.
 
-Stories need reading, not just fingerprints. So when the database holds at least one story, a short **triage** call to Claude (`TROONOOZ_TRIAGE_MODEL`, Claude Haiku 5.5 by default, low effort, images at most 1568px) runs alongside the full audit, so it adds no wait:
+Stories need reading, not just fingerprints. So when the database holds at least one story, a short **triage** call to Claude (`TROONOOZ_TRIAGE_MODEL`, Claude Haiku 5.5 by default, low effort, images at most 1568px) runs alongside the full scoop, so it adds no wait:
 1. Claude describes the material (summary, claims, named entities, search terms) and calls `find_stories`, which searches the story database. If nothing is similar, triage ends after this one call.
 2. If there are candidates, Claude sees each one's summary, verdict, and thumbnail, and calls `report_story_match` with a confidence. The submitted images are read from the prompt cache on this turn.
-3. With a **high**-confidence match to a story that is fresh, undisputed, used web research if the new request does, and covered the requested focus, the fresh audit stops and the user sees **Already audited: same story** with the latest result and an **Audit this one anyway** button. If the fresh audit is already writing its report by then, it finishes instead and joins the story.
-4. Otherwise, a **high** or **medium** match is passed to the full audit as context (from the start if triage has answered by then, else at the audit's next turn, if it takes one), and with high confidence the new report joins that story.
+3. With a **high**-confidence match to a story that is fresh, undisputed, used web research if the new request does, and covered the requested focus, the fresh scoop stops and the user sees **Already scooped: same story** with the latest result and an **Scoop this one anyway** button. If the fresh scoop is already writing its report by then, it finishes instead and joins the story.
+4. Otherwise, a **high** or **medium** match is passed to the full scoop as context (from the start if triage has answered by then, else at the scoop's next turn, if it takes one), and with high confidence the new report joins that story.
 
-Reports also join a story automatically when they share a link, text, image, seller website, or identical claim with one of its reports. Triage is only an optimization: if it fails, the full audit runs as usual.
+Reports also join a story automatically when they share a link, text, image, seller website, or identical claim with one of its reports. Triage is only an optimization: if it fails, the full scoop runs as usual.
 
-Each triage call has a cost (small on Haiku), and when it finds a match during a fresh audit, the part of that audit already done is paid for too. Watch the `triage:` lines in the server log (candidates, verdict, seconds, tokens). Turn it off with `TROONOOZ_STORY_TRIAGE=off`; the deterministic story grouping keeps working without it.
+Each triage call has a cost (small on Haiku), and when it finds a match during a fresh scoop, the part of that scoop already done is paid for too. Watch the `triage:` lines in the server log (candidates, verdict, seconds, tokens). Turn it off with `TROONOOZ_STORY_TRIAGE=off`; the deterministic story grouping keeps working without it.
 
-**Feedback / Input** (in the app; **Report a problem** on the website). The button on each report asks what looks wrong and marks the report as disputed. A disputed report is never reused for an instant match, and its findings carry a warning when they come up in later audits.
+**Feedback / Input** (in the app; **Report a problem** on the website). The button on each report asks what looks wrong and marks the report as disputed. A disputed report is never reused for an instant match, and its findings carry a warning when they come up in later scoops.
 
 The database also caches domain-registration (RDAP) lookups for 7 days. Turn the whole feature off with `TROONOOZ_KNOWLEDGE=off`.
 
 ## Speed
 
-Every report records where its time went: preparing evidence, looking for earlier audits, researching, writing the report, the story check that ran alongside, and each model turn. The breakdown appears under **How this audit was done** and in the server log, for example:
+Every report records where its time went: preparing evidence, looking for earlier scoops, researching, writing the report, the story check that ran alongside, and each model turn. The breakdown appears under **How this scoop was done** and in the server log, for example:
 
 ```
-done in 34.2s (quick: prepare 1.1s, earlier audits 0.0s, research 24.5s, writing 6.6s; 2 turns, 1 searches; story check 3.9s alongside)
+done in 34.2s (quick: prepare 1.1s, earlier scoops 0.0s, research 24.5s, writing 6.6s; 2 turns, 1 searches; story check 3.9s alongside)
 turns: 1: 14.8s (sent 412 KB, API answers 0.7s, reply begins 0.9s, first block 6.4s, reads 21480, writes 2210 tokens, web_search+submit_report)
 ```
 
-Each turn shows how long it took, how much troonooz sent (the whole conversation so far, images included, sent again every turn), when the Claude API answered the request (a long wait here is uploading what was sent, Anthropic's queue, or automatic retries), when Claude's reply began (a long wait between the two is time before Claude runs at all: a busy model, or Anthropic starting a code sandbox), when its first block began (thinking that isn't shown counts here), how many tokens it read and wrote (thinking included), which tools it called, and whether its report had to be fixed (`report fixed`: small format slips fixed by troonooz; `report rejected`: sent back to Claude). Whenever the Claude API answers with an error, such as a rate limit (HTTP 429) or "overloaded" (529), the log says so, with how long it asked to wait; the SDK retries those by itself. To see the breakdown of recent audits on Windows, run this in PowerShell from the troonooz folder:
+Each turn shows how long it took, how much troonooz sent (the whole conversation so far, images included, sent again every turn), when the Claude API answered the request (a long wait here is uploading what was sent, Anthropic's queue, or automatic retries), when Claude's reply began (a long wait between the two is time before Claude runs at all: a busy model, or Anthropic starting a code sandbox), when its first block began (thinking that isn't shown counts here), how many tokens it read and wrote (thinking included), which tools it called, and whether its report had to be fixed (`report fixed`: small format slips fixed by troonooz; `report rejected`: sent back to Claude). Whenever the Claude API answers with an error, such as a rate limit (HTTP 429) or "overloaded" (529), the log says so, with how long it asked to wait; the SDK retries those by itself. To see the breakdown of recent scoops on Windows, run this in PowerShell from the troonooz folder:
 
 ```powershell
 Get-ChildItem data\reports\*.json | Sort-Object LastWriteTime -Descending | Select-Object -First 10 | ForEach-Object { $r = Get-Content $_.FullName -Raw | ConvertFrom-Json; $t = $r.timing; [pscustomobject]@{ When = $_.LastWriteTime.ToString('MMM d h:mm tt'); Mode = $r.input.mode; Total = [int]($t.total_ms/1000); Research = [int]($t.research_ms/1000); Writing = [int]($t.writing_ms/1000); Turns = $r.turns; Tokens = $r.usage.output_tokens; Lookups = ($r.research.lookups | Measure-Object).Count; Searches = ($r.research.queries | Measure-Object).Count } } | Format-Table -AutoSize
 ```
 
-And each turn of the last 4 audits:
+And each turn of the last 4 scoops:
 
 ```powershell
 Get-ChildItem data\reports\*.json | Sort-Object LastWriteTime -Descending | Select-Object -First 4 | ForEach-Object { $f = $_; $r = Get-Content $f.FullName -Raw | ConvertFrom-Json; $n = 0; foreach ($t in $r.timing.turns) { $n++; [pscustomobject]@{ When = $f.LastWriteTime.ToString('h:mm tt'); Turn = $n; Seconds = [math]::Round($t.ms/1000,1); SentKB = $t.sent_kb; Answered = [math]::Round($t.answered_ms/1000,1); Begins = [math]::Round($t.ready_ms/1000,1); Starts = [math]::Round($t.first_ms/1000,1); Reads = $t.input_tokens; Tokens = $t.output_tokens; Report = $t.report; Tools = ($t.tools -join ' + ') } } } | Format-Table -AutoSize
 ```
 
-What was wrong with each report troonooz fixed or sent back to Claude, for the last 10 audits:
+What was wrong with each report troonooz fixed or sent back to Claude, for the last 10 scoops:
 
 ```powershell
 Get-ChildItem data\reports\*.json | Sort-Object LastWriteTime -Descending | Select-Object -First 10 | ForEach-Object { $f = $_; $r = Get-Content $f.FullName -Raw | ConvertFrom-Json; foreach ($t in $r.timing.turns) { if ($t.report_issues) { "$($f.LastWriteTime.ToString('h:mm tt')) $($t.report): $($t.report_issues)" } } }
 ```
 
-What makes audits faster or feel faster:
-- **Small uploads:** every turn sends Claude the whole conversation again, images included. A phone screenshot with a photo in it is about 3 MB as PNG, so it is sent as a high-quality JPEG (quality 90, full color resolution, a few hundred KB) whenever that is smaller; text-only screenshots stay PNG, which is smaller for them. Zoom-ins (`inspect_region`) stay PNG. A quick audit also sends fewer pixels (`TROONOOZ_QUICK_IMAGE_MP`, 1.2 megapixels: a phone screenshot at about 743×1612): a screenshot with a photo in it went from about 530 KB to about 290 KB a turn, about a second less on a home upload.
-- **Quick audit** (a choice on the form, a checkbox in the extension popup, and the default for the iPhone shortcut): Claude Haiku 5.5 instead of Opus, low effort, at most 2 searches and 1 page read, searched directly (no dynamic filtering: Claude sifting results with code in a sandbox Anthropic starts for the request, which helps when there is a lot to sift; in December 2026 the two quick audits that used it started 18–26 seconds late, the two that didn't, 4 seconds), no zooming, no `lookup_prior_findings` (related earlier findings are still added to the evidence; a lookup cost a whole extra turn), and a very short report (at most 3 key issues and 2 claims, no background sections). A quick result is never reused for someone who asks for a thorough audit.
+What makes scoops faster or feel faster:
+- **Small uploads:** every turn sends Claude the whole conversation again, images included. A phone screenshot with a photo in it is about 3 MB as PNG, so it is sent as a high-quality JPEG (quality 90, full color resolution, a few hundred KB) whenever that is smaller; text-only screenshots stay PNG, which is smaller for them. Zoom-ins (`inspect_region`) stay PNG. A quick scoop also sends fewer pixels (`TROONOOZ_QUICK_IMAGE_MP`, 1.2 megapixels: a phone screenshot at about 743×1612): a screenshot with a photo in it went from about 530 KB to about 290 KB a turn, about a second less on a home upload.
+- **Quick scoop** (a choice on the form, a checkbox in the extension popup, and the default for the iPhone shortcut): Claude Haiku 5.5 instead of Opus, low effort, at most 2 searches and 1 page read, searched directly (no dynamic filtering: Claude sifting results with code in a sandbox Anthropic starts for the request, which helps when there is a lot to sift; in December 2026 the two quick scoops that used it started 18–26 seconds late, the two that didn't, 4 seconds), no zooming, no `lookup_prior_findings` (related earlier findings are still added to the evidence; a lookup cost a whole extra turn), and a very short report (at most 3 key issues and 2 claims, no background sections). A quick result is never reused for someone who asks for a thorough scoop.
 - **Report fixes without a rewrite:** a report with small format slips (a missing `""` or `[]`, `null` where text belongs, a number sent as text, "Mostly trustworthy" for `mostly_trustworthy`) is fixed by troonooz (`src/analysis/repair.ts`) instead of going back to Claude, which rewrote the whole report each time (20–35 seconds on Haiku). Anything it can't fix (an unknown rating, a missing score) still goes back, with only the problems that are left.
-- **Story check alongside the audit:** the triage call above runs at the same time as the audit instead of before it.
-- **Fast mode** for Claude Opus 5.5 (thorough audits, and a quick audit retried on Opus after Haiku declined it): Claude writes up to 2.5 times faster, at twice the price per token (fast mode speeds up writing, not the wait before Claude starts). When fast mode is busy (HTTP 429 or 529), troonooz runs at standard speed for a while (the server log says so). Turn it off with `TROONOOZ_FAST_MODE=off`.
-- **Early verdict:** the report schema puts the verdict first, then the briefing in the order it shows. While Claude writes the report, the score, verdict, headline, and synopsis appear as a **Preliminary result**, before the full report is finished. These drafts are streamed live but not kept in the job history. The iPhone's notification turns into the verdict as soon as its rating, score, and headline are written, before the rest of the report (for a quick audit, several seconds sooner); the finished audit then replaces it without a sound, unless the verdict changed.
+- **Story check alongside the scoop:** the triage call above runs at the same time as the scoop instead of before it.
+- **Fast mode** for Claude Opus 5.5 (thorough scoops, and a quick scoop retried on Opus after Haiku declined it): Claude writes up to 2.5 times faster, at twice the price per token (fast mode speeds up writing, not the wait before Claude starts). When fast mode is busy (HTTP 429 or 529), troonooz runs at standard speed for a while (the server log says so). Turn it off with `TROONOOZ_FAST_MODE=off`.
+- **Early verdict:** the report schema puts the verdict first, then the briefing in the order it shows. While Claude writes the report, the score, verdict, headline, and synopsis appear as a **Preliminary result**, before the full report is finished. These drafts are streamed live but not kept in the job history. The iPhone's notification turns into the verdict as soon as its rating, score, and headline are written, before the rest of the report (for a quick scoop, several seconds sooner); the finished scoop then replaces it without a sound, unless the verdict changed.
 
 ### Design choices worth knowing
 
@@ -284,26 +284,26 @@ All settings are environment variables; `.env` is loaded automatically. See `.en
 | `PORT` / `HOST` | `8787` / `127.0.0.1` | Listen address |
 | `TROONOOZ_API_TOKEN` | – | Require `Authorization: Bearer <token>` on `/api` (set this before exposing the server) |
 | `TROONOOZ_MODEL` | `claude-opus-5-5` | Model |
-| `TROONOOZ_EFFORT` | `high` | Effort for thorough audits: `low` · `medium` · `high` · `xhigh` · `max` |
-| `TROONOOZ_QUICK_MODEL` | `claude-haiku-5-5` | Model for quick audits (thorough audits use `TROONOOZ_MODEL`). If it declines an audit, troonooz retries on `TROONOOZ_MODEL`. |
-| `TROONOOZ_QUICK_EFFORT` | `low` | Effort for quick audits |
-| `TROONOOZ_QUICK_SEARCHES` | `2` | Web searches allowed in a quick audit (it also reads at most 1 page and doesn't zoom) |
-| `TROONOOZ_QUICK_IMAGE_MP` | `1.2` | The largest picture a quick audit sends Claude, in megapixels (0.3–3.75; thorough audits send up to 3.75). A phone screenshot is about 3, so it's sent at about 40% of its pixels: about half the upload, text still easy to read |
+| `TROONOOZ_EFFORT` | `high` | Effort for thorough scoops: `low` · `medium` · `high` · `xhigh` · `max` |
+| `TROONOOZ_QUICK_MODEL` | `claude-haiku-5-5` | Model for quick scoops (thorough scoops use `TROONOOZ_MODEL`). If it declines a scoop, troonooz retries on `TROONOOZ_MODEL`. |
+| `TROONOOZ_QUICK_EFFORT` | `low` | Effort for quick scoops |
+| `TROONOOZ_QUICK_SEARCHES` | `2` | Web searches allowed in a quick scoop (it also reads at most 1 page and doesn't zoom) |
+| `TROONOOZ_QUICK_IMAGE_MP` | `1.2` | The largest picture a quick scoop sends Claude, in megapixels (0.3–3.75; thorough scoops send up to 3.75). A phone screenshot is about 3, so it's sent at about 40% of its pixels: about half the upload, text still easy to read |
 | `TROONOOZ_FAST_MODE` | `on` | Run Claude Opus 5.5 in fast mode (faster writing, twice the price per token) |
 | `TROONOOZ_FALLBACKS` | `on` | Server-side refusal fallbacks |
-| `TROONOOZ_WEB_SEARCH_MAX_USES` | `8` | Searches per audit (0 disables) |
-| `TROONOOZ_WEB_FETCH_MAX_USES` | `5` | Page fetches per audit (0 disables) |
-| `TROONOOZ_MAX_ZOOMS` | `6` | `inspect_region` calls per audit (0 disables) |
+| `TROONOOZ_WEB_SEARCH_MAX_USES` | `8` | Searches per scoop (0 disables) |
+| `TROONOOZ_WEB_FETCH_MAX_USES` | `5` | Page fetches per scoop (0 disables) |
+| `TROONOOZ_MAX_ZOOMS` | `6` | `inspect_region` calls per scoop (0 disables) |
 | `TROONOOZ_RDAP` | `on` | Domain-age lookups via rdap.org |
 | `TROONOOZ_KNOWLEDGE` | `on` | Shared knowledge: instant matches, earlier findings, and stories |
-| `TROONOOZ_STORY_TRIAGE` | `on` | Short story check, alongside each audit, that recognizes a story already audited from a different screenshot |
-| `TROONOOZ_PUSH` | `on` | Notify the troonooz iPhone app when audits started from it finish (through Expo's push service) |
-| `TROONOOZ_PUSH_STAGE_SECONDS` | `5` | While such an audit runs, its notification pops up again at each new stage, at most this often (0: only the verdict). No more stages once the verdict is written, which shows as soon as Claude writes it |
-| `TROONOOZ_TRIAGE_MODEL` | `claude-haiku-5-5` | Model for story triage (always low effort; runs alongside the audit) |
+| `TROONOOZ_STORY_TRIAGE` | `on` | Short story check, alongside each scoop, that recognizes a story already scooped from a different screenshot |
+| `TROONOOZ_PUSH` | `on` | Notify the troonooz iPhone app when scoops started from it finish (through Expo's push service) |
+| `TROONOOZ_PUSH_STAGE_SECONDS` | `5` | While such a scoop runs, its notification pops up again at each new stage, at most this often (0: only the verdict). No more stages once the verdict is written, which shows as soon as Claude writes it |
+| `TROONOOZ_TRIAGE_MODEL` | `claude-haiku-5-5` | Model for story triage (always low effort; runs alongside the scoop) |
 | `TROONOOZ_MAX_FILES` / `_MAX_FILE_MB` | `20` / `100` | Upload limits |
-| `TROONOOZ_MAX_IMAGES` | `40` | Images sent to Claude per audit (after tiling and frame sampling) |
+| `TROONOOZ_MAX_IMAGES` | `40` | Images sent to Claude per scoop (after tiling and frame sampling) |
 | `TROONOOZ_VIDEO_FRAMES` | `8` | Frames sampled per server-processed video |
-| `TROONOOZ_MAX_CONCURRENT` | `3` | Concurrent audits (more get HTTP 429) |
+| `TROONOOZ_MAX_CONCURRENT` | `3` | Concurrent scoops (more get HTTP 429) |
 | `TROONOOZ_DATA_DIR` | `data` | Where reports are stored |
 | `TROONOOZ_PUBLIC_URL` | – | Address put in links for other apps (the iPhone Shortcut). Worked out from each request when unset. |
 | `TROONOOZ_DEMO` | `0` | Fixed sample reports, no API calls |
@@ -317,10 +317,10 @@ All settings are environment variables; `.env` is loaded automatically. See `.en
 | `files` | file (repeatable) | Images or videos |
 | `frames` + `frame_info` | files + JSON array | Pre-extracted video frames, with `[{video, time, duration}]` in the same order |
 | `text` | string | Pasted post text or context |
-| `urls` | JSON array or newline list | Links to audit |
+| `urls` | JSON array or newline list | Links to scoop |
 | `image_urls` | JSON array | Remote images. The Claude API fetches these; this server never does. |
 | `page` | JSON | Browser capture: `{url, title, site_name, description, author, published, canonical, lang, selection, text, capture_mode}` |
-| `focus` | JSON array | Any of `news`, `vendor`, `media`. Empty means audit everything relevant. |
+| `focus` | JSON array | Any of `news`, `vendor`, `media`. Empty means scoop everything relevant. |
 | `web` | `true`/`false` | Live web research (default `true`) |
 | `mode` | `thorough`/`quick` | Quick: medium effort, at most 3 searches and 1 page read, no zooming, shorter report (default `thorough`) |
 | `reuse` | `true`/`false` | Allow an instant match with an earlier report (default `true`) |
@@ -330,10 +330,10 @@ Other endpoints:
 
 - `GET /api/jobs/:id/events` is a Server-Sent Events stream of `progress` events (`status`, `thinking`, `search`, `fetch`, `lookup`, `zoom`, `writing`, `draft`, `fallback`) that ends with `done`, `match` (an earlier report covers this content), or `error`. Each event has an `id`, so a reconnecting client resumes where it left off. `draft` events (the verdict while the report is written) are live only and carry no `id`. Because `EventSource` can't send headers, this endpoint also accepts the token as `?token=`.
 - `GET /api/jobs/:id` returns the job's `status` (`running`, `done`, `matched`, or `error`), its `events`, and, while it runs, the newest verdict `draft`. The iPhone app polls this instead of using the event stream.
-- `GET /api/reports/:id` returns the full record (report, inputs, thumbnails, automated signals, research log, token usage) and its `story` (other audits of the same story). `GET /api/reports` lists recent reports, `GET /api/reports/:id/original` returns the screenshot or photo a report was made from, full size (404 for reports from before December 2026, links, and videos), and `DELETE /api/reports/:id` deletes one.
+- `GET /api/reports/:id` returns the full record (report, inputs, thumbnails, automated signals, research log, token usage) and its `story` (other scoops of the same story). `GET /api/reports` lists recent reports, `GET /api/reports/:id/original` returns the screenshot or photo a report was made from, full size (404 for reports from before December 2026, links, and videos), and `DELETE /api/reports/:id` deletes one.
 - `POST /api/scan` is for one-tap clients such as the iPhone Shortcut. The body is a raw screenshot (or a shared link or text as `text/plain`, or the same form as `/api/analyze`). Options go in the query string: `mode` (default `quick`), `focus`, `web`, and `reuse`. It returns the same JSON as `/api/analyze`, including `open_url` and `app_url`.
-- `POST /api/jobs/:id/rerun` runs a fresh audit on content from a matched job, without re-uploading it.
-- `GET /api/reports/:id/related` returns the two umbrella trees the iPhone app shows for an audit: `recent` (the last 5–10 audits from the past 24 hours, or the newest 5) and `similar` (audits sharing its story, picture, seller, website, topic, or kind of thing, strongest first, each with its `reasons`). See `src/server/related.ts`.
+- `POST /api/jobs/:id/rerun` runs a fresh scoop on content from a matched job, without re-uploading it.
+- `GET /api/reports/:id/related` returns the two umbrella trees the iPhone app showed above a scoop until December 2026 (kept for older app versions): `recent` (the last 5–10 scoops from the past 24 hours, or the newest 5) and `similar` (scoops sharing its story, picture, seller, website, topic, or kind of thing, strongest first, each with its `reasons`). See `src/server/related.ts`.
 - `POST /api/reports/:id/dispute` with `{"note": "..."}` flags a report as possibly wrong.
 - `GET /api/setup` returns `{"shortcut_url": …}`, the iCloud link to the Back Tap shortcut made for this server (or `null`), which the iPhone app's Set up screen turns into a one-tap button. `PUT /api/setup` with `{"shortcut_url": "https://www.icloud.com/shortcuts/…"}` saves it (`null` forgets it).
 - `GET /api/health` returns the server status, including knowledge-base counts.
@@ -347,11 +347,11 @@ curl -F files=@post.png -F 'focus=["news"]' http://localhost:8787/api/analyze
 ## Privacy and security
 
 - Submitted content and screenshots go to the Anthropic API for analysis. With RDAP on, the domain names of submitted links also go to rdap.org.
-- When the iPhone app has notifications on, the progress steps (such as search queries), verdict, and headline of each audit started from the iPhone pass through Expo's push service and Apple's to reach the phone. Turn this off with `TROONOOZ_PUSH=off`.
-- Reports, including small thumbnails, are stored as JSON files in `TROONOOZ_DATA_DIR` on your server, and the screenshot or photo each audit was made from is kept full size in its `originals` folder (deleting a report deletes it too).
-- With shared knowledge on, one user's audit can inform another user's result on the same server: instant matches show the earlier report, and findings (claims, sellers, accounts, media verdicts) are reused. The History page also lists every audit on the server. Keep that in mind before letting people you don't know use one server.
+- When the iPhone app has notifications on, the progress steps (such as search queries), verdict, and headline of each scoop started from the iPhone pass through Expo's push service and Apple's to reach the phone. Turn this off with `TROONOOZ_PUSH=off`.
+- Reports, including small thumbnails, are stored as JSON files in `TROONOOZ_DATA_DIR` on your server, and the screenshot or photo each scoop was made from is kept full size in its `originals` folder (deleting a report deletes it too).
+- With shared knowledge on, one user's scoop can inform another user's result on the same server: instant matches show the earlier report, and findings (claims, sellers, accounts, media verdicts) are reused. The History page also lists every scoop on the server. Keep that in mind before letting people you don't know use one server.
 - The extension sends data only when you click one of its actions, and only to the server address you configured.
-- The server listens on localhost by default. Before exposing it, set `TROONOOZ_API_TOKEN`, because every audit spends API credits.
+- The server listens on localhost by default. Before exposing it, set `TROONOOZ_API_TOKEN`, because every scoop spends API credits.
 - The web UI renders all model output and page content as text (never as HTML) under a strict Content-Security-Policy, and only http(s) links are made clickable.
 
 ## Limitations
@@ -360,7 +360,7 @@ curl -F files=@post.png -F 'focus=["news"]' http://localhost:8787/api/analyze
 - AI-image and deepfake detection by inspection is probabilistic. A clean result is not proof of authenticity, and the reports say so.
 - For video, troonooz sees sampled frames only, so motion, audio, and lip-sync are not evaluated.
 - Social platforms strip metadata, so most screenshots carry no provenance signals.
-- Results depend on what is findable on the web at the time of the audit. Breaking news may simply be unverifiable yet.
+- Results depend on what is findable on the web at the time of the scoop. Breaking news may simply be unverifiable yet.
 
 ## Development
 

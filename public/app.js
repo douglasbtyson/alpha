@@ -149,7 +149,7 @@ function renderCheck() {
   const modeHint = document.getElementById("mode-hint");
   const setHint = (mode) => {
     modeHint.textContent =
-      mode === "quick" ? "Quick audits use a faster, cheaper model and fewer searches." : "Thorough audits usually take 1\u20132 minutes.";
+      mode === "quick" ? "Quick scoops use a faster, cheaper model and fewer searches." : "Thorough scoops usually take 1\u20132 minutes.";
   };
   let savedMode = "thorough";
   try {
@@ -191,7 +191,7 @@ async function submitCheck(form) {
   if (bad) return showFormError(`"${bad}" is not a valid http(s) link.`);
   if (state.attachments.some((a) => a.status === "processing")) return showFormError("Still sampling video frames — one moment.");
   const usable = state.attachments.filter((a) => a.status !== "error");
-  if (!usable.length && !text && !urls.length) return showFormError("Add a screenshot, image, video, link, or some text to audit.");
+  if (!usable.length && !text && !urls.length) return showFormError("Add a screenshot, image, video, link, or some text to scoop.");
 
   const fd = new FormData();
   const frameInfo = [];
@@ -226,7 +226,7 @@ async function submitCheck(form) {
     if (err instanceof ApiError && err.status === 401) promptToken();
     showFormError(err.message);
     button.disabled = false;
-    button.textContent = "Audit it";
+    button.textContent = "Scoop it";
   }
 }
 
@@ -303,7 +303,7 @@ function renderReportView(id) {
     const [label] = OVERALL[m.rating] ?? [m.rating];
     const what = [...new Set(m.matched_on.map((k) => MATCH_WORDS[k] ?? k))].join(" and ");
     const story = m.story;
-    const rerun = h("button", { type: "button", class: "btn" }, story ? "Audit this one anyway" : "Audit again anyway");
+    const rerun = h("button", { type: "button", class: "btn" }, story ? "Scoop this one anyway" : "Scoop again anyway");
     rerun.addEventListener("click", async () => {
       rerun.disabled = true;
       rerun.textContent = "Starting\u2026";
@@ -317,16 +317,16 @@ function renderReportView(id) {
     box.hidden = false;
     const intro = story
       ? [
-          h("h2", {}, "Already audited: same story"),
+          h("h2", {}, "Already scooped: same story"),
           h(
             "p",
             {},
-            `This looks like the same story as ${story.checks === 1 ? "an earlier audit" : `${story.checks} earlier audits`}. ${story.reason} Here is the latest result (${timeAgo(m.created_at)}), at no cost and with no wait.`,
+            `This looks like the same story as ${story.checks === 1 ? "an earlier scoop" : `${story.checks} earlier scoops`}. ${story.reason} Here is the latest result (${timeAgo(m.created_at)}), at no cost and with no wait.`,
           ),
         ]
       : [
-          h("h2", {}, "Already audited"),
-          h("p", {}, `This is the same ${what} as an audit from ${timeAgo(m.created_at)}. Here is that result, at no cost and with no wait.`),
+          h("h2", {}, "Already scooped"),
+          h("p", {}, `This is the same ${what} as a scoop from ${timeAgo(m.created_at)}. Here is that result, at no cost and with no wait.`),
         ];
     box.replaceChildren(
       ...intro,
@@ -342,8 +342,8 @@ function renderReportView(id) {
         "p",
         { class: "muted match-note" },
         story
-          ? "This match was made by AI from what the content says and shows, not from an identical copy. If anything here is different (a new detail, date, or price), audit this one."
-          : "Earlier results are reused only when everything you submitted matches, the earlier audit is recent enough, and nobody has flagged it as wrong. Things change, so audit again if it matters.",
+          ? "This match was made by AI from what the content says and shows, not from an identical copy. If anything here is different (a new detail, date, or price), scoop this one."
+          : "Earlier results are reused only when everything you submitted matches, the earlier scoop is recent enough, and nobody has flagged it as wrong. Things change, so scoop again if it matters.",
       ),
     );
   };
@@ -412,7 +412,7 @@ function renderReportView(id) {
         lastKey = key;
         steps.querySelector(".current")?.classList.remove("current");
         steps.append(h("li", { class: "step current" }, h("span", { class: "step-icon", "aria-hidden": "true" }, step[0]), h("span", { class: "step-text" }, step[1])));
-        document.getElementById("progress-title").textContent = e.event.type === "writing" ? "Almost done…" : "Auditing…";
+        document.getElementById("progress-title").textContent = e.event.type === "writing" ? "Almost done…" : "Getting the scoop…";
       },
       done: () => {
         clearInterval(timer);
@@ -424,7 +424,7 @@ function renderReportView(id) {
       },
       error: (e) => {
         clearInterval(timer);
-        showError("The audit could not be completed", e.message);
+        showError("The scoop could not be completed", e.message);
       },
       disconnected: () => {
         clearInterval(timer);
@@ -442,7 +442,7 @@ function renderReportView(id) {
       else if (job.status === "matched") showMatch(job.events.find((e) => e.type === "match").match);
       else if (job.status === "error") {
         const err = job.events.find((e) => e.type === "error");
-        showError("The audit could not be completed", err?.message ?? "Unknown error");
+        showError("The scoop could not be completed", err?.message ?? "Unknown error");
       } else startProgress();
     })
     .catch((err) => {
@@ -465,7 +465,7 @@ async function renderHistory() {
   try {
     const { reports } = await api.reports();
     if (!reports.length) {
-      list.replaceChildren(h("li", { class: "empty" }, "No audits yet. ", h("a", { href: "#/" }, "Run your first one.")));
+      list.replaceChildren(h("li", { class: "empty" }, "No scoops yet. ", h("a", { href: "#/" }, "Run your first one.")));
       return;
     }
     list.replaceChildren(
@@ -537,13 +537,13 @@ async function renderPhone() {
 
 /* ---------------- Token dialog ---------------- */
 /**
- * An audit's title line, as in the app ("Dallas Airport iPad Theft"): its own subject, or for older
+ * A scoop's title line, as in the app ("Dallas Airport iPad Theft"): its own subject, or for older
  * reports the verdict's headline without the verdict words ("Recycled hoax: …"). Older titles lose
  * the kind of thing before them ("Post: …").
  */
 function auditTitle(r) {
   const m = /^([^:]{1,40}):\s+(.+)$/.exec(r.subject || r.headline || "");
-  const t = m && m[1].split(" ").length <= 3 ? m[2] : r.subject || r.headline || "Audit";
+  const t = m && m[1].split(" ").length <= 3 ? m[2] : r.subject || r.headline || "Scoop";
   return t[0].toUpperCase() + t.slice(1);
 }
 
@@ -612,10 +612,10 @@ async function loadHealth() {
         : "Claude API key not configured on the server";
     const banner = document.getElementById("banner");
     if (health.demo) {
-      banner.textContent = "Demo mode: every audit returns a fixed sample report. Configure ANTHROPIC_API_KEY and unset TROONOOZ_DEMO for real analysis.";
+      banner.textContent = "Demo mode: every scoop returns a fixed sample report. Configure ANTHROPIC_API_KEY and unset TROONOOZ_DEMO for real analysis.";
       banner.hidden = false;
     } else if (!health.claude_configured) {
-      banner.textContent = "The server has no Claude API key configured, so audits will fail. Set ANTHROPIC_API_KEY and restart.";
+      banner.textContent = "The server has no Claude API key configured, so scoops will fail. Set ANTHROPIC_API_KEY and restart.";
       banner.hidden = false;
     }
     const tokenButton = document.getElementById("token-button");

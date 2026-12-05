@@ -1,23 +1,27 @@
 /**
- * Turns a report into what an audit's screen shows: what was audited at the top, with its one score
- * and its verdict in words, then a short briefing made to fit on one phone screen (the brief):
+ * Turns a report into what a scoop's screen shows: what was scooped at the top, with its one score,
+ * its verdict in words, and how sure and when (the dateline), then a short briefing made to fit on
+ * one phone screen (the brief):
  *
  * - the verdict's headline and a brief high-level synopsis,
  * - the key issues, each a bold label and what was found, with the site that backs it,
  * - what people say: Reviews (customers) or What others say (fact-checkers, outlets, other people),
- * - the bottom line.
+ * - the bottom line,
+ * - and, folded away until Sources is tapped, the sources.
  *
- * Under it, folded away until tapped, is the full audit in three sections that hold the findings,
- * with no scores of their own (an audit shows one score):
+ * Under the scoop's screen hang its two child screens (`kids`): the Full Scoop, which opens to the
+ * findings in three sections with no scores of their own (a scoop shows one score), and the
+ * alternatives: Top Alternatives for something sold or promoted, Alternative Sources for an article,
+ * post, or claim.
  *
- * - Insight: the claims, and related audits.
- * - Authenticity: images and video, the seller, the product, the websites, and the sources.
+ * - Insight: the claims, and related scoops.
+ * - Authenticity: images and video, the seller, the product, and the websites.
  * - Signals: red flags and green flags.
  *
  * Reports made before the briefing existed get one built from the rest of the report. Claims also
  * list the sources that back them.
  */
-import { CLAIM, CONTENT_TYPES, LIKELIHOOD, MEDIA, NEWS, OVERALL, PRODUCT, SEVERITY, VENDOR, hostOf, label, scoreText, scoreTone, timeAgo, type Tone } from "./labels";
+import { CLAIM, CONTENT_TYPES, LIKELIHOOD, MEDIA, NEWS, OVERALL, PRODUCT, SEVERITY, VENDOR, auditTime, hostOf, label, scoreText, scoreTone, type Tone } from "./labels";
 import type { Colors } from "./theme";
 import { titleOf } from "./title";
 import type { AnalysisRecord, Report, Reviews } from "./types";
@@ -35,7 +39,7 @@ export interface TreeLeaf {
   tone: Tone;
   detail: string;
   url?: string;
-  /** Another check to open (related checks). */
+  /** Another scoop to open (related scoops). */
   reportId?: string;
   /** Sources that back this finding (a claim's citations). */
   links?: TreeLink[];
@@ -76,27 +80,27 @@ export interface TreeTopic extends TreeGroup {
   groups?: TreeGroup[];
   /** Shown on the card instead of the badge. */
   summary?: TreeSummary;
-  /** Another audit this branch stands for (a parent's audits): tapping its screen in the list opens it. */
-  reportId?: string;
-  /** On a parent's list, gray words before the badge: when the audit ran, or why it's alike. */
-  meta?: string;
 }
 
 export interface TreeRoot {
-  /** What was audited, as its title, e.g. "Dallas Airport iPad Theft" (see title.ts). */
+  /** What was scooped, as its title, e.g. "Dallas Airport iPad Theft" (see title.ts). */
   subject: string;
   verdict: string;
   /** The verdict in a few plain words, under the title: "True story • wrong date" ("" for older reports). */
   tag: string;
-  /** The trust score ("–" when there was nothing to score): the one score an audit shows. */
+  /** The trust score ("–" when there was nothing to score): the one score a scoop shows. */
   value: string;
   tone: Tone;
   headline: string;
   /** "High confidence" etc. */
   confidence: string;
+  /** When the scoop ran, in the phone's time zone: "Dec 5, 3:42 PM". */
+  when: string;
+  /** At the top, under the verdict: how sure, and when the scoop ran ("High confidence · Dec 5, 3:42 PM"). */
+  dateline: string;
   /** Why the score is what it is. */
   why: string;
-  /** Quick or thorough, when, how long it took. */
+  /** Quick or thorough, and how long it took. */
   meta: string;
   disputed: boolean;
   /** A small picture of what was checked, when the server kept one. */
@@ -132,7 +136,7 @@ export interface BriefReviews {
   link?: BriefLink;
 }
 
-/** The audit as a short briefing that fits on one phone screen, under its title and its one score. */
+/** The scoop as a short briefing that fits on one phone screen, under its title and its one score. */
 export interface Brief {
   headline: string;
   synopsis: string;
@@ -141,25 +145,58 @@ export interface Brief {
   issues: BriefIssue[];
   reviews: BriefReviews | null;
   bottomLine: string;
-  /** How sure, and how it was audited: "High confidence · Quick audit · 5 min ago · took 20s". */
+  /** How it was scooped: "Quick scoop · took 20s" (how sure and when are at the top, in the dateline). */
   note: string;
   warning?: string;
+  /** The sources, folded under the briefing until Sources is tapped (none: no Sources link). */
+  sources: TreeLeaf[];
+}
+
+/** One of the alternatives: a better product, seller, or outlet, with why, and its site as a small link. */
+export interface AltItem {
+  id: string;
+  name: string;
+  why: string;
+  link?: BriefLink;
+}
+
+/** The alternatives' screen: Top Alternatives (products and sellers) or Alternative Sources (outlets). */
+export interface Alternatives {
+  kind: "products" | "sources";
+  title: string;
+  items: AltItem[];
+  /** Said instead when there are none. */
+  empty: string;
+}
+
+/**
+ * A child screen hanging under the scoop's screen. Tapping it opens the next screen, with what it
+ * holds: the Full Scoop (Insight, Authenticity, Signals), or the alternatives.
+ */
+export interface TreeKid {
+  id: "full" | "alternatives";
+  title: string;
+  icon: string;
 }
 
 export interface Tree {
   root: TreeRoot;
   /** The one-screen briefing. */
   brief: Brief;
-  /** The full audit, folded under the briefing: Insight, Authenticity, and Signals, in that order. */
+  /** The Full Scoop, on its own child screen: Insight, Authenticity, and Signals, in that order. */
   topics: TreeTopic[];
+  /** The alternatives, on their own child screen (null when the scoop has no such screen). */
+  alternatives: Alternatives | null;
+  /** The child screens under the scoop's screen, in order: Full Scoop, then the alternatives. */
+  kids: TreeKid[];
 }
 
 /**
- * How much shows. Every finding in the full audit is a bullet that fits on one line of a phone
+ * How much shows. Every finding in the Full Scoop is a bullet that fits on one line of a phone
  * (about 38 characters), two only when it must (`bullet`); a cut one shows in full when tapped.
  * `line` is for names, such as a source's title. The briefing shows at most three key issues.
  */
-const LIMITS = { claims: 6, media: 4, flags: 6, sources: 10, pros: 3, related: 6, bullet: 80, line: 46, issues: 3, label: 24 };
+const LIMITS = { claims: 6, media: 4, flags: 6, sources: 10, pros: 3, related: 6, bullet: 80, line: 46, issues: 3, label: 24, alternatives: 3 };
 
 const sameUrl = (a: string, b: string) => a.trim().replace(/\/+$/, "").toLowerCase() === b.trim().replace(/\/+$/, "").toLowerCase();
 
@@ -214,7 +251,7 @@ export function clipWords(s: string, n: number): string {
 }
 
 /**
- * What was audited, as its title: a short name for what it's about, in Title Case, never the kind of
+ * What was scooped, as its title: a short name for what it's about, in Title Case, never the kind of
  * thing or the site it was on ("Dallas Airport iPad Theft"; see title.ts). From the report's own subject, or (for reports
  * made before it existed) the start of its description, or else the kind of content.
  */
@@ -249,8 +286,8 @@ function rank(severity: string): number {
 
 /**
  * The verdict in a few plain words, under the title and next to the score: "True story • wrong
- * date". Older reports have no such words, so it is their verdict ("Untrustworthy"). Nothing else:
- * how sure it is shows at the bottom of the briefing (the owner asked for this in December 2026).
+ * date". Older reports have no such words, so it is their verdict ("Untrustworthy"). How sure it is
+ * shows on the line under it, with when the scoop ran (`dateline`).
  */
 export function verdictLine(root: Pick<TreeRoot, "verdict" | "tag">): string {
   return root.tag || root.verdict;
@@ -364,9 +401,22 @@ type TreeRecord = Pick<AnalysisRecord, "id" | "report"> & Partial<Pick<AnalysisR
 
 export function buildTree(record: TreeRecord, now = Date.now()): Tree {
   const r = record.report;
-  // Every section of the full audit, gathered into three branches at the end. None shows a score.
+  // Every section of the Full Scoop, gathered into three branches at the end. None shows a score.
   const topics: TreeGroup[] = [];
   const sources = r.sources.slice(0, LIMITS.sources);
+
+  // The sources, folded under the briefing until Sources is tapped.
+  const sourceLeaves: TreeLeaf[] = sources.map((s, i) => ({
+    ...bullet(
+      `source-${i}`,
+      s.title || hostOf(s.url),
+      s.seen === false ? "caution" : "neutral",
+      s.seen === false ? `${s.supports} (This link didn't come up in this scoop's research, so treat it with care.)` : s.supports,
+      siteName(s.url) || hostOf(s.url),
+      LIMITS.line,
+    ),
+    url: s.url,
+  }));
 
   if (r.news) {
     topics.push({
@@ -427,7 +477,7 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
       badge: `${label(MEDIA, worst.rating)[0]}${n > 1 ? ` · ${n} items` : ""}`,
       tone: scoreTone(worst.authenticity_score),
       icon: "\u{1F5BC}️",
-      detail: `${n} item${n === 1 ? "" : "s"} audited for editing, AI generation, and original context.`,
+      detail: `${n} item${n === 1 ? "" : "s"} checked for editing, AI generation, and original context.`,
       leaves: media.slice(0, LIMITS.media).map((m, i) => {
         const [b, t] = label(MEDIA, m.rating);
         const findings = m.findings.slice(0, 4).map((f) => `• ${f.observation}`);
@@ -483,7 +533,7 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
     topics.push({
       id: "websites",
       title: count === 1 ? "Website" : "Websites",
-      badge: site ? siteKind(site) : `${count} audited`,
+      badge: site ? siteKind(site) : `${count} checked`,
       tone: site && !site.well_known ? scoreTone(site.score) : "neutral",
       icon: "\u{1F310}",
       detail: site ? "Who runs the website and how long it has existed. Brand-new sites selling things are a common scam sign." : "How long each website has existed. Brand-new sites selling things are a common scam sign.",
@@ -491,37 +541,15 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
     });
   }
 
-  if (sources.length) {
-    topics.push({
-      id: "sources",
-      title: "Sources",
-      badge: `${r.sources.length} cited`,
-      tone: "neutral",
-      icon: "\u{1F517}",
-      detail: "Where the evidence came from.",
-      leaves: sources.map((s, i) => ({
-        ...bullet(
-          `source-${i}`,
-          s.title || hostOf(s.url),
-          s.seen === false ? "caution" : "neutral",
-          s.seen === false ? `${s.supports} (This link didn't come up in this audit's research, so treat it with care.)` : s.supports,
-          hostOf(s.url),
-          LIMITS.line,
-        ),
-        url: s.url,
-      })),
-    });
-  }
-
   const related = (record.story?.members ?? []).filter((m) => m.id !== record.id).slice(0, LIMITS.related);
   if (related.length) {
     topics.push({
       id: "related",
-      title: "Related audits",
+      title: "Related scoops",
       badge: `${related.length} more`,
       tone: "neutral",
       icon: "\u{1F9E9}",
-      detail: record.story?.title ? `Other audits of the same story: ${record.story.title}` : "Other audits of the same story.",
+      detail: record.story?.title ? `Other scoops of the same story: ${record.story.title}` : "Other scoops of the same story.",
       leaves: related.map((m) => ({
         ...bullet(`related-${m.id}`, m.headline, scoreTone(m.trust_score, m.rating), "", label(OVERALL, m.rating)[0]),
         reportId: m.id,
@@ -531,20 +559,25 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
 
   const [verdict] = label(OVERALL, r.verdict.rating);
   const meta = [
-    record.input?.mode === "quick" ? "Quick audit" : record.input?.mode === "thorough" ? "Thorough audit" : "",
-    record.created_at ? timeAgo(record.created_at, now) : "",
+    record.input?.mode === "quick" ? "Quick scoop" : record.input?.mode === "thorough" ? "Thorough scoop" : "",
     record.duration_ms ? `took ${Math.round(record.duration_ms / 1000)}s` : "",
     record.demo ? "sample data" : "",
   ].filter(Boolean);
   const conf = r.verdict.confidence;
+  const value = scoreText(r.verdict.trust_score, r.verdict.rating);
+  const confidence = conf ? `${conf[0]!.toUpperCase()}${conf.slice(1)} confidence` : "";
+  const when = record.created_at ? auditTime(record.created_at, now) : "";
   const root: TreeRoot = {
     subject: subjectOf(r.content),
     verdict,
     tag: (r.verdict.tag ?? "").trim().replace(/\s+/g, " "),
-    value: scoreText(r.verdict.trust_score, r.verdict.rating),
+    value,
     tone: scoreTone(r.verdict.trust_score, r.verdict.rating),
     headline: r.verdict.headline,
-    confidence: conf ? `${conf[0]!.toUpperCase()}${conf.slice(1)} confidence` : "",
+    confidence,
+    when,
+    // How sure first ("Nothing to verify" has no score, so no confidence worth giving), then when.
+    dateline: [value !== "–" ? confidence : "", when].filter(Boolean).join(" · "),
     why: r.verdict.score_reason ?? "",
     meta: meta.join(" · "),
     disputed: Boolean(record.disputed),
@@ -558,11 +591,50 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
     issues,
     reviews: reviewsOf(r),
     bottomLine: (r.summary ?? "").trim().replace(/\s+/g, " "),
-    // How sure first ("Nothing to verify" has no score, so no confidence worth giving).
-    note: [root.value !== "–" ? root.confidence : "", root.meta].filter(Boolean).join(" · "),
+    note: root.meta,
     warning: root.disputed ? "You flagged this result as possibly wrong." : undefined,
+    sources: sourceLeaves,
   };
-  return { root, brief, topics: branches(topics) };
+  const full = branches(topics);
+  const alternatives = alternativesOf(r);
+  const kids: TreeKid[] = [];
+  if (full.length) kids.push({ id: "full", title: "Full Scoop", icon: "\u{1F4F0}" });
+  if (alternatives) kids.push({ id: "alternatives", title: alternatives.title, icon: alternatives.kind === "products" ? "\u{1F6CD}️" : "\u{1F517}" });
+  return { root, brief, topics: full, alternatives, kids };
+}
+
+/** Kinds of material that sell or promote something: their alternatives are products and sellers. */
+const SELLING = new Set(["advertisement", "marketplace_listing", "online_store"]);
+/** Kinds of material that report or claim something: their alternatives are other sources. */
+const REPORTING = new Set(["news_article", "social_post", "web_page", "video", "message"]);
+
+/**
+ * The alternatives' screen, by what was scooped: Top Alternatives (trustworthy places to buy, or
+ * better products) for something sold or promoted, Alternative Sources (reliable outlets covering the
+ * same story) for an article, post, or claim. None for something with nothing to verify, or nothing
+ * sold and no claims made, unless the report lists some anyway.
+ */
+export function alternativesOf(r: Report): Alternatives | null {
+  const own = (r.alternatives ?? []).filter((a) => a.name?.trim());
+  const selling = Boolean(r.vendor || r.product) || SELLING.has(r.content.type);
+  const reporting = Boolean(r.news) || REPORTING.has(r.content.type);
+  if (r.verdict.rating === "nothing_to_check" && !own.length) return null;
+  if (!selling && !reporting && !own.length) return null;
+  const kind = selling ? "products" : "sources";
+  const items: AltItem[] = own.slice(0, LIMITS.alternatives).map((a, i) => ({
+    id: `alt-${i}`,
+    name: a.name.trim().replace(/\s+/g, " "),
+    why: (a.why ?? "").trim().replace(/\s+/g, " "),
+    link: linkOf(a.url),
+  }));
+  const none = kind === "products" ? "No trustworthy alternatives turned up in this scoop's research." : "No other reliable sources turned up in this scoop's research.";
+  const older = "Scoops made before December 2026 don't list alternatives. New scoops do.";
+  return {
+    kind,
+    title: kind === "products" ? "Top Alternatives" : "Alternative Sources",
+    items,
+    empty: r.alternatives === undefined ? older : none,
+  };
 }
 
 type Site = NonNullable<Report["site"]>;
@@ -578,7 +650,7 @@ function siteOf(r: Report): Site | null {
   return r.site && domain ? { ...r.site, domain } : null;
 }
 
-/** What kind of website it is, in words (its score isn't shown: an audit shows one score). */
+/** What kind of website it is, in words (its score isn't shown: a scoop shows one score). */
 const siteKind = (site: Site) => (site.well_known ? "Well-known site" : "Little-known site");
 
 /** The main website: whether it's well known and why it's trusted or not, with its age when known. */
@@ -607,13 +679,13 @@ function websiteLeaf(d: NonNullable<TreeRecord["domains"]>[number], i: number): 
 
 const SEVERE = new Set(["Critical", "High"]);
 /** What Authenticity's sections are called in its badge. */
-const SHORT: Record<string, string> = { media: "Images", seller: "Seller", product: "Product", sources: "Sources" };
+const SHORT: Record<string, string> = { media: "Images", seller: "Seller", product: "Product" };
 /** Worst first, for a branch's color: the color of its most worrying section. */
 const WORRY: Tone[] = ["bad", "warn", "caution", "ok", "good"];
 
 /**
- * Gathers the sections into the full audit's three branches, in the order they show under the
- * briefing: Insight, Authenticity, Signals. Their badges say what's in them, with no scores.
+ * Gathers the sections into the Full Scoop's three branches, in the order they show on its screen:
+ * Insight, Authenticity, Signals. Their badges say what's in them, with no scores.
  */
 function branches(parts: TreeGroup[]): TreeTopic[] {
   const part = (id: string) => parts.find((p) => p.id === id);
@@ -636,7 +708,7 @@ function branches(parts: TreeGroup[]): TreeTopic[] {
     });
   }
 
-  const checks = some("media", "seller", "product", "websites", "sources");
+  const checks = some("media", "seller", "product", "websites");
   if (checks.length) {
     const judged = new Set<Tone>(checks.map((g) => g.tone));
     out.push({

@@ -6,6 +6,7 @@ import { View, useColorScheme } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { BackForward } from "../components/BackForward";
 import { CheckBanner } from "../components/CheckBanner";
+import { Logo } from "../components/Logo";
 import { TopBar, TopBarMenuButton } from "../components/TopBar";
 import { ActiveChecksProvider, useActiveChecks } from "../lib/activeChecks";
 import { auditToOpen, jumpFor } from "../lib/autoOpen";
@@ -49,13 +50,14 @@ export default function RootLayout() {
                   contentStyle: { backgroundColor: c.bg },
                 }}
               >
-                <Stack.Screen name="index" options={{ title: "troonooz" }} />
-                <Stack.Screen name="report/[id]" options={{ title: "Audit" }} />
-                <Stack.Screen name="history" options={{ title: "All Audits" }} />
+                {/* A scoop's screens show the troonooz logo in the title bar (the owner asked for it in December 2026). */}
+                <Stack.Screen name="index" options={{ title: "troonooz", headerTitle: () => <Logo /> }} />
+                <Stack.Screen name="report/[id]" options={{ title: "Scoop", headerTitle: () => <Logo /> }} />
+                <Stack.Screen name="history" options={{ title: "All Scoops" }} />
                 <Stack.Screen name="settings" options={{ title: "Settings", presentation: "modal", header: undefined, headerRight: () => null }} />
-                <Stack.Screen name="backtap" options={{ title: "Double-tap audit" }} />
-                <Stack.Screen name="scan" options={{ title: "Auditing" }} />
-                <Stack.Screen name="share" options={{ title: "Auditing" }} />
+                <Stack.Screen name="backtap" options={{ title: "Double-tap scoop" }} />
+                <Stack.Screen name="scan" options={{ title: "Getting the scoop" }} />
+                <Stack.Screen name="share" options={{ title: "Getting the scoop" }} />
               </Stack>
               {/* The yellow back and forward arrows at the bottom of the screen, over every screen. */}
               <BackForward />
@@ -67,16 +69,16 @@ export default function RootLayout() {
   );
 }
 
-/** Registers for "audit finished" notifications and opens the audit when one is tapped. */
+/** Registers for "scoop finished" notifications and opens the scoop when one is tapped. */
 function Notifications() {
   useNotifications();
   return null;
 }
 
 /**
- * Goes straight to an audit's screen as soon as it starts, however it was started (Back Tap, the
+ * Goes straight to a scoop's screen as soon as it starts, however it was started (Back Tap, the
  * Share sheet, the computer), including when you come back to the app while one is running. Each
- * audit is opened once: go back from it and it stays in the status banner instead.
+ * scoop is opened once: go back from it and it stays in the status banner instead.
  */
 function AutoOpen() {
   const path = usePathname();
@@ -106,11 +108,11 @@ const FIRST_RUN = { asked: "troonooz.setup.askedNotifications", shown: "troonooz
 type FirstRunStep = "idle" | "working" | "asked" | "done";
 
 /**
- * Sets up double-tap audits as far as iOS lets an app, the first time troonooz opens: asks to send
+ * Sets up double-tap scoops as far as iOS lets an app, the first time troonooz opens: asks to send
  * notifications, registers this iPhone with your troonooz server, and, once connected, opens the
- * Double-tap audit page if a step still needs doing (iOS doesn't let apps choose their banner style,
+ * Double-tap scoop page if a step still needs doing (iOS doesn't let apps choose their banner style,
  * add a shortcut or turn on Back Tap, so that page makes each of those one or two taps). Only on the
- * home screen and never while an audit is running, so it doesn't get in the way.
+ * home screen and never while a scoop is running, so it doesn't get in the way.
  */
 function FirstRunSetup() {
   const path = usePathname();
@@ -154,7 +156,7 @@ function FirstRunSetup() {
   return null;
 }
 
-/** Keeps the screen on while an audit runs (or is being sent) and troonooz is open. */
+/** Keeps the screen on while a scoop runs (or is being sent) and troonooz is open. */
 function KeepAwakeWhileAuditing() {
   const path = usePathname();
   const { jobs } = useActiveChecks();
@@ -162,7 +164,7 @@ function KeepAwakeWhileAuditing() {
   return null;
 }
 
-/** Puts the audit-status banner under the title bar of every screen (but not for the audit already on screen). */
+/** Puts the scoop-status banner under the title bar of every screen (but not for the scoop already on screen). */
 function WithBanner({ route, children }: { route: { name: string }; children: ReactElement }) {
   const { viewing } = useActiveChecks();
   if (route.name === "scan" || route.name === "share") return children;

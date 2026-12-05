@@ -57,7 +57,7 @@ export function useCheck(client: Client | null, id: string | undefined) {
         }
         if (job.status === "error") {
           const e = job.events.find((x) => x.type === "error");
-          setState({ phase: "error", message: e && e.type === "error" ? e.message : "The audit failed.", code: e && e.type === "error" ? e.code : "error" });
+          setState({ phase: "error", message: e && e.type === "error" ? e.message : "The scoop failed.", code: e && e.type === "error" ? e.code : "error" });
           return;
         }
         const record = await client!.report(id!);
@@ -66,7 +66,7 @@ export function useCheck(client: Client | null, id: string | undefined) {
         if (!alive) return;
         const api = err instanceof ApiError ? err : null;
         if (api?.status === 404) {
-          setState({ phase: "error", message: "This audit isn't on your troonooz server. It may have been deleted, or it ran on a different server.", code: "not_found" });
+          setState({ phase: "error", message: "This scoop isn't on your troonooz server. It may have been deleted, or it ran on a different server.", code: "not_found" });
           return;
         }
         if (api && api.status !== 0 && api.code !== "timeout") {

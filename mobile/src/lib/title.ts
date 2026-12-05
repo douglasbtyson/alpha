@@ -1,5 +1,5 @@
 /**
- * An audit's title, at the top of its tree: a short name for what it's about, like a newspaper
+ * A scoop's title, at the top of its tree: a short name for what it's about, like a newspaper
  * headline, in Title Case: "Dallas Airport iPad Theft", "Shark on Flooded I-95", "90%-Off Designer
  * Handbags". Never the kind of thing ("Post: …", "Ad: …"; the owner asked for this in December 2026)
  * and never where it was seen ("Facebook post …"). Reports ask for this; titleOf turns older titles
@@ -147,7 +147,7 @@ const join = (k: string, topic: string) => {
 };
 
 /**
- * The title for what was audited: what it is about, in Title Case ("Shark on a Flooded I-95").
+ * The title for what was scooped: what it is about, in Title Case ("Shark on a Flooded I-95").
  * `subject` is the report's own title (or a description), and `content` its content type and
  * platform, when known. Only when nothing else is known is it the kind of thing ("Post").
  */
@@ -201,10 +201,10 @@ export function withoutVerdict(headline: string): string {
 }
 
 /**
- * An audit's title line, as on its tree ("Dallas Airport iPad Theft"): from the report's own
+ * A scoop's title line, as on its tree ("Dallas Airport iPad Theft"): from the report's own
  * subject, or, for older reports and servers, its headline without the verdict words.
  */
 export function auditTitle(a: { subject?: string | null; headline?: string | null; content_type?: string; platform?: string }): string {
   const rest = withoutVerdict(a.headline ?? "");
-  return titleOf(a.subject || rest, { type: a.content_type, platform: a.platform }) || rest || "Audit";
+  return titleOf(a.subject || rest, { type: a.content_type, platform: a.platform }) || rest || "Scoop";
 }

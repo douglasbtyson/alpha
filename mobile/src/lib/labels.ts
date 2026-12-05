@@ -120,7 +120,7 @@ export function hostOf(url: string): string {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** When an audit ran, in the phone's time zone: "Dec 4, 9:08 PM" (with the year when it isn't this year). */
+/** When a scoop ran, in the phone's time zone: "Dec 4, 9:08 PM" (with the year when it isn't this year). */
 export function auditTime(iso: string, now = Date.now()): string {
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return "";

@@ -164,11 +164,11 @@ export function createApp(deps: AppDeps): express.Express {
   const { config, store, jobs } = deps;
   const log = deps.log ?? ((m: string) => console.log(m));
   const kb = deps.knowledge ?? null;
-  // The app's Double-tap audit page: the shared shortcut's link, and when the shortcut last sent an audit.
+  // The app's Double-tap scoop page: the shared shortcut's link, and when the shortcut last sent a scoop.
   const setup = new SetupStore(config.dataDir);
   const setupInfo = async (): Promise<SetupInfo> => {
     const info = await setup.get();
-    // Audits saved before troonooz noted the shortcut's use count too.
+    // Scoops saved before troonooz noted the shortcut's use count too.
     const saved = store.lastShortcutAudit();
     const last = [info.last_shortcut_at, saved].filter((t): t is string => t !== null).sort().at(-1) ?? null;
     return { ...info, last_shortcut_at: last };
@@ -301,7 +301,7 @@ export function createApp(deps: AppDeps): express.Express {
         return;
       }
       if (jobs.runningCount() >= config.maxConcurrent) {
-        res.status(429).json({ error: "busy", message: `Too many audits are running (up to ${config.maxConcurrent} at once). Try again in a minute.` });
+        res.status(429).json({ error: "busy", message: `Too many scoops are running (up to ${config.maxConcurrent} at once). Try again in a minute.` });
         return;
       }
       const type = String(req.headers["content-type"] ?? "application/octet-stream").split(";")[0]!.trim().toLowerCase();
@@ -327,7 +327,7 @@ export function createApp(deps: AppDeps): express.Express {
 
   const handleAnalyze = (req: Request, res: Response) => {
     if (jobs.runningCount() >= config.maxConcurrent) {
-      res.status(429).json({ error: "busy", message: `Too many audits are running (up to ${config.maxConcurrent} at once). Try again in a minute.` });
+      res.status(429).json({ error: "busy", message: `Too many scoops are running (up to ${config.maxConcurrent} at once). Try again in a minute.` });
       return;
     }
     const body = (req.body ?? {}) as Record<string, unknown>;
@@ -427,7 +427,7 @@ export function createApp(deps: AppDeps): express.Express {
     // Back Tap runs in another app, so say straight away that the screenshot arrived.
     const opening = input.source === "shortcut" ? startedMessage(job) : undefined;
     const gapMs = Math.max(0, config.pushStageSeconds * 1000);
-    // Follows the audit for the iPhone: its stages, and the verdict as soon as Claude has written it.
+    // Follows the scoop for the iPhone: its stages, and the verdict as soon as Claude has written it.
     const stages = push ? push.followStages(job, gapMs, { opening }) : null;
     let early: PushMessage | null = null;
     try {
@@ -479,7 +479,7 @@ export function createApp(deps: AppDeps): express.Express {
 
       // Layer 1: the same content was already checked recently.
       if (kb && opts.reuse && evidence.matchable) {
-        status("Looking for earlier audits of the same content");
+        status("Looking for earlier scoops of the same content");
         const m = await kb.findMatch(evidence.fingerprints, { focus: input.focus, webResearch: input.webResearch, demo: config.demo, mode });
         const summary = m ? store.summary(m.id) : null;
         if (m && summary) {
@@ -501,8 +501,8 @@ export function createApp(deps: AppDeps): express.Express {
       }
 
       // Layer 1.5: the same story, recognized from a different screenshot, crop, or caption. This
-      // runs alongside the rest of the audit, not before it, so it adds no wait. A confident match to
-      // an audit that can be reused stops the fresh audit (unless it is already writing its report);
+      // runs alongside the rest of the scoop, not before it, so it adds no wait. A confident match to
+      // a scoop that can be reused stops the fresh scoop (unless it is already writing its report);
       // a likely match is added as context, at the start if it is ready by then, else at the next turn.
       let linkTo: string | null = opts.linkTo ?? null;
       let signature: StorySignature | null = opts.signature ?? null;
@@ -558,7 +558,7 @@ export function createApp(deps: AppDeps): express.Express {
               }
             })()
           : null;
-      /** Shows the earlier audit a story match pointed to, instead of finishing a fresh one. */
+      /** Shows the earlier scoop a story match pointed to, instead of finishing a fresh one. */
       const showStoryMatch = (match: MatchInfo) => {
         job.matched(match, { input, evidence: ev, linkTo: match.id, signature: side.story?.signature ?? null });
         log(`[troonooz] ${job.id} matched story ${match.story?.id} (latest report ${match.id})`);
@@ -567,7 +567,7 @@ export function createApp(deps: AppDeps): express.Express {
       reuseMs = Date.now() - reuseStarted;
       evidence.domains = await time(() => resolveDomains(ev, config, status, domainLookup), (ms) => (prepareMs += ms));
       if (side.stoppedFor) return showStoryMatch(side.stoppedFor);
-      // A story recognized by now goes into the audit's evidence from the start.
+      // A story recognized by now goes into the scoop's evidence from the start.
       const storyLeads: StoryCard[] = side.story?.card ? [side.story.card] : [];
       if (side.story?.card) side.leadSent = true;
       if (side.story?.high && side.story.card) linkTo = side.story.card.latestReport;
@@ -586,7 +586,7 @@ export function createApp(deps: AppDeps): express.Express {
         if (parts.length) {
           evidence.priorFindings = parts.join("\n");
           const n = stories.length + related.length;
-          status(`Found ${n} related item${n === 1 ? "" : "s"} from earlier audits`);
+          status(`Found ${n} related item${n === 1 ? "" : "s"} from earlier scoops`);
         }
         knowledge = {
           search: (query, kind) => {
@@ -601,13 +601,13 @@ export function createApp(deps: AppDeps): express.Express {
 
       prepareMs += Date.now() - relatedStarted;
       status(config.demo ? "Running demo analysis (sample data)" : mode === "quick" ? "Running a troonooz analysis" : "Analyzing with Claude");
-      // A story recognized after the audit started joins it at its next turn, if it takes another.
+      // A story recognized after the scoop started joins it at its next turn, if it takes another.
       const lateContext = () => {
         const card = side.story?.card;
         if (!card || side.leadSent) return null;
         side.leadSent = true;
         return (
-          "Prior troonooz findings that arrived during this audit: a story audited before that may be the same as this material. " +
+          "Prior troonooz findings that arrived during this scoop: a story scooped before that may be the same as this material. " +
           "It is a dated lead, not a verified fact: reuse what is recent and well sourced, and re-verify anything stale, thin, or disputed.\n" +
           formatStories([card])
         );
@@ -638,14 +638,14 @@ export function createApp(deps: AppDeps): express.Express {
         try {
           result = await run();
         } catch (err) {
-          // A confident story match turned up while this audit was researching: show that instead.
+          // A confident story match turned up while this scoop was researching: show that instead.
           if (side.stoppedFor && err instanceof AnalysisError && err.code === "cancelled") return showStoryMatch(side.stoppedFor);
           throw err;
         }
       } catch (err) {
         // The quick model has no server-side refusal fallback; retry a declined quick check on the main model.
         if (!(err instanceof AnalysisError && err.code === "refusal" && mode === "quick" && config.quickModel !== config.model)) throw err;
-        log(`[troonooz] ${job.id} quick audit declined by ${config.quickModel}; retrying on ${config.model}`);
+        log(`[troonooz] ${job.id} quick scoop declined by ${config.quickModel}; retrying on ${config.model}`);
         status(`Retrying with ${config.model}`);
         try {
           result = await run(config.model);
@@ -691,7 +691,7 @@ export function createApp(deps: AppDeps): express.Express {
         timing: {
           prepare_ms: prepareMs,
           reuse_ms: reuseMs,
-          // The story check ran alongside the audit, so it isn't part of the total.
+          // The story check ran alongside the scoop, so it isn't part of the total.
           ...(triageTask ? { triage_ms: side.ms } : {}),
           research_ms: result.timing.research_ms,
           writing_ms: result.timing.writing_ms,
@@ -717,7 +717,7 @@ export function createApp(deps: AppDeps): express.Express {
       job.done();
       const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
       log(
-        `[troonooz] ${job.id} done in ${sec(Date.now() - started)} (${mode}: prepare ${sec(prepareMs)}, earlier audits ${sec(reuseMs)}, research ${sec(result.timing.research_ms)}, writing ${sec(result.timing.writing_ms)}; ${result.turns} turns, ${result.research.queries.length} searches${triageTask ? `; story check ${sec(side.ms)} alongside` : ""})`,
+        `[troonooz] ${job.id} done in ${sec(Date.now() - started)} (${mode}: prepare ${sec(prepareMs)}, earlier scoops ${sec(reuseMs)}, research ${sec(result.timing.research_ms)}, writing ${sec(result.timing.writing_ms)}; ${result.turns} turns, ${result.research.queries.length} searches${triageTask ? `; story check ${sec(side.ms)} alongside` : ""})`,
       );
       log(`[troonooz] ${job.id} turns: ${describeTurns(result.timing.turns)}`);
     } catch (err) {
@@ -758,7 +758,7 @@ export function createApp(deps: AppDeps): express.Express {
     }
     if (j.status === "error") {
       const e = j.events.find((x) => x.type === "error");
-      return { ...base, error: e && e.type === "error" ? e.message : "The audit failed." };
+      return { ...base, error: e && e.type === "error" ? e.message : "The scoop failed." };
     }
     return base;
   };
@@ -831,11 +831,11 @@ export function createApp(deps: AppDeps): express.Express {
   app.post("/api/jobs/:id/rerun", requireAuth, (req, res) => {
     const previous = jobs.get(String(req.params.id));
     if (!previous || previous.status !== "matched" || !previous.retained) {
-      res.status(404).json({ error: "not_found", message: "This audit can no longer be re-run. Submit the content again." });
+      res.status(404).json({ error: "not_found", message: "This scoop can no longer be re-run. Submit the content again." });
       return;
     }
     if (jobs.runningCount() >= config.maxConcurrent) {
-      res.status(429).json({ error: "busy", message: `Too many audits are running (up to ${config.maxConcurrent} at once). Try again in a minute.` });
+      res.status(429).json({ error: "busy", message: `Too many scoops are running (up to ${config.maxConcurrent} at once). Try again in a minute.` });
       return;
     }
     const job = jobs.create();
@@ -917,9 +917,10 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   /**
-   * The two umbrella trees an audit belongs to in the app: Recent Audits (the last 5–10 from the past
-   * 24 hours, or the newest 5) and Similar Audits (sharing a story, picture, seller, website, topic,
-   * or kind of thing with this one).
+   * The two umbrella trees a scoop belongs to: recent scoops (the last 5–10 from the past 24 hours,
+   * or the newest 5) and similar scoops (sharing a story, picture, seller, website, topic, or kind of
+   * thing with this one). The iPhone app showed them as parents above a scoop until December 2026,
+   * when the owner asked for them to be taken out; the route stays for older app versions.
    */
   app.get("/api/reports/:id/related", requireAuth, async (req, res) => {
     const id = String(req.params.id);
@@ -939,7 +940,7 @@ export function createApp(deps: AppDeps): express.Express {
         const rec = await store.get(id);
         if (rec?.input.fingerprints?.length) sameMedia = await kb.reportsSharing(rec.input.fingerprints, rec.demo);
       } catch (err) {
-        log(`[troonooz] similar audits: knowledge base lookup failed: ${String(err)}`);
+        log(`[troonooz] similar scoops: knowledge base lookup failed: ${String(err)}`);
       }
     }
     const similar = pickSimilar(target, store.allProfiles(), { sameStory, sameMedia }).flatMap((m) => {

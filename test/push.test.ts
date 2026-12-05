@@ -63,11 +63,11 @@ describe("the notification for a finished check", () => {
 
     const matched = jobs.create();
     matched.matched({ id: "earlier1", created_at: "", matched_on: ["image"], headline: "Recycled hoax", rating: "untrustworthy", trust_score: 8, thumbnail: null }, null as never);
-    expect(finishedMessage(matched, () => null)).toEqual({ title: "Audited before: Untrustworthy · 8", body: "Recycled hoax", data: { reportId: "earlier1" } });
+    expect(finishedMessage(matched, () => null)).toEqual({ title: "Scooped before: Untrustworthy · 8", body: "Recycled hoax", data: { reportId: "earlier1" } });
 
     const failed = jobs.create();
     failed.fail("input", "No screenshot received.");
-    expect(finishedMessage(failed, () => null)).toEqual({ title: "troonooz couldn't finish the audit", body: "No screenshot received.", data: { jobId: failed.id } });
+    expect(finishedMessage(failed, () => null)).toEqual({ title: "troonooz couldn't finish the scoop", body: "No screenshot received.", data: { jobId: failed.id } });
   });
 });
 
@@ -223,7 +223,7 @@ describe("server: status banner and notifications", () => {
     // Kept on disk, with the shortcut link (none saved here).
     const restarted = await makeApp(null);
     expect((await request(restarted).get("/api/setup").expect(200)).body).toMatchObject({ shortcut_url: null, last_shortcut_at: at });
-    // Audits from the website don't count.
+    // Scoops from the website don't count.
     const web = await request(app).post("/api/analyze").field("text", "Shark on the highway").field("source", "web").expect(202);
     await waitFor(jobs.get(web.body.id)!);
     expect((await request(app).get("/api/setup").expect(200)).body.last_shortcut_at).toBe(at);

@@ -16,7 +16,7 @@ import { shareAvailable } from "../lib/share";
 import { useColors } from "../lib/theme";
 
 /**
- * Setting up a double-tap on the back of the iPhone to audit what's on screen, as close to one tap
+ * Setting up a double-tap on the back of the iPhone to scoop what's on screen, as close to one tap
  * per step as iOS allows. Apps can't change their own banner style, turn on Back Tap, or add a
  * shortcut by themselves, so each step does what an app can (ask for notifications, open troonooz's
  * page in Settings, open a shared shortcut so Shortcuts offers Add Shortcut) and says where to tap.
@@ -57,13 +57,13 @@ export default function BackTapSetup() {
   return (
     <ScrollView ref={scroll} contentContainerStyle={styles.page}>
       <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
-        Double-tap to audit
+        Double-tap to scoop
       </Text>
       {notificationsAvailable ? (
         <>
           <Body muted>
-            Double-tap the back of your iPhone in any app and keep scrolling. troonooz audits what's on screen: a notification says "Analyzing…", shows each step, then
-            the verdict. Tap it any time to watch the audit in troonooz. Four steps, most of them one tap.
+            Double-tap the back of your iPhone in any app and keep scrolling. troonooz gets the scoop on what's on screen: a notification says "Analyzing…", shows each step, then
+            the verdict. Tap it any time to watch the scoop in troonooz. Four steps, most of them one tap.
           </Body>
 
           <Card style={styles.card}>
@@ -87,7 +87,7 @@ export default function BackTapSetup() {
               <Body muted>Done. troonooz's banner stays at the top until you swipe it away or the next step replaces it.</Body>
             ) : (
               <>
-                <Body>So each step of an audit stays at the top of the screen until the next one replaces it.</Body>
+                <Body>So each step of a scoop stays at the top of the screen until the next one replaces it.</Body>
                 <Button title="Open troonooz in Settings" kind="secondary" onPress={() => void Linking.openSettings()} style={styles.gap} />
                 <Body muted style={styles.small}>
                   Then tap Notifications → Banner Style → Persistent{banners === "off" ? " (turn on Banners first)" : ""}, and come back here.
@@ -104,7 +104,7 @@ export default function BackTapSetup() {
                 <Body>Tap the button, then tap Add Shortcut in the Shortcuts app.</Body>
                 <Button title="Add the troonooz shortcut" onPress={() => void Linking.openURL(link).catch(() => {})} style={styles.gap} />
                 <Body muted style={styles.small}>
-                  Already added it? Go on to step 4, then double-tap to try it: this step turns green once the shortcut sends an audit.
+                  Already added it? Go on to step 4, then double-tap to try it: this step turns green once the shortcut sends a scoop.
                 </Body>
               </>
             ) : (
@@ -120,7 +120,7 @@ export default function BackTapSetup() {
         </>
       ) : (
         <>
-          <Body muted>Double-tap the back of your iPhone in any app and troonooz audits what's on screen. Setup takes about two minutes.</Body>
+          <Body muted>Double-tap the back of your iPhone in any app and troonooz gets the scoop on what's on screen. Setup takes about two minutes.</Body>
           <Step n={1} title="Add the shortcut">
             <OpenAppShortcut />
           </Step>
@@ -131,7 +131,7 @@ export default function BackTapSetup() {
       )}
 
       <Card style={styles.card}>
-        <SectionLabel>Other ways to audit</SectionLabel>
+        <SectionLabel>Other ways to scoop</SectionLabel>
         {shareAvailable ? (
           <Bullet>Take a screenshot (side button + volume up), tap the preview, then Share → Audit with troonooz. This also works for links in Safari and photos.</Bullet>
         ) : null}
@@ -141,12 +141,12 @@ export default function BackTapSetup() {
       {notificationsAvailable ? (
         <>
           <Text style={[styles.subtitle, { color: c.text }]} accessibilityRole="header">
-            Or: open troonooz and watch the audit live
+            Or: open troonooz and watch the scoop live
           </Text>
           <Card style={styles.card}>
             <OpenAppShortcut />
             <Body muted style={styles.small}>
-              Stay in troonooz until the audit has started: leaving while it's still sending the screenshot can stop it.
+              Stay in troonooz until the scoop has started: leaving while it's still sending the screenshot can stop it.
             </Body>
           </Card>
         </>
@@ -159,14 +159,14 @@ export default function BackTapSetup() {
 function ShortcutSteps({ server }: { server: string | null }) {
   return (
     <>
-      <Body>In the Shortcuts app, make a shortcut named Audit with troonooz with these two actions, in order:</Body>
+      <Body>In the Shortcuts app, make a shortcut named Scoop with troonooz with these two actions, in order:</Body>
       <View style={styles.gap}>
         <Bullet mark="1.">Take Screenshot</Bullet>
         <Bullet mark="2.">Get Contents of URL, with this address. Tap the arrow and set Method to POST and Request Body to File (the screenshot):</Bullet>
       </View>
       {server ? <CopyRow value={`${server}/api/scan?mode=quick`} /> : <Body muted>Connect to your troonooz server in Settings first; its address appears here.</Body>}
       <Body muted style={styles.gap}>
-        Don't add a Show Notification action: troonooz sends its own "Analyzing…" notification, and tapping that opens the audit here (a Shortcut's notification opens the Shortcuts app instead).
+        Don't add a Show Notification action: troonooz sends its own "Analyzing…" notification, and tapping that opens the scoop here (a Shortcut's notification opens the Shortcuts app instead).
       </Body>
       <Button title="Open Shortcuts" kind="secondary" onPress={() => void Linking.openURL("shortcuts://create-shortcut").catch(() => {})} style={styles.gap} />
     </>
@@ -234,7 +234,7 @@ function OpenAppShortcut() {
       </View>
       <CopyRow value={SCAN_URL} />
       <Body muted style={styles.small}>
-        For thorough audits instead of quick ones, use {SCAN_URL}?mode=thorough
+        For thorough scoops instead of quick ones, use {SCAN_URL}?mode=thorough
       </Body>
       <Body muted style={styles.small}>
         The first time, iOS asks whether troonooz may paste from Shortcuts: tap Allow Paste. To stop it asking, set Paste from Other Apps to Allow in troonooz's settings.

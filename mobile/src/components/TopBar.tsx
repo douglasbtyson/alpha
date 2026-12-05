@@ -13,20 +13,22 @@ const LINE = 20;
 /** Buttons keep a full-size touch area even though the bar is short. */
 const HIT = { top: 12, bottom: 12, left: 16, right: 16 };
 
-/** Back always goes to the most recent audit: the home screen, which shows the audit running now or the newest one. */
+/** Back always goes to the most recent scoop: the home screen, which shows the scoop running now or the newest one. */
 export function goToLatestAudit(): void {
   router.dismissTo("/");
 }
 
 /**
- * A compact title bar: the screen's title in the middle, and the screen's own buttons (headerLeft /
+ * A compact title bar: the screen's title in the middle (or, where a screen gives `headerTitle` as a
+ * function, what it draws there, such as the troonooz logo), and the screen's own buttons (headerLeft /
  * headerRight, or Back) at the sides, all on one horizontal line. The two sides are always the same
- * width, so the title sits exactly in the middle. Back takes you to the most recent audit.
+ * width, so the title sits exactly in the middle. Back takes you to the most recent scoop.
  */
 export function TopBar({ options, back }: NativeStackHeaderProps) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const title = typeof options.headerTitle === "string" ? options.headerTitle : (options.title ?? "");
+  const drawn = typeof options.headerTitle === "function" ? options.headerTitle({ children: title, tintColor: c.accent }) : null;
   const item = { tintColor: c.accent, canGoBack: Boolean(back), backgroundColor: c.surface };
   const left = options.headerLeft?.(item);
   const right = options.headerRight?.(item);
@@ -35,19 +37,23 @@ export function TopBar({ options, back }: NativeStackHeaderProps) {
     <View style={[styles.bar, { paddingTop: insets.top, backgroundColor: c.surface, borderBottomColor: c.border }]}>
       <View style={styles.row}>
         <View style={[styles.side, styles.left]}>
-          {showBack ? <TopBarButton label="‹ Back" accessibilityLabel="Back to the most recent audit" onPress={goToLatestAudit} /> : null}
+          {showBack ? <TopBarButton label="‹ Back" accessibilityLabel="Back to the most recent scoop" onPress={goToLatestAudit} /> : null}
           {left}
         </View>
-        <Text style={[styles.title, { color: c.text }]} numberOfLines={1} accessibilityRole="header">
-          {title}
-        </Text>
+        {drawn ? (
+          <View style={styles.drawn}>{drawn}</View>
+        ) : (
+          <Text style={[styles.title, { color: c.text }]} numberOfLines={1} accessibilityRole="header">
+            {title}
+          </Text>
+        )}
         <View style={[styles.side, styles.right]}>{right}</View>
       </View>
     </View>
   );
 }
 
-/** A word in the title bar that does something (All Audits, Back), the same size as the title and on its line. */
+/** A word in the title bar that does something (All Scoops, Back), the same size as the title and on its line. */
 export function TopBarButton({ label, onPress, accessibilityLabel }: { label: string; onPress(): void; accessibilityLabel?: string }) {
   const c = useColors();
   return (
@@ -82,6 +88,7 @@ const styles = StyleSheet.create({
   left: { justifyContent: "flex-start" },
   right: { justifyContent: "flex-end" },
   title: { flexShrink: 1, maxWidth: "50%", paddingHorizontal: 8, textAlign: "center", fontSize: FONT, lineHeight: LINE, fontWeight: "700" },
+  drawn: { flexShrink: 1, maxWidth: "50%", paddingHorizontal: 8, alignItems: "center" },
   word: { fontSize: FONT, lineHeight: LINE },
   button: { fontWeight: "600" },
   // As tall as a capital letter in the bar's words, on the same line.

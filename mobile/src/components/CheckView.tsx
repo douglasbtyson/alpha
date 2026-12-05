@@ -14,28 +14,24 @@ import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
 import { titleOf } from "../lib/title";
 import { buildTree, verdictLine, type TreeTopic } from "../lib/tree";
-import type { AnalysisRecord, JobEvent, MatchInfo, RelatedAudits, ReportDraft } from "../lib/types";
-import { UMBRELLA, UMBRELLA_KINDS, umbrellaTopics, type UmbrellaKind } from "../lib/umbrella";
+import type { AnalysisRecord, JobEvent, MatchInfo, ReportDraft } from "../lib/types";
 import { useCheck } from "../lib/useCheck";
 
-/** Steps of a running audit shown as branches on the growing tree. */
+/** Steps of a running scoop shown as branches on the growing tree. */
 const STEPS_SHOWN = 8;
 
 const openReport = (rid: string) => router.push({ pathname: "/report/[id]", params: { id: rid } });
 
 /**
- * One audit, as a tree in 3D: while it runs, a branch grows out for each step; once it's done, the
- * evidence tree, each branch opening underneath. Used by the home screen and by each audit's page.
+ * One scoop, as a tree in 3D: while it runs, a branch grows out for each step; once it's done, its
+ * briefing, with the Full Scoop and its alternatives hanging underneath. Used by the home screen and
+ * by each scoop's page.
  */
-/**
- * `via` is the parent (recent or similar) this audit was opened from: its arm shows the way you came,
- * violet (at the parent) to blue (at this audit).
- */
-export function CheckView({ id, client, note, via }: { id: string; client: Client | null; note?: string; via?: string }) {
+export function CheckView({ id, client, note }: { id: string; client: Client | null; note?: string }) {
   const { setViewing } = useActiveChecks();
   const { state, reload } = useCheck(client, id);
 
-  // The status banner doesn't repeat the audit that's on screen.
+  // The status banner doesn't repeat the scoop that's on screen.
   useFocusEffect(
     useCallback(() => {
       setViewing(id);
@@ -45,14 +41,14 @@ export function CheckView({ id, client, note, via }: { id: string; client: Clien
 
   return (
     <>
-      {/* A new audit's screen ignores sideways swipes while it runs: it doesn't swipe back, and the tree doesn't turn. */}
+      {/* A new scoop's screen ignores sideways swipes while it runs: it doesn't swipe back, and the tree doesn't turn. */}
       <Stack.Screen options={{ gestureEnabled: state.phase !== "running" }} />
-      <Phase id={id} client={client} note={note} via={via} state={state} reload={reload} />
+      <Phase id={id} client={client} note={note} state={state} reload={reload} />
     </>
   );
 }
 
-function Phase({ id, client, note, via, state, reload }: { id: string; client: Client | null; note?: string; via?: string; state: ReturnType<typeof useCheck>["state"]; reload(): void }) {
+function Phase({ id, client, note, state, reload }: { id: string; client: Client | null; note?: string; state: ReturnType<typeof useCheck>["state"]; reload(): void }) {
   const c = useColors();
   switch (state.phase) {
     case "loading":
@@ -70,7 +66,7 @@ function Phase({ id, client, note, via, state, reload }: { id: string; client: C
         <View style={styles.page}>
           <Card>
             <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
-              {state.code === "not_found" ? "Audit not found" : "The audit didn't finish"}
+              {state.code === "not_found" ? "Scoop not found" : "The scoop didn't finish"}
             </Text>
             <Body muted style={{ marginTop: 6 }}>
               {note ? `${note} ` : ""}
@@ -81,7 +77,7 @@ function Phase({ id, client, note, via, state, reload }: { id: string; client: C
         </View>
       );
     case "done":
-      return <Done record={state.record} client={client} via={via} onChanged={reload} />;
+      return <Done record={state.record} client={client} onChanged={reload} />;
   }
 }
 
@@ -94,7 +90,7 @@ function useNow(): number {
   return now;
 }
 
-/** A running audit: what's being audited at the top, and a branch growing out for each step as it happens. */
+/** A running scoop: what's being scooped at the top, and a branch growing out for each step as it happens. */
 function Growing({ events, draft, startedAt, reconnecting }: { events: JobEvent[]; draft: ReportDraft | null; startedAt: number; reconnecting: boolean }) {
   const c = useColors();
   const { reduceMotion } = useSettings();
@@ -128,9 +124,9 @@ function Growing({ events, draft, startedAt, reconnecting }: { events: JobEvent[
     value: tone && draft?.trust_score != null ? scoreText(draft.trust_score, draft.rating ?? undefined) : "…",
     color: tone ? c.tone[tone] : c.accent,
     soft: tone ? c.toneSoft[tone] : c.accentSoft,
-    subject: (draft?.subject && titleOf(draft.subject)) || "Auditing…",
-    sub: `Auditing · ${elapsed}s${reconnecting ? " · reconnecting…" : ""}. You can leave the app: a notification tells you when it's done.`,
-    label: verdict ? `Auditing, ${verdict} so far` : "Auditing",
+    subject: (draft?.subject && titleOf(draft.subject)) || "Getting the scoop…",
+    sub: `Getting the scoop · ${elapsed}s${reconnecting ? " · reconnecting…" : ""}. You can leave the app: a notification tells you when it's done.`,
+    label: verdict ? `Getting the scoop, ${verdict} so far` : "Getting the scoop",
     working: true,
   };
   // Nothing opens by itself while it runs, so every step stays in view as it grows; tap a branch to open it.
@@ -146,99 +142,48 @@ function Growing({ events, draft, startedAt, reconnecting }: { events: JobEvent[
   );
 }
 
-/** The audit's Recent and Similar Audits, loaded when its screen shows (null until then, or if the server is too old to say). */
-function useRelated(client: Client | null, id: string): [RelatedAudits | null, () => Promise<RelatedAudits | null>] {
-  const [related, setRelated] = useState<RelatedAudits | null>(null);
-  const load = useCallback(async () => {
-    if (!client) return null;
-    const r = await client.related(id);
-    setRelated(r);
-    return r;
-  }, [client, id]);
-  useFocusEffect(
-    useCallback(() => {
-      void load().catch(() => {});
-    }, [load]),
-  );
-  return [related, load];
-}
-
 /**
- * A finished audit: its two parents (Recent Audits, Similar Audits) above it, and one screen with
- * what was audited at the top, with its one score and its verdict in words, and under that title a
- * briefing that fits on one phone screen (synopsis, key issues, reviews, bottom line), with the full
- * audit (Insight, Authenticity, Signals) folded under it. Tap a parent and, with this audit staying
- * where it is, its briefing folds away and the parent's other audits fade in below it as a list
- * (newest or most alike first), hanging from the parent; the other parent fades to 30%. Tap one to
- * open it, or tap the parent again, or this audit's title, to go back.
+ * A finished scoop: one screen with what was scooped at the top, with its one score, its verdict in
+ * words, and how sure and when (the dateline), and under that title a briefing that fits on one phone
+ * screen (synopsis, key issues, reviews, bottom line, and the sources folded under it). Under that
+ * screen hang its two child screens: the Full Scoop (Insight, Authenticity, Signals) and its
+ * alternatives (Top Alternatives for something sold or promoted, Alternative Sources for an article,
+ * post, or claim). Tap one and, with this scoop staying where it is, its briefing folds away and the
+ * child's screen grows out of it with what it holds; tap it again, or the scoop's title, to go back.
  */
-function Done({ record, client, via, onChanged }: { record: AnalysisRecord; client: Client | null; via?: string; onChanged(): void }) {
+function Done({ record, client, onChanged }: { record: AnalysisRecord; client: Client | null; onChanged(): void }) {
   const c = useColors();
   const { reduceMotion } = useSettings();
   const tree = useMemo(() => buildTree(record), [record]);
-  const [related, loadRelated] = useRelated(client, record.id);
-  // The parent whose audits are showing, or null for this audit's own sections.
-  const [chosen, setChosen] = useState<UmbrellaKind | null>(null);
   const [viewing, setViewing] = useState(false);
   const { root } = tree;
-  const shown = chosen && related ? chosen : null;
-
-  const choose = async (kind: UmbrellaKind) => {
-    if (shown === kind) return setChosen(null);
-    try {
-      if (!related && !(await loadRelated())) return;
-      setChosen(kind);
-    } catch (err) {
-      const old = /unknown api route/i.test((err as Error).message);
-      Alert.alert(`Couldn't load ${UMBRELLA[kind].title}`, old ? "Your troonooz server needs updating for this. On your computer, run update.cmd, then try again." : (err as Error).message);
-    }
-  };
-  const parents = UMBRELLA_KINDS.map((k) => ({
-    id: k,
-    title: UMBRELLA[k].title,
-    color: k === "recent" ? c.accent : c.hue.violet,
-    hint: shown === k ? "Goes back to this audit's sections" : k === "recent" ? "Shows the latest audits under this one" : "Shows audits like this one under it",
-    onPress: () => void choose(k),
-    chosen: shown === k,
-    dim: shown !== null && shown !== k,
-    trail: via === k,
-  }));
-  const topics = shown && related ? umbrellaTopics(shown, related, record.id) : tree.topics;
 
   return (
     <>
-      {/* One scene throughout, so choosing a parent stays in the same 3D scene and starry sky. Everything is on the audit's own screen (merged). */}
+      {/* One scene throughout, so opening a child screen stays in the same 3D scene and starry sky. The briefing is on the scoop's own screen (merged). */}
       <CheckTree
         head={{
           value: root.value,
           color: c.tone[root.tone],
           soft: c.toneSoft[root.tone],
           subject: root.subject,
-          // The verdict in words, next to the score (the only score the audit shows).
+          // The verdict in words, next to the score (the only score the scoop shows), then how sure and when.
           sub: verdictLine(root),
           subColor: c.tone[root.tone],
+          dateline: root.dateline,
           thumbnail: root.thumbnail,
           onOpenImage: root.thumbnail ? () => setViewing(true) : undefined,
           label: root.value && root.value !== "–" ? `Trust score ${root.value}, ${root.verdict}` : root.verdict,
         }}
-        parents={parents}
-        topics={topics}
-        onOpenReport={shown ? (rid) => router.push({ pathname: "/report/[id]", params: { id: rid, via: shown } }) : openReport}
-        onHead={shown ? () => setChosen(null) : undefined}
-        extra={
-          shown && !topics.length ? (
-            <Body muted style={styles.empty}>
-              {shown === "similar"
-                ? "No similar audits yet. Audits that share a story, picture, seller, website, or topic with this one show up here."
-                : "No other audits yet. Your other recent audits show up here."}
-            </Body>
-          ) : undefined
-        }
+        topics={tree.topics}
+        onOpenReport={openReport}
         footer={<Dispute record={record} client={client} onDisputed={onChanged} />}
         reduceMotion={reduceMotion}
         onOpenUrl={openLink}
         merged
         brief={tree.brief}
+        kids={tree.kids}
+        alternatives={tree.alternatives}
       />
       <ImageViewer
         visible={viewing}
@@ -269,7 +214,7 @@ function Dispute({ record, client, onDisputed }: { record: AnalysisRecord; clien
   };
   const ask = () => {
     const title = "Feedback / Input";
-    const message = "What looks wrong, or what did troonooz miss? It won't reuse this result for other audits, and will warn when its findings come up again.";
+    const message = "What looks wrong, or what did troonooz miss? It won't reuse this result for other scoops, and will warn when its findings come up again.";
     if (Platform.OS === "ios") Alert.prompt(title, message, [{ text: "Cancel", style: "cancel" }, { text: "Send", onPress: (note?: string) => void send(note ?? "") }], "plain-text");
     else if (Platform.OS === "web") {
       const note = globalThis.prompt?.(`${title}\n${message}`);
@@ -326,5 +271,4 @@ const styles = StyleSheet.create({
   dispute: { opacity: 0.5, alignItems: "center" },
   disputeLink: { fontSize: 15, fontWeight: "700", paddingVertical: 4 },
   disputeNote: { fontSize: 13, textAlign: "center" },
-  empty: { textAlign: "center" },
 });

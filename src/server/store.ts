@@ -45,7 +45,7 @@ export interface AnalysisRecord {
   timing?: {
     prepare_ms: number;
     reuse_ms: number;
-    /** The story check, which runs alongside the audit (absent when it didn't run, or on reports before December 2026). */
+    /** The story check, which runs alongside the scoop (absent when it didn't run, or on reports before December 2026). */
     triage_ms?: number;
     research_ms: number;
     writing_ms: number;
@@ -63,7 +63,7 @@ export interface RecordSummary {
   id: string;
   created_at: string;
   demo: boolean;
-  /** What was audited, as its title ("Dallas Airport iPad Theft"), when the report has one. */
+  /** What was scooped, as its title ("Dallas Airport iPad Theft"), when the report has one. */
   subject: string;
   headline: string;
   rating: FinalReport["verdict"]["rating"];
@@ -98,12 +98,12 @@ const ORIGINAL_EXT: Record<string, string> = { "image/png": "png", "image/jpeg":
 /** Reports as JSON files on disk, with an in-memory index for the history list. */
 export class ReportStore {
   private readonly dir: string;
-  /** The screenshot or photo each audit was made from, full size, so the app can show it. */
+  /** The screenshot or photo each scoop was made from, full size, so the app can show it. */
   private readonly originals: string;
   private readonly index = new Map<string, RecordSummary>();
-  /** When the newest audit from the Back Tap shortcut was made (for the app's setup checklist). */
+  /** When the newest scoop from the Back Tap shortcut was made (for the app's setup checklist). */
   private shortcutAt: string | null = null;
-  /** What's compared between audits for the app's Similar Audits tree, for every report. */
+  /** What's compared between scoops for the app's Similar Scoops tree, for every report. */
   private readonly profiles = new Map<string, AuditProfile>();
 
   constructor(dataDir: string) {
@@ -148,7 +148,7 @@ export class ReportStore {
     }
   }
 
-  /** What's compared between audits (see related.ts). */
+  /** What's compared between scoops (see related.ts). */
   profile(id: string): AuditProfile | undefined {
     return this.profiles.get(id);
   }
@@ -161,7 +161,7 @@ export class ReportStore {
     if (rec.input?.source === "shortcut" && !rec.demo && (!this.shortcutAt || rec.created_at > this.shortcutAt)) this.shortcutAt = rec.created_at;
   }
 
-  /** When the newest saved audit sent by the Back Tap shortcut was made, or null if there is none. */
+  /** When the newest saved scoop sent by the Back Tap shortcut was made, or null if there is none. */
   lastShortcutAudit(): string | null {
     return this.shortcutAt;
   }
@@ -180,7 +180,7 @@ export class ReportStore {
   }
 
   /**
-   * Keeps the image an audit was made from. PNG, JPEG, WebP and GIF are kept exactly as sent; other
+   * Keeps the image a scoop was made from. PNG, JPEG, WebP and GIF are kept exactly as sent; other
    * types (HEIC photos) are only kept when `convert` can turn them into one of those.
    */
   async saveOriginal(id: string, file: { mimeType: string; buffer: Buffer }, convert?: (buf: Buffer) => Promise<{ mimeType: string; buffer: Buffer }>): Promise<boolean> {
@@ -203,7 +203,7 @@ export class ReportStore {
     return true;
   }
 
-  /** The image an audit was made from, or null when it wasn't kept (audits before December 2026, links, videos). */
+  /** The image a scoop was made from, or null when it wasn't kept (scoops before December 2026, links, videos). */
   async original(id: string): Promise<{ mimeType: string; buffer: Buffer } | null> {
     if (!ID_RE.test(id)) return null;
     for (const [mimeType, ext] of Object.entries(ORIGINAL_EXT)) {
@@ -247,11 +247,11 @@ export class ReportStore {
   }
 }
 
-/** What the iPhone app's Double-tap audit page gets from this server, for one-tap setup and its checklist. */
+/** What the iPhone app's Double-tap scoop page gets from this server, for one-tap setup and its checklist. */
 export interface SetupInfo {
   /** iCloud link to the Back Tap shortcut made for this server's address, or null until one is saved. */
   shortcut_url: string | null;
-  /** When the shortcut last sent something to audit (ISO time), or null if it never has: proof the shortcut works. */
+  /** When the shortcut last sent something to scoop (ISO time), or null if it never has: proof the shortcut works. */
   last_shortcut_at: string | null;
 }
 
@@ -300,7 +300,7 @@ export class SetupStore {
     return { ...this.info };
   }
 
-  /** Notes that the shortcut just sent something to audit. */
+  /** Notes that the shortcut just sent something to scoop. */
   async noteShortcut(at = new Date()): Promise<void> {
     await this.load();
     this.info = { ...this.info, last_shortcut_at: at.toISOString() };

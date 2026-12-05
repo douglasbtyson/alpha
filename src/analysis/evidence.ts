@@ -125,7 +125,7 @@ export async function prepareEvidence(input: AnalysisInput, config: Config, prog
     else matchable = false;
   };
 
-  // A quick audit sends smaller pictures: they upload sooner, so Claude starts sooner.
+  // A quick scoop sends smaller pictures: they upload sooner, so Claude starts sooner.
   const maxPixels = input.mode === "quick" ? config.quickImagePixels : undefined;
   const addImage = async (file: UploadedFile, label: string, maxEdge?: number): Promise<string | null> => {
     const id = `img${++imgN}`;
@@ -383,7 +383,7 @@ export function buildUserContent(
     blocks.push({
       type: "text",
       text:
-        "Prior troonooz findings related to this material, from earlier audits on this server. They are dated leads, not verified facts: " +
+        "Prior troonooz findings related to this material, from earlier scoops on this server. They are dated leads, not verified facts: " +
         "reuse what is recent and well sourced, and re-verify anything stale, thin, disputed, or about a developing story.\n" +
         ev.priorFindings,
     });

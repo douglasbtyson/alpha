@@ -15,7 +15,7 @@ export interface Config {
   fallbacks: boolean;
   /** Model for quick checks (thorough checks use `model`). */
   quickModel: string;
-  /** Effort for quick checks. Low: quick audits are about speed, and thinking was most of their wait. */
+  /** Effort for quick checks. Low: quick scoops are about speed, and thinking was most of their wait. */
   quickEffort: Effort;
   /** Max web searches for quick checks. */
   quickSearches: number;
@@ -25,7 +25,7 @@ export interface Config {
    * and it uploads in about a third of the time.
    */
   quickImagePixels: number;
-  /** Run Opus 5.5 (thorough audits, and a declined quick audit's retry) in fast mode: faster writing, about twice the price. */
+  /** Run Opus 5.5 (thorough scoops, and a declined quick scoop's retry) in fast mode: faster writing, about twice the price. */
   fastMode: boolean;
   /** Max web searches Claude may run per analysis (0 disables web search). */
   webSearchMaxUses: number;
@@ -37,13 +37,13 @@ export interface Config {
   rdap: boolean;
   /** Shared knowledge base: instant matches and findings from earlier checks. */
   knowledge: boolean;
-  /** Short story check, alongside each audit, that recognizes a story already audited from a different screenshot. */
+  /** Short story check, alongside each scoop, that recognizes a story already scooped from a different screenshot. */
   storyTriage: boolean;
   /** Notify the troonooz iPhone app when checks started from it finish (Expo push service). */
   push: boolean;
   /** While such a check runs, update its notification at each new stage, at most this often (0: only the verdict). */
   pushStageSeconds: number;
-  /** Model for story triage (low effort). It runs alongside the audit, so a fast model lets a match cut in early. */
+  /** Model for story triage (low effort). It runs alongside the scoop, so a fast model lets a match cut in early. */
   triageModel: string;
   /** Where finished reports are persisted as JSON. */
   dataDir: string;
@@ -59,7 +59,7 @@ export interface Config {
   maxImages: number;
   /** Frames sampled from each uploaded video when the server extracts them. */
   videoFrames: number;
-  /** Audits allowed to run at once; further requests get HTTP 429. */
+  /** Scoops allowed to run at once; further requests get HTTP 429. */
   maxConcurrent: number;
 }
 

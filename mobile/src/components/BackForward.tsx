@@ -28,8 +28,9 @@ function stackOf(root: unknown): { places: Place[]; top: number } | null {
 
 /**
  * The yellow arrows at the bottom of the screen: back (bottom left) to the screen you were on before,
- * and, after going back with it, forward (bottom right) to where you came back from. Each shows only
- * when there's somewhere for it to go.
+ * and, after going back with it, forward (bottom right) to where you came back from. Both always
+ * show, at 60% opacity when there's somewhere to go and faded to 10% (and doing nothing) when there
+ * isn't (the owner asked for this in December 2026).
  */
 export function BackForward() {
   const c = useColors();
@@ -53,7 +54,6 @@ export function BackForward() {
   if (!here || SKIPPED.has(here.name)) return null;
   const back = backTo(visits);
   const forward = forwardTo(visits);
-  if (!back && !forward) return null;
 
   const go = (to: Place, m: Move) => {
     move.current = m;
@@ -65,25 +65,34 @@ export function BackForward() {
   const bottom = Math.max(insets.bottom, 10) + 2;
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      {back ? (
-        <Arrow side="left" color={c.hue.yellow} bottom={bottom} label="Back to the previous screen" onPress={() => go(back, "back")} />
-      ) : null}
-      {forward ? (
-        <Arrow side="right" color={c.hue.yellow} bottom={bottom} label="Forward to the screen you came back from" onPress={() => go(forward, "forward")} />
-      ) : null}
+      <Arrow side="left" color={c.hue.yellow} bottom={bottom} label="Back to the previous screen" onPress={back ? () => go(back, "back") : undefined} />
+      <Arrow side="right" color={c.hue.yellow} bottom={bottom} label="Forward to the screen you came back from" onPress={forward ? () => go(forward, "forward") : undefined} />
     </View>
   );
 }
 
-/** A yellow caret, 80% see-through, pointing left (back) or right (forward). */
-function Arrow({ side, color, bottom, label, onPress }: { side: "left" | "right"; color: string; bottom: number; label: string; onPress(): void }) {
+/** How see-through the arrows are: with somewhere to go, pressed, and with nowhere to go. */
+export const ARROW_OPACITY = { on: 0.6, pressed: 0.35, off: 0.1 };
+
+/**
+ * A yellow caret pointing left (back) or right (forward), at 60% opacity; with nowhere to go (no
+ * `onPress`), faded to 10% and doing nothing.
+ */
+function Arrow({ side, color, bottom, label, onPress }: { side: "left" | "right"; color: string; bottom: number; label: string; onPress?: () => void }) {
+  const off = !onPress;
   return (
     <Pressable
       onPress={onPress}
+      disabled={off}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled: off }}
       hitSlop={10}
-      style={({ pressed }) => [styles.arrow, side === "left" ? styles.left : styles.right, { bottom, opacity: pressed ? 0.45 : 0.8 }]}
+      style={({ pressed }) => [
+        styles.arrow,
+        side === "left" ? styles.left : styles.right,
+        { bottom, opacity: off ? ARROW_OPACITY.off : pressed ? ARROW_OPACITY.pressed : ARROW_OPACITY.on },
+      ]}
     >
       {/* Two sides of a square turned a quarter: its corner is the caret's point. */}
       <View style={[styles.caret, { borderColor: color, transform: [{ translateX: side === "left" ? 4 : -4 }, { rotate: side === "left" ? "45deg" : "-135deg" }] }]} />

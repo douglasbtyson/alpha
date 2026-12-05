@@ -1,6 +1,6 @@
 /**
  * Where you've been in the app, for the yellow back and forward arrows at the bottom of the screen.
- * A place is a screen and what it shows (an audit's screen and which audit). Going back with the
+ * A place is a screen and what it shows (a scoop's screen and which scoop). Going back with the
  * arrow keeps the places after it, so the forward arrow can return to them; going anywhere new, or
  * back any other way (a swipe, the title bar's Back), forgets them. No React Native imports, so it
  * is unit-tested.
@@ -9,7 +9,7 @@
 export interface Place {
   /** The screen's route name, e.g. "index" or "report/[id]". */
   name: string;
-  /** What it shows, e.g. { id: "abc123", via: "recent" }. */
+  /** What it shows, e.g. { id: "abc123" }. */
   params: Record<string, string>;
 }
 
@@ -22,7 +22,7 @@ export interface Visits {
 /** Which arrow was just tapped, if one was. */
 export type Move = "back" | "forward" | null;
 
-/** Screens the arrows leave out: Settings (a sheet you swipe away) and the short "Auditing" screens that hand over to the audit. */
+/** Screens the arrows leave out: Settings (a sheet you swipe away) and the short "Getting the scoop" screens that hand over to the scoop. */
 export const SKIPPED = new Set(["settings", "scan", "share"]);
 
 /** How many places are remembered. */
@@ -30,7 +30,7 @@ const MAX = 50;
 
 export const NO_VISITS: Visits = { places: [], at: -1 };
 
-/** The same screen showing the same thing (how you got there, like `via`, doesn't matter). */
+/** The same screen showing the same thing (how you got there doesn't matter). */
 export function samePlace(a: Place, b: Place): boolean {
   return a.name === b.name && (a.params.id ?? "") === (b.params.id ?? "");
 }
@@ -68,7 +68,7 @@ export function forwardTo(v: Visits): Place | null {
 
 /**
  * How many screens to close to reach `place` when it is still open underneath the screen at `top`
- * (it keeps everything as you left it, like an open Recent Audits list), or 0 when it isn't and has
+ * (it keeps everything as you left it, like an open Full Scoop), or 0 when it isn't and has
  * to be opened again.
  */
 export function closeCount(stack: Place[], top: number, place: Place): number {

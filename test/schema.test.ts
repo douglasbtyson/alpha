@@ -79,6 +79,23 @@ describe("report schema", () => {
     expect(normalizeReport(SAMPLE_NEWS_REPORT).reviews).toEqual(SAMPLE_NEWS_REPORT.reviews);
   });
 
+  it("asks for up to three alternatives, written after the sources, and tidies them", () => {
+    const props = Object.keys((schema as { properties: Record<string, unknown> }).properties);
+    expect(props.indexOf("alternatives")).toBeGreaterThan(props.indexOf("sources"));
+    expect(JSON.stringify(schema)).toMatch(/Top Alternatives|trustworthy alternatives/);
+    expect(SYSTEM_PROMPT).toContain("Top Alternatives");
+    expect(SYSTEM_PROMPT).toContain("Alternative Sources");
+    const alt = (name: string) => ({ name: ` ${name} `, why: " Better ", url: " https://example.org/x " });
+    const r = normalizeReport({ ...SAMPLE_VENDOR_REPORT, alternatives: [alt("A"), alt(" "), alt("B"), alt("C"), alt("D")] });
+    expect(r.alternatives).toEqual([
+      { name: "A", why: "Better", url: "https://example.org/x" },
+      { name: "B", why: "Better", url: "https://example.org/x" },
+      { name: "C", why: "Better", url: "https://example.org/x" },
+    ]);
+    // Reports stored before alternatives existed have none.
+    expect(normalizeReport({ ...SAMPLE_NEWS_REPORT, alternatives: undefined } as never).alternatives).toEqual([]);
+  });
+
   it("asks for green flags alongside red flags and drops empty ones", () => {
     expect((schema.required as string[])).toEqual(expect.arrayContaining(["red_flags", "green_flags"]));
     const r = normalizeReport({ ...SAMPLE_VENDOR_REPORT, green_flags: ["  Long track record ", " "] });

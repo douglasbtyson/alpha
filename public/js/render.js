@@ -149,7 +149,7 @@ function trustMeter(score, rating) {
 }
 
 /**
- * Red and green flags from the whole audit, side by side, in the full audit.
+ * Red and green flags from the whole scoop, side by side, in the Full Scoop.
  * Reports made before overall green flags existed fall back to the seller's.
  */
 function renderFlags(rep) {
@@ -181,7 +181,7 @@ function renderFlags(rep) {
   ));
 }
 
-/* ---------- The briefing: what the audit opens with, under its one score ---------- */
+/* ---------- The briefing: what the scoop opens with, under its one score ---------- */
 
 const REVIEW_WORDS = {
   customer_reviews: { positive: "Positive", mixed: "Mixed", negative: "Negative", none: "" },
@@ -219,7 +219,7 @@ function reviewsFrom(v) {
 }
 
 /**
- * The audit as a short briefing, the same as the app's: the headline, a brief synopsis, the key
+ * The scoop as a short briefing, the same as the app's: the headline, a brief synopsis, the key
  * issues, what people say, and the bottom line. Reports made before the briefing existed get one
  * built from the rest of the report.
  */
@@ -404,7 +404,7 @@ function renderNews(news, sourceSeen) {
     "news",
     ["News & claims", badge(NEWS, news.rating)],
     [
-      h("h3", {}, "Claims audited"),
+      h("h3", {}, "Claims checked"),
       claims,
       news.source_assessment ? [h("h3", {}, "Who published it"), h("p", {}, news.source_assessment)] : null,
       news.context ? [h("h3", {}, "Missing context"), h("p", {}, news.context)] : null,
@@ -545,12 +545,12 @@ function renderWhatsGoingOn(rep) {
   ], { class: "background" });
 }
 
-/** Other audits of the same story (claim, event, media, or offer). */
+/** Other scoops of the same story (claim, event, media, or offer). */
 function renderStory(record) {
   const story = record.story;
   if (!story || story.members.length < 2) return null;
   const others = story.members.filter((m) => m.id !== record.id);
-  return section("related", ["Related audits", h("span", { class: "badge tone-neutral" }, `${story.checks} audits of this story`)], [
+  return section("related", ["Related scoops", h("span", { class: "badge tone-neutral" }, `${story.checks} scoops of this story`)], [
     h("p", { class: "muted" }, "Other submissions of the same story. Verdicts can change as it develops."),
     h(
       "ul",
@@ -590,7 +590,7 @@ function renderSources(report) {
             hostOf(s.url),
             s.seen
               ? h("span", { class: "badge tone-good" }, "Found in research")
-              : h("span", { class: "badge tone-caution", title: "This URL did not appear in the search or fetch results for this audit. Verify it before relying on it." }, "Not in research results"),
+              : h("span", { class: "badge tone-caution", title: "This URL did not appear in the search or fetch results for this scoop. Verify it before relying on it." }, "Not in research results"),
           ),
           s.supports ? h("p", {}, s.supports) : null,
         ),
@@ -599,11 +599,55 @@ function renderSources(report) {
   );
 }
 
+/** Kinds of material that sell or promote something: their alternatives are products and sellers (as in the app). */
+const SELLING = new Set(["advertisement", "marketplace_listing", "online_store"]);
+
+/**
+ * Better choices, as in the app: Top Alternatives (trustworthy places to buy, or better products)
+ * for something sold or promoted, Alternative Sources (reliable outlets covering the same story) for
+ * an article, post, or claim. Reports made before December 2026 have none.
+ */
+function renderAlternatives(report) {
+  const items = (report.alternatives ?? []).filter((a) => a.name?.trim());
+  if (!items.length) return null;
+  const selling = Boolean(report.vendor || report.product) || SELLING.has(report.content?.type);
+  return section(
+    "alternatives",
+    selling ? "Top Alternatives" : "Alternative Sources",
+    h(
+      "ul",
+      { class: "brief-issues" },
+      items.map((a) =>
+        h(
+          "li",
+          {},
+          h("span", { class: "issue-dot", style: { background: "var(--accent)" }, "aria-hidden": "true" }),
+          h("span", {}, h("strong", {}, a.name), a.why ? `: ${a.why}` : "", chip(linkOf(a.url))),
+        ),
+      ),
+    ),
+    { open: true },
+  );
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** When a scoop ran: "Dec 4, 9:08 PM" (with the year when it isn't this year), as in the app. */
+function scoopTime(iso) {
+  const t = Date.parse(iso ?? "");
+  if (!Number.isFinite(t)) return "";
+  const d = new Date(t);
+  const hr = d.getHours();
+  const clock = `${hr % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")} ${hr < 12 ? "AM" : "PM"}`;
+  const year = d.getFullYear() === new Date().getFullYear() ? "" : `, ${d.getFullYear()}`;
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}${year}, ${clock}`;
+}
+
 function timingText(t) {
   const s = (ms) => `${Math.round(ms / 1000)}s`;
   const parts = [`researching ${s(t.research_ms)}`, `writing the report ${s(t.writing_ms)}`, `preparing ${s(t.prepare_ms)}`];
   if (t.reuse_ms >= 500) parts.push(`looking up earlier results ${s(t.reuse_ms)}`);
-  // The story check runs alongside the audit, so it isn't added to the total.
+  // The story check runs alongside the scoop, so it isn't added to the total.
   if (t.triage_ms >= 500) parts.push(`comparing with earlier stories ${s(t.triage_ms)} (alongside)`);
   return `${s(t.total_ms)} in total: ${parts.join(", ")}`;
 }
@@ -612,10 +656,10 @@ function renderResearch(record) {
   const r = record.research ?? { queries: [], fetched: [] };
   const u = record.usage ?? {};
   const secs = record.duration_ms ? Math.round(record.duration_ms / 1000) : null;
-  const done = `${record.input?.mode === "quick" ? "Quick audit \u00b7 " : ""}${r.queries.length} search${r.queries.length === 1 ? "" : "es"}, ${r.fetched.length} page${r.fetched.length === 1 ? "" : "s"} read${record.zooms ? `, ${record.zooms} zoom-in${record.zooms === 1 ? "" : "s"}` : ""}${r.lookups?.length ? `, ${r.lookups.length} earlier-findings lookup${r.lookups.length === 1 ? "" : "s"}` : ""}`;
+  const done = `${record.input?.mode === "quick" ? "Quick scoop \u00b7 " : ""}${r.queries.length} search${r.queries.length === 1 ? "" : "es"}, ${r.fetched.length} page${r.fetched.length === 1 ? "" : "s"} read${record.zooms ? `, ${record.zooms} zoom-in${record.zooms === 1 ? "" : "s"}` : ""}${r.lookups?.length ? `, ${r.lookups.length} earlier-findings lookup${r.lookups.length === 1 ? "" : "s"}` : ""}`;
   return section(
     "research",
-    ["How this audit was done", h("span", { class: "badge tone-neutral" }, done)],
+    ["How this scoop was done", h("span", { class: "badge tone-neutral" }, done)],
     h(
       "div",
       { class: "research-body" },
@@ -648,7 +692,7 @@ export function renderReport(root, record, actions) {
       ? h(
           "div",
           { class: "demo-flag", role: "note" },
-          `A user flagged this result as possibly wrong (${new Date(record.disputed.at).toLocaleDateString()})${record.disputed.note ? `: \u201c${record.disputed.note}\u201d` : ""}. It won't be reused for other people's audits.`,
+          `A user flagged this result as possibly wrong (${new Date(record.disputed.at).toLocaleDateString()})${record.disputed.note ? `: \u201c${record.disputed.note}\u201d` : ""}. It won't be reused for other people's scoops.`,
         )
       : null,
     h(
@@ -665,14 +709,16 @@ export function renderReport(root, record, actions) {
           rep.verdict.rating === "nothing_to_check"
             ? null
             : h("span", { class: "badge tone-neutral" }, `${rep.verdict.confidence[0].toUpperCase()}${rep.verdict.confidence.slice(1)} confidence`),
+          // When the scoop ran, next to how sure it is.
+          scoopTime(record.created_at) ? h("span", { class: "badge tone-neutral" }, scoopTime(record.created_at)) : null,
         ),
         h("h1", {}, rep.verdict.headline),
       ),
       // The briefing: synopsis, key issues, what people say, and the bottom line.
       h("div", { class: "brief" }, renderBrief(briefOf(rep))),
     ),
-    // Everything else is the full audit, each section folded until opened (with no scores of its own).
-    h("h2", { class: "full-audit-title" }, "Full audit"),
+    // Everything else is the Full Scoop, each section folded until opened (with no scores of its own).
+    h("h2", { class: "full-audit-title" }, "Full Scoop"),
     renderFlags(rep),
     renderWhatsGoingOn(rep),
 
@@ -684,12 +730,13 @@ export function renderReport(root, record, actions) {
     renderStory(record),
     renderSignals(record),
     renderSources(rep),
+    renderAlternatives(rep),
     rep.limitations.length ? section("limitations", "Limitations", list(rep.limitations)) : null,
     renderResearch(record),
     h(
       "div",
       { class: "report-actions" },
-      h("a", { class: "btn btn-primary", href: "#/" }, "Audit something else"),
+      h("a", { class: "btn btn-primary", href: "#/" }, "Scoop something else"),
       h("button", { type: "button", class: "btn", onclick: actions.copyLink }, "Copy link"),
       h("button", { type: "button", class: "btn", onclick: actions.copySummary }, "Copy summary"),
       h("button", { type: "button", class: "btn", onclick: actions.dispute, disabled: Boolean(record.disputed) }, record.disputed ? "Flagged as possibly wrong" : "Report a problem"),

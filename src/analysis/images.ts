@@ -49,7 +49,7 @@ export async function probeImage(buf: Buffer): Promise<ImageInfo> {
  * Encode an image for Claude. PNG sources stay PNG (crisp text, no compression marks), except
  * that with `compact` a high-quality JPEG is sent instead whenever it is smaller: a phone
  * screenshot with a photo in it is about 3 MB as PNG and a few hundred KB as JPEG, and every
- * turn of an audit uploads it again. Text-only screenshots stay PNG, which is smaller for them.
+ * turn of a scoop uploads it again. Text-only screenshots stay PNG, which is smaller for them.
  */
 async function encode(pipeline: Sharp, preferPng: boolean, opts: { compact?: boolean } = {}): Promise<{ data: Buffer; mediaType: PreparedImage["mediaType"] }> {
   if (preferPng) {
@@ -80,7 +80,7 @@ function prefersPng(format: string): boolean {
 export async function prepareImage(buf: Buffer, opts: { maxEdge?: number; maxPixels?: number } = {}): Promise<{ info: ImageInfo; blocks: PreparedImage[] }> {
   const info = await probeImage(buf);
   const maxEdge = Math.min(opts.maxEdge ?? MAX_EDGE, MAX_EDGE);
-  // Fewer pixels for a quick audit: a smaller upload, and Claude starts sooner.
+  // Fewer pixels for a quick scoop: a smaller upload, and Claude starts sooner.
   const maxPixels = Math.min(opts.maxPixels ?? MAX_PIXELS, MAX_PIXELS);
   const { width: w, height: h } = info;
   const png = prefersPng(info.format);

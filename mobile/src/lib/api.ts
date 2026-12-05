@@ -1,6 +1,6 @@
 import { File } from "expo-file-system";
 import { Platform } from "react-native";
-import type { ActiveJob, AnalysisRecord, Health, JobLinks, JobState, RecordSummary, RelatedAudits, SetupInfo } from "./types";
+import type { ActiveJob, AnalysisRecord, Health, JobLinks, JobState, RecordSummary, SetupInfo } from "./types";
 import { filePart } from "./upload";
 
 export class ApiError extends Error {
@@ -71,8 +71,6 @@ export function makeClient(server: string, token: string | null) {
     /** An image source for a server path, with the API token when there is one. */
     image: (path: string) => ({ uri: `${server}${path}`, headers: token ? { Authorization: `Bearer ${token}` } : undefined }),
     report: (id: string) => request<AnalysisRecord>(`/api/reports/${encodeURIComponent(id)}`),
-    /** The Recent Audits and Similar Audits umbrella trees this audit belongs to. */
-    related: (id: string) => request<RelatedAudits>(`/api/reports/${encodeURIComponent(id)}/related`),
     job: (id: string) => request<JobState>(`/api/jobs/${encodeURIComponent(id)}`),
     /** Checks running now or just finished, for the status banner. */
     activeJobs: () => request<{ jobs: ActiveJob[] }>("/api/jobs", {}, 8_000).then((r) => r.jobs),

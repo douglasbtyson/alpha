@@ -14,12 +14,12 @@ export function MatchView({ match, onOpen, onFresh, busy }: { match: MatchInfo; 
     <View style={styles.page}>
       <Card>
         <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
-          {match.story ? "Same story as an earlier audit" : "Audited before"}
+          {match.story ? "Same story as an earlier scoop" : "Scooped before"}
         </Text>
         <Body muted style={{ marginTop: 4 }}>
           {match.story
-            ? `This looks like the same story as ${match.story.checks} earlier audit${match.story.checks === 1 ? "" : "s"}: ${match.story.reason}`
-            : `troonooz already audited this ${on || "content"} ${timeAgo(match.created_at)}, so you get the answer instantly at no cost.`}
+            ? `This looks like the same story as ${match.story.checks} earlier scoop${match.story.checks === 1 ? "" : "s"}: ${match.story.reason}`
+            : `troonooz already scooped this ${on || "content"} ${timeAgo(match.created_at)}, so you get the answer instantly at no cost.`}
         </Body>
         <View style={[styles.matchRow, { backgroundColor: c.surface2 }]}>
           {match.thumbnail ? <Image source={{ uri: match.thumbnail }} style={styles.matchThumb} /> : null}
@@ -29,8 +29,8 @@ export function MatchView({ match, onOpen, onFresh, busy }: { match: MatchInfo; 
           </View>
           <Text style={[styles.draftScore, { color: c.tone[tone] }]}>{scoreText(match.trust_score, match.rating)}</Text>
         </View>
-        <Button title="See that audit" onPress={onOpen} />
-        <Button title="Run a fresh audit instead" kind="plain" onPress={onFresh} busy={busy} style={{ marginTop: 4 }} />
+        <Button title="See that scoop" onPress={onOpen} />
+        <Button title="Run a fresh scoop instead" kind="plain" onPress={onFresh} busy={busy} style={{ marginTop: 4 }} />
       </Card>
     </View>
   );

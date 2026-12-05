@@ -68,6 +68,6 @@ describe("an audit's title line", () => {
       "Shark on a Flooded I-95",
     );
     expect(auditTitle({ headline: "Mostly accurate: storm closed I-95 on Monday", content_type: "news_article" })).toBe("Storm Closed I-95 on Monday");
-    expect(auditTitle({ headline: "" })).toBe("Audit");
+    expect(auditTitle({ headline: "" })).toBe("Scoop");
   });
 });
