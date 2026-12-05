@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { extractDraft } from "../src/analysis/draft.js";
 import { SAMPLE_NEWS_REPORT } from "../src/analysis/demo.js";
 
-const { verdict, summary, ...rest } = SAMPLE_NEWS_REPORT;
-const JSON_TEXT = JSON.stringify({ verdict, summary, ...rest });
+// In the schema's order: the verdict, then the briefing (synopsis, key issues, reviews, bottom line).
+const { verdict, synopsis, key_issues, reviews, summary, ...rest } = SAMPLE_NEWS_REPORT;
+const JSON_TEXT = JSON.stringify({ verdict, synopsis, key_issues, reviews, summary, ...rest });
 
 describe("extractDraft", () => {
   it("returns nothing before any useful field has arrived", () => {
@@ -16,8 +17,13 @@ describe("extractDraft", () => {
     expect(at('"trust_score"')).toMatchObject({ rating: "untrustworthy", trust_score: null });
     expect(at('"trust_score":8', 13)).toMatchObject({ trust_score: null }); // "8" could still become "85"
     expect(at('"confidence"')).toMatchObject({ trust_score: 8 });
+    // The synopsis shows as it's written, right after the verdict.
+    const early = at('"synopsis"', 30)!;
+    expect(early.headline).toBe(verdict.headline);
+    expect(synopsis.startsWith(early.synopsis!)).toBe(true);
+    expect(early.summary).toBe("");
     const partial = at('"summary"', 40)!;
-    expect(partial.headline).toBe(verdict.headline);
+    expect(partial.synopsis).toBe(synopsis);
     expect(partial.summary.length).toBeGreaterThan(0);
     expect(summary.startsWith(partial.summary)).toBe(true);
     expect(extractDraft(JSON_TEXT)).toEqual({
@@ -28,6 +34,7 @@ describe("extractDraft", () => {
       summary,
       explanation: SAMPLE_NEWS_REPORT.background.simple,
       subject: SAMPLE_NEWS_REPORT.content.subject,
+      synopsis,
       settled: true,
     });
     // The verdict counts as settled only once its whole object is written.

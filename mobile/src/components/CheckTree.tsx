@@ -4,10 +4,11 @@ import { LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, Vie
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StarField } from "./StarField";
 import { Tree3D, type Branch3D, type Head3D, type Parent3D } from "./Tree3D";
+import { withAlpha } from "../lib/glass";
 import { hostOf } from "../lib/labels";
 import { createSky } from "../lib/stars";
 import { useColors } from "../lib/theme";
-import { branchColor, type TreeGroup, type TreeLeaf, type TreeTopic } from "../lib/tree";
+import { branchColor, type Brief, type BriefLink, type TreeGroup, type TreeLeaf, type TreeTopic } from "../lib/tree";
 
 export type TreeHead = Head3D;
 export type TreeParent = Parent3D;
@@ -42,11 +43,13 @@ interface Props {
   /** Tapping what was audited, with no branch open (e.g. to go back from a parent's audits to this audit's branches). */
   onHead?(): void;
   /**
-   * A finished audit: every branch (Insight, Authenticity, Signals, in the order given) is on the
-   * audit's own screen, under its title, instead of on a ring of screens. A parent's audits still
-   * show as a list under it.
+   * A finished audit: everything is on the audit's own screen, under its title, instead of on a ring
+   * of screens: its briefing (`brief`), with every branch (Insight, Authenticity, Signals, in the
+   * order given) folded under it as the full audit. A parent's audits still show as a list under it.
    */
   merged?: boolean;
+  /** With `merged`: the audit's one-screen briefing (synopsis, key issues, reviews, bottom line). */
+  brief?: Brief;
 }
 
 /**
@@ -55,7 +58,7 @@ interface Props {
  * the tree turns it to the front, then its screen grows with its details under its title. While a
  * drag turns the tree, the page doesn't scroll.
  */
-export function CheckTree({ head, parents, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, extra, footer, steerable = true, onHead, merged = false }: Props) {
+export function CheckTree({ head, parents, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, extra, footer, steerable = true, onHead, merged = false, brief }: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -130,7 +133,9 @@ export function CheckTree({ head, parents, topics, selected: chosen, onSelect, r
         width={width}
         inside={
           merged ? (
-            hang ? null : (
+            hang ? null : brief ? (
+              <BriefView brief={brief} topics={topics} openLeaf={openLeaf} onToggleLeaf={toggleLeaf} onOpenUrl={onOpenUrl} onOpenReport={onOpenReport} reduceMotion={reduceMotion} />
+            ) : (
               <Sections topics={topics} openLeaf={openLeaf} onToggleLeaf={toggleLeaf} onOpenUrl={onOpenUrl} onOpenReport={onOpenReport} reduceMotion={reduceMotion} />
             )
           ) : undefined
@@ -197,6 +202,168 @@ function Sections({
           />
         </View>
       ))}
+    </View>
+  );
+}
+
+/** How many lines each part of the briefing shows before it's tapped, so the whole briefing fits on one phone screen. */
+const BRIEF_LINES = { synopsis: 3, issue: 2, reviews: 2, bottom: 3 };
+
+/**
+ * A finished audit's briefing, on its own screen under its title and its one score, made to fit on
+ * one phone screen: the verdict's headline, a brief synopsis, the key issues (each with the site that
+ * backs it, as a small link), what people say, and the bottom line. Each part shows a few lines; tap
+ * one to read all of it. Under it: how the audit was done, and the full audit (Insight, Authenticity,
+ * Signals, with no scores of their own), folded away until "Full audit" is tapped.
+ */
+function BriefView({
+  brief,
+  topics,
+  openLeaf,
+  onToggleLeaf,
+  onOpenUrl,
+  onOpenReport,
+  reduceMotion,
+}: {
+  brief: Brief;
+  topics: TreeTopic[];
+  openLeaf: string | null;
+  onToggleLeaf(id: string): void;
+  onOpenUrl(url: string): void;
+  onOpenReport(id: string): void;
+  reduceMotion: boolean;
+}) {
+  const c = useColors();
+  // The parts tapped open to read in full, and whether the full audit shows.
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const [full, setFull] = useState(false);
+  const animate = () => {
+    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(180, "easeInEaseOut", "opacity"));
+    if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
+  };
+  const toggle = (id: string) => {
+    animate();
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const lines = (id: string, n: number) => (open.has(id) ? undefined : n);
+  // The site that backs a finding, as a small gray link after it (like "scamraven").
+  const link = (l: BriefLink | undefined) =>
+    l ? (
+      <>
+        {"  "}
+        <Text
+          onPress={() => onOpenUrl(l.url)}
+          accessibilityRole="link"
+          accessibilityLabel={`Source: ${l.name}`}
+          style={[styles.chip, { color: c.text2, backgroundColor: withAlpha(c.text3, 0.16) }]}
+        >
+          {` ${l.name} `}
+        </Text>
+      </>
+    ) : null;
+  const heading = (title: string, from?: string) => (
+    <Text style={[styles.partTitle, { color: c.text3 }]} numberOfLines={1} accessibilityRole="header">
+      {title}
+      {from ? <Text style={styles.partFrom}>{`  ·  ${from}`}</Text> : null}
+    </Text>
+  );
+  const r = brief.reviews;
+  return (
+    <View>
+      <View style={styles.brief}>
+        {brief.headline ? <Text style={[styles.briefHeadline, { color: c.text }]}>{brief.headline}</Text> : null}
+        {brief.synopsis ? (
+          <Text
+            style={[styles.briefText, { color: c.text }]}
+            numberOfLines={lines("synopsis", BRIEF_LINES.synopsis)}
+            onPress={() => toggle("synopsis")}
+            suppressHighlighting
+          >
+            {brief.synopsis}
+          </Text>
+        ) : null}
+        {brief.issues.length ? (
+          <View style={styles.part}>
+            {heading(brief.issuesTitle)}
+            {brief.issues.map((k) => (
+              <View key={k.id} style={styles.issue}>
+                <View style={[styles.issueDot, { backgroundColor: c.tone[k.tone] }]} />
+                <Text
+                  style={[styles.briefText, styles.flex, { color: c.text }]}
+                  numberOfLines={lines(k.id, BRIEF_LINES.issue)}
+                  onPress={() => toggle(k.id)}
+                  suppressHighlighting
+                >
+                  {k.label ? <Text style={styles.strong}>{k.label}: </Text> : null}
+                  {k.text}
+                  {link(k.link)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {r ? (
+          <View style={styles.part}>
+            {heading(r.title, r.from)}
+            <Text
+              style={[styles.briefText, { color: c.text }]}
+              numberOfLines={lines("reviews", BRIEF_LINES.reviews)}
+              onPress={() => toggle("reviews")}
+              suppressHighlighting
+            >
+              {r.verdict ? <Text style={[styles.strong, { color: c.tone[r.tone] }]}>{r.verdict}. </Text> : null}
+              {r.text}
+              {link(r.link)}
+            </Text>
+          </View>
+        ) : null}
+        {brief.bottomLine ? (
+          <View style={styles.part}>
+            {heading("Bottom line")}
+            <Text
+              style={[styles.briefText, { color: c.text }]}
+              numberOfLines={lines("bottom", BRIEF_LINES.bottom)}
+              onPress={() => toggle("bottom")}
+              suppressHighlighting
+            >
+              {brief.bottomLine}
+            </Text>
+          </View>
+        ) : null}
+        <View style={styles.briefFoot}>
+          {brief.warning ? <Text style={[styles.small, { color: c.tone.warn }]}>{brief.warning}</Text> : null}
+          <View style={styles.footRow}>
+            <Text style={[styles.footNote, { color: c.text3 }]} numberOfLines={1}>
+              {brief.note}
+            </Text>
+            {topics.length ? (
+              <Pressable
+                onPress={() => {
+                  animate();
+                  setFull((f) => !f);
+                }}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: full }}
+                accessibilityLabel="Full audit"
+                accessibilityHint={full ? "Folds the full audit away" : "Shows every finding and source"}
+              >
+                <Text style={[styles.fullLink, { color: c.accent }]}>Full audit {full ? "▾" : "▸"}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      </View>
+      {full ? (
+        <View style={[styles.fullAudit, { borderTopColor: c.border }]}>
+          <Sections topics={topics} openLeaf={openLeaf} onToggleLeaf={onToggleLeaf} onOpenUrl={onOpenUrl} onOpenReport={onOpenReport} reduceMotion={reduceMotion} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -469,6 +636,22 @@ const styles = StyleSheet.create({
   extraGap: { marginTop: 14 },
   // Between the sections on an audit's own screen.
   between: { height: StyleSheet.hairlineWidth, marginHorizontal: SCREEN_PAD },
+  // A finished audit's briefing, made to fit on one phone screen.
+  brief: { paddingHorizontal: SCREEN_PAD + 2, paddingTop: 10, paddingBottom: 10 },
+  briefHeadline: { fontSize: 16.5, fontWeight: "800", lineHeight: 21, marginBottom: 3 },
+  briefText: { fontSize: 15, lineHeight: 20 },
+  strong: { fontWeight: "700" },
+  part: { marginTop: 11 },
+  partTitle: { fontSize: 11.5, fontWeight: "800", lineHeight: 15, letterSpacing: 0.6, textTransform: "uppercase", marginBottom: 3 },
+  partFrom: { fontWeight: "600", letterSpacing: 0, textTransform: "none" },
+  issue: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginTop: 3 },
+  issueDot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
+  chip: { fontSize: 12, fontWeight: "600" },
+  briefFoot: { marginTop: 11, gap: 2 },
+  footRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  footNote: { flex: 1, fontSize: 12.5, lineHeight: 17 },
+  fullLink: { fontSize: 13.5, fontWeight: "800", lineHeight: 18 },
+  fullAudit: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 2 },
   // Kept at the bottom of the screen, see-through, so the starry sky shows behind it.
   bottom: { alignItems: "center", paddingTop: 6, paddingHorizontal: SCREEN_X },
 });

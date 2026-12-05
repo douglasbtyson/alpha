@@ -10,7 +10,7 @@
  */
 
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { ReportSchema } from "./schema.js";
+import { NO_REVIEWS, ReportSchema } from "./schema.js";
 
 type JsonSchema = {
   type?: string;
@@ -86,6 +86,13 @@ const SYNONYMS: Record<string, string[]> = {
   moderate: ["medium"],
   medium: ["moderate"],
   none: ["very_low"],
+  // Whether a key issue counts against the material or for it, and how reviews lean.
+  negative: ["concern"],
+  warning: ["concern"],
+  red_flag: ["concern"],
+  positive: ["reassuring"],
+  green_flag: ["reassuring"],
+  neutral: ["mixed"],
 };
 
 /** Keys whose value is an object's main text, most descriptive first. */
@@ -160,5 +167,9 @@ export function repairReport(input: unknown): unknown {
   const out = fix(input, ROOT);
   // No website at all: the schema still wants a score, and the neutral one is what "no site" means.
   if (isObject(out) && isObject(out.site) && out.site.domain === "" && typeof out.site.score !== "number") out.site.score = 50;
+  // No reviews to report, sent as null or left out: that is what the schema's empty reviews mean.
+  if (isObject(out) && isObject(out.reviews) && !out.reviews.text && (out.reviews.kind === undefined || out.reviews.tone === undefined)) {
+    out.reviews = { ...NO_REVIEWS };
+  }
   return out;
 }

@@ -13,7 +13,7 @@ import { stepsFrom } from "../lib/progress";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
 import { titleOf } from "../lib/title";
-import { buildTree, type TreeTopic } from "../lib/tree";
+import { buildTree, verdictLine, type TreeTopic } from "../lib/tree";
 import type { AnalysisRecord, JobEvent, MatchInfo, RelatedAudits, ReportDraft } from "../lib/types";
 import { UMBRELLA, UMBRELLA_KINDS, umbrellaTopics, type UmbrellaKind } from "../lib/umbrella";
 import { useCheck } from "../lib/useCheck";
@@ -104,17 +104,19 @@ function Growing({ events, draft, startedAt, reconnecting }: { events: JobEvent[
   const tone = draft?.trust_score != null ? scoreTone(draft.trust_score, draft.rating ?? undefined) : null;
   const verdict = draft?.rating ? label(OVERALL, draft.rating)[0] : "";
   const topics: TreeTopic[] = [];
-  if (draft && (draft.headline || draft.summary || draft.rating)) {
+  if (draft && (draft.headline || draft.synopsis || draft.summary || draft.rating)) {
+    // The headline first, then the synopsis (or, from older servers, the summary) as it's written.
+    const [lead, next] = [draft.headline, draft.synopsis, draft.summary].filter((s): s is string => Boolean(s));
     topics.push({
       id: "draft",
       title: "Verdict so far",
       badge: verdict ? `${verdict} · still being written` : "Still being written",
       tone: tone ?? "neutral",
       icon: "⚖️",
-      detail: draft.headline || draft.summary,
+      detail: lead ?? "",
       lead: true,
-      // The summary opens underneath when it isn't already the preview.
-      leaves: draft.headline && draft.summary ? [{ id: "draft-summary", title: draft.summary, tone: "neutral", detail: draft.summary }] : [],
+      // What follows opens underneath.
+      leaves: next ? [{ id: "draft-summary", title: next, tone: "neutral", detail: next }] : [],
     });
   }
   all.slice(first).forEach((s, k) => {
@@ -163,10 +165,12 @@ function useRelated(client: Client | null, id: string): [RelatedAudits | null, (
 
 /**
  * A finished audit: its two parents (Recent Audits, Similar Audits) above it, and one screen with
- * what was audited at the top and, under that title, Insight, Authenticity and Signals. Tap a parent
- * and, with this audit staying where it is, its sections fold away and the parent's other audits fade
- * in below it as a list (newest or most alike first), hanging from the parent; the other parent fades
- * to 30%. Tap one to open it, or tap the parent again, or this audit's title, to go back.
+ * what was audited at the top, with its one score and its verdict in words, and under that title a
+ * briefing that fits on one phone screen (synopsis, key issues, reviews, bottom line), with the full
+ * audit (Insight, Authenticity, Signals) folded under it. Tap a parent and, with this audit staying
+ * where it is, its briefing folds away and the parent's other audits fade in below it as a list
+ * (newest or most alike first), hanging from the parent; the other parent fades to 30%. Tap one to
+ * open it, or tap the parent again, or this audit's title, to go back.
  */
 function Done({ record, client, via, onChanged }: { record: AnalysisRecord; client: Client | null; via?: string; onChanged(): void }) {
   const c = useColors();
@@ -210,6 +214,9 @@ function Done({ record, client, via, onChanged }: { record: AnalysisRecord; clie
           color: c.tone[root.tone],
           soft: c.toneSoft[root.tone],
           subject: root.subject,
+          // The verdict in words, next to the score (the only score the audit shows).
+          sub: verdictLine(root),
+          subColor: c.tone[root.tone],
           thumbnail: root.thumbnail,
           onOpenImage: root.thumbnail ? () => setViewing(true) : undefined,
           label: root.value && root.value !== "–" ? `Trust score ${root.value}, ${root.verdict}` : root.verdict,
@@ -231,6 +238,7 @@ function Done({ record, client, via, onChanged }: { record: AnalysisRecord; clie
         reduceMotion={reduceMotion}
         onOpenUrl={openLink}
         merged
+        brief={tree.brief}
       />
       <ImageViewer
         visible={viewing}

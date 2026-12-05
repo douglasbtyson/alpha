@@ -110,5 +110,14 @@ export function applyGrounding(report: Report, ledger: UrlLedger, userUrls: stri
   if (report.news) {
     for (const c of report.news.claims) for (const u of c.source_urls) if (!ledger.has(u)) unseen.add(u);
   }
-  return { report: { ...report, sources }, unseen: [...unseen] };
+  // The links after key issues and reviews are shown as plain links, with no warning beside them,
+  // so one that never came up in the research is left out.
+  const linked = (u: string) => {
+    if (!u || ledger.has(u)) return u;
+    unseen.add(u);
+    return "";
+  };
+  const key_issues = report.key_issues.map((k) => ({ ...k, source_url: linked(k.source_url) }));
+  const reviews = { ...report.reviews, source_url: linked(report.reviews.source_url) };
+  return { report: { ...report, key_issues, reviews, sources }, unseen: [...unseen] };
 }

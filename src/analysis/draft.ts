@@ -17,6 +17,8 @@ export interface ReportDraft {
   explanation: string;
   /** What was checked, in a few words (content.subject), once it's written. */
   subject?: string;
+  /** The brief high-level synopsis, once it has started (reports from December 2026 on). */
+  synopsis?: string;
   /**
    * The verdict is written in full: its rating, score and headline won't change (unless the report
    * is rejected and written again). The iPhone gets the verdict notification at this point, before
@@ -83,10 +85,11 @@ export function extractDraft(buf: string): ReportDraft | null {
   }
   const summary = stringField(buf, "summary")?.value ?? "";
   const explanation = stringField(buf, "simple")?.value ?? "";
+  const synopsis = stringField(buf, "synopsis")?.value ?? "";
   const subject = stringField(buf, "subject");
   const named = subject?.complete ? withoutDevice(subject.value) : "";
-  if (rating === null && trust === null && !headline && !summary && !explanation && !subject?.complete) return null;
+  if (rating === null && trust === null && !headline && !summary && !explanation && !synopsis && !subject?.complete) return null;
   // The verdict object has closed, so everything in it is final.
   const settled = vEnd !== -1 && rating !== null && trust !== null && headlineDone && headline.trim() !== "";
-  return { rating, trust_score: trust, confidence, headline, summary, explanation, ...(named ? { subject: named } : {}), settled };
+  return { rating, trust_score: trust, confidence, headline, summary, explanation, ...(named ? { subject: named } : {}), ...(synopsis ? { synopsis } : {}), settled };
 }

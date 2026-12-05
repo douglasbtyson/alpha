@@ -77,6 +77,28 @@ export interface Source {
   seen?: boolean;
 }
 
+/** One of the findings that matter most, shown on the audit's one-screen briefing (reports from December 2026 on). */
+export interface KeyIssue {
+  /** 1–3 words, in bold ("Domain & owner"). */
+  label: string;
+  text: string;
+  signal: "concern" | "reassuring" | "neutral";
+  /** The page that backs it ("" when none), shown as a small link after it. */
+  source_url: string;
+}
+
+/** What customers (or fact-checkers, outlets, and other people) say (reports from December 2026 on). */
+export interface Reviews {
+  kind: "customer_reviews" | "coverage";
+  source: string;
+  rating: string;
+  count: string;
+  tone: "positive" | "mixed" | "negative" | "none";
+  /** "" when there is nothing to report. */
+  text: string;
+  source_url: string;
+}
+
 export interface SiteInfo {
   /** "" when there is no website. */
   domain: string;
@@ -97,6 +119,11 @@ export interface Report {
     score_reason?: string;
     would_raise?: string;
   };
+  /** The briefing's parts (reports made before December 2026 have none; the app builds them from the rest). */
+  synopsis?: string;
+  key_issues?: KeyIssue[];
+  reviews?: Reviews;
+  /** The bottom line. */
   summary: string;
   background?: { simple: string; sections: { title: string; body: string }[] };
   /** `subject` (a short title for what was checked) is missing from reports made before it existed. */
@@ -178,6 +205,8 @@ export interface ReportDraft {
   explanation: string;
   /** What was checked, in a few words, once it's written. */
   subject?: string;
+  /** The brief high-level synopsis, once it has started (servers from December 2026 on). */
+  synopsis?: string;
 }
 
 export type ProgressEvent =
