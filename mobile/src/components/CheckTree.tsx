@@ -33,8 +33,6 @@ interface Props {
   reduceMotion: boolean;
   onOpenUrl(url: string): void;
   onOpenReport(id: string): void;
-  /** The words under the tree, instead of "Tap to open branch" (null: none). */
-  hint?: string | null;
   /** Shown under the tree, scrolling with it (e.g. when a parent has no other audits, a line saying so). */
   extra?: ReactNode;
   /** Kept at the bottom of the screen, over the starry sky, e.g. Feedback / Input. */
@@ -51,7 +49,7 @@ interface Props {
  * the tree turns it to the front, then its screen grows with its details under its title. While a
  * drag turns the tree, the page doesn't scroll.
  */
-export function CheckTree({ head, parents, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, hint, extra, footer, steerable = true, onHead }: Props) {
+export function CheckTree({ head, parents, topics, selected: chosen, onSelect, reduceMotion, onOpenUrl, onOpenReport, extra, footer, steerable = true, onHead }: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -142,7 +140,6 @@ export function CheckTree({ head, parents, topics, selected: chosen, onSelect, r
         steerable={steerable}
         onTurn={sky.set}
       />
-      {!open && topics.length && hint !== null ? <Text style={[styles.hint, styles.screenGap, { color: c.text3 }]}>{hint ?? "Tap to open branch"}</Text> : null}
       {extra ? <View style={[styles.screenGap, styles.extraGap]}>{extra}</View> : null}
       </ScrollView>
       {footer ? <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 10) }]}>{footer}</View> : null}
@@ -374,7 +371,6 @@ function LeafRow({ leaf, open, onToggle, onOpenUrl, onOpenReport }: { leaf: Tree
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingBottom: 28 },
-  hint: { fontSize: 14, textAlign: "center", paddingVertical: 6 },
   screenGap: { marginHorizontal: SCREEN_X },
   detail: { paddingHorizontal: SCREEN_PAD, paddingBottom: 12 },
   header: { flexDirection: "row", alignItems: "stretch", minHeight: BUBBLE + 10 },

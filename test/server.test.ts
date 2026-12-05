@@ -71,7 +71,8 @@ describe("HTTP API", () => {
     expect(report.body.report.sources.every((s: { seen: boolean }) => s.seen)).toBe(true);
 
     const list = await request(app).get("/api/reports").expect(200);
-    expect(list.body.reports[0]).toMatchObject({ id: res.body.id, trust_score: 8 });
+    expect(list.body.reports[0]).toMatchObject({ id: res.body.id, trust_score: 8, subject: report.body.report.content.subject });
+    expect(list.body.reports[0].subject).toBeTruthy();
 
     // Events replay for late subscribers, ending with "done".
     const sse = await request(app).get(`/api/jobs/${res.body.id}/events`).expect(200);

@@ -5,6 +5,7 @@ import { Body, Button } from "../components/ui";
 import { CONTENT_TYPES, OVERALL, auditTime, label, scoreText, scoreTone } from "../lib/labels";
 import { useActiveChecks } from "../lib/activeChecks";
 import { useSettings } from "../lib/settings";
+import { auditTitle } from "../lib/title";
 import { useColors } from "../lib/theme";
 import type { RecordSummary } from "../lib/types";
 import { usePickCheck } from "../lib/usePickCheck";
@@ -91,17 +92,19 @@ function ReportRow({ item, image }: { item: RecordSummary; image: { uri: string;
   const tone = scoreTone(item.trust_score, item.rating);
   const [ratingLabel] = label(OVERALL, item.rating);
   const kind = [CONTENT_TYPES[item.content_type], item.platform].filter(Boolean).join(" · ");
+  // The audit's own title ("Post: shark on a flooded I-95"), never the verdict words ("Recycled hoax: …").
+  const title = auditTitle(item);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${auditTime(item.created_at)}. ${item.headline}. ${ratingLabel}${item.rating === "nothing_to_check" ? "" : `, trust score ${item.trust_score}`}.`}
+      accessibilityLabel={`${auditTime(item.created_at)}. ${title}. ${ratingLabel}${item.rating === "nothing_to_check" ? "" : `, trust score ${item.trust_score}`}.`}
       onPress={() => router.push({ pathname: "/report/[id]", params: { id: item.id } })}
       style={({ pressed }) => [styles.row, { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.85 : 1 }]}
     >
       {image ? <Image source={image} style={[styles.thumb, { backgroundColor: c.surface2 }]} /> : <View style={[styles.thumb, { backgroundColor: c.surface2 }]} />}
       <View style={styles.rowText}>
         <Text style={[styles.rowHeadline, { color: c.text }]} numberOfLines={1}>
-          {item.headline}
+          {title}
         </Text>
         {/* When it ran first, then the verdict, the kind of thing and where. */}
         <Text style={[styles.rowMeta, { color: c.text3 }]} numberOfLines={1}>
@@ -119,7 +122,7 @@ function ReportRow({ item, image }: { item: RecordSummary; image: { uri: string;
   );
 }
 
-// Compact rows (about half the height they were): one line for the headline, one for the verdict,
+// Compact rows (about half the height they were): one line for the audit's title, one for the verdict,
 // kind and time, small margins.
 const styles = StyleSheet.create({
   list: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 40, gap: 6 },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { titleOf } from "../src/lib/title";
+import { auditTitle, titleOf, withoutVerdict } from "../src/lib/title";
 
 describe("an audit's title", () => {
   it("names the kind of thing and what it's about, not where it was seen", () => {
@@ -56,5 +56,22 @@ describe("an audit's title", () => {
   it("keeps a site or brand that is what it's about", () => {
     expect(titleOf("Article: Amazon layoffs", { type: "news_article", platform: "CNN" })).toBe("Article: Amazon layoffs");
     expect(titleOf("Facebook ad for iPhone 17 cases", {})).toBe("Ad: iPhone 17 cases");
+  });
+});
+
+describe("an audit's title line", () => {
+  it("never starts with the verdict", () => {
+    expect(withoutVerdict("Recycled hoax: doctored shark photo from 2011")).toBe("doctored shark photo from 2011");
+    expect(withoutVerdict("Mostly accurate: storm closed I-95 on Monday")).toBe("storm closed I-95 on Monday");
+    expect(withoutVerdict("Facebook post: shark on a flooded I-95")).toBe("Facebook post: shark on a flooded I-95");
+    expect(withoutVerdict("An ordinary chat with nothing to fact-check")).toBe("An ordinary chat with nothing to fact-check");
+  });
+
+  it("uses the audit's own title, or else its headline without the verdict", () => {
+    expect(auditTitle({ subject: "Facebook post: shark on a flooded I-95", headline: "Recycled hoax: doctored shark photo", content_type: "social_post", platform: "Facebook" })).toBe(
+      "Post: shark on a flooded I-95",
+    );
+    expect(auditTitle({ headline: "Mostly accurate: storm closed I-95 on Monday", content_type: "news_article" })).toBe("Article: storm closed I-95 on Monday");
+    expect(auditTitle({ headline: "" })).toBe("Audit");
   });
 });

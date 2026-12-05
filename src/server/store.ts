@@ -63,6 +63,8 @@ export interface RecordSummary {
   id: string;
   created_at: string;
   demo: boolean;
+  /** What was audited, as its title ("Post: shark on a flooded I-95"), when the report has one. */
+  subject: string;
   headline: string;
   rating: FinalReport["verdict"]["rating"];
   trust_score: number;
@@ -79,6 +81,7 @@ function summarize(r: AnalysisRecord): RecordSummary {
     id: r.id,
     created_at: r.created_at,
     demo: r.demo,
+    subject: r.report.content.subject ?? "",
     headline: r.report.verdict.headline,
     rating: r.report.verdict.rating,
     trust_score: r.report.verdict.trust_score,

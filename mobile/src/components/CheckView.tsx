@@ -218,7 +218,6 @@ function Done({ record, client, via, onChanged }: { record: AnalysisRecord; clie
         topics={topics}
         onOpenReport={shown ? (rid) => router.push({ pathname: "/report/[id]", params: { id: rid, via: shown } }) : openReport}
         onHead={shown ? () => setChosen(null) : undefined}
-        hint={shown ? null : undefined}
         extra={
           shown && !topics.length ? (
             <Body muted style={styles.empty}>

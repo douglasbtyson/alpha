@@ -57,7 +57,7 @@ describe("the notification for a finished check", () => {
 
     const done = jobs.create();
     done.done();
-    const summary = { id: done.id, created_at: "", demo: false, headline: "Likely AI-made ad", rating: "questionable" as const, trust_score: 38, content_type: "advertisement" as const, platform: "", thumbnail: null, disputed: false };
+    const summary = { id: done.id, created_at: "", demo: false, subject: "Ad: designer bags", headline: "Likely AI-made ad", rating: "questionable" as const, trust_score: 38, content_type: "advertisement" as const, platform: "", thumbnail: null, disputed: false };
     expect(finishedMessage(done, () => summary)).toEqual({ title: "Questionable · 38", body: "Likely AI-made ad", data: { reportId: done.id } });
     expect(finishedMessage(done, () => ({ ...summary, rating: "nothing_to_check" as const }))?.title).toBe("Nothing to verify");
 

@@ -143,3 +143,25 @@ export function titleOf(subject: string, content: { type?: string; platform?: st
   // Just what it is about: the kind comes from the report.
   return join(fallback, topicOf(s, platform));
 }
+
+/**
+ * The verdict's headline without its verdict words: "Recycled hoax: doctored shark photo" →
+ * "doctored shark photo". A title never starts with how true or trustworthy something is; the
+ * verdict has its own place. A kind of thing before the colon ("Facebook post: …") is kept.
+ */
+export function withoutVerdict(headline: string): string {
+  const h = headline.trim().replace(/\s+/g, " ");
+  const m = /^([^:]{1,40}):\s+(.+)$/.exec(h);
+  if (!m || m[1]!.split(" ").length > 5) return h;
+  if (m[1]!.split(/[\s/]+/).some((w) => KIND_WORDS[bare(w)])) return h;
+  return m[2]!;
+}
+
+/**
+ * An audit's title line, as on its tree ("Post: shark on a flooded I-95"): from the report's own
+ * subject, or, for older reports and servers, its headline without the verdict words.
+ */
+export function auditTitle(a: { subject?: string | null; headline?: string | null; content_type?: string; platform?: string }): string {
+  const rest = withoutVerdict(a.headline ?? "");
+  return titleOf(a.subject || rest, { type: a.content_type, platform: a.platform }) || rest || "Audit";
+}

@@ -482,7 +482,7 @@ async function renderHistory() {
             h(
               "div",
               {},
-              h("p", { class: "history-title" }, r.headline),
+              h("p", { class: "history-title" }, auditTitle(r)),
               h("p", { class: "history-sub" }, [label, CONTENT_TYPES[r.content_type] ?? r.content_type, r.platform, timeAgo(r.created_at), r.demo ? "demo" : ""].filter(Boolean).join(" · ")),
             ),
             h("span", { class: `score-pill tone-${tone}`, "aria-label": scoreAria(r.trust_score, r.rating) }, scoreText(r.trust_score, r.rating)),
@@ -534,6 +534,16 @@ async function renderPhone() {
 }
 
 /* ---------------- Token dialog ---------------- */
+/**
+ * An audit's title line, as in the app ("Post: shark on a flooded I-95"): its own subject, or for
+ * older reports the verdict's headline without the verdict words ("Recycled hoax: …").
+ */
+function auditTitle(r) {
+  if (r.subject) return r.subject;
+  const m = /^([^:]{1,40}):\s+(.+)$/.exec(r.headline ?? "");
+  return m && m[1].split(" ").length <= 3 ? m[2][0].toUpperCase() + m[2].slice(1) : r.headline;
+}
+
 function promptToken() {
   if (document.querySelector("dialog[open]")) return;
   const input = h("input", { type: "password", autocomplete: "off", placeholder: "API token", value: getToken() });

@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, type ReactElement } from "react";
 import { View, useColorScheme } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { BackForward } from "../components/BackForward";
 import { CheckBanner } from "../components/CheckBanner";
 import { TopBar, TopBarMenuButton } from "../components/TopBar";
 import { ActiveChecksProvider, useActiveChecks } from "../lib/activeChecks";
@@ -56,6 +57,8 @@ export default function RootLayout() {
                 <Stack.Screen name="scan" options={{ title: "Auditing" }} />
                 <Stack.Screen name="share" options={{ title: "Auditing" }} />
               </Stack>
+              {/* The yellow back and forward arrows at the bottom of the screen, over every screen. */}
+              <BackForward />
             </ThemeProvider>
           </ActiveChecksProvider>
         </SettingsProvider>

@@ -156,6 +156,8 @@ export interface RecordSummary {
   id: string;
   created_at: string;
   demo: boolean;
+  /** What was audited, as its title ("Post: shark on a flooded I-95"); servers before December 2026 leave it out. */
+  subject?: string;
   headline: string;
   rating: OverallRating;
   trust_score: number;

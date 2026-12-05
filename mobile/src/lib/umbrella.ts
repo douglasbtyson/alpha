@@ -6,7 +6,7 @@
  * unit-tested.
  */
 import { OVERALL, auditTime, label, scoreText, scoreTone } from "./labels";
-import { titleOf } from "./title";
+import { auditTitle } from "./title";
 import type { TreeTopic } from "./tree";
 import type { RelatedAudit, RelatedAudits } from "./types";
 
@@ -42,7 +42,7 @@ const KIND_ICON: Record<string, string> = {
 
 /** An audit's title split into its kind and what it's about: "Ad: 90%-off handbags" → ["Ad", "90%-off handbags"]. */
 export function titleParts(a: Pick<RelatedAudit, "subject" | "headline" | "content_type" | "platform">): { kind: string; about: string; full: string } {
-  const full = titleOf(a.subject || a.headline, { type: a.content_type, platform: a.platform }) || a.headline || "Audit";
+  const full = auditTitle(a);
   const m = /^([^:]{1,24}):\s+(.+)$/.exec(full);
   return m ? { kind: m[1]!, about: capitalize(m[2]!), full } : { kind: "", about: full, full };
 }
