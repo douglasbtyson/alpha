@@ -3,7 +3,7 @@ import type { SetupStep, StepId } from "../lib/setup";
 import { useColors } from "../lib/theme";
 
 /**
- * Each step of the double-tap audit setup with a mark (✓ done, ! needs doing, ? can't tell), what
+ * Each step of the double-tap scoop setup with a mark (✓ done, ! needs doing, ? can't tell), what
  * it's doing, and, for every step that isn't done, a link to it.
  */
 export function SetupChecklist({ steps, onGo }: { steps: SetupStep[]; onGo(id: StepId): void }) {

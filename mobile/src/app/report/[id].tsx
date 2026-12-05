@@ -10,14 +10,13 @@ import { useColors } from "../../lib/theme";
 
 export default function ReportScreen() {
   const c = useColors();
-  // `via`: the parent tree (recent or similar) it was opened from.
-  const params = useLocalSearchParams<{ id: string; server?: string; via?: string }>();
+  const params = useLocalSearchParams<{ id: string; server?: string }>();
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
   const settings = useSettings();
   const [switchTo, setSwitchTo] = useState<string | null>(null);
   const [declined, setDeclined] = useState(false);
 
-  // A link from the shortcut names the server that ran the audit (troonooz://report/<id>?server=…).
+  // A link from the shortcut names the server that ran the scoop (troonooz://report/<id>?server=…).
   useEffect(() => {
     if (!settings.ready) return;
     const inc = incomingServer(params.server, settings.server);
@@ -33,7 +32,7 @@ export default function ReportScreen() {
         <Card>
           <Text style={[styles.title, { color: c.text }]}>Switch troonooz server?</Text>
           <Body muted style={{ marginTop: 6 }}>
-            This audit ran on {hostOf(switchTo)}, but the app is set up for {settings.server ? hostOf(settings.server) : "another server"}. Only switch if {hostOf(switchTo)} is your own troonooz server.
+            This scoop ran on {hostOf(switchTo)}, but the app is set up for {settings.server ? hostOf(settings.server) : "another server"}. Only switch if {hostOf(switchTo)} is your own troonooz server.
           </Body>
           <Button
             title={`Switch to ${hostOf(switchTo)}`}
@@ -81,8 +80,7 @@ export default function ReportScreen() {
       key={`${settings.server}|${id}`}
       id={id}
       client={settings.client}
-      via={typeof params.via === "string" ? params.via : undefined}
-      note={declined ? "This audit is on a different troonooz server." : undefined}
+      note={declined ? "This scoop is on a different troonooz server." : undefined}
     />
   );
 }

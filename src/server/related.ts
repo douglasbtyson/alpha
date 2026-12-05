@@ -2,7 +2,9 @@ import { domainOf, isPlatformDomain } from "../analysis/domain.js";
 import type { AnalysisRecord, RecordSummary } from "./store.js";
 
 /**
- * The two umbrella trees an audit belongs to in the iPhone app:
+ * The two umbrella trees a scoop belongs to, served by GET /api/reports/:id/related (the iPhone app
+ * showed them as its Recent Audits and Similar Audits parents until December 2026; the route stays
+ * for older app versions):
  *
  * - Recent Audits: the last 5–10 audits from the past 24 hours, or, when fewer than 5 ran in that
  *   time, the newest 5 however old.

@@ -64,9 +64,9 @@ const server = app.listen(config.port, config.host, async (err?: Error) => {
     console.log("DEMO MODE: every analysis returns a fixed sample report. Unset TROONOOZ_DEMO to use Claude.");
   } else {
     console.log(
-      `Thorough audits: ${config.model} (effort ${config.effort}${config.fastMode && supportsFast(config.model) ? ", fast mode" : ""}). ` +
-        `Quick audits: ${config.quickModel} (effort ${config.quickEffort}, up to ${Math.min(config.quickSearches, config.webSearchMaxUses)} searches, pictures up to ${(config.quickImagePixels / 1_000_000).toFixed(1)} MP). ` +
-        `Story check: ${config.knowledge && config.storyTriage ? `${config.triageModel}, alongside each audit` : "off"}. Web search ${config.webSearchMaxUses > 0 ? "on" : "off"}.`,
+      `Thorough scoops: ${config.model} (effort ${config.effort}${config.fastMode && supportsFast(config.model) ? ", fast mode" : ""}). ` +
+        `Quick scoops: ${config.quickModel} (effort ${config.quickEffort}, up to ${Math.min(config.quickSearches, config.webSearchMaxUses)} searches, pictures up to ${(config.quickImagePixels / 1_000_000).toFixed(1)} MP). ` +
+        `Story check: ${config.knowledge && config.storyTriage ? `${config.triageModel}, alongside each scoop` : "off"}. Web search ${config.webSearchMaxUses > 0 ? "on" : "off"}.`,
     );
   }
   if (!(await hasFfmpeg())) console.log("ffmpeg not found: raw video uploads need browser-side frame extraction.");

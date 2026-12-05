@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "troonooz",
   "version": "0.1.0",
-  "description": "Audit news, sellers, and images or videos on any page to see whether they can be trusted, with troonooz.",
+  "description": "Get the scoop on news, sellers, and images or videos on any page: can they be trusted? With troonooz.",
   "permissions": ["activeTab", "scripting", "contextMenus", "storage"],
   "host_permissions": ["http://localhost/*", "http://127.0.0.1/*"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
@@ -12,7 +12,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Audit with troonooz",
+    "default_title": "Scoop with troonooz",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png",

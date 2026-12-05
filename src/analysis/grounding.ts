@@ -30,6 +30,7 @@ export function canonicalUrl(raw: string, keepQuery = true): string | null {
 export class UrlLedger {
   private readonly exact = new Set<string>();
   private readonly loose = new Set<string>();
+  private readonly hosts = new Set<string>();
   readonly queries: string[] = [];
   readonly fetched: string[] = [];
 
@@ -38,12 +39,19 @@ export class UrlLedger {
     const b = canonicalUrl(url, false);
     if (a) this.exact.add(a);
     if (b) this.loose.add(b);
+    if (b) this.hosts.add(b.split("/")[0]!);
   }
 
   has(url: string): boolean {
     const a = canonicalUrl(url, true);
     const b = canonicalUrl(url, false);
     return (a !== null && this.exact.has(a)) || (b !== null && this.loose.has(b));
+  }
+
+  /** Whether any page on the same site came up (for an alternative's link, often a store's or outlet's home page). */
+  hasSite(url: string): boolean {
+    const b = canonicalUrl(url, false);
+    return b !== null && this.hosts.has(b.split("/")[0]!);
   }
 
   get size(): number {
@@ -119,5 +127,11 @@ export function applyGrounding(report: Report, ledger: UrlLedger, userUrls: stri
   };
   const key_issues = report.key_issues.map((k) => ({ ...k, source_url: linked(k.source_url) }));
   const reviews = { ...report.reviews, source_url: linked(report.reviews.source_url) };
-  return { report: { ...report, key_issues, reviews, sources }, unseen: [...unseen] };
+  // An alternative's link may be its site's home page, so any page on that site coming up is enough.
+  const alternatives = (report.alternatives ?? []).map((a) => {
+    if (!a.url || ledger.has(a.url) || ledger.hasSite(a.url)) return a;
+    unseen.add(a.url);
+    return { ...a, url: "" };
+  });
+  return { report: { ...report, key_issues, reviews, alternatives, sources }, unseen: [...unseen] };
 }

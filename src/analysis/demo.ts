@@ -137,6 +137,10 @@ export const SAMPLE_NEWS_REPORT: Report = {
       supports: "Lists the shark photo among recurring hurricane hoaxes.",
     },
   ],
+  alternatives: [
+    { name: "Fact-check (example)", why: "Traces the photo to two 2011 originals", url: "https://example.org/fact-check/shark-highway-photo" },
+    { name: "National Weather Service", why: "Official, up-to-date flood warnings", url: "" },
+  ],
   limitations: [
     "Demo data: no real analysis was performed.",
     "Reverse image search was not available; provenance relies on published fact-checks.",
@@ -245,6 +249,10 @@ export const SAMPLE_VENDOR_REPORT: Report = {
       supports: "Describes the same pattern of new domains, deep discounts, and transfer-only payment.",
     },
   ],
+  alternatives: [
+    { name: "The brand's own store", why: "Real bags, returns, and card protection", url: "" },
+    { name: "Authorized retailers", why: "Listed on the brand's site; genuine stock", url: "" },
+  ],
   limitations: ["Demo data: no real analysis was performed."],
 };
 
@@ -285,6 +293,7 @@ export const SAMPLE_NOTHING_REPORT: Report = {
   green_flags: ["Ordinary conversation with nothing to verify"],
   recommendations: ["No action needed."],
   sources: [],
+  alternatives: [],
   limitations: ["Demo data: no real analysis was performed."],
 };
 

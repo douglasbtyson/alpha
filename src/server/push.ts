@@ -1,8 +1,8 @@
 /**
- * Push notifications to the troonooz iPhone app through Expo's push service: when an audit starts
+ * Push notifications to the troonooz iPhone app through Expo's push service: when a scoop starts
  * from Back Tap the phone says so at once, then while it runs shows what it's doing at each stage,
- * then the verdict, even if you stayed in another app. An audit keeps a single notification: each
- * update replaces the last, and tapping it opens the audit in troonooz.
+ * then the verdict, even if you stayed in another app. A scoop keeps a single notification: each
+ * update replaces the last, and tapping it opens the scoop in troonooz.
  */
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -47,29 +47,29 @@ function verdictTitle(rating: string, score: number): string {
 /**
  * The verdict, sent as soon as Claude has written it (it writes the verdict first), before the rest
  * of the report: it is the answer, so it plays the sound. Null until the verdict is written in full.
- * Tapping it opens the audit, which finishes in the app.
+ * Tapping it opens the scoop, which finishes in the app.
  */
 export function earlyVerdictMessage(job: Job, draft: ReportDraft): PushMessage | null {
   if (!draft.settled || draft.rating === null || draft.trust_score === null || !draft.headline.trim()) return null;
   return { title: verdictTitle(draft.rating, draft.trust_score), body: draft.headline.trim(), data: { jobId: job.id }, replaces: job.id };
 }
 
-/** The notification for a finished audit, or null while it is still running. */
+/** The notification for a finished scoop, or null while it is still running. */
 export function finishedMessage(job: Job, summary: (id: string) => RecordSummary | null): PushMessage | null {
   if (job.status === "done") {
     const s = summary(job.id);
-    if (!s) return { title: "troonooz: audit finished", body: "Tap to see the result.", data: { reportId: job.id } };
+    if (!s) return { title: "troonooz: scoop finished", body: "Tap to see the result.", data: { reportId: job.id } };
     return { title: verdictTitle(s.rating, s.trust_score), body: s.headline, data: { reportId: job.id } };
   }
   if (job.status === "matched") {
     const e = job.events.find((x) => x.type === "match");
     const m: MatchInfo | undefined = e && e.type === "match" ? e.match : undefined;
     if (!m) return null;
-    return { title: `Audited before: ${verdictTitle(m.rating, m.trust_score)}`, body: m.headline, data: { reportId: m.id } };
+    return { title: `Scooped before: ${verdictTitle(m.rating, m.trust_score)}`, body: m.headline, data: { reportId: m.id } };
   }
   if (job.status === "error") {
     const e = job.events.find((x) => x.type === "error");
-    return { title: "troonooz couldn't finish the audit", body: e && e.type === "error" ? e.message : "Something went wrong.", data: { jobId: job.id } };
+    return { title: "troonooz couldn't finish the scoop", body: e && e.type === "error" ? e.message : "Something went wrong.", data: { jobId: job.id } };
   }
   return null;
 }
@@ -111,7 +111,7 @@ function elapsedText(ms: number): string {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/** The "still analyzing" notification: how long the audit has run and what it's doing now. (The owner chose "Analyzing" for these.) */
+/** The "still analyzing" notification: how long the scoop has run and what it's doing now. (The owner chose "Analyzing" for these.) */
 export function stageMessage(job: Job, stage: string, now = Date.now()): PushMessage {
   return { title: `Analyzing · ${elapsedText(now - job.createdAt)}`, body: stage, data: { jobId: job.id }, replaces: job.id, quiet: true };
 }

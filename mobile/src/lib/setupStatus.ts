@@ -14,9 +14,9 @@ export interface SetupCheck {
 }
 
 /**
- * Finds out where each step of the double-tap audit setup stands: asks iOS about notifications and
+ * Finds out where each step of the double-tap scoop setup stands: asks iOS about notifications and
  * banners, registers this iPhone with your troonooz server (proof it can reach you), and asks the
- * server when the shortcut last sent an audit.
+ * server when the shortcut last sent a scoop.
  */
 export async function checkSetup(client: Client | null): Promise<SetupCheck> {
   const [permission, banners, info] = await Promise.all([
@@ -25,7 +25,7 @@ export async function checkSetup(client: Client | null): Promise<SetupCheck> {
     client ? client.setup().catch(() => null) : Promise.resolve(null),
   ]);
   const registered = permission === "granted" && client ? await registerForNotifications(client) : permission === "granted" ? false : null;
-  // null: the shortcut has never sent an audit. Missing: the server didn't say (offline, or from before the checklist).
+  // null: the shortcut has never sent a scoop. Missing: the server didn't say (offline, or from before the checklist).
   const shortcutUsedAt = info && info.last_shortcut_at !== undefined ? info.last_shortcut_at : undefined;
   return {
     facts: { permission, registered, banners, connected: client !== null, shortcutUsedAt },

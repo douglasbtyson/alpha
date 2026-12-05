@@ -77,7 +77,7 @@ export interface Source {
   seen?: boolean;
 }
 
-/** One of the findings that matter most, shown on the audit's one-screen briefing (reports from December 2026 on). */
+/** One of the findings that matter most, shown on the scoop's one-screen briefing (reports from December 2026 on). */
 export interface KeyIssue {
   /** 1–3 words, in bold ("Domain & owner"). */
   label: string;
@@ -97,6 +97,16 @@ export interface Reviews {
   /** "" when there is nothing to report. */
   text: string;
   source_url: string;
+}
+
+/** A better choice: a product, seller, or outlet, with why (reports from December 2026 on). */
+export interface Alternative {
+  /** "Apple Store", "AP News". */
+  name: string;
+  /** "Official seller; same iPad from $329". */
+  why: string;
+  /** Its page ("" when the research didn't find one), shown as a small link. */
+  url: string;
 }
 
 export interface SiteInfo {
@@ -142,6 +152,8 @@ export interface Report {
   green_flags?: string[];
   recommendations: string[];
   sources: Source[];
+  /** Top Alternatives (products, sellers) or Alternative Sources (outlets); reports made before December 2026 have none. */
+  alternatives?: Alternative[];
   limitations: string[];
 }
 
@@ -187,7 +199,7 @@ export interface RecordSummary {
   id: string;
   created_at: string;
   demo: boolean;
-  /** What was audited, as its title ("Dallas Airport iPad Theft"); servers before December 2026 leave it out. */
+  /** What was scooped, as its title ("Dallas Airport iPad Theft"); servers before December 2026 leave it out. */
   subject?: string;
   headline: string;
   rating: OverallRating;
@@ -256,34 +268,6 @@ export interface JobLinks {
   app_url?: string;
 }
 
-/** One audit on an umbrella tree (GET /api/reports/:id/related). */
-export interface RelatedAudit {
-  id: string;
-  created_at: string;
-  subject: string;
-  headline: string;
-  summary: string;
-  rating: OverallRating;
-  trust_score: number;
-  content_type: string;
-  platform: string;
-  thumbnail_url: string | null;
-  disputed: boolean;
-  /** For Similar Audits: what it shares with the audit being viewed, most telling first. */
-  reasons: string[];
-}
-
-/** The two umbrella trees an audit belongs to. */
-export interface RelatedAudits {
-  /** The audit they were asked for. */
-  audit: RelatedAudit;
-  recent: RelatedAudit[];
-  similar: RelatedAudit[];
-  /** When the oldest of the recent audits was made. */
-  recent_since: string | null;
-  recent_hours?: number;
-}
-
 /** A check running now, or finished in the last couple of minutes (GET /api/jobs). */
 export interface ActiveJob {
   id: string;
@@ -300,7 +284,7 @@ export interface ActiveJob {
 export interface SetupInfo {
   /** iCloud link to the Back Tap shortcut made for this server, once someone saved one. */
   shortcut_url: string | null;
-  /** When the shortcut last sent something to audit (ISO time), or null if never. Missing from older servers. */
+  /** When the shortcut last sent something to scoop (ISO time), or null if never. Missing from older servers. */
   last_shortcut_at?: string | null;
 }
 

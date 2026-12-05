@@ -64,7 +64,7 @@ describe("analyze", () => {
     const names = p.tools!.map((t) => ("name" in t ? t.name : ""));
     expect(names).toEqual(["web_search", "web_fetch", "submit_report"]); // no images -> no inspect_region
     expect(p.tools!.find((t) => "name" in t && t.name === "web_search")).toMatchObject({ type: "web_search_20260209", max_uses: 8 });
-    // Thorough audits may sift results in Anthropic's code sandbox (dynamic filtering).
+    // Thorough scoops may sift results in Anthropic's code sandbox (dynamic filtering).
     expect(p.tools!.find((t) => "name" in t && t.name === "web_search")).not.toHaveProperty("allowed_callers");
     // The report schema exceeds the API's strict-grammar size limit, so it must not be strict.
     const submitTool = p.tools!.find((t) => "name" in t && t.name === "submit_report") as Anthropic.Beta.BetaTool;
@@ -92,10 +92,10 @@ describe("analyze", () => {
     expect(p.speed).toBeUndefined(); // Haiku has no fast mode
     const tools = p.tools!.map((t) => ("name" in t ? t.name : ""));
     expect(tools).toEqual(["web_search", "web_fetch", "submit_report"]);
-    // Quick audits search directly, without starting a code sandbox to sift results.
+    // Quick scoops search directly, without starting a code sandbox to sift results.
     expect(p.tools!.find((t) => "name" in t && t.name === "web_search")).toMatchObject({ type: "web_search_20260209", max_uses: 2, allowed_callers: ["direct"] });
     expect(p.tools!.find((t) => "name" in t && t.name === "web_fetch")).toMatchObject({ type: "web_fetch_20260209", max_uses: 1, allowed_callers: ["direct"] });
-    expect(JSON.stringify(p.messages[0]!.content)).toContain("Quick audit requested");
+    expect(JSON.stringify(p.messages[0]!.content)).toContain("Quick scoop requested");
     expect(JSON.stringify(p.messages[0]!.content)).toContain("no sections");
   });
 

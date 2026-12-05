@@ -72,7 +72,7 @@ export function selectArea() {
       pointerEvents: "none",
     });
     const hint = document.createElement("div");
-    hint.textContent = "Drag over the post or area to audit · Esc to cancel";
+    hint.textContent = "Drag over the post or area to scoop · Esc to cancel";
     Object.assign(hint.style, {
       position: "fixed",
       top: "16px",

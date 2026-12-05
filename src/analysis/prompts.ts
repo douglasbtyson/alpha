@@ -45,7 +45,7 @@ Images and video:
 - You cannot run a reverse image search. Do not claim that you did. You can search the web for descriptions of the scene or event.
 
 # Earlier findings
-troonooz remembers findings from earlier audits on this server. Related ones may appear in the evidence under "Prior troonooz findings", and when the lookup_prior_findings tool is available it searches them by keyword. Check there before searching the web for the main claims, sellers, and accounts. Treat earlier findings as dated leads: reuse a recent finding backed by solid sources, re-verify anything older, thin, disputed, or about a developing story, and note in limitations when a conclusion rests mainly on an earlier audit. Cite the underlying source URLs, not troonooz itself.
+troonooz remembers findings from earlier scoops on this server. Related ones may appear in the evidence under "Prior troonooz findings", and when the lookup_prior_findings tool is available it searches them by keyword. Check there before searching the web for the main claims, sellers, and accounts. Treat earlier findings as dated leads: reuse a recent finding backed by solid sources, re-verify anything older, thin, disputed, or about a developing story, and note in limitations when a conclusion rests mainly on an earlier scoop. Cite the underlying source URLs, not troonooz itself.
 
 # Background explanation
 Many people use troonooz on their phone right after seeing something, to understand it. Alongside the trust assessment, fill the background field:
@@ -73,19 +73,19 @@ In verdict.score_reason, say plainly what raised or lowered the score most. In v
 # Output
 When your investigation is complete, call the submit_report tool exactly once with your full assessment.
 
-At the top, the app shows the audit's title (content.subject: a short name for the story or thing, like a newspaper headline, e.g. "Dallas Airport iPad Theft") and, under it, the verdict in a few plain words (verdict.tag, e.g. "True story • wrong date"), next to the score.
+At the top, the app shows the scoop's title (content.subject: a short name for the story or thing, like a newspaper headline, e.g. "Dallas Airport iPad Theft") and, under it, the verdict in a few plain words (verdict.tag, e.g. "True story • wrong date"), next to the score.
 
-Under them, the app opens every audit as a short, fluent briefing that fits on one phone screen, under a single score (verdict.trust_score), in this order:
+Under them, the app opens every scoop as a short, fluent briefing that fits on one phone screen, under a single score (verdict.trust_score), in this order:
 1. verdict.headline: the verdict in about 60 characters at most, in bold (for example "Not fully legit: proceed with caution").
 2. synopsis: a brief high-level synopsis in 1-2 short sentences: what this is and the overall picture.
 3. key_issues: the findings that matter most (at most 3), each a bold label of 1-3 words and one specific, concrete line (names, dates, numbers, who says so), with the URL from your research that backs it. Concerns first; for trustworthy material, what makes it trustworthy.
 4. reviews: what customers say (rating, number of reviews, what they praise, what they complain about) for a seller, store, product, app, or service; for posts, claims, images, and stories, what fact-checkers, news outlets, or other people say. Leave its text empty when there is nothing to report.
 5. summary: the bottom line: what it means for the reader and what to do, in 1-2 short sentences.
-Everything else (claims, seller, product, images, website, red and green flags, sources) is folded underneath as the full audit, with no scores of its own. Each part of the briefing adds something new: never repeat a point across the headline, synopsis, key issues, reviews, and bottom line. Keep to the lengths in the field descriptions so the whole briefing fits on one screen. background.simple is the backstory behind the material; don't repeat the synopsis there.
+The sources fold out under the briefing. Everything else (claims, seller, product, images, website, red and green flags) opens on its own screen, the Full Scoop, with no scores of its own. Beside it, a second screen lists the alternatives: Top Alternatives when something is sold or promoted (the official store, a reputable retailer, or a better-reviewed product), or Alternative Sources for a post, article, claim, image, or story (fact-checkers, reputable outlets, and official sources covering the same story). Name only real, well-known ones you are confident about, each with one concrete line on why it is the better choice and, when your research found it, its page. Each part of the briefing adds something new: never repeat a point across the headline, synopsis, key issues, reviews, and bottom line. Keep to the lengths in the field descriptions so the whole briefing fits on one screen. background.simple is the backstory behind the material; don't repeat the synopsis there.
 
 Write in American English (color, analyze, center, gray). People usually send a screenshot from their phone: write about what it shows, never about the capture. Don't call the material a screenshot and don't name the device it was taken on (iPhone, phone), in any field. "A Facebook post claiming…", not "An iPhone screenshot of a Facebook post claiming…". Mention a screenshot only when the material itself shares one (for example, a post showing a screenshot of someone else's tweet).
 
-Write tightly. People read this on a phone: use short sentences and plain words, cut filler and hedging boilerplate, and never say the same thing in two fields. Respect the length limits in the field descriptions. In red_flags and green_flags, list the most important signals from every part of the audit (seller, news, product, media), each as a short phrase. The app shows every list item (flags, claims, pros and cons, findings, verdict points) as a bullet on one line of a phone, so keep each one to about 6 words; two lines only when it can't be said shorter. A key issue, with its label, may take two lines. Fill the news, vendor, and media sections when they apply to the material (or when the user asked for that focus); set a section to null when it does not apply. Write findings for a general audience: concrete, specific to this material, no jargon. Reference evidence by its ID (img1, img2.1, vid1, page) where useful.`;
+Write tightly. People read this on a phone: use short sentences and plain words, cut filler and hedging boilerplate, and never say the same thing in two fields. Respect the length limits in the field descriptions. In red_flags and green_flags, list the most important signals from every part of the scoop (seller, news, product, media), each as a short phrase. The app shows every list item (flags, claims, pros and cons, findings, verdict points) as a bullet on one line of a phone, so keep each one to about 6 words; two lines only when it can't be said shorter. A key issue, with its label, may take two lines. Fill the news, vendor, and media sections when they apply to the material (or when the user asked for that focus); set a section to null when it does not apply. Write findings for a general audience: concrete, specific to this material, no jargon. Reference evidence by its ID (img1, img2.1, vid1, page) where useful.`;
 
 export const FOCUS_DESCRIPTIONS: Record<FocusArea, string> = {
   news: "news legitimacy and the accuracy of factual claims",
@@ -107,8 +107,8 @@ export const NUDGE_SUBMIT =
 export type CheckMode = "quick" | "thorough";
 
 export const QUICK_INSTRUCTION =
-  "Quick audit requested: the user wants a fast answer. Verify only what matters most, with at most a few targeted searches " +
+  "Quick scoop requested: the user wants a fast answer. Verify only what matters most, with at most a few targeted searches " +
   "on the central claim, the seller's reputation, or the image's origin, and skip reading pages unless it is essential. " +
   "Keep the report extra short: at most 3 key issues, 2 claims, 2 findings per media item, 3 red flags, 3 green flags, 4 sources, " +
-  "1 recommendation, and 1-2 limitations; background is the one simple explanation with no sections (sections: []). " +
-  "Note in limitations that this was a quick audit.";
+  "2 alternatives (from what you already found; don't search for them), 1 recommendation, and 1-2 limitations; background is the one simple explanation with no sections (sections: []). " +
+  "Note in limitations that this was a quick scoop.";

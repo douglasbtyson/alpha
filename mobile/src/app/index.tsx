@@ -10,14 +10,14 @@ import { useColors } from "../lib/theme";
 import type { ActiveJob } from "../lib/types";
 import { usePickCheck } from "../lib/usePickCheck";
 
-/** The audit to show for a job from the server's list: its report once done, else the job itself. */
+/** The scoop to show for a job from the server's list: its report once done, else the job itself. */
 function checkOf(job: ActiveJob): string {
   return job.status === "done" ? (job.result?.report_id ?? job.id) : job.id;
 }
 
 /**
- * troonooz opens straight into an audit in 3D: the one running now if there is one (however it was
- * started), otherwise the most recent. All Audits and Settings are in the title bar.
+ * troonooz opens straight into a scoop in 3D: the one running now if there is one (however it was
+ * started), otherwise the most recent. All Scoops and Settings are in the title bar.
  */
 export default function Home() {
   const c = useColors();
@@ -46,7 +46,7 @@ export default function Home() {
     }, [load]),
   );
 
-  // When an audit finishes, it becomes the most recent one.
+  // When a scoop finishes, it becomes the most recent one.
   const finished = jobs
     .filter((j) => j.status !== "running")
     .map((j) => j.id)
@@ -56,7 +56,7 @@ export default function Home() {
   }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const newest = [...jobs].sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))[0];
-  // An audit just started here shows at once, before the server's list of running audits catches up.
+  // A scoop just started here shows at once, before the server's list of running scoops catches up.
   const id = pinned && !jobs.some((j) => j.id === pinned) ? pinned : newest ? checkOf(newest) : (latest ?? null);
 
   const startCheck = async () => {
@@ -64,11 +64,11 @@ export default function Home() {
     if (started) setPinned(started);
   };
 
-  // All Audits on the left (the menu, three bars for Settings, is on the right of every screen). Audits start from Back Tap, the Share sheet, or All Audits.
+  // All Scoops on the left (the menu, three bars for Settings, is on the right of every screen). Scoops start from Back Tap, the Share sheet, or All Scoops.
   const header = (
     <Stack.Screen
       options={{
-        headerLeft: () => (server ? <TopBarButton label="All Audits" accessibilityLabel="All audits" onPress={() => router.push("/history")} /> : null),
+        headerLeft: () => (server ? <TopBarButton label="All Scoops" accessibilityLabel="All scoops" onPress={() => router.push("/history")} /> : null),
       }}
     />
   );
@@ -110,11 +110,11 @@ export default function Home() {
     <View style={styles.page}>
       {header}
       <Card>
-        <Text style={[styles.title, { color: c.text }]}>{error ? "Can't reach your troonooz server" : "No audits yet"}</Text>
+        <Text style={[styles.title, { color: c.text }]}>{error ? "Can't reach your troonooz server" : "No scoops yet"}</Text>
         <Body muted>
-          {error ?? "Double-tap the back of your iPhone in any app to audit what's on screen, or pick a screenshot or photo. Each audit opens here as a 3D tree."}
+          {error ?? "Double-tap the back of your iPhone in any app to get the scoop on what's on screen, or pick a screenshot or photo. Each scoop opens here as a 3D tree."}
         </Body>
-        {error ? <Button title="Try again" onPress={() => void load()} style={styles.gap} /> : <Button title="Audit a screenshot or photo" busy={busy} onPress={startCheck} style={styles.gap} />}
+        {error ? <Button title="Try again" onPress={() => void load()} style={styles.gap} /> : <Button title="Scoop a screenshot or photo" busy={busy} onPress={startCheck} style={styles.gap} />}
         <Button title="Set up Back Tap" kind="secondary" onPress={() => router.push("/backtap")} style={styles.gapSmall} />
       </Card>
     </View>

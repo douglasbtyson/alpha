@@ -22,7 +22,7 @@ function keepAwakeModule(): KeepAwakeModule | null {
 const TAG = "troonooz-audit";
 
 /**
- * Keeps the iPhone's screen on while `on` is true (an audit is running and troonooz is open), so it
+ * Keeps the iPhone's screen on while `on` is true (a scoop is running and troonooz is open), so it
  * doesn't dim and lock while you watch. iOS lets the screen sleep again as soon as you leave the app.
  */
 export function useKeepAwake(on: boolean): void {

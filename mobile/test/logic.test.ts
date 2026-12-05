@@ -7,8 +7,8 @@ import { incomingServer, normalizeServer, tokenKey } from "../src/lib/server";
 import type { Colors } from "../src/lib/theme";
 import { SWAY, swayAt } from "../src/lib/sway";
 import { createSky, makeStars, SKY, skyShift } from "../src/lib/stars";
-import { branchColor, buildTree, keyIssues, reviewsOf, siteName, subjectOf, synopsisOf, verdictLine, withoutDevice } from "../src/lib/tree";
-import { PARENTS, RING, STEER, angleDiff, cardWidth, edgePoint, frontSpin, parentShift, parentSpots, project, ringAngle, ringPoint, rotate, soften, stageLayout, steerFor } from "../src/lib/tree3d";
+import { alternativesOf, branchColor, buildTree, keyIssues, reviewsOf, siteName, subjectOf, synopsisOf, verdictLine, withoutDevice } from "../src/lib/tree";
+import { CHILDREN, RING, STEER, angleDiff, cardWidth, edgePoint, childShift, childSpots, frontSpin, project, ringAngle, ringPoint, rotate, soften, stageLayout, steerFor } from "../src/lib/tree3d";
 import type { JobEvent, Report } from "../src/lib/types";
 
 const record = (report: unknown, extra: Record<string, unknown> = {}) => ({ id: "abc", report: report as Report, story: null, ...extra });
@@ -43,7 +43,7 @@ describe("server address", () => {
   });
 });
 
-/** A section of the full audit, wherever it sits. */
+/** A section of the full scoop, wherever it sits. */
 const groupOf = (t: ReturnType<typeof buildTree>, id: string) => t.topics.flatMap((x) => x.groups ?? []).find((g) => g.id === id);
 
 /** A report as it was before the briefing existed (no synopsis, key issues, or reviews). */
@@ -166,19 +166,55 @@ describe("audit briefing", () => {
   });
 });
 
-describe("full audit", () => {
+describe("child screens under a finished scoop", () => {
+  it("hangs the Full Scoop and Top Alternatives under something sold or promoted", () => {
+    const t = buildTree(record(SAMPLE_VENDOR_REPORT));
+    expect(t.kids.map((k) => [k.id, k.title])).toEqual([
+      ["full", "Full Scoop"],
+      ["alternatives", "Top Alternatives"],
+    ]);
+    expect(t.alternatives!.kind).toBe("products");
+    expect(t.alternatives!.items.map((a) => a.name)).toEqual(SAMPLE_VENDOR_REPORT.alternatives!.map((a) => a.name));
+  });
+
+  it("hangs the Full Scoop and Alternative Sources under an article, post, or claim, with each source's site as a link", () => {
+    const t = buildTree(record(SAMPLE_NEWS_REPORT));
+    expect(t.kids.map((k) => k.title)).toEqual(["Full Scoop", "Alternative Sources"]);
+    expect(t.alternatives!.kind).toBe("sources");
+    expect(t.alternatives!.items[0]).toMatchObject({ name: SAMPLE_NEWS_REPORT.alternatives![0]!.name, link: { name: "example" } });
+    // No page from the research: no link.
+    expect(t.alternatives!.items[1]!.link).toBeUndefined();
+  });
+
+  it("says when there are none, and that older scoops don't list them", () => {
+    const none = alternativesOf({ ...SAMPLE_VENDOR_REPORT, alternatives: [] } as unknown as Report)!;
+    expect(none.items).toEqual([]);
+    expect(none.empty).toMatch(/No trustworthy alternatives/);
+    const older = alternativesOf({ ...SAMPLE_NEWS_REPORT, alternatives: undefined } as unknown as Report)!;
+    expect(older.title).toBe("Alternative Sources");
+    expect(older.empty).toMatch(/before December 2026/);
+  });
+
+  it("has no alternatives for something with nothing to verify", () => {
+    const t = buildTree(record(SAMPLE_NOTHING_REPORT));
+    expect(t.alternatives).toBeNull();
+    expect(t.kids.map((k) => k.id)).not.toContain("alternatives");
+  });
+});
+
+describe("Full Scoop", () => {
   it("has three sections, in order: Insight, Authenticity, and Signals", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
     expect(t.topics.map((x) => x.title)).toEqual(["Insight", "Authenticity", "Signals"]);
     expect(t.topics.map((x) => x.id)).toEqual(["insight", "authenticity", "signals"]);
-    // Insight: the claims (and related audits when there are some). The verdict is in the briefing.
+    // Insight: the claims (and related scoops when there are some). The verdict is in the briefing.
     expect(t.topics[0]!.groups!.map((g) => g.id)).toEqual(["news"]);
     expect(t.topics[0]!.badge).toBe("1 claim");
     // Signals: red and green flags together.
     expect(t.topics[2]!.groups!.map((g) => g.id)).toEqual(["red", "green"].filter((id) => groupOf(t, id)));
-    // Authenticity: what was checked for being genuine, then the sources at the bottom.
+    // Authenticity: what was checked for being genuine. The sources fold out under the briefing instead.
     const auth = t.topics[1]!.groups!.map((g) => g.id);
-    expect(auth[auth.length - 1]).toBe("sources");
+    expect(auth).not.toContain("sources");
     expect(auth).toContain("media");
     for (const topic of t.topics) expect(topic.icon.length).toBeGreaterThan(0);
     const ids = t.topics.flatMap((topic) => [topic.id, ...(topic.groups ?? []).flatMap((g) => [g.id, ...g.leaves.map((l) => l.id)])]);
@@ -193,8 +229,8 @@ describe("full audit", () => {
     const rec = { ...record(SAMPLE_VENDOR_REPORT), domains: [{ domain: "luxebags-outlet.shop", registered: "2026-10-01", ageDays: 21, registrar: "Example Registrar", error: null }] };
     const t = buildTree(rec);
     const auth = t.topics.find((x) => x.id === "authenticity")!;
-    expect(auth.groups!.map((g) => g.id)).toEqual(["seller", "product", "websites", "sources"]);
-    expect(auth.badge).toBe("Seller · Product · Websites · Sources");
+    expect(auth.groups!.map((g) => g.id)).toEqual(["seller", "product", "websites"]);
+    expect(auth.badge).toBe("Seller · Product · Websites");
     expect(auth.tone).toBe("bad");
     expect(auth.summary).toBeUndefined();
     expect(groupOf(t, "seller")!.badge).toBe("Likely scam");
@@ -228,7 +264,7 @@ describe("full audit", () => {
     expect(sites.leaves[0]!.detail).toContain("32 years old");
     // Older reports have no website assessment: only the ages.
     const old = buildTree({ ...record({ ...SAMPLE_VENDOR_REPORT, site: undefined }), domains: [{ domain: "a.example", registered: "2020-01-01", ageDays: 2000, registrar: null, error: null }] });
-    expect(groupOf(old, "websites")!.badge).toBe("1 audited");
+    expect(groupOf(old, "websites")!.badge).toBe("1 checked");
   });
 
   it("lists red flags most serious first, each by its short label, in full when tapped", () => {
@@ -241,7 +277,11 @@ describe("full audit", () => {
 
   it("keeps source links and lists the sources each claim cites", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
-    expect(groupOf(t, "sources")!.leaves[0]!.url).toBe(SAMPLE_NEWS_REPORT.sources[0]!.url);
+    // The sources fold out under the briefing, each with its site's short name.
+    expect(groupOf(t, "sources")).toBeUndefined();
+    expect(t.brief.sources.map((l) => l.url)).toEqual(SAMPLE_NEWS_REPORT.sources.map((s) => s.url));
+    expect(t.brief.sources[0]!.badge).toBe("example");
+    expect(buildTree(record(SAMPLE_NOTHING_REPORT)).brief.sources).toEqual([]);
     const claims = groupOf(t, "news")!;
     expect(claims.badge).toBe("False");
     const cited = SAMPLE_NEWS_REPORT.news!.claims.some((c) => c.source_urls.some((u) => SAMPLE_NEWS_REPORT.sources.some((s) => s.url === u)));
@@ -320,13 +360,19 @@ describe("evidence tree: everything from the report", () => {
     expect(JSON.stringify(t)).not.toMatch(/iphone screenshot/i);
   });
 
-  it("keeps how sure and how it was audited, and any dispute, under the briefing", () => {
-    const rec = { ...record(SAMPLE_VENDOR_REPORT), created_at: "2026-12-01T10:00:00Z", duration_ms: 42_000, input: { source: "app", mode: "quick" as const, thumbnails: [] }, disputed: { at: "x", note: "" } };
-    const t = buildTree(rec, Date.parse("2026-12-01T10:05:00Z"));
+  it("puts how sure and when at the top, and how it was scooped, and any dispute, under the briefing", () => {
+    const created = "2026-12-01T10:00:00Z";
+    const rec = { ...record(SAMPLE_VENDOR_REPORT), created_at: created, duration_ms: 42_000, input: { source: "app", mode: "quick" as const, thumbnails: [] }, disputed: { at: "x", note: "" } };
+    const now = Date.parse("2026-12-01T10:05:00Z");
+    const t = buildTree(rec, now);
     expect(t.root.confidence).toBe("High confidence");
+    expect(t.root.when).toBe(auditTime(created, now));
+    expect(t.root.dateline).toBe(`High confidence · ${auditTime(created, now)}`);
     expect(t.root.why).toBe(SAMPLE_VENDOR_REPORT.verdict.score_reason ?? "");
     expect(t.root.disputed).toBe(true);
-    expect(t.brief.note).toBe("High confidence · Quick audit · 5 min ago · took 42s");
+    expect(t.brief.note).toBe("Quick scoop · took 42s");
+    // Nothing to verify: no confidence worth giving, just when.
+    expect(buildTree({ ...record(SAMPLE_NOTHING_REPORT), created_at: created }, now).root.dateline).toBe(auditTime(created, now));
     expect(t.brief.warning).toMatch(/flagged/);
     // Nothing about what would raise the score, or what kind of thing it was and where.
     expect(JSON.stringify(t.brief)).not.toMatch(/would raise|on Instagram|Advertisement on/i);
@@ -346,19 +392,21 @@ describe("evidence tree: everything from the report", () => {
 });
 
 describe("3D tree", () => {
-  it("puts the audit's two parents side by side above it, a little behind", () => {
-    const [left, right] = parentSpots(393, 2);
-    expect(left!.w).toBe(PARENTS.maxW);
+  it("puts the scoop's two child screens side by side under it, a little in front", () => {
+    const [left, right] = childSpots(393, 2);
+    expect(left!.w).toBe(CHILDREN.maxW);
     expect(left!.x + right!.x).toBeCloseTo(393, 6);
-    expect(right!.x - left!.x).toBeCloseTo(PARENTS.maxW + PARENTS.gap, 6);
-    expect(left!.x - left!.w / 2).toBeGreaterThanOrEqual(PARENTS.edge);
+    expect(right!.x - left!.x).toBeCloseTo(CHILDREN.maxW + CHILDREN.gap, 6);
+    expect(left!.x - left!.w / 2).toBeGreaterThanOrEqual(CHILDREN.edge);
     // On a narrow phone they shrink to fit.
-    const narrow = parentSpots(320, 2);
-    expect(narrow[0]!.x - narrow[0]!.w / 2).toBeCloseTo(PARENTS.edge, 6);
-    expect(parentSpots(393, 0)).toEqual([]);
-    // Turned, they shift the other way a little, as things further back do.
-    expect(parentShift(100, 196, 0)).toBe(100);
-    expect(parentShift(196, 196, 0.1)).toBeLessThan(196);
+    const narrow = childSpots(320, 2);
+    expect(narrow[0]!.x - narrow[0]!.w / 2).toBeCloseTo(CHILDREN.edge, 6);
+    expect(childSpots(393, 0)).toEqual([]);
+    // One alone sits in the middle.
+    expect(childSpots(393, 1)[0]!.x).toBeCloseTo(393 / 2, 6);
+    // Turned, they shift the same way a little, as things further in front do.
+    expect(childShift(100, 196, 0)).toBe(100);
+    expect(childShift(196, 196, 0.1)).toBeGreaterThan(196);
   });
 
   it("puts every branch at the same height and the same distance from the trunk", () => {
@@ -523,7 +571,7 @@ describe("labels and progress", () => {
   it("says how long ago in plain words", () => {
     const now = Date.parse("2026-11-26T12:00:00Z");
     expect(timeAgo("2026-11-26T11:59:30Z", now)).toBe("just now");
-    // All Audits: when each ran, in the phone's own time zone.
+    // All Scoops: when each ran, in the phone's own time zone.
     const local = (y: number, mo: number, d: number, h: number, mi: number) => new Date(y, mo, d, h, mi).toISOString();
     expect(auditTime(local(2026, 11, 4, 21, 8), now)).toBe("Dec 4, 9:08 PM");
     expect(auditTime(local(2026, 0, 2, 0, 5), now)).toBe("Jan 2, 12:05 AM");
