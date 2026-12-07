@@ -17,8 +17,18 @@ describe("check status banner", () => {
 
   it("shows the newest running check with its time and latest step", () => {
     const b = bannerFor([running("old", 80), running("new", 45, { type: "search", query: "shark highway" })], opts);
-    expect(b).toEqual({ kind: "running", jobId: "new", others: 1, elapsed: "45s", step: "Searched: “shark highway”" });
+    expect(b).toEqual({ kind: "running", jobId: "new", others: 1, elapsed: "45s", step: "Searched: “shark highway”", verdict: null });
     expect(bannerFor([running("x", 125)], opts)).toMatchObject({ elapsed: "2:05", step: null });
+  });
+
+  it("says the verdict as soon as its headline is written, while the rest is still being written", () => {
+    const job: ActiveJob = { ...running("v", 24), verdict: { rating: "untrustworthy", trust_score: 12, headline: "Copycat store selling fake Ray-Bans", tag: "Likely scam store" } };
+    expect(bannerFor([job], opts)).toMatchObject({ kind: "running", elapsed: "24s", verdict: { title: "Likely scam store · 12", headline: "Copycat store selling fake Ray-Bans", tone: "bad" } });
+    // Without a tag (or from a report written before tags), the rating's word.
+    const plain: ActiveJob = { ...running("p", 5), verdict: { rating: "mostly_trustworthy", trust_score: 78, headline: "Real photo, right date" } };
+    expect(bannerFor([plain], opts)).toMatchObject({ verdict: { title: "Mostly trustworthy · 78" } });
+    // Older servers send no verdict.
+    expect(bannerFor([running("o", 5)], opts)).toMatchObject({ verdict: null });
   });
 
   it("keeps the latest line while a search's result count is the newest event (older servers)", () => {

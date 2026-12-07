@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { SAMPLE_NEWS_REPORT, SAMPLE_NOTHING_REPORT, SAMPLE_VENDOR_REPORT } from "../src/analysis/demo.js";
 import { SYSTEM_PROMPT } from "../src/analysis/prompts.js";
 import { NO_REVIEWS, normalizeReport, ReportSchema } from "../src/analysis/schema.js";
-import { cleanPlatform, withoutDevice, withoutDeviceLead } from "../src/analysis/wording.js";
+import { cleanPlatform, lessViral, titleWithoutViral, withoutDevice, withoutDeviceLead } from "../src/analysis/wording.js";
 
 const UNSUPPORTED = ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength", "minItems", "maxItems", "pattern"];
 
@@ -79,21 +79,45 @@ describe("report schema", () => {
     expect(normalizeReport(SAMPLE_NEWS_REPORT).reviews).toEqual(SAMPLE_NEWS_REPORT.reviews);
   });
 
-  it("asks for up to three alternatives, written after the sources, and tidies them", () => {
+  it("asks for similar products (up to three) or similar posts (up to five), written after the sources, and tidies them", () => {
     const props = Object.keys((schema as { properties: Record<string, unknown> }).properties);
     expect(props.indexOf("alternatives")).toBeGreaterThan(props.indexOf("sources"));
-    expect(JSON.stringify(schema)).toMatch(/Top Alternatives|trustworthy alternatives/);
-    expect(SYSTEM_PROMPT).toContain("Top Alternatives");
-    expect(SYSTEM_PROMPT).toContain("Alternative Sources");
+    expect(JSON.stringify(schema)).toMatch(/Similar Products/);
+    expect(JSON.stringify(schema)).toMatch(/Similar Posts/);
+    expect(SYSTEM_PROMPT).toContain("Similar Products");
+    expect(SYSTEM_PROMPT).toContain("Similar Posts");
+    expect(SYSTEM_PROMPT).toMatch(/Never make up a post or its link/);
     const alt = (name: string) => ({ name: ` ${name} `, why: " Better ", url: " https://example.org/x " });
-    const r = normalizeReport({ ...SAMPLE_VENDOR_REPORT, alternatives: [alt("A"), alt(" "), alt("B"), alt("C"), alt("D")] });
+    const list = [alt("A"), alt(" "), alt("B"), alt("C"), alt("D"), alt("E"), alt("F")];
+    const r = normalizeReport({ ...SAMPLE_VENDOR_REPORT, alternatives: list });
     expect(r.alternatives).toEqual([
       { name: "A", why: "Better", url: "https://example.org/x" },
       { name: "B", why: "Better", url: "https://example.org/x" },
       { name: "C", why: "Better", url: "https://example.org/x" },
     ]);
+    expect(normalizeReport({ ...SAMPLE_NEWS_REPORT, alternatives: list }).alternatives.map((a) => a.name)).toEqual(["A", "B", "C", "D", "E"]);
     // Reports stored before alternatives existed have none.
     expect(normalizeReport({ ...SAMPLE_NEWS_REPORT, alternatives: undefined } as never).alternatives).toEqual([]);
+  });
+
+  it("avoids the word viral in what people read", () => {
+    expect(lessViral("The post went viral last week")).toBe("The post spread widely last week");
+    expect(lessViral("Viral claim spreads virally")).toBe("Widely shared claim spreads widely");
+    expect(lessViral("It is going viral again")).toBe("It is spreading widely again");
+    expect(titleWithoutViral("Viral Shark Photo on I-95")).toBe("Shark Photo on I-95");
+    expect(titleWithoutViral("Shark Photo Goes Viral")).toBe("Shark Photo Spreads Widely");
+    const r = normalizeReport({ ...SAMPLE_NEWS_REPORT, synopsis: "A viral post.", content: { ...SAMPLE_NEWS_REPORT.content, subject: "Viral Shark on I-95" } });
+    expect(r.synopsis).toBe("A widely shared post.");
+    expect(r.content.subject).toBe("Shark on I-95");
+  });
+
+  it("asks for three questions to suggest under Ask AI, and tidies them", () => {
+    const props = Object.keys((schema as { properties: Record<string, unknown> }).properties);
+    expect(props).toContain("questions");
+    expect(SYSTEM_PROMPT).toContain("Ask AI");
+    const r = normalizeReport({ ...SAMPLE_NEWS_REPORT, questions: [" Is it real? ", "", "Did it go viral?", "Who took it?", "One more?"] });
+    expect(r.questions).toEqual(["Is it real?", "Did it spread widely?", "Who took it?"]);
+    expect(normalizeReport({ ...SAMPLE_NEWS_REPORT, questions: undefined } as never).questions).toEqual([]);
   });
 
   it("asks for green flags alongside red flags and drops empty ones", () => {

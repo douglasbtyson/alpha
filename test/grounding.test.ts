@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
-import { SAMPLE_NEWS_REPORT } from "../src/analysis/demo.js";
+import { SAMPLE_NEWS_REPORT, SAMPLE_VENDOR_REPORT } from "../src/analysis/demo.js";
 import { applyGrounding, canonicalUrl, UrlLedger } from "../src/analysis/grounding.js";
 
 type Block = Anthropic.Beta.BetaContentBlock;
@@ -70,11 +70,11 @@ describe("UrlLedger", () => {
     expect(unseen).toEqual([SAMPLE_NEWS_REPORT.sources[1]!.url, invented]);
   });
 
-  it("keeps an alternative's link when the research surfaced that page or another page on its site", () => {
+  it("keeps a similar product's link when the research surfaced that page or another page on its site", () => {
     const ledger = new UrlLedger();
     ledger.add("https://www.apple.com/shop/buy-ipad/ipad");
     const input = {
-      ...SAMPLE_NEWS_REPORT,
+      ...SAMPLE_VENDOR_REPORT,
       alternatives: [
         { name: "Apple Store", why: "Official seller", url: "https://apple.com" },
         { name: "Made-up Shop", why: "Cheaper", url: "https://made-up-shop.example/deal" },
@@ -84,5 +84,21 @@ describe("UrlLedger", () => {
     const { report, unseen } = applyGrounding(input, ledger, []);
     expect(report.alternatives.map((a) => a.url)).toEqual(["https://apple.com", "", ""]);
     expect(unseen).toContain("https://made-up-shop.example/deal");
+  });
+
+  it("keeps a similar post only when the research surfaced that very page", () => {
+    const ledger = new UrlLedger();
+    ledger.add("https://apnews.com/article/shark-photo-fake");
+    const input = {
+      ...SAMPLE_NEWS_REPORT,
+      alternatives: [
+        { name: "Shark photo is fake", why: "AP News: traces it to 2011", url: "https://www.apnews.com/article/shark-photo-fake?utm_source=x" },
+        { name: "Made-up story", why: "AP News: invented", url: "https://apnews.com/article/never-written" },
+        { name: "No link", why: "Somewhere", url: "" },
+      ],
+    };
+    const { report, unseen } = applyGrounding(input, ledger, []);
+    expect(report.alternatives.map((a) => a.name)).toEqual(["Shark photo is fake"]);
+    expect(unseen).toContain("https://apnews.com/article/never-written");
   });
 });

@@ -151,8 +151,8 @@ export function edgePoint(from: { x: number; y: number }, to: { x: number; y: nu
 }
 
 /**
- * A finished scoop's child screens, the Full Scoop and its alternatives (Top Alternatives or
- * Alternative Sources): small glass screens side by side under the scoop's screen, each hanging from
+ * A finished scoop's child screens, Ask AI and its alternatives (Similar Products or Similar
+ * Posts): small glass screens side by side under the scoop's screen, each hanging from
  * the middle of its bottom edge on a diagonal arm. They sit a little in front of the scoop's screen,
  * so when the tree turns they shift a little with it and the arms swing. Tapping one opens the next
  * screen under them, grown out of it.

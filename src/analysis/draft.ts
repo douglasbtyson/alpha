@@ -6,7 +6,7 @@
  */
 
 import { withTrueStoryFloor } from "./schema.js";
-import { withoutDevice } from "./wording.js";
+import { lessViral, titleWithoutViral, withoutDevice } from "./wording.js";
 
 export interface ReportDraft {
   rating: string | null;
@@ -20,12 +20,37 @@ export interface ReportDraft {
   subject?: string;
   /** The brief high-level synopsis, once it has started (reports from December 2026 on). */
   synopsis?: string;
+  /** The verdict in a few words ("Likely scam store"), once it's written. */
+  tag?: string;
+  /** The key issues written so far (the last may still be being written), for the growing screen. */
+  key_issues?: DraftIssue[];
+  /** What people say, once its text has started. */
+  reviews?: DraftReviews;
   /**
    * The verdict is written in full: its rating, score and headline won't change (unless the report
    * is rejected and written again). The iPhone gets the verdict notification at this point, before
    * the rest of the report is written.
    */
   settled: boolean;
+}
+
+/** A key issue as far as it's written: its signal is "" until it arrives. */
+export interface DraftIssue {
+  label: string;
+  text: string;
+  signal: string;
+  source_url: string;
+}
+
+/** What people say, as far as it's written. */
+export interface DraftReviews {
+  kind: string;
+  source: string;
+  rating: string;
+  count: string;
+  tone: string;
+  text: string;
+  source_url: string;
 }
 
 const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f" };
@@ -61,6 +86,63 @@ function stringField(buf: string, key: string, from = 0, to = buf.length): { val
   return { value: out, complete: false };
 }
 
+/**
+ * Where `"key": [ {...}, {...} ]`'s objects are, the last one perhaps unfinished. Skips strings, so
+ * a brace or bracket inside one doesn't end anything.
+ */
+function objectsIn(buf: string, key: string): { from: number; to: number }[] {
+  const m = new RegExp(`"${key}"\\s*:\\s*\\[`).exec(buf);
+  if (!m) return [];
+  const out: { from: number; to: number }[] = [];
+  let depth = 0;
+  let start = -1;
+  let inString = false;
+  for (let i = m.index + m[0].length; i < buf.length; i++) {
+    const ch = buf[i]!;
+    if (inString) {
+      if (ch === "\\") i++;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === "{") {
+      if (depth === 0) start = i;
+      depth++;
+    } else if (ch === "}") {
+      depth--;
+      if (depth === 0 && start !== -1) {
+        out.push({ from: start, to: i });
+        start = -1;
+      }
+    } else if (ch === "]" && depth === 0) return out;
+  }
+  if (start !== -1) out.push({ from: start, to: buf.length });
+  return out;
+}
+
+/** Where `"key": {...}` is, to its end or to the end of what has arrived. */
+function objectAt(buf: string, key: string): { from: number; to: number } | null {
+  const m = new RegExp(`"${key}"\\s*:\\s*\\{`).exec(buf);
+  if (!m) return null;
+  let depth = 0;
+  let inString = false;
+  for (let i = m.index + m[0].length - 1; i < buf.length; i++) {
+    const ch = buf[i]!;
+    if (inString) {
+      if (ch === "\\") i++;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === "{") depth++;
+    else if (ch === "}" && --depth === 0) return { from: m.index, to: i };
+  }
+  return { from: m.index, to: buf.length };
+}
+
+/** A finished field's value, or "" (a field still being written could change). */
+const done = (f: { value: string; complete: boolean } | null) => (f?.complete ? f.value : "");
+
 export function extractDraft(buf: string): ReportDraft | null {
   const v = buf.indexOf('"verdict"');
   // The verdict object has no nested objects, so its first closing brace ends it.
@@ -72,7 +154,9 @@ export function extractDraft(buf: string): ReportDraft | null {
   let headline = "";
   let headlineDone = false;
   let trust: number | null = null;
+  let tag = "";
   if (scope) {
+    tag = done(stringField(buf, "tag", scope.from, scope.to)).trim();
     const r = stringField(buf, "rating", scope.from, scope.to);
     if (r?.complete) rating = r.value;
     const c = stringField(buf, "confidence", scope.from, scope.to);
@@ -94,9 +178,45 @@ export function extractDraft(buf: string): ReportDraft | null {
   const explanation = stringField(buf, "simple")?.value ?? "";
   const synopsis = stringField(buf, "synopsis")?.value ?? "";
   const subject = stringField(buf, "subject");
-  const named = subject?.complete ? withoutDevice(subject.value) : "";
+  const named = subject?.complete ? titleWithoutViral(withoutDevice(subject.value)) : "";
+  const issues: DraftIssue[] = objectsIn(buf, "key_issues")
+    .map(({ from, to }) => ({
+      label: stringField(buf, "label", from, to)?.value ?? "",
+      text: stringField(buf, "text", from, to)?.value ?? "",
+      signal: done(stringField(buf, "signal", from, to)),
+      source_url: done(stringField(buf, "source_url", from, to)),
+    }))
+    .filter((k) => k.text.trim());
+  const at = objectAt(buf, "reviews");
+  const reviewText = at ? (stringField(buf, "text", at.from, at.to)?.value ?? "") : "";
+  const reviews: DraftReviews | null =
+    at && reviewText.trim()
+      ? {
+          kind: done(stringField(buf, "kind", at.from, at.to)),
+          source: done(stringField(buf, "source", at.from, at.to)),
+          rating: done(stringField(buf, "rating", at.from, at.to)),
+          count: done(stringField(buf, "count", at.from, at.to)),
+          tone: done(stringField(buf, "tone", at.from, at.to)),
+          text: reviewText,
+          source_url: done(stringField(buf, "source_url", at.from, at.to)),
+        }
+      : null;
   if (rating === null && trust === null && !headline && !summary && !explanation && !synopsis && !subject?.complete) return null;
   // The verdict object has closed, so everything in it is final.
   const settled = vEnd !== -1 && rating !== null && trust !== null && headlineDone && headline.trim() !== "";
-  return { rating, trust_score: trust, confidence, headline, summary, explanation, ...(named ? { subject: named } : {}), ...(synopsis ? { synopsis } : {}), settled };
+  // Like the finished report, the draft avoids calling anything "viral".
+  return {
+    rating,
+    trust_score: trust,
+    confidence,
+    headline: lessViral(headline),
+    summary: lessViral(summary),
+    explanation,
+    ...(named ? { subject: named } : {}),
+    ...(synopsis ? { synopsis: lessViral(synopsis) } : {}),
+    ...(tag ? { tag: lessViral(tag) } : {}),
+    ...(issues.length ? { key_issues: issues.map((k) => ({ ...k, text: lessViral(k.text) })) } : {}),
+    ...(reviews ? { reviews: { ...reviews, text: lessViral(reviews.text) } } : {}),
+    settled,
+  };
 }

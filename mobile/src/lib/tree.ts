@@ -9,22 +9,25 @@
  * - the bottom line,
  * - and, folded away until Sources is tapped, the sources.
  *
- * Under the scoop's screen hang its two child screens (`kids`): the Full Scoop, which opens to the
- * findings in three sections with no scores of their own (a scoop shows one score), and the
- * alternatives: Top Alternatives for something sold or promoted, Alternative Sources for an article,
- * post, or claim.
+ * Under the scoop's screen hang its two child screens (`kids`): Ask AI, a chat about the scoop with
+ * three suggested questions (`questions`), and the alternatives: Similar Products for something sold
+ * or promoted, Similar Posts (a short feed of articles and posts from reliable sources) for an
+ * article, post, or claim. The owner asked for these in December 2026, in place of the Full Scoop.
+ *
+ * The rest of the report (`topics`) is still gathered into three sections with no scores of their
+ * own, as the website's Full Scoop shows it; the app no longer shows them.
  *
  * - Insight: the claims, and related scoops.
  * - Authenticity: images and video, the seller, the product, and the websites.
  * - Signals: red flags and green flags.
  *
- * Reports made before the briefing existed get one built from the rest of the report. Claims also
- * list the sources that back them.
+ * Reports made before the briefing existed get one built from the rest of the report. While a scoop
+ * runs, the same briefing grows as the report is written (`draftBrief`).
  */
 import { CLAIM, CONTENT_TYPES, LIKELIHOOD, MEDIA, NEWS, OVERALL, PRODUCT, SEVERITY, VENDOR, auditTime, hostOf, label, scoreText, scoreTone, type Tone } from "./labels";
 import type { Colors } from "./theme";
 import { titleOf } from "./title";
-import type { AnalysisRecord, Report, Reviews } from "./types";
+import type { AnalysisRecord, Report, ReportDraft, Reviews } from "./types";
 
 export interface TreeLink {
   title: string;
@@ -136,6 +139,26 @@ export interface BriefReviews {
   link?: BriefLink;
 }
 
+/** One of the sources, folded under the briefing: its title in light blue, linking straight to it. */
+export interface BriefSource {
+  id: string;
+  title: string;
+  /** The site's short name ("apnews"). */
+  site: string;
+  url: string;
+  /** The page never came up in the research, so it's shown with a caution. */
+  unseen: boolean;
+}
+
+/** A step of a running scoop, shown under its briefing while the report is written. */
+export interface LiveStep {
+  id: string;
+  icon: string;
+  text: string;
+  /** The step happening now (the newest). */
+  now: boolean;
+}
+
 /** The scoop as a short briefing that fits on one phone screen, under its title and its one score. */
 export interface Brief {
   headline: string;
@@ -149,7 +172,9 @@ export interface Brief {
   note: string;
   warning?: string;
   /** The sources, folded under the briefing until Sources is tapped (none: no Sources link). */
-  sources: TreeLeaf[];
+  sources: BriefSource[];
+  /** While the scoop runs: its latest steps, under what's been written so far (absent once it's done). */
+  live?: LiveStep[];
 }
 
 /** One of the alternatives: a better product, seller, or outlet, with why, and its site as a small link. */
@@ -160,9 +185,9 @@ export interface AltItem {
   link?: BriefLink;
 }
 
-/** The alternatives' screen: Top Alternatives (products and sellers) or Alternative Sources (outlets). */
+/** The alternatives' screen: Similar Products (products and sellers) or Similar Posts (articles and posts from reliable sources). */
 export interface Alternatives {
-  kind: "products" | "sources";
+  kind: "products" | "posts";
   title: string;
   items: AltItem[];
   /** Said instead when there are none. */
@@ -171,10 +196,10 @@ export interface Alternatives {
 
 /**
  * A child screen hanging under the scoop's screen. Tapping it opens the next screen, with what it
- * holds: the Full Scoop (Insight, Authenticity, Signals), or the alternatives.
+ * holds: Ask AI (a chat about the scoop), or the alternatives.
  */
 export interface TreeKid {
-  id: "full" | "alternatives";
+  id: "ask" | "alternatives";
   title: string;
   icon: string;
 }
@@ -183,11 +208,13 @@ export interface Tree {
   root: TreeRoot;
   /** The one-screen briefing. */
   brief: Brief;
-  /** The Full Scoop, on its own child screen: Insight, Authenticity, and Signals, in that order. */
+  /** The rest of the report, as the website's Full Scoop shows it: Insight, Authenticity, and Signals, in that order (not shown in the app). */
   topics: TreeTopic[];
   /** The alternatives, on their own child screen (null when the scoop has no such screen). */
   alternatives: Alternatives | null;
-  /** The child screens under the scoop's screen, in order: Full Scoop, then the alternatives. */
+  /** Ask AI's three suggested questions. */
+  questions: string[];
+  /** The child screens under the scoop's screen, in order: Ask AI, then the alternatives. */
   kids: TreeKid[];
 }
 
@@ -196,7 +223,7 @@ export interface Tree {
  * (about 38 characters), two only when it must (`bullet`); a cut one shows in full when tapped.
  * `line` is for names, such as a source's title. The briefing shows at most three key issues.
  */
-const LIMITS = { claims: 6, media: 4, flags: 6, sources: 10, pros: 3, related: 6, bullet: 80, line: 46, issues: 3, label: 24, alternatives: 3 };
+const LIMITS = { claims: 6, media: 4, flags: 6, sources: 10, pros: 3, related: 6, bullet: 80, line: 46, issues: 3, label: 24, products: 3, posts: 5, questions: 3 };
 
 const sameUrl = (a: string, b: string) => a.trim().replace(/\/+$/, "").toLowerCase() === b.trim().replace(/\/+$/, "").toLowerCase();
 
@@ -405,17 +432,13 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
   const topics: TreeGroup[] = [];
   const sources = r.sources.slice(0, LIMITS.sources);
 
-  // The sources, folded under the briefing until Sources is tapped.
-  const sourceLeaves: TreeLeaf[] = sources.map((s, i) => ({
-    ...bullet(
-      `source-${i}`,
-      s.title || hostOf(s.url),
-      s.seen === false ? "caution" : "neutral",
-      s.seen === false ? `${s.supports} (This link didn't come up in this scoop's research, so treat it with care.)` : s.supports,
-      siteName(s.url) || hostOf(s.url),
-      LIMITS.line,
-    ),
+  // The sources, folded under the briefing until Sources is tapped: each links straight to its page.
+  const sourceList: BriefSource[] = sources.map((s, i) => ({
+    id: `source-${i}`,
+    title: (s.title || hostOf(s.url)).trim().replace(/\s+/g, " "),
+    site: siteName(s.url) || hostOf(s.url),
     url: s.url,
+    unseen: s.seen === false,
   }));
 
   if (r.news) {
@@ -593,47 +616,115 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
     bottomLine: (r.summary ?? "").trim().replace(/\s+/g, " "),
     note: root.meta,
     warning: root.disputed ? "You flagged this result as possibly wrong." : undefined,
-    sources: sourceLeaves,
+    sources: sourceList,
   };
   const full = branches(topics);
   const alternatives = alternativesOf(r);
-  const kids: TreeKid[] = [];
-  if (full.length) kids.push({ id: "full", title: "Full Scoop", icon: "\u{1F4F0}" });
-  if (alternatives) kids.push({ id: "alternatives", title: alternatives.title, icon: alternatives.kind === "products" ? "\u{1F6CD}️" : "\u{1F517}" });
-  return { root, brief, topics: full, alternatives, kids };
+  const kids: TreeKid[] = [{ id: "ask", title: "Ask AI", icon: "\u2728" }];
+  if (alternatives) kids.push({ id: "alternatives", title: alternatives.title, icon: alternatives.kind === "products" ? "\u{1F6CD}️" : "\u{1F4F0}" });
+  return { root, brief, topics: full, alternatives, questions: questionsOf(r), kids };
+}
+
+/** Questions to suggest when a report has none of its own (reports made before December 2026), by what was scooped. */
+const ASK_FALLBACK = {
+  products: ["Is this seller safe to buy from?", "What should I watch out for?", "Where can I buy this safely?"],
+  posts: ["Is this story true?", "Where did this come from?", "What should I watch out for?"],
+  nothing: ["Is there anything here I should check?", "What does troonooz look for?", "How do I scoop something else?"],
+};
+
+/** Ask AI's three suggested questions: the report's own, topped up by kind when it has fewer. */
+export function questionsOf(r: Report): string[] {
+  const own = (r.questions ?? []).map((q) => q.trim().replace(/\s+/g, " ")).filter(Boolean);
+  const kind = r.verdict.rating === "nothing_to_check" ? "nothing" : sellsSomething(r) ? "products" : "posts";
+  const out = [...own];
+  for (const q of ASK_FALLBACK[kind]) if (out.length < LIMITS.questions && !out.includes(q)) out.push(q);
+  return out.slice(0, LIMITS.questions);
 }
 
 /** Kinds of material that sell or promote something: their alternatives are products and sellers. */
 const SELLING = new Set(["advertisement", "marketplace_listing", "online_store"]);
-/** Kinds of material that report or claim something: their alternatives are other sources. */
+/** Kinds of material that report or claim something: their alternatives are similar posts. */
 const REPORTING = new Set(["news_article", "social_post", "web_page", "video", "message"]);
 
+/** Whether the report is about something sold or promoted (as the server decides it). */
+export function sellsSomething(r: Pick<Report, "vendor" | "product" | "content">): boolean {
+  return Boolean(r.vendor || r.product) || SELLING.has(r.content.type);
+}
+
 /**
- * The alternatives' screen, by what was scooped: Top Alternatives (trustworthy places to buy, or
- * better products) for something sold or promoted, Alternative Sources (reliable outlets covering the
- * same story) for an article, post, or claim. None for something with nothing to verify, or nothing
- * sold and no claims made, unless the report lists some anyway.
+ * The alternatives' screen, by what was scooped: Similar Products (trustworthy places to buy, or
+ * better products) for something sold or promoted, Similar Posts (a short feed of articles and posts
+ * from reliable sources about the same story) for an article, post, or claim. None for something
+ * with nothing to verify, or nothing sold and no claims made, unless the report lists some anyway.
  */
 export function alternativesOf(r: Report): Alternatives | null {
   const own = (r.alternatives ?? []).filter((a) => a.name?.trim());
-  const selling = Boolean(r.vendor || r.product) || SELLING.has(r.content.type);
+  const selling = sellsSomething(r);
   const reporting = Boolean(r.news) || REPORTING.has(r.content.type);
   if (r.verdict.rating === "nothing_to_check" && !own.length) return null;
   if (!selling && !reporting && !own.length) return null;
-  const kind = selling ? "products" : "sources";
-  const items: AltItem[] = own.slice(0, LIMITS.alternatives).map((a, i) => ({
+  const kind = selling ? "products" : "posts";
+  const items: AltItem[] = own.slice(0, selling ? LIMITS.products : LIMITS.posts).map((a, i) => ({
     id: `alt-${i}`,
     name: a.name.trim().replace(/\s+/g, " "),
     why: (a.why ?? "").trim().replace(/\s+/g, " "),
     link: linkOf(a.url),
   }));
-  const none = kind === "products" ? "No trustworthy alternatives turned up in this scoop's research." : "No other reliable sources turned up in this scoop's research.";
-  const older = "Scoops made before December 2026 don't list alternatives. New scoops do.";
+  const none = kind === "products" ? "No trustworthy similar products turned up in this scoop's research." : "No similar posts from reliable sources turned up in this scoop's research.";
+  const older = `Scoops made before December 2026 don't list similar ${kind}. New scoops do.`;
   return {
     kind,
-    title: kind === "products" ? "Top Alternatives" : "Alternative Sources",
+    title: kind === "products" ? "Similar Products" : "Similar Posts",
     items,
     empty: r.alternatives === undefined ? older : none,
+  };
+}
+
+/** Which way a key issue counts, while it's being written (its signal is "" until it arrives). */
+const SIGNAL_TONE = (signal: string, verdict: Tone): Tone => (signal === "concern" ? concernTone(verdict) : signal === "reassuring" ? "good" : "neutral");
+
+/**
+ * A running scoop's briefing, as far as the report has been written: the verdict's headline, the
+ * synopsis, the key issues, what people say, and the bottom line, each appearing as Claude writes
+ * it, with the latest steps under them. The screen keeps growing until the scoop is done, when the
+ * finished briefing takes its place on the same screen.
+ */
+export function draftBrief(draft: ReportDraft | null, steps: LiveStep[], verdict: Tone): Brief {
+  const d = draft;
+  const issues: BriefIssue[] = (d?.key_issues ?? [])
+    .filter((k) => k.text?.trim())
+    .slice(0, LIMITS.issues)
+    .map((k, i) => ({
+      id: `issue-${i}`,
+      label: clipWords((k.label ?? "").replace(/[\s:]+$/, ""), LIMITS.label),
+      text: k.text.trim().replace(/\s+/g, " "),
+      tone: SIGNAL_TONE(k.signal, verdict),
+      link: linkOf(k.source_url),
+    }));
+  const rv = d?.reviews;
+  let reviews: BriefReviews | null = null;
+  if (rv && rv.text.trim()) {
+    const kind: Reviews["kind"] = rv.kind === "customer_reviews" ? "customer_reviews" : "coverage";
+    const tone = (["positive", "mixed", "negative", "none"] as const).find((t) => t === rv.tone) ?? "none";
+    reviews = {
+      title: kind === "customer_reviews" ? "Reviews" : "What others say",
+      from: reviewsFrom({ ...rv, kind, tone }),
+      verdict: REVIEW_WORDS[kind][tone] ?? "",
+      tone: REVIEW_TONES[tone] ?? "neutral",
+      text: rv.text.trim().replace(/\s+/g, " "),
+      link: linkOf(rv.source_url),
+    };
+  }
+  return {
+    headline: (d?.headline ?? "").trim(),
+    synopsis: withoutDeviceLead(d?.synopsis ?? ""),
+    issuesTitle: issues.some((k) => k.tone !== "good" && k.tone !== "neutral") || !issues.length ? "Key issues" : "Key findings",
+    issues,
+    reviews,
+    bottomLine: (d?.summary ?? "").trim().replace(/\s+/g, " "),
+    note: "",
+    sources: [],
+    live: steps,
   };
 }
 

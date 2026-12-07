@@ -1,5 +1,5 @@
 import * as z from "zod/v4";
-import { cleanPlatform, withoutDevice, withoutDeviceLead } from "./wording.js";
+import { cleanPlatform, lessViral, titleWithoutViral, withoutDevice, withoutDeviceLead } from "./wording.js";
 
 /**
  * The structured report Claude submits through the `submit_report` tool.
@@ -97,8 +97,22 @@ export const REVIEW_TONES = ["positive", "mixed", "negative", "none"] as const;
 /** The most key issues a scoop's one-screen briefing shows. */
 export const MAX_KEY_ISSUES = 3;
 
-/** The most alternatives a scoop lists (Top Alternatives, or Alternative Sources). */
-export const MAX_ALTERNATIVES = 3;
+/** The most alternatives a scoop lists: Similar Products for something sold or promoted, Similar Posts otherwise. */
+export const MAX_SIMILAR_PRODUCTS = 3;
+export const MAX_SIMILAR_POSTS = 5;
+/** The most alternatives of either kind (what the schema asks for). */
+export const MAX_ALTERNATIVES = MAX_SIMILAR_POSTS;
+
+/** The suggested questions under Ask AI. */
+export const MAX_QUESTIONS = 3;
+
+/** Kinds of material that sell or promote something: their alternatives are Similar Products (as in the app). */
+const SELLING_TYPES: ReadonlySet<string> = new Set(["advertisement", "marketplace_listing", "online_store"]);
+
+/** Whether the report is about something sold or promoted (Similar Products), rather than a post, article, or claim (Similar Posts). */
+export function sellsSomething(report: Pick<Report, "vendor" | "product" | "content">): boolean {
+  return Boolean(report.vendor || report.product) || SELLING_TYPES.has(report.content.type);
+}
 
 const score = (what: string) =>
   z.number().describe(`Integer 0-100. ${what}`);
@@ -249,13 +263,15 @@ const ReviewsSchema = z.object({
 const AlternativeSchema = z.object({
   name: z
     .string()
-    .describe('A product, seller, or outlet, in 1-4 words (under 30 characters), e.g. "Apple Store", "Best Buy", "AP News", "Snopes".'),
+    .describe(
+      'For a similar product: the product, store, or seller, in 1-4 words (under 30 characters), e.g. "Apple Store", "Best Buy". For a similar post: the article\'s or post\'s own headline, shortened if needed (under 70 characters), e.g. "Photo of shark on flooded highway is fake".',
+    ),
   why: z
     .string()
     .describe(
-      'Why it is a better choice, specific and concrete, in about 8 words (under 55 characters), e.g. "Official seller; same iPad from $329" or "Traces the photo to a 2011 hurricane".',
+      'For a similar product: why it is a better choice, specific and concrete, in about 8 words (under 55 characters), e.g. "Official seller; same iPad from $329". For a similar post: who published it and what it adds, in about 8 words, e.g. "AP News: traces the photo to a 2011 hurricane".',
     ),
-  url: z.string().describe('Its page from your research (the product, the store, or the article). "" if none.'),
+  url: z.string().describe('Its page from your research (the product, the store, the article, or the post). "" if none.'),
 });
 
 export const ReportSchema = z.object({
@@ -337,7 +353,12 @@ export const ReportSchema = z.object({
   alternatives: z
     .array(AlternativeSchema)
     .describe(
-      `Better choices for the reader, best first (at most ${MAX_ALTERNATIVES}). When something is sold or promoted: trustworthy alternatives, such as the official store, a reputable retailer, or a better-reviewed product. Otherwise, for a post, article, claim, image, or story: reliable sources that cover the same story (fact-checkers, reputable outlets, official sources). Only real, well-known ones you are confident about. [] if none.`,
+      `Shown as Similar Products or Similar Posts, best first. When something is sold or promoted, Similar Products (at most ${MAX_SIMILAR_PRODUCTS}): trustworthy alternatives, such as the official store, a reputable retailer, or a better-reviewed product; only real, well-known ones you are confident about. Otherwise, for a post, article, claim, image, or story, Similar Posts (at most ${MAX_SIMILAR_POSTS}): a short feed of articles and posts from reliable sources (reputable outlets, fact-checkers, official sources) about the same story or a closely related one, each a real page your research found, with its URL. [] if none.`,
+    ),
+  questions: z
+    .array(z.string())
+    .describe(
+      `${MAX_QUESTIONS} questions the reader might ask troonooz next about this material, shown as suggestions they can tap under Ask AI. Each specific to this material, under 50 characters, phrased as the reader would ask, e.g. "Is the 90% discount real?", "Where was this photo really taken?", "How do I get my money back?". Don't ask what the briefing already answers.`,
     ),
   limitations: z.array(z.string()).describe("What you could not check, briefly (1-3 short items)."),
 });
@@ -388,7 +409,7 @@ function normalizeReviews(r: Reviews | undefined): Reviews {
   if (!r) return NO_REVIEWS;
   const text = r.text.trim();
   if (!text) return NO_REVIEWS;
-  return { ...r, source: r.source.trim(), rating: r.rating.trim(), count: r.count.trim(), text, source_url: r.source_url.trim() };
+  return { ...r, source: r.source.trim(), rating: r.rating.trim(), count: r.count.trim(), text: lessViral(text), source_url: r.source_url.trim() };
 }
 
 /** Clamp scores and tidy strings. Grounding is applied separately (see grounding.ts). */
@@ -401,28 +422,33 @@ export function normalizeReport(report: Report): Report {
         const misdated = Boolean(report.verdict.true_story_wrong_date);
         const score = report.verdict.rating === "nothing_to_check" ? NOTHING_TO_CHECK_SCORE : clampScore(report.verdict.trust_score);
         const floored = withTrueStoryFloor(report.verdict.rating, score, misdated);
-        return { true_story_wrong_date: misdated, rating: floored.rating, trust_score: floored.score, tag: cleanTag(report.verdict.tag, misdated) };
+        return { true_story_wrong_date: misdated, rating: floored.rating, trust_score: floored.score, tag: lessViral(cleanTag(report.verdict.tag, misdated)) };
       })(),
-      points: (report.verdict.points ?? []).map((p) => p.trim()).filter(Boolean).slice(0, 2),
+      headline: lessViral(report.verdict.headline.trim()),
+      points: (report.verdict.points ?? []).map((p) => lessViral(p.trim())).filter(Boolean).slice(0, 2),
       score_reason: report.verdict.score_reason.trim(),
       would_raise: report.verdict.rating === "nothing_to_check" ? "" : report.verdict.would_raise.trim(),
     },
-    synopsis: withoutDeviceLead(report.synopsis ?? ""),
+    synopsis: lessViral(withoutDeviceLead(report.synopsis ?? "")),
     key_issues: (report.key_issues ?? [])
-      .map((k) => ({ ...k, label: k.label.trim().replace(/[\s:]+$/, ""), text: k.text.trim(), source_url: k.source_url.trim() }))
+      .map((k) => ({ ...k, label: k.label.trim().replace(/[\s:]+$/, ""), text: lessViral(k.text.trim()), source_url: k.source_url.trim() }))
       .filter((k) => k.text)
       .slice(0, MAX_KEY_ISSUES),
     reviews: normalizeReviews(report.reviews),
     alternatives: (report.alternatives ?? [])
-      .map((a) => ({ name: a.name.trim(), why: a.why.trim(), url: a.url.trim() }))
+      .map((a) => ({ name: lessViral(a.name.trim()), why: lessViral(a.why.trim()), url: a.url.trim() }))
       .filter((a) => a.name)
-      .slice(0, MAX_ALTERNATIVES),
-    summary: report.summary.trim(),
+      .slice(0, sellsSomething(report) ? MAX_SIMILAR_PRODUCTS : MAX_SIMILAR_POSTS),
+    questions: (report.questions ?? [])
+      .map((q) => lessViral(q.trim().replace(/\s+/g, " ")))
+      .filter(Boolean)
+      .slice(0, MAX_QUESTIONS),
+    summary: lessViral(report.summary.trim()),
     content: {
       ...report.content,
       platform: cleanPlatform(report.content.platform),
       description: withoutDeviceLead(report.content.description),
-      subject: withoutDevice(report.content.subject ?? ""),
+      subject: titleWithoutViral(withoutDevice(report.content.subject ?? "")),
     },
     news: report.news && {
       ...report.news,
@@ -440,9 +466,9 @@ export function normalizeReport(report: Report): Report {
       score: clampScore(report.site.score),
       summary: report.site.summary.trim(),
     },
-    red_flags: report.red_flags.map((f) => ({ ...f, short: (f.short ?? "").trim() })),
+    red_flags: report.red_flags.map((f) => ({ ...f, description: lessViral(f.description), short: lessViral((f.short ?? "").trim()) })),
     sources: report.sources.filter((s) => s.url.trim() !== ""),
-    green_flags: report.green_flags.map((g) => g.trim()).filter(Boolean),
+    green_flags: report.green_flags.map((g) => lessViral(g.trim())).filter(Boolean),
     background: {
       simple: report.background.simple.trim(),
       sections: report.background.sections.filter((s) => s.title.trim() && s.body.trim()),

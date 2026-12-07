@@ -1,6 +1,6 @@
 import { File } from "expo-file-system";
 import { Platform } from "react-native";
-import type { ActiveJob, AnalysisRecord, Health, JobLinks, JobState, RecordSummary, SetupInfo } from "./types";
+import type { ActiveJob, AnalysisRecord, AskAnswer, AskTurn, Health, JobLinks, JobState, RecordSummary, SetupInfo } from "./types";
 import { filePart } from "./upload";
 
 export class ApiError extends Error {
@@ -89,6 +89,13 @@ export function makeClient(server: string, token: string | null) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ note }),
       }),
+    /** Ask AI: a question about a finished scoop, with the conversation before it. Answers can take a while when troonooz searches. */
+    ask: (id: string, question: string, history: AskTurn[]) =>
+      request<AskAnswer>(
+        `/api/reports/${encodeURIComponent(id)}/ask`,
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, history }) },
+        90_000,
+      ),
     /** Start a check of screenshots or photos (and any link or text that came with them). */
     async check(input: { images: PickedImage[]; urls?: string[]; text?: string }, mode: CheckMode, source: "app" | "shortcut" = "app"): Promise<JobLinks> {
       const form = new FormData();

@@ -13,16 +13,17 @@ const LINE = 20;
 /** Buttons keep a full-size touch area even though the bar is short. */
 const HIT = { top: 12, bottom: 12, left: 16, right: 16 };
 
-/** Back always goes to the most recent scoop: the home screen, which shows the scoop running now or the newest one. */
-export function goToLatestAudit(): void {
-  router.dismissTo("/");
+/** My Scoops: the list of past scoops. The title bar shows it on the left of every screen but that list itself. */
+export function goToMyScoops(): void {
+  router.push("/history");
 }
 
 /**
  * A compact title bar: the screen's title in the middle (or, where a screen gives `headerTitle` as a
  * function, what it draws there, such as the troonooz logo), and the screen's own buttons (headerLeft /
- * headerRight, or Back) at the sides, all on one horizontal line. The two sides are always the same
- * width, so the title sits exactly in the middle. Back takes you to the most recent scoop.
+ * headerRight) at the sides, all on one horizontal line. The two sides are always the same width, so
+ * the title sits exactly in the middle. There is never a Back button (the owner asked for this in
+ * December 2026): the left side says My Scoops, and the yellow arrows at the bottom go back.
  */
 export function TopBar({ options, back }: NativeStackHeaderProps) {
   const c = useColors();
@@ -32,12 +33,10 @@ export function TopBar({ options, back }: NativeStackHeaderProps) {
   const item = { tintColor: c.accent, canGoBack: Boolean(back), backgroundColor: c.surface };
   const left = options.headerLeft?.(item);
   const right = options.headerRight?.(item);
-  const showBack = Boolean(back) && (!options.headerLeft || options.headerBackVisible) && options.headerBackVisible !== false;
   return (
     <View style={[styles.bar, { paddingTop: insets.top, backgroundColor: c.surface, borderBottomColor: c.border }]}>
       <View style={styles.row}>
         <View style={[styles.side, styles.left]}>
-          {showBack ? <TopBarButton label="‹ Back" accessibilityLabel="Back to the most recent scoop" onPress={goToLatestAudit} /> : null}
           {left}
         </View>
         {drawn ? (
@@ -53,7 +52,7 @@ export function TopBar({ options, back }: NativeStackHeaderProps) {
   );
 }
 
-/** A word in the title bar that does something (All Scoops, Back), the same size as the title and on its line. */
+/** A word in the title bar that does something (My Scoops), the same size as the title and on its line. */
 export function TopBarButton({ label, onPress, accessibilityLabel }: { label: string; onPress(): void; accessibilityLabel?: string }) {
   const c = useColors();
   return (

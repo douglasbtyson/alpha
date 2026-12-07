@@ -17,6 +17,8 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     quickEffort: "low",
     quickSearches: 2,
     quickImagePixels: 1_200_000,
+    askModel: "claude-opus-5-5",
+    askEffort: "low",
     fastMode: true,
     fallbacks: true,
     webSearchMaxUses: 8,

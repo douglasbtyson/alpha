@@ -68,7 +68,7 @@ export function forwardTo(v: Visits): Place | null {
 
 /**
  * How many screens to close to reach `place` when it is still open underneath the screen at `top`
- * (it keeps everything as you left it, like an open Full Scoop), or 0 when it isn't and has
+ * (it keeps everything as you left it, like an open Ask AI chat), or 0 when it isn't and has
  * to be opened again.
  */
 export function closeCount(stack: Place[], top: number, place: Place): number {

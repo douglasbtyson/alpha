@@ -15,6 +15,12 @@ const light = {
   accent: "#0f766e",
   accentSoft: "#e3f4f1",
   onAccent: "#ffffff",
+  /**
+   * Light blue: links to sources (the small site labels and the Sources list) and the "…" that opens
+   * a cut part of the briefing (the owner asked for this in December 2026). Light mode uses a deeper
+   * shade so it stays readable on white glass.
+   */
+  link: "#0284c7",
   /** Extra branch colors for the evidence tree's information branches (sources, related checks). */
   // blue and violet also color the path just traveled on the tree: violet where you were, blue where you are.
   // yellow is the back and forward arrows at the bottom of the screen.
@@ -45,6 +51,7 @@ const dark: typeof light = {
   accent: "#2dd4bf",
   accentSoft: "#10312e",
   onAccent: "#04201d",
+  link: "#7dd3fc",
   hue: { sky: "#38bdf8", violet: "#a78bfa", rose: "#f472b6", blue: "#60a5fa", yellow: "#facc15" },
   tone: { good: "#4ade80", ok: "#a3d65c", caution: "#fbbf24", warn: "#fb923c", bad: "#f87171", neutral: "#94a3b8" },
   toneSoft: { good: "#0f2d1b", ok: "#1e2b10", caution: "#33260b", warn: "#36190b", bad: "#3a1414", neutral: "#1f2732" },

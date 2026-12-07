@@ -99,11 +99,11 @@ export interface Reviews {
   source_url: string;
 }
 
-/** A better choice: a product, seller, or outlet, with why (reports from December 2026 on). */
+/** A similar product (a better product or seller) or a similar post (an article or post from a reliable source), with why (reports from December 2026 on). */
 export interface Alternative {
-  /** "Apple Store", "AP News". */
+  /** A product or seller ("Apple Store"), or a post's headline ("Shark photo on flooded highway is fake"). */
   name: string;
-  /** "Official seller; same iPad from $329". */
+  /** "Official seller; same iPad from $329", or who published a post and what it adds ("AP News: traces the photo to 2011"). */
   why: string;
   /** Its page ("" when the research didn't find one), shown as a small link. */
   url: string;
@@ -152,8 +152,10 @@ export interface Report {
   green_flags?: string[];
   recommendations: string[];
   sources: Source[];
-  /** Top Alternatives (products, sellers) or Alternative Sources (outlets); reports made before December 2026 have none. */
+  /** Similar Products (products, sellers) or Similar Posts (articles and posts from reliable sources); reports made before December 2026 have none. */
   alternatives?: Alternative[];
+  /** Three questions the reader might ask next, offered under Ask AI (reports made before December 2026 have none). */
+  questions?: string[];
   limitations: string[];
 }
 
@@ -223,6 +225,14 @@ export interface ReportDraft {
   subject?: string;
   /** The brief high-level synopsis, once it has started (servers from December 2026 on). */
   synopsis?: string;
+  /** The verdict in a few words ("Likely scam store"), once it's written (servers from December 2026 on). */
+  tag?: string;
+  /** The key issues written so far; the last may still be being written, and its signal is "" until it arrives. */
+  key_issues?: { label: string; text: string; signal: string; source_url: string }[];
+  /** What people say, once its text has started (its other fields are "" until they arrive). */
+  reviews?: { kind: string; source: string; rating: string; count: string; tone: string; text: string; source_url: string };
+  /** The verdict is written in full: its rating, score and headline won't change. Missing from older servers. */
+  settled?: boolean;
 }
 
 export type ProgressEvent =
@@ -269,6 +279,18 @@ export interface JobLinks {
 }
 
 /** A check running now, or finished in the last couple of minutes (GET /api/jobs). */
+/** One message of an Ask AI conversation. */
+export interface AskTurn {
+  role: "user" | "assistant";
+  text: string;
+}
+
+/** Ask AI's answer: its text, and the pages it drew on (from its searches). */
+export interface AskAnswer {
+  answer: string;
+  links: { title: string; url: string }[];
+}
+
 export interface ActiveJob {
   id: string;
   status: "running" | "done" | "matched" | "error";
@@ -277,6 +299,8 @@ export interface ActiveJob {
   /** The check's latest line of progress (older servers send its newest event, which can be a search's result count). */
   last_event: ProgressEvent | null;
   result?: { report_id: string; rating?: string; trust_score?: number; headline?: string; matched?: boolean } | null;
+  /** While it runs: the verdict, once it's written in full and the rest of the report is still being written (servers from December 2026 on). */
+  verdict?: { rating: string; trust_score: number; headline: string; tag?: string };
   error?: string;
 }
 

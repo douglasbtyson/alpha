@@ -7,7 +7,7 @@ import { incomingServer, normalizeServer, tokenKey } from "../src/lib/server";
 import type { Colors } from "../src/lib/theme";
 import { SWAY, swayAt } from "../src/lib/sway";
 import { createSky, makeStars, SKY, skyShift } from "../src/lib/stars";
-import { alternativesOf, branchColor, buildTree, keyIssues, reviewsOf, siteName, subjectOf, synopsisOf, verdictLine, withoutDevice } from "../src/lib/tree";
+import { alternativesOf, branchColor, buildTree, draftBrief, keyIssues, questionsOf, reviewsOf, siteName, subjectOf, synopsisOf, verdictLine, withoutDevice } from "../src/lib/tree";
 import { CHILDREN, RING, STEER, angleDiff, cardWidth, edgePoint, childShift, childSpots, frontSpin, project, ringAngle, ringPoint, rotate, soften, stageLayout, steerFor } from "../src/lib/tree3d";
 import type { JobEvent, Report } from "../src/lib/types";
 
@@ -167,38 +167,93 @@ describe("audit briefing", () => {
 });
 
 describe("child screens under a finished scoop", () => {
-  it("hangs the Full Scoop and Top Alternatives under something sold or promoted", () => {
+  it("hangs Ask AI and Similar Products under something sold or promoted", () => {
     const t = buildTree(record(SAMPLE_VENDOR_REPORT));
     expect(t.kids.map((k) => [k.id, k.title])).toEqual([
-      ["full", "Full Scoop"],
-      ["alternatives", "Top Alternatives"],
+      ["ask", "Ask AI"],
+      ["alternatives", "Similar Products"],
     ]);
     expect(t.alternatives!.kind).toBe("products");
     expect(t.alternatives!.items.map((a) => a.name)).toEqual(SAMPLE_VENDOR_REPORT.alternatives!.map((a) => a.name));
   });
 
-  it("hangs the Full Scoop and Alternative Sources under an article, post, or claim, with each source's site as a link", () => {
+  it("hangs Ask AI and Similar Posts under an article, post, or claim, each post with its site as a link", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
-    expect(t.kids.map((k) => k.title)).toEqual(["Full Scoop", "Alternative Sources"]);
-    expect(t.alternatives!.kind).toBe("sources");
+    expect(t.kids.map((k) => k.title)).toEqual(["Ask AI", "Similar Posts"]);
+    expect(t.alternatives!.kind).toBe("posts");
     expect(t.alternatives!.items[0]).toMatchObject({ name: SAMPLE_NEWS_REPORT.alternatives![0]!.name, link: { name: "example" } });
-    // No page from the research: no link.
-    expect(t.alternatives!.items[1]!.link).toBeUndefined();
+    // A feed of up to five.
+    const many = { ...SAMPLE_NEWS_REPORT, alternatives: Array.from({ length: 7 }, (_, i) => ({ name: `Post ${i}`, why: "Outlet", url: `https://news${i}.example/a` })) };
+    expect(alternativesOf(many as unknown as Report)!.items).toHaveLength(5);
+    expect(alternativesOf({ ...SAMPLE_VENDOR_REPORT, alternatives: many.alternatives } as unknown as Report)!.items).toHaveLength(3);
   });
 
   it("says when there are none, and that older scoops don't list them", () => {
     const none = alternativesOf({ ...SAMPLE_VENDOR_REPORT, alternatives: [] } as unknown as Report)!;
     expect(none.items).toEqual([]);
-    expect(none.empty).toMatch(/No trustworthy alternatives/);
+    expect(none.empty).toMatch(/No trustworthy similar products/);
     const older = alternativesOf({ ...SAMPLE_NEWS_REPORT, alternatives: undefined } as unknown as Report)!;
-    expect(older.title).toBe("Alternative Sources");
+    expect(older.title).toBe("Similar Posts");
     expect(older.empty).toMatch(/before December 2026/);
   });
 
-  it("has no alternatives for something with nothing to verify", () => {
+  it("has no alternatives for something with nothing to verify, but still Ask AI", () => {
     const t = buildTree(record(SAMPLE_NOTHING_REPORT));
     expect(t.alternatives).toBeNull();
-    expect(t.kids.map((k) => k.id)).not.toContain("alternatives");
+    expect(t.kids.map((k) => k.id)).toEqual(["ask"]);
+  });
+
+  it("offers three questions to ask: the report's own, topped up by kind for older reports", () => {
+    expect(questionsOf(SAMPLE_VENDOR_REPORT as unknown as Report)).toEqual(SAMPLE_VENDOR_REPORT.questions);
+    const olderNews = questionsOf({ ...SAMPLE_NEWS_REPORT, questions: undefined } as unknown as Report);
+    expect(olderNews).toHaveLength(3);
+    expect(olderNews[0]).toBe("Is this story true?");
+    const one = questionsOf({ ...SAMPLE_VENDOR_REPORT, questions: ["Can I get a refund?"] } as unknown as Report);
+    expect(one).toEqual(["Can I get a refund?", "Is this seller safe to buy from?", "What should I watch out for?"]);
+    expect(buildTree(record(SAMPLE_NOTHING_REPORT)).questions).toHaveLength(3);
+  });
+});
+
+describe("a running scoop's briefing", () => {
+  const steps = [
+    { id: "step-0", icon: "\u{1F50E}", text: "Searched: “shark highway”", now: false },
+    { id: "step-1", icon: "✍", text: "Writing the report", now: true },
+  ];
+
+  it("shows only the steps before anything is written", () => {
+    const b = draftBrief(null, steps, "neutral");
+    expect(b).toMatchObject({ headline: "", synopsis: "", issues: [], reviews: null, bottomLine: "", sources: [], live: steps });
+  });
+
+  it("grows as the report is written: headline, synopsis, key issues (the last still being written), reviews, bottom line", () => {
+    const b = draftBrief(
+      {
+        rating: "untrustworthy",
+        trust_score: 12,
+        confidence: "high",
+        headline: "Copycat store selling fake bags",
+        summary: "Don't buy",
+        explanation: "",
+        synopsis: "A three-week-old store",
+        key_issues: [
+          { label: "Domain", text: "Registered three weeks ago", signal: "concern", source_url: "https://www.scamraven.com/x" },
+          { label: "Payment", text: "Bank transfer o", signal: "", source_url: "" },
+        ],
+        reviews: { kind: "customer_reviews", source: "Trustpilot", rating: "1.4/5", count: "~60", tone: "negative", text: "Buyers say nothing arrived", source_url: "" },
+        settled: true,
+      },
+      steps,
+      "bad",
+    );
+    expect(b.headline).toBe("Copycat store selling fake bags");
+    expect(b.synopsis).toBe("A three-week-old store");
+    expect(b.issues.map((k) => [k.label, k.tone, k.link?.name])).toEqual([
+      ["Domain", "bad", "scamraven"],
+      ["Payment", "neutral", undefined],
+    ]);
+    expect(b.reviews).toMatchObject({ title: "Reviews", from: "Trustpilot 1.4/5 · ~60 reviews", verdict: "Negative", tone: "bad" });
+    expect(b.bottomLine).toBe("Don't buy");
+    expect(b.live).toEqual(steps);
   });
 });
 
@@ -280,7 +335,7 @@ describe("Full Scoop", () => {
     // The sources fold out under the briefing, each with its site's short name.
     expect(groupOf(t, "sources")).toBeUndefined();
     expect(t.brief.sources.map((l) => l.url)).toEqual(SAMPLE_NEWS_REPORT.sources.map((s) => s.url));
-    expect(t.brief.sources[0]!.badge).toBe("example");
+    expect(t.brief.sources[0]).toMatchObject({ site: "example", title: SAMPLE_NEWS_REPORT.sources[0]!.title, unseen: false });
     expect(buildTree(record(SAMPLE_NOTHING_REPORT)).brief.sources).toEqual([]);
     const claims = groupOf(t, "news")!;
     expect(claims.badge).toBe("False");

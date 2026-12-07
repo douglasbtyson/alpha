@@ -25,6 +25,10 @@ export interface Config {
    * and it uploads in about a third of the time.
    */
   quickImagePixels: number;
+  /** Model that answers Ask AI questions about a finished scoop. */
+  askModel: string;
+  /** Effort for Ask AI answers. Low: they are short chat replies, mostly from the report. */
+  askEffort: Effort;
   /** Run Opus 5.5 (thorough scoops, and a declined quick scoop's retry) in fast mode: faster writing, about twice the price. */
   fastMode: boolean;
   /** Max web searches Claude may run per analysis (0 disables web search). */
@@ -107,6 +111,8 @@ export function loadConfig(): Config {
     quickEffort: effort("TROONOOZ_QUICK_EFFORT", "low"),
     quickSearches: int("TROONOOZ_QUICK_SEARCHES", 2),
     quickImagePixels: megapixels("TROONOOZ_QUICK_IMAGE_MP", 1.2),
+    askModel: process.env.TROONOOZ_ASK_MODEL?.trim() || "claude-opus-5-5",
+    askEffort: effort("TROONOOZ_ASK_EFFORT", "low"),
     fastMode: bool("TROONOOZ_FAST_MODE", true),
     fallbacks: bool("TROONOOZ_FALLBACKS", true),
     webSearchMaxUses: int("TROONOOZ_WEB_SEARCH_MAX_USES", 8),

@@ -5,9 +5,23 @@ import type { ActiveJob } from "./types";
 
 export type BannerState =
   | { kind: "none" }
-  | { kind: "running"; jobId: string; others: number; elapsed: string; step: string | null }
+  | { kind: "running"; jobId: string; others: number; elapsed: string; step: string | null; verdict: RunningVerdict | null }
   | { kind: "done"; jobId: string; reportId: string; title: string; headline: string; tone: Tone }
   | { kind: "failed"; jobId: string; message: string };
+
+/** The verdict of a scoop that's still being written: it shows as soon as its headline is settled. */
+export interface RunningVerdict {
+  /** "Likely scam store · 12": the verdict in a few words (or its rating) and the score. */
+  title: string;
+  headline: string;
+  tone: Tone;
+}
+
+/** "Likely scam store · 12", or the rating's word ("Untrustworthy · 12") when there's no tag. */
+function verdictTitle(rating: string, score: number, tag?: string): string {
+  const words = tag?.trim() || (rating ? label(OVERALL, rating)[0] : "Scoop finished");
+  return rating && rating !== "nothing_to_check" ? `${words} · ${scoreText(score, rating)}` : words;
+}
 
 /** Finished checks are announced for this long. */
 export const SHOW_FINISHED_MS = 60_000;
@@ -45,6 +59,11 @@ export function bannerFor(jobs: ActiveJob[], opts: { now: number; dismissed: Rea
       others: running.length - 1,
       elapsed: elapsed(top.started_at, opts.now),
       step: top.last_event ? (stepFor(top.last_event)?.text ?? null) : null,
+      // As soon as the verdict's headline is written, the banner says so (the owner asked for this in December 2026).
+      verdict:
+        top.verdict && top.verdict.headline
+          ? { title: verdictTitle(top.verdict.rating, top.verdict.trust_score, top.verdict.tag), headline: top.verdict.headline, tone: scoreTone(top.verdict.trust_score, top.verdict.rating) }
+          : null,
     };
   }
   const finished = visible
@@ -56,8 +75,7 @@ export function bannerFor(jobs: ActiveJob[], opts: { now: number; dismissed: Rea
   const r = last.result;
   const rating = r?.rating ?? "";
   const score = r?.trust_score ?? 0;
-  const verdict = rating ? label(OVERALL, rating)[0] : "Scoop finished";
-  const title = rating && rating !== "nothing_to_check" ? `${verdict} · ${scoreText(score, rating)}` : verdict;
+  const title = verdictTitle(rating, score);
   return {
     kind: "done",
     jobId: last.id,

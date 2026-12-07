@@ -13,19 +13,20 @@ import { stepsFrom } from "../lib/progress";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
 import { titleOf } from "../lib/title";
-import { buildTree, verdictLine, type TreeTopic } from "../lib/tree";
-import type { AnalysisRecord, JobEvent, MatchInfo, ReportDraft } from "../lib/types";
-import { useCheck } from "../lib/useCheck";
+import { buildTree, draftBrief, verdictLine, type LiveStep } from "../lib/tree";
+import type { AnalysisRecord, MatchInfo } from "../lib/types";
+import { useCheck, type CheckState } from "../lib/useCheck";
 
-/** Steps of a running scoop shown as branches on the growing tree. */
-const STEPS_SHOWN = 8;
+/** A running scoop's latest steps, shown under its briefing as it grows. */
+const STEPS_SHOWN = 3;
 
 const openReport = (rid: string) => router.push({ pathname: "/report/[id]", params: { id: rid } });
 
 /**
- * One scoop, as a tree in 3D: while it runs, a branch grows out for each step; once it's done, its
- * briefing, with the Full Scoop and its alternatives hanging underneath. Used by the home screen and
- * by each scoop's page.
+ * One scoop, in 3D: what was scooped at the top, and its briefing on one glass screen under its
+ * title. While it runs, that screen keeps growing as the report is written; once it's done, the
+ * finished briefing takes its place, on the same screen, with Ask AI and the alternatives hanging
+ * underneath. Used by the home screen and by each scoop's page.
  */
 export function CheckView({ id, client, note }: { id: string; client: Client | null; note?: string }) {
   const { setViewing } = useActiveChecks();
@@ -48,7 +49,7 @@ export function CheckView({ id, client, note }: { id: string; client: Client | n
   );
 }
 
-function Phase({ id, client, note, state, reload }: { id: string; client: Client | null; note?: string; state: ReturnType<typeof useCheck>["state"]; reload(): void }) {
+function Phase({ id, client, note, state, reload }: { id: string; client: Client | null; note?: string; state: CheckState; reload(): void }) {
   const c = useColors();
   switch (state.phase) {
     case "loading":
@@ -57,8 +58,10 @@ function Phase({ id, client, note, state, reload }: { id: string; client: Client
           <ActivityIndicator color={c.accent} size="large" />
         </View>
       );
+    // The same screen while it runs and once it's done, so it keeps growing instead of starting over.
     case "running":
-      return <Growing events={state.events} draft={state.draft} startedAt={state.startedAt} reconnecting={state.reconnecting} />;
+    case "done":
+      return <Scoop state={state} client={client} onChanged={reload} />;
     case "matched":
       return <Matched id={id} match={state.match} client={client} />;
     case "error":
@@ -76,121 +79,112 @@ function Phase({ id, client, note, state, reload }: { id: string; client: Client
           </Card>
         </View>
       );
-    case "done":
-      return <Done record={state.record} client={client} onChanged={reload} />;
   }
 }
 
-function useNow(): number {
+/** The time now, ticking every second while `active`. */
+function useNow(active: boolean): number {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
+    if (!active) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [active]);
   return now;
 }
 
-/** A running scoop: what's being scooped at the top, and a branch growing out for each step as it happens. */
-function Growing({ events, draft, startedAt, reconnecting }: { events: JobEvent[]; draft: ReportDraft | null; startedAt: number; reconnecting: boolean }) {
+/** "12s", "1:05". */
+function clock(seconds: number): string {
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+type Running = Extract<CheckState, { phase: "running" }>;
+type Finished = Extract<CheckState, { phase: "done" }>;
+
+/**
+ * A scoop on one glass screen. While it runs: what's being scooped at the top (its title, then its
+ * verdict and score as soon as they're written), and under it the briefing as far as it's written
+ * (headline, synopsis, key issues, reviews, bottom line), with the latest steps under that. Once it's
+ * done: its one score, its verdict in words, how sure and when, and the finished briefing, with the
+ * sources folded under it and its child screens hanging under it: Ask AI (a chat with three
+ * suggested questions) and Similar Products or Similar Posts. Tap one and, with this scoop staying
+ * where it is, its briefing folds away and the child's screen grows out of it; tap it again, or the
+ * scoop's title, to go back.
+ */
+function Scoop({ state, client, onChanged }: { state: Running | Finished; client: Client | null; onChanged(): void }) {
   const c = useColors();
   const { reduceMotion } = useSettings();
-  const now = useNow();
+  const [viewing, setViewing] = useState(false);
+  const record = state.phase === "done" ? state.record : null;
+  const running = state.phase === "running" ? state : null;
+  const tree = useMemo(() => (record ? buildTree(record) : null), [record]);
+  const now = useNow(Boolean(running));
+
+  // Both return the same shape, so the screen (and its 3D scene) stays the same one when the scoop finishes.
+  if (tree && record) {
+    const { root } = tree;
+    return (
+      <>
+        {/* One scene throughout, so opening a child screen stays in the same 3D scene and starry sky. */}
+        <CheckTree
+          head={{
+            value: root.value,
+            color: c.tone[root.tone],
+            soft: c.toneSoft[root.tone],
+            subject: root.subject,
+            // The verdict in words, next to the score (the only score the scoop shows), then how sure and when.
+            sub: verdictLine(root),
+            subColor: c.tone[root.tone],
+            dateline: root.dateline,
+            thumbnail: root.thumbnail,
+            onOpenImage: root.thumbnail ? () => setViewing(true) : undefined,
+            label: root.value && root.value !== "–" ? `Trust score ${root.value}, ${root.verdict}` : root.verdict,
+          }}
+          brief={tree.brief}
+          kids={tree.kids}
+          alternatives={tree.alternatives}
+          ask={{ reportId: record.id, client, questions: tree.questions }}
+          footer={<Dispute record={record} client={client} onDisputed={onChanged} />}
+          reduceMotion={reduceMotion}
+          onOpenUrl={openLink}
+        />
+        <ImageViewer
+          visible={viewing}
+          source={client ? client.image(`/api/reports/${encodeURIComponent(record.id)}/original`) : null}
+          fallback={root.thumbnail}
+          onClose={() => setViewing(false)}
+        />
+      </>
+    );
+  }
+
+  const { events, draft, startedAt, reconnecting } = running!;
   const all = stepsFrom(events);
   const first = Math.max(0, all.length - STEPS_SHOWN);
-  const tone = draft?.trust_score != null ? scoreTone(draft.trust_score, draft.rating ?? undefined) : null;
+  const steps: LiveStep[] = all.slice(first).map((st, k) => ({ id: `step-${first + k}`, icon: st.icon, text: st.text, now: first + k === all.length - 1 }));
+  const known = draft?.trust_score != null && Boolean(draft.rating);
+  const tone = known ? scoreTone(draft!.trust_score!, draft!.rating ?? undefined) : null;
   const verdict = draft?.rating ? label(OVERALL, draft.rating)[0] : "";
-  const topics: TreeTopic[] = [];
-  if (draft && (draft.headline || draft.synopsis || draft.summary || draft.rating)) {
-    // The headline first, then the synopsis (or, from older servers, the summary) as it's written.
-    const [lead, next] = [draft.headline, draft.synopsis, draft.summary].filter((s): s is string => Boolean(s));
-    topics.push({
-      id: "draft",
-      title: "Verdict so far",
-      badge: verdict ? `${verdict} · still being written` : "Still being written",
-      tone: tone ?? "neutral",
-      icon: "⚖️",
-      detail: lead ?? "",
-      lead: true,
-      // What follows opens underneath.
-      leaves: next ? [{ id: "draft-summary", title: next, tone: "neutral", detail: next }] : [],
-    });
-  }
-  all.slice(first).forEach((s, k) => {
-    const n = first + k;
-    topics.push({ id: `step-${n}`, title: s.text, tone: "neutral", icon: s.icon, detail: "", leaves: [], glow: n === all.length - 1 });
-  });
-  const elapsed = Math.max(0, Math.round((now - startedAt) / 1000));
+  const elapsed = clock(Math.max(0, Math.round((now - startedAt) / 1000)));
+  const confidence = draft?.confidence ? `${draft.confidence[0]!.toUpperCase()}${draft.confidence.slice(1)} confidence` : "";
   const head: TreeHead = {
     value: tone && draft?.trust_score != null ? scoreText(draft.trust_score, draft.rating ?? undefined) : "…",
     color: tone ? c.tone[tone] : c.accent,
     soft: tone ? c.toneSoft[tone] : c.accentSoft,
     subject: (draft?.subject && titleOf(draft.subject)) || "Getting the scoop…",
-    sub: `Getting the scoop · ${elapsed}s${reconnecting ? " · reconnecting…" : ""}. You can leave the app: a notification tells you when it's done.`,
+    // The verdict in words as soon as it's written; until then, how long it has taken.
+    sub: known ? draft?.tag || verdict : `Getting the scoop · ${elapsed}${reconnecting ? " · reconnecting…" : ""}`,
+    subColor: tone ? c.tone[tone] : undefined,
+    dateline: known
+      ? [confidence, `still writing · ${elapsed}`, reconnecting ? "reconnecting…" : ""].filter(Boolean).join(" · ")
+      : "You can leave the app: troonooz will notify you.",
     label: verdict ? `Getting the scoop, ${verdict} so far` : "Getting the scoop",
     working: true,
   };
-  // Nothing opens by itself while it runs, so every step stays in view as it grows; tap a branch to open it.
-  return (
-    <CheckTree
-      head={head}
-      topics={topics}
-      reduceMotion={reduceMotion}
-      onOpenUrl={openLink}
-      onOpenReport={openReport}
-      steerable={false}
-    />
-  );
-}
-
-/**
- * A finished scoop: one screen with what was scooped at the top, with its one score, its verdict in
- * words, and how sure and when (the dateline), and under that title a briefing that fits on one phone
- * screen (synopsis, key issues, reviews, bottom line, and the sources folded under it). Under that
- * screen hang its two child screens: the Full Scoop (Insight, Authenticity, Signals) and its
- * alternatives (Top Alternatives for something sold or promoted, Alternative Sources for an article,
- * post, or claim). Tap one and, with this scoop staying where it is, its briefing folds away and the
- * child's screen grows out of it with what it holds; tap it again, or the scoop's title, to go back.
- */
-function Done({ record, client, onChanged }: { record: AnalysisRecord; client: Client | null; onChanged(): void }) {
-  const c = useColors();
-  const { reduceMotion } = useSettings();
-  const tree = useMemo(() => buildTree(record), [record]);
-  const [viewing, setViewing] = useState(false);
-  const { root } = tree;
-
   return (
     <>
-      {/* One scene throughout, so opening a child screen stays in the same 3D scene and starry sky. The briefing is on the scoop's own screen (merged). */}
-      <CheckTree
-        head={{
-          value: root.value,
-          color: c.tone[root.tone],
-          soft: c.toneSoft[root.tone],
-          subject: root.subject,
-          // The verdict in words, next to the score (the only score the scoop shows), then how sure and when.
-          sub: verdictLine(root),
-          subColor: c.tone[root.tone],
-          dateline: root.dateline,
-          thumbnail: root.thumbnail,
-          onOpenImage: root.thumbnail ? () => setViewing(true) : undefined,
-          label: root.value && root.value !== "–" ? `Trust score ${root.value}, ${root.verdict}` : root.verdict,
-        }}
-        topics={tree.topics}
-        onOpenReport={openReport}
-        footer={<Dispute record={record} client={client} onDisputed={onChanged} />}
-        reduceMotion={reduceMotion}
-        onOpenUrl={openLink}
-        merged
-        brief={tree.brief}
-        kids={tree.kids}
-        alternatives={tree.alternatives}
-      />
-      <ImageViewer
-        visible={viewing}
-        source={client ? client.image(`/api/reports/${encodeURIComponent(record.id)}/original`) : null}
-        fallback={root.thumbnail}
-        onClose={() => setViewing(false)}
-      />
+      <CheckTree head={head} brief={draftBrief(draft, steps, tone ?? "neutral")} reduceMotion={reduceMotion} onOpenUrl={openLink} steerable={false} />
+      {null}
     </>
   );
 }

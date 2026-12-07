@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import type { FinalReport, Report } from "./schema.js";
+import { sellsSomething, type FinalReport, type Report } from "./schema.js";
 
 type Block = Anthropic.Beta.BetaContentBlock;
 
@@ -127,11 +127,19 @@ export function applyGrounding(report: Report, ledger: UrlLedger, userUrls: stri
   };
   const key_issues = report.key_issues.map((k) => ({ ...k, source_url: linked(k.source_url) }));
   const reviews = { ...report.reviews, source_url: linked(report.reviews.source_url) };
-  // An alternative's link may be its site's home page, so any page on that site coming up is enough.
-  const alternatives = (report.alternatives ?? []).map((a) => {
-    if (!a.url || ledger.has(a.url) || ledger.hasSite(a.url)) return a;
-    unseen.add(a.url);
-    return { ...a, url: "" };
-  });
+  const alternatives = sellsSomething(report)
+    ? // A similar product's link may be its store's home page, so any page on that site coming up is enough.
+      (report.alternatives ?? []).map((a) => {
+        if (!a.url || ledger.has(a.url) || ledger.hasSite(a.url)) return a;
+        unseen.add(a.url);
+        return { ...a, url: "" };
+      })
+    : // A similar post is an article or post the research found: one with no link, or a link that
+      // never came up, may not exist, so it is left out.
+      (report.alternatives ?? []).filter((a) => {
+        if (a.url && ledger.has(a.url)) return true;
+        if (a.url) unseen.add(a.url);
+        return false;
+      });
   return { report: { ...report, key_issues, reviews, alternatives, sources }, unseen: [...unseen] };
 }
