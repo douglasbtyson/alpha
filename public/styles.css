@@ -11,6 +11,8 @@
   --accent-strong: #0b5e58;
   --accent-soft: #e3f4f1;
   --focus: #2563eb;
+  /* Light blue: links to sources, as in the app. */
+  --link: #0284c7;
 
   --good: #15803d;
   --good-soft: #e6f4ea;
@@ -47,6 +49,7 @@
     --accent-strong: #5eead4;
     --accent-soft: #10312e;
     --focus: #60a5fa;
+    --link: #7dd3fc;
 
     --good: #4ade80;
     --good-soft: #0f2d1b;
@@ -1032,8 +1035,8 @@ input:focus {
   margin-left: 6px;
   padding: 0 8px;
   border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--text-2);
+  background: color-mix(in srgb, var(--link) 14%, transparent);
+  color: var(--link);
   font-size: 0.78rem;
   font-weight: 600;
   line-height: 1.6;
@@ -1043,7 +1046,7 @@ input:focus {
 
 .chip:hover,
 .chip:focus-visible {
-  color: var(--accent);
+  text-decoration: underline;
 }
 
 .full-audit-title {
@@ -1386,6 +1389,7 @@ details.section > .section-body {
 }
 
 .source a {
+  color: var(--link);
   font-weight: 650;
   overflow-wrap: anywhere;
 }

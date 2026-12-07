@@ -46,8 +46,8 @@ export interface Head3D {
 }
 
 /**
- * A child screen under a finished scoop's screen: the Full Scoop, or its alternatives (Top
- * Alternatives, Alternative Sources). Tap it and the next screen grows out of it, underneath, with
+ * A child screen under a finished scoop's screen: Ask AI, or its alternatives (Similar Products,
+ * Similar Posts). Tap it and the next screen grows out of it, underneath, with
  * what it holds.
  */
 export interface Kid3D {
@@ -334,7 +334,10 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
   const kidAnim = useRef(new Map<string, { o: number; on: number }>());
   const kidGoals = useRef<{ id: string; o: number; on: number }[]>([]);
   kidGoals.current = kids.map((k) => ({ id: k.id, o: kid && kid !== k.id ? DIM : 1, on: kid === k.id ? 1 : 0 }));
-  for (const g of kidGoals.current) if (!kidAnim.current.has(g.id)) kidAnim.current.set(g.id, { o: g.o, on: g.on });
+  // Children there from the start show at once; ones that arrive later (when a running scoop
+  // finishes, on the same screen) fade in.
+  const born = useRef(false);
+  for (const g of kidGoals.current) if (!kidAnim.current.has(g.id)) kidAnim.current.set(g.id, { o: born.current && !reduceMotion ? 0 : g.o, on: g.on });
   // How tall the open child's screen is, following what it holds.
   const kidGoalH = useRef(kidH);
   kidGoalH.current = kidH;
@@ -552,6 +555,9 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
   useEffect(() => {
     kick();
   }, [kick, ids, R, reduceMotion, selected, openH, kidIds, kid, kidH, boxH]);
+  useEffect(() => {
+    born.current = true;
+  }, []);
   useEffect(
     () => () => {
       if (frame.current !== null) cancelAnimationFrame(frame.current);
@@ -1109,7 +1115,7 @@ function CardText({ branch: b, k }: { branch: Branch3D; k: number }) {
 }
 
 /**
- * A child of a finished scoop (the Full Scoop, Top Alternatives, Alternative Sources) on a small glass
+ * A child of a finished scoop (Ask AI, Similar Products, Similar Posts) on a small glass
  * screen under it, with just its name. It hangs on its arm, so it turns and leans about its top edge,
  * like the subject's screen. Open (`on`, 0–1), it lights up: brighter glass and a thicker edge.
  */

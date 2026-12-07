@@ -603,9 +603,9 @@ function renderSources(report) {
 const SELLING = new Set(["advertisement", "marketplace_listing", "online_store"]);
 
 /**
- * Better choices, as in the app: Top Alternatives (trustworthy places to buy, or better products)
- * for something sold or promoted, Alternative Sources (reliable outlets covering the same story) for
- * an article, post, or claim. Reports made before December 2026 have none.
+ * As in the app: Similar Products (trustworthy places to buy, or better products) for something
+ * sold or promoted, Similar Posts (articles and posts from reliable sources about the same story)
+ * for an article, post, or claim. Reports made before December 2026 have none.
  */
 function renderAlternatives(report) {
   const items = (report.alternatives ?? []).filter((a) => a.name?.trim());
@@ -613,7 +613,7 @@ function renderAlternatives(report) {
   const selling = Boolean(report.vendor || report.product) || SELLING.has(report.content?.type);
   return section(
     "alternatives",
-    selling ? "Top Alternatives" : "Alternative Sources",
+    selling ? "Similar Products" : "Similar Posts",
     h(
       "ul",
       { class: "brief-issues" },

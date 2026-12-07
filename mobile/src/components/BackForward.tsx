@@ -62,7 +62,8 @@ export function BackForward() {
     if (close > 0) router.dismiss(close);
     else router.push({ pathname: pathOf(to.name), params: to.params } as unknown as Href);
   };
-  const bottom = Math.max(insets.bottom, 10) + 2;
+  // The arrows grew around their centers, which stay where they were.
+  const bottom = Math.max(insets.bottom, 10) + 2 - (48 * ARROW_SCALE - 48) / 2;
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <Arrow side="left" color={c.hue.yellow} bottom={bottom} label="Back to the previous screen" onPress={back ? () => go(back, "back") : undefined} />
@@ -95,21 +96,24 @@ function Arrow({ side, color, bottom, label, onPress }: { side: "left" | "right"
       ]}
     >
       {/* Two sides of a square turned a quarter: its corner is the caret's point. */}
-      <View style={[styles.caret, { borderColor: color, transform: [{ translateX: side === "left" ? 4 : -4 }, { rotate: side === "left" ? "45deg" : "-135deg" }] }]} />
+      <View style={[styles.caret, { borderColor: color, transform: [{ translateX: side === "left" ? 6 : -6 }, { rotate: side === "left" ? "45deg" : "-135deg" }] }]} />
     </Pressable>
   );
 }
 
+/** The arrows are 50% larger than they first were (an 18-point caret in a 48-point touch area); the owner asked for this in December 2026. */
+export const ARROW_SCALE = 1.5;
+
 const styles = StyleSheet.create({
-  arrow: { position: "absolute", width: 48, height: 48, alignItems: "center", justifyContent: "center" },
-  left: { left: 8 },
-  right: { right: 8 },
+  arrow: { position: "absolute", width: 48 * ARROW_SCALE, height: 48 * ARROW_SCALE, alignItems: "center", justifyContent: "center" },
+  left: { left: 4 },
+  right: { right: 4 },
   caret: {
-    width: 18,
-    height: 18,
-    borderLeftWidth: 4,
-    borderBottomWidth: 4,
-    borderBottomLeftRadius: 2,
+    width: 18 * ARROW_SCALE,
+    height: 18 * ARROW_SCALE,
+    borderLeftWidth: 4 * ARROW_SCALE,
+    borderBottomWidth: 4 * ARROW_SCALE,
+    borderBottomLeftRadius: 2 * ARROW_SCALE,
     // A soft shadow, so the caret stands out on light screens too.
     shadowColor: "#000",
     shadowOpacity: 0.25,

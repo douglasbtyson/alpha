@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { analyze, AnalysisError, type KnowledgeAccess, type Streamer, type TurnTiming } from "../analysis/analyzer.js";
+import { ASK_LIMITS, askClaude, askParams, cleanHistory, demoAnswer } from "../analysis/ask.js";
 import { lookupDomain, type DomainInfo } from "../analysis/domain.js";
 import { evidenceDomains, InputError, prepareEvidence, resolveDomains, type PreparedEvidence } from "../analysis/evidence.js";
 import { focusCovers, formatGroups, formatStories, groupUrls, modeCovers, type KnowledgeBase, type StoryCard } from "../knowledge/base.js";
@@ -760,6 +761,11 @@ export function createApp(deps: AppDeps): express.Express {
       const e = j.events.find((x) => x.type === "error");
       return { ...base, error: e && e.type === "error" ? e.message : "The scoop failed." };
     }
+    // As soon as the verdict is written in full, the app's banner says so, while the rest is still being written.
+    const draft = j.latestDraft?.type === "progress" && j.latestDraft.event.type === "draft" ? j.latestDraft.event.draft : null;
+    if (draft?.settled && draft.rating !== null && draft.trust_score !== null) {
+      return { ...base, verdict: { rating: draft.rating, trust_score: draft.trust_score, headline: draft.headline.trim(), ...(draft.tag ? { tag: draft.tag } : {}) } };
+    }
     return base;
   };
 
@@ -1020,6 +1026,52 @@ export function createApp(deps: AppDeps): express.Express {
     }
     kb?.dispute(id, note);
     res.status(204).end();
+  });
+
+  /**
+   * Ask AI: answers a question about a finished scoop, like a chat (the app keeps the conversation
+   * and sends it back each time). Body: { question, history: [{ role: "user" | "assistant", text }] }.
+   * Answers { answer, links: [{ title, url }] }.
+   */
+  app.post("/api/reports/:id/ask", requireAuth, express.json({ limit: "64kb" }), async (req, res) => {
+    const id = String(req.params.id);
+    const rec = ID_RE.test(id) ? await store.get(id) : null;
+    if (!rec) {
+      res.status(404).json({ error: "not_found", message: "No such report." });
+      return;
+    }
+    const body = (req.body ?? {}) as { question?: unknown; history?: unknown };
+    const question = typeof body.question === "string" ? body.question.trim().slice(0, ASK_LIMITS.question) : "";
+    if (!question) {
+      res.status(400).json({ error: "input", message: "Type a question first." });
+      return;
+    }
+    const history = cleanHistory(body.history);
+    if (config.demo || rec.demo) {
+      res.json(demoAnswer(rec, question));
+      return;
+    }
+    if (!deps.streamer) {
+      res.status(503).json({ error: "not_configured", message: "No Claude credentials are configured on the server. Set ANTHROPIC_API_KEY." });
+      return;
+    }
+    const started = Date.now();
+    const abort = new AbortController();
+    res.on("close", () => {
+      if (!res.writableFinished) abort.abort();
+    });
+    try {
+      const params = await askParams(rec, await store.original(id), question, history, config);
+      const answer = await askClaude(params, deps.streamer, abort.signal);
+      log(`[troonooz] ${id} Ask AI answered in ${((Date.now() - started) / 1000).toFixed(1)}s (question ${history.length / 2 + 1})`);
+      res.json(answer);
+    } catch (err) {
+      if (abort.signal.aborted) return;
+      const f = friendlyError(err, config.askModel, claudeConfigured);
+      if (f.internal) console.error("[troonooz] Ask AI failed:", err);
+      else log(`[troonooz] ${id} Ask AI failed: ${f.message}`);
+      res.status(502).json({ error: f.code, message: f.internal ? "troonooz couldn't answer just now. Try again in a moment." : f.message });
+    }
   });
 
   app.use("/api", (_req, res) => {

@@ -8,7 +8,8 @@ import { useColors } from "../lib/theme";
 /**
  * A slim bar under the title bar while a scoop runs: "Getting the scoop · 0:45" over the stage it's on, the
  * latest line of its progress (up to two lines of it, like "Searched: “shark on the highway”").
- * Then the verdict for a minute once it's done. Tap to open the scoop. Screens that already show
+ * As soon as the verdict's headline is written, it says so ("Likely scam store · 12" over the
+ * headline) while the rest of the report is finished. Then the verdict for a minute once it's done. Tap to open the scoop. Screens that already show
  * the scoop's progress pass `viewing` so the bar doesn't repeat it.
  */
 export function CheckBanner({ viewing }: { viewing: string | null }) {
@@ -32,26 +33,31 @@ export function CheckBanner({ viewing }: { viewing: string | null }) {
     if (state.kind !== "running") dismiss(state.jobId);
     router.push({ pathname: "/report/[id]", params: { id } });
   };
-  const tone = state.kind === "done" ? c.tone[state.tone] : state.kind === "failed" ? c.tone.bad : c.accent;
+  const early = state.kind === "running" ? state.verdict : null;
+  const tone = state.kind === "done" ? c.tone[state.tone] : state.kind === "failed" ? c.tone.bad : early ? c.tone[early.tone] : c.accent;
   const title =
     state.kind === "running"
-      ? `Getting the scoop · ${state.elapsed}${state.others ? ` · ${state.others + 1} scoops running` : ""}`
+      ? early
+        ? early.title
+        : `Getting the scoop · ${state.elapsed}${state.others ? ` · ${state.others + 1} scoops running` : ""}`
       : state.kind === "done"
         ? state.title
         : "The scoop didn't finish";
-  const detail = state.kind === "running" ? (state.step ?? "Starting…") : state.kind === "done" ? state.headline : state.message;
+  const detail = state.kind === "running" ? (early ? early.headline : (state.step ?? "Starting…")) : state.kind === "done" ? state.headline : state.message;
+  // With the verdict out, the rest is still being written.
+  const finishing = state.kind === "running" && early ? `Finishing the scoop · ${state.elapsed}${state.others ? ` · ${state.others + 1} scoops running` : ""}` : "";
 
   return (
     <View style={[styles.wrap, { backgroundColor: c.bg }]}>
       <Pressable
         onPress={open}
         accessibilityRole="button"
-        accessibilityLabel={`${title}. ${detail}. Open the scoop.`}
+        accessibilityLabel={`${title}. ${detail}.${finishing ? ` ${finishing}.` : ""} Open the scoop.`}
         accessibilityLiveRegion="polite"
         style={({ pressed }) => [styles.bar, { backgroundColor: c.surface, borderColor: c.border, borderLeftColor: tone, opacity: pressed ? 0.85 : 1 }]}
       >
         {state.kind === "running" ? (
-          <ActivityIndicator color={c.accent} />
+          <ActivityIndicator color={early ? tone : c.accent} />
         ) : (
           <View style={[styles.dot, { backgroundColor: tone }]}>
             <Text style={styles.dotText}>{state.kind === "done" ? "✓" : "!"}</Text>
@@ -61,9 +67,14 @@ export function CheckBanner({ viewing }: { viewing: string | null }) {
           <Text style={[styles.title, { color: c.text }]} numberOfLines={1}>
             {title}
           </Text>
-          <Text style={[styles.detail, { color: c.text2 }]} numberOfLines={state.kind === "running" ? 2 : 1}>
+          <Text style={[styles.detail, { color: c.text2 }]} numberOfLines={state.kind === "running" && !early ? 2 : 1}>
             {detail}
           </Text>
+          {finishing ? (
+            <Text style={[styles.detail, { color: c.text3 }]} numberOfLines={1}>
+              {finishing}
+            </Text>
+          ) : null}
         </View>
         {state.kind === "running" ? (
           <Text style={[styles.open, { color: c.accent }]}>View</Text>

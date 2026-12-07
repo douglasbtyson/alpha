@@ -2,7 +2,7 @@ import { Stack, router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { CheckView } from "../components/CheckView";
-import { TopBarButton } from "../components/TopBar";
+import { TopBarButton, goToMyScoops } from "../components/TopBar";
 import { Body, Button, Card } from "../components/ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import { useSettings } from "../lib/settings";
@@ -17,7 +17,7 @@ function checkOf(job: ActiveJob): string {
 
 /**
  * troonooz opens straight into a scoop in 3D: the one running now if there is one (however it was
- * started), otherwise the most recent. All Scoops and Settings are in the title bar.
+ * started), otherwise the most recent. My Scoops and Settings are in the title bar.
  */
 export default function Home() {
   const c = useColors();
@@ -64,11 +64,11 @@ export default function Home() {
     if (started) setPinned(started);
   };
 
-  // All Scoops on the left (the menu, three bars for Settings, is on the right of every screen). Scoops start from Back Tap, the Share sheet, or All Scoops.
+  // My Scoops on the left (the menu, three bars for Settings, is on the right of every screen). Scoops start from Back Tap, the Share sheet, or My Scoops.
   const header = (
     <Stack.Screen
       options={{
-        headerLeft: () => (server ? <TopBarButton label="All Scoops" accessibilityLabel="All scoops" onPress={() => router.push("/history")} /> : null),
+        headerLeft: () => (server ? <TopBarButton label="My Scoops" onPress={goToMyScoops} /> : null),
       }}
     />
   );

@@ -35,6 +35,9 @@ describe("extractDraft", () => {
       explanation: SAMPLE_NEWS_REPORT.background.simple,
       subject: SAMPLE_NEWS_REPORT.content.subject,
       synopsis,
+      tag: verdict.tag,
+      key_issues: SAMPLE_NEWS_REPORT.key_issues,
+      reviews: SAMPLE_NEWS_REPORT.reviews,
       settled: true,
     });
     // The verdict counts as settled only once its whole object is written.
@@ -43,6 +46,25 @@ describe("extractDraft", () => {
     expect(at('"summary"')?.settled).toBe(true);
     // The subject shows only once it's written in full.
     expect(at('"subject"', 20)?.subject).toBeUndefined();
+  });
+
+  it("shows the key issues as they're written, the last one still being written, and what people say once its text starts", () => {
+    const issues = JSON_TEXT.indexOf('"key_issues"');
+    const second = JSON_TEXT.indexOf('"label"', JSON_TEXT.indexOf('"label"', issues) + 1);
+    // Partway through the second key issue's text: the first is whole, the second as far as it goes.
+    const cut = JSON_TEXT.indexOf('"text"', second) + 15;
+    const d = extractDraft(JSON_TEXT.slice(0, cut))!;
+    expect(d.key_issues).toHaveLength(2);
+    expect(d.key_issues![0]).toEqual(SAMPLE_NEWS_REPORT.key_issues[0]);
+    expect(SAMPLE_NEWS_REPORT.key_issues[1]!.text.startsWith(d.key_issues![1]!.text)).toBe(true);
+    expect(d.key_issues![1]!.signal).toBe("");
+    expect(d.reviews).toBeUndefined();
+    // A brace inside a string doesn't end anything.
+    const tricky = '{"verdict":{"rating":"mixed","trust_score":50,"confidence":"low","tag":"x","headline":"h"},"key_issues":[{"label":"A","text":"Uses } and ] in text","signal":"neutral","source_url":""},{"label":"B","text":"Next';
+    expect(extractDraft(tricky)!.key_issues!.map((k) => k.text)).toEqual(["Uses } and ] in text", "Next"]);
+    // What people say shows once its text has started.
+    const reviews = JSON_TEXT.indexOf('"reviews"');
+    expect(extractDraft(JSON_TEXT.slice(0, JSON_TEXT.indexOf('"text"', reviews) + 12))!.reviews).toMatchObject({ kind: SAMPLE_NEWS_REPORT.reviews.kind, tone: SAMPLE_NEWS_REPORT.reviews.tone });
   });
 
   it("gives a true story with the wrong date at least 50 while it's written, too", () => {

@@ -200,6 +200,67 @@ describe("HTTP API", () => {
       expect((await store.get(res.body.id))!.input).toMatchObject({ source: "app", mode: "quick" });
     });
 
+    it("tells the banner the verdict as soon as its headline is written, while the rest is still being written", async () => {
+      const { app } = await makeApp();
+      const job = jobs.create();
+      job.progress({ type: "writing" });
+      const base = { rating: "untrustworthy", trust_score: 12, confidence: "high", headline: "Copycat store selling fake bags", summary: "", explanation: "", tag: "Likely scam store" };
+      job.progress({ type: "draft", draft: { ...base, settled: false } });
+      const early = await request(app).get("/api/jobs").expect(200);
+      expect(early.body.jobs[0].verdict).toBeUndefined();
+      job.progress({ type: "draft", draft: { ...base, settled: true } });
+      const settled = await request(app).get("/api/jobs").expect(200);
+      expect(settled.body.jobs[0]).toMatchObject({ status: "running", verdict: { rating: "untrustworthy", trust_score: 12, headline: "Copycat store selling fake bags", tag: "Likely scam store" } });
+      job.fail("internal", "boom");
+    });
+
+    it("answers Ask AI questions about a finished scoop (a sample answer in demo mode)", async () => {
+      const { app } = await makeApp();
+      const res = await request(app).post("/api/analyze").field("text", "Shark on the highway").expect(202);
+      await waitForJob(res.body.id);
+      const answer = await request(app)
+        .post(`/api/reports/${res.body.id}/ask`)
+        .send({ question: "Where are the original photos from?", history: [{ role: "user", text: "Is it real?" }, { role: "assistant", text: "No." }] })
+        .expect(200);
+      expect(answer.body.answer).toMatch(/demo mode/);
+      expect(answer.body.answer).toContain("Where are the original photos from?");
+      expect(Array.isArray(answer.body.links)).toBe(true);
+      await request(app).post(`/api/reports/${res.body.id}/ask`).send({ question: "  " }).expect(400);
+      await request(app).post("/api/reports/nope-nope-nope/ask").send({ question: "Hi?" }).expect(404);
+    });
+
+    it("asks Claude with the scoop's report, the conversation so far, and the new question", async () => {
+      const { app, store } = await makeApp();
+      const res = await request(app).post("/api/analyze").attach("files", await solidPng(300, 500), "post.png").field("text", "Shark on the highway").expect(202);
+      await waitForJob(res.body.id);
+      // The same scoop as if Claude had made it, on a server with Claude.
+      await store.save({ ...(await store.get(res.body.id))!, demo: false });
+      const calls: unknown[] = [];
+      const claude: Streamer = async (params) => {
+        calls.push(params);
+        return {
+          content: [{ type: "text", text: "The two **originals** are from 2011.", citations: [{ type: "web_search_result_location", url: "https://example.org/a", title: "Example", cited_text: "", encrypted_index: "" }] }],
+          stop_reason: "end_turn",
+        } as never;
+      };
+      const live = createApp({ config: testConfig({ dataDir: dir }), streamer: claude, store, jobs, log: () => {} });
+      const answer = await request(live)
+        .post(`/api/reports/${res.body.id}/ask`)
+        .send({ question: "Where are they from?", history: [{ role: "user", text: "Is it real?" }, { role: "assistant", text: "No." }] })
+        .expect(200);
+      expect(answer.body).toEqual({ answer: "The two originals are from 2011.", links: [{ title: "Example", url: "https://example.org/a" }] });
+      const p = calls[0] as { model: string; messages: { role: string; content: unknown }[]; output_config: { effort: string } };
+      expect(p.model).toBe("claude-opus-5-5");
+      expect(p.output_config.effort).toBe("low");
+      expect(p.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+      const first = p.messages[0]!.content as { type: string; text?: string; cache_control?: unknown }[];
+      expect(first.map((b) => b.type)).toEqual(["image", "text", "text"]);
+      expect(first[1]!.text).toContain("<scoop>");
+      expect(first[1]!.cache_control).toEqual({ type: "ephemeral" });
+      expect(first[2]!.text).toBe("Is it real?");
+      expect(p.messages[2]!.content).toBe("Where are they from?");
+    });
+
     it("includes the newest verdict draft in the job state while it runs, for clients that poll", async () => {
       const { app } = await makeApp();
       const job = jobs.create();

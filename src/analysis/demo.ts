@@ -39,7 +39,7 @@ export const SAMPLE_NEWS_REPORT: Report = {
   summary: `${DEMO_NOTICE} Don't share it: the shark photo is a 2011 fake. For real flood updates, follow your local emergency officials.`,
   background: {
     simple:
-      "Every time a big hurricane hits the US, the same photo of a shark swimming next to cars on a flooded highway goes viral again. " +
+      "Every time a big hurricane hits the US, the same photo of a shark swimming next to cars on a flooded highway spreads widely again. " +
       "It started circulating in 2011 and has been re-shared with new captions for almost every major storm since.",
     sections: [
       {
@@ -89,7 +89,7 @@ export const SAMPLE_NEWS_REPORT: Report = {
       },
     ],
     source_assessment:
-      "The page was created recently, has no listed owner, and mainly posts viral storm content with emergency-style captions. It is not affiliated with any news organization or weather service.",
+      "The page was created recently, has no listed owner, and mainly posts widely shared storm content with emergency-style captions. It is not affiliated with any news organization or weather service.",
     context: "The photo predates the current storm by many years and has been re-captioned for each new hurricane.",
     manipulation_tactics: ["False urgency (\"right now\", \"stay inside\")", "Fear-based engagement bait", "Recycled image presented as new"],
   },
@@ -132,15 +132,16 @@ export const SAMPLE_NEWS_REPORT: Report = {
       supports: "Documents the image's history and the two original photos it was built from.",
     },
     {
-      title: "Viral storm hoaxes to ignore (example)",
+      title: "Storm hoaxes to ignore (example)",
       url: "https://example.org/storm-hoaxes",
       supports: "Lists the shark photo among recurring hurricane hoaxes.",
     },
   ],
   alternatives: [
-    { name: "Fact-check (example)", why: "Traces the photo to two 2011 originals", url: "https://example.org/fact-check/shark-highway-photo" },
-    { name: "National Weather Service", why: "Official, up-to-date flood warnings", url: "" },
+    { name: "The 'shark on the highway' photo is fake (example)", why: "Example fact-check: traces it to two 2011 photos", url: "https://example.org/fact-check/shark-highway-photo" },
+    { name: "Storm hoaxes to ignore (example)", why: "Example outlet: lists the shark photo among repeat hoaxes", url: "https://example.org/storm-hoaxes" },
   ],
+  questions: ["Where are the two original photos from?", "Why does this photo come back every storm?", "How can I spot a fake storm photo?"],
   limitations: [
     "Demo data: no real analysis was performed.",
     "Reverse image search was not available; provenance relies on published fact-checks.",
@@ -253,6 +254,7 @@ export const SAMPLE_VENDOR_REPORT: Report = {
     { name: "The brand's own store", why: "Real bags, returns, and card protection", url: "" },
     { name: "Authorized retailers", why: "Listed on the brand's site; genuine stock", url: "" },
   ],
+  questions: ["Can I get my money back if I paid?", "Where can I buy this bag safely?", "How do I report this store?"],
   limitations: ["Demo data: no real analysis was performed."],
 };
 
@@ -294,6 +296,7 @@ export const SAMPLE_NOTHING_REPORT: Report = {
   recommendations: ["No action needed."],
   sources: [],
   alternatives: [],
+  questions: [],
   limitations: ["Demo data: no real analysis was performed."],
 };
 
