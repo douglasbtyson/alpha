@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { analyze, AnalysisError, type KnowledgeAccess, type Streamer, type TurnTiming } from "../analysis/analyzer.js";
 import { ASK_LIMITS, askClaude, askParams, cleanHistory, demoAnswer } from "../analysis/ask.js";
-import { productView, type FindKind } from "../analysis/finds.js";
+import { productView, trendingView, type FindKind } from "../analysis/finds.js";
 import { lookupDomain, type DomainInfo } from "../analysis/domain.js";
 import { evidenceDomains, InputError, prepareEvidence, resolveDomains, type PreparedEvidence } from "../analysis/evidence.js";
 import { focusCovers, formatGroups, formatStories, groupUrls, modeCovers, type KnowledgeBase, type StoryCard } from "../knowledge/base.js";
@@ -1106,6 +1106,7 @@ export function createApp(deps: AppDeps): express.Express {
     res.json({
       ...rec,
       products: rec.products ? productView(rec.products) : rec.products,
+      trending: rec.trending ? trendingView(rec.trending) : rec.trending,
       story: story ? { id: story.card.id, title: story.card.title, checks: members.length, members } : null,
     });
   });
@@ -1187,7 +1188,8 @@ export function createApp(deps: AppDeps): express.Express {
    * the look-up (unless TROONOOZ_FIND_EARLY is off) and answers 202 { status: "finding" } at once;
    * otherwise the request waits for what's found and answers { status: "done", products | trending }.
    * Products are the ones shown so far, each with its AI Value (see value.ts), and asking for them
-   * starts finding the next five ahead, for Show More.
+   * starts finding the next five ahead, for Show More. Trending Posts are the ones shown so far too,
+   * and tapping Trending Posts (any request but the scoop being opened) starts finding five more ahead.
    */
   const findRoute = (kind: FindKind) => async (req: express.Request, res: express.Response) => {
     const id = String(req.params.id);
@@ -1197,7 +1199,12 @@ export function createApp(deps: AppDeps): express.Express {
       return;
     }
     const send = (r: typeof rec) => {
-      if (kind === "trending") return void res.json({ status: "done", trending: r.trending });
+      if (kind === "trending") {
+        res.json({ status: "done", trending: trendingView(r.trending!) });
+        // The reader opened Trending Posts: have the next five ready for Show More.
+        if (req.query.start !== "view") finder.ahead(r, "trending");
+        return;
+      }
       res.json({ status: "done", products: productView(r.products!) });
       // The reader is looking: have the next five ready for Show More.
       finder.ahead(r);
@@ -1249,6 +1256,17 @@ export function createApp(deps: AppDeps): express.Express {
       return;
     }
     await answerWith(res, "Show More", () => finder.more(rec), (r) => res.json({ status: "done", products: productView(r.products!) }));
+  });
+
+  /** Show More on Trending Posts: shows the next five (found ahead when they could be) and answers with the list, like GET …/trending. */
+  app.post("/api/reports/:id/trending/more", requireAuth, async (req, res) => {
+    const id = String(req.params.id);
+    const rec = ID_RE.test(id) && mine(res, id) ? await store.get(id) : null;
+    if (!rec) {
+      res.status(404).json({ error: "not_found", message: "No such report." });
+      return;
+    }
+    await answerWith(res, "Show More", () => finder.more(rec, "trending"), (r) => res.json({ status: "done", trending: trendingView(r.trending!) }));
   });
 
   app.use("/api", (_req, res) => {

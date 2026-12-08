@@ -2,7 +2,7 @@ import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Image, LayoutAnimation, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import type { Client } from "../lib/api";
-import { AI_VALUE_NOTE, BATCH, loadFinds, loadMore, moreState, productRows, remembered, rowTag, trendingItems, valueText, type ProductRow } from "../lib/finds";
+import { AI_VALUE_NOTE, BATCH, loadFinds, loadMore, loadMorePosts, moreState, productRows, refreshPosts, remembered, rowTag, trendingItems, valueText, type ProductRow } from "../lib/finds";
 import { withAlpha } from "../lib/glass";
 import { useColors } from "../lib/theme";
 import type { ProductFinds, TrendingFinds } from "../lib/types";
@@ -21,7 +21,7 @@ function failure(err: unknown): string {
   return (err as Error)?.message || "troonooz couldn't find these just now.";
 }
 
-function useFind<T>(start: () => Promise<T | null>, have: T | null): { value: T | null; error: string | null; retry(): void; set(v: T): void } {
+function useFind<T>(start: () => Promise<T | null>, have: T | null): { value: T | null; error: string | null; retry(): void; set(v: T | ((cur: T | null) => T | null)): void } {
   const [value, setValue] = useState<T | null>(have);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
@@ -52,6 +52,55 @@ function Waiting({ text }: { text: string }) {
       <Text style={[styles.waitText, { color: c.text2 }]}>{text}</Text>
     </View>
   );
+}
+
+/** The Show More button under Similar Products and Trending Posts: adds the next five, found ahead when they could be. */
+function MoreButton({ label, enabled, loading, hint, onPress }: { label: string; enabled: boolean; loading: boolean; hint: string; onPress(): void }) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!enabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={enabled ? hint : undefined}
+      accessibilityState={{ disabled: !enabled, busy: loading }}
+      style={({ pressed }) => [
+        styles.moreButton,
+        { borderColor: withAlpha(c.link, 0.55), backgroundColor: withAlpha(c.link, pressed ? 0.22 : 0.1), opacity: enabled || loading ? 1 : 0.5 },
+      ]}
+    >
+      {loading ? <ActivityIndicator size="small" color={c.link} /> : null}
+      <Text style={[styles.moreText, { color: c.link }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Show More for a list: the next five from the server, with whether it's finding them, what went wrong, and how many the last one added. */
+function useShowMore<T>(load: () => Promise<T | null>, set: (v: T) => void, count: (v: T) => number, current: T | null, reduceMotion: boolean) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [lastAdded, setLastAdded] = useState<number | null>(null);
+  const run = async () => {
+    if (loading || !current) return;
+    if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
+    setLoading(true);
+    setError(null);
+    try {
+      const before = count(current);
+      const next = await load();
+      if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(220, "easeInEaseOut", "opacity"));
+      if (next) {
+        set(next);
+        setLastAdded(count(next) - before);
+      }
+    } catch (e) {
+      setError(failure(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+  return { loading, error, lastAdded, run };
 }
 
 function Failed({ text, onRetry, children }: { text: string; onRetry(): void; children?: ReactNode }) {
@@ -97,9 +146,7 @@ export function ProductsScreen({
 }) {
   const c = useColors();
   const finds = useFind<ProductFinds>(() => (client ? loadFinds(client, reportId, "products") : Promise.reject(new Error("Connect to your troonooz computer first."))), remembered(reportId, "products"));
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [moreError, setMoreError] = useState<string | null>(null);
-  const [lastAdded, setLastAdded] = useState<number | null>(null);
+  const showMore = useShowMore(() => (client ? loadMore(client, reportId) : Promise.resolve(null)), finds.set, (f) => f.products.length, finds.value, reduceMotion);
 
   if (!finds.value) {
     if (finds.error) return <Failed text={finds.error} onRetry={finds.retry}>{fallback}</Failed>;
@@ -107,27 +154,7 @@ export function ProductsScreen({
   }
   const f = finds.value;
   const rows = productRows(f);
-  const more = moreState(f, loadingMore, lastAdded);
-
-  const showMore = async () => {
-    if (!client || !more.enabled) return;
-    if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
-    setLoadingMore(true);
-    setMoreError(null);
-    try {
-      const before = f.products.length;
-      const next = await loadMore(client, reportId);
-      if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(220, "easeInEaseOut", "opacity"));
-      if (next) {
-        finds.set(next);
-        setLastAdded(next.products.length - before);
-      }
-    } catch (e) {
-      setMoreError(failure(e));
-    } finally {
-      setLoadingMore(false);
-    }
-  };
+  const more = moreState(f, showMore.loading, showMore.lastAdded);
 
   return (
     <View>
@@ -137,7 +164,10 @@ export function ProductsScreen({
             <View style={styles.colThumb} />
             <Text style={[styles.thText, styles.colName, { color: c.text3 }]}>Name</Text>
             <Text style={[styles.thText, styles.colPrice, { color: c.text3 }]}>Price</Text>
-            <Text style={[styles.thText, styles.colValue, { color: c.text3 }]}>AI Value</Text>
+            {/* What AI Value means is read out by VoiceOver, with no note under the table (the owner asked to remove it in December 2026). */}
+            <Text style={[styles.thText, styles.colValue, { color: c.text3 }]} accessibilityHint={AI_VALUE_NOTE}>
+              AI Value
+            </Text>
           </View>
           {rows.map((r, i) => (
             <ProductRowView key={r.id} row={r} color={color} picture={r.scooped ? r.image ?? scoopedPicture ?? null : r.image} last={i === rows.length - 1} onOpenUrl={onOpenUrl} />
@@ -145,25 +175,10 @@ export function ProductsScreen({
         </View>
       ) : null}
       {f.products.length === 0 ? <Text style={[styles.waitText, styles.failed, { color: c.text2 }]}>No similar products from other brands turned up.</Text> : null}
-      {moreError ? <Text style={[styles.waitText, styles.failed, { color: c.text2 }]}>{moreError}</Text> : null}
+      {showMore.error ? <Text style={[styles.waitText, styles.failed, { color: c.text2 }]}>{showMore.error}</Text> : null}
       {f.products.length ? (
-        <Pressable
-          onPress={showMore}
-          disabled={!more.enabled}
-          accessibilityRole="button"
-          accessibilityLabel={more.label}
-          accessibilityHint={more.enabled ? `Adds up to ${BATCH} more similar products` : undefined}
-          accessibilityState={{ disabled: !more.enabled, busy: loadingMore }}
-          style={({ pressed }) => [
-            styles.moreButton,
-            { borderColor: withAlpha(c.link, 0.55), backgroundColor: withAlpha(c.link, pressed ? 0.22 : 0.1), opacity: more.enabled || loadingMore ? 1 : 0.5 },
-          ]}
-        >
-          {loadingMore ? <ActivityIndicator size="small" color={c.link} /> : null}
-          <Text style={[styles.moreText, { color: c.link }]}>{more.label}</Text>
-        </Pressable>
+        <MoreButton label={more.label} enabled={more.enabled && Boolean(client)} loading={showMore.loading} hint={`Adds up to ${BATCH} more similar products`} onPress={showMore.run} />
       ) : null}
-      <Text style={[styles.note, { color: c.text3 }]}>{AI_VALUE_NOTE}</Text>
     </View>
   );
 }
@@ -220,19 +235,35 @@ function Thumb({ uri, initial, color, cover }: { uri: string | null; initial: st
 }
 
 /**
- * Trending Posts: a feed of pages and social posts people are sharing about the same story, each its
- * site in light blue over its headline in bold, then who posted it and what it adds, and when and how
- * widely it's shared. Tap one to open it.
+ * Trending Posts: a feed of pages and social posts people are sharing about the same story. Each is
+ * who posted it in light blue, a colon, and its headline in bold, on one line ("AP News: Shark photo
+ * is from 2011"), then under it when it was posted, what it adds, and how widely it's shared (the
+ * owner asked for this in December 2026; who posted it shows only once). Tap one to open it. Under
+ * them, a Show More button adds the next five, as under Similar Products.
  */
-export function TrendingScreen({ reportId, client, onOpenUrl, fallback }: { reportId: string; client: Client | null; onOpenUrl(url: string): void; fallback: ReactNode }) {
+export function TrendingScreen({ reportId, client, reduceMotion, onOpenUrl, fallback }: { reportId: string; client: Client | null; reduceMotion: boolean; onOpenUrl(url: string): void; fallback: ReactNode }) {
   const c = useColors();
   const finds = useFind<TrendingFinds>(() => (client ? loadFinds(client, reportId, "trending") : Promise.reject(new Error("Connect to your troonooz computer first."))), remembered(reportId, "trending"));
+  const showMore = useShowMore(() => (client ? loadMorePosts(client, reportId) : Promise.resolve(null)), finds.set, (f) => f.posts.length, finds.value, reduceMotion);
+  // Posts already here (found when the scoop was opened): ask again, so the next five are found ahead.
+  useEffect(() => {
+    if (!client || !remembered(reportId, "trending")) return;
+    let alive = true;
+    void refreshPosts(client, reportId).then((next) => {
+      if (alive && next) finds.set((cur) => (cur && cur.posts.length > next.posts.length ? cur : next));
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client, reportId]);
   if (!finds.value) {
     if (finds.error) return <Failed text={finds.error} onRetry={finds.retry}>{fallback}</Failed>;
     return <Waiting text="Finding what people are sharing about this…" />;
   }
   const items = trendingItems(finds.value);
   if (!items.length) return <>{fallback}</>;
+  const more = moreState(finds.value, showMore.loading, showMore.lastAdded);
   return (
     <View style={styles.feed}>
       {items.map((t, i) => (
@@ -243,19 +274,26 @@ export function TrendingScreen({ reportId, client, onOpenUrl, fallback }: { repo
             disabled={!t.link}
             style={({ pressed }) => [pressed ? styles.pressed : null]}
             accessibilityRole="link"
-            accessibilityLabel={`${t.title}. ${t.source}. ${t.what}`}
+            accessibilityLabel={[t.source ? `${t.source}: ${t.title}` : t.title, t.sub].filter(Boolean).join(". ")}
             accessibilityHint={t.link ? `Opens ${t.link.name}` : undefined}
           >
-            {t.link ? <Text style={[styles.feedSite, { color: c.link }]}>{t.link.name}</Text> : null}
-            <Text style={[styles.feedTitle, { color: c.text }]}>{t.title}</Text>
-            <Text style={[styles.why, { color: c.text2 }]}>
-              <Text style={styles.strong}>{t.source}</Text>
-              {t.what ? `: ${t.what}` : ""}
+            <Text style={[styles.feedTitle, { color: c.text }]}>
+              {t.source ? <Text style={{ color: c.link }}>{t.source}: </Text> : null}
+              {t.title}
             </Text>
-            {t.meta ? <Text style={[styles.meta, { color: c.text3 }]}>{t.meta}</Text> : null}
+            {t.sub ? (
+              <Text style={[styles.why, { color: c.text2 }]}>
+                {t.posted ? <Text style={{ color: c.text3 }}>{t.posted}</Text> : null}
+                {t.posted && (t.what || t.engagement) ? " · " : ""}
+                {t.what}
+                {t.engagement ? <Text style={{ color: c.text3 }}>{`${t.what ? " · " : ""}${t.engagement}`}</Text> : null}
+              </Text>
+            ) : null}
           </Pressable>
         </View>
       ))}
+      {showMore.error ? <Text style={[styles.waitText, styles.failedFeed, { color: c.text2 }]}>{showMore.error}</Text> : null}
+      <MoreButton label={more.label} enabled={more.enabled && Boolean(client)} loading={showMore.loading} hint={`Adds up to ${BATCH} more posts`} onPress={showMore.run} />
     </View>
   );
 }
@@ -267,6 +305,7 @@ const styles = StyleSheet.create({
   waiting: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: PAD, paddingVertical: 14 },
   waitText: { flex: 1, fontSize: 14.5, lineHeight: 20 },
   failed: { paddingHorizontal: PAD, paddingTop: 10, paddingBottom: 4 },
+  failedFeed: { paddingTop: 10, paddingBottom: 4 },
   why: { fontSize: 13, lineHeight: 17 },
   table: { marginTop: 2 },
   tr: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
@@ -287,12 +326,9 @@ const styles = StyleSheet.create({
   tag: { fontSize: 11.5, fontWeight: "700", lineHeight: 15, marginTop: 1 },
   bar: { width: 50, height: 4, borderRadius: 2, marginTop: 3, overflow: "hidden" },
   barFill: { height: 4, borderRadius: 2 },
-  moreButton: { alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10, paddingHorizontal: 22, paddingVertical: 8, borderRadius: 18, borderWidth: 1.5 },
+  moreButton: { alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, marginBottom: 4, paddingHorizontal: 22, paddingVertical: 8, borderRadius: 18, borderWidth: 1.5 },
   moreText: { fontSize: 15, fontWeight: "800", lineHeight: 20 },
-  note: { fontSize: 12, lineHeight: 16, paddingHorizontal: 12, paddingTop: 10 },
   feed: { paddingHorizontal: PAD + 1, paddingTop: 8 },
   rule: { height: StyleSheet.hairlineWidth, marginVertical: 10 },
-  feedSite: { fontSize: 12, fontWeight: "700", lineHeight: 16, letterSpacing: 0.3, textTransform: "uppercase" },
   feedTitle: { fontSize: 15.5, fontWeight: "800", lineHeight: 20, marginTop: 1, marginBottom: 2 },
-  meta: { fontSize: 12.5, lineHeight: 17, marginTop: 2 },
 });

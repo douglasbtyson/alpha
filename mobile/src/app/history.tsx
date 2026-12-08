@@ -97,7 +97,7 @@ function ReportRow({ item, image }: { item: RecordSummary; image: { uri: string;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${auditTime(item.created_at)}. ${title}. ${ratingLabel}${item.rating === "nothing_to_check" ? "" : `, trust score ${item.trust_score}`}.`}
+      accessibilityLabel={`${auditTime(item.created_at)}. ${title}. ${ratingLabel}${item.rating === "nothing_to_check" ? "" : `, trust score ${scoreText(item.trust_score, item.rating)}`}.`}
       onPress={() => router.push({ pathname: "/report/[id]", params: { id: item.id } })}
       style={({ pressed }) => [styles.row, { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.85 : 1 }]}
     >

@@ -8,7 +8,8 @@
  *    each with its brand, what kind of product it is, its price, its page and the picture its
  *    page names (thumbs.ts), and what the table needs for its AI Value (see value.ts).
  *  - Trending Posts, for a post, article, or claim: 3-6 pages and social posts people are sharing
- *    now about the same story or topic.
+ *    now about the same story or topic, then five more at a time (found ahead of each Show More
+ *    once the reader opens Trending Posts).
  *
  * Claude searches the web a few times and lists what it found with a tool. A link is kept only when
  * the searches surfaced that very page, so nothing made up is shown: a product whose page didn't
@@ -33,6 +34,8 @@ type MessageParams = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
 type ContentBlock = Anthropic.Beta.BetaContentBlockParam;
 
 export type FindKind = "products" | "trending";
+/** A look-up: the first of a kind, or five more of it for Show More ("more" is more similar products). */
+export type LookKind = FindKind | "more" | "more-trending";
 
 /** How many to find, and the searches each look-up may make. */
 export const FIND_LIMITS = {
@@ -40,9 +43,11 @@ export const FIND_LIMITS = {
   batch: 5,
   /** The longest the list gets. */
   maxProducts: 30,
+  /** The first Trending Posts look-up lists 3-6; each Show More adds up to five (`batch`), up to `maxPosts`. */
   minPosts: 3,
-  maxPosts: 6,
-  searches: { products: 5, more: 3, trending: 4 },
+  firstPosts: 6,
+  maxPosts: 30,
+  searches: { products: 5, more: 3, trending: 4, "more-trending": 3 },
   /** Room for the thinking higher effort brings (Similar Products run at high effort). */
   maxTokens: 16000,
 };
@@ -115,10 +120,24 @@ export interface TrendingPost {
 }
 
 export interface TrendingFinds {
+  /** Every post found, in order: the first `shown` are on the list, the rest found ahead for Show More. */
   posts: TrendingPost[];
+  /** How many the reader has been shown (all of them when missing, as in lists found before Show More). */
+  shown?: number;
+  /** A look-up for more found nothing new: Show More has nothing left to find. */
+  exhausted?: boolean;
   found_at: string;
   searches: string[];
   model: string;
+}
+
+/** Trending Posts as the app gets them: only the ones shown so far, with what Show More can do. */
+export interface TrendingView extends TrendingFinds {
+  shown: number;
+  /** Found ahead and waiting for Show More. */
+  ready: number;
+  /** Show More can add more (found ahead, or more can be looked for). */
+  more: boolean;
 }
 
 const ProductInput = z.object({
@@ -151,7 +170,7 @@ const TrendingInput = z.object({
     .array(
       z.object({
         title: z.string().describe("Its headline, or what the post says, shortened if needed (under 80 characters)."),
-        source: z.string().describe('Who posted it and where, short: "AP News", "r/weather on Reddit", "@NWS on X", "YouTube: WFLA News".'),
+        source: z.string().describe('Who posted it and where, short: "AP News", "r/weather on Reddit", "@NWS on X", "WFLA News on YouTube". The app shows it before the headline, followed by a colon.'),
         what: z.string().describe("What it adds about the story, in about 10 words (under 70 characters)."),
         url: z.string().describe("Its page, exactly as it appeared in your search results."),
         kind: z.enum(["news", "social", "video", "forum", "blog", "other"]),
@@ -206,18 +225,26 @@ export function findContext(record: FindRecord): string {
   return `Here is what the reader scooped, and what troonooz found.\n\n<scoop>\n${JSON.stringify(context, null, 1)}\n</scoop>`;
 }
 
-/** What to look for. `already` lists products shown so far (for Show More). */
-export function findInstruction(kind: FindKind | "more", already: FoundProduct[] = []): string {
+/** What to look for. `already` lists what's been found so far (for Show More): products, or posts. */
+export function findInstruction(kind: LookKind, already: FoundProduct[] | TrendingPost[] = []): string {
+  if (kind === "more-trending") {
+    const listed = (already as TrendingPost[]).map((p) => `${p.source ? `${p.source}: ` : ""}${p.title} (${p.url})`).join("; ");
+    return (
+      `The reader wants more. Find ${FIND_LIMITS.batch} more pages and social posts that people are sharing now about the same story or topic, different from the ones already listed: ${listed}. ` +
+      "Recent news pages, and posts or threads on X, Reddit, TikTok, YouTube, Instagram, Facebook, or forums, that are widely shared or discussed; a mix of kinds, the most relevant and most widely shared first. " +
+      `Make up to ${FIND_LIMITS.searches["more-trending"]} searches, then call ${TRENDING_TOOL} with only the new ones.`
+    );
+  }
   if (kind === "trending") {
     return (
-      `Find ${FIND_LIMITS.minPosts}-${FIND_LIMITS.maxPosts} pages and social posts that people are sharing now about the same story or topic as this material: ` +
+      `Find ${FIND_LIMITS.minPosts}-${FIND_LIMITS.firstPosts} pages and social posts that people are sharing now about the same story or topic as this material: ` +
       "recent news pages, and posts or threads on X, Reddit, TikTok, YouTube, Instagram, Facebook, or forums, that are widely shared or discussed. " +
       "Prefer the last few days, the most widely shared, and a mix of kinds (news and social). They can be about the same story, a closely related one, or the topic it's part of; they don't have to agree with the material. " +
       `Make up to ${FIND_LIMITS.searches.trending} searches, then call ${TRENDING_TOOL}.`
     );
   }
   if (kind === "more") {
-    const shown = already.map((p) => `${p.name}${p.brand ? ` (${p.brand})` : ""}`).join("; ");
+    const shown = (already as FoundProduct[]).map((p) => `${p.name}${p.brand ? ` (${p.brand})` : ""}`).join("; ");
     return (
       `The reader wants more similar products. Find ${FIND_LIMITS.batch} more similar products, each from a different brand than the original and than every product already listed: ${shown}. ` +
       `The best matches left: the same kind of product, similar style, use and price range, from well-known brands and reputable stores. ` +
@@ -235,9 +262,9 @@ export function findInstruction(kind: FindKind | "more", already: FoundProduct[]
 export async function findParams(
   record: FindRecord,
   original: { buffer: Buffer; mimeType: string } | null,
-  kind: FindKind | "more",
+  kind: LookKind,
   config: Config,
-  already: FoundProduct[] = [],
+  already: FoundProduct[] | TrendingPost[] = [],
 ): Promise<MessageParams> {
   const content: ContentBlock[] = [];
   if (original) {
@@ -249,7 +276,7 @@ export async function findParams(
     }
   }
   content.push({ type: "text", text: findContext(record) }, { type: "text", text: findInstruction(kind, already) });
-  const trending = kind === "trending";
+  const trending = kind === "trending" || kind === "more-trending";
   const model = config.findModel;
   return {
     model,
@@ -263,7 +290,7 @@ export async function findParams(
       {
         type: "web_search_20260209",
         name: "web_search",
-        max_uses: FIND_LIMITS.searches[kind === "more" ? "more" : kind],
+        max_uses: FIND_LIMITS.searches[kind],
         allowed_callers: ["direct"],
       },
       {
@@ -383,16 +410,18 @@ export function cleanProducts(input: unknown, ledger: UrlLedger, already: FoundP
   return { original, products };
 }
 
-/** The posts Claude listed, checked: only pages the searches surfaced, no repeats. */
-export function cleanTrending(input: unknown, ledger: UrlLedger): TrendingPost[] {
+/** The posts Claude listed, checked: only pages the searches surfaced, none already found (`already`), no repeats. */
+export function cleanTrending(input: unknown, ledger: UrlLedger, already: TrendingPost[] = [], limit: number = FIND_LIMITS.firstPosts): TrendingPost[] {
   const parsed = TrendingInput.safeParse(input);
   if (!parsed.success) return [];
   const out: TrendingPost[] = [];
+  const titleKey = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const known = [...already];
   for (const p of parsed.data.posts) {
     const url = (p.url ?? "").trim();
-    if (!/^https?:\/\//i.test(url) || !ledger.has(url) || out.some((o) => o.url === url)) continue;
+    if (!/^https?:\/\//i.test(url) || !ledger.has(url) || known.some((o) => o.url === url)) continue;
     const title = one(titleWithoutViral(lessViral(p.title)), 100);
-    if (!title) continue;
+    if (!title || known.some((o) => titleKey(o.title) === titleKey(title))) continue;
     out.push({
       title,
       source: one(p.source, 50),
@@ -403,7 +432,8 @@ export function cleanTrending(input: unknown, ledger: UrlLedger): TrendingPost[]
       posted: one(p.posted, 30) || null,
       engagement: one(lessViral(p.engagement), 40) || null,
     });
-    if (out.length >= FIND_LIMITS.maxPosts) break;
+    known.push(out[out.length - 1]!);
+    if (out.length >= limit) break;
   }
   return out;
 }
@@ -438,15 +468,25 @@ export async function findMoreProducts(params: MessageParams, have: ProductFinds
   return { products: await (opts.images ?? pageImages)(products, opts.signal), searches: ledger.queries };
 }
 
-/** How many similar products the reader has been shown. */
-export function shownOf(f: ProductFinds): number {
-  const n = typeof f.shown === "number" && Number.isFinite(f.shown) ? f.shown : f.products.length;
-  return Math.max(0, Math.min(f.products.length, n));
+/** How many have been found: similar products, or trending posts. */
+export function foundOf(f: ProductFinds | TrendingFinds): number {
+  return "posts" in f ? f.posts.length : f.products.length;
+}
+
+/** The longest the list gets. */
+export function capOf(f: ProductFinds | TrendingFinds): number {
+  return "posts" in f ? FIND_LIMITS.maxPosts : FIND_LIMITS.maxProducts;
+}
+
+/** How many similar products (or trending posts) the reader has been shown. */
+export function shownOf(f: ProductFinds | TrendingFinds): number {
+  const n = typeof f.shown === "number" && Number.isFinite(f.shown) ? f.shown : foundOf(f);
+  return Math.max(0, Math.min(foundOf(f), n));
 }
 
 /** Whether to look for more now: fewer than a batch is found ahead of what's shown, and more may turn up. */
-export function wantsMore(f: ProductFinds): boolean {
-  return !f.exhausted && f.products.length < Math.min(shownOf(f) + FIND_LIMITS.batch, FIND_LIMITS.maxProducts);
+export function wantsMore(f: ProductFinds | TrendingFinds): boolean {
+  return !f.exhausted && foundOf(f) < Math.min(shownOf(f) + FIND_LIMITS.batch, capOf(f));
 }
 
 /** The list as the app and website get it: the products shown so far, each with its AI Value against the rest. */
@@ -457,10 +497,25 @@ export function productView(f: ProductFinds): ProductView {
   return { ...valued, shown, ready, more: shown < FIND_LIMITS.maxProducts && (ready > 0 || !f.exhausted) };
 }
 
-/** Finds trending pages and posts. */
+/** Finds the first trending pages and posts (3-6). */
 export async function findTrending(params: MessageParams, streamer: Streamer, signal?: AbortSignal): Promise<TrendingFinds> {
   const { input, ledger } = await runFind(params, TRENDING_TOOL, streamer, signal);
-  return { posts: cleanTrending(input, ledger), found_at: new Date().toISOString(), searches: ledger.queries, model: params.model };
+  const posts = cleanTrending(input, ledger);
+  return { posts, shown: posts.length, found_at: new Date().toISOString(), searches: ledger.queries, model: params.model };
+}
+
+/** Finds up to five more trending pages and posts, none of them found before (`have`). */
+export async function findMoreTrending(params: MessageParams, have: TrendingFinds, streamer: Streamer, signal?: AbortSignal): Promise<{ posts: TrendingPost[]; searches: string[] }> {
+  const { input, ledger } = await runFind(params, TRENDING_TOOL, streamer, signal);
+  const room = Math.max(0, FIND_LIMITS.maxPosts - have.posts.length);
+  return { posts: cleanTrending(input, ledger, have.posts, Math.min(FIND_LIMITS.batch, room)), searches: ledger.queries };
+}
+
+/** Trending Posts as the app and website get them: the posts shown so far, and whether Show More can add more. */
+export function trendingView(f: TrendingFinds): TrendingView {
+  const shown = shownOf(f);
+  const ready = f.posts.length - shown;
+  return { ...f, posts: f.posts.slice(0, shown), shown, ready, more: shown < FIND_LIMITS.maxPosts && (ready > 0 || !f.exhausted) };
 }
 
 /** The list as the app gets it: every product with its AI Value against the rest. */
@@ -525,5 +580,26 @@ export function demoTrending(record: FindRecord): TrendingFinds {
     { title: `People are sharing ${topic} again`, source: "r/example on Reddit", what: "Sample thread: readers trace where it came from.", url: "https://example.com/r/example/thread", site: "example.com", kind: "forum", posted: "Yesterday", engagement: "1,200 comments" },
     { title: `${topic}: the video everyone's posting`, source: "@example on X", what: "Sample post: the clip with a fact-check reply.", url: "https://example.com/x/status/1", site: "example.com", kind: "social", posted: "5 hours ago", engagement: "8K likes" },
   ];
-  return { posts, found_at: new Date().toISOString(), searches: [], model: "demo" };
+  return { posts, shown: posts.length, found_at: new Date().toISOString(), searches: [], model: "demo" };
+}
+
+const DEMO_SOURCES = ["Example Daily", "r/askexample on Reddit", "@examplefacts on X", "Example Report on YouTube", "Example Wire", "@examplenews on TikTok"];
+
+/** The next five sample posts in demo mode, after the ones found so far. */
+export function demoMoreTrending(record: FindRecord, have: TrendingFinds): TrendingPost[] {
+  const topic = record.report.content.subject || "this story";
+  const out: TrendingPost[] = [];
+  for (let i = have.posts.length; i < Math.min(have.posts.length + FIND_LIMITS.batch, FIND_LIMITS.maxPosts); i++) {
+    out.push({
+      title: `${topic}: sample follow-up ${i + 1}`,
+      source: DEMO_SOURCES[i % DEMO_SOURCES.length]!,
+      what: "Sample post: more people weighing in (demo mode).",
+      url: `https://example.com/more/${i + 1}`,
+      site: "example.com",
+      kind: i % 2 ? "social" : "news",
+      posted: `${i} days ago`,
+      engagement: i % 3 ? `${i * 300} likes` : null,
+    });
+  }
+  return out;
 }

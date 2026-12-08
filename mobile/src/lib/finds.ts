@@ -23,8 +23,10 @@ export type FindKind = "products" | "trending";
 export const BATCH = 5;
 /** The longest the list gets (the server stops there too). */
 export const MAX_PRODUCTS = 30;
+/** The longest Trending Posts gets (the server stops there too). */
+export const MAX_POSTS = 30;
 
-/** What the Similar Products table says AI Value is. */
+/** What AI Value is, read out by VoiceOver on the table's AI Value heading (nothing shows under the table). */
 export const AI_VALUE_NOTE =
   "AI Value is troonooz's 1–10 score for what you get for the price: quality and star ratings (weighted by how many reviews) count 60%, the price against the others here 40%.";
 
@@ -113,37 +115,54 @@ export function valueText(v: number | null): string {
   return v === null ? "–" : `${v}/10`;
 }
 
-/** What the Show More button says, and whether it can add more. */
-export function moreState(f: ProductFinds | null | undefined, loading: boolean, lastAdded: number | null): { label: string; enabled: boolean } {
+/** What a Show More button (Similar Products or Trending Posts) says, and whether it can add more. */
+export function moreState(f: ProductFinds | TrendingFinds | null | undefined, loading: boolean, lastAdded: number | null): { label: string; enabled: boolean } {
   if (loading) return { label: "Finding more…", enabled: false };
-  const n = f?.products.length ?? 0;
-  if (f?.more === false || n >= MAX_PRODUCTS || lastAdded === 0) return { label: "No more found", enabled: false };
+  const n = !f ? 0 : "posts" in f ? f.posts.length : f.products.length;
+  const max = f && "posts" in f ? MAX_POSTS : MAX_PRODUCTS;
+  if (f?.more === false || n >= max || lastAdded === 0) return { label: "No more found", enabled: false };
   return { label: "Show More", enabled: Boolean(f) };
 }
 
-/** One post of the Trending Posts feed. */
+/**
+ * One post of the Trending Posts feed (the owner asked for this layout in December 2026): who posted
+ * it, a colon, and its headline on one line ("AP News: Shark photo is from 2011"), then under it when
+ * it was posted, what it adds, and how widely it's shared. Who posted it shows only there.
+ */
 export interface TrendingItem {
   id: string;
-  title: string;
-  /** "AP News", "r/weather on Reddit". */
+  /** "AP News", "r/weather on Reddit"; the site's name when Claude gave none. */
   source: string;
+  title: string;
+  /** "2 days ago", when known. */
+  posted: string;
   what: string;
-  /** "2 days ago · 12K likes". */
-  meta: string;
+  /** "12K likes", when known. */
+  engagement: string;
+  /** The line under the headline, all of it: "2 days ago · Traces it to 2011 · 12K shares". */
+  sub: string;
   link?: BriefLink;
 }
+
+/** Who posted it, without the colon a source might end with, or repeat at the start of its headline. */
+const sourceKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 export function trendingItems(f: TrendingFinds | null | undefined): TrendingItem[] {
   return (f?.posts ?? [])
     .filter((p: TrendingPost) => one(p.title) && /^https?:\/\//i.test(p.url))
-    .map((p, i) => ({
-      id: `t-${i}`,
-      title: one(p.title),
-      source: one(p.source),
-      what: one(p.what),
-      meta: [one(p.posted), one(p.engagement)].filter(Boolean).join(" · "),
-      link: linkOf(p.url),
-    }));
+    .map((p, i) => {
+      const link = linkOf(p.url);
+      const source = one(p.source).replace(/[\s:]+$/, "") || link?.name || "";
+      // "AP News: AP News: Shark photo…" would name it twice: drop it from the headline.
+      let title = one(p.title);
+      const lead = /^([^:]{2,60}):\s+(.+)$/.exec(title);
+      if (source && lead && sourceKey(lead[1]!) === sourceKey(source)) title = lead[2]!;
+      const posted = one(p.posted);
+      // No period before the " · " that follows it.
+      const what = one(p.what).replace(/[.\s]+$/, "");
+      const engagement = one(p.engagement);
+      return { id: `t-${i}`, source, title, posted, what, engagement, sub: [posted, what, engagement].filter(Boolean).join(" · "), link };
+    });
 }
 
 // What's been found this session, by scoop: reopening a screen shows it at once.
@@ -193,6 +212,31 @@ export async function loadMore(client: Client, id: string): Promise<ProductFinds
   const a = await client.moreProducts(id);
   remember(id, "products", a.products);
   return a.products ?? null;
+}
+
+/** Show More on Trending Posts: the list with the next five (usually found ahead already). */
+export async function loadMorePosts(client: Client, id: string): Promise<TrendingFinds | null> {
+  const a = await client.moreTrending(id);
+  remember(id, "trending", a.trending);
+  return a.trending ?? null;
+}
+
+/**
+ * Trending Posts was opened with posts already here: ask the server again, which has the next five
+ * found ahead for Show More (it only does that once the reader opens Trending Posts), and brings
+ * whether Show More can add more. Never fails: the posts already here stay.
+ */
+export async function refreshPosts(client: Client, id: string): Promise<TrendingFinds | null> {
+  try {
+    const a = await client.finds(id, "trending", "tap");
+    const have = found.get(key(id, "trending")) as TrendingFinds | undefined;
+    // A Show More tapped meanwhile has more: keep that.
+    if (!a.trending || (have && have.posts.length > a.trending.posts.length)) return null;
+    remember(id, "trending", a.trending);
+    return a.trending;
+  } catch {
+    return null;
+  }
 }
 
 /** Forget what's been found (for tests). */

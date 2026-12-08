@@ -229,7 +229,7 @@ describe("HTTP API", () => {
       await request(app).post("/api/reports/nope-nope-nope/ask").send({ question: "Hi?" }).expect(404);
     });
 
-    it("finds Similar Products five at a time, always five ahead for Show More, and Trending Posts, and keeps them with the scoop", async () => {
+    it("finds Similar Products and Trending Posts five at a time, five ahead for Show More, and keeps them with the scoop", async () => {
       const { app } = await makeApp();
       const shop = await request(app).post("/api/analyze").field("text", "Designer bag store, 90% off, buy now").expect(202);
       await waitForJob(shop.body.id);
@@ -263,9 +263,23 @@ describe("HTTP API", () => {
 
       const story = await request(app).post("/api/analyze").field("text", "Shark on the highway").expect(202);
       await waitForJob(story.body.id);
-      const trending = await request(app).get(`/api/reports/${story.body.id}/trending`).expect(200);
-      expect(trending.body.trending.posts.length).toBeGreaterThanOrEqual(3);
+      const sid = story.body.id as string;
+      // Opening the scoop finds the first posts, but nothing ahead until Trending Posts is tapped.
+      expect([200, 202]).toContain((await request(app).get(`/api/reports/${sid}/trending?start=view`)).status);
+      const posted = async () => (await request(app).get(`/api/reports/${sid}`)).body.trending;
+      await until(async () => (await posted())?.shown === 3);
+      expect((await posted()).ready).toBe(0);
+      // Tapping it has the next five found ahead, and Show More shows them.
+      const trending = await request(app).get(`/api/reports/${sid}/trending`).expect(200);
+      expect(trending.body.trending.posts).toHaveLength(3);
+      expect(trending.body.trending).toMatchObject({ shown: 3, more: true });
+      await until(async () => (await posted())?.ready === 5);
+      const morePosts = await request(app).post(`/api/reports/${sid}/trending/more`).expect(200);
+      expect(morePosts.body.trending.posts).toHaveLength(8);
+      expect(morePosts.body.trending).toMatchObject({ shown: 8, more: true });
+      await until(async () => (await posted())?.ready === 5);
       await request(app).get("/api/reports/nope-nope-nope/products").expect(404);
+      await request(app).post("/api/reports/nope-nope-nope/trending/more").expect(404);
     });
 
     it("asks Claude with the scoop's report, the conversation so far, and the new question", async () => {

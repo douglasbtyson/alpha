@@ -2,7 +2,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { describe, expect, it } from "vitest";
 import { SAMPLE_NEWS_REPORT, SAMPLE_NOTHING_REPORT, SAMPLE_VENDOR_REPORT } from "../src/analysis/demo.js";
 import { SYSTEM_PROMPT } from "../src/analysis/prompts.js";
-import { NO_REVIEWS, normalizeReport, ReportSchema } from "../src/analysis/schema.js";
+import { NO_REVIEWS, normalizeReport, ReportSchema, shownScore } from "../src/analysis/schema.js";
 import { cleanPlatform, lessViral, titleWithoutViral, withoutDevice, withoutDeviceLead } from "../src/analysis/wording.js";
 
 const UNSUPPORTED = ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength", "minItems", "maxItems", "pattern"];
@@ -198,6 +198,13 @@ describe("report schema", () => {
     expect(r.news!.score).toBe(0);
     expect(r.media!.items[0]!.authenticity_score).toBe(42);
     expect(r.sources).toHaveLength(SAMPLE_NEWS_REPORT.sources.length);
+  });
+});
+
+describe("shown score", () => {
+  it("weights scores upward so 50 reads as 75, keeping 0 and 100", () => {
+    expect([0, 8, 30, 50, 60, 70, 90, 100].map(shownScore)).toEqual([0, 12, 45, 75, 80, 85, 95, 100]);
+    expect([-1, 101, Number.NaN].map(shownScore)).toEqual([0, 100, 0]);
   });
 });
 

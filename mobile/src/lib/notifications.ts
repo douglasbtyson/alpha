@@ -56,7 +56,7 @@ async function pushToken(): Promise<string> {
 
 /**
  * Tells your troonooz server how to reach this iPhone, whenever notifications are allowed and the
- * server changes, so it can say "Questionable · 38" when a check finishes. Also opens the right
+ * server changes, so it can say "Questionable · 57" when a check finishes. Also opens the right
  * check when a notification is tapped.
  */
 export function useNotifications(): { register(): Promise<void> } {

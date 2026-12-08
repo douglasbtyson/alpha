@@ -95,7 +95,7 @@ export function label(map: LabelMap, key: string): [string, Tone] {
   return map[key] ?? [key.replace(/_/g, " "), "neutral"];
 }
 
-/** Same bands as the trust score rubric: 85+ good, 70+ ok, 50+ caution, 30+ warn, else bad. */
+/** Same bands as the trust score rubric, on Claude's score (before `shownScore`): 85+ good, 70+ ok, 50+ caution, 30+ warn, else bad. */
 export function scoreTone(score: number, rating?: string): Tone {
   if (rating === "unverifiable" || rating === "nothing_to_check") return "neutral";
   if (score >= 85) return "good";
@@ -105,9 +105,20 @@ export function scoreTone(score: number, rating?: string): Tone {
   return "bad";
 }
 
-/** "Nothing to verify" verdicts have no meaningful number. */
+/**
+ * The trust score as people see it (the owner asked in December 2026 for scores weighted upward, so
+ * that 50 reads as 75): below 50 it's half again (30 → 45), above 50 it's halfway to 100 (70 → 85),
+ * and 0 and 100 stay put. The same curve as `shownScore` on the server. Colors (`scoreTone`) keep
+ * following the rubric's bands, on Claude's own score.
+ */
+export function shownScore(score: number): number {
+  const s = Math.max(0, Math.min(100, Number.isFinite(score) ? score : 0));
+  return Math.round(s <= 50 ? s * 1.5 : 75 + (s - 50) / 2);
+}
+
+/** The score as shown; "Nothing to verify" verdicts have no meaningful number. */
 export function scoreText(score: number, rating?: string): string {
-  return rating === "nothing_to_check" ? "–" : String(score);
+  return rating === "nothing_to_check" ? "–" : String(shownScore(score));
 }
 
 export function hostOf(url: string): string {

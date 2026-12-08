@@ -10,7 +10,7 @@ import type { Config } from "../config.js";
 import { supportsFallbacks } from "../knowledge/triage.js";
 import { supportsFast, type Streamer } from "./analyzer.js";
 import { prepareImage } from "./images.js";
-import type { FinalReport } from "./schema.js";
+import { shownScore, type FinalReport } from "./schema.js";
 import { lessViral } from "./wording.js";
 
 type MessageParams = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
@@ -54,6 +54,7 @@ How to answer:
 - Don't call the material a screenshot and don't name the device it was captured on; say what it shows.
 - Avoid the word "viral": say how widely it was shared, if known, or "widely shared".
 - If the question has nothing to do with the scoop or with staying safe online, answer briefly if it's harmless, then steer back to the scoop.
+- The reader sees the trust score as trust_score_the_reader_sees, on troonooz's own scale (a middling 50 in the report shows as 75): quote that number, never report.verdict.trust_score or the section scores.
 - Never make up facts, quotes, numbers, or links.`;
 
 /** The report as Claude reads it: everything but pictures and bookkeeping. */
@@ -68,6 +69,7 @@ export function askContext(record: AskRecord): string {
     page: record.input.page ?? undefined,
     website_registrations: record.domains.length ? record.domains : undefined,
     searches_made: Array.isArray(queries) && queries.length ? queries : undefined,
+    trust_score_the_reader_sees: record.report.verdict.rating === "nothing_to_check" ? undefined : shownScore(record.report.verdict.trust_score),
     report: record.report,
   };
   return `Here is troonooz's scoop of what the reader saw. The reader's questions follow.\n\n<scoop>\n${JSON.stringify(context, null, 1)}\n</scoop>`;

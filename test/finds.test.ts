@@ -3,10 +3,13 @@ import { SAMPLE_NEWS_REPORT, SAMPLE_VENDOR_REPORT } from "../src/analysis/demo.j
 import {
   cleanProducts,
   cleanTrending,
+  demoMoreTrending,
   demoProducts,
+  demoTrending,
   findContext,
   findInstruction,
   findMoreProducts,
+  findMoreTrending,
   findParams,
   findProducts,
   findTrending,
@@ -16,10 +19,13 @@ import {
   shoppingSearch,
   shownOf,
   TRENDING_TOOL,
+  trendingView,
   wantsMore,
   type FindRecord,
   type FoundProduct,
   type ProductFinds,
+  type TrendingFinds,
+  type TrendingPost,
 } from "../src/analysis/finds.js";
 import { imageFromHtml, noImages, pageImage, publicHttps, type FetchLike } from "../src/analysis/thumbs.js";
 import type { Streamer } from "../src/analysis/analyzer.js";
@@ -120,6 +126,9 @@ describe("Similar Products and Trending Posts", () => {
     expect(more).toMatch(/5 more/);
     expect(findInstruction("products")).toMatch(/5 best similar products/);
     expect(findInstruction("products")).toMatch(/what kind of product it is/);
+    const morePosts = findInstruction("more-trending", [{ title: "Shark photo is from 2011", source: "AP News", url: "https://apnews.com/a" } as TrendingPost]);
+    expect(morePosts).toContain("AP News: Shark photo is from 2011 (https://apnews.com/a)");
+    expect(morePosts).toMatch(/5 more pages and social posts/);
   });
 
   it("asks the find model with a few searches and the list tool, Similar Products at a higher effort than Trending Posts", async () => {
@@ -134,6 +143,10 @@ describe("Similar Products and Trending Posts", () => {
     const t = (await findParams(record, null, "trending", config)) as unknown as { output_config: { effort: string }; tools: { name: string }[] };
     expect(t.output_config.effort).toBe("low");
     expect(t.tools[1]!.name).toBe(TRENDING_TOOL);
+    const mt = (await findParams(record, null, "more-trending", config)) as unknown as { output_config: { effort: string }; tools: { name: string; max_uses?: number }[] };
+    expect(mt.output_config.effort).toBe("low");
+    expect(mt.tools.map((x) => x.name)).toEqual(["web_search", TRENDING_TOOL]);
+    expect(mt.tools[0]!.max_uses).toBe(FIND_LIMITS.searches["more-trending"]);
   });
 
   it("keeps a product's page only when the searches surfaced it, else links a shopping search", () => {
@@ -221,6 +234,59 @@ describe("Similar Products and Trending Posts", () => {
     const found = await findTrending(await findParams({ ...record, report: NEWS }, null, "trending", testConfig()), claude);
     expect(found.posts).toHaveLength(1);
     expect(found.posts[0]).toMatchObject({ source: "AP News", site: "apnews.com" });
+    expect(found.shown).toBe(1);
+
+    // Five more for Show More: only pages not found before.
+    const more: Streamer = async () =>
+      message(
+        [
+          { type: "server_tool_use", id: "s2", name: "web_search", input: { query: "shark highway reddit" } },
+          results("https://apnews.com/a", "https://www.reddit.com/r/weather/1"),
+          {
+            type: "tool_use",
+            id: "t2",
+            name: TRENDING_TOOL,
+            input: {
+              posts: [
+                { title: "Fact check again", source: "AP News", what: "Same page", url: "https://apnews.com/a", kind: "news", posted: "", engagement: "" },
+                { title: "Locals post the real flood", source: "r/weather on Reddit", what: "Photos from the day", url: "https://www.reddit.com/r/weather/1", kind: "forum", posted: "Yesterday", engagement: "" },
+              ],
+            },
+          },
+        ],
+        "tool_use",
+      );
+    const next = await findMoreTrending(await findParams({ ...record, report: NEWS }, null, "more-trending", testConfig(), found.posts), found, more);
+    expect(next.posts.map((p) => p.url)).toEqual(["https://www.reddit.com/r/weather/1"]);
+    expect(next.searches).toEqual(["shark highway reddit"]);
+  });
+
+  it("skips posts already found, and stops at the limit it's given", () => {
+    const ledger = ledgerOf("https://apnews.com/a", "https://apnews.com/b", "https://x.com/c");
+    const have = [{ title: "Shark photo is from 2011", url: "https://apnews.com/a" } as TrendingPost];
+    const post = (title: string, url: string) => ({ title, source: "AP News", what: "", url, kind: "news", posted: "", engagement: "" });
+    const posts = cleanTrending(
+      { posts: [post("Shark photo is from 2011!", "https://apnews.com/b"), post("Something new", "https://apnews.com/a"), post("New one", "https://x.com/c"), post("Another", "https://apnews.com/b")] },
+      ledger,
+      have,
+      1,
+    );
+    expect(posts.map((p) => p.url)).toEqual(["https://x.com/c"]);
+  });
+
+  it("sends the trending posts shown so far, and whether Show More can add more", () => {
+    const first = demoTrending(record);
+    expect(trendingView(first)).toMatchObject({ shown: 3, ready: 0, more: true });
+    expect(wantsMore(first)).toBe(true);
+    const ahead: TrendingFinds = { ...first, posts: [...first.posts, ...demoMoreTrending(record, first)] };
+    expect(ahead.posts).toHaveLength(3 + FIND_LIMITS.batch);
+    expect(new Set(ahead.posts.map((p) => p.url)).size).toBe(ahead.posts.length);
+    expect(trendingView(ahead)).toMatchObject({ shown: 3, ready: 5, more: true });
+    expect(trendingView(ahead).posts).toHaveLength(3);
+    expect(wantsMore(ahead)).toBe(false);
+    expect(trendingView({ ...ahead, shown: 8, exhausted: true }).more).toBe(false);
+    // Lists found before Show More show everything found.
+    expect(shownOf({ ...ahead, shown: undefined })).toBe(8);
   });
 
   it("sends the products shown so far, each with its AI Value, and whether Show More can add more", () => {

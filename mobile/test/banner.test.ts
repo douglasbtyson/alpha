@@ -23,10 +23,10 @@ describe("check status banner", () => {
 
   it("says the verdict as soon as its headline is written, while the rest is still being written", () => {
     const job: ActiveJob = { ...running("v", 24), verdict: { rating: "untrustworthy", trust_score: 12, headline: "Copycat store selling fake Ray-Bans", tag: "Likely scam store" } };
-    expect(bannerFor([job], opts)).toMatchObject({ kind: "running", elapsed: "24s", verdict: { title: "Likely scam store · 12", headline: "Copycat store selling fake Ray-Bans", tone: "bad" } });
+    expect(bannerFor([job], opts)).toMatchObject({ kind: "running", elapsed: "24s", verdict: { title: "Likely scam store · 18", headline: "Copycat store selling fake Ray-Bans", tone: "bad" } });
     // Without a tag (or from a report written before tags), the rating's word.
     const plain: ActiveJob = { ...running("p", 5), verdict: { rating: "mostly_trustworthy", trust_score: 78, headline: "Real photo, right date" } };
-    expect(bannerFor([plain], opts)).toMatchObject({ verdict: { title: "Mostly trustworthy · 78" } });
+    expect(bannerFor([plain], opts)).toMatchObject({ verdict: { title: "Mostly trustworthy · 89" } });
     // Older servers send no verdict.
     expect(bannerFor([running("o", 5)], opts)).toMatchObject({ verdict: null });
   });
@@ -45,11 +45,11 @@ describe("check status banner", () => {
 
   it("announces a finished check's verdict for a minute", () => {
     const b = bannerFor([done("j1", 10, { report_id: "j1", rating: "questionable", trust_score: 38, headline: "Likely AI-made ad" })], opts);
-    expect(b).toEqual({ kind: "done", jobId: "j1", reportId: "j1", title: "Questionable · 38", headline: "Likely AI-made ad", tone: "warn" });
+    expect(b).toEqual({ kind: "done", jobId: "j1", reportId: "j1", title: "Questionable · 57", headline: "Likely AI-made ad", tone: "warn" });
     const nothing = bannerFor([done("j2", 5, { report_id: "j2", rating: "nothing_to_check", trust_score: 50, headline: "A chat" })], opts);
     expect(nothing).toMatchObject({ title: "Nothing to verify", tone: "neutral" });
     const matched = bannerFor([{ ...done("j3", 5, { report_id: "earlier", rating: "untrustworthy", trust_score: 8, headline: "Recycled hoax", matched: true }), status: "matched" }], opts);
-    expect(matched).toMatchObject({ kind: "done", reportId: "earlier", title: "Scooped before: Untrustworthy · 8" });
+    expect(matched).toMatchObject({ kind: "done", reportId: "earlier", title: "Scooped before: Untrustworthy · 12" });
     const failed = bannerFor([{ ...done("j4", 5, null), status: "error", error: "No screenshot received." }], opts);
     expect(failed).toEqual({ kind: "failed", jobId: "j4", message: "No screenshot received." });
   });

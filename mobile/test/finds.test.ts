@@ -1,6 +1,23 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { SAMPLE_NEWS_REPORT, SAMPLE_VENDOR_REPORT } from "../../src/analysis/demo";
-import { findKindOf, forgetFinds, loadFinds, loadMore, moreState, prefetchFinds, productLabel, productRows, remembered, rowTag, trendingItems, valueText, MAX_PRODUCTS } from "../src/lib/finds";
+import {
+  findKindOf,
+  forgetFinds,
+  loadFinds,
+  loadMore,
+  loadMorePosts,
+  moreState,
+  prefetchFinds,
+  productLabel,
+  productRows,
+  refreshPosts,
+  remembered,
+  rowTag,
+  trendingItems,
+  valueText,
+  MAX_POSTS,
+  MAX_PRODUCTS,
+} from "../src/lib/finds";
 import type { Client } from "../src/lib/api";
 import type { AnalysisRecord, FoundProduct, ProductFinds, Report, TrendingFinds } from "../src/lib/types";
 
@@ -52,6 +69,10 @@ function fakeClient(answers: Record<string, unknown>, calls: string[] = []): Cli
       calls.push("more");
       return answers.more;
     },
+    moreTrending: async () => {
+      calls.push("more-trending");
+      return answers["more-trending"];
+    },
   } as unknown as Client;
 }
 
@@ -98,11 +119,41 @@ describe("Similar Products", () => {
 });
 
 describe("Trending Posts", () => {
-  it("lists each post with its site, who posted it, and when and how widely it's shared", () => {
+  it("lists each post as who posted it and its headline, then when it was posted, what it adds, and how widely it's shared", () => {
     const items = trendingItems(trending);
     expect(items).toHaveLength(2);
-    expect(items[0]).toMatchObject({ title: "Shark photo is from 2011", source: "AP News", meta: "2 days ago · 12K shares", link: { name: "apnews" } });
-    expect(items[1]!.meta).toBe("");
+    expect(items[0]).toMatchObject({ source: "AP News", title: "Shark photo is from 2011", posted: "2 days ago", engagement: "12K shares", link: { name: "apnews" } });
+    expect(items[0]!.sub).toBe("2 days ago · Traces the photo · 12K shares");
+    expect(items[1]!.sub).toBe("Locals post the real flood");
+    // No period before the " · " that follows it.
+    expect(trendingItems({ ...trending, posts: [{ ...trending.posts[0]!, what: "Traces the photo." }] })[0]!.sub).toBe("2 days ago · Traces the photo · 12K shares");
+  });
+
+  it("names who posted it once: not again at the start of its headline, and its site when Claude gave none", () => {
+    const post = trending.posts[0]!;
+    const items = trendingItems({ ...trending, posts: [{ ...post, title: "AP News: Shark photo is from 2011" }, { ...post, source: "", title: "Photo: the real flood" }, { ...post, source: "AP News:", title: "Report: it's from 2011" }] });
+    expect(items.map((t) => [t.source, t.title])).toEqual([
+      ["AP News", "Shark photo is from 2011"],
+      ["apnews", "Photo: the real flood"],
+      ["AP News", "Report: it's from 2011"],
+    ]);
+  });
+
+  it("has Show More add the next five, then stop when there are no more", async () => {
+    expect(moreState(trending, false, null)).toEqual({ label: "Show More", enabled: true });
+    expect(moreState({ ...trending, more: false }, false, null).label).toBe("No more found");
+    expect(moreState({ ...trending, posts: Array.from({ length: MAX_POSTS }, () => trending.posts[0]!) }, false, null).enabled).toBe(false);
+    const calls: string[] = [];
+    const longer = { ...trending, posts: [...trending.posts, { ...trending.posts[0]!, url: "https://apnews.com/b" }] };
+    const client = fakeClient({ "trending:tap": { status: "done", trending }, "more-trending": { status: "done", trending: longer } }, calls);
+    expect((await loadMorePosts(client, "abc"))!.posts).toHaveLength(4);
+    expect(remembered("abc", "trending")!.posts).toHaveLength(4);
+    // Opening Trending Posts asks the server again (so it finds the next five ahead), but a shorter list doesn't replace a longer one.
+    expect(await refreshPosts(client, "abc")).toBeNull();
+    expect(remembered("abc", "trending")!.posts).toHaveLength(4);
+    expect(calls).toEqual(["more-trending", "trending:tap"]);
+    forgetFinds();
+    expect((await refreshPosts(client, "abc"))!.posts).toHaveLength(3);
   });
 });
 
