@@ -259,7 +259,7 @@ export function TrendingScreen({ reportId, client, reduceMotion, onOpenUrl, fall
   }, [client, reportId]);
   if (!finds.value) {
     if (finds.error) return <Failed text={finds.error} onRetry={finds.retry}>{fallback}</Failed>;
-    return <Waiting text="Finding what people are sharing about this…" />;
+    return <Waiting text="Finding trending posts…" />;
   }
   const items = trendingItems(finds.value);
   if (!items.length) return <>{fallback}</>;

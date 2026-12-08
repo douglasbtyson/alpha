@@ -236,6 +236,8 @@ export interface ProductFinds {
 /** A page or social post people are sharing about the same story. */
 export interface TrendingPost {
   title: string;
+  /** About this very story (at most one, first), or a different but similar subject. */
+  about?: "same_story" | "related";
   /** Who posted it and where: "AP News", "r/weather on Reddit". */
   source: string;
   what: string;
