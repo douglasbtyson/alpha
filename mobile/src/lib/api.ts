@@ -1,6 +1,6 @@
 import { File } from "expo-file-system";
 import { Platform } from "react-native";
-import type { ActiveJob, AnalysisRecord, AskAnswer, AskTurn, Health, JobLinks, JobState, PeopleInfo, RecordSummary, SetupInfo } from "./types";
+import type { ActiveJob, AnalysisRecord, AskAnswer, AskTurn, FindsAnswer, Health, JobLinks, JobState, PeopleInfo, RecordSummary, SetupInfo } from "./types";
 import { filePart } from "./upload";
 
 export class ApiError extends Error {
@@ -101,6 +101,14 @@ export function makeClient(server: string, token: string | null) {
         { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, history }) },
         90_000,
       ),
+    /**
+     * Similar Products or Trending Posts for a finished scoop. "view" (opening the scoop) only starts
+     * the look-up and answers at once; "tap" waits for what's found (it can take half a minute).
+     */
+    finds: (id: string, kind: "products" | "trending", start: "view" | "tap" = "tap") =>
+      request<FindsAnswer>(`/api/reports/${encodeURIComponent(id)}/${kind}?start=${start}`, {}, start === "view" ? 10_000 : 120_000),
+    /** Show More: five more similar products, answered with the whole list. */
+    moreProducts: (id: string) => request<FindsAnswer>(`/api/reports/${encodeURIComponent(id)}/products/more`, { method: "POST" }, 120_000),
     /** Start a check of screenshots or photos (and any link or text that came with them). */
     async check(input: { images: PickedImage[]; urls?: string[]; text?: string }, mode: CheckMode, source: "app" | "shortcut" = "app"): Promise<JobLinks> {
       const form = new FormData();

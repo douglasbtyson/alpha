@@ -134,7 +134,7 @@ export function applyGrounding(report: Report, ledger: UrlLedger, userUrls: stri
         unseen.add(a.url);
         return { ...a, url: "" };
       })
-    : // A similar post is an article or post the research found: one with no link, or a link that
+    : // A trending post is a page or post the research found: one with no link, or a link that
       // never came up, may not exist, so it is left out.
       (report.alternatives ?? []).filter((a) => {
         if (a.url && ledger.has(a.url)) return true;

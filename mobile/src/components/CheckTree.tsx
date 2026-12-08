@@ -4,6 +4,7 @@ import { ActivityIndicator, LayoutAnimation, Platform, Pressable, ScrollView, St
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AskChat } from "./AskChat";
 import { Clamp } from "./Clamp";
+import { ProductsScreen, TrendingScreen } from "./Finds";
 import { StarField } from "./StarField";
 import { Tree3D, type Head3D, type Kid3D } from "./Tree3D";
 import type { Client } from "../lib/api";
@@ -37,21 +38,26 @@ interface Props {
   onHead?(): void;
   /** The child screens under the scoop's screen, in order (none while it runs). */
   kids?: TreeKid[];
-  /** What the alternatives' child screen holds: Similar Products or Similar Posts. */
+  /** What the alternatives' child screen holds: Similar Products or Trending Posts. */
   alternatives?: Alternatives | null;
   /** What Ask AI needs: the scoop, the server, and three suggested questions. */
   ask?: { reportId: string; client: Client | null; questions: string[] } | null;
+  /**
+   * Where Similar Products and Trending Posts are looked up (after the scoop; see lib/finds.ts).
+   * Without it, the screen shows the report's own alternatives.
+   */
+  finds?: { reportId: string; client: Client | null } | null;
 }
 
 /**
  * A scoop in 3D: what was scooped at the top, with its briefing on its own glass screen under its
  * title, in a starry sky that turns with it. While the scoop runs, the briefing grows on that same
  * screen as the report is written, with the latest steps under it; once it's done, its child screens
- * hang under it: Ask AI, and Similar Products or Similar Posts. Tap one and the briefing folds away,
+ * hang under it: Ask AI, and Similar Products or Trending Posts. Tap one and the briefing folds away,
  * leaving the title, while the child's screen grows out of it with what it holds. While a drag turns
  * the tree, the page doesn't scroll.
  */
-export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steerable = true, onHead, kids = [], alternatives = null, ask = null }: Props) {
+export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steerable = true, onHead, kids = [], alternatives = null, ask = null, finds = null }: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -72,7 +78,7 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
   }, []);
 
   const badge = (k: TreeKid) =>
-    k.id === "ask" ? "Ask troonooz about this scoop" : alternatives?.kind === "products" ? "Better places to buy" : "From reliable sources";
+    k.id === "ask" ? "Ask troonooz about this scoop" : alternatives?.kind === "products" ? "From its maker, and other brands" : "What people are sharing about this";
 
   return (
     <View style={styles.flex}>
@@ -107,7 +113,25 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
                     <AskChat reportId={ask.reportId} client={ask.client} questions={ask.questions} onOpenUrl={onOpenUrl} onFocusInput={toInput} />
                   ) : null
                 ) : alternatives ? (
-                  <AltList alternatives={alternatives} color={kidColor("alternatives")} onOpenUrl={onOpenUrl} />
+                  finds && alternatives.kind === "products" ? (
+                    <ProductsScreen
+                      reportId={finds.reportId}
+                      client={finds.client}
+                      color={kidColor("alternatives")}
+                      reduceMotion={reduceMotion}
+                      onOpenUrl={onOpenUrl}
+                      fallback={<AltList alternatives={alternatives} color={kidColor("alternatives")} onOpenUrl={onOpenUrl} />}
+                    />
+                  ) : finds ? (
+                    <TrendingScreen
+                      reportId={finds.reportId}
+                      client={finds.client}
+                      onOpenUrl={onOpenUrl}
+                      fallback={<AltList alternatives={alternatives} color={kidColor("alternatives")} onOpenUrl={onOpenUrl} />}
+                    />
+                  ) : (
+                    <AltList alternatives={alternatives} color={kidColor("alternatives")} onOpenUrl={onOpenUrl} />
+                  )
                 ) : null}
               </KidScreen>
             ) : undefined
@@ -155,28 +179,33 @@ function KidScreen({ kid, color, badge, onClose, children }: { kid: TreeKid; col
   );
 }
 
-/** The site that backs a finding, as a small light-blue link after it (like "scamraven"): tap to open the page. */
+/** Words joined by no-break spaces, so a short name stays on one line. */
+function unbroken(name: string): string {
+  return name.trim().replace(/\s+/g, "\u00a0");
+}
+
+/**
+ * The site that backs a finding, as a small light-blue link after it (like "scamraven"), with
+ * nothing behind it (the owner asked for this in December 2026): tap to open the page. Its words
+ * are joined by no-break spaces, so it never splits across lines.
+ */
 function SiteChip({ link, onOpenUrl }: { link: BriefLink | undefined; onOpenUrl(url: string): void }) {
   const c = useColors();
   if (!link) return null;
   return (
     <>
       {"  "}
-      <Text
-        onPress={() => onOpenUrl(link.url)}
-        accessibilityRole="link"
-        accessibilityLabel={`Source: ${link.name}`}
-        style={[styles.chip, { color: c.link, backgroundColor: withAlpha(c.link, 0.14) }]}
-      >
-        {` ${link.name} `}
+      <Text onPress={() => onOpenUrl(link.url)} accessibilityRole="link" accessibilityLabel={`Source: ${link.name}`} style={[styles.chip, { color: c.link }]}>
+        {unbroken(link.name)}
       </Text>
     </>
   );
 }
 
 /**
- * The alternatives: Similar Products (trustworthy places to buy, or better products), each its name
- * in bold, why it's the better choice, and its site; or Similar Posts, a short feed of articles and
+ * The report's own alternatives (shown when the look-up in Finds.tsx finds nothing, or on a server
+ * from before it): Similar Products (trustworthy places to buy, or better products), each its name
+ * in bold, why it's the better choice, and its site; or Trending Posts, a short feed of articles and
  * posts from reliable sources, each its headline, who published it and what it adds, and its site.
  * Sites are small light-blue links; tapping an item opens its page.
  */
@@ -433,7 +462,7 @@ const styles = StyleSheet.create({
   alt: { flexDirection: "row", alignItems: "flex-start", gap: 9 },
   altName: { fontSize: 15.5, fontWeight: "800", lineHeight: 20 },
   altEmpty: { paddingHorizontal: SCREEN_PAD + 2, paddingTop: 10, paddingBottom: 4 },
-  // Similar Posts: a feed, one post after another.
+  // Trending Posts: a feed, one post after another.
   feed: { gap: 0 },
   feedRule: { height: StyleSheet.hairlineWidth, marginVertical: 10 },
   feedSite: { fontSize: 12, fontWeight: "700", lineHeight: 16, letterSpacing: 0.3, textTransform: "uppercase" },

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { StyleSheet, Text, View, type StyleProp, type TextLayoutEvent, type TextStyle, type ViewStyle } from "react-native";
-import { clampAt } from "../lib/clamp";
+import { clampAt, stepBack } from "../lib/clamp";
 import { useColors } from "../lib/theme";
 
 /** A run of text with its own style (a bold label, then what was found). */
@@ -9,12 +9,22 @@ export interface ClampPart {
   style?: StyleProp<TextStyle>;
 }
 
+/** Where the text is cut: `cut` characters kept (null: none), and whether a layout has shown it fits. */
+interface Fit {
+  text: string;
+  first: number | null;
+  cut: number | null;
+  sure: boolean;
+}
+
 /**
  * Text cut to a few lines that ends in a light-blue "…": tap it to read the rest, and again to fold
- * it (the owner asked for light-blue ellipses in December 2026). The cut is measured from a hidden
- * copy laid out at the same width, so it falls between words with room for the "…". `tail` (a
- * source's small link) shows only when nothing is cut. Where lines can't be measured (the web), the
- * system cuts the text instead.
+ * it (the owner asked for light-blue ellipses in December 2026). `tail` (a source's small link) is
+ * always shown, after the "…" when the text is cut (the owner asked for this in December 2026), so
+ * the text is cut early enough for the "…" and the link to fit in `lines` lines. The cut is measured
+ * from a hidden copy laid out at the same width, so it falls between words; a second hidden copy
+ * checks the cut text with its "…" and link, and steps back a word until they fit. Where lines can't
+ * be measured (the web), the system cuts the text instead.
  */
 export function Clamp({
   parts,
@@ -34,13 +44,23 @@ export function Clamp({
   containerStyle?: StyleProp<ViewStyle>;
 }) {
   const c = useColors();
-  // How many characters of the parts fit before the "…"; null until measured, or when nothing is cut.
-  const [fit, setFit] = useState<{ cut: number | null } | null>(null);
+  const [fit, setFit] = useState<Fit | null>(null);
   const full = parts.map((p) => p.text).join("");
+  // The whole text laid out: where it would be cut, leaving room for the "…" and the link.
   const measure = (e: TextLayoutEvent) => {
     const shown = e.nativeEvent.lines.map((l) => l.text);
-    const next = clampAt(full, shown, lines);
-    setFit((prev) => (prev && prev.cut === next ? prev : { cut: next }));
+    const reserve = tail ? Math.max(0, shown.join("").length - full.length) : 0;
+    const first = clampAt(full, shown, lines, reserve);
+    setFit((prev) => (prev && prev.text === full && prev.first === first ? prev : { text: full, first, cut: first, sure: first === null }));
+  };
+  // The cut text with its "…" and link laid out: one word less until it fits.
+  const check = (at: number) => (e: TextLayoutEvent) => {
+    const fits = e.nativeEvent.lines.length <= lines;
+    setFit((prev) => {
+      if (!prev || prev.text !== full || prev.cut !== at || prev.sure) return prev;
+      const back = fits ? null : stepBack(full, at);
+      return back === null ? { ...prev, sure: true } : { ...prev, cut: back };
+    });
   };
   const runs = (upTo: number) => {
     let left = upTo;
@@ -54,18 +74,24 @@ export function Clamp({
       ) : null;
     });
   };
-  const cut = !open && fit?.cut != null ? fit.cut : null;
+  const cutText = (at: number) => (
+    <>
+      {runs(at)}
+      <Text style={[styles.more, { color: c.link }]} accessibilityLabel="more">
+        {"…"}
+      </Text>
+      {tail}
+    </>
+  );
+  const current = fit && fit.text === full ? fit : null;
+  const cut = !open && current?.cut != null ? current.cut : null;
+  const hidden = { pointerEvents: "none", accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" } as const;
   return (
     <View style={containerStyle}>
-      {/* Still at most `lines` lines when cut: if the "…" doesn't fit after all, the system cuts it. */}
+      {/* Still at most `lines` lines when cut: until the check below settles, the system cuts what doesn't fit. */}
       <Text style={style} numberOfLines={open ? undefined : lines} onPress={onToggle} suppressHighlighting>
         {cut !== null ? (
-          <>
-            {runs(cut)}
-            <Text style={[styles.more, { color: c.link }]} accessibilityLabel="more">
-              {"…"}
-            </Text>
-          </>
+          cutText(cut)
         ) : (
           <>
             {runs(full.length)}
@@ -74,12 +100,19 @@ export function Clamp({
         )}
       </Text>
       {/* The same text laid out in full, out of sight, to find where the cut falls. */}
-      <View style={styles.measure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={styles.measure} {...hidden}>
         <Text style={style} onTextLayout={measure}>
           {runs(full.length)}
           {tail}
         </Text>
       </View>
+      {current && current.cut !== null && !current.sure ? (
+        <View style={styles.measure} {...hidden}>
+          <Text key={current.cut} style={style} onTextLayout={check(current.cut)}>
+            {cutText(current.cut)}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }

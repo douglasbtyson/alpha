@@ -229,6 +229,32 @@ describe("HTTP API", () => {
       await request(app).post("/api/reports/nope-nope-nope/ask").send({ question: "Hi?" }).expect(404);
     });
 
+    it("finds Similar Products (with AI Value and Show More) and Trending Posts, and keeps them with the scoop", async () => {
+      const { app } = await makeApp();
+      const shop = await request(app).post("/api/analyze").field("text", "Designer bag store, 90% off, buy now").expect(202);
+      await waitForJob(shop.body.id);
+      // Opening the scoop starts its look-up early; the other kind isn't started.
+      await request(app).get(`/api/reports/${shop.body.id}/products?start=view`).expect(202);
+      const early = await request(app).get(`/api/reports/${shop.body.id}/trending?start=view`).expect(202);
+      expect(early.body.status).toBe("waiting");
+      const products = await request(app).get(`/api/reports/${shop.body.id}/products`).expect(200);
+      expect(products.body.status).toBe("done");
+      expect(products.body.products.original.ai_value).toBeGreaterThanOrEqual(1);
+      expect(products.body.products.products).toHaveLength(8);
+      const more = await request(app).post(`/api/reports/${shop.body.id}/products/more`).expect(200);
+      expect(more.body.products.products).toHaveLength(13);
+      // Kept with the scoop.
+      const rec = await request(app).get(`/api/reports/${shop.body.id}`).expect(200);
+      expect(rec.body.products.products).toHaveLength(13);
+      expect(rec.body.products.products[12].ai_value).toBeGreaterThanOrEqual(1);
+
+      const story = await request(app).post("/api/analyze").field("text", "Shark on the highway").expect(202);
+      await waitForJob(story.body.id);
+      const trending = await request(app).get(`/api/reports/${story.body.id}/trending`).expect(200);
+      expect(trending.body.trending.posts.length).toBeGreaterThanOrEqual(3);
+      await request(app).get("/api/reports/nope-nope-nope/products").expect(404);
+    });
+
     it("asks Claude with the scoop's report, the conversation so far, and the new question", async () => {
       const { app, store } = await makeApp();
       const res = await request(app).post("/api/analyze").attach("files", await solidPng(300, 500), "post.png").field("text", "Shark on the highway").expect(202);

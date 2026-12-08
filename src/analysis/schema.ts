@@ -97,11 +97,15 @@ export const REVIEW_TONES = ["positive", "mixed", "negative", "none"] as const;
 /** The most key issues a scoop's one-screen briefing shows. */
 export const MAX_KEY_ISSUES = 3;
 
-/** The most alternatives a scoop lists: Similar Products for something sold or promoted, Similar Posts otherwise. */
+/**
+ * The most alternatives a scoop's report lists: Similar Products for something sold or promoted,
+ * Trending Posts otherwise (the owner renamed Similar Posts in December 2026). The app's screens
+ * look up more of each after the scoop (see finds.ts); these are what they fall back on.
+ */
 export const MAX_SIMILAR_PRODUCTS = 3;
-export const MAX_SIMILAR_POSTS = 5;
+export const MAX_TRENDING_POSTS = 6;
 /** The most alternatives of either kind (what the schema asks for). */
-export const MAX_ALTERNATIVES = MAX_SIMILAR_POSTS;
+export const MAX_ALTERNATIVES = MAX_TRENDING_POSTS;
 
 /** The suggested questions under Ask AI. */
 export const MAX_QUESTIONS = 3;
@@ -109,7 +113,7 @@ export const MAX_QUESTIONS = 3;
 /** Kinds of material that sell or promote something: their alternatives are Similar Products (as in the app). */
 const SELLING_TYPES: ReadonlySet<string> = new Set(["advertisement", "marketplace_listing", "online_store"]);
 
-/** Whether the report is about something sold or promoted (Similar Products), rather than a post, article, or claim (Similar Posts). */
+/** Whether the report is about something sold or promoted (Similar Products), rather than a post, article, or claim (Trending Posts). */
 export function sellsSomething(report: Pick<Report, "vendor" | "product" | "content">): boolean {
   return Boolean(report.vendor || report.product) || SELLING_TYPES.has(report.content.type);
 }
@@ -264,12 +268,12 @@ const AlternativeSchema = z.object({
   name: z
     .string()
     .describe(
-      'For a similar product: the product, store, or seller, in 1-4 words (under 30 characters), e.g. "Apple Store", "Best Buy". For a similar post: the article\'s or post\'s own headline, shortened if needed (under 70 characters), e.g. "Photo of shark on flooded highway is fake".',
+      'For a similar product: the product, store, or seller, in 1-4 words (under 30 characters), e.g. "Apple Store", "Best Buy". For a trending post: the page\'s or post\'s own headline, or what the post says, shortened if needed (under 70 characters), e.g. "Photo of shark on flooded highway is fake".',
     ),
   why: z
     .string()
     .describe(
-      'For a similar product: why it is a better choice, specific and concrete, in about 8 words (under 55 characters), e.g. "Official seller; same iPad from $329". For a similar post: who published it and what it adds, in about 8 words, e.g. "AP News: traces the photo to a 2011 hurricane".',
+      'For a similar product: why it is a better choice, specific and concrete, in about 8 words (under 55 characters), e.g. "Official seller; same iPad from $329". For a trending post: who posted it and what it adds, in about 8 words, e.g. "AP News: traces the photo to a 2011 hurricane", "r/weather on Reddit: locals post the real flood".',
     ),
   url: z.string().describe('Its page from your research (the product, the store, the article, or the post). "" if none.'),
 });
@@ -353,7 +357,7 @@ export const ReportSchema = z.object({
   alternatives: z
     .array(AlternativeSchema)
     .describe(
-      `Shown as Similar Products or Similar Posts, best first. When something is sold or promoted, Similar Products (at most ${MAX_SIMILAR_PRODUCTS}): trustworthy alternatives, such as the official store, a reputable retailer, or a better-reviewed product; only real, well-known ones you are confident about. Otherwise, for a post, article, claim, image, or story, Similar Posts (at most ${MAX_SIMILAR_POSTS}): a short feed of articles and posts from reliable sources (reputable outlets, fact-checkers, official sources) about the same story or a closely related one, each a real page your research found, with its URL. [] if none.`,
+      `Shown as Similar Products or Trending Posts, best first. When something is sold or promoted, Similar Products (at most ${MAX_SIMILAR_PRODUCTS}): trustworthy alternatives, such as the official store, a reputable retailer, or a better-reviewed product; only real, well-known ones you are confident about. Otherwise, for a post, article, claim, image, or story, Trending Posts (3-${MAX_TRENDING_POSTS} when your research found them): pages and social posts people are sharing now about the same story or topic (news pages, fact-checks, and posts or threads on X, Reddit, TikTok, YouTube, Instagram, Facebook), the most relevant and most widely shared first, each a real page your research found, with its URL. [] if none.`,
     ),
   questions: z
     .array(z.string())
@@ -438,7 +442,7 @@ export function normalizeReport(report: Report): Report {
     alternatives: (report.alternatives ?? [])
       .map((a) => ({ name: lessViral(a.name.trim()), why: lessViral(a.why.trim()), url: a.url.trim() }))
       .filter((a) => a.name)
-      .slice(0, sellsSomething(report) ? MAX_SIMILAR_PRODUCTS : MAX_SIMILAR_POSTS),
+      .slice(0, sellsSomething(report) ? MAX_SIMILAR_PRODUCTS : MAX_TRENDING_POSTS),
     questions: (report.questions ?? [])
       .map((q) => lessViral(q.trim().replace(/\s+/g, " ")))
       .filter(Boolean)

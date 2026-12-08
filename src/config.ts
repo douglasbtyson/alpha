@@ -29,6 +29,15 @@ export interface Config {
   askModel: string;
   /** Effort for Ask AI answers. Low: they are short chat replies, mostly from the report. */
   askEffort: Effort;
+  /** Model that finds Similar Products (with prices, for Compare Products) and Trending Posts for a finished scoop. */
+  findModel: string;
+  /** Effort for those finds. Low: they are a few searches and a list. */
+  findEffort: Effort;
+  /**
+   * Find them as soon as a finished scoop is opened, so they're ready when its child screen is
+   * tapped. Off: only when the child screen is tapped (cheaper, but the reader waits).
+   */
+  findEarly: boolean;
   /** Run Opus 5.5 (thorough scoops, and a declined quick scoop's retry) in fast mode: faster writing, about twice the price. */
   fastMode: boolean;
   /** Max web searches Claude may run per analysis (0 disables web search). */
@@ -117,6 +126,9 @@ export function loadConfig(): Config {
     quickImagePixels: megapixels("TROONOOZ_QUICK_IMAGE_MP", 1.2),
     askModel: process.env.TROONOOZ_ASK_MODEL?.trim() || "claude-opus-5-5",
     askEffort: effort("TROONOOZ_ASK_EFFORT", "low"),
+    findModel: process.env.TROONOOZ_FIND_MODEL?.trim() || process.env.TROONOOZ_QUICK_MODEL?.trim() || "claude-haiku-5-5",
+    findEffort: effort("TROONOOZ_FIND_EFFORT", "low"),
+    findEarly: bool("TROONOOZ_FIND_EARLY", true),
     fastMode: bool("TROONOOZ_FAST_MODE", true),
     fallbacks: bool("TROONOOZ_FALLBACKS", true),
     webSearchMaxUses: int("TROONOOZ_WEB_SEARCH_MAX_USES", 8),

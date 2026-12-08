@@ -603,31 +603,47 @@ function renderSources(report) {
 const SELLING = new Set(["advertisement", "marketplace_listing", "online_store"]);
 
 /**
- * As in the app: Similar Products (trustworthy places to buy, or better products) for something
- * sold or promoted, Similar Posts (articles and posts from reliable sources about the same story)
- * for an article, post, or claim. Reports made before December 2026 have none.
+ * As in the app: Similar Products (the product on its maker's site, then similar products from other
+ * brands, with price and AI Value) for something sold or promoted, Trending Posts (pages and social
+ * posts people are sharing about the same story) for an article, post, or claim. What the app found
+ * after the scoop (`record.products`, `record.trending`) when it has looked, else the report's own
+ * alternatives. Reports made before December 2026 have none.
  */
-function renderAlternatives(report) {
-  const items = (report.alternatives ?? []).filter((a) => a.name?.trim());
-  if (!items.length) return null;
+function renderAlternatives(record) {
+  const report = record.report;
   const selling = Boolean(report.vendor || report.product) || SELLING.has(report.content?.type);
-  return section(
-    "alternatives",
-    selling ? "Similar Products" : "Similar Posts",
-    h(
-      "ul",
-      { class: "brief-issues" },
-      items.map((a) =>
+  const dot = h("span", { class: "issue-dot", style: { background: "var(--accent)" }, "aria-hidden": "true" });
+  let items;
+  if (selling && record.products) {
+    const p = record.products;
+    items = [...(p.original ? [{ ...p.original, first: true }] : []), ...p.products].map((x) =>
+      h(
+        "li",
+        {},
+        dot.cloneNode(true),
         h(
-          "li",
+          "span",
           {},
-          h("span", { class: "issue-dot", style: { background: "var(--accent)" }, "aria-hidden": "true" }),
-          h("span", {}, h("strong", {}, a.name), a.why ? `: ${a.why}` : "", chip(linkOf(a.url))),
+          h("strong", {}, x.name),
+          x.first ? " (the scooped product)" : "",
+          x.price ? ` \u00b7 ${x.price}` : "",
+          x.ai_value ? ` \u00b7 AI Value ${x.ai_value}/10` : "",
+          x.why ? `: ${x.why}` : "",
+          chip(linkOf(x.url)),
         ),
       ),
-    ),
-    { open: true },
-  );
+    );
+  } else if (!selling && record.trending?.posts?.length) {
+    items = record.trending.posts.map((x) =>
+      h("li", {}, dot.cloneNode(true), h("span", {}, h("strong", {}, x.title), ` \u00b7 ${x.source}`, x.what ? `: ${x.what}` : "", chip(linkOf(x.url)))),
+    );
+  } else {
+    items = (report.alternatives ?? [])
+      .filter((a) => a.name?.trim())
+      .map((a) => h("li", {}, dot.cloneNode(true), h("span", {}, h("strong", {}, a.name), a.why ? `: ${a.why}` : "", chip(linkOf(a.url)))));
+  }
+  if (!items.length) return null;
+  return section("alternatives", selling ? "Similar Products" : "Trending Posts", h("ul", { class: "brief-issues" }, items), { open: true });
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -730,7 +746,7 @@ export function renderReport(root, record, actions) {
     renderStory(record),
     renderSignals(record),
     renderSources(rep),
-    renderAlternatives(rep),
+    renderAlternatives(record),
     rep.limitations.length ? section("limitations", "Limitations", list(rep.limitations)) : null,
     renderResearch(record),
     h(

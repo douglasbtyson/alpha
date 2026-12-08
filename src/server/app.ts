@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { analyze, AnalysisError, type KnowledgeAccess, type Streamer, type TurnTiming } from "../analysis/analyzer.js";
 import { ASK_LIMITS, askClaude, askParams, cleanHistory, demoAnswer } from "../analysis/ask.js";
+import { withValues, type FindKind } from "../analysis/finds.js";
 import { lookupDomain, type DomainInfo } from "../analysis/domain.js";
 import { evidenceDomains, InputError, prepareEvidence, resolveDomains, type PreparedEvidence } from "../analysis/evidence.js";
 import { focusCovers, formatGroups, formatStories, groupUrls, modeCovers, type KnowledgeBase, type StoryCard } from "../knowledge/base.js";
@@ -31,6 +32,7 @@ import { finishedMessage, isPushToken, startedMessage, type PushMessage, type Pu
 import { OWNER, People, visitorOf, type Person } from "./people.js";
 import { pickRecent, pickSimilar, RECENT, relatedAudit } from "./related.js";
 import { ID_RE, ReportStore, SetupStore, shortcutLink, type AnalysisRecord, type SetupInfo } from "./store.js";
+import { Finder, findKindOf } from "./finds.js";
 
 /**
  * Each model turn in a few words, for the server log:
@@ -180,6 +182,7 @@ export function createApp(deps: AppDeps): express.Express {
   };
   const version = uiVersion();
   const claudeConfigured = deps.claudeConfigured ?? deps.streamer !== null;
+  const finder = new Finder({ config, store, streamer: deps.streamer, log });
   const app = express();
   app.disable("x-powered-by");
 
@@ -1098,6 +1101,7 @@ export function createApp(deps: AppDeps): express.Express {
     const members = story ? story.members.filter((m) => mine(res, m.id)) : [];
     res.json({
       ...rec,
+      products: rec.products ? withValues(rec.products) : rec.products,
       story: story ? { id: story.card.id, title: story.card.title, checks: members.length, members } : null,
     });
   });
@@ -1171,6 +1175,70 @@ export function createApp(deps: AppDeps): express.Express {
       else log(`[troonooz] ${id} Ask AI failed: ${f.message}`);
       res.status(502).json({ error: f.code, message: f.internal ? "troonooz couldn't answer just now. Try again in a moment." : f.message });
     }
+  });
+
+  /**
+   * Similar Products and Trending Posts for a finished scoop, found the first time they're wanted
+   * and kept with it (see server/finds.ts). `?start=view` is the app opening the scoop: it starts
+   * the look-up (unless TROONOOZ_FIND_EARLY is off) and answers 202 { status: "finding" } at once;
+   * otherwise the request waits for what's found and answers { status: "done", products | trending }.
+   * Products come with each one's AI Value (see value.ts).
+   */
+  const findRoute = (kind: FindKind) => async (req: express.Request, res: express.Response) => {
+    const id = String(req.params.id);
+    const rec = ID_RE.test(id) && mine(res, id) ? await store.get(id) : null;
+    if (!rec) {
+      res.status(404).json({ error: "not_found", message: "No such report." });
+      return;
+    }
+    const send = (r: typeof rec) =>
+      kind === "products" ? res.json({ status: "done", products: withValues(r.products!) }) : res.json({ status: "done", trending: r.trending });
+    if (finder.stored(rec, kind)) {
+      send(rec);
+      return;
+    }
+    if (req.query.start === "view") {
+      // Only the one this scoop shows, and only when finding early is on.
+      if (!config.findEarly || findKindOf(rec) !== kind || (!deps.streamer && !config.demo && !rec.demo)) {
+        res.status(202).json({ status: "waiting" });
+        return;
+      }
+      finder.find(rec, kind).catch((err) => log(`[troonooz] ${id} early ${kind} look-up failed: ${friendlyError(err, config.findModel, claudeConfigured).message}`));
+      res.status(202).json({ status: "finding" });
+      return;
+    }
+    await answerWith(res, kind, () => finder.find(rec, kind), send);
+  };
+
+  /** Waits for a look-up (which goes on, and is kept, even if the app stops waiting) and answers with it. */
+  const answerWith = async (res: express.Response, what: string, work: () => Promise<AnalysisRecord>, send: (r: AnalysisRecord) => void) => {
+    try {
+      send(await work());
+    } catch (err) {
+      if (res.headersSent || res.destroyed) return;
+      if ((err as { code?: unknown }).code === "not_configured") {
+        res.status(503).json({ error: "not_configured", message: (err as Error).message });
+        return;
+      }
+      const f = friendlyError(err, config.findModel, claudeConfigured);
+      if (f.internal) console.error(`[troonooz] ${what} look-up failed:`, err);
+      else log(`[troonooz] ${what} look-up failed: ${f.message}`);
+      res.status(502).json({ error: f.code, message: f.internal ? "troonooz couldn't find these just now. Try again in a moment." : f.message });
+    }
+  };
+
+  app.get("/api/reports/:id/products", requireAuth, findRoute("products"));
+  app.get("/api/reports/:id/trending", requireAuth, findRoute("trending"));
+
+  /** Show More: finds 5 more similar products and answers with the whole list, like GET …/products. */
+  app.post("/api/reports/:id/products/more", requireAuth, async (req, res) => {
+    const id = String(req.params.id);
+    const rec = ID_RE.test(id) && mine(res, id) ? await store.get(id) : null;
+    if (!rec) {
+      res.status(404).json({ error: "not_found", message: "No such report." });
+      return;
+    }
+    await answerWith(res, "Show More", () => finder.more(rec), (r) => res.json({ status: "done", products: withValues(r.products!) }));
   });
 
   app.use("/api", (_req, res) => {

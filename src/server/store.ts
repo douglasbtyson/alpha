@@ -5,6 +5,7 @@ import type { DomainInfo } from "../analysis/domain.js";
 import type { SignalEntry, Thumbnail } from "../analysis/evidence.js";
 import type { AnalysisResult } from "../analysis/analyzer.js";
 import type { FocusArea, FinalReport } from "../analysis/schema.js";
+import type { ProductFinds, TrendingFinds } from "../analysis/finds.js";
 import type { InputSource } from "../analysis/input.js";
 import type { Fingerprint } from "../knowledge/fingerprint.js";
 import type { StorySignature } from "../knowledge/triage.js";
@@ -59,6 +60,10 @@ export interface AnalysisRecord {
   linked_to?: string | null;
   /** Whose scoop this is: absent for the owner's, else the id of someone they share troonooz with (see people.ts). */
   person?: string;
+  /** Similar Products, found after the scoop the first time they were wanted (see finds.ts). */
+  products?: ProductFinds | null;
+  /** Trending Posts, found the same way. */
+  trending?: TrendingFinds | null;
 }
 
 export interface RecordSummary {
@@ -245,11 +250,32 @@ export class ReportStore {
 
   /** Record a user's report that the result looks wrong. */
   async markDisputed(id: string, note: string): Promise<AnalysisRecord | null> {
-    const rec = await this.get(id);
-    if (!rec) return null;
-    rec.disputed = { at: new Date().toISOString(), note: note.slice(0, 1000) };
-    await this.save(rec);
-    return rec;
+    return this.update(id, (rec) => {
+      rec.disputed = { at: new Date().toISOString(), note: note.slice(0, 1000) };
+    });
+  }
+
+  private updating = new Map<string, Promise<unknown>>();
+
+  /**
+   * Changes a saved record, one change at a time per record, so two that land together (Similar
+   * Products and Trending Posts found at once) don't overwrite each other.
+   */
+  async update(id: string, change: (rec: AnalysisRecord) => void): Promise<AnalysisRecord | null> {
+    const prev = this.updating.get(id) ?? Promise.resolve();
+    const next = prev.then(async () => {
+      const rec = await this.get(id);
+      if (!rec) return null;
+      change(rec);
+      await this.save(rec);
+      return rec;
+    });
+    const settled = next.catch(() => undefined);
+    this.updating.set(id, settled);
+    void settled.then(() => {
+      if (this.updating.get(id) === settled) this.updating.delete(id);
+    });
+    return next;
   }
 
   /** The newest scoops: everyone's, or only this person's (null: the owner's). */
