@@ -58,12 +58,12 @@ describe("the notification for a finished check", () => {
     const done = jobs.create();
     done.done();
     const summary = { id: done.id, created_at: "", demo: false, subject: "Ad: designer bags", headline: "Likely AI-made ad", rating: "questionable" as const, trust_score: 38, content_type: "advertisement" as const, platform: "", thumbnail: null, disputed: false, person: null, mode: "quick" as const };
-    expect(finishedMessage(done, () => summary)).toEqual({ title: "Questionable · 38", body: "Likely AI-made ad", data: { reportId: done.id } });
+    expect(finishedMessage(done, () => summary)).toEqual({ title: "Questionable · 57", body: "Likely AI-made ad", data: { reportId: done.id } });
     expect(finishedMessage(done, () => ({ ...summary, rating: "nothing_to_check" as const }))?.title).toBe("Nothing to verify");
 
     const matched = jobs.create();
     matched.matched({ id: "earlier1", created_at: "", matched_on: ["image"], headline: "Recycled hoax", rating: "untrustworthy", trust_score: 8, thumbnail: null }, null as never);
-    expect(finishedMessage(matched, () => null)).toEqual({ title: "Scooped before: Untrustworthy · 8", body: "Recycled hoax", data: { reportId: "earlier1" } });
+    expect(finishedMessage(matched, () => null)).toEqual({ title: "Scooped before: Untrustworthy · 12", body: "Recycled hoax", data: { reportId: "earlier1" } });
 
     const failed = jobs.create();
     failed.fail("input", "No screenshot received.");
@@ -174,9 +174,9 @@ describe("PushNotifier", () => {
     const again = new PushNotifier(dir, expo.fetchImpl, () => {});
     await again.init();
     expect(again.count).toBe(2);
-    await again.send({ title: "Questionable · 38", body: "Likely AI-made ad", data: { reportId: "r1" } });
+    await again.send({ title: "Questionable · 57", body: "Likely AI-made ad", data: { reportId: "r1" } });
     expect(expo.sent.map((m) => m.to)).toEqual([TOKEN, TOKEN2]);
-    expect(expo.sent[0]).toMatchObject({ title: "Questionable · 38", body: "Likely AI-made ad", data: { reportId: "r1" } });
+    expect(expo.sent[0]).toMatchObject({ title: "Questionable · 57", body: "Likely AI-made ad", data: { reportId: "r1" } });
     expect(again.has(TOKEN2)).toBe(false);
     expect(again.count).toBe(1);
   });
@@ -280,7 +280,7 @@ describe("server: status banner and notifications", () => {
     expect(expo.sent.map((m) => m.body)).toEqual(["Searched: “shark highway”"]);
     job.progress({ type: "draft", draft: { ...draft, settled: true } });
     await sleep(20);
-    expect(expo.sent[1]).toMatchObject({ title: "Untrustworthy · 8", body: draft.headline, data: { jobId: job.id }, collapseId: job.id, sound: "default" });
+    expect(expo.sent[1]).toMatchObject({ title: "Untrustworthy · 12", body: draft.headline, data: { jobId: job.id }, collapseId: job.id, sound: "default" });
     // Later drafts and stages don't replace it.
     job.progress({ type: "draft", draft: { ...draft, settled: true, summary: "More" } });
     job.progress({ type: "writing" });
@@ -288,7 +288,7 @@ describe("server: status banner and notifications", () => {
     expect(expo.sent).toHaveLength(2);
     job.done();
     const { early } = await stages.stop();
-    expect(early?.title).toBe("Untrustworthy · 8");
+    expect(early?.title).toBe("Untrustworthy · 12");
   });
 
   it("lists running and just-finished checks for the status banner, with each check's latest line", async () => {

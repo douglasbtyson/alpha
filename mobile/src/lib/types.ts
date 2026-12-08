@@ -247,8 +247,15 @@ export interface TrendingPost {
 }
 
 export interface TrendingFinds {
+  /** The posts shown so far. */
   posts: TrendingPost[];
   found_at: string;
+  /** How many are shown. */
+  shown?: number;
+  /** How many more are found ahead, waiting for Show More. */
+  ready?: number;
+  /** Show More can add more (missing from servers before Trending Posts had Show More). */
+  more?: boolean;
 }
 
 /** What GET /api/reports/:id/products or /trending answers: what was found, or that it's being found (start=view). */

@@ -285,7 +285,7 @@ function renderReportView(id) {
         "div",
         { class: "draft-head" },
         d.trust_score !== null && d.rating !== "nothing_to_check"
-          ? h("span", { class: `score-pill tone-${scoreTone(d.trust_score, d.rating)}` }, d.trust_score)
+          ? h("span", { class: `score-pill tone-${scoreTone(d.trust_score, d.rating)}`, "aria-label": scoreAria(d.trust_score, d.rating) }, scoreText(d.trust_score, d.rating))
           : null,
         h("div", {}, label ? h("span", { class: `badge tone-${tone}` }, label) : null, d.headline ? h("p", { class: "draft-headline" }, d.headline) : null),
       ),

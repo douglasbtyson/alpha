@@ -127,6 +127,7 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
                     <TrendingScreen
                       reportId={finds.reportId}
                       client={finds.client}
+                      reduceMotion={reduceMotion}
                       onOpenUrl={onOpenUrl}
                       fallback={<AltList alternatives={alternatives} color={kidColor("alternatives")} onOpenUrl={onOpenUrl} />}
                     />
@@ -223,8 +224,11 @@ function AltList({ alternatives, color, onOpenUrl }: { alternatives: Alternative
           <>
             {feed ? null : <View style={[styles.issueDot, { backgroundColor: color }]} />}
             <View style={styles.flex}>
-              {feed && a.link ? <Text style={[styles.feedSite, { color: c.link }]}>{a.link.name}</Text> : null}
-              <Text style={[feed ? styles.feedTitle : styles.altName, { color: c.text }]}>{a.name}</Text>
+              {/* A post: its site, a colon, and its headline on one line, as in Trending Posts. */}
+              <Text style={[feed ? styles.feedTitle : styles.altName, { color: c.text }]}>
+                {feed && a.link ? <Text style={{ color: c.link }}>{a.link.name}: </Text> : null}
+                {a.name}
+              </Text>
               {a.why || (a.link && !feed) ? (
                 <Text style={[styles.briefText, { color: c.text2 }]}>
                   {a.why}
@@ -466,7 +470,6 @@ const styles = StyleSheet.create({
   // Trending Posts: a feed, one post after another.
   feed: { gap: 0 },
   feedRule: { height: StyleSheet.hairlineWidth, marginVertical: 10 },
-  feedSite: { fontSize: 12, fontWeight: "700", lineHeight: 16, letterSpacing: 0.3, textTransform: "uppercase" },
   feedTitle: { fontSize: 15.5, fontWeight: "800", lineHeight: 20, marginTop: 1, marginBottom: 2 },
   // A scoop's briefing, made to fit on one phone screen.
   brief: { paddingHorizontal: SCREEN_PAD + 2, paddingTop: 10, paddingBottom: 10 },

@@ -8,25 +8,33 @@
  * for this in December 2026): the first five as soon as the scoop is done (`find`, started by the
  * scoop itself), the next five when the scoop is opened or Similar Products is tapped (`ahead`),
  * and each Show More shows the five found ahead and starts finding the five after them (`more`).
- * With TROONOOZ_FIND_EARLY off, nothing is found ahead: each is found when tapped.
+ * Trending Posts work the same way once the reader opens them (the owner asked for Show More there
+ * too in December 2026): the first 3-6 are found when the scoop is opened, and five more ahead of
+ * each Show More from when Trending Posts is tapped, not before, so a scoop nobody reads further
+ * costs no more. With TROONOOZ_FIND_EARLY off, nothing is found ahead: each is found when tapped.
  */
 import type { Config } from "../config.js";
 import type { Streamer } from "../analysis/analyzer.js";
 import {
+  capOf,
   demoMoreProducts,
+  demoMoreTrending,
   demoProducts,
   demoTrending,
   findMoreProducts,
+  findMoreTrending,
   findParams,
   findProducts,
   findTrending,
   FIND_LIMITS,
+  foundOf,
   shownOf,
   wantsMore,
   type FindKind,
   type FoundProduct,
   type ProductFinds,
   type TrendingFinds,
+  type TrendingPost,
 } from "../analysis/finds.js";
 import { sellsSomething } from "../analysis/schema.js";
 import type { AddImages } from "../analysis/thumbs.js";
@@ -49,6 +57,9 @@ export function findKindOf(rec: Pick<AnalysisRecord, "report">): FindKind | null
 
 const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 const sameProduct = (a: FoundProduct, b: FoundProduct) => a.name.toLowerCase() === b.name.toLowerCase() || (a.link === "page" && a.url === b.url);
+const samePost = (a: TrendingPost, b: TrendingPost) => a.url === b.url || a.title.toLowerCase() === b.title.toLowerCase();
+/** The key of a look-up for more: "more" for similar products (as before), "more-trending" for posts. */
+const moreOf = (kind: FindKind) => (kind === "products" ? "more" : "more-trending");
 
 export class Finder {
   private running = new Map<string, Promise<AnalysisRecord>>();
@@ -56,7 +67,7 @@ export class Finder {
   constructor(private deps: FinderDeps) {}
 
   /** Whether one is being found now. */
-  isFinding(id: string, kind: FindKind | "more"): boolean {
+  isFinding(id: string, kind: FindKind | "more" | "more-trending"): boolean {
     return this.running.has(`${id}:${kind}`);
   }
 
@@ -86,68 +97,103 @@ export class Finder {
   }
 
   /**
-   * Starts finding the next five similar products in the background, so the next Show More shows
-   * them at once: the list stays one batch ahead of the reader. Finds the first five first if
-   * they aren't there yet. Does nothing when finding ahead is off, or five are already waiting.
+   * Starts finding the next five similar products (or trending posts) in the background, so the
+   * next Show More shows them at once: the list stays one batch ahead of the reader. Finds the
+   * first ones first if they aren't there yet. Does nothing when finding ahead is off, or five are
+   * already waiting.
    */
-  ahead(rec: AnalysisRecord): void {
+  ahead(rec: AnalysisRecord, kind: FindKind = "products"): void {
     if (!this.deps.config.findEarly || !this.canFind(rec)) return;
-    void this.find(rec, "products")
-      .then((r) => (r.products && wantsMore(r.products) ? this.fetchMore(r) : r))
-      .catch((err) => this.deps.log(`[troonooz] ${rec.id} finding similar products ahead failed: ${(err as Error).message}`));
+    void this.find(rec, kind)
+      .then((r) => {
+        const f = this.stored(r, kind);
+        return f && wantsMore(f) ? this.fetchMore(r, kind) : r;
+      })
+      .catch((err) => this.deps.log(`[troonooz] ${rec.id} finding ${kind === "products" ? "similar products" : "trending posts"} ahead failed: ${(err as Error).message}`));
   }
 
   /**
    * Show More: shows the next five, found ahead when they could be (else it waits while they're
    * found), and starts finding the five after them.
    */
-  async more(rec: AnalysisRecord, signal?: AbortSignal): Promise<AnalysisRecord> {
-    let r = await this.find(rec, "products", signal);
-    let f = (await this.deps.store.get(rec.id))?.products ?? r.products!;
-    const waiting = f.products.length - shownOf(f);
+  async more(rec: AnalysisRecord, kind: FindKind = "products", signal?: AbortSignal): Promise<AnalysisRecord> {
+    let r = await this.find(rec, kind, signal);
+    let f = this.stored((await this.deps.store.get(rec.id)) ?? r, kind) ?? this.stored(r, kind)!;
+    const waiting = foundOf(f) - shownOf(f);
     // Wait when none are waiting, or when a look-up is already bringing a whole batch.
-    if (wantsMore(f) && (waiting === 0 || this.isFinding(rec.id, "more"))) {
-      r = await this.fetchMore(r, signal);
-      f = r.products ?? f;
+    if (wantsMore(f) && (waiting === 0 || this.isFinding(rec.id, moreOf(kind)))) {
+      r = await this.fetchMore(r, kind, signal);
+      f = this.stored(r, kind) ?? f;
     }
     const shown = shownOf(f);
-    const next = Math.min(f.products.length, shown + FIND_LIMITS.batch, FIND_LIMITS.maxProducts);
+    const next = Math.min(foundOf(f), shown + FIND_LIMITS.batch, capOf(f));
     if (next > shown) {
       r =
         (await this.deps.store.update(rec.id, (x) => {
-          if (x.products) x.products.shown = Math.max(shownOf(x.products), next);
+          const g = this.stored(x, kind);
+          if (g) g.shown = Math.max(shownOf(g), next);
         })) ?? r;
     }
-    this.ahead(r);
+    this.ahead(r, kind);
     return r;
   }
 
-  /** Finds five more similar products after the ones found so far, and adds them to the list (not shown yet). */
-  private fetchMore(rec: AnalysisRecord, signal?: AbortSignal): Promise<AnalysisRecord> {
-    return this.once(`${rec.id}:more`, async () => {
+  /** Finds five more similar products (or trending posts) after the ones found so far, and adds them to the list (not shown yet). */
+  private fetchMore(rec: AnalysisRecord, kind: FindKind, signal?: AbortSignal): Promise<AnalysisRecord> {
+    return this.once(`${rec.id}:${moreOf(kind)}`, async () => {
       const fresh = (await this.deps.store.get(rec.id)) ?? rec;
-      const have = fresh.products;
+      const have = this.stored(fresh, kind);
       if (!have || !wantsMore(have)) return fresh;
-      const started = Date.now();
-      let added: FoundProduct[];
-      let searches: string[] = [];
-      if (this.deps.config.demo || fresh.demo) {
-        added = demoMoreProducts(fresh, have);
-      } else {
-        const streamer = this.streamer();
-        const params = await findParams(fresh, await this.deps.store.original(rec.id), "more", this.deps.config, [...(have.original ? [have.original] : []), ...have.products]);
-        ({ products: added, searches } = await findMoreProducts(params, have, streamer, { signal, images: this.deps.images }));
-        this.deps.log(`[troonooz] ${rec.id} found ${added.length} more similar products in ${sec(Date.now() - started)} (${searches.length} searches)`);
-      }
-      const saved = await this.deps.store.update(rec.id, (r) => {
-        if (!r.products) return;
-        const list = r.products.products;
-        const add = added.filter((p) => !list.some((q) => sameProduct(p, q))).slice(0, Math.max(0, FIND_LIMITS.maxProducts - list.length));
-        list.push(...add);
-        r.products.searches = [...r.products.searches, ...searches];
-        if (!add.length) r.products.exhausted = true;
-      });
+      const saved = kind === "products" ? await this.moreProducts(fresh, have as ProductFinds, signal) : await this.morePosts(fresh, have as TrendingFinds, signal);
       return saved ?? fresh;
+    });
+  }
+
+  private async moreProducts(rec: AnalysisRecord, have: ProductFinds, signal?: AbortSignal): Promise<AnalysisRecord | null> {
+    const started = Date.now();
+    let added: FoundProduct[];
+    let searches: string[] = [];
+    if (this.deps.config.demo || rec.demo) {
+      added = demoMoreProducts(rec, have);
+    } else {
+      const streamer = this.streamer();
+      const params = await findParams(rec, await this.deps.store.original(rec.id), "more", this.deps.config, [...(have.original ? [have.original] : []), ...have.products]);
+      ({ products: added, searches } = await findMoreProducts(params, have, streamer, { signal, images: this.deps.images }));
+      this.deps.log(`[troonooz] ${rec.id} found ${added.length} more similar products in ${sec(Date.now() - started)} (${searches.length} searches)`);
+    }
+    return this.deps.store.update(rec.id, (r) => {
+      if (!r.products) return;
+      // Lists found before batches have no count: all of them are shown.
+      r.products.shown = shownOf(r.products);
+      const list = r.products.products;
+      const add = added.filter((p) => !list.some((q) => sameProduct(p, q))).slice(0, Math.max(0, FIND_LIMITS.maxProducts - list.length));
+      list.push(...add);
+      r.products.searches = [...r.products.searches, ...searches];
+      if (!add.length) r.products.exhausted = true;
+    });
+  }
+
+  private async morePosts(rec: AnalysisRecord, have: TrendingFinds, signal?: AbortSignal): Promise<AnalysisRecord | null> {
+    const started = Date.now();
+    let added: TrendingPost[];
+    let searches: string[] = [];
+    if (this.deps.config.demo || rec.demo) {
+      added = demoMoreTrending(rec, have);
+    } else {
+      const streamer = this.streamer();
+      const params = await findParams(rec, await this.deps.store.original(rec.id), "more-trending", this.deps.config, have.posts);
+      ({ posts: added, searches } = await findMoreTrending(params, have, streamer, signal));
+      this.deps.log(`[troonooz] ${rec.id} found ${added.length} more trending posts in ${sec(Date.now() - started)} (${searches.length} searches)`);
+    }
+    return this.deps.store.update(rec.id, (r) => {
+      if (!r.trending) return;
+      // Lists found before batches have no count: all of them are shown.
+      r.trending.shown = shownOf(r.trending);
+      const list = r.trending.posts;
+      const add = added.filter((p) => !list.some((q) => samePost(p, q))).slice(0, Math.max(0, FIND_LIMITS.maxPosts - list.length));
+      list.push(...add);
+      r.trending.searches = [...r.trending.searches, ...searches];
+      if (!add.length) r.trending.exhausted = true;
     });
   }
 

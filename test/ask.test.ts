@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_NEWS_REPORT } from "../src/analysis/demo.js";
 import { answerOf, askContext, cleanHistory, demoAnswer, type AskRecord } from "../src/analysis/ask.js";
+import { shownScore } from "../src/analysis/schema.js";
 
 const record: AskRecord = {
   id: "abc",
@@ -37,6 +38,8 @@ describe("Ask AI", () => {
     expect(text).toContain(SAMPLE_NEWS_REPORT.verdict.headline);
     expect(text).toContain("shark highway photo");
     expect(text).not.toContain("thumbnails");
+    // The score the reader sees, weighted upward (8 shows as 12).
+    expect(text).toContain(`"trust_score_the_reader_sees": ${shownScore(SAMPLE_NEWS_REPORT.verdict.trust_score)}`);
   });
 
   it("answers in plain text, without bold or the word viral, with the pages it cited", () => {

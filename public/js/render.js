@@ -10,13 +10,23 @@ const OVERALL = {
   nothing_to_check: ["Nothing to verify", "neutral"],
 };
 
-/** "Nothing to verify" verdicts have no meaningful number, so they show a dash. */
+/**
+ * The trust score as people see it (the owner asked in December 2026 for scores weighted upward, so
+ * that 50 reads as 75): below 50 it's half again (30 → 45), above 50 it's halfway to 100 (70 → 85).
+ * The same curve as `shownScore` on the server and in the app; colors follow Claude's own score.
+ */
+export function shownScore(score) {
+  const s = Math.max(0, Math.min(100, Number.isFinite(score) ? score : 0));
+  return Math.round(s <= 50 ? s * 1.5 : 75 + (s - 50) / 2);
+}
+
+/** The score as shown; "Nothing to verify" verdicts have no meaningful number, so they show a dash. */
 export function scoreText(score, rating) {
-  return rating === "nothing_to_check" ? "\u2013" : String(score);
+  return rating === "nothing_to_check" ? "\u2013" : String(shownScore(score));
 }
 
 export function scoreAria(score, rating) {
-  return rating === "nothing_to_check" ? "Nothing to verify" : `Trust score ${score}`;
+  return rating === "nothing_to_check" ? "Nothing to verify" : `Trust score ${shownScore(score)}`;
 }
 
 const NEWS = {
@@ -133,15 +143,16 @@ function trustMeter(score, rating) {
   }
   const tone = scoreTone(score, rating);
   const fill = h("span", { class: "trust-fill", style: { width: "0%", background: TONE_VAR[tone] } });
-  requestAnimationFrame(() => requestAnimationFrame(() => (fill.style.width = `${score}%`)));
+  const shown = shownScore(score);
+  requestAnimationFrame(() => requestAnimationFrame(() => (fill.style.width = `${shown}%`)));
   return h(
     "div",
-    { class: "trust-meter", role: "img", "aria-label": `Trust score ${score} out of 100` },
+    { class: "trust-meter", role: "img", "aria-label": `Trust score ${shown} out of 100` },
     h(
       "div",
       { class: "trust-top" },
       h("span", { class: "trust-label" }, "Trust score"),
-      h("span", { class: "trust-value", style: { color: TONE_VAR[tone] } }, h("strong", {}, score), h("span", { class: "trust-out-of" }, "/100")),
+      h("span", { class: "trust-value", style: { color: TONE_VAR[tone] } }, h("strong", {}, shown), h("span", { class: "trust-out-of" }, "/100")),
     ),
     h("div", { class: "trust-track" }, fill),
     h("div", { class: "trust-scale", "aria-hidden": "true" }, h("span", {}, "Untrustworthy"), h("span", {}, "Trustworthy")),
@@ -283,6 +294,12 @@ function chip(link) {
   if (!link) return null;
   const href = safeHref(link.url);
   return href ? h("a", { class: "chip", href, target: "_blank", rel: "noopener noreferrer nofollow", title: link.url }, link.name) : null;
+}
+
+/** A trending post's headline line, linking to its page (just the line when its link isn't safe). */
+function postLink(url, content) {
+  const href = safeHref(url);
+  return href ? h("a", { class: "post-link", href, target: "_blank", rel: "noopener noreferrer nofollow", title: url }, content) : content;
 }
 
 /** The briefing, under the trust score and headline, in the same card. */
@@ -636,9 +653,18 @@ function renderAlternatives(record) {
       ),
     );
   } else if (!selling && record.trending?.posts?.length) {
-    items = record.trending.posts.map((x) =>
-      h("li", {}, dot.cloneNode(true), h("span", {}, h("strong", {}, x.title), ` \u00b7 ${x.source}`, x.what ? `: ${x.what}` : "", chip(linkOf(x.url)))),
-    );
+    // As in the app: who posted it, a colon, and its headline, then when it was posted, what it adds, and how widely it's shared.
+    items = record.trending.posts.map((x) => {
+      const source = (x.source ?? "").trim().replace(/[\s:]+$/, "");
+      const sub = [x.posted, (x.what ?? "").trim().replace(/[.\s]+$/, ""), x.engagement].filter((t) => t && String(t).trim()).join(" \u00b7 ");
+      return h(
+        "li",
+        {},
+        dot.cloneNode(true),
+        // The headline line is the link: who posted it shows only once, with no site tag after it.
+        h("span", {}, postLink(x.url, h("strong", {}, source ? h("span", { class: "post-source" }, `${source}: `) : "", x.title)), sub ? h("span", { class: "post-sub" }, sub) : ""),
+      );
+    });
   } else {
     items = (report.alternatives ?? [])
       .filter((a) => a.name?.trim())
@@ -770,7 +796,7 @@ export function summaryText(record) {
   const r = record.report;
   const b = briefOf(r);
   const [label] = OVERALL[r.verdict.rating] ?? [r.verdict.rating];
-  const score = r.verdict.rating === "nothing_to_check" ? "" : ` (${r.verdict.trust_score}/100)`;
+  const score = r.verdict.rating === "nothing_to_check" ? "" : ` (${shownScore(r.verdict.trust_score)}/100)`;
   const lines = [`troonooz: ${label}${score}`, r.verdict.headline];
   if (b.synopsis) lines.push("", b.synopsis);
   if (b.issues.length) {

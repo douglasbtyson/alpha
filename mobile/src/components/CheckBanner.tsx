@@ -8,7 +8,7 @@ import { useColors } from "../lib/theme";
 /**
  * A slim bar under the title bar while a scoop runs: "Getting the scoop · 0:45" over the stage it's on, the
  * latest line of its progress (up to two lines of it, like "Searched: “shark on the highway”").
- * As soon as the verdict's headline is written, it says so ("Likely scam store · 12" over the
+ * As soon as the verdict's headline is written, it says so ("Likely scam store · 18" over the
  * headline) while the rest of the report is finished. Then the verdict for a minute once it's done. Tap to open the scoop. Screens that already show
  * the scoop's progress pass `viewing` so the bar doesn't repeat it.
  */

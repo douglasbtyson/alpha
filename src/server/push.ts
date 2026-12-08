@@ -8,6 +8,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ProgressEvent } from "../analysis/analyzer.js";
 import type { ReportDraft } from "../analysis/draft.js";
+import { shownScore } from "../analysis/schema.js";
 import type { Job, JobEvent, MatchInfo } from "./jobs.js";
 import type { RecordSummary } from "./store.js";
 
@@ -41,7 +42,7 @@ const VERDICT: Record<string, string> = {
 
 function verdictTitle(rating: string, score: number): string {
   const label = VERDICT[rating] ?? rating;
-  return rating === "nothing_to_check" ? label : `${label} · ${score}`;
+  return rating === "nothing_to_check" ? label : `${label} · ${shownScore(score)}`;
 }
 
 /**

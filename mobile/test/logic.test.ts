@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 // The server's own sample reports, so the app is tested against the real report shape.
 import { SAMPLE_NEWS_REPORT, SAMPLE_NOTHING_REPORT, SAMPLE_VENDOR_REPORT } from "../../src/analysis/demo";
-import { auditTime, scoreText, scoreTone, timeAgo } from "../src/lib/labels";
+import { auditTime, scoreText, scoreTone, shownScore, timeAgo } from "../src/lib/labels";
 import { stepsFrom } from "../src/lib/progress";
 import { incomingServer, normalizeServer, tokenKey } from "../src/lib/server";
 import type { Colors } from "../src/lib/theme";
@@ -157,7 +157,7 @@ describe("audit briefing", () => {
 
   it("shows the verdict in a few words under the title, next to the score", () => {
     const t = buildTree(record(SAMPLE_VENDOR_REPORT));
-    expect(t.root.value).toBe("12");
+    expect(t.root.value).toBe("18"); // 12, shown weighted upward
     expect(verdictLine(t.root)).toBe("Likely scam store");
     expect(verdictLine(buildTree(record({ ...SAMPLE_NEWS_REPORT, verdict: { ...SAMPLE_NEWS_REPORT.verdict, tag: "True story • wrong date" } })).root)).toBe("True story • wrong date");
     // Older reports have no such words: their verdict, without how sure it is.
@@ -301,7 +301,7 @@ describe("Full Scoop", () => {
   it("shows one score: the trust score, and no other number anywhere", () => {
     for (const report of [SAMPLE_NEWS_REPORT, SAMPLE_VENDOR_REPORT]) {
       const t = buildTree(record(report));
-      expect(t.root.value).toBe(String(report.verdict.trust_score));
+      expect(t.root.value).toBe(String(shownScore(report.verdict.trust_score)));
       const shown = JSON.stringify({ topics: t.topics, brief: t.brief });
       expect(shown).not.toMatch(/\b(?:Vendor|Product|Site|Images|Authenticity|Article)\s+\d+\b/);
       expect(shown).not.toMatch(/ · \d+"/);
@@ -621,6 +621,11 @@ describe("labels and progress", () => {
     expect([90, 75, 55, 35, 10].map((s) => scoreTone(s))).toEqual(["good", "ok", "caution", "warn", "bad"]);
     expect(scoreTone(90, "unverifiable")).toBe("neutral");
     expect(scoreText(50, "nothing_to_check")).toBe("–");
+  });
+
+  it("shows scores weighted upward, so 50 reads as 75", () => {
+    expect([0, 12, 30, 50, 70, 85, 100].map((s) => scoreText(s))).toEqual(["0", "18", "45", "75", "85", "93", "100"]);
+    expect([-5, 140, Number.NaN].map(shownScore)).toEqual([0, 100, 0]);
   });
 
   it("says how long ago in plain words", () => {

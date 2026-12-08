@@ -377,6 +377,17 @@ export type FinalReport = Omit<Report, "sources"> & { sources: GroundedSource[] 
 
 const clampScore = (n: number) => Math.max(0, Math.min(100, Math.round(Number.isFinite(n) ? n : 0)));
 
+/**
+ * The trust score as people see it (the owner asked in December 2026 for scores weighted upward, so
+ * that 50 reads as 75): Claude scores on the rubric's scale, and the app, website and notifications
+ * show it curved. Below 50 it's half again (30 → 45), above 50 it's halfway to 100 (70 → 85), and
+ * 0 and 100 stay put. Colors keep following the rubric's bands, on Claude's score.
+ */
+export function shownScore(score: number): number {
+  const s = Math.max(0, Math.min(100, Number.isFinite(score) ? score : 0));
+  return Math.round(s <= 50 ? s * 1.5 : 75 + (s - 50) / 2);
+}
+
 /** The lowest score a true story with the wrong date gets: its facts hold up, only the timing is wrong. */
 export const TRUE_STORY_FLOOR = 50;
 

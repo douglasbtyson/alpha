@@ -11,13 +11,13 @@ export type BannerState =
 
 /** The verdict of a scoop that's still being written: it shows as soon as its headline is settled. */
 export interface RunningVerdict {
-  /** "Likely scam store · 12": the verdict in a few words (or its rating) and the score. */
+  /** "Likely scam store · 18": the verdict in a few words (or its rating) and the score as shown. */
   title: string;
   headline: string;
   tone: Tone;
 }
 
-/** "Likely scam store · 12", or the rating's word ("Untrustworthy · 12") when there's no tag. */
+/** "Likely scam store · 18", or the rating's word ("Untrustworthy · 18") when there's no tag; the score as shown. */
 function verdictTitle(rating: string, score: number, tag?: string): string {
   const words = tag?.trim() || (rating ? label(OVERALL, rating)[0] : "Scoop finished");
   return rating && rating !== "nothing_to_check" ? `${words} · ${scoreText(score, rating)}` : words;

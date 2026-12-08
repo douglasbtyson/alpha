@@ -109,6 +109,8 @@ export function makeClient(server: string, token: string | null) {
       request<FindsAnswer>(`/api/reports/${encodeURIComponent(id)}/${kind}?start=${start}`, {}, start === "view" ? 10_000 : 120_000),
     /** Show More: five more similar products, answered with the whole list. */
     moreProducts: (id: string) => request<FindsAnswer>(`/api/reports/${encodeURIComponent(id)}/products/more`, { method: "POST" }, 120_000),
+    /** Show More on Trending Posts: five more posts, answered with the whole list. */
+    moreTrending: (id: string) => request<FindsAnswer>(`/api/reports/${encodeURIComponent(id)}/trending/more`, { method: "POST" }, 120_000),
     /** Start a check of screenshots or photos (and any link or text that came with them). */
     async check(input: { images: PickedImage[]; urls?: string[]; text?: string }, mode: CheckMode, source: "app" | "shortcut" = "app"): Promise<JobLinks> {
       const form = new FormData();
