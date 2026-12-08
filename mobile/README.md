@@ -135,6 +135,7 @@ Each build uses one of your plan's iPhone builds (15 a month on Expo's Free plan
 | `src/lib/autoOpen.ts` | Going straight to each new scoop when it starts (unit-tested) |
 | `src/lib/api.ts`, `useCheck.ts` | Talking to the server; following a scoop until its report is ready |
 | `src/lib/settings.tsx`, `server.ts` | The server address (per-server tokens in the Keychain) and the quick/thorough choice |
+| `src/components/PeopleCard.tsx`, `src/lib/people.ts` | Settings' People card: for the owner, everyone they share troonooz with through Tailscale (each with their own scoops), how much each has used it, and Turn off access; for anyone else, that their scoops are their own |
 | `src/app/backtap.tsx`, `scan.tsx` | The Double-tap scoop page (Back Tap setup, with a checklist of which steps are done), and `troonooz://scan`, which sends the screenshot the shortcut copied |
 | `src/lib/setup.ts`, `src/lib/setupStatus.ts`, `src/components/SetupChecklist.tsx`, `DoubleTapCard.tsx` | Whether each setup step is done (`setupSteps`, unit-tested), checked again whenever you come back to troonooz, and the checklist on the Double-tap scoop page and in Settings |
 | `src/lib/keepAwake.ts` | Keeping the screen on while a scoop runs and troonooz is open |

@@ -32,6 +32,8 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     triageModel: "claude-haiku-5-5",
     dataDir: "data",
     apiToken: null,
+    people: true,
+    ownerLogins: [],
     publicUrl: null,
     demo: false,
     maxFiles: 20,

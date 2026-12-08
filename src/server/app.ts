@@ -28,6 +28,7 @@ import { hasFfmpeg } from "../analysis/video.js";
 import type { Config } from "../config.js";
 import { JobStore, type Job, type JobEvent, type MatchInfo } from "./jobs.js";
 import { finishedMessage, isPushToken, startedMessage, type PushMessage, type PushNotifier } from "./push.js";
+import { OWNER, People, visitorOf, type Person } from "./people.js";
 import { pickRecent, pickSimilar, RECENT, relatedAudit } from "./related.js";
 import { ID_RE, ReportStore, SetupStore, shortcutLink, type AnalysisRecord, type SetupInfo } from "./store.js";
 
@@ -104,6 +105,8 @@ export interface AppDeps {
   triage?: TriageRunner | null;
   /** Notifies the iPhone app when checks started from it finish; null when off. */
   push?: PushNotifier | null;
+  /** Who is asking: you, or someone you share troonooz with through Tailscale. Without it, everyone is you. */
+  people?: People | null;
   log?: (msg: string) => void;
 }
 
@@ -165,12 +168,13 @@ export function createApp(deps: AppDeps): express.Express {
   const { config, store, jobs } = deps;
   const log = deps.log ?? ((m: string) => console.log(m));
   const kb = deps.knowledge ?? null;
+  const people = deps.people ?? new People(config.dataDir, { enabled: false });
   // The app's Double-tap scoop page: the shared shortcut's link, and when the shortcut last sent a scoop.
   const setup = new SetupStore(config.dataDir);
-  const setupInfo = async (): Promise<SetupInfo> => {
-    const info = await setup.get();
+  const setupInfo = async (person: string | null): Promise<SetupInfo> => {
+    const info = await setup.get(person);
     // Scoops saved before troonooz noted the shortcut's use count too.
-    const saved = store.lastShortcutAudit();
+    const saved = store.lastShortcutAudit(person);
     const last = [info.last_shortcut_at, saved].filter((t): t is string => t !== null).sort().at(-1) ?? null;
     return { ...info, last_shortcut_at: last };
   };
@@ -199,15 +203,39 @@ export function createApp(deps: AppDeps): express.Express {
     next();
   });
 
-  const requireAuth = (req: Request, res: Response, next: NextFunction) => {
-    if (!config.apiToken) return next();
+  const tokenOk = (req: Request): boolean => {
+    if (!config.apiToken) return true;
     const header = req.headers.authorization ?? "";
     const bearer = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
     // EventSource cannot send headers, so the SSE endpoint also accepts ?token=.
     const query = typeof req.query.token === "string" ? req.query.token : "";
-    if ((bearer && tokenMatches(bearer, config.apiToken)) || (query && tokenMatches(query, config.apiToken))) return next();
-    res.status(401).json({ error: "unauthorized", message: "A valid API token is required." });
+    return Boolean((bearer && tokenMatches(bearer, config.apiToken)) || (query && tokenMatches(query, config.apiToken)));
   };
+
+  /**
+   * Checks the API token (if one is set), then works out who is asking (see people.ts): every
+   * route below only shows and changes that person's own scoops.
+   */
+  const requireAuth = (req: Request, res: Response, next: NextFunction) => {
+    if (!tokenOk(req)) {
+      res.status(401).json({ error: "unauthorized", message: "A valid API token is required." });
+      return;
+    }
+    people.identify(visitorOf(req)).then((person) => {
+      if (person.blocked) {
+        res.status(403).json({ error: "blocked", message: "The owner of this troonooz has turned off your access." });
+        return;
+      }
+      res.locals.person = person;
+      next();
+    }, next);
+  };
+  /** Who is asking (set by requireAuth). */
+  const who = (res: Response): Person => (res.locals.person as Person | undefined) ?? OWNER;
+  /** Whether this finished scoop is the asker's own. */
+  const mine = (res: Response, id: string): boolean => store.owns(id, who(res).id);
+  /** Whether this job is the asker's own. */
+  const theirs = (res: Response, job: Job): boolean => job.person === who(res).id;
 
   /** The address other apps should open: TROONOOZ_PUBLIC_URL, else what the request came in on (proxy-aware). */
   const baseUrl = (req: Request): string => {
@@ -220,6 +248,7 @@ export function createApp(deps: AppDeps): express.Express {
   };
 
   app.get("/api/health", async (req, res) => {
+    const person = await people.identify(visitorOf(req));
     res.json({
       ok: true,
       app: "troonooz",
@@ -234,7 +263,9 @@ export function createApp(deps: AppDeps): express.Express {
       server_video: await hasFfmpeg(),
       auth_required: config.apiToken !== null,
       knowledge: kb ? { enabled: true, ...kb.stats() } : { enabled: false },
-      push: deps.push ? { enabled: true, devices: deps.push.count } : { enabled: false },
+      push: deps.push ? { enabled: true, devices: deps.push.countFor(person.id) } : { enabled: false },
+      /** Whether this is the owner, or someone they share troonooz with (whose scoops are kept apart). */
+      you: { owner: person.owner, name: person.name, blocked: person.blocked },
       limits: { max_files: config.maxFiles, max_file_mb: Math.round(config.maxFileBytes / 1048576), max_images: config.maxImages },
     });
   });
@@ -320,7 +351,7 @@ export function createApp(deps: AppDeps): express.Express {
         source: "shortcut",
         mode: q.mode === "thorough" ? "thorough" : "quick",
       };
-      const job = jobs.create();
+      const job = jobs.create(who(res).id);
       res.status(202).json(jobLinks(job, req));
       void runJob(job, input, { reuse: parseBool(q.reuse, true) });
     });
@@ -388,7 +419,7 @@ export function createApp(deps: AppDeps): express.Express {
       mode: str(body.mode) === "quick" ? "quick" : "thorough",
     };
 
-    const job = jobs.create();
+    const job = jobs.create(who(res).id);
     res.status(202).json(jobLinks(job, req));
     void runJob(job, input, { reuse: parseBool(body.reuse, true) });
   };
@@ -423,7 +454,7 @@ export function createApp(deps: AppDeps): express.Express {
   const runJob = async (...args: Parameters<typeof runCheck>) => {
     const [job, input] = args;
     // Proof for the app's setup checklist that the Back Tap shortcut works.
-    if (input.source === "shortcut") setup.noteShortcut().catch((err) => log(`[troonooz] could not note the shortcut's use: ${String(err)}`));
+    if (input.source === "shortcut") setup.noteShortcut(new Date(), job.person).catch((err) => log(`[troonooz] could not note the shortcut's use: ${String(err)}`));
     const push = input.source === "shortcut" || input.source === "app" ? deps.push : null;
     // Back Tap runs in another app, so say straight away that the screenshot arrived.
     const opening = input.source === "shortcut" ? startedMessage(job) : undefined;
@@ -441,7 +472,7 @@ export function createApp(deps: AppDeps): express.Express {
       // The phone already shows this verdict (sent as soon as it was written): replace it quietly, so
       // it doesn't sound twice. Tapping it now opens the finished report.
       const same = Boolean(early && message && early.title === message.title && early.body === message.body);
-      if (message) await push.send({ ...message, replaces: job.id, ...(same ? { quiet: true } : {}) });
+      if (message) await push.send({ ...message, replaces: job.id, ...(same ? { quiet: true } : {}) }, job.person);
     }
   };
 
@@ -481,7 +512,9 @@ export function createApp(deps: AppDeps): express.Express {
       // Layer 1: the same content was already checked recently.
       if (kb && opts.reuse && evidence.matchable) {
         status("Looking for earlier scoops of the same content");
-        const m = await kb.findMatch(evidence.fingerprints, { focus: input.focus, webResearch: input.webResearch, demo: config.demo, mode });
+        // Only your own earlier scoops: people you share troonooz with each have their own.
+        const allow = (id: string) => store.owns(id, job.person);
+        const m = await kb.findMatch(evidence.fingerprints, { focus: input.focus, webResearch: input.webResearch, demo: config.demo, mode, allow });
         const summary = m ? store.summary(m.id) : null;
         if (m && summary) {
           job.matched(
@@ -532,7 +565,8 @@ export function createApp(deps: AppDeps): express.Express {
                 if (card && high) {
                   const usable =
                     card.reusable && (!input.webResearch || card.webResearch) && focusCovers(card.focus, input.focus) && modeCovers(card.mode, mode);
-                  const summary = usable ? store.summary(card.latestReport) : null;
+                  // Shown instead of a fresh scoop only when it's the same person's.
+                  const summary = usable && store.owns(card.latestReport, job.person) ? store.summary(card.latestReport) : null;
                   if (summary) {
                     match = {
                       id: card.latestReport,
@@ -542,7 +576,13 @@ export function createApp(deps: AppDeps): express.Express {
                       rating: summary.rating,
                       trust_score: summary.trust_score,
                       thumbnail: summary.thumbnail,
-                      story: { id: card.id, title: card.title, checks: card.checks, reason: t.verdict!.reason },
+                      // How many of this person's own scoops the story has (other people's stay theirs).
+                      story: {
+                        id: card.id,
+                        title: card.title,
+                        checks: kb.storyOf(card.latestReport)?.members.filter((m) => store.owns(m.id, job.person)).length ?? card.checks,
+                        reason: t.verdict!.reason,
+                      },
                     };
                   }
                 }
@@ -689,6 +729,7 @@ export function createApp(deps: AppDeps): express.Express {
         turns: result.turns,
         zooms: result.zooms,
         linked_to: linkTo,
+        ...(job.person ? { person: job.person } : {}),
         timing: {
           prepare_ms: prepareMs,
           reuse_ms: reuseMs,
@@ -734,6 +775,7 @@ export function createApp(deps: AppDeps): express.Express {
     const now = Date.now();
     const recent = jobs
       .list()
+      .filter((j) => theirs(res, j))
       .filter((j) => j.status === "running" || (j.finishedAt !== null && now - j.finishedAt < 120_000))
       .sort((a, b) => b.createdAt - a.createdAt)
       .slice(0, 10);
@@ -780,7 +822,7 @@ export function createApp(deps: AppDeps): express.Express {
       res.status(400).json({ error: "input", message: "That isn't an Expo push token." });
       return;
     }
-    await deps.push.add(body.token, typeof body.platform === "string" ? body.platform : "ios");
+    await deps.push.add(body.token, typeof body.platform === "string" ? body.platform : "ios", who(res).id);
     res.status(204).end();
   });
 
@@ -795,14 +837,20 @@ export function createApp(deps: AppDeps): express.Express {
    * from one iPhone so adding the shortcut is one tap on any iPhone connected to this server.
    */
   app.get("/api/setup", requireAuth, async (_req, res) => {
-    res.json(await setupInfo());
+    res.json(await setupInfo(who(res).id));
   });
 
   app.put("/api/setup", requireAuth, express.json({ limit: "4kb" }), async (req, res) => {
     const body = (req.body ?? {}) as { shortcut_url?: unknown };
+    const person = who(res);
+    // The shortcut's link is shared by everyone, so only the owner can change or forget one that's saved.
+    if (!person.owner && (await setup.get()).shortcut_url) {
+      res.status(403).json({ error: "owner_only", message: "Only the owner of this troonooz can change the saved shortcut." });
+      return;
+    }
     if (body.shortcut_url === null || body.shortcut_url === "") {
       await setup.setShortcut(null);
-      res.json(await setupInfo());
+      res.json(await setupInfo(person.id));
       return;
     }
     const url = shortcutLink(body.shortcut_url);
@@ -814,14 +862,59 @@ export function createApp(deps: AppDeps): express.Express {
       return;
     }
     await setup.setShortcut(url);
-    res.json(await setupInfo());
+    res.json(await setupInfo(person.id));
+  });
+
+  /**
+   * Who uses this troonooz. Everyone learns whether they're the owner and how many scoops they've
+   * made; the owner also gets everyone they share it with through Tailscale (each with their own
+   * scoops), how many scoops each has made, and whether their access is on.
+   */
+  app.get("/api/people", requireAuth, (_req, res) => {
+    const person = who(res);
+    const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    const stats = (id: string | null) => {
+      const all = store.list(Number.MAX_SAFE_INTEGER, id).filter((r) => r.demo === config.demo);
+      const recent = all.filter((r) => r.created_at >= since);
+      return {
+        scoops: all.length,
+        last_30_days: { quick: recent.filter((r) => r.mode === "quick").length, thorough: recent.filter((r) => r.mode === "thorough").length },
+      };
+    };
+    res.json({
+      you: { owner: person.owner, name: person.name, ...(person.owner ? { account: people.ownerLogin } : {}), ...stats(person.id) },
+      /** Whether troonooz can tell the owner from the people they share it with (it reads this from Tailscale). */
+      separating: people.separating,
+      people: person.owner
+        ? people.list().map((p) => ({ id: p.id, name: p.name, login: p.login, first_seen: p.first_seen, last_seen: p.last_seen, blocked: p.blocked, ...stats(p.id) }))
+        : [],
+    });
+  });
+
+  /** The owner turns someone's access off or back on. Body: { blocked: boolean }. */
+  app.put("/api/people/:id", requireAuth, express.json({ limit: "4kb" }), async (req, res) => {
+    if (!who(res).owner) {
+      res.status(403).json({ error: "owner_only", message: "Only the owner of this troonooz can change who uses it." });
+      return;
+    }
+    const body = (req.body ?? {}) as { blocked?: unknown };
+    if (typeof body.blocked !== "boolean") {
+      res.status(400).json({ error: "input", message: "Say whether their access is off: { blocked: true } or { blocked: false }." });
+      return;
+    }
+    if (!(await people.setBlocked(String(req.params.id), body.blocked))) {
+      res.status(404).json({ error: "not_found", message: "No such person." });
+      return;
+    }
+    res.status(204).end();
   });
 
   app.get("/api/jobs/:id", requireAuth, (req, res) => {
     const id = String(req.params.id);
-    const job = jobs.get(id);
+    const found = jobs.get(id);
+    const job = found && theirs(res, found) ? found : undefined;
     if (!job) {
-      if (store.has(id)) {
+      if (mine(res, id)) {
         res.json({ id, status: "done", events: [] });
         return;
       }
@@ -835,7 +928,8 @@ export function createApp(deps: AppDeps): express.Express {
 
   /** Run a full check on content that matched an earlier report, without re-uploading it. */
   app.post("/api/jobs/:id/rerun", requireAuth, (req, res) => {
-    const previous = jobs.get(String(req.params.id));
+    const found = jobs.get(String(req.params.id));
+    const previous = found && theirs(res, found) ? found : undefined;
     if (!previous || previous.status !== "matched" || !previous.retained) {
       res.status(404).json({ error: "not_found", message: "This scoop can no longer be re-run. Submit the content again." });
       return;
@@ -844,7 +938,7 @@ export function createApp(deps: AppDeps): express.Express {
       res.status(429).json({ error: "busy", message: `Too many scoops are running (up to ${config.maxConcurrent} at once). Try again in a minute.` });
       return;
     }
-    const job = jobs.create();
+    const job = jobs.create(previous.person);
     res.status(202).json(jobLinks(job, req));
     const { input: retainedInput, evidence, linkTo, signature } = previous.retained;
     void runJob(job, retainedInput, { reuse: false, evidence, linkTo, signature });
@@ -852,8 +946,9 @@ export function createApp(deps: AppDeps): express.Express {
 
   app.get("/api/jobs/:id/events", requireAuth, (req, res) => {
     const id = String(req.params.id);
-    const job = jobs.get(id);
-    if (!job && !store.has(id)) {
+    const found = jobs.get(id);
+    const job = found && theirs(res, found) ? found : undefined;
+    if (!job && !mine(res, id)) {
       res.status(404).json({ error: "not_found", message: "No such job." });
       return;
     }
@@ -911,7 +1006,7 @@ export function createApp(deps: AppDeps): express.Express {
 
   app.get("/api/reports", requireAuth, (req, res) => {
     const limit = Math.min(200, Math.max(1, Number.parseInt(String(req.query.limit ?? "50"), 10) || 50));
-    const reports = store.list(limit);
+    const reports = store.list(limit, who(res).id);
     // ?thumbs=url keeps the list small: each preview image is fetched (and cached) on its own when shown.
     if (req.query.thumbs === "url") {
       res.json({
@@ -930,13 +1025,14 @@ export function createApp(deps: AppDeps): express.Express {
    */
   app.get("/api/reports/:id/related", requireAuth, async (req, res) => {
     const id = String(req.params.id);
-    const target = ID_RE.test(id) ? store.profile(id) : undefined;
+    const target = ID_RE.test(id) && mine(res, id) ? store.profile(id) : undefined;
     const summary = target ? store.summary(id) : null;
     if (!target || !summary) {
       res.status(404).json({ error: "not_found", message: "No such report." });
       return;
     }
-    const sameKind = store.list(1000).filter((r) => r.demo === summary.demo);
+    const person = who(res).id;
+    const sameKind = store.list(1000, person).filter((r) => r.demo === summary.demo);
     const recent = pickRecent(sameKind).map((r) => relatedAudit(r, store.profile(r.id)));
     let sameStory: string[] = [];
     let sameMedia: string[] = [];
@@ -949,7 +1045,8 @@ export function createApp(deps: AppDeps): express.Express {
         log(`[troonooz] similar scoops: knowledge base lookup failed: ${String(err)}`);
       }
     }
-    const similar = pickSimilar(target, store.allProfiles(), { sameStory, sameMedia }).flatMap((m) => {
+    const own = store.allProfiles().filter((p) => store.owns(p.id, person));
+    const similar = pickSimilar(target, own, { sameStory, sameMedia }).flatMap((m) => {
       const s = store.summary(m.id);
       return s ? [relatedAudit(s, store.profile(m.id), m.reasons)] : [];
     });
@@ -960,7 +1057,7 @@ export function createApp(deps: AppDeps): express.Express {
   /** A report's preview image. It never changes, so browsers and the app keep it. */
   app.get("/api/reports/:id/thumbnail", requireAuth, (req, res) => {
     const id = String(req.params.id);
-    const data = ID_RE.test(id) ? store.summary(id)?.thumbnail : null;
+    const data = ID_RE.test(id) && mine(res, id) ? store.summary(id)?.thumbnail : null;
     const m = data ? /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(data) : null;
     if (!m) {
       res.status(404).json({ error: "not_found", message: "This report has no preview image." });
@@ -974,7 +1071,7 @@ export function createApp(deps: AppDeps): express.Express {
   /** The screenshot or photo a report was made from, full size. It never changes. */
   app.get("/api/reports/:id/original", requireAuth, async (req, res) => {
     const id = String(req.params.id);
-    const img = ID_RE.test(id) && store.has(id) ? await store.original(id) : null;
+    const img = ID_RE.test(id) && mine(res, id) ? await store.original(id) : null;
     if (!img) {
       res.status(404).json({ error: "not_found", message: "The original image of this report wasn't kept." });
       return;
@@ -986,10 +1083,10 @@ export function createApp(deps: AppDeps): express.Express {
 
   app.get("/api/reports/:id", requireAuth, async (req, res) => {
     const id = String(req.params.id);
-    const rec = ID_RE.test(id) ? await store.get(id) : null;
+    const rec = ID_RE.test(id) && mine(res, id) ? await store.get(id) : null;
     if (!rec) {
       const job = jobs.get(id);
-      if (job?.status === "running") {
+      if (job?.status === "running" && theirs(res, job)) {
         res.status(202).json({ status: "running" });
         return;
       }
@@ -997,15 +1094,17 @@ export function createApp(deps: AppDeps): express.Express {
       return;
     }
     const story = kb?.storyOf(id);
+    // Only the asker's own scoops of the story: other people's stay theirs.
+    const members = story ? story.members.filter((m) => mine(res, m.id)) : [];
     res.json({
       ...rec,
-      story: story ? { id: story.card.id, title: story.card.title, checks: story.card.checks, members: story.members } : null,
+      story: story ? { id: story.card.id, title: story.card.title, checks: members.length, members } : null,
     });
   });
 
   app.delete("/api/reports/:id", requireAuth, async (req, res) => {
     const id = String(req.params.id);
-    const ok = await store.delete(id);
+    const ok = mine(res, id) && (await store.delete(id));
     if (!ok) {
       res.status(404).json({ error: "not_found", message: "No such report." });
       return;
@@ -1019,7 +1118,7 @@ export function createApp(deps: AppDeps): express.Express {
     const id = String(req.params.id);
     const body = (req.body ?? {}) as { note?: unknown };
     const note = typeof body.note === "string" ? body.note.trim() : "";
-    const rec = ID_RE.test(id) ? await store.markDisputed(id, note) : null;
+    const rec = ID_RE.test(id) && mine(res, id) ? await store.markDisputed(id, note) : null;
     if (!rec) {
       res.status(404).json({ error: "not_found", message: "No such report." });
       return;
@@ -1035,7 +1134,7 @@ export function createApp(deps: AppDeps): express.Express {
    */
   app.post("/api/reports/:id/ask", requireAuth, express.json({ limit: "64kb" }), async (req, res) => {
     const id = String(req.params.id);
-    const rec = ID_RE.test(id) ? await store.get(id) : null;
+    const rec = ID_RE.test(id) && mine(res, id) ? await store.get(id) : null;
     if (!rec) {
       res.status(404).json({ error: "not_found", message: "No such report." });
       return;

@@ -8,7 +8,7 @@
 | **Vendor trustworthiness** | Identifies the seller, store, or advertiser; looks up reviews, complaints, regulator warnings, and domain age; spots scam patterns like fake discounts, countdown urgency, and payment methods with no buyer protection. |
 | **Image & video authenticity** | Zooms into fine detail for signs of AI generation or editing, spots fabricated post and article screenshots, reads embedded provenance metadata (C2PA, IPTC AI labels, generator settings), samples frames from video, and searches for the original context. |
 
-troonooz also remembers what it has learned. If someone scoops content that was already scooped, they get the earlier result instantly at no cost. Findings about claims, sellers, accounts, and images also carry over to new scoops (see [Shared knowledge](#shared-knowledge)).
+troonooz also remembers what it has learned. If you scoop content you already scooped, you get the earlier result instantly at no cost. Findings about claims, sellers, accounts, and images also carry over to new scoops (see [Shared knowledge](#shared-knowledge)).
 
 Every report opens with a short briefing that fits on one phone screen, under a single trust score: the verdict's headline, a brief synopsis, the **key issues** (each with the site that backs it), **reviews** (what customers say, or for posts and stories what fact-checkers and others say), and the **bottom line**. Under it, **Sources** folds out the sources it used (in light blue: tap one to open it). In the iPhone app, two more screens open from it: **Ask AI**, a chat where you ask troonooz about the scoop (with three suggested questions to tap), and **Similar Products** (for something sold or promoted: up to three trustworthy places to buy it or better products) or **Similar Posts** (for articles, posts, and claims: up to five articles and posts from reliable sources about the same story). On the website, **Full Scoop** folds out everything else. The full report includes a plain-language **What's going on** with **Explain more** for deeper background (who's involved, how we got here, why it's circulating, what's disputed).
 
@@ -119,6 +119,19 @@ From then on, every time troonooz starts (at sign-in, with auto-start), it first
 
 To update right away, run `.\scripts\windows\update.cmd`. troonooz runs in a mode that reloads itself when its files change, so most updates apply immediately; if an update adds packages, it tells you to close the troonooz window and start it again.
 
+### Share troonooz with someone
+
+troonooz keeps each person's scoops apart by itself. Share your computer with someone in Tailscale, and when they use troonooz (the iPhone app, Back Tap, the Share sheet, or the website), they get their own My Scoops, their own notifications, and their own running scoops: they don't see yours, and you don't see theirs. There's nothing to type: `tailscale serve` tells troonooz which Tailscale account each request comes from (and removes any such claim a phone tries to make itself), and troonooz reads your own account from Tailscale on your computer (`tailscale status`). Everyone in your own Tailscale network counts as you; everyone you share the computer with is someone else.
+
+1. In the Tailscale admin console (login.tailscale.com → **Machines**), open your computer's **…** menu → **Share…**, and send them the invite link. They create a free Tailscale account, install Tailscale on their iPhone, and accept it. They reach only that computer.
+2. They install the troonooz app (in App Store Connect, add them to an **External Testing** group in TestFlight) and enter your troonooz address (`tailscale serve status` on your computer shows it) under Settings in the app.
+
+Their scoops are paid from your Claude account. **Settings → People** in the app on your iPhone lists everyone who has used your troonooz, with how many quick and thorough scoops each made in the last 30 days, and **Turn off access** stops someone (their scoops stay saved on your computer). To stop sharing altogether, remove the share in Tailscale.
+
+What stays shared: what troonooz has learned (claims, sellers, accounts, stories) still helps everyone's scoops, but an instant match only reuses your own earlier scoops, so a friend's scoop of something you scooped runs fresh. The Back Tap shortcut's saved link works for everyone (Tailscale says whose scoop it sent), and only you can change it.
+
+If troonooz can't read Tailscale on your computer, it can't tell people apart, and everyone shares one My Scoops, as before; its startup line says which. Setting `TROONOOZ_OWNER_LOGIN` to your Tailscale account (the email you sign in with) fixes that. `TROONOOZ_PEOPLE=off` turns keeping people apart off.
+
 ### Install the browser extension
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
@@ -193,6 +206,7 @@ Every finished report feeds a SQLite database at `data/knowledge.sqlite`. This d
 | Text | SHA-256 of the normalized text (40+ characters; shorter notes are ignored) | Case, punctuation, whitespace | Any wording change |
 
 An earlier report is reused only when **every** fingerprinted item matches and all of the following hold:
+- It is the same person's (people you share troonooz with each have their own scoops; see [Share troonooz with someone](#share-troonooz-with-someone)).
 - It is recent enough: 24 hours for news, 14 days for sellers, 30 days for media-only scoops.
 - Nobody has flagged it as wrong.
 - It used web research if the new request does.
@@ -283,6 +297,8 @@ All settings are environment variables; `.env` is loaded automatically. See `.en
 | `ANTHROPIC_API_KEY` | – | Claude API key (or `ANTHROPIC_AUTH_TOKEN` / an `ant auth login` profile) |
 | `PORT` / `HOST` | `8787` / `127.0.0.1` | Listen address |
 | `TROONOOZ_API_TOKEN` | – | Require `Authorization: Bearer <token>` on `/api` (set this before exposing the server) |
+| `TROONOOZ_PEOPLE` | `on` | Keep the scoops of people you share this computer with (through Tailscale) apart from yours and each other's |
+| `TROONOOZ_OWNER_LOGIN` | – | Your Tailscale account (comma-separated if several), when troonooz can't read it from Tailscale |
 | `TROONOOZ_MODEL` | `claude-opus-5-5` | Model |
 | `TROONOOZ_EFFORT` | `high` | Effort for thorough scoops: `low` · `medium` · `high` · `xhigh` · `max` |
 | `TROONOOZ_QUICK_MODEL` | `claude-haiku-5-5` | Model for quick scoops (thorough scoops use `TROONOOZ_MODEL`). If it declines a scoop, troonooz retries on `TROONOOZ_MODEL`. |
@@ -339,8 +355,10 @@ Other endpoints:
 - `POST /api/reports/:id/dispute` with `{"note": "..."}` flags a report as possibly wrong.
 - `POST /api/reports/:id/ask` with `{"question": "...", "history": [{"role": "user" | "assistant", "text": "..."}]}` answers a question about a finished scoop (the iPhone app's **Ask AI**): `{"answer": "...", "links": [{"title", "url"}]}`. Claude reads the scoop's report and picture and may search the web twice. Demo mode gives a sample answer.
 - `GET /api/jobs` lists scoops running now or just finished, for the iPhone app's status bar; a running one carries its `verdict` (`rating`, `trust_score`, `headline`, `tag`) as soon as Claude has written it.
-- `GET /api/setup` returns `{"shortcut_url": …}`, the iCloud link to the Back Tap shortcut made for this server (or `null`), which the iPhone app's Set up screen turns into a one-tap button. `PUT /api/setup` with `{"shortcut_url": "https://www.icloud.com/shortcuts/…"}` saves it (`null` forgets it).
-- `GET /api/health` returns the server status, including knowledge-base counts.
+- `GET /api/setup` returns `{"shortcut_url": …, "last_shortcut_at": …}`: the iCloud link to the Back Tap shortcut made for this server (or `null`), which the iPhone app's Set up screen turns into a one-tap button, and when the shortcut last sent a scoop for the person asking. `PUT /api/setup` with `{"shortcut_url": "https://www.icloud.com/shortcuts/…"}` saves it (`null` forgets it); once one is saved, only the owner can change it.
+- `GET /api/health` returns the server status, including knowledge-base counts and `you` (whether the person asking is the owner, and whether their access is off).
+- `GET /api/people` returns who is asking (`you`: `owner`, `name`, `scoops`, `last_30_days` with `quick` and `thorough` counts) and, for the owner, `separating` (whether troonooz can tell people apart) and everyone they share troonooz with (`people`: `id`, `name`, `login`, `first_seen`, `last_seen`, `blocked`, and the same counts). `PUT /api/people/:id` with `{"blocked": true}` turns someone's access off (`false` turns it back on); only the owner can.
+- Every route shows and changes only the asking person's own scoops, running scoops, and devices (see [Share troonooz with someone](#share-troonooz-with-someone)); someone else's answer 404.
 
 Example:
 
@@ -353,7 +371,7 @@ curl -F files=@post.png -F 'focus=["news"]' http://localhost:8787/api/analyze
 - Submitted content and screenshots go to the Anthropic API for analysis. With RDAP on, the domain names of submitted links also go to rdap.org.
 - When the iPhone app has notifications on, the progress steps (such as search queries), verdict, and headline of each scoop started from the iPhone pass through Expo's push service and Apple's to reach the phone. Turn this off with `TROONOOZ_PUSH=off`.
 - Reports, including small thumbnails, are stored as JSON files in `TROONOOZ_DATA_DIR` on your server, and the screenshot or photo each scoop was made from is kept full size in its `originals` folder (deleting a report deletes it too).
-- With shared knowledge on, one user's scoop can inform another user's result on the same server: instant matches show the earlier report, and findings (claims, sellers, accounts, media verdicts) are reused. The History page also lists every scoop on the server. Keep that in mind before letting people you don't know use one server.
+- With shared knowledge on, findings from one person's scoops (claims, sellers, accounts, media verdicts, stories) inform other people's scoops on the same server. Each person sees only their own scoops, and instant matches only reuse their own (see [Share troonooz with someone](#share-troonooz-with-someone)). Everyone's scoops are stored on the computer running troonooz, where its owner could read them. Keep that in mind before letting people you don't know use one server.
 - The extension sends data only when you click one of its actions, and only to the server address you configured.
 - The server listens on localhost by default. Before exposing it, set `TROONOOZ_API_TOKEN`, because every scoop spends API credits.
 - The web UI renders all model output and page content as text (never as HTML) under a strict Content-Security-Policy, and only http(s) links are made clickable.

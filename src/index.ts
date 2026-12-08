@@ -10,6 +10,7 @@ import { loadConfig } from "./config.js";
 import { KnowledgeBase } from "./knowledge/base.js";
 import { claudeTriage, demoTriage, type TriageRunner } from "./knowledge/triage.js";
 import { createApp } from "./server/app.js";
+import { People, tailscaleStatus } from "./server/people.js";
 import { PushNotifier } from "./server/push.js";
 import { JobStore } from "./server/jobs.js";
 import { ReportStore } from "./server/store.js";
@@ -54,7 +55,9 @@ if (config.push) {
   push = new PushNotifier(config.dataDir);
   await push.init();
 }
-const app = createApp({ config, streamer, claudeConfigured, store, jobs, knowledge, triage: config.storyTriage ? triage : null, push });
+const people = new People(config.dataDir, { enabled: config.people, ownerLogins: config.ownerLogins, readTailnet: tailscaleStatus() });
+await people.init();
+const app = createApp({ config, streamer, claudeConfigured, store, jobs, knowledge, triage: config.storyTriage ? triage : null, push, people });
 
 const server = app.listen(config.port, config.host, async (err?: Error) => {
   if (err) return; // Express 5 calls back on errors too; the "error" handler below explains them.
@@ -69,6 +72,15 @@ const server = app.listen(config.port, config.host, async (err?: Error) => {
         `Story check: ${config.knowledge && config.storyTriage ? `${config.triageModel}, alongside each scoop` : "off"}. ` +
         `Ask AI: ${config.askModel} (effort ${config.askEffort}${config.fastMode && supportsFast(config.askModel) ? ", fast mode" : ""}). Web search ${config.webSearchMaxUses > 0 ? "on" : "off"}.`,
     );
+  }
+  if (!config.people) console.log("People: off (TROONOOZ_PEOPLE=off), so everyone who reaches troonooz shares one My Scoops.");
+  else if (people.separating) {
+    const others = people.list().length;
+    console.log(
+      `People: you are ${people.ownerLogin ?? "the owner"} in Tailscale. People you share this computer with get their own scoops${others ? ` (${others} so far)` : ""}.`,
+    );
+  } else {
+    console.log("People: Tailscale couldn't be read, so troonooz can't tell people apart yet: everyone who reaches it shares one My Scoops. Set TROONOOZ_OWNER_LOGIN to your Tailscale account to fix it.");
   }
   if (!(await hasFfmpeg())) console.log("ffmpeg not found: raw video uploads need browser-side frame extraction.");
   if (config.apiToken) console.log("API token required for /api requests.");

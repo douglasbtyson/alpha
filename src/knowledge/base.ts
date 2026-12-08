@@ -78,6 +78,8 @@ export interface MatchRequest {
   webResearch: boolean;
   mode?: "quick" | "thorough";
   demo: boolean;
+  /** Only reports this allows may be the match (each person's scoops only match their own). */
+  allow?: (reportId: string) => boolean;
   now?: Date;
 }
 
@@ -567,6 +569,7 @@ export class KnowledgeBase {
       )
       .all(...ids, now) as Array<{ id: string; created_at: string; focus: string; web: number; mode: string }>;
     for (const row of rows) {
+      if (req.allow && !req.allow(row.id)) continue;
       if (req.webResearch && !row.web) continue;
       if (!modeCovers(row.mode, req.mode ?? "thorough")) continue;
       if (!focusCovers(JSON.parse(row.focus) as FocusArea[], req.focus)) continue;

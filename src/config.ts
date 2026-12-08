@@ -53,6 +53,10 @@ export interface Config {
   dataDir: string;
   /** Optional bearer token required on /api requests. */
   apiToken: string | null;
+  /** Keep the scoops of people you share this computer with (through Tailscale) apart from yours and each other's. */
+  people: boolean;
+  /** Your Tailscale account(s), when troonooz can't read them from Tailscale itself. */
+  ownerLogins: string[];
   /** Public base URL for links handed to other apps (e.g. the iPhone shortcut). Derived from the request when unset. */
   publicUrl: string | null;
   /** Serve canned sample reports instead of calling Claude (UI development only). */
@@ -126,6 +130,11 @@ export function loadConfig(): Config {
     triageModel: process.env.TROONOOZ_TRIAGE_MODEL?.trim() || "claude-haiku-5-5",
     dataDir: process.env.TROONOOZ_DATA_DIR ?? "data",
     apiToken: process.env.TROONOOZ_API_TOKEN?.trim() || null,
+    people: bool("TROONOOZ_PEOPLE", true),
+    ownerLogins: String(process.env.TROONOOZ_OWNER_LOGIN ?? "")
+      .split(",")
+      .map((l: string) => l.trim())
+      .filter(Boolean),
     publicUrl: process.env.TROONOOZ_PUBLIC_URL?.trim() || null,
     demo: bool("TROONOOZ_DEMO", false),
     maxFiles: int("TROONOOZ_MAX_FILES", 20),

@@ -1,6 +1,6 @@
 import { File } from "expo-file-system";
 import { Platform } from "react-native";
-import type { ActiveJob, AnalysisRecord, AskAnswer, AskTurn, Health, JobLinks, JobState, RecordSummary, SetupInfo } from "./types";
+import type { ActiveJob, AnalysisRecord, AskAnswer, AskTurn, Health, JobLinks, JobState, PeopleInfo, RecordSummary, SetupInfo } from "./types";
 import { filePart } from "./upload";
 
 export class ApiError extends Error {
@@ -82,6 +82,11 @@ export function makeClient(server: string, token: string | null) {
     /** Saves the shared shortcut's iCloud link on the server, for every iPhone connected to it (null forgets it). */
     saveSetup: (shortcutUrl: string | null) =>
       request<SetupInfo>("/api/setup", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shortcut_url: shortcutUrl }) }),
+    /** Who uses this troonooz: you, and (for the owner) everyone they share it with. */
+    people: () => request<PeopleInfo>("/api/people", {}, 8_000),
+    /** The owner turns someone's access off, or back on. */
+    setBlocked: (id: string, blocked: boolean) =>
+      request<void>(`/api/people/${encodeURIComponent(id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ blocked }) }),
     rerun: (id: string) => request<JobLinks>(`/api/jobs/${encodeURIComponent(id)}/rerun`, { method: "POST" }),
     dispute: (id: string, note: string) =>
       request<void>(`/api/reports/${encodeURIComponent(id)}/dispute`, {
