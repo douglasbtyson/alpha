@@ -3,14 +3,15 @@
  * 2026). The server looks them up after the scoop, the first time they're wanted, and keeps them
  * (GET /api/reports/:id/products, /trending; see src/analysis/finds.ts on the server):
  *
- *  - Similar Products: the scooped product on its maker's own site first, then 3-8 similar
- *    products from other brands, each its name, price, why, and its site as a light-blue link, all
- *    on one screen. Under the list hang two small glass screens: Show More (5 more each time) and
- *    Compare Products, a full-width screen with a table of each one's name, price, and AI Value.
+ *  - Similar Products: a table (the owner asked for it in place of the list in December 2026): the
+ *    scooped product on its maker's own site first, then similar products from other brands, five
+ *    at a time, each its picture, "Brand: type", price, and AI Value, with a Show More button.
  *  - Trending Posts: 3-6 pages and social posts people are sharing about the same story.
  *
- * Opening a finished scoop starts its look-up (`prefetchFinds`), so it's usually ready by the time
- * its child screen is tapped. What's been found is kept here too, so reopening the screen is instant.
+ * The server finds the first five similar products when the scoop is done, and keeps five more
+ * found ahead of the reader, so Show More is usually instant. Opening a finished scoop asks for its
+ * finds (`prefetchFinds`), so they're ready by the time its child screen is tapped. What's been
+ * found is kept here too, so reopening the screen is instant.
  */
 import type { Client } from "./api";
 import { linkOf, sellsSomething, siteName, type BriefLink } from "./tree";
@@ -18,13 +19,12 @@ import type { AnalysisRecord, FoundProduct, ProductFinds, TrendingFinds, Trendin
 
 export type FindKind = "products" | "trending";
 
-/** How many similar products the server finds at first, and how many each Show More adds. */
-export const FIRST_PRODUCTS = 8;
-export const MORE_PRODUCTS = 5;
+/** How many similar products show at first, and how many each Show More adds. */
+export const BATCH = 5;
 /** The longest the list gets (the server stops there too). */
-export const MAX_PRODUCTS = 33;
+export const MAX_PRODUCTS = 30;
 
-/** What Compare Products says AI Value is. */
+/** What the Similar Products table says AI Value is. */
 export const AI_VALUE_NOTE =
   "AI Value is troonooz's 1–10 score for what you get for the price: quality and star ratings (weighted by how many reviews) count 60%, the price against the others here 40%.";
 
@@ -34,17 +34,26 @@ export function findKindOf(record: Pick<AnalysisRecord, "report">): FindKind | n
   return sellsSomething(record.report) ? "products" : "trending";
 }
 
-/** One row of the Similar Products list, or of the Compare Products table. */
+/** One row of the Similar Products table. */
 export interface ProductRow {
   id: string;
+  /** Its full name, for VoiceOver: "COOFANDY Crew Neck Sweater". */
   name: string;
+  /** What the table shows: "COOFANDY: crew neck sweater" (the full name for lists found before types). */
+  label: string;
   /** "$32.99", or "–" when its price wasn't found. */
   price: string;
   why: string;
-  /** Its page (or a shopping search for it), shown as a small light-blue link. */
+  /** Its page (or a shopping search for it): tapping the row opens it. */
   link?: BriefLink;
+  /** Its picture, from its own page; null shows its initial. */
+  image: string | null;
+  /** The brand's first letter, for a product without a picture. */
+  initial: string;
   /** The scooped product itself. */
   scooped: boolean;
+  /** Where the scooped product's page is ("acme.com"), when it was found. */
+  where: string;
   /** 1-10, or null from a server that didn't send one. */
   value: number | null;
   /** The best AI Value in the list (ties: the first). */
@@ -59,7 +68,14 @@ function linkFor(p: FoundProduct): BriefLink | undefined {
   return linkOf(p.url);
 }
 
-/** The Similar Products list, and the Compare Products table: the scooped product first, then the similar ones. */
+/** "Brand: type" ("Patagonia: winter jacket"), or its full name when it has no type. */
+export function productLabel(p: Pick<FoundProduct, "name" | "brand" | "type">): string {
+  const brand = one(p.brand);
+  const type = one(p.type);
+  return brand && type ? `${brand}: ${type}` : one(p.name);
+}
+
+/** The Similar Products table: the scooped product first, then the similar ones. */
 export function productRows(f: ProductFinds | null | undefined): ProductRow[] {
   if (!f) return [];
   const all = [...(f.original ? [{ p: f.original, scooped: true }] : []), ...f.products.map((p) => ({ p, scooped: false }))];
@@ -68,10 +84,14 @@ export function productRows(f: ProductFinds | null | undefined): ProductRow[] {
     .map(({ p, scooped }, i) => ({
       id: `${scooped ? "scooped" : "p"}-${i}`,
       name: one(p.name),
+      label: productLabel(p),
       price: one(p.price) || "–",
       why: one(p.why),
       link: linkFor(p),
+      image: /^https:\/\//i.test(p.image ?? "") ? p.image! : null,
+      initial: (one(p.brand) || one(p.name)).charAt(0).toUpperCase(),
       scooped,
+      where: scooped && p.link === "page" ? p.site || siteName(p.url) : "",
       value: typeof p.ai_value === "number" && Number.isFinite(p.ai_value) ? Math.min(10, Math.max(1, Math.round(p.ai_value))) : null,
       best: false,
     }));
@@ -83,13 +103,9 @@ export function productRows(f: ProductFinds | null | undefined): ProductRow[] {
   return rows;
 }
 
-/** Where the scooped product's row says it is: "On acme.com", or that it's a search when its page wasn't found. */
-export function scoopedWhere(f: ProductFinds | null | undefined): string {
-  const p = f?.original;
-  if (!p) return "";
-  if (p.link === "search") return "Its own page didn't turn up";
-  const site = p.site || siteName(p.url);
-  return site ? `On ${site}` : "";
+/** The small line under a row's name: "Scooped · acme.com", "Best value". */
+export function rowTag(r: Pick<ProductRow, "scooped" | "where" | "best">): string {
+  return [r.scooped ? ["Scooped", r.where].filter(Boolean).join(" · ") : "", r.best ? "Best value" : ""].filter(Boolean).join(" · ");
 }
 
 /** "8/10". */
@@ -97,11 +113,11 @@ export function valueText(v: number | null): string {
   return v === null ? "–" : `${v}/10`;
 }
 
-/** Whether Show More can find more, and what its screen says. */
+/** What the Show More button says, and whether it can add more. */
 export function moreState(f: ProductFinds | null | undefined, loading: boolean, lastAdded: number | null): { label: string; enabled: boolean } {
-  if (loading) return { label: `Finding ${MORE_PRODUCTS} more…`, enabled: false };
+  if (loading) return { label: "Finding more…", enabled: false };
   const n = f?.products.length ?? 0;
-  if (n >= MAX_PRODUCTS || lastAdded === 0) return { label: "No more found", enabled: false };
+  if (f?.more === false || n >= MAX_PRODUCTS || lastAdded === 0) return { label: "No more found", enabled: false };
   return { label: "Show More", enabled: Boolean(f) };
 }
 
@@ -146,13 +162,14 @@ export function remember(id: string, kind: FindKind, value: ProductFinds | Trend
 
 /**
  * A finished scoop was opened: keep what it already has, or ask the server to start looking, so its
- * child screen is ready when tapped. Never fails: a server from before then just says no.
+ * child screen is ready when tapped. Similar Products are asked for even when they're here, so the
+ * server finds the next five ahead for Show More. Never fails: a server from before then just says no.
  */
 export function prefetchFinds(client: Client | null, record: AnalysisRecord): void {
   remember(record.id, "products", record.products);
   remember(record.id, "trending", record.trending);
   const kind = findKindOf(record);
-  if (!client || !kind || found.has(key(record.id, kind))) return;
+  if (!client || !kind || (kind === "trending" && found.has(key(record.id, kind)))) return;
   void client.finds(record.id, kind, "view").then(
     (a) => remember(record.id, kind, kind === "products" ? a.products : a.trending),
     () => {},
@@ -171,7 +188,7 @@ export async function loadFinds(client: Client, id: string, kind: FindKind): Pro
   return value;
 }
 
-/** Show More: the whole list, with 5 more. */
+/** Show More: the list with the next five (usually found ahead already). */
 export async function loadMore(client: Client, id: string): Promise<ProductFinds | null> {
   const a = await client.moreProducts(id);
   remember(id, "products", a.products);

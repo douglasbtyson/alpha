@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { analyze, AnalysisError, type KnowledgeAccess, type Streamer, type TurnTiming } from "../analysis/analyzer.js";
 import { ASK_LIMITS, askClaude, askParams, cleanHistory, demoAnswer } from "../analysis/ask.js";
-import { withValues, type FindKind } from "../analysis/finds.js";
+import { productView, type FindKind } from "../analysis/finds.js";
 import { lookupDomain, type DomainInfo } from "../analysis/domain.js";
 import { evidenceDomains, InputError, prepareEvidence, resolveDomains, type PreparedEvidence } from "../analysis/evidence.js";
 import { focusCovers, formatGroups, formatStories, groupUrls, modeCovers, type KnowledgeBase, type StoryCard } from "../knowledge/base.js";
@@ -759,6 +759,10 @@ export function createApp(deps: AppDeps): express.Express {
         // The JSON report is the source of truth; the index is rebuilt from it at startup.
         console.error(`[troonooz] ${job.id} could not be added to the knowledge base:`, err);
       }
+      // Start finding the first five Similar Products now, so they're ready when the scoop is opened.
+      if (config.findEarly && findKindOf(record) === "products" && finder.canFind(record)) {
+        finder.find(record, "products").catch((err) => log(`[troonooz] ${job.id} early Similar Products look-up failed: ${friendlyError(err, config.findModel, claudeConfigured).message}`));
+      }
       job.done();
       const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
       log(
@@ -1101,7 +1105,7 @@ export function createApp(deps: AppDeps): express.Express {
     const members = story ? story.members.filter((m) => mine(res, m.id)) : [];
     res.json({
       ...rec,
-      products: rec.products ? withValues(rec.products) : rec.products,
+      products: rec.products ? productView(rec.products) : rec.products,
       story: story ? { id: story.card.id, title: story.card.title, checks: members.length, members } : null,
     });
   });
@@ -1182,7 +1186,8 @@ export function createApp(deps: AppDeps): express.Express {
    * and kept with it (see server/finds.ts). `?start=view` is the app opening the scoop: it starts
    * the look-up (unless TROONOOZ_FIND_EARLY is off) and answers 202 { status: "finding" } at once;
    * otherwise the request waits for what's found and answers { status: "done", products | trending }.
-   * Products come with each one's AI Value (see value.ts).
+   * Products are the ones shown so far, each with its AI Value (see value.ts), and asking for them
+   * starts finding the next five ahead, for Show More.
    */
   const findRoute = (kind: FindKind) => async (req: express.Request, res: express.Response) => {
     const id = String(req.params.id);
@@ -1191,19 +1196,24 @@ export function createApp(deps: AppDeps): express.Express {
       res.status(404).json({ error: "not_found", message: "No such report." });
       return;
     }
-    const send = (r: typeof rec) =>
-      kind === "products" ? res.json({ status: "done", products: withValues(r.products!) }) : res.json({ status: "done", trending: r.trending });
+    const send = (r: typeof rec) => {
+      if (kind === "trending") return void res.json({ status: "done", trending: r.trending });
+      res.json({ status: "done", products: productView(r.products!) });
+      // The reader is looking: have the next five ready for Show More.
+      finder.ahead(r);
+    };
     if (finder.stored(rec, kind)) {
       send(rec);
       return;
     }
     if (req.query.start === "view") {
       // Only the one this scoop shows, and only when finding early is on.
-      if (!config.findEarly || findKindOf(rec) !== kind || (!deps.streamer && !config.demo && !rec.demo)) {
+      if (!config.findEarly || findKindOf(rec) !== kind || !finder.canFind(rec)) {
         res.status(202).json({ status: "waiting" });
         return;
       }
-      finder.find(rec, kind).catch((err) => log(`[troonooz] ${id} early ${kind} look-up failed: ${friendlyError(err, config.findModel, claudeConfigured).message}`));
+      if (kind === "products") finder.ahead(rec);
+      else finder.find(rec, kind).catch((err) => log(`[troonooz] ${id} early ${kind} look-up failed: ${friendlyError(err, config.findModel, claudeConfigured).message}`));
       res.status(202).json({ status: "finding" });
       return;
     }
@@ -1230,7 +1240,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.get("/api/reports/:id/products", requireAuth, findRoute("products"));
   app.get("/api/reports/:id/trending", requireAuth, findRoute("trending"));
 
-  /** Show More: finds 5 more similar products and answers with the whole list, like GET …/products. */
+  /** Show More: shows the next five similar products (found ahead when they could be) and answers with the list, like GET …/products. */
   app.post("/api/reports/:id/products/more", requireAuth, async (req, res) => {
     const id = String(req.params.id);
     const rec = ID_RE.test(id) && mine(res, id) ? await store.get(id) : null;
@@ -1238,7 +1248,7 @@ export function createApp(deps: AppDeps): express.Express {
       res.status(404).json({ error: "not_found", message: "No such report." });
       return;
     }
-    await answerWith(res, "Show More", () => finder.more(rec), (r) => res.json({ status: "done", products: withValues(r.products!) }));
+    await answerWith(res, "Show More", () => finder.more(rec), (r) => res.json({ status: "done", products: productView(r.products!) }));
   });
 
   app.use("/api", (_req, res) => {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { SAMPLE_NEWS_REPORT, SAMPLE_VENDOR_REPORT } from "../../src/analysis/demo";
-import { findKindOf, forgetFinds, loadFinds, loadMore, moreState, prefetchFinds, productRows, remembered, scoopedWhere, trendingItems, valueText, MAX_PRODUCTS } from "../src/lib/finds";
+import { findKindOf, forgetFinds, loadFinds, loadMore, moreState, prefetchFinds, productLabel, productRows, remembered, rowTag, trendingItems, valueText, MAX_PRODUCTS } from "../src/lib/finds";
 import type { Client } from "../src/lib/api";
 import type { AnalysisRecord, FoundProduct, ProductFinds, Report, TrendingFinds } from "../src/lib/types";
 
@@ -22,9 +22,9 @@ const product = (over: Partial<FoundProduct>): FoundProduct => ({
 });
 
 const finds: ProductFinds = {
-  original: product({ name: "Acme Crew Sweater", brand: "Acme", url: "https://www.acme.com/sweater", site: "acme.com", ai_value: 5 }),
+  original: product({ name: "Acme Crew Sweater", brand: "Acme", type: "crew sweater", url: "https://www.acme.com/sweater", site: "acme.com", ai_value: 5 }),
   products: [
-    product({ name: "Bestknit Crew", brand: "Bestknit", url: "https://www.bestknit.com/crew", site: "bestknit.com", ai_value: 8 }),
+    product({ name: "Bestknit Crew", brand: "Bestknit", type: "crew neck sweater", image: "https://cdn.bestknit.com/crew.jpg", url: "https://www.bestknit.com/crew", site: "bestknit.com", ai_value: 8 }),
     product({ name: "Woolly V-Neck", brand: "Woolly", url: "https://www.google.com/search?tbm=shop&q=Woolly", site: "google.com", link: "search", price: null, ai_value: 3 }),
   ],
   found_at: "2026-12-08T00:00:00Z",
@@ -58,18 +58,26 @@ function fakeClient(answers: Record<string, unknown>, calls: string[] = []): Cli
 beforeEach(forgetFinds);
 
 describe("Similar Products", () => {
-  it("lists the scooped product first, then similar ones, with prices, links, and the best value marked", () => {
+  it("lists the scooped product first, then similar ones, as Brand: type with pictures, prices, links, and the best value marked", () => {
     const rows = productRows(finds);
-    expect(rows.map((r) => [r.name, r.scooped, r.price, r.value, r.best])).toEqual([
-      ["Acme Crew Sweater", true, "$30.00", 5, false],
-      ["Bestknit Crew", false, "$30.00", 8, true],
+    expect(rows.map((r) => [r.label, r.scooped, r.price, r.value, r.best])).toEqual([
+      ["Acme: crew sweater", true, "$30.00", 5, false],
+      ["Bestknit: crew neck sweater", false, "$30.00", 8, true],
+      // A list found before types shows the full name.
       ["Woolly V-Neck", false, "–", 3, false],
     ]);
+    expect(rows[0]!.name).toBe("Acme Crew Sweater");
     expect(rows[0]!.link).toEqual({ name: "acme", url: "https://www.acme.com/sweater" });
     // A product whose page didn't turn up links to a shopping search for it.
     expect(rows[2]!.link).toEqual({ name: "shopping search", url: finds.products[1]!.url });
-    expect(scoopedWhere(finds)).toBe("On acme.com");
-    expect(scoopedWhere({ ...finds, original: { ...finds.original!, link: "search" } })).toMatch(/didn't turn up/);
+    expect(rows.map((r) => [r.image, r.initial])).toEqual([
+      [null, "A"],
+      ["https://cdn.bestknit.com/crew.jpg", "B"],
+      [null, "W"],
+    ]);
+    expect(rows.map(rowTag)).toEqual(["Scooped · acme.com", "Best value", ""]);
+    expect(rowTag({ scooped: true, where: "", best: true })).toBe("Scooped · Best value");
+    expect(productLabel({ name: "Thing", brand: "", type: "jacket" })).toBe("Thing");
     expect(productRows(null)).toEqual([]);
     expect(valueText(7)).toBe("7/10");
     expect(valueText(null)).toBe("–");
@@ -82,8 +90,9 @@ describe("Similar Products", () => {
 
   it("says when Show More is finding more, or has no more to find", () => {
     expect(moreState(finds, false, null)).toEqual({ label: "Show More", enabled: true });
-    expect(moreState(finds, true, null)).toEqual({ label: "Finding 5 more…", enabled: false });
+    expect(moreState(finds, true, null)).toEqual({ label: "Finding more…", enabled: false });
     expect(moreState(finds, false, 0).enabled).toBe(false);
+    expect(moreState({ ...finds, more: false }, false, null)).toEqual({ label: "No more found", enabled: false });
     expect(moreState({ ...finds, products: Array.from({ length: MAX_PRODUCTS }, () => product({})) }, false, null).label).toBe("No more found");
   });
 });
@@ -110,11 +119,15 @@ describe("finding them", () => {
     expect(calls).toEqual(["trending:view"]);
     await new Promise((r) => setTimeout(r, 0));
     expect(remembered("abc", "trending")).toEqual(trending);
-    // Found already: nothing to ask.
-    forgetFinds();
+    // Trending Posts found already: nothing to ask.
     const again: string[] = [];
-    prefetchFinds(fakeClient({}, again), record(SAMPLE_VENDOR_REPORT, { products: finds }));
+    prefetchFinds(fakeClient({}, again), record(SAMPLE_NEWS_REPORT, { trending }));
     expect(again).toEqual([]);
+    // Similar Products found already are kept, and asked for anyway, so the next five are found ahead.
+    forgetFinds();
+    const ahead: string[] = [];
+    prefetchFinds(fakeClient({}, ahead), record(SAMPLE_VENDOR_REPORT, { products: finds }));
+    expect(ahead).toEqual(["products:view"]);
     expect(remembered("abc", "products")).toEqual(finds);
   });
 

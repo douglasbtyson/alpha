@@ -29,13 +29,16 @@ export interface Config {
   askModel: string;
   /** Effort for Ask AI answers. Low: they are short chat replies, mostly from the report. */
   askEffort: Effort;
-  /** Model that finds Similar Products (with prices, for Compare Products) and Trending Posts for a finished scoop. */
+  /** Model that finds Similar Products (with prices and AI Value) and Trending Posts for a finished scoop. */
   findModel: string;
-  /** Effort for those finds. Low: they are a few searches and a list. */
+  /** Effort for Trending Posts. Low: they are a few searches and a list. */
   findEffort: Effort;
+  /** Effort for Similar Products. High: picking good matches from other brands takes more thought (the owner asked for more in December 2026). */
+  productsEffort: Effort;
   /**
-   * Find them as soon as a finished scoop is opened, so they're ready when its child screen is
-   * tapped. Off: only when the child screen is tapped (cheaper, but the reader waits).
+   * Find them ahead of time: the first five Similar Products as soon as a scoop is done, Trending
+   * Posts as soon as it's opened, and five more similar products ahead of each Show More, so each is
+   * ready when tapped. Off: only when tapped (cheaper, but the reader waits).
    */
   findEarly: boolean;
   /** Run Opus 5.5 (thorough scoops, and a declined quick scoop's retry) in fast mode: faster writing, about twice the price. */
@@ -128,6 +131,7 @@ export function loadConfig(): Config {
     askEffort: effort("TROONOOZ_ASK_EFFORT", "low"),
     findModel: process.env.TROONOOZ_FIND_MODEL?.trim() || process.env.TROONOOZ_QUICK_MODEL?.trim() || "claude-haiku-5-5",
     findEffort: effort("TROONOOZ_FIND_EFFORT", "low"),
+    productsEffort: effort("TROONOOZ_PRODUCTS_EFFORT", "high"),
     findEarly: bool("TROONOOZ_FIND_EARLY", true),
     fastMode: bool("TROONOOZ_FAST_MODE", true),
     fallbacks: bool("TROONOOZ_FALLBACKS", true),

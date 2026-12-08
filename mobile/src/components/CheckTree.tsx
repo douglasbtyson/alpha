@@ -77,8 +77,8 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
     setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 350);
   }, []);
 
-  const badge = (k: TreeKid) =>
-    k.id === "ask" ? "Ask troonooz about this scoop" : alternatives?.kind === "products" ? "From its maker, and other brands" : "What people are sharing about this";
+  // Similar Products has no line under its title (the owner asked for this in December 2026).
+  const badge = (k: TreeKid) => (k.id === "ask" ? "Ask troonooz about this scoop" : alternatives?.kind === "products" ? undefined : "What people are sharing about this");
 
   return (
     <View style={styles.flex}>
@@ -119,6 +119,7 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
                       client={finds.client}
                       color={kidColor("alternatives")}
                       reduceMotion={reduceMotion}
+                      scoopedPicture={head.thumbnail}
                       onOpenUrl={onOpenUrl}
                       fallback={<AltList alternatives={alternatives} color={kidColor("alternatives")} onOpenUrl={onOpenUrl} />}
                     />

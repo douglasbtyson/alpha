@@ -21,6 +21,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     askEffort: "low",
     findModel: "claude-haiku-5-5",
     findEffort: "low",
+    productsEffort: "high",
     findEarly: true,
     fastMode: true,
     fallbacks: true,

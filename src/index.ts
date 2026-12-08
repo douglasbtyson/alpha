@@ -71,7 +71,7 @@ const server = app.listen(config.port, config.host, async (err?: Error) => {
         `Quick scoops: ${config.quickModel} (effort ${config.quickEffort}, up to ${Math.min(config.quickSearches, config.webSearchMaxUses)} searches, pictures up to ${(config.quickImagePixels / 1_000_000).toFixed(1)} MP). ` +
         `Story check: ${config.knowledge && config.storyTriage ? `${config.triageModel}, alongside each scoop` : "off"}. ` +
         `Ask AI: ${config.askModel} (effort ${config.askEffort}${config.fastMode && supportsFast(config.askModel) ? ", fast mode" : ""}). ` +
-        `Similar Products and Trending Posts: ${config.findModel} (effort ${config.findEffort}${config.fastMode && supportsFast(config.findModel) ? ", fast mode" : ""}, ${config.findEarly ? "found when a scoop is opened" : "found when tapped"}). Web search ${config.webSearchMaxUses > 0 ? "on" : "off"}.`,
+        `Similar Products and Trending Posts: ${config.findModel}${config.fastMode && supportsFast(config.findModel) ? " in fast mode" : ""} (Similar Products at effort ${config.productsEffort}, ${config.findEarly ? "the first five found when a scoop is done and five more ahead of each Show More" : "found when tapped"}; Trending Posts at effort ${config.findEffort}, ${config.findEarly ? "found when a scoop is opened" : "found when tapped"}). Web search ${config.webSearchMaxUses > 0 ? "on" : "off"}.`,
     );
   }
   if (!config.people) console.log("People: off (TROONOOZ_PEOPLE=off), so everyone who reaches troonooz shares one My Scoops.");
