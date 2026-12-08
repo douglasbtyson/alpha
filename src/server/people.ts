@@ -1,0 +1,315 @@
+/**
+ * Who is using troonooz: you (the owner), or someone you shared your computer with through
+ * Tailscale. Each person has their own My Scoops, their own notifications, and their own running
+ * scoops; nobody sees anyone else's.
+ *
+ * Nobody types a name or key. The iPhone reaches troonooz through `tailscale serve`, which tells
+ * troonooz who is asking (the Tailscale-User-Login header) and removes any such header a phone
+ * tries to send itself. troonooz only listens on this computer, so those headers can't come from
+ * anywhere else; they are only trusted on requests from this computer (Tailscale's proxy).
+ *
+ * You are everyone in this computer's own Tailscale network (normally just your own account),
+ * read from `tailscale status --json`. Anyone else who reaches troonooz is someone you shared the
+ * computer with: they get their own scoops. Requests with no Tailscale identity (the website or the
+ * extension on this computer) are yours. If troonooz can't read Tailscale (and no
+ * TROONOOZ_OWNER_LOGIN is set), it can't tell people apart, and everyone shares, as before.
+ */
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Request } from "express";
+
+/** Who Tailscale says is asking. */
+export interface Visitor {
+  login: string;
+  name: string;
+}
+
+export interface Person {
+  /** null for the owner; else a short id for this person (kept on their scoops and devices). */
+  id: string | null;
+  owner: boolean;
+  /** Their name in Tailscale ("" when unknown). */
+  name: string;
+  login: string | null;
+  blocked: boolean;
+}
+
+export const OWNER: Person = { id: null, owner: true, name: "", login: null, blocked: false };
+
+/** Someone who has used troonooz through a share, as kept in data/people.json. */
+export interface PersonRecord {
+  login: string;
+  name: string;
+  first_seen: string;
+  last_seen: string;
+  blocked?: boolean;
+}
+
+/** This computer's own Tailscale network. */
+export interface Tailnet {
+  /** The account this computer is signed in with. */
+  self: string;
+  /** Everyone in this computer's own network (self included), not the people it was shared with. */
+  members: string[];
+}
+
+export type TailnetReader = () => Promise<Tailnet | null>;
+
+const LOOPBACK = /^(?:127\.|::1$|::ffff:127\.)/;
+
+/** Requests Tailscale's proxy passes on come from this computer; anything else can't be trusted to say who it is. */
+export function fromThisComputer(req: Request): boolean {
+  return LOOPBACK.test(req.socket?.remoteAddress ?? "");
+}
+
+/** Tailscale writes names with letters outside ASCII as RFC 2047 "Q" encoded words. */
+export function decodeHeaderValue(v: string): string {
+  return v
+    .replace(/\?=\s+=\?/g, "?==?")
+    .replace(/=\?utf-8\?q\?([^?]*)\?=/gi, (_, text: string) => {
+      const bytes: number[] = [];
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i]!;
+        const hex = text.slice(i + 1, i + 3);
+        if (ch === "_") bytes.push(0x20);
+        else if (ch === "=" && /^[0-9a-f]{2}$/i.test(hex)) {
+          bytes.push(Number.parseInt(hex, 16));
+          i += 2;
+        } else bytes.push(ch.charCodeAt(0) & 0xff);
+      }
+      return Buffer.from(bytes).toString("utf8");
+    });
+}
+
+/** Who Tailscale says sent this request, or null when it didn't come through Tailscale (or can't be trusted). */
+export function visitorOf(req: Request): Visitor | null {
+  if (!fromThisComputer(req)) return null;
+  const header = (name: string) => {
+    const v = req.headers[name];
+    return decodeHeaderValue(String(Array.isArray(v) ? v[0] : (v ?? "")))
+      .trim()
+      .slice(0, 200);
+  };
+  const login = header("tailscale-user-login");
+  if (!login) return null;
+  return { login, name: header("tailscale-user-name") };
+}
+
+/** A person's id: short, stable, and not their email address. */
+export function personId(login: string): string {
+  return `p${createHash("sha256").update(login.trim().toLowerCase()).digest("hex").slice(0, 11)}`;
+}
+
+/**
+ * This computer's own network from `tailscale status --json`: its own account, and the accounts of
+ * devices in the same network. Devices of people it was shared with ("sharee" nodes) and devices
+ * others shared into this network are left out.
+ */
+export function parseTailscaleStatus(json: unknown): Tailnet | null {
+  if (!json || typeof json !== "object") return null;
+  const st = json as {
+    Self?: { UserID?: number };
+    Peer?: Record<string, { UserID?: number; ShareeNode?: boolean; AltSharerUserID?: number; DNSName?: string }>;
+    User?: Record<string, { LoginName?: string }>;
+    CurrentTailnet?: { MagicDNSSuffix?: string } | null;
+    MagicDNSSuffix?: string;
+  };
+  const login = (id: number | undefined) => (id === undefined ? "" : (st.User?.[String(id)]?.LoginName ?? "").trim().toLowerCase());
+  const self = login(st.Self?.UserID);
+  if (!self) return null;
+  const members = new Set([self]);
+  const suffix = (st.CurrentTailnet?.MagicDNSSuffix || st.MagicDNSSuffix || "").toLowerCase();
+  if (suffix) {
+    for (const p of Object.values(st.Peer ?? {})) {
+      if (p.ShareeNode || p.AltSharerUserID) continue;
+      // Devices shared into this network keep their own network's name.
+      if (!(p.DNSName ?? "").toLowerCase().endsWith(`.${suffix}.`)) continue;
+      const l = login(p.UserID);
+      if (l) members.add(l);
+    }
+  }
+  return { self, members: [...members] };
+}
+
+/** Where the Tailscale command line usually is, after the plain name (on the PATH). */
+const TAILSCALE = process.platform === "win32" ? ["tailscale", "C:\\Program Files\\Tailscale\\tailscale.exe"] : ["tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale"];
+
+/** Reads this computer's own network with the Tailscale command line; null when it can't. */
+export function tailscaleStatus(commands = TAILSCALE): TailnetReader {
+  return async () => {
+    for (const cmd of commands) {
+      try {
+        const out = await new Promise<string>((resolve, reject) =>
+          execFile(cmd, ["status", "--json"], { timeout: 8000, windowsHide: true, maxBuffer: 32 * 1024 * 1024 }, (err, stdout) =>
+            stdout && String(stdout).trim().startsWith("{") ? resolve(String(stdout)) : reject(err ?? new Error("no output")),
+          ),
+        );
+        const net = parseTailscaleStatus(JSON.parse(out));
+        if (net) return net;
+      } catch {
+        // Not there, or Tailscale isn't running: try the next place.
+      }
+    }
+    return null;
+  };
+}
+
+/** How often troonooz may ask Tailscale again when someone new turns up. */
+const REREAD_MS = 15_000;
+/** How often a person's "last seen" time is written to disk. */
+const SAVE_SEEN_MS = 60_000;
+
+export class People {
+  private readonly file: string;
+  /** Owner accounts learned from Tailscale (kept, so a later hiccup reading Tailscale changes nothing). */
+  private readonly owners = new Set<string>();
+  /** Owner accounts set in TROONOOZ_OWNER_LOGIN. */
+  private readonly pinned: Set<string>;
+  private readonly people = new Map<string, PersonRecord>();
+  private reading: Promise<Tailnet | null> | null = null;
+  private lastRead = 0;
+  private last: Tailnet | null = null;
+  private seenTimer: NodeJS.Timeout | null = null;
+  private writing: Promise<void> = Promise.resolve();
+  private readonly readTailnet: TailnetReader;
+  private readonly log: (m: string) => void;
+  readonly enabled: boolean;
+
+  constructor(
+    dataDir: string,
+    opts: { enabled?: boolean; ownerLogins?: string[]; readTailnet?: TailnetReader; log?: (m: string) => void } = {},
+  ) {
+    this.file = join(dataDir, "people.json");
+    this.enabled = opts.enabled ?? true;
+    this.pinned = new Set((opts.ownerLogins ?? []).map((l) => l.trim().toLowerCase()).filter(Boolean));
+    this.readTailnet = opts.readTailnet ?? (async () => null);
+    this.log = opts.log ?? ((m) => console.log(m));
+  }
+
+  /** Loads who troonooz has seen, then asks Tailscale who you are. */
+  async init(): Promise<void> {
+    try {
+      const saved = JSON.parse(await readFile(this.file, "utf8")) as { owners?: unknown; people?: Record<string, PersonRecord> };
+      if (Array.isArray(saved.owners)) for (const o of saved.owners) if (typeof o === "string" && o.trim()) this.owners.add(o.trim().toLowerCase());
+      for (const [id, p] of Object.entries(saved.people ?? {})) {
+        if (/^p[0-9a-f]{11}$/.test(id) && p && typeof p.login === "string") this.people.set(id, p);
+      }
+    } catch {
+      // Nobody yet.
+    }
+    if (this.enabled) await this.refresh(true);
+  }
+
+  /** Whether troonooz can tell you from the people you share it with. */
+  get separating(): boolean {
+    return this.enabled && (this.pinned.size > 0 || this.owners.size > 0);
+  }
+
+  /** Your Tailscale account, when known. */
+  get ownerLogin(): string | null {
+    return this.last?.self ?? [...this.pinned][0] ?? [...this.owners][0] ?? null;
+  }
+
+  /** Asks Tailscale who is in this computer's own network (at most every 15 seconds, unless `force`). */
+  private refresh(force = false): Promise<Tailnet | null> {
+    if (this.reading) return this.reading;
+    if (!force && Date.now() - this.lastRead < REREAD_MS) return Promise.resolve(this.last);
+    this.reading = (async () => {
+      let net: Tailnet | null = null;
+      try {
+        net = await this.readTailnet();
+      } catch {
+        net = null;
+      }
+      this.lastRead = Date.now();
+      if (net) {
+        this.last = net;
+        const before = this.owners.size;
+        for (const m of net.members) this.owners.add(m);
+        if (this.owners.size !== before) await this.save();
+      }
+      return net;
+    })().finally(() => {
+      this.reading = null;
+    });
+    return this.reading;
+  }
+
+  /** Who this is. Someone troonooz hasn't seen before is looked up in Tailscale first. */
+  async identify(v: Visitor | null): Promise<Person> {
+    if (!v || !this.enabled) return OWNER;
+    const login = v.login.trim().toLowerCase();
+    if (this.pinned.has(login) || this.owners.has(login)) return { ...OWNER, name: v.name, login };
+    const id = personId(login);
+    const known = this.people.get(id);
+    if (known) {
+      this.seen(known, v.name);
+      return { id, owner: false, name: known.name || v.name, login: known.login, blocked: Boolean(known.blocked) };
+    }
+    const net = await this.refresh();
+    if (net?.members.includes(login)) {
+      this.owners.add(login);
+      await this.save();
+      return { ...OWNER, name: v.name, login };
+    }
+    // Without knowing who you are, troonooz can't tell people apart: everyone shares, as before.
+    if (!this.separating) return { ...OWNER, name: v.name, login };
+    const now = new Date().toISOString();
+    const record: PersonRecord = { login: v.login.trim(), name: v.name, first_seen: now, last_seen: now };
+    if (net || this.pinned.size > 0) {
+      // Not in your own network: someone you shared this computer with.
+      this.people.set(id, record);
+      await this.save();
+      this.log(`[troonooz] ${v.name || v.login} started using troonooz through a Tailscale share; their scoops are kept separate from yours.`);
+    }
+    // (If Tailscale couldn't be read just now, they're kept apart this time and looked up again next time.)
+    return { id, owner: false, name: v.name, login: record.login, blocked: false };
+  }
+
+  private seen(p: PersonRecord, name: string): void {
+    p.last_seen = new Date().toISOString();
+    if (name && name !== p.name) p.name = name;
+    this.seenTimer ??= setTimeout(() => {
+      this.seenTimer = null;
+      void this.save();
+    }, SAVE_SEEN_MS);
+    this.seenTimer.unref?.();
+  }
+
+  /** Everyone who has used troonooz through a share, newest first. */
+  list(): Array<PersonRecord & { id: string; blocked: boolean }> {
+    return [...this.people.entries()]
+      .map(([id, p]) => ({ ...p, id, blocked: Boolean(p.blocked) }))
+      .sort((a, b) => b.last_seen.localeCompare(a.last_seen));
+  }
+
+  /** Turns someone's access off (or back on). False if there's no such person. */
+  async setBlocked(id: string, blocked: boolean): Promise<boolean> {
+    const p = this.people.get(id);
+    if (!p) return false;
+    p.blocked = blocked || undefined;
+    await this.save();
+    return true;
+  }
+
+  private save(): Promise<void> {
+    this.writing = this.writing.then(async () => {
+      try {
+        await mkdir(join(this.file, ".."), { recursive: true });
+        const tmp = `${this.file}.tmp`;
+        await writeFile(tmp, JSON.stringify({ owners: [...this.owners], people: Object.fromEntries(this.people) }, null, 2));
+        await rename(tmp, this.file);
+      } catch (err) {
+        this.log(`[troonooz] could not save data/people.json: ${String(err)}`);
+      }
+    });
+    return this.writing;
+  }
+
+  close(): void {
+    if (this.seenTimer) clearTimeout(this.seenTimer);
+    this.seenTimer = null;
+  }
+}

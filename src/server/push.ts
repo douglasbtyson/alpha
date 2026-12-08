@@ -129,10 +129,20 @@ const SETTLE_MS = 1500;
 
 export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
-/** The iPhones to notify (Expo push tokens), kept in data/devices.json. */
+/** An iPhone to notify, and whose it is (null or absent: the owner's). */
+interface Device {
+  added_at: string;
+  platform: string;
+  person?: string | null;
+}
+
+/**
+ * The iPhones to notify (Expo push tokens), kept in data/devices.json. Each person's iPhones only
+ * hear about their own scoops.
+ */
 export class PushNotifier {
   private readonly file: string;
-  private tokens = new Map<string, { added_at: string; platform: string }>();
+  private tokens = new Map<string, Device>();
 
   constructor(
     dataDir: string,
@@ -144,7 +154,7 @@ export class PushNotifier {
 
   async init(): Promise<void> {
     try {
-      const saved = JSON.parse(await readFile(this.file, "utf8")) as Record<string, { added_at: string; platform: string }>;
+      const saved = JSON.parse(await readFile(this.file, "utf8")) as Record<string, Device>;
       for (const [token, info] of Object.entries(saved)) if (isPushToken(token)) this.tokens.set(token, info);
     } catch {
       // No devices yet.
@@ -155,13 +165,22 @@ export class PushNotifier {
     return this.tokens.size;
   }
 
+  /** How many of this person's iPhones are registered (null: the owner's). */
+  countFor(person: string | null): number {
+    let n = 0;
+    for (const d of this.tokens.values()) if ((d.person ?? null) === person) n++;
+    return n;
+  }
+
   has(token: string): boolean {
     return this.tokens.has(token);
   }
 
-  async add(token: string, platform: string): Promise<void> {
-    if (this.tokens.has(token)) return;
-    this.tokens.set(token, { added_at: new Date().toISOString(), platform: platform.slice(0, 20) });
+  /** Registers an iPhone for a person (null: the owner); an iPhone that changed hands follows its new person. */
+  async add(token: string, platform: string, person: string | null = null): Promise<void> {
+    const known = this.tokens.get(token);
+    if (known && (known.person ?? null) === person) return;
+    this.tokens.set(token, { added_at: known?.added_at ?? new Date().toISOString(), platform: platform.slice(0, 20), ...(person ? { person } : {}) });
     await this.save();
   }
 
@@ -176,9 +195,12 @@ export class PushNotifier {
     await rename(tmp, this.file);
   }
 
-  /** Sends to every registered iPhone; forgets ones Apple says no longer have the app. Never throws. */
-  async send(message: PushMessage): Promise<void> {
-    const tokens = [...this.tokens.keys()];
+  /**
+   * Sends to the iPhones of the person whose scoop it is (null: the owner's; undefined: every iPhone);
+   * forgets ones Apple says no longer have the app. Never throws.
+   */
+  async send(message: PushMessage, person?: string | null): Promise<void> {
+    const tokens = [...this.tokens.entries()].filter(([, d]) => person === undefined || (d.person ?? null) === person).map(([t]) => t);
     if (!tokens.length) return;
     try {
       const res = await this.fetchImpl(EXPO_PUSH_URL, {
@@ -235,7 +257,7 @@ export class PushNotifier {
       const opening = opts.opening;
       lastSentAt = Date.now();
       nextAt = lastSentAt + gapMs;
-      sending = this.send(opening);
+      sending = this.send(opening, job.person);
     }
 
     const flush = () => {
@@ -247,7 +269,7 @@ export class PushNotifier {
       lastSentAt = Date.now();
       nextAt = lastSentAt + gapMs;
       const message = stageMessage(job, text, lastSentAt);
-      sending = sending.then(() => this.send(message));
+      sending = sending.then(() => this.send(message, job.person));
     };
     const onEvent = (e: JobEvent, transient?: boolean) => {
       if (stopped || e.type !== "progress") return;
@@ -261,7 +283,7 @@ export class PushNotifier {
         if (timer) clearTimeout(timer);
         timer = null;
         lastSentAt = Date.now();
-        sending = sending.then(() => this.send(message));
+        sending = sending.then(() => this.send(message, job.person));
         return;
       }
       // Once the verdict is out, it stays on screen until the finished report replaces it.

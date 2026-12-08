@@ -55,6 +55,14 @@
 - It runs on `TROONOOZ_ASK_MODEL` (default Opus 5.5) at `TROONOOZ_ASK_EFFORT` (default low), in fast mode when `TROONOOZ_FAST_MODE` is on; the server's startup line shows it. In fast mode a first question costs roughly 8–15 cents (the report is read in full; more when it searches), follow-ups a few cents; `TROONOOZ_ASK_MODEL=claude-haiku-5-5` makes each a fraction of a cent.
 - The app keeps each scoop's conversation on the iPhone (`mobile/src/lib/ask.ts`, AsyncStorage), with **Start over** to clear it. Demo mode gives a sample answer. A computer still running troonooz from before Ask AI answers "Unknown API route", and the app says to update it.
 
+## Sharing troonooz (people)
+
+- The owner asked in December 2026 to keep a friend's scoops separate from theirs. Each person has their own My Scoops, notifications, running scoops (so the app never jumps to someone else's), Ask AI, and Double-tap checklist; someone else's scoop answers 404 (`src/server/people.ts`; `who`, `mine`, `theirs` in `src/server/app.ts`; `person` on records, jobs and devices).
+- Nobody types a key: `tailscale serve` adds the Tailscale-User-Login header (and strips any a phone sends), trusted only on requests from this computer (`visitorOf`). The owner is everyone in the PC's own tailnet, read from `tailscale status --json` (`parseTailscaleStatus`: not sharee nodes, not nodes shared in), or `TROONOOZ_OWNER_LOGIN`; anyone else reaching troonooz through a Tailscale machine share is another person, kept in `data/people.json`. Requests with no Tailscale identity (the website or extension on the PC) are the owner's. If Tailscale can't be read and no owner is set, everyone shares, as before, and the startup line and the People card say so. `TROONOOZ_PEOPLE=off` turns it off.
+- Instant matches and story matches only reuse the same person's scoops (`allow` in `findMatch`); shared findings and story leads still inform everyone's research, and a story's members are filtered to the asker's own.
+- Settings in the app has a **People** card (`PeopleCard.tsx`, `mobile/src/lib/people.ts`): for the owner, everyone who has used their troonooz with quick and thorough scoop counts for the last 30 days, and **Turn off access** (`PUT /api/people/:id`); for a friend, a note that their scoops are their own. Friends' scoops are paid from the owner's Claude account.
+- The Back Tap shortcut's saved link is shared (it works for everyone); once saved, only the owner can change it.
+
 ## The owner's setup
 
 - troonooz runs on their Windows PC (PowerShell). PowerShell blocks `npm`/`npx` scripts there, so always write commands as `npm.cmd` and `npx.cmd`.

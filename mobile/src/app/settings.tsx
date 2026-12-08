@@ -2,6 +2,7 @@ import Constants from "expo-constants";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { DoubleTapCard } from "../components/DoubleTapCard";
+import { PeopleCard } from "../components/PeopleCard";
 import { UpdatesCard } from "../components/UpdatesCard";
 import { Body, Button, Card, SectionLabel, Segmented } from "../components/ui";
 import { makeClient } from "../lib/api";
@@ -40,6 +41,7 @@ export default function SettingsScreen() {
         if (!effective) throw new Error("Connected, but this server needs its API token. Type it above and tap Save and test again.");
         await makeClient(origin, effective).reports(1);
       }
+      if (h.you?.blocked) throw new Error("Connected, but the owner of this troonooz has turned off your access.");
       const models = h.demo ? "demo mode (sample results)" : `${h.model}${h.quick_model ? `, quick scoops on ${h.quick_model}` : ""}`;
       setStatus({
         ok: h.claude_configured,
@@ -115,6 +117,8 @@ export default function SettingsScreen() {
             {reduceMotion ? " Reduce Motion is on, so the 3D tree won't turn by itself." : ""}
           </Body>
         </Card>
+
+        <PeopleCard style={styles.gap} />
 
         <DoubleTapCard style={styles.gap} />
 

@@ -41,6 +41,8 @@ export class Job extends EventEmitter {
   finishedAt: number | null = null;
   /** Kept for matched jobs so the user can ask for a fresh check without re-uploading. */
   retained: Retained | null = null;
+  /** Whose scoop this is: null for the owner, else a person's id (see people.ts). */
+  person: string | null = null;
 
   constructor(
     readonly id: string,
@@ -112,9 +114,10 @@ export class JobStore {
     this.timer.unref();
   }
 
-  create(): Job {
+  create(person: string | null = null): Job {
     const id = randomBytes(9).toString("base64url");
     const job = new Job(id);
+    job.person = person;
     this.jobs.set(id, job);
     return job;
   }

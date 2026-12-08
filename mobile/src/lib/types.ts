@@ -321,4 +321,32 @@ export interface Health {
   quick_model?: string;
   claude_configured: boolean;
   auth_required: boolean;
+  /** Whether this iPhone is the owner's, or someone's they share troonooz with (servers from December 2026 on). */
+  you?: { owner: boolean; name: string; blocked: boolean };
+}
+
+/** How many scoops someone has made. */
+export interface ScoopCounts {
+  scoops: number;
+  last_30_days: { quick: number; thorough: number };
+}
+
+/** Someone the owner shares troonooz with through Tailscale (each has their own scoops). */
+export interface SharedPerson extends ScoopCounts {
+  id: string;
+  name: string;
+  /** Their Tailscale account. */
+  login: string;
+  first_seen: string;
+  last_seen: string;
+  blocked: boolean;
+}
+
+/** Who uses this troonooz (GET /api/people; servers from before December 2026 answer 404). */
+export interface PeopleInfo {
+  you: ScoopCounts & { owner: boolean; name: string; account?: string | null };
+  /** Whether troonooz can tell the owner from the people they share it with. */
+  separating: boolean;
+  /** Everyone the owner shares troonooz with (empty for anyone but the owner). */
+  people: SharedPerson[];
 }
