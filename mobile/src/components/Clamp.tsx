@@ -19,7 +19,9 @@ interface Fit {
 
 /**
  * Text cut to a few lines that ends in a light-blue "…": tap it to read the rest, and again to fold
- * it (the owner asked for light-blue ellipses in December 2026). `tail` (a source's small link) is
+ * it (the owner asked for light-blue ellipses in December 2026). Without `onToggle` it stays cut and
+ * a tap goes to what's around it (a Trending Posts headline opens its page), and `plainMore` draws
+ * the "…" in the text's own color, since tapping it doesn't open the rest. `tail` (a source's small link) is
  * always shown, after the "…" when the text is cut (the owner asked for this in December 2026), so
  * the text is cut early enough for the "…" and the link to fit in `lines` lines. The cut is measured
  * from a hidden copy laid out at the same width, so it falls between words; a second hidden copy
@@ -34,14 +36,16 @@ export function Clamp({
   onToggle,
   style,
   containerStyle,
+  plainMore,
 }: {
   parts: ClampPart[];
   tail?: ReactNode;
   lines: number;
   open: boolean;
-  onToggle(): void;
+  onToggle?: () => void;
   style: StyleProp<TextStyle>;
   containerStyle?: StyleProp<ViewStyle>;
+  plainMore?: boolean;
 }) {
   const c = useColors();
   const [fit, setFit] = useState<Fit | null>(null);
@@ -77,7 +81,7 @@ export function Clamp({
   const cutText = (at: number) => (
     <>
       {runs(at)}
-      <Text style={[styles.more, { color: c.link }]} accessibilityLabel="more">
+      <Text style={plainMore ? null : [styles.more, { color: c.link }]} accessibilityLabel="more">
         {"…"}
       </Text>
       {tail}
@@ -89,7 +93,7 @@ export function Clamp({
   return (
     <View style={containerStyle}>
       {/* Still at most `lines` lines when cut: until the check below settles, the system cuts what doesn't fit. */}
-      <Text style={style} numberOfLines={open ? undefined : lines} onPress={onToggle} suppressHighlighting>
+      <Text style={style} numberOfLines={open ? undefined : lines} onPress={onToggle} suppressHighlighting={Boolean(onToggle)}>
         {cut !== null ? (
           cutText(cut)
         ) : (

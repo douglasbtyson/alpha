@@ -142,6 +142,8 @@ const FOLD_MS = 250;
 const KID_AFTER = 0.6;
 const KID_OPEN_MS = 350;
 const KID_CLOSE_MS = 250;
+/** How long a tap on the open child shows it pressed in (ms). */
+const PULSE_MS = 180;
 /**
  * Until the subject's screen's parts are measured, the children follow it when it grows or shrinks:
  * about two thirds of the way in this time (ms).
@@ -649,6 +651,21 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     },
     [onKid],
   );
+  // Tapping the child whose screen is open only shows the tap (it presses in, with the same tick),
+  // and its screen stays as it is (the owner asked for this in December 2026): its ✕, or the
+  // scoop's own screen, closes it.
+  const [pulse, setPulse] = useState<string | null>(null);
+  const pulseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tapOpenKid = useCallback((id: string) => {
+    if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
+    // Held pressed in a moment, so even a quick tap shows it.
+    setPulse(id);
+    if (pulseTimer.current) clearTimeout(pulseTimer.current);
+    pulseTimer.current = setTimeout(() => setPulse(null), PULSE_MS);
+  }, []);
+  useEffect(() => () => {
+    if (pulseTimer.current) clearTimeout(pulseTimer.current);
+  }, []);
 
   // The open screen keeps showing its own details while it shrinks back, even once another branch is chosen.
   const shown = useRef<{ id: string; node: ReactNode } | null>(null);
@@ -1023,7 +1040,8 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
           pose={q.pose}
           opacity={ko2}
           on={on}
-          onPress={() => chooseKid(kid === q.k.id ? null : q.k.id)}
+          pressedIn={pulse === q.k.id}
+          onPress={() => (kid === q.k.id ? tapOpenKid(q.k.id) : chooseKid(q.k.id))}
         />,
       );
       if (on > 0.5) footColor = c.hue.violet;
@@ -1221,6 +1239,7 @@ function ChildBox({
   pose,
   opacity = 1,
   on = 0,
+  pressedIn = false,
   onPress,
 }: {
   kid: Kid3D;
@@ -1231,6 +1250,8 @@ function ChildBox({
   pose: PanePose;
   opacity?: number;
   on?: number;
+  /** Shown pressed in, as it is while a finger is on it (after a tap on the open child). */
+  pressedIn?: boolean;
   onPress(): void;
 }) {
   const c = useColors();
@@ -1246,7 +1267,7 @@ function ChildBox({
         hitSlop={4}
         accessibilityRole="button"
         accessibilityLabel={kid.title}
-        accessibilityHint={open ? "Closes its screen" : "Opens its screen underneath"}
+        accessibilityHint={open ? "Its screen is open underneath" : "Opens its screen underneath"}
         accessibilityState={{ expanded: open }}
         style={({ pressed }) => [
           styles.kid,
@@ -1260,7 +1281,7 @@ function ChildBox({
             borderColor: look.border,
             borderWidth: lerp(1.5, 2.5, on),
             boxShadow: look.shadow,
-            opacity: pressed ? 0.7 * opacity : opacity,
+            opacity: pressed || pressedIn ? 0.7 * opacity : opacity,
             transform: turn(pose),
             transformOrigin: origin,
           },

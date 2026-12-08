@@ -109,8 +109,8 @@ type Finished = Extract<CheckState, { phase: "done" }>;
  * done: its one score, its verdict in words, how sure and when, and the finished briefing, with the
  * sources folded under it and its child screens hanging under it: Ask AI (a chat with three
  * suggested questions) and Similar Products or Trending Posts. Tap one and, with this scoop staying
- * where it is, its briefing folds away and the child's screen grows out of it; tap it again, or the
- * scoop's title, to go back.
+ * where it is, its briefing folds away and the child's screen grows out of it; tap its ✕, or the
+ * scoop's own screen, to go back up to the scoop (tapping the child again leaves its screen open).
  */
 function Scoop({ state, client, onChanged }: { state: Running | Finished; client: Client | null; onChanged(): void }) {
   const c = useColors();

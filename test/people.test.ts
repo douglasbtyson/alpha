@@ -131,7 +131,7 @@ async function waitForJob(id: string) {
 
 describe("separate scoops for each person", () => {
   async function makeApp() {
-    const config = testConfig({ dataDir: dir, demo: true, push: true });
+    const config = testConfig({ dataDir: dir, demo: true, push: true, findEarly: false });
     const store = new ReportStore(dir);
     await store.init();
     kb = new KnowledgeBase(dir);

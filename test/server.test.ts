@@ -30,7 +30,8 @@ afterEach(async () => {
 });
 
 async function makeApp(overrides: Parameters<typeof testConfig>[0] = {}, withStreamer = true, withKnowledge = false) {
-  const config = testConfig({ dataDir: dir, demo: true, ...overrides });
+  // Nothing found in the background unless a test asks for it: a look-up still writing when a test ends would spill into the next.
+  const config = testConfig({ dataDir: dir, demo: true, findEarly: false, ...overrides });
   const store = new ReportStore(dir);
   await store.init();
   if (withKnowledge) kb = new KnowledgeBase(dir);
@@ -123,7 +124,7 @@ describe("HTTP API", () => {
   });
 
   it("retries a quick check on the main model when the quick model declines it", async () => {
-    const config = testConfig({ dataDir: dir, demo: true });
+    const config = testConfig({ dataDir: dir, demo: true, findEarly: false });
     const store = new ReportStore(dir);
     await store.init();
     const demo = demoStreamer({ delayMs: 0 });
@@ -230,7 +231,7 @@ describe("HTTP API", () => {
     });
 
     it("finds Similar Products and Trending Posts five at a time, five ahead for Show More, and keeps them with the scoop", async () => {
-      const { app } = await makeApp();
+      const { app } = await makeApp({ findEarly: true });
       const shop = await request(app).post("/api/analyze").field("text", "Designer bag store, 90% off, buy now").expect(202);
       await waitForJob(shop.body.id);
       const id = shop.body.id as string;
@@ -264,10 +265,15 @@ describe("HTTP API", () => {
       const story = await request(app).post("/api/analyze").field("text", "Shark on the highway").expect(202);
       await waitForJob(story.body.id);
       const sid = story.body.id as string;
-      // Opening the scoop finds the first posts, but nothing ahead until Trending Posts is tapped.
-      expect([200, 202]).toContain((await request(app).get(`/api/reports/${sid}/trending?start=view`)).status);
+      // The scoop finds its first posts itself when it's done, but nothing ahead until Trending Posts is tapped.
       const posted = async () => (await request(app).get(`/api/reports/${sid}`)).body.trending;
       await until(async () => (await posted())?.shown === 4);
+      expect((await posted()).ready).toBe(0);
+      // Opening the scoop, and the app loading them in the background, don't find more ahead either.
+      expect((await request(app).get(`/api/reports/${sid}/trending?start=view`).expect(200)).body.status).toBe("done");
+      const preloaded = await request(app).get(`/api/reports/${sid}/trending?start=preload`).expect(200);
+      expect(preloaded.body.trending).toMatchObject({ shown: 4, ready: 0 });
+      await new Promise((r) => setTimeout(r, 30));
       expect((await posted()).ready).toBe(0);
       // Tapping it has the next five found ahead, and Show More shows them.
       const trending = await request(app).get(`/api/reports/${sid}/trending`).expect(200);
@@ -313,7 +319,7 @@ describe("HTTP API", () => {
           stop_reason: "end_turn",
         } as never;
       };
-      const live = createApp({ config: testConfig({ dataDir: dir }), streamer: claude, store, jobs, log: () => {} });
+      const live = createApp({ config: testConfig({ dataDir: dir, findEarly: false }), streamer: claude, store, jobs, log: () => {} });
       const answer = await request(live)
         .post(`/api/reports/${res.body.id}/ask`)
         .send({ question: "Where are they from?", history: [{ role: "user", text: "Is it real?" }, { role: "assistant", text: "No." }] })
@@ -537,7 +543,7 @@ describe("HTTP API", () => {
   describe("stories", () => {
     type Verdict = "high" | "medium" | "fail";
     async function storyApp(verdict: Verdict) {
-      const config = testConfig({ dataDir: dir, demo: true });
+      const config = testConfig({ dataDir: dir, demo: true, findEarly: false });
       const store = new ReportStore(dir);
       await store.init();
       kb = new KnowledgeBase(dir);
@@ -613,7 +619,7 @@ describe("HTTP API", () => {
      * the story check may answer (`release`) and waits for it with `settled`.
      */
     async function raceApp(during: (ctx: { release(): void; settled(): Promise<void> }) => Streamer) {
-      const config = testConfig({ dataDir: dir, demo: true });
+      const config = testConfig({ dataDir: dir, demo: true, findEarly: false });
       const store = new ReportStore(dir);
       await store.init();
       kb = new KnowledgeBase(dir);

@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AskChat } from "./AskChat";
@@ -72,6 +72,14 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
   const kids3D: Kid3D[] = kids.map((k) => ({ id: k.id, title: k.title, color: kidColor(k.id) }));
   const shownKid = kids.find((k) => k.id === kid) ?? null;
   const closeKid = () => setKid(null);
+  // Closing a child screen (its ✕, or a tap on the scoop's own screen) goes back up to the scoop,
+  // the page scrolling up while the child's screen shrinks away and the briefing unfolds (the owner
+  // asked for this in December 2026).
+  const lastKid = useRef<string | null>(kid);
+  useEffect(() => {
+    if (lastKid.current && !kid) scroll.current?.scrollTo({ y: 0, animated: !reduceMotion });
+    lastKid.current = kid;
+  }, [kid, reduceMotion]);
   // The input box sits at the bottom of Ask AI's screen: once the keyboard is up, bring it into view.
   const toInput = useCallback(() => {
     setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 350);
@@ -225,11 +233,19 @@ function AltList({ alternatives, color, onOpenUrl }: { alternatives: Alternative
           <>
             {feed ? null : <View style={[styles.issueDot, { backgroundColor: color }]} />}
             <View style={styles.flex}>
-              {/* A post: its site, a colon, and its headline on one line, as in Trending Posts. */}
-              <Text style={[feed ? styles.feedTitle : styles.altName, { color: c.text }]} numberOfLines={feed ? 2 : undefined}>
-                {feed && a.link ? <Text style={{ color: c.link }}>{a.link.name}: </Text> : null}
-                {a.name}
-              </Text>
+              {/* A post: its headline, then its site, in two lines at most, as in Trending Posts. */}
+              {feed ? (
+                <Clamp
+                  parts={[{ text: a.name }]}
+                  tail={a.link ? <Text style={{ color: c.link }}>{` — ${a.link.name}`}</Text> : undefined}
+                  lines={2}
+                  open={false}
+                  plainMore
+                  style={[styles.feedTitle, { color: c.text }]}
+                />
+              ) : (
+                <Text style={[styles.altName, { color: c.text }]}>{a.name}</Text>
+              )}
               {a.why || (a.link && !feed) ? (
                 <Text style={[styles.briefText, { color: c.text2 }]}>
                   {a.why}
