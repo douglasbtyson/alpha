@@ -4,6 +4,7 @@ import { ActivityIndicator, Image, LayoutAnimation, Platform, Pressable, StyleSh
 import type { Client } from "../lib/api";
 import { AI_VALUE_NOTE, BATCH, loadFinds, loadMore, loadMorePosts, moreState, productRows, refreshPosts, remembered, rowTag, trendingItems, valueText, type ProductRow } from "../lib/finds";
 import { withAlpha } from "../lib/glass";
+import { Clamp } from "./Clamp";
 import { useColors } from "../lib/theme";
 import type { ProductFinds, TrendingFinds } from "../lib/types";
 
@@ -274,14 +275,21 @@ export function TrendingScreen({ reportId, client, reduceMotion, onOpenUrl, fall
             disabled={!t.link}
             style={({ pressed }) => [pressed ? styles.pressed : null]}
             accessibilityRole="link"
-            accessibilityLabel={[t.source ? `${t.source}: ${t.title}` : t.title, t.sub].filter(Boolean).join(". ")}
+            accessibilityLabel={[t.source ? `${t.title}, ${t.source}` : t.title, t.sub].filter(Boolean).join(". ")}
             accessibilityHint={t.link ? `Opens ${t.link.name}` : undefined}
           >
-            {/* Who posted it and the headline in two lines at most, so the first five fit on one screen. */}
-            <Text style={[styles.feedTitle, { color: c.text }]} numberOfLines={2}>
-              {t.source ? <Text style={{ color: c.link }}>{t.source}: </Text> : null}
-              {t.title}
-            </Text>
+            {/*
+              The headline, then who posted it in light blue, in two lines at most, so the first five fit
+              on one screen: a long headline is cut before who posted it, which always shows.
+            */}
+            <Clamp
+              parts={[{ text: t.title }]}
+              tail={t.source ? <Text style={{ color: c.link }}>{` — ${t.source}`}</Text> : undefined}
+              lines={2}
+              open={false}
+              plainMore
+              style={[styles.feedTitle, { color: c.text }]}
+            />
             {t.sub ? (
               <Text style={[styles.why, { color: c.text2 }]} numberOfLines={2}>
                 {t.posted ? <Text style={{ color: c.text3 }}>{t.posted}</Text> : null}

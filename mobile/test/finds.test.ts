@@ -119,7 +119,7 @@ describe("Similar Products", () => {
 });
 
 describe("Trending Posts", () => {
-  it("lists each post as who posted it and its headline, then when it was posted, what it adds, and how widely it's shared", () => {
+  it("lists each post as its headline and who posted it, then when it was posted, what it adds, and how widely it's shared", () => {
     const items = trendingItems(trending);
     expect(items).toHaveLength(2);
     expect(items[0]).toMatchObject({ source: "AP News", title: "Shark photo is from 2011", posted: "2 days ago", engagement: "12K shares", link: { name: "apnews" } });
@@ -129,13 +129,26 @@ describe("Trending Posts", () => {
     expect(trendingItems({ ...trending, posts: [{ ...trending.posts[0]!, what: "Traces the photo." }] })[0]!.sub).toBe("2 days ago · Traces the photo · 12K shares");
   });
 
-  it("names who posted it once: not again at the start of its headline, and its site when Claude gave none", () => {
+  it("names who posted it once: not again at the start or end of its headline, and its site when Claude gave none", () => {
     const post = trending.posts[0]!;
-    const items = trendingItems({ ...trending, posts: [{ ...post, title: "AP News: Shark photo is from 2011" }, { ...post, source: "", title: "Photo: the real flood" }, { ...post, source: "AP News:", title: "Report: it's from 2011" }] });
+    const items = trendingItems({
+      ...trending,
+      posts: [
+        { ...post, title: "AP News: Shark photo is from 2011" },
+        { ...post, source: "", title: "Photo: the real flood" },
+        { ...post, source: "AP News:", title: "Report: it's from 2011" },
+        { ...post, title: "Shark photo is a fake - AP News" },
+        { ...post, title: "Sharks and storms — a history | AP News" },
+        { ...post, title: "Fact check - not a shark" },
+      ],
+    });
     expect(items.map((t) => [t.source, t.title])).toEqual([
       ["AP News", "Shark photo is from 2011"],
       ["apnews", "Photo: the real flood"],
       ["AP News", "Report: it's from 2011"],
+      ["AP News", "Shark photo is a fake"],
+      ["AP News", "Sharks and storms — a history"],
+      ["AP News", "Fact check - not a shark"],
     ]);
   });
 
@@ -180,6 +193,27 @@ describe("finding them", () => {
     prefetchFinds(fakeClient({}, ahead), record(SAMPLE_VENDOR_REPORT, { products: finds }));
     expect(ahead).toEqual(["products:view"]);
     expect(remembered("abc", "products")).toEqual(finds);
+  });
+
+  it("loads them in the background while they're being found, so they show at once when tapped", async () => {
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const calls: string[] = [];
+    const client = fakeClient({ "trending:view": { status: "finding" }, "trending:preload": { status: "done", trending } }, calls);
+    prefetchFinds(client, record(SAMPLE_NEWS_REPORT));
+    // Opened again while it loads: asked for once.
+    prefetchFinds(client, record(SAMPLE_NEWS_REPORT));
+    await tick();
+    await tick();
+    expect(calls).toEqual(["trending:view", "trending:preload"]);
+    expect(remembered("abc", "trending")).toEqual(trending);
+    // With finding early off, the server waits for the tap: nothing is loaded ahead.
+    forgetFinds();
+    const off: string[] = [];
+    prefetchFinds(fakeClient({ "products:view": { status: "waiting" } }, off), record(SAMPLE_VENDOR_REPORT));
+    await tick();
+    await tick();
+    expect(off).toEqual(["products:view"]);
+    expect(remembered("abc", "products")).toBeNull();
   });
 
   it("waits for what's found when the screen opens, and keeps it; Show More replaces the list", async () => {

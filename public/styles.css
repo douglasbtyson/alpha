@@ -1041,7 +1041,7 @@ input:focus {
   background: #fff;
 }
 
-/* A trending post: who posted it in light blue before its headline, then when, what it adds, and how widely it's shared. */
+/* A trending post: its headline, then who posted it in light blue, then when, what it adds, and how widely it's shared. */
 .post-source {
   color: var(--link);
 }

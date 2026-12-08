@@ -125,9 +125,10 @@ export function moreState(f: ProductFinds | TrendingFinds | null | undefined, lo
 }
 
 /**
- * One post of the Trending Posts feed (the owner asked for this layout in December 2026): who posted
- * it, a colon, and its headline on one line ("AP News: Shark photo is from 2011"), then under it when
- * it was posted, what it adds, and how widely it's shared. Who posted it shows only there.
+ * One post of the Trending Posts feed (the owner asked for this layout in December 2026): its
+ * headline, then who posted it, in two lines at most ("Shark photo is from 2011 — AP News"; the
+ * owner asked for the headline first in December 2026), then under it when it was posted, what it
+ * adds, and how widely it's shared. Who posted it shows only there.
  */
 export interface TrendingItem {
   id: string;
@@ -144,7 +145,7 @@ export interface TrendingItem {
   link?: BriefLink;
 }
 
-/** Who posted it, without the colon a source might end with, or repeat at the start of its headline. */
+/** Who posted it, without the colon a source might end with, or repeat at the start or end of its headline. */
 const sourceKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 export function trendingItems(f: TrendingFinds | null | undefined): TrendingItem[] {
@@ -153,10 +154,12 @@ export function trendingItems(f: TrendingFinds | null | undefined): TrendingItem
     .map((p, i) => {
       const link = linkOf(p.url);
       const source = one(p.source).replace(/[\s:]+$/, "") || link?.name || "";
-      // "AP News: AP News: Shark photo…" would name it twice: drop it from the headline.
+      // "Shark photo… - AP News — AP News" (or "AP News: Shark photo…") would name it twice: drop it from the headline.
       let title = one(p.title);
       const lead = /^([^:]{2,60}):\s+(.+)$/.exec(title);
       if (source && lead && sourceKey(lead[1]!) === sourceKey(source)) title = lead[2]!;
+      const trail = /^(.+?)\s+[-–—|]\s+([^-–—|]{2,60})$/.exec(title);
+      if (source && trail && sourceKey(trail[2]!) === sourceKey(source)) title = trail[1]!;
       const posted = one(p.posted);
       // No period before the " · " that follows it.
       const what = one(p.what).replace(/[.\s]+$/, "");
@@ -179,21 +182,48 @@ export function remember(id: string, kind: FindKind, value: ProductFinds | Trend
   if (value) found.set(key(id, kind), value);
 }
 
+// Loads under way in the background, by scoop, so each is asked for once.
+const preloading = new Set<string>();
+
 /**
- * A finished scoop was opened: keep what it already has, or ask the server to start looking, so its
- * child screen is ready when tapped. Similar Products are asked for even when they're here, so the
- * server finds the next five ahead for Show More. Never fails: a server from before then just says no.
+ * A finished scoop was opened (or just finished): keep what it already has, or load it in the
+ * background (the server starts finding it when the scoop is done), so its child screen shows the
+ * list at once when tapped (the owner asked for this in December 2026). Similar Products are asked
+ * for even when they're here, so the server finds the next five ahead for Show More. Never fails: a
+ * server from before then just says no, and the screen asks again when tapped.
  */
 export function prefetchFinds(client: Client | null, record: AnalysisRecord): void {
   remember(record.id, "products", record.products);
   remember(record.id, "trending", record.trending);
   const kind = findKindOf(record);
   if (!client || !kind || (kind === "trending" && found.has(key(record.id, kind)))) return;
-  void client.finds(record.id, kind, "view").then(
-    (a) => remember(record.id, kind, kind === "products" ? a.products : a.trending),
-    () => {},
-  );
+  const k = key(record.id, kind);
+  if (preloading.has(k)) return;
+  preloading.add(k);
+  const keep = (a: { products?: ProductFinds | null; trending?: TrendingFinds | null }) => {
+    const value = kind === "products" ? a.products : a.trending;
+    // A Show More tapped meanwhile has more: keep that.
+    const have = found.get(k);
+    if (value && (!have || foundCount(value) >= foundCount(have))) found.set(k, value);
+    return value;
+  };
+  void (async () => {
+    try {
+      // Opening the scoop: the server answers at once, with the list if it's ready. "waiting" means
+      // it won't look until the screen is tapped (TROONOOZ_FIND_EARLY is off).
+      const first = await client.finds(record.id, kind, "view");
+      if (keep(first) || first.status === "waiting") return;
+      // Still being found: wait for it in the background.
+      keep(await client.finds(record.id, kind, "preload"));
+    } catch {
+      // The screen asks again when tapped.
+    } finally {
+      preloading.delete(k);
+    }
+  })();
 }
+
+const foundCount = (f: ProductFinds | TrendingFinds) => ("posts" in f ? f.posts.length : f.products.length);
 
 /** Similar Products or Trending Posts for a scoop: what's been found, or what the server finds (waiting for it). */
 export async function loadFinds(client: Client, id: string, kind: "products"): Promise<ProductFinds | null>;
@@ -242,4 +272,5 @@ export async function refreshPosts(client: Client, id: string): Promise<Trending
 /** Forget what's been found (for tests). */
 export function forgetFinds(): void {
   found.clear();
+  preloading.clear();
 }

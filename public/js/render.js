@@ -653,7 +653,7 @@ function renderAlternatives(record) {
       ),
     );
   } else if (!selling && record.trending?.posts?.length) {
-    // As in the app: who posted it, a colon, and its headline, then when it was posted, what it adds, and how widely it's shared.
+    // As in the app: its headline, then who posted it, then when it was posted, what it adds, and how widely it's shared.
     items = record.trending.posts.map((x) => {
       const source = (x.source ?? "").trim().replace(/[\s:]+$/, "");
       const sub = [x.posted, (x.what ?? "").trim().replace(/[.\s]+$/, ""), x.engagement].filter((t) => t && String(t).trim()).join(" \u00b7 ");
@@ -662,7 +662,7 @@ function renderAlternatives(record) {
         {},
         dot.cloneNode(true),
         // The headline line is the link: who posted it shows only once, with no site tag after it.
-        h("span", {}, postLink(x.url, h("strong", {}, source ? h("span", { class: "post-source" }, `${source}: `) : "", x.title)), sub ? h("span", { class: "post-sub" }, sub) : ""),
+        h("span", {}, postLink(x.url, h("strong", {}, x.title, source ? h("span", { class: "post-source" }, ` \u2014 ${source}`) : "")), sub ? h("span", { class: "post-sub" }, sub) : ""),
       );
     });
   } else {

@@ -759,9 +759,12 @@ export function createApp(deps: AppDeps): express.Express {
         // The JSON report is the source of truth; the index is rebuilt from it at startup.
         console.error(`[troonooz] ${job.id} could not be added to the knowledge base:`, err);
       }
-      // Start finding the first five Similar Products now, so they're ready when the scoop is opened.
-      if (config.findEarly && findKindOf(record) === "products" && finder.canFind(record)) {
-        finder.find(record, "products").catch((err) => log(`[troonooz] ${job.id} early Similar Products look-up failed: ${friendlyError(err, config.findModel, claudeConfigured).message}`));
+      // Start finding the first five Similar Products, or the first Trending Posts, now, so they're
+      // ready when the scoop is opened (the owner asked for both in December 2026).
+      const findKind = findKindOf(record);
+      if (config.findEarly && findKind && finder.canFind(record)) {
+        const what = findKind === "products" ? "Similar Products" : "Trending Posts";
+        finder.find(record, findKind).catch((err) => log(`[troonooz] ${job.id} early ${what} look-up failed: ${friendlyError(err, config.findModel, claudeConfigured).message}`));
       }
       job.done();
       const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
@@ -1184,13 +1187,15 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   /**
-   * Similar Products and Trending Posts for a finished scoop, found the first time they're wanted
-   * and kept with it (see server/finds.ts). `?start=view` is the app opening the scoop: it starts
-   * the look-up (unless TROONOOZ_FIND_EARLY is off) and answers 202 { status: "finding" } at once;
-   * otherwise the request waits for what's found and answers { status: "done", products | trending }.
-   * Products are the ones shown so far, each with its AI Value (see value.ts), and asking for them
-   * starts finding the next five ahead, for Show More. Trending Posts are the ones shown so far too,
-   * and tapping Trending Posts (any request but the scoop being opened) starts finding five more ahead.
+   * Similar Products and Trending Posts for a finished scoop, found when the scoop is done (or the
+   * first time they're wanted) and kept with it (see server/finds.ts). `?start=view` is the app
+   * opening the scoop: it starts the look-up (unless TROONOOZ_FIND_EARLY is off) and answers 202
+   * { status: "finding" } at once; `?start=preload` is the app loading them in the background, so
+   * they show at once when tapped; otherwise (a tap) the request waits for what's found too. Each
+   * answers { status: "done", products | trending }. Products are the ones shown so far, each with
+   * its AI Value (see value.ts), and asking for them starts finding the next five ahead, for Show
+   * More. Trending Posts are the ones shown so far too, and tapping Trending Posts (not opening or
+   * preloading the scoop) starts finding five more ahead.
    */
   const findRoute = (kind: FindKind) => async (req: express.Request, res: express.Response) => {
     const id = String(req.params.id);
@@ -1203,7 +1208,7 @@ export function createApp(deps: AppDeps): express.Express {
       if (kind === "trending") {
         res.json({ status: "done", trending: trendingView(r.trending!) });
         // The reader opened Trending Posts: have the next five ready for Show More.
-        if (req.query.start !== "view") finder.ahead(r, "trending");
+        if (req.query.start !== "view" && req.query.start !== "preload") finder.ahead(r, "trending");
         return;
       }
       res.json({ status: "done", products: productView(r.products!) });
@@ -1214,12 +1219,14 @@ export function createApp(deps: AppDeps): express.Express {
       send(rec);
       return;
     }
-    if (req.query.start === "view") {
+    if (req.query.start === "view" || req.query.start === "preload") {
       // Only the one this scoop shows, and only when finding early is on.
       if (!config.findEarly || findKindOf(rec) !== kind || !finder.canFind(rec)) {
         res.status(202).json({ status: "waiting" });
         return;
       }
+    }
+    if (req.query.start === "view") {
       if (kind === "products") finder.ahead(rec);
       else finder.find(rec, kind).catch((err) => log(`[troonooz] ${id} early ${kind} look-up failed: ${friendlyError(err, config.findModel, claudeConfigured).message}`));
       res.status(202).json({ status: "finding" });

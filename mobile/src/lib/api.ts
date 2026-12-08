@@ -103,9 +103,10 @@ export function makeClient(server: string, token: string | null) {
       ),
     /**
      * Similar Products or Trending Posts for a finished scoop. "view" (opening the scoop) only starts
-     * the look-up and answers at once; "tap" waits for what's found (it can take half a minute).
+     * the look-up and answers at once; "preload" (loading them in the background) and "tap" wait for
+     * what's found (it can take half a minute), and only "tap" has more Trending Posts found ahead.
      */
-    finds: (id: string, kind: "products" | "trending", start: "view" | "tap" = "tap") =>
+    finds: (id: string, kind: "products" | "trending", start: "view" | "preload" | "tap" = "tap") =>
       request<FindsAnswer>(`/api/reports/${encodeURIComponent(id)}/${kind}?start=${start}`, {}, start === "view" ? 10_000 : 120_000),
     /** Show More: five more similar products, answered with the whole list. */
     moreProducts: (id: string) => request<FindsAnswer>(`/api/reports/${encodeURIComponent(id)}/products/more`, { method: "POST" }, 120_000),
