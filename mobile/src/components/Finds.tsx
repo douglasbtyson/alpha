@@ -79,13 +79,13 @@ function Failed({ text, onRetry, children }: { text: string; onRetry(): void; ch
   );
 }
 
-/** A small light-blue link to a site, after a line of text. */
+/** A small light-blue link to a site, after a line of text, with nothing behind it. */
 function Site({ link, onOpenUrl }: { link?: BriefLink; onOpenUrl(url: string): void }) {
   const c = useColors();
   if (!link) return null;
   return (
-    <Text onPress={() => onOpenUrl(link.url)} accessibilityRole="link" accessibilityLabel={`Opens ${link.name}`} style={[styles.chip, { color: c.link, backgroundColor: withAlpha(c.link, 0.14) }]}>
-      {` ${link.name} `}
+    <Text onPress={() => onOpenUrl(link.url)} accessibilityRole="link" accessibilityLabel={`Opens ${link.name}`} style={[styles.chip, { color: c.link }]} numberOfLines={1}>
+      {link.name}
     </Text>
   );
 }
@@ -197,11 +197,15 @@ function ProductLine({ row: r, color, onOpenUrl }: { row: ProductRow; color: str
           </Text>
           <Text style={[styles.price, { color: c.text }]}>{r.price}</Text>
         </View>
-        <Text style={[styles.why, { color: c.text2 }]} numberOfLines={1}>
-          {r.why}
-          {r.why && r.link ? "  " : ""}
+        {/* Why, cut with "…" when it's long, and its site always showing after it. */}
+        <View style={styles.whyRow}>
+          {r.why ? (
+            <Text style={[styles.why, styles.shrink, { color: c.text2 }]} numberOfLines={1}>
+              {r.why}
+            </Text>
+          ) : null}
           <Site link={r.link} onOpenUrl={onOpenUrl} />
-        </Text>
+        </View>
       </View>
     </>
   );
@@ -465,6 +469,8 @@ const styles = StyleSheet.create({
   name: { flex: 1, fontSize: 14.5, fontWeight: "800", lineHeight: 18 },
   price: { fontSize: 14, fontWeight: "700", lineHeight: 18, fontVariant: ["tabular-nums"] },
   why: { fontSize: 13, lineHeight: 17 },
+  whyRow: { flexDirection: "row", alignItems: "baseline", gap: 7 },
+  shrink: { flexShrink: 1 },
   chip: { fontSize: 11.5, fontWeight: "700" },
   subKids: { marginTop: 4 },
   joint: { position: "absolute", width: 8, height: 8, borderRadius: 4 },

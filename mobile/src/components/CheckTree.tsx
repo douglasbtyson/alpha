@@ -179,20 +179,24 @@ function KidScreen({ kid, color, badge, onClose, children }: { kid: TreeKid; col
   );
 }
 
-/** The site that backs a finding, as a small light-blue link after it (like "scamraven"): tap to open the page. */
+/** Words joined by no-break spaces, so a short name stays on one line. */
+function unbroken(name: string): string {
+  return name.trim().replace(/\s+/g, "\u00a0");
+}
+
+/**
+ * The site that backs a finding, as a small light-blue link after it (like "scamraven"), with
+ * nothing behind it (the owner asked for this in December 2026): tap to open the page. Its words
+ * are joined by no-break spaces, so it never splits across lines.
+ */
 function SiteChip({ link, onOpenUrl }: { link: BriefLink | undefined; onOpenUrl(url: string): void }) {
   const c = useColors();
   if (!link) return null;
   return (
     <>
       {"  "}
-      <Text
-        onPress={() => onOpenUrl(link.url)}
-        accessibilityRole="link"
-        accessibilityLabel={`Source: ${link.name}`}
-        style={[styles.chip, { color: c.link, backgroundColor: withAlpha(c.link, 0.14) }]}
-      >
-        {` ${link.name} `}
+      <Text onPress={() => onOpenUrl(link.url)} accessibilityRole="link" accessibilityLabel={`Source: ${link.name}`} style={[styles.chip, { color: c.link }]}>
+        {unbroken(link.name)}
       </Text>
     </>
   );
