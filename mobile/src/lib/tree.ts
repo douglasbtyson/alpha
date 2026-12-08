@@ -27,7 +27,7 @@
 import { CLAIM, CONTENT_TYPES, LIKELIHOOD, MEDIA, NEWS, OVERALL, PRODUCT, SEVERITY, VENDOR, auditTime, hostOf, label, scoreText, scoreTone, type Tone } from "./labels";
 import type { Colors } from "./theme";
 import { titleOf } from "./title";
-import type { AnalysisRecord, Report, ReportDraft, Reviews } from "./types";
+import type { AnalysisRecord, RecordSummary, Report, ReportDraft, Reviews } from "./types";
 
 export interface TreeLink {
   title: string;
@@ -223,7 +223,7 @@ export interface Tree {
  * (about 38 characters), two only when it must (`bullet`); a cut one shows in full when tapped.
  * `line` is for names, such as a source's title. The briefing shows at most three key issues.
  */
-const LIMITS = { claims: 6, media: 4, flags: 6, sources: 10, pros: 3, related: 6, bullet: 80, line: 46, issues: 3, label: 24, products: 3, posts: 6, questions: 3 };
+const LIMITS = { claims: 6, media: 4, flags: 6, sources: 10, pros: 3, related: 6, bullet: 80, line: 46, issues: 3, label: 24, products: 3, posts: 5, questions: 3 };
 
 const sameUrl = (a: string, b: string) => a.trim().replace(/\/+$/, "").toLowerCase() === b.trim().replace(/\/+$/, "").toLowerCase();
 
@@ -649,6 +649,17 @@ const REPORTING = new Set(["news_article", "social_post", "web_page", "video", "
 /** Whether the report is about something sold or promoted (as the server decides it). */
 export function sellsSomething(r: Pick<Report, "vendor" | "product" | "content">): boolean {
   return Boolean(r.vendor || r.product) || SELLING.has(r.content.type);
+}
+
+/**
+ * What kind of scoop a My Scoops row is, for its color: something sold or promoted (products),
+ * a post, article, or claim (posts), or nothing to verify. Servers from December 2026 send it;
+ * older ones are judged by the kind of material.
+ */
+export function scoopKind(s: Pick<RecordSummary, "kind" | "content_type" | "rating">): "products" | "posts" | "nothing" {
+  if (s.kind) return s.kind;
+  if (s.rating === "nothing_to_check") return "nothing";
+  return SELLING.has(s.content_type) ? "products" : "posts";
 }
 
 /**

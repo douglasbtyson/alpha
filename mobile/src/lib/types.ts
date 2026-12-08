@@ -290,6 +290,8 @@ export interface RecordSummary {
   /** Where to load the preview image from, when the list was asked for small payloads. */
   thumbnail_url?: string | null;
   disputed: boolean;
+  /** Something sold or promoted, a post or story, or nothing to verify (servers before December 2026 leave it out: see `scoopKind`). */
+  kind?: "products" | "posts" | "nothing";
 }
 
 export interface ReportDraft {

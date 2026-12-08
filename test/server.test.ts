@@ -71,7 +71,7 @@ describe("HTTP API", () => {
     expect(report.body.report.sources.every((s: { seen: boolean }) => s.seen)).toBe(true);
 
     const list = await request(app).get("/api/reports").expect(200);
-    expect(list.body.reports[0]).toMatchObject({ id: res.body.id, trust_score: 8, subject: report.body.report.content.subject });
+    expect(list.body.reports[0]).toMatchObject({ id: res.body.id, trust_score: 8, subject: report.body.report.content.subject, kind: "posts" });
     expect(list.body.reports[0].subject).toBeTruthy();
 
     // Events replay for late subscribers, ending with "done".
@@ -267,19 +267,36 @@ describe("HTTP API", () => {
       // Opening the scoop finds the first posts, but nothing ahead until Trending Posts is tapped.
       expect([200, 202]).toContain((await request(app).get(`/api/reports/${sid}/trending?start=view`)).status);
       const posted = async () => (await request(app).get(`/api/reports/${sid}`)).body.trending;
-      await until(async () => (await posted())?.shown === 3);
+      await until(async () => (await posted())?.shown === 4);
       expect((await posted()).ready).toBe(0);
       // Tapping it has the next five found ahead, and Show More shows them.
       const trending = await request(app).get(`/api/reports/${sid}/trending`).expect(200);
-      expect(trending.body.trending.posts).toHaveLength(3);
-      expect(trending.body.trending).toMatchObject({ shown: 3, more: true });
+      expect(trending.body.trending.posts).toHaveLength(4);
+      expect(trending.body.trending).toMatchObject({ shown: 4, more: true });
       await until(async () => (await posted())?.ready === 5);
       const morePosts = await request(app).post(`/api/reports/${sid}/trending/more`).expect(200);
-      expect(morePosts.body.trending.posts).toHaveLength(8);
-      expect(morePosts.body.trending).toMatchObject({ shown: 8, more: true });
+      expect(morePosts.body.trending.posts).toHaveLength(9);
+      expect(morePosts.body.trending).toMatchObject({ shown: 9, more: true });
       await until(async () => (await posted())?.ready === 5);
       await request(app).get("/api/reports/nope-nope-nope/products").expect(404);
       await request(app).post("/api/reports/nope-nope-nope/trending/more").expect(404);
+    });
+
+    it("looks up Trending Posts found under older rules again, and says what kind each scoop is", async () => {
+      const { app, store } = await makeApp();
+      const res = await request(app).post("/api/analyze").field("text", "Shark on the highway").expect(202);
+      await waitForJob(res.body.id);
+      const id = res.body.id as string;
+      // Six from one outlet, found before December 2026's rules.
+      const old = Array.from({ length: 6 }, (_, i) => ({ title: `Old ${i}`, source: "AP News", what: "", url: `https://apnews.com/${i}`, site: "apnews.com", kind: "news" as const, posted: null, engagement: null }));
+      await store.save({ ...(await store.get(id))!, trending: { posts: old, shown: 6, found_at: "", searches: [], model: "older" } });
+      expect((await request(app).get(`/api/reports/${id}`).expect(200)).body.trending).toBeNull();
+      const fresh = await request(app).get(`/api/reports/${id}/trending`).expect(200);
+      expect(fresh.body.trending.posts.map((p: { title: string }) => p.title)).not.toContain("Old 0");
+      expect(fresh.body.trending).toMatchObject({ shown: 4, version: 2 });
+      expect((await request(app).get(`/api/reports/${id}`).expect(200)).body.trending.shown).toBe(4);
+      const list = await request(app).get("/api/reports").expect(200);
+      expect(list.body.reports.find((r: { id: string }) => r.id === id).kind).toBe("posts");
     });
 
     it("asks Claude with the scoop's report, the conversation so far, and the new question", async () => {

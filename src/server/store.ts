@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { DomainInfo } from "../analysis/domain.js";
 import type { SignalEntry, Thumbnail } from "../analysis/evidence.js";
 import type { AnalysisResult } from "../analysis/analyzer.js";
-import type { FocusArea, FinalReport } from "../analysis/schema.js";
+import { sellsSomething, type FocusArea, type FinalReport } from "../analysis/schema.js";
 import type { ProductFinds, TrendingFinds } from "../analysis/finds.js";
 import type { InputSource } from "../analysis/input.js";
 import type { Fingerprint } from "../knowledge/fingerprint.js";
@@ -82,6 +82,12 @@ export interface RecordSummary {
   /** Whose scoop it is: null for the owner's, else a person's id. */
   person: string | null;
   mode: "quick" | "thorough";
+  /**
+   * What kind of scoop it is, as the app colors it in My Scoops (the owner asked for this in
+   * December 2026): something sold or promoted ("products", light purple), a post, article, or
+   * claim ("posts", light blue), or nothing to verify ("nothing").
+   */
+  kind: "products" | "posts" | "nothing";
 }
 
 export const ID_RE = /^[A-Za-z0-9_-]{8,40}$/;
@@ -101,6 +107,7 @@ function summarize(r: AnalysisRecord): RecordSummary {
     disputed: Boolean(r.disputed),
     person: r.person ?? null,
     mode: r.input.mode ?? "thorough",
+    kind: r.report.verdict.rating === "nothing_to_check" ? "nothing" : sellsSomething(r.report) ? "products" : "posts",
   };
 }
 

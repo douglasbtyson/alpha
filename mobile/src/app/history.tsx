@@ -6,6 +6,7 @@ import { CONTENT_TYPES, OVERALL, auditTime, label, scoreText, scoreTone } from "
 import { useActiveChecks } from "../lib/activeChecks";
 import { useSettings } from "../lib/settings";
 import { auditTitle } from "../lib/title";
+import { scoopKind } from "../lib/tree";
 import { useColors } from "../lib/theme";
 import type { RecordSummary } from "../lib/types";
 import { usePickCheck } from "../lib/usePickCheck";
@@ -94,12 +95,15 @@ function ReportRow({ item, image }: { item: RecordSummary; image: { uri: string;
   const kind = [CONTENT_TYPES[item.content_type], item.platform].filter(Boolean).join(" · ");
   // The scoop's own title ("Dallas Airport iPad Theft"), never the verdict words ("Recycled hoax: …").
   const title = auditTitle(item);
+  // Product scoops are light purple, post scoops light blue (the owner asked for this in December 2026).
+  const what = scoopKind(item);
+  const tint = what === "nothing" ? null : c.kind[what];
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${auditTime(item.created_at)}. ${title}. ${ratingLabel}${item.rating === "nothing_to_check" ? "" : `, trust score ${scoreText(item.trust_score, item.rating)}`}.`}
+      accessibilityLabel={`${what === "products" ? "Product scoop" : what === "posts" ? "Post scoop" : "Scoop"}, ${auditTime(item.created_at)}. ${title}. ${ratingLabel}${item.rating === "nothing_to_check" ? "" : `, trust score ${scoreText(item.trust_score, item.rating)}`}.`}
       onPress={() => router.push({ pathname: "/report/[id]", params: { id: item.id } })}
-      style={({ pressed }) => [styles.row, { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.85 : 1 }]}
+      style={({ pressed }) => [styles.row, { backgroundColor: tint?.bg ?? c.surface, borderColor: tint?.border ?? c.border, borderWidth: tint ? 1 : StyleSheet.hairlineWidth, opacity: pressed ? 0.85 : 1 }]}
     >
       {image ? <Image source={image} style={[styles.thumb, { backgroundColor: c.surface2 }]} /> : <View style={[styles.thumb, { backgroundColor: c.surface2 }]} />}
       <View style={styles.rowText}>

@@ -277,12 +277,13 @@ export function TrendingScreen({ reportId, client, reduceMotion, onOpenUrl, fall
             accessibilityLabel={[t.source ? `${t.source}: ${t.title}` : t.title, t.sub].filter(Boolean).join(". ")}
             accessibilityHint={t.link ? `Opens ${t.link.name}` : undefined}
           >
-            <Text style={[styles.feedTitle, { color: c.text }]}>
+            {/* Who posted it and the headline in two lines at most, so the first five fit on one screen. */}
+            <Text style={[styles.feedTitle, { color: c.text }]} numberOfLines={2}>
               {t.source ? <Text style={{ color: c.link }}>{t.source}: </Text> : null}
               {t.title}
             </Text>
             {t.sub ? (
-              <Text style={[styles.why, { color: c.text2 }]}>
+              <Text style={[styles.why, { color: c.text2 }]} numberOfLines={2}>
                 {t.posted ? <Text style={{ color: c.text3 }}>{t.posted}</Text> : null}
                 {t.posted && (t.what || t.engagement) ? " · " : ""}
                 {t.what}
@@ -329,6 +330,6 @@ const styles = StyleSheet.create({
   moreButton: { alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, marginBottom: 4, paddingHorizontal: 22, paddingVertical: 8, borderRadius: 18, borderWidth: 1.5 },
   moreText: { fontSize: 15, fontWeight: "800", lineHeight: 20 },
   feed: { paddingHorizontal: PAD + 1, paddingTop: 8 },
-  rule: { height: StyleSheet.hairlineWidth, marginVertical: 10 },
+  rule: { height: StyleSheet.hairlineWidth, marginVertical: 8 },
   feedTitle: { fontSize: 15.5, fontWeight: "800", lineHeight: 20, marginTop: 1, marginBottom: 2 },
 });

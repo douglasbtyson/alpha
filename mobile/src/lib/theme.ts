@@ -27,6 +27,14 @@ const light = {
   hue: { sky: "#0369a1", violet: "#6d28d9", rose: "#be185d", blue: "#2563eb", yellow: "#eab308" },
   tone: { good: "#15803d", ok: "#4d7c0f", caution: "#b45309", warn: "#c2410c", bad: "#b91c1c", neutral: "#64748b" } as Record<Tone, string>,
   toneSoft: { good: "#e6f4ea", ok: "#eef6e1", caution: "#fdf3e2", warn: "#fdece3", bad: "#fde8e8", neutral: "#eef1f5" } as Record<Tone, string>,
+  /**
+   * My Scoops rows by kind (the owner asked for this in December 2026): product scoops light purple,
+   * post scoops light blue. A scoop with nothing to verify keeps the plain surface.
+   */
+  kind: {
+    products: { bg: "#f4f0ff", border: "#d9ccfb" },
+    posts: { bg: "#ebf6fd", border: "#b9e0f7" },
+  },
   /** The see-through panes the 3D tree's text sits on (see glass.ts). */
   glass: {
     isDark: false,
@@ -55,6 +63,10 @@ const dark: typeof light = {
   hue: { sky: "#38bdf8", violet: "#a78bfa", rose: "#f472b6", blue: "#60a5fa", yellow: "#facc15" },
   tone: { good: "#4ade80", ok: "#a3d65c", caution: "#fbbf24", warn: "#fb923c", bad: "#f87171", neutral: "#94a3b8" },
   toneSoft: { good: "#0f2d1b", ok: "#1e2b10", caution: "#33260b", warn: "#36190b", bad: "#3a1414", neutral: "#1f2732" },
+  kind: {
+    products: { bg: "#1f1a33", border: "#3b2f63" },
+    posts: { bg: "#10222f", border: "#1f4258" },
+  },
   glass: {
     isDark: true,
     tint: "#121a25",

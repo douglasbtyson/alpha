@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { analyze, AnalysisError, type KnowledgeAccess, type Streamer, type TurnTiming } from "../analysis/analyzer.js";
 import { ASK_LIMITS, askClaude, askParams, cleanHistory, demoAnswer } from "../analysis/ask.js";
-import { productView, trendingView, type FindKind } from "../analysis/finds.js";
+import { currentTrending, productView, trendingView, type FindKind } from "../analysis/finds.js";
 import { lookupDomain, type DomainInfo } from "../analysis/domain.js";
 import { evidenceDomains, InputError, prepareEvidence, resolveDomains, type PreparedEvidence } from "../analysis/evidence.js";
 import { focusCovers, formatGroups, formatStories, groupUrls, modeCovers, type KnowledgeBase, type StoryCard } from "../knowledge/base.js";
@@ -1106,7 +1106,8 @@ export function createApp(deps: AppDeps): express.Express {
     res.json({
       ...rec,
       products: rec.products ? productView(rec.products) : rec.products,
-      trending: rec.trending ? trendingView(rec.trending) : rec.trending,
+      // Trending Posts found under older rules are left out: they're looked up again when wanted.
+      trending: currentTrending(rec.trending) ? trendingView(rec.trending!) : null,
       story: story ? { id: story.card.id, title: story.card.title, checks: members.length, members } : null,
     });
   });

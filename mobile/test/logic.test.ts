@@ -7,7 +7,7 @@ import { incomingServer, normalizeServer, tokenKey } from "../src/lib/server";
 import type { Colors } from "../src/lib/theme";
 import { SWAY, swayAt } from "../src/lib/sway";
 import { createSky, makeStars, SKY, skyShift } from "../src/lib/stars";
-import { alternativesOf, branchColor, buildTree, draftBrief, keyIssues, questionsOf, reviewsOf, siteName, subjectOf, synopsisOf, verdictLine, withoutDevice } from "../src/lib/tree";
+import { alternativesOf, branchColor, buildTree, draftBrief, keyIssues, questionsOf, reviewsOf, scoopKind, siteName, subjectOf, synopsisOf, verdictLine, withoutDevice } from "../src/lib/tree";
 import { CHILDREN, RING, STEER, angleDiff, cardWidth, edgePoint, childShift, childSpots, frontSpin, project, ringAngle, ringPoint, rotate, soften, stageLayout, steerFor } from "../src/lib/tree3d";
 import type { JobEvent, Report } from "../src/lib/types";
 
@@ -182,10 +182,18 @@ describe("child screens under a finished scoop", () => {
     expect(t.kids.map((k) => k.title)).toEqual(["Ask AI", "Trending Posts"]);
     expect(t.alternatives!.kind).toBe("posts");
     expect(t.alternatives!.items[0]).toMatchObject({ name: SAMPLE_NEWS_REPORT.alternatives![0]!.name, link: { name: "example" } });
-    // A feed of up to six.
+    // A feed of up to five, so the first screen fits on the phone.
     const many = { ...SAMPLE_NEWS_REPORT, alternatives: Array.from({ length: 8 }, (_, i) => ({ name: `Post ${i}`, why: "Outlet", url: `https://news${i}.example/a` })) };
-    expect(alternativesOf(many as unknown as Report)!.items).toHaveLength(6);
+    expect(alternativesOf(many as unknown as Report)!.items).toHaveLength(5);
     expect(alternativesOf({ ...SAMPLE_VENDOR_REPORT, alternatives: many.alternatives } as unknown as Report)!.items).toHaveLength(3);
+  });
+
+  it("colors My Scoops rows by kind: products, posts, or nothing to verify, also from older servers", () => {
+    expect(scoopKind({ kind: "products", content_type: "social_post", rating: "mixed" })).toBe("products");
+    expect(scoopKind({ content_type: "online_store", rating: "untrustworthy" })).toBe("products");
+    expect(scoopKind({ content_type: "advertisement", rating: "mixed" })).toBe("products");
+    expect(scoopKind({ content_type: "news_article", rating: "mostly_trustworthy" })).toBe("posts");
+    expect(scoopKind({ content_type: "social_post", rating: "nothing_to_check" })).toBe("nothing");
   });
 
   it("says when there are none, and that older scoops don't list them", () => {

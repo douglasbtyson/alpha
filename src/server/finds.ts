@@ -9,7 +9,7 @@
  * scoop itself), the next five when the scoop is opened or Similar Products is tapped (`ahead`),
  * and each Show More shows the five found ahead and starts finding the five after them (`more`).
  * Trending Posts work the same way once the reader opens them (the owner asked for Show More there
- * too in December 2026): the first 3-6 are found when the scoop is opened, and five more ahead of
+ * too in December 2026): the first 3-5 are found when the scoop is opened, and five more ahead of
  * each Show More from when Trending Posts is tapped, not before, so a scoop nobody reads further
  * costs no more. With TROONOOZ_FIND_EARLY off, nothing is found ahead: each is found when tapped.
  */
@@ -17,6 +17,7 @@ import type { Config } from "../config.js";
 import type { Streamer } from "../analysis/analyzer.js";
 import {
   capOf,
+  currentTrending,
   demoMoreProducts,
   demoMoreTrending,
   demoProducts,
@@ -73,7 +74,8 @@ export class Finder {
 
   /** What's been found already, if anything. */
   stored(rec: AnalysisRecord, kind: FindKind): ProductFinds | TrendingFinds | null {
-    return (kind === "products" ? rec.products : rec.trending) ?? null;
+    // Trending Posts found under older rules are looked up again (TRENDING_VERSION).
+    return (kind === "products" ? rec.products : currentTrending(rec.trending)) ?? null;
   }
 
   /** Whether this server can find them for this scoop (Claude is set up, or it's demo mode). */
@@ -186,6 +188,7 @@ export class Finder {
       this.deps.log(`[troonooz] ${rec.id} found ${added.length} more trending posts in ${sec(Date.now() - started)} (${searches.length} searches)`);
     }
     return this.deps.store.update(rec.id, (r) => {
+      if (!currentTrending(r.trending)) return;
       if (!r.trending) return;
       // Lists found before batches have no count: all of them are shown.
       r.trending.shown = shownOf(r.trending);

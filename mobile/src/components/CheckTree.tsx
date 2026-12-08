@@ -226,7 +226,7 @@ function AltList({ alternatives, color, onOpenUrl }: { alternatives: Alternative
             {feed ? null : <View style={[styles.issueDot, { backgroundColor: color }]} />}
             <View style={styles.flex}>
               {/* A post: its site, a colon, and its headline on one line, as in Trending Posts. */}
-              <Text style={[feed ? styles.feedTitle : styles.altName, { color: c.text }]}>
+              <Text style={[feed ? styles.feedTitle : styles.altName, { color: c.text }]} numberOfLines={feed ? 2 : undefined}>
                 {feed && a.link ? <Text style={{ color: c.link }}>{a.link.name}: </Text> : null}
                 {a.name}
               </Text>
