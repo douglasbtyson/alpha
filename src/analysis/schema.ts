@@ -103,7 +103,7 @@ export const MAX_KEY_ISSUES = 3;
  * look up more of each after the scoop (see finds.ts); these are what they fall back on.
  */
 export const MAX_SIMILAR_PRODUCTS = 3;
-export const MAX_TRENDING_POSTS = 6;
+export const MAX_TRENDING_POSTS = 5;
 /** The most alternatives of either kind (what the schema asks for). */
 export const MAX_ALTERNATIVES = MAX_TRENDING_POSTS;
 
@@ -357,7 +357,7 @@ export const ReportSchema = z.object({
   alternatives: z
     .array(AlternativeSchema)
     .describe(
-      `Shown as Similar Products or Trending Posts, best first. When something is sold or promoted, Similar Products (at most ${MAX_SIMILAR_PRODUCTS}): trustworthy alternatives, such as the official store, a reputable retailer, or a better-reviewed product; only real, well-known ones you are confident about. Otherwise, for a post, article, claim, image, or story, Trending Posts (3-${MAX_TRENDING_POSTS} when your research found them): pages and social posts people are sharing now, one about this same story first and the rest about different but similar subjects (related stories, the same kind of claim or event elsewhere, the wider topic), from news pages, fact-checks, and posts or threads on X, Reddit, TikTok, YouTube, Instagram, Facebook, the most widely shared first, each a real page your research found, with its URL. [] if none.`,
+      `Shown as Similar Products or Trending Posts, best first. When something is sold or promoted, Similar Products (at most ${MAX_SIMILAR_PRODUCTS}): trustworthy alternatives, such as the official store, a reputable retailer, or a better-reviewed product; only real, well-known ones you are confident about. Otherwise, for a post, article, claim, image, or story, Trending Posts (3-${MAX_TRENDING_POSTS} when your research found them): pages and social posts people are sharing now, one about this same story first and the rest about different but similar subjects (related stories, the same kind of claim or event elsewhere, the wider topic), at most 2 from any one source, from news pages, fact-checks, and posts or threads on X, Reddit, TikTok, YouTube, Instagram, Facebook, the most widely shared first, each a real page your research found, with its URL. [] if none.`,
     ),
   questions: z
     .array(z.string())

@@ -79,7 +79,7 @@ describe("report schema", () => {
     expect(normalizeReport(SAMPLE_NEWS_REPORT).reviews).toEqual(SAMPLE_NEWS_REPORT.reviews);
   });
 
-  it("asks for similar products (up to three) or trending posts (up to six), written after the sources, and tidies them", () => {
+  it("asks for similar products (up to three) or trending posts (up to five), written after the sources, and tidies them", () => {
     const props = Object.keys((schema as { properties: Record<string, unknown> }).properties);
     expect(props.indexOf("alternatives")).toBeGreaterThan(props.indexOf("sources"));
     expect(JSON.stringify(schema)).toMatch(/Similar Products/);
@@ -96,7 +96,7 @@ describe("report schema", () => {
       { name: "B", why: "Better", url: "https://example.org/x" },
       { name: "C", why: "Better", url: "https://example.org/x" },
     ]);
-    expect(normalizeReport({ ...SAMPLE_NEWS_REPORT, alternatives: list }).alternatives.map((a) => a.name)).toEqual(["A", "B", "C", "D", "E", "F"]);
+    expect(normalizeReport({ ...SAMPLE_NEWS_REPORT, alternatives: list }).alternatives.map((a) => a.name)).toEqual(["A", "B", "C", "D", "E"]);
     // Reports stored before alternatives existed have none.
     expect(normalizeReport({ ...SAMPLE_NEWS_REPORT, alternatives: undefined } as never).alternatives).toEqual([]);
   });

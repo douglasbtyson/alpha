@@ -7,7 +7,7 @@
  *    as soon as the scoop is done, and five more ahead of each Show More: see server/finds.ts),
  *    each with its brand, what kind of product it is, its price, its page and the picture its
  *    page names (thumbs.ts), and what the table needs for its AI Value (see value.ts).
- *  - Trending Posts, for a post, article, or claim: 3-6 pages and social posts people are sharing
+ *  - Trending Posts, for a post, article, or claim: 3-5 pages and social posts people are sharing
  *    now, one about this same story and the rest about different but similar subjects (the owner
  *    asked for this in December 2026), then five more at a time on similar subjects (found ahead
  *    of each Show More once the reader opens Trending Posts).
@@ -44,10 +44,16 @@ export const FIND_LIMITS = {
   batch: 5,
   /** The longest the list gets. */
   maxProducts: 30,
-  /** The first Trending Posts look-up lists 3-6; each Show More adds up to five (`batch`), up to `maxPosts`. */
+  /**
+   * The first Trending Posts look-up lists 3-5, so the first screen fits on the phone without
+   * scrolling (the owner asked for this in December 2026); each Show More adds up to five
+   * (`batch`), up to `maxPosts`.
+   */
   minPosts: 3,
-  firstPosts: 6,
+  firstPosts: 5,
   maxPosts: 30,
+  /** The most Trending Posts from any one source (an outlet, a site, or an account), across the whole list. */
+  perSource: 2,
   searches: { products: 5, more: 3, trending: 4, "more-trending": 3 },
   /** Room for the thinking higher effort brings (Similar Products run at high effort). */
   maxTokens: 16000,
@@ -129,9 +135,23 @@ export interface TrendingFinds {
   shown?: number;
   /** A look-up for more found nothing new: Show More has nothing left to find. */
   exhausted?: boolean;
+  /** Which rules the list was found under (`TRENDING_VERSION`); a list found under older ones is looked up again. */
+  version?: number;
   found_at: string;
   searches: string[];
   model: string;
+}
+
+/**
+ * The rules Trending Posts are found under. 2 (December 2026): 3-5 at first, one about this same
+ * story and the rest about similar ones, at most two from any one source. A list found before
+ * that (no version) is looked up again the next time it's wanted.
+ */
+export const TRENDING_VERSION = 2;
+
+/** A scoop's Trending Posts, if they were found under the current rules. */
+export function currentTrending(f: TrendingFinds | null | undefined): TrendingFinds | null {
+  return f && (f.version ?? 1) >= TRENDING_VERSION ? f : null;
 }
 
 /** Trending Posts as the app gets them: only the ones shown so far, with what Show More can do. */
@@ -173,7 +193,9 @@ const About = z
   .describe('"same_story" for the one post about this very story; "related" for a post about a different but similar subject.');
 
 const PostInput = z.object({
-  title: z.string().describe("Its headline, or what the post says, shortened if needed (under 80 characters)."),
+  title: z
+    .string()
+    .describe("Its headline, or what the post says, shortened if needed (under 60 characters): the app shows who posted it and the headline together in at most two lines."),
   about: About,
   source: z.string().describe('Who posted it and where, short: "AP News", "r/weather on Reddit", "@NWS on X", "WFLA News on YouTube". The app shows it before the headline, followed by a colon.'),
   what: z.string().describe("What it adds, in about 10 words (under 70 characters)."),
@@ -241,6 +263,7 @@ export function findInstruction(kind: LookKind, already: FoundProduct[] | Trendi
     return (
       `The reader wants more. Find ${FIND_LIMITS.batch} more pages and social posts that people are sharing now about different but similar subjects (related stories, the same kind of claim, scam, or event elsewhere, or the wider topic it's part of), not this same story, and different from the ones already listed: ${listed}. ` +
       "Recent news pages, and posts or threads on X, Reddit, TikTok, YouTube, Instagram, Facebook, or forums, that are widely shared or discussed; a mix of kinds, the most widely shared first. Mark each related. " +
+      `At most ${FIND_LIMITS.perSource} from any one source (outlet, site, or account), counting the ones already listed. ` +
       `Make up to ${FIND_LIMITS.searches["more-trending"]} searches, then call ${TRENDING_TOOL} with only the new ones.`
     );
   }
@@ -249,6 +272,7 @@ export function findInstruction(kind: LookKind, already: FoundProduct[] | Trendi
       `Find ${FIND_LIMITS.minPosts}-${FIND_LIMITS.firstPosts} pages and social posts that people are sharing now: exactly one about this same story (the most widely shared or most useful one, marked same_story, listed first), ` +
       "and the rest about different but similar subjects (related stories, the same kind of claim, scam, or event elsewhere, or the wider topic it's part of), not this same story, each marked related. " +
       "Recent news pages, and posts or threads on X, Reddit, TikTok, YouTube, Instagram, Facebook, or forums, that are widely shared or discussed. Prefer the last few days, the most widely shared, and a mix of kinds (news and social); they don't have to agree with the material. " +
+      `At most ${FIND_LIMITS.perSource} from any one source (outlet, site, or account). ` +
       `Make up to ${FIND_LIMITS.searches.trending} searches, then call ${TRENDING_TOOL}.`
     );
   }
@@ -419,10 +443,39 @@ export function cleanProducts(input: unknown, ledger: UrlLedger, already: FoundP
   return { original, products };
 }
 
+/** Big platforms where each account is its own source ("@NWS on X" and "@AP on X" are two). */
+const PLATFORMS = /(^|\.)(x\.com|twitter\.com|reddit\.com|tiktok\.com|youtube\.com|youtu\.be|instagram\.com|facebook\.com|fb\.com|threads\.net|threads\.com|bsky\.app|linkedin\.com)$/;
+
+/** A site without its subdomains: "edition.cnn.com" → "cnn.com", "news.bbc.co.uk" → "bbc.co.uk". */
+function baseSite(site: string): string {
+  const parts = site.toLowerCase().split(".").filter(Boolean);
+  if (parts.length <= 2) return parts.join(".");
+  const tld = parts[parts.length - 1]!;
+  const second = parts[parts.length - 2]!;
+  return parts.slice(tld.length === 2 && second.length <= 3 ? -3 : -2).join(".");
+}
+
+/**
+ * What makes two posts come from the same source: the same name ("AP News"), or, off the big
+ * platforms, the same site ("apnews.com"). On X, Reddit, TikTok and the like, each account counts
+ * on its own.
+ */
+export function sourceKeys(p: Partial<Pick<TrendingPost, "source" | "site">>): string[] {
+  const name = (p.source ?? "")
+    .toLowerCase()
+    .replace(/\s+on\s+(x|twitter|reddit|tiktok|youtube|instagram|facebook|threads|bluesky|linkedin)$/, "")
+    .replace(/[^a-z0-9@/]/g, "");
+  const keys = name ? [`name:${name}`] : [];
+  const site = baseSite(p.site ?? "");
+  if (site && !PLATFORMS.test(site)) keys.push(`site:${site}`);
+  return keys;
+}
+
 /**
  * The posts Claude listed, checked: only pages the searches surfaced, none already found (`already`),
- * no repeats, and at most one about this same story, first. Only the first look-up (nothing found
- * yet) keeps one: the ones for Show More are all about similar subjects.
+ * no repeats, at most one about this same story, first, and at most two from any one source
+ * (`perSource`, counting the ones already found). Only the first look-up (nothing found yet) keeps
+ * one about the same story: the ones for Show More are all about similar subjects.
  */
 export function cleanTrending(input: unknown, ledger: UrlLedger, already: TrendingPost[] = [], limit: number = FIND_LIMITS.firstPosts): TrendingPost[] {
   const parsed = TrendingRead.safeParse(input);
@@ -431,24 +484,31 @@ export function cleanTrending(input: unknown, ledger: UrlLedger, already: Trendi
   const titleKey = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
   const known = [...already];
   let sameStory = already.length > 0;
+  const perSource = new Map<string, number>();
+  const count = (p: Pick<TrendingPost, "source" | "site">) => {
+    for (const k of sourceKeys(p)) perSource.set(k, (perSource.get(k) ?? 0) + 1);
+  };
+  const full = (p: Pick<TrendingPost, "source" | "site">) => sourceKeys(p).some((k) => (perSource.get(k) ?? 0) >= FIND_LIMITS.perSource);
+  already.forEach(count);
   // The one about this same story first, then the related ones as listed.
   const posts = [...parsed.data.posts].sort((a, b) => Number(b.about === "same_story") - Number(a.about === "same_story"));
   for (const p of posts) {
-    if (p.about === "same_story") {
-      if (sameStory) continue;
-      sameStory = true;
-    }
+    if (p.about === "same_story" && sameStory) continue;
     const url = (p.url ?? "").trim();
     if (!/^https?:\/\//i.test(url) || !ledger.has(url) || known.some((o) => o.url === url)) continue;
     const title = one(titleWithoutViral(lessViral(p.title)), 100);
     if (!title || known.some((o) => titleKey(o.title) === titleKey(title))) continue;
+    const from = { source: one(p.source, 50), site: siteOf(url) };
+    if (full(from)) continue;
+    if (p.about === "same_story") sameStory = true;
+    count(from);
     out.push({
       title,
       about: p.about === "same_story" ? "same_story" : "related",
-      source: one(p.source, 50),
+      source: from.source,
       what: one(lessViral(p.what), 90),
       url,
-      site: siteOf(url),
+      site: from.site,
       kind: p.kind,
       posted: one(p.posted, 30) || null,
       engagement: one(lessViral(p.engagement), 40) || null,
@@ -518,11 +578,11 @@ export function productView(f: ProductFinds): ProductView {
   return { ...valued, shown, ready, more: shown < FIND_LIMITS.maxProducts && (ready > 0 || !f.exhausted) };
 }
 
-/** Finds the first trending pages and posts (3-6). */
+/** Finds the first trending pages and posts (3-5). */
 export async function findTrending(params: MessageParams, streamer: Streamer, signal?: AbortSignal): Promise<TrendingFinds> {
   const { input, ledger } = await runFind(params, TRENDING_TOOL, streamer, signal);
   const posts = cleanTrending(input, ledger);
-  return { posts, shown: posts.length, found_at: new Date().toISOString(), searches: ledger.queries, model: params.model };
+  return { posts, shown: posts.length, version: TRENDING_VERSION, found_at: new Date().toISOString(), searches: ledger.queries, model: params.model };
 }
 
 /** Finds up to five more trending pages and posts, none of them found before (`have`). */
@@ -601,8 +661,9 @@ export function demoTrending(record: FindRecord): TrendingFinds {
     { title: `What we know about ${topic}`, about: "same_story", source: "Example News", what: "Sample post: a roundup of the facts so far (demo mode).", url: "https://example.com/news/roundup", site: "example.com", kind: "news", posted: "2 days ago", engagement: null },
     { title: "Another storm photo that fooled thousands", about: "related", source: "r/example on Reddit", what: "Sample thread: a similar story from last year (demo mode).", url: "https://example.com/r/example/thread", site: "example.com", kind: "forum", posted: "Yesterday", engagement: "1,200 comments" },
     { title: "How to spot a recycled disaster photo", about: "related", source: "@example on X", what: "Sample post: tips on a related topic (demo mode).", url: "https://example.com/x/status/1", site: "example.com", kind: "social", posted: "5 hours ago", engagement: "8K likes" },
+    { title: "Fake flood photos spread during last year's hurricane", about: "related", source: "Example Fact Check", what: "Sample article: a similar hoax, debunked (demo mode).", url: "https://example.org/fact-check/flood-photos", site: "example.org", kind: "news", posted: "Dec 1", engagement: "4,500 shares" },
   ];
-  return { posts, shown: posts.length, found_at: new Date().toISOString(), searches: [], model: "demo" };
+  return { posts, shown: posts.length, version: TRENDING_VERSION, found_at: new Date().toISOString(), searches: [], model: "demo" };
 }
 
 const DEMO_SOURCES = ["Example Daily", "r/askexample on Reddit", "@examplefacts on X", "Example Report on YouTube", "Example Wire", "@examplenews on TikTok"];
