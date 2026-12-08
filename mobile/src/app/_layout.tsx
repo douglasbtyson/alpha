@@ -7,7 +7,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { BackForward } from "../components/BackForward";
 import { CheckBanner } from "../components/CheckBanner";
 import { Logo } from "../components/Logo";
-import { TopBar, TopBarButton, TopBarMenuButton, goToMyScoops } from "../components/TopBar";
+import { TopBar, TopBarButton, TopBarMenuButton, goToMain, goToMyScoops } from "../components/TopBar";
 import { ActiveChecksProvider, useActiveChecks } from "../lib/activeChecks";
 import { auditToOpen, jumpFor } from "../lib/autoOpen";
 import { useKeepAwake } from "../lib/keepAwake";
@@ -40,7 +40,8 @@ export default function RootLayout() {
                 screenOptions={{
                   // A compact title bar, a little shorter than the usual one (the Settings sheet keeps the standard one).
                   header: (props) => <TopBar {...props} />,
-                  // My Scoops on the left of every screen, never Back (the owner asked for this in December 2026); the yellow arrows go back.
+                  // My Scoops on the left of every screen, never Back (the owner asked for this in December 2026), but My Scoops
+                  // itself, where Back returns to the main screen; the yellow arrows go back.
                   headerLeft: () => <TopBarButton label="My Scoops" onPress={goToMyScoops} />,
                   // The menu (three bars, for Settings) is on the right of every screen's title bar.
                   headerRight: () => <TopBarMenuButton accessibilityLabel="Settings" onPress={() => router.push("/settings")} />,
@@ -55,7 +56,11 @@ export default function RootLayout() {
                 {/* A scoop's screens show the troonooz logo in the title bar (the owner asked for it in December 2026). */}
                 <Stack.Screen name="index" options={{ title: "troonooz", headerTitle: () => <Logo /> }} />
                 <Stack.Screen name="report/[id]" options={{ title: "Scoop", headerTitle: () => <Logo /> }} />
-                <Stack.Screen name="history" options={{ title: "My Scoops", headerLeft: () => null }} />
+                {/* Back to the main screen (the scoop running now, else the most recent one): the owner asked for it in December 2026. */}
+                <Stack.Screen
+                  name="history"
+                  options={{ title: "My Scoops", headerLeft: () => <TopBarButton label="Back" accessibilityLabel="Back to the scoop" onPress={goToMain} /> }}
+                />
                 <Stack.Screen name="settings" options={{ title: "Settings", presentation: "modal", header: undefined, headerLeft: () => null, headerRight: () => null }} />
                 <Stack.Screen name="backtap" options={{ title: "Double-tap scoop" }} />
                 <Stack.Screen name="scan" options={{ title: "Getting the scoop" }} />

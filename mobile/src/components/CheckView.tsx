@@ -8,6 +8,7 @@ import { Body, Button, Card } from "./ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import type { Client } from "../lib/api";
 import { OVERALL, label, scoreText, scoreTone } from "../lib/labels";
+import { prefetchFinds } from "../lib/finds";
 import { openLink } from "../lib/links";
 import { stepsFrom } from "../lib/progress";
 import { useSettings } from "../lib/settings";
@@ -107,7 +108,7 @@ type Finished = Extract<CheckState, { phase: "done" }>;
  * (headline, synopsis, key issues, reviews, bottom line), with the latest steps under that. Once it's
  * done: its one score, its verdict in words, how sure and when, and the finished briefing, with the
  * sources folded under it and its child screens hanging under it: Ask AI (a chat with three
- * suggested questions) and Similar Products or Similar Posts. Tap one and, with this scoop staying
+ * suggested questions) and Similar Products or Trending Posts. Tap one and, with this scoop staying
  * where it is, its briefing folds away and the child's screen grows out of it; tap it again, or the
  * scoop's title, to go back.
  */
@@ -118,6 +119,10 @@ function Scoop({ state, client, onChanged }: { state: Running | Finished; client
   const record = state.phase === "done" ? state.record : null;
   const running = state.phase === "running" ? state : null;
   const tree = useMemo(() => (record ? buildTree(record) : null), [record]);
+  // Start looking up Similar Products or Trending Posts now, so they're ready when tapped.
+  useEffect(() => {
+    if (record) prefetchFinds(client, record);
+  }, [record, client]);
   const now = useNow(Boolean(running));
 
   // Both return the same shape, so the screen (and its 3D scene) stays the same one when the scoop finishes.
@@ -144,6 +149,7 @@ function Scoop({ state, client, onChanged }: { state: Running | Finished; client
           kids={tree.kids}
           alternatives={tree.alternatives}
           ask={{ reportId: record.id, client, questions: tree.questions }}
+          finds={{ reportId: record.id, client }}
           footer={<Dispute record={record} client={client} onDisputed={onChanged} />}
           reduceMotion={reduceMotion}
           onOpenUrl={openLink}

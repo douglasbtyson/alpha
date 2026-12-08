@@ -79,13 +79,14 @@ describe("report schema", () => {
     expect(normalizeReport(SAMPLE_NEWS_REPORT).reviews).toEqual(SAMPLE_NEWS_REPORT.reviews);
   });
 
-  it("asks for similar products (up to three) or similar posts (up to five), written after the sources, and tidies them", () => {
+  it("asks for similar products (up to three) or trending posts (up to six), written after the sources, and tidies them", () => {
     const props = Object.keys((schema as { properties: Record<string, unknown> }).properties);
     expect(props.indexOf("alternatives")).toBeGreaterThan(props.indexOf("sources"));
     expect(JSON.stringify(schema)).toMatch(/Similar Products/);
-    expect(JSON.stringify(schema)).toMatch(/Similar Posts/);
+    expect(JSON.stringify(schema)).toMatch(/Trending Posts/);
     expect(SYSTEM_PROMPT).toContain("Similar Products");
-    expect(SYSTEM_PROMPT).toContain("Similar Posts");
+    expect(SYSTEM_PROMPT).toContain("Trending Posts");
+    expect(SYSTEM_PROMPT).not.toContain("Similar Posts");
     expect(SYSTEM_PROMPT).toMatch(/Never make up a post or its link/);
     const alt = (name: string) => ({ name: ` ${name} `, why: " Better ", url: " https://example.org/x " });
     const list = [alt("A"), alt(" "), alt("B"), alt("C"), alt("D"), alt("E"), alt("F")];
@@ -95,7 +96,7 @@ describe("report schema", () => {
       { name: "B", why: "Better", url: "https://example.org/x" },
       { name: "C", why: "Better", url: "https://example.org/x" },
     ]);
-    expect(normalizeReport({ ...SAMPLE_NEWS_REPORT, alternatives: list }).alternatives.map((a) => a.name)).toEqual(["A", "B", "C", "D", "E"]);
+    expect(normalizeReport({ ...SAMPLE_NEWS_REPORT, alternatives: list }).alternatives.map((a) => a.name)).toEqual(["A", "B", "C", "D", "E", "F"]);
     // Reports stored before alternatives existed have none.
     expect(normalizeReport({ ...SAMPLE_NEWS_REPORT, alternatives: undefined } as never).alternatives).toEqual([]);
   });

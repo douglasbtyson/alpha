@@ -19,11 +19,21 @@ export function goToMyScoops(): void {
 }
 
 /**
+ * Back to the main screen: the scoop running now, else the most recent one. My Scoops shows it as
+ * Back on the left (the owner asked for this in December 2026). If the main screen is open
+ * underneath, it's returned to as it was left.
+ */
+export function goToMain(): void {
+  router.dismissTo("/");
+}
+
+/**
  * A compact title bar: the screen's title in the middle (or, where a screen gives `headerTitle` as a
  * function, what it draws there, such as the troonooz logo), and the screen's own buttons (headerLeft /
  * headerRight) at the sides, all on one horizontal line. The two sides are always the same width, so
- * the title sits exactly in the middle. There is never a Back button (the owner asked for this in
- * December 2026): the left side says My Scoops, and the yellow arrows at the bottom go back.
+ * the title sits exactly in the middle. The left side says My Scoops, never Back (the owner asked for
+ * this in December 2026), except on My Scoops itself, where Back returns to the main screen; the
+ * yellow arrows at the bottom go back.
  */
 export function TopBar({ options, back }: NativeStackHeaderProps) {
   const c = useColors();

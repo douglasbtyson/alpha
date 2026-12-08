@@ -99,7 +99,7 @@ export interface Reviews {
   source_url: string;
 }
 
-/** A similar product (a better product or seller) or a similar post (an article or post from a reliable source), with why (reports from December 2026 on). */
+/** A similar product (a better product or seller) or a trending post (a page or social post about the same story), with why (reports from December 2026 on). */
 export interface Alternative {
   /** A product or seller ("Apple Store"), or a post's headline ("Shark photo on flooded highway is fake"). */
   name: string;
@@ -152,7 +152,7 @@ export interface Report {
   green_flags?: string[];
   recommendations: string[];
   sources: Source[];
-  /** Similar Products (products, sellers) or Similar Posts (articles and posts from reliable sources); reports made before December 2026 have none. */
+  /** Similar Products (products, sellers) or Trending Posts (pages and social posts about the same story); reports made before December 2026 have none. */
   alternatives?: Alternative[];
   /** Three questions the reader might ask next, offered under Ask AI (reports made before December 2026 have none). */
   questions?: string[];
@@ -187,6 +187,64 @@ export interface AnalysisRecord {
   story?: { id: string; title: string; checks: number; members: StoryMember[] } | null;
   /** Registration records of the websites involved (how long each has existed). */
   domains?: DomainInfo[];
+  /** Similar Products, once looked up (GET /api/reports/:id/products); servers before then leave it out. */
+  products?: ProductFinds | null;
+  /** Trending Posts, once looked up (GET /api/reports/:id/trending). */
+  trending?: TrendingFinds | null;
+}
+
+/** A product on the Similar Products screen: the scooped one, or a similar one from another brand. */
+export interface FoundProduct {
+  /** Brand and product, short: "COOFANDY Crew Neck Sweater". */
+  name: string;
+  brand: string;
+  /** As found: "$32.99"; null when not found. */
+  price: string | null;
+  price_value: number | null;
+  currency: string | null;
+  /** Its page, or a shopping search for it when its page didn't come up in troonooz's searches (`link`). */
+  url: string;
+  site: string;
+  link: "page" | "search";
+  rating: number | null;
+  reviews: number | null;
+  quality: number | null;
+  /** Why it's worth a look, in about 8 words. */
+  why: string;
+  /** troonooz's 1-10 score for what you get for the price, against the rest of the list. */
+  ai_value?: number;
+}
+
+export interface ProductFinds {
+  /** The scooped product on its maker's own site, when it was found. */
+  original: FoundProduct | null;
+  products: FoundProduct[];
+  found_at: string;
+}
+
+/** A page or social post people are sharing about the same story. */
+export interface TrendingPost {
+  title: string;
+  /** Who posted it and where: "AP News", "r/weather on Reddit". */
+  source: string;
+  what: string;
+  url: string;
+  site: string;
+  kind: "news" | "social" | "video" | "forum" | "blog" | "other";
+  posted: string | null;
+  engagement: string | null;
+}
+
+export interface TrendingFinds {
+  posts: TrendingPost[];
+  found_at: string;
+}
+
+/** What GET /api/reports/:id/products or /trending answers: what was found, or that it's being found (start=view). */
+export interface FindsAnswer {
+  status: "done" | "finding" | "waiting";
+  products?: ProductFinds;
+  trending?: TrendingFinds;
 }
 
 export interface DomainInfo {

@@ -177,14 +177,14 @@ describe("child screens under a finished scoop", () => {
     expect(t.alternatives!.items.map((a) => a.name)).toEqual(SAMPLE_VENDOR_REPORT.alternatives!.map((a) => a.name));
   });
 
-  it("hangs Ask AI and Similar Posts under an article, post, or claim, each post with its site as a link", () => {
+  it("hangs Ask AI and Trending Posts under an article, post, or claim, each post with its site as a link", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
-    expect(t.kids.map((k) => k.title)).toEqual(["Ask AI", "Similar Posts"]);
+    expect(t.kids.map((k) => k.title)).toEqual(["Ask AI", "Trending Posts"]);
     expect(t.alternatives!.kind).toBe("posts");
     expect(t.alternatives!.items[0]).toMatchObject({ name: SAMPLE_NEWS_REPORT.alternatives![0]!.name, link: { name: "example" } });
-    // A feed of up to five.
-    const many = { ...SAMPLE_NEWS_REPORT, alternatives: Array.from({ length: 7 }, (_, i) => ({ name: `Post ${i}`, why: "Outlet", url: `https://news${i}.example/a` })) };
-    expect(alternativesOf(many as unknown as Report)!.items).toHaveLength(5);
+    // A feed of up to six.
+    const many = { ...SAMPLE_NEWS_REPORT, alternatives: Array.from({ length: 8 }, (_, i) => ({ name: `Post ${i}`, why: "Outlet", url: `https://news${i}.example/a` })) };
+    expect(alternativesOf(many as unknown as Report)!.items).toHaveLength(6);
     expect(alternativesOf({ ...SAMPLE_VENDOR_REPORT, alternatives: many.alternatives } as unknown as Report)!.items).toHaveLength(3);
   });
 
@@ -193,7 +193,7 @@ describe("child screens under a finished scoop", () => {
     expect(none.items).toEqual([]);
     expect(none.empty).toMatch(/No trustworthy similar products/);
     const older = alternativesOf({ ...SAMPLE_NEWS_REPORT, alternatives: undefined } as unknown as Report)!;
-    expect(older.title).toBe("Similar Posts");
+    expect(older.title).toBe("Trending Posts");
     expect(older.empty).toMatch(/before December 2026/);
   });
 

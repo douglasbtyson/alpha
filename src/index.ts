@@ -70,7 +70,8 @@ const server = app.listen(config.port, config.host, async (err?: Error) => {
       `Thorough scoops: ${config.model} (effort ${config.effort}${config.fastMode && supportsFast(config.model) ? ", fast mode" : ""}). ` +
         `Quick scoops: ${config.quickModel} (effort ${config.quickEffort}, up to ${Math.min(config.quickSearches, config.webSearchMaxUses)} searches, pictures up to ${(config.quickImagePixels / 1_000_000).toFixed(1)} MP). ` +
         `Story check: ${config.knowledge && config.storyTriage ? `${config.triageModel}, alongside each scoop` : "off"}. ` +
-        `Ask AI: ${config.askModel} (effort ${config.askEffort}${config.fastMode && supportsFast(config.askModel) ? ", fast mode" : ""}). Web search ${config.webSearchMaxUses > 0 ? "on" : "off"}.`,
+        `Ask AI: ${config.askModel} (effort ${config.askEffort}${config.fastMode && supportsFast(config.askModel) ? ", fast mode" : ""}). ` +
+        `Similar Products and Trending Posts: ${config.findModel} (effort ${config.findEffort}${config.fastMode && supportsFast(config.findModel) ? ", fast mode" : ""}, ${config.findEarly ? "found when a scoop is opened" : "found when tapped"}). Web search ${config.webSearchMaxUses > 0 ? "on" : "off"}.`,
     );
   }
   if (!config.people) console.log("People: off (TROONOOZ_PEOPLE=off), so everyone who reaches troonooz shares one My Scoops.");

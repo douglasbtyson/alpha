@@ -11,7 +11,7 @@
  *
  * Under the scoop's screen hang its two child screens (`kids`): Ask AI, a chat about the scoop with
  * three suggested questions (`questions`), and the alternatives: Similar Products for something sold
- * or promoted, Similar Posts (a short feed of articles and posts from reliable sources) for an
+ * or promoted, Trending Posts (a short feed of pages and social posts about the same story) for an
  * article, post, or claim. The owner asked for these in December 2026, in place of the Full Scoop.
  *
  * The rest of the report (`topics`) is still gathered into three sections with no scores of their
@@ -185,7 +185,7 @@ export interface AltItem {
   link?: BriefLink;
 }
 
-/** The alternatives' screen: Similar Products (products and sellers) or Similar Posts (articles and posts from reliable sources). */
+/** The alternatives' screen: Similar Products (products and sellers) or Trending Posts (pages and social posts about the same story). */
 export interface Alternatives {
   kind: "products" | "posts";
   title: string;
@@ -223,7 +223,7 @@ export interface Tree {
  * (about 38 characters), two only when it must (`bullet`); a cut one shows in full when tapped.
  * `line` is for names, such as a source's title. The briefing shows at most three key issues.
  */
-const LIMITS = { claims: 6, media: 4, flags: 6, sources: 10, pros: 3, related: 6, bullet: 80, line: 46, issues: 3, label: 24, products: 3, posts: 5, questions: 3 };
+const LIMITS = { claims: 6, media: 4, flags: 6, sources: 10, pros: 3, related: 6, bullet: 80, line: 46, issues: 3, label: 24, products: 3, posts: 6, questions: 3 };
 
 const sameUrl = (a: string, b: string) => a.trim().replace(/\/+$/, "").toLowerCase() === b.trim().replace(/\/+$/, "").toLowerCase();
 
@@ -330,7 +330,7 @@ export function siteName(url: string): string {
   return parts[twoPart ? n - 3 : n - 2]!;
 }
 
-function linkOf(url: string | undefined): BriefLink | undefined {
+export function linkOf(url: string | undefined): BriefLink | undefined {
   const u = (url ?? "").trim();
   if (!/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(u)) return undefined;
   const name = siteName(u);
@@ -643,7 +643,7 @@ export function questionsOf(r: Report): string[] {
 
 /** Kinds of material that sell or promote something: their alternatives are products and sellers. */
 const SELLING = new Set(["advertisement", "marketplace_listing", "online_store"]);
-/** Kinds of material that report or claim something: their alternatives are similar posts. */
+/** Kinds of material that report or claim something: their alternatives are trending posts. */
 const REPORTING = new Set(["news_article", "social_post", "web_page", "video", "message"]);
 
 /** Whether the report is about something sold or promoted (as the server decides it). */
@@ -652,10 +652,12 @@ export function sellsSomething(r: Pick<Report, "vendor" | "product" | "content">
 }
 
 /**
- * The alternatives' screen, by what was scooped: Similar Products (trustworthy places to buy, or
- * better products) for something sold or promoted, Similar Posts (a short feed of articles and posts
- * from reliable sources about the same story) for an article, post, or claim. None for something
- * with nothing to verify, or nothing sold and no claims made, unless the report lists some anyway.
+ * The alternatives' screen, by what was scooped: Similar Products (the product on its maker's site,
+ * then similar products from other brands) for something sold or promoted, Trending Posts (a short
+ * feed of pages and social posts people are sharing about the same story) for an article, post, or
+ * claim. None for something with nothing to verify, or nothing sold and no claims made, unless the
+ * report lists some anyway. These are the report's own; the screen looks up more once it's opened
+ * (see lib/finds.ts) and shows these only when that finds nothing.
  */
 export function alternativesOf(r: Report): Alternatives | null {
   const own = (r.alternatives ?? []).filter((a) => a.name?.trim());
@@ -670,11 +672,11 @@ export function alternativesOf(r: Report): Alternatives | null {
     why: (a.why ?? "").trim().replace(/\s+/g, " "),
     link: linkOf(a.url),
   }));
-  const none = kind === "products" ? "No trustworthy similar products turned up in this scoop's research." : "No similar posts from reliable sources turned up in this scoop's research.";
-  const older = `Scoops made before December 2026 don't list similar ${kind}. New scoops do.`;
+  const none = kind === "products" ? "No trustworthy similar products turned up in this scoop's research." : "No trending posts about this turned up in this scoop's research.";
+  const older = kind === "products" ? "Scoops made before December 2026 don't list similar products. New scoops do." : "Scoops made before December 2026 don't list trending posts. New scoops do.";
   return {
     kind,
-    title: kind === "products" ? "Similar Products" : "Similar Posts",
+    title: kind === "products" ? "Similar Products" : "Trending Posts",
     items,
     empty: r.alternatives === undefined ? older : none,
   };

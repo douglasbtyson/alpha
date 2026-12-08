@@ -47,7 +47,7 @@ export interface Head3D {
 
 /**
  * A child screen under a finished scoop's screen: Ask AI, or its alternatives (Similar Products,
- * Similar Posts). Tap it and the next screen grows out of it, underneath, with
+ * Trending Posts). Tap it and the next screen grows out of it, underneath, with
  * what it holds.
  */
 export interface Kid3D {
@@ -1115,7 +1115,7 @@ function CardText({ branch: b, k }: { branch: Branch3D; k: number }) {
 }
 
 /**
- * A child of a finished scoop (Ask AI, Similar Products, Similar Posts) on a small glass
+ * A child of a finished scoop (Ask AI, Similar Products, Trending Posts) on a small glass
  * screen under it, with just its name. It hangs on its arm, so it turns and leans about its top edge,
  * like the subject's screen. Open (`on`, 0–1), it lights up: brighter glass and a thicker edge.
  */

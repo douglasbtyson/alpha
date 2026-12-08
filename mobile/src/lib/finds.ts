@@ -1,0 +1,184 @@
+/**
+ * Similar Products and Trending Posts, as the app shows them (the owner asked for both in December
+ * 2026). The server looks them up after the scoop, the first time they're wanted, and keeps them
+ * (GET /api/reports/:id/products, /trending; see src/analysis/finds.ts on the server):
+ *
+ *  - Similar Products: the scooped product on its maker's own site first, then 3-8 similar
+ *    products from other brands, each its name, price, why, and its site as a light-blue link, all
+ *    on one screen. Under the list hang two small glass screens: Show More (5 more each time) and
+ *    Compare Products, a full-width screen with a table of each one's name, price, and AI Value.
+ *  - Trending Posts: 3-6 pages and social posts people are sharing about the same story.
+ *
+ * Opening a finished scoop starts its look-up (`prefetchFinds`), so it's usually ready by the time
+ * its child screen is tapped. What's been found is kept here too, so reopening the screen is instant.
+ */
+import type { Client } from "./api";
+import { linkOf, sellsSomething, siteName, type BriefLink } from "./tree";
+import type { AnalysisRecord, FoundProduct, ProductFinds, TrendingFinds, TrendingPost } from "./types";
+
+export type FindKind = "products" | "trending";
+
+/** How many similar products the server finds at first, and how many each Show More adds. */
+export const FIRST_PRODUCTS = 8;
+export const MORE_PRODUCTS = 5;
+/** The longest the list gets (the server stops there too). */
+export const MAX_PRODUCTS = 33;
+
+/** What Compare Products says AI Value is. */
+export const AI_VALUE_NOTE =
+  "AI Value is troonooz's 1–10 score for what you get for the price: quality and star ratings (weighted by how many reviews) count 60%, the price against the others here 40%.";
+
+/** Which one a finished scoop's second child screen shows (as the server decides it). */
+export function findKindOf(record: Pick<AnalysisRecord, "report">): FindKind | null {
+  if (record.report.verdict.rating === "nothing_to_check") return null;
+  return sellsSomething(record.report) ? "products" : "trending";
+}
+
+/** One row of the Similar Products list, or of the Compare Products table. */
+export interface ProductRow {
+  id: string;
+  name: string;
+  /** "$32.99", or "–" when its price wasn't found. */
+  price: string;
+  why: string;
+  /** Its page (or a shopping search for it), shown as a small light-blue link. */
+  link?: BriefLink;
+  /** The scooped product itself. */
+  scooped: boolean;
+  /** 1-10, or null from a server that didn't send one. */
+  value: number | null;
+  /** The best AI Value in the list (ties: the first). */
+  best: boolean;
+}
+
+const one = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
+
+function linkFor(p: FoundProduct): BriefLink | undefined {
+  // A product whose own page didn't come up links to a shopping search for it.
+  if (p.link === "search") return /^https?:\/\//i.test(p.url) ? { name: "shopping search", url: p.url } : undefined;
+  return linkOf(p.url);
+}
+
+/** The Similar Products list, and the Compare Products table: the scooped product first, then the similar ones. */
+export function productRows(f: ProductFinds | null | undefined): ProductRow[] {
+  if (!f) return [];
+  const all = [...(f.original ? [{ p: f.original, scooped: true }] : []), ...f.products.map((p) => ({ p, scooped: false }))];
+  const rows: ProductRow[] = all
+    .filter(({ p }) => one(p.name))
+    .map(({ p, scooped }, i) => ({
+      id: `${scooped ? "scooped" : "p"}-${i}`,
+      name: one(p.name),
+      price: one(p.price) || "–",
+      why: one(p.why),
+      link: linkFor(p),
+      scooped,
+      value: typeof p.ai_value === "number" && Number.isFinite(p.ai_value) ? Math.min(10, Math.max(1, Math.round(p.ai_value))) : null,
+      best: false,
+    }));
+  let best = -1;
+  rows.forEach((r, i) => {
+    if (r.value !== null && (best < 0 || r.value > rows[best]!.value!)) best = i;
+  });
+  if (best >= 0 && rows.filter((r) => r.value === rows[best]!.value).length < rows.length) rows[best]!.best = true;
+  return rows;
+}
+
+/** Where the scooped product's row says it is: "On acme.com", or that it's a search when its page wasn't found. */
+export function scoopedWhere(f: ProductFinds | null | undefined): string {
+  const p = f?.original;
+  if (!p) return "";
+  if (p.link === "search") return "Its own page didn't turn up";
+  const site = p.site || siteName(p.url);
+  return site ? `On ${site}` : "";
+}
+
+/** "8/10". */
+export function valueText(v: number | null): string {
+  return v === null ? "–" : `${v}/10`;
+}
+
+/** Whether Show More can find more, and what its screen says. */
+export function moreState(f: ProductFinds | null | undefined, loading: boolean, lastAdded: number | null): { label: string; enabled: boolean } {
+  if (loading) return { label: `Finding ${MORE_PRODUCTS} more…`, enabled: false };
+  const n = f?.products.length ?? 0;
+  if (n >= MAX_PRODUCTS || lastAdded === 0) return { label: "No more found", enabled: false };
+  return { label: "Show More", enabled: Boolean(f) };
+}
+
+/** One post of the Trending Posts feed. */
+export interface TrendingItem {
+  id: string;
+  title: string;
+  /** "AP News", "r/weather on Reddit". */
+  source: string;
+  what: string;
+  /** "2 days ago · 12K likes". */
+  meta: string;
+  link?: BriefLink;
+}
+
+export function trendingItems(f: TrendingFinds | null | undefined): TrendingItem[] {
+  return (f?.posts ?? [])
+    .filter((p: TrendingPost) => one(p.title) && /^https?:\/\//i.test(p.url))
+    .map((p, i) => ({
+      id: `t-${i}`,
+      title: one(p.title),
+      source: one(p.source),
+      what: one(p.what),
+      meta: [one(p.posted), one(p.engagement)].filter(Boolean).join(" · "),
+      link: linkOf(p.url),
+    }));
+}
+
+// What's been found this session, by scoop: reopening a screen shows it at once.
+const found = new Map<string, ProductFinds | TrendingFinds>();
+const key = (id: string, kind: FindKind) => `${id}:${kind}`;
+
+export function remembered(id: string, kind: "products"): ProductFinds | null;
+export function remembered(id: string, kind: "trending"): TrendingFinds | null;
+export function remembered(id: string, kind: FindKind): ProductFinds | TrendingFinds | null {
+  return found.get(key(id, kind)) ?? null;
+}
+
+export function remember(id: string, kind: FindKind, value: ProductFinds | TrendingFinds | null | undefined): void {
+  if (value) found.set(key(id, kind), value);
+}
+
+/**
+ * A finished scoop was opened: keep what it already has, or ask the server to start looking, so its
+ * child screen is ready when tapped. Never fails: a server from before then just says no.
+ */
+export function prefetchFinds(client: Client | null, record: AnalysisRecord): void {
+  remember(record.id, "products", record.products);
+  remember(record.id, "trending", record.trending);
+  const kind = findKindOf(record);
+  if (!client || !kind || found.has(key(record.id, kind))) return;
+  void client.finds(record.id, kind, "view").then(
+    (a) => remember(record.id, kind, kind === "products" ? a.products : a.trending),
+    () => {},
+  );
+}
+
+/** Similar Products or Trending Posts for a scoop: what's been found, or what the server finds (waiting for it). */
+export async function loadFinds(client: Client, id: string, kind: "products"): Promise<ProductFinds | null>;
+export async function loadFinds(client: Client, id: string, kind: "trending"): Promise<TrendingFinds | null>;
+export async function loadFinds(client: Client, id: string, kind: FindKind): Promise<ProductFinds | TrendingFinds | null> {
+  const have = found.get(key(id, kind));
+  if (have) return have;
+  const a = await client.finds(id, kind, "tap");
+  const value = (kind === "products" ? a.products : a.trending) ?? null;
+  remember(id, kind, value);
+  return value;
+}
+
+/** Show More: the whole list, with 5 more. */
+export async function loadMore(client: Client, id: string): Promise<ProductFinds | null> {
+  const a = await client.moreProducts(id);
+  remember(id, "products", a.products);
+  return a.products ?? null;
+}
+
+/** Forget what's been found (for tests). */
+export function forgetFinds(): void {
+  found.clear();
+}
