@@ -1030,6 +1030,17 @@ input:focus {
   transform: translateY(-1px);
 }
 
+/* A similar product's picture, from its own page. */
+.alt-thumb {
+  flex: none;
+  align-self: flex-start;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  object-fit: contain;
+  background: #fff;
+}
+
 .chip {
   display: inline-block;
   margin-left: 6px;

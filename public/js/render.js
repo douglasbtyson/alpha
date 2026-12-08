@@ -616,15 +616,17 @@ function renderAlternatives(record) {
   let items;
   if (selling && record.products) {
     const p = record.products;
+    // Each its picture, and "Brand: type" as in the app (the full name for lists found before types).
+    const label = (x) => (x.brand && x.type ? `${x.brand}: ${x.type}` : x.name);
     items = [...(p.original ? [{ ...p.original, first: true }] : []), ...p.products].map((x) =>
       h(
         "li",
         {},
-        dot.cloneNode(true),
+        x.image ? h("img", { class: "alt-thumb", src: x.image, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : dot.cloneNode(true),
         h(
           "span",
           {},
-          h("strong", {}, x.name),
+          h("strong", {}, label(x)),
           x.first ? " (the scooped product)" : "",
           x.price ? ` \u00b7 ${x.price}` : "",
           x.ai_value ? ` \u00b7 AI Value ${x.ai_value}/10` : "",

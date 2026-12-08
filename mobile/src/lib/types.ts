@@ -198,6 +198,8 @@ export interface FoundProduct {
   /** Brand and product, short: "COOFANDY Crew Neck Sweater". */
   name: string;
   brand: string;
+  /** What kind of product it is, without the brand: "crew neck sweater". The table shows "Brand: type". */
+  type?: string;
   /** As found: "$32.99"; null when not found. */
   price: string | null;
   price_value: number | null;
@@ -211,6 +213,8 @@ export interface FoundProduct {
   quality: number | null;
   /** Why it's worth a look, in about 8 words. */
   why: string;
+  /** The picture its own page names for itself, when it has one. */
+  image?: string | null;
   /** troonooz's 1-10 score for what you get for the price, against the rest of the list. */
   ai_value?: number;
 }
@@ -218,8 +222,15 @@ export interface FoundProduct {
 export interface ProductFinds {
   /** The scooped product on its maker's own site, when it was found. */
   original: FoundProduct | null;
+  /** The similar products shown so far. */
   products: FoundProduct[];
   found_at: string;
+  /** How many are shown. */
+  shown?: number;
+  /** How many more are found ahead, waiting for Show More. */
+  ready?: number;
+  /** Show More can add more (missing from servers before December 2026's batches). */
+  more?: boolean;
 }
 
 /** A page or social post people are sharing about the same story. */

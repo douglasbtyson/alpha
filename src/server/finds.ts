@@ -1,12 +1,19 @@
 /**
  * Runs the look-ups for a finished scoop's Similar Products and Trending Posts (see
  * analysis/finds.ts) and keeps what they found with the scoop, so each is found once. A look-up
- * already running is shared: when the app opens a scoop it starts one early (`start=view`), and a tap
- * on the child screen a moment later waits for that same one instead of starting another.
+ * already running is shared: a tap on the child screen while one runs waits for that same one
+ * instead of starting another.
+ *
+ * Similar Products are found five at a time, always one batch ahead of the reader (the owner asked
+ * for this in December 2026): the first five as soon as the scoop is done (`find`, started by the
+ * scoop itself), the next five when the scoop is opened or Similar Products is tapped (`ahead`),
+ * and each Show More shows the five found ahead and starts finding the five after them (`more`).
+ * With TROONOOZ_FIND_EARLY off, nothing is found ahead: each is found when tapped.
  */
 import type { Config } from "../config.js";
 import type { Streamer } from "../analysis/analyzer.js";
 import {
+  demoMoreProducts,
   demoProducts,
   demoTrending,
   findMoreProducts,
@@ -14,11 +21,15 @@ import {
   findProducts,
   findTrending,
   FIND_LIMITS,
+  shownOf,
+  wantsMore,
   type FindKind,
+  type FoundProduct,
   type ProductFinds,
   type TrendingFinds,
 } from "../analysis/finds.js";
 import { sellsSomething } from "../analysis/schema.js";
+import type { AddImages } from "../analysis/thumbs.js";
 import type { AnalysisRecord, ReportStore } from "./store.js";
 
 export interface FinderDeps {
@@ -26,6 +37,8 @@ export interface FinderDeps {
   store: ReportStore;
   streamer: Streamer | null;
   log: (message: string) => void;
+  /** Adds each product's picture (defaults to reading each product page's preview picture). */
+  images?: AddImages;
 }
 
 /** Which one a finished scoop's second child screen shows; none for a scoop with nothing to verify. */
@@ -35,6 +48,7 @@ export function findKindOf(rec: Pick<AnalysisRecord, "report">): FindKind | null
 }
 
 const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
+const sameProduct = (a: FoundProduct, b: FoundProduct) => a.name.toLowerCase() === b.name.toLowerCase() || (a.link === "page" && a.url === b.url);
 
 export class Finder {
   private running = new Map<string, Promise<AnalysisRecord>>();
@@ -51,7 +65,12 @@ export class Finder {
     return (kind === "products" ? rec.products : rec.trending) ?? null;
   }
 
-  /** Finds Similar Products or Trending Posts for a scoop (or returns them if found before), and keeps them. */
+  /** Whether this server can find them for this scoop (Claude is set up, or it's demo mode). */
+  canFind(rec: AnalysisRecord): boolean {
+    return Boolean(this.deps.streamer || this.deps.config.demo || rec.demo);
+  }
+
+  /** Finds Similar Products (the scooped product and the first five) or Trending Posts for a scoop, or returns them if found before, and keeps them. */
   async find(rec: AnalysisRecord, kind: FindKind, signal?: AbortSignal): Promise<AnalysisRecord> {
     if (this.stored(rec, kind)) return rec;
     return this.once(`${rec.id}:${kind}`, async () => {
@@ -66,35 +85,70 @@ export class Finder {
     });
   }
 
-  /** Show More: 5 more similar products, after the ones found so far. */
+  /**
+   * Starts finding the next five similar products in the background, so the next Show More shows
+   * them at once: the list stays one batch ahead of the reader. Finds the first five first if
+   * they aren't there yet. Does nothing when finding ahead is off, or five are already waiting.
+   */
+  ahead(rec: AnalysisRecord): void {
+    if (!this.deps.config.findEarly || !this.canFind(rec)) return;
+    void this.find(rec, "products")
+      .then((r) => (r.products && wantsMore(r.products) ? this.fetchMore(r) : r))
+      .catch((err) => this.deps.log(`[troonooz] ${rec.id} finding similar products ahead failed: ${(err as Error).message}`));
+  }
+
+  /**
+   * Show More: shows the next five, found ahead when they could be (else it waits while they're
+   * found), and starts finding the five after them.
+   */
   async more(rec: AnalysisRecord, signal?: AbortSignal): Promise<AnalysisRecord> {
-    // The first list first (it may still be on its way).
-    const withFirst = await this.find(rec, "products", signal);
+    let r = await this.find(rec, "products", signal);
+    let f = (await this.deps.store.get(rec.id))?.products ?? r.products!;
+    const waiting = f.products.length - shownOf(f);
+    // Wait when none are waiting, or when a look-up is already bringing a whole batch.
+    if (wantsMore(f) && (waiting === 0 || this.isFinding(rec.id, "more"))) {
+      r = await this.fetchMore(r, signal);
+      f = r.products ?? f;
+    }
+    const shown = shownOf(f);
+    const next = Math.min(f.products.length, shown + FIND_LIMITS.batch, FIND_LIMITS.maxProducts);
+    if (next > shown) {
+      r =
+        (await this.deps.store.update(rec.id, (x) => {
+          if (x.products) x.products.shown = Math.max(shownOf(x.products), next);
+        })) ?? r;
+    }
+    this.ahead(r);
+    return r;
+  }
+
+  /** Finds five more similar products after the ones found so far, and adds them to the list (not shown yet). */
+  private fetchMore(rec: AnalysisRecord, signal?: AbortSignal): Promise<AnalysisRecord> {
     return this.once(`${rec.id}:more`, async () => {
-      const fresh = (await this.deps.store.get(rec.id)) ?? withFirst;
-      const have = fresh.products ?? withFirst.products!;
-      if (have.products.length >= FIND_LIMITS.maxProducts) return fresh;
+      const fresh = (await this.deps.store.get(rec.id)) ?? rec;
+      const have = fresh.products;
+      if (!have || !wantsMore(have)) return fresh;
       const started = Date.now();
-      let found: ProductFinds;
+      let added: FoundProduct[];
+      let searches: string[] = [];
       if (this.deps.config.demo || fresh.demo) {
-        found = this.demoMore(fresh, have);
+        added = demoMoreProducts(fresh, have);
       } else {
         const streamer = this.streamer();
         const params = await findParams(fresh, await this.deps.store.original(rec.id), "more", this.deps.config, [...(have.original ? [have.original] : []), ...have.products]);
-        found = await findMoreProducts(params, have, streamer, signal);
-        this.deps.log(`[troonooz] ${rec.id} Show More found ${found.products.length - have.products.length} more products in ${sec(Date.now() - started)}`);
+        ({ products: added, searches } = await findMoreProducts(params, have, streamer, { signal, images: this.deps.images }));
+        this.deps.log(`[troonooz] ${rec.id} found ${added.length} more similar products in ${sec(Date.now() - started)} (${searches.length} searches)`);
       }
       const saved = await this.deps.store.update(rec.id, (r) => {
-        r.products = found;
+        if (!r.products) return;
+        const list = r.products.products;
+        const add = added.filter((p) => !list.some((q) => sameProduct(p, q))).slice(0, Math.max(0, FIND_LIMITS.maxProducts - list.length));
+        list.push(...add);
+        r.products.searches = [...r.products.searches, ...searches];
+        if (!add.length) r.products.exhausted = true;
       });
       return saved ?? fresh;
     });
-  }
-
-  private demoMore(rec: AnalysisRecord, have: ProductFinds): ProductFinds {
-    const rounds = Math.round((have.products.length - FIND_LIMITS.firstProducts) / FIND_LIMITS.moreProducts) + 1;
-    const all = demoProducts(rec, rounds);
-    return { ...have, products: [...have.products, ...all.products.slice(have.products.length)] };
   }
 
   private async look(rec: AnalysisRecord, kind: FindKind, signal?: AbortSignal): Promise<ProductFinds | TrendingFinds> {
@@ -102,7 +156,7 @@ export class Finder {
     const streamer = this.streamer();
     const started = Date.now();
     const params = await findParams(rec, await this.deps.store.original(rec.id), kind, this.deps.config);
-    const found = kind === "products" ? await findProducts(params, streamer, signal) : await findTrending(params, streamer, signal);
+    const found = kind === "products" ? await findProducts(params, streamer, { signal, images: this.deps.images }) : await findTrending(params, streamer, signal);
     const count = "posts" in found ? `${found.posts.length} trending posts` : `${found.products.length} similar products${found.original ? " and the original" : ""}`;
     this.deps.log(`[troonooz] ${rec.id} found ${count} in ${sec(Date.now() - started)} (${found.searches.length} searches)`);
     return found;

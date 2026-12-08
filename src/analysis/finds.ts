@@ -3,9 +3,10 @@
  * owner asked for both in December 2026):
  *
  *  - Similar Products, for something sold or promoted: first the scooped product itself on its
- *    maker's own website, then up to 8 similar products from other brands (5 more each time the
- *    reader taps Show More), each with its price, its page, and what the Compare Products table
- *    needs for its AI Value (see value.ts).
+ *    maker's own website, then similar products from other brands, five at a time (the first five
+ *    as soon as the scoop is done, and five more ahead of each Show More: see server/finds.ts),
+ *    each with its brand, what kind of product it is, its price, its page and the picture its
+ *    page names (thumbs.ts), and what the table needs for its AI Value (see value.ts).
  *  - Trending Posts, for a post, article, or claim: 3-6 pages and social posts people are sharing
  *    now about the same story or topic.
  *
@@ -24,6 +25,7 @@ import { supportsFast, type Streamer } from "./analyzer.js";
 import { UrlLedger } from "./grounding.js";
 import { prepareImage } from "./images.js";
 import type { FinalReport } from "./schema.js";
+import { pageImages, type AddImages } from "./thumbs.js";
 import { aiValues } from "./value.js";
 import { lessViral, titleWithoutViral } from "./wording.js";
 
@@ -34,22 +36,23 @@ export type FindKind = "products" | "trending";
 
 /** How many to find, and the searches each look-up may make. */
 export const FIND_LIMITS = {
-  /** Similar products in the first list: with the original and the two buttons, it fits on one iPhone screen. */
-  firstProducts: 8,
-  /** Similar products each Show More adds. */
-  moreProducts: 5,
+  /** Similar products found at a time: the first five, then five more ahead of each Show More. */
+  batch: 5,
   /** The longest the list gets. */
-  maxProducts: 33,
+  maxProducts: 30,
   minPosts: 3,
   maxPosts: 6,
   searches: { products: 5, more: 3, trending: 4 },
-  maxTokens: 6000,
+  /** Room for the thinking higher effort brings (Similar Products run at high effort). */
+  maxTokens: 16000,
 };
 
 export interface FoundProduct {
   /** Brand and product, short: "COOFANDY Crew Neck Sweater". */
   name: string;
   brand: string;
+  /** What kind of product it is, without the brand, in a few lowercase words: "crew neck sweater". The table shows "Brand: type". */
+  type?: string;
   /** The price as found: "$32.99". */
   price: string | null;
   price_value: number | null;
@@ -66,6 +69,8 @@ export interface FoundProduct {
   quality: number | null;
   /** Why it's worth a look, in about 8 words. */
   why: string;
+  /** The picture its own page names for itself (thumbs.ts), when it has one. */
+  image?: string | null;
   /** AI Value, 1-10, against the rest of the list (added when the list is sent; see value.ts). */
   ai_value?: number;
 }
@@ -73,10 +78,24 @@ export interface FoundProduct {
 export interface ProductFinds {
   /** The scooped product on its maker's own site (or where it's sold), when it could be found. */
   original: FoundProduct | null;
+  /** Every similar product found so far, in order: the first `shown` are on the list, the rest are found ahead for Show More. */
   products: FoundProduct[];
+  /** How many of `products` the reader has been shown (all of them when missing, as before batches). */
+  shown?: number;
+  /** A look-up for more found none new: Show More stops once the ones found ahead are shown. */
+  exhausted?: boolean;
   found_at: string;
   searches: string[];
   model: string;
+}
+
+/** Similar Products as the app and website get them: the ones shown, each with its AI Value, and whether Show More can add more. */
+export interface ProductView extends ProductFinds {
+  shown: number;
+  /** Found ahead and waiting for Show More. */
+  ready: number;
+  /** Show More can add more (found ahead, or more can be looked for). */
+  more: boolean;
 }
 
 export interface TrendingPost {
@@ -105,6 +124,9 @@ export interface TrendingFinds {
 const ProductInput = z.object({
   name: z.string().describe('Brand and product, short (under 40 characters), e.g. "COOFANDY Crew Neck Sweater", "Amazon Essentials Crewneck Sweater".'),
   brand: z.string().describe('The brand or maker, e.g. "COOFANDY".'),
+  type: z
+    .string()
+    .describe('What kind of product it is, without the brand, in 1-3 lowercase words a shopper would say, e.g. "winter jacket", "henley shirt", "robot vacuum".'),
   price: z.string().describe('The price as your research found it, with its currency sign, e.g. "$32.99". "" if not found.'),
   price_value: z.number().nullable().describe("The price as a number (the lowest when it's a range), e.g. 32.99. null if not found."),
   currency: z.string().describe('ISO currency code, e.g. "USD". "" if not found.'),
@@ -197,14 +219,15 @@ export function findInstruction(kind: FindKind | "more", already: FoundProduct[]
   if (kind === "more") {
     const shown = already.map((p) => `${p.name}${p.brand ? ` (${p.brand})` : ""}`).join("; ");
     return (
-      `The reader asked for more similar products. Find ${FIND_LIMITS.moreProducts} more similar products, each from a different brand than the original and than every product already shown: ${shown}. ` +
-      `For each: its own page, price, star rating and how many reviews if found, and your judgment of its quality. Make up to ${FIND_LIMITS.searches.more} searches, then call ${PRODUCTS_TOOL} with original: null and the new products in similar.`
+      `The reader wants more similar products. Find ${FIND_LIMITS.batch} more similar products, each from a different brand than the original and than every product already listed: ${shown}. ` +
+      `The best matches left: the same kind of product, similar style, use and price range, from well-known brands and reputable stores. ` +
+      `For each: its brand, what kind of product it is, its own page, price, star rating and how many reviews if found, and your judgment of its quality. Make up to ${FIND_LIMITS.searches.more} searches, then call ${PRODUCTS_TOOL} with original: null and the new products in similar.`
     );
   }
   return (
     "First identify the exact product in the material (brand and model). Find it on its maker's own website (the brand's site, not a marketplace) when it has one, with its price there. " +
-    `Then find up to ${FIND_LIMITS.firstProducts} (at least 3) similar products from other brands (never the same brand), the kind a careful shopper would compare it with: similar style, use, and price range, from well-known brands and reputable stores. ` +
-    `For each: its own page, price, star rating and how many reviews if found, and your judgment of its quality. Make up to ${FIND_LIMITS.searches.products} searches, then call ${PRODUCTS_TOOL}.`
+    `Then find the ${FIND_LIMITS.batch} best similar products from other brands (at least 3; never the same brand), the kind a careful shopper would compare it with: the same kind of product, similar style, use, and price range, from well-known brands and reputable stores. ` +
+    `For each: its brand, what kind of product it is, its own page, price, star rating and how many reviews if found, and your judgment of its quality. Make up to ${FIND_LIMITS.searches.products} searches, then call ${PRODUCTS_TOOL}.`
   );
 }
 
@@ -232,7 +255,8 @@ export async function findParams(
     model,
     max_tokens: FIND_LIMITS.maxTokens,
     thinking: { type: "adaptive" },
-    output_config: { effort: config.findEffort },
+    // Similar Products think harder than Trending Posts (the owner asked for this in December 2026).
+    output_config: { effort: trending ? config.findEffort : config.productsEffort },
     system: FINDS_SYSTEM,
     messages: [{ role: "user", content }],
     tools: [
@@ -300,6 +324,9 @@ function product(raw: z.infer<typeof ProductInput>, ledger: UrlLedger): FoundPro
   const name = one(lessViral(raw.name ?? ""), 60);
   if (!name) return null;
   const brand = one(raw.brand ?? "", 40);
+  // The type without the brand, in case Claude put it in anyway ("Acme sweater" → "sweater").
+  const rawType = one(raw.type ?? "", 60);
+  const type = one(brand && rawType.toLowerCase().startsWith(`${brand.toLowerCase()} `) ? rawType.slice(brand.length) : rawType, 40);
   const page = /^https?:\/\//i.test(raw.url ?? "") && ledger.has(raw.url) ? raw.url.trim() : null;
   const url = page ?? shoppingSearch(name, brand);
   const finite = (n: number | null | undefined) => (typeof n === "number" && Number.isFinite(n) ? n : null);
@@ -310,6 +337,7 @@ function product(raw: z.infer<typeof ProductInput>, ledger: UrlLedger): FoundPro
   return {
     name,
     brand,
+    type,
     price: (raw.price ?? "").trim() || null,
     price_value: price !== null && price > 0 ? price : null,
     currency: (raw.currency ?? "").trim().toUpperCase() || null,
@@ -320,6 +348,7 @@ function product(raw: z.infer<typeof ProductInput>, ledger: UrlLedger): FoundPro
     reviews: reviews !== null && reviews >= 0 ? Math.round(reviews) : null,
     quality: quality !== null ? Math.min(5, Math.max(1, Math.round(quality))) : null,
     why: one(lessViral(raw.why ?? ""), 80),
+    image: null,
   };
 }
 
@@ -327,7 +356,7 @@ function product(raw: z.infer<typeof ProductInput>, ledger: UrlLedger): FoundPro
  * The products Claude listed, checked: every link one the searches surfaced (else a shopping search),
  * none from the original's brand or already shown, no repeats.
  */
-export function cleanProducts(input: unknown, ledger: UrlLedger, already: FoundProduct[] = [], limit: number = FIND_LIMITS.firstProducts): { original: FoundProduct | null; products: FoundProduct[] } {
+export function cleanProducts(input: unknown, ledger: UrlLedger, already: FoundProduct[] = [], limit: number = FIND_LIMITS.batch): { original: FoundProduct | null; products: FoundProduct[] } {
   const parsed = ProductsInput.safeParse(input);
   const raw = parsed.success ? parsed.data : { original: null, similar: Array.isArray((input as { similar?: unknown })?.similar) ? ((input as { similar: unknown[] }).similar as z.infer<typeof ProductInput>[]) : [] };
   const original = raw.original ? product(raw.original, ledger) : null;
@@ -379,20 +408,53 @@ export function cleanTrending(input: unknown, ledger: UrlLedger): TrendingPost[]
   return out;
 }
 
-/** Finds similar products (the first list). */
-export async function findProducts(params: MessageParams, streamer: Streamer, signal?: AbortSignal): Promise<ProductFinds> {
-  const { input, ledger } = await runFind(params, PRODUCTS_TOOL, streamer, signal);
-  const { original, products } = cleanProducts(input, ledger);
-  return { original, products, found_at: new Date().toISOString(), searches: ledger.queries, model: params.model };
+interface FindOptions {
+  signal?: AbortSignal;
+  /** Adds each product's picture (thumbs.ts; tests pass noImages). */
+  images?: AddImages;
 }
 
-/** Finds more similar products (Show More), added after the ones already listed. */
-export async function findMoreProducts(params: MessageParams, have: ProductFinds, streamer: Streamer, signal?: AbortSignal): Promise<ProductFinds> {
-  const { input, ledger } = await runFind(params, PRODUCTS_TOOL, streamer, signal);
+/** Finds the scooped product on its maker's site and the first five similar products, each with its picture. */
+export async function findProducts(params: MessageParams, streamer: Streamer, opts: FindOptions = {}): Promise<ProductFinds> {
+  const { input, ledger } = await runFind(params, PRODUCTS_TOOL, streamer, opts.signal);
+  const { original, products } = cleanProducts(input, ledger);
+  const pictured = await (opts.images ?? pageImages)([...(original ? [original] : []), ...products], opts.signal);
+  return {
+    original: original ? pictured[0]! : null,
+    products: original ? pictured.slice(1) : pictured,
+    shown: products.length,
+    found_at: new Date().toISOString(),
+    searches: ledger.queries,
+    model: params.model,
+  };
+}
+
+/** Finds the next five similar products, from brands not listed yet (`have`), each with its picture. */
+export async function findMoreProducts(params: MessageParams, have: ProductFinds, streamer: Streamer, opts: FindOptions = {}): Promise<{ products: FoundProduct[]; searches: string[] }> {
+  const { input, ledger } = await runFind(params, PRODUCTS_TOOL, streamer, opts.signal);
   const already = [...(have.original ? [have.original] : []), ...have.products];
   const room = Math.max(0, FIND_LIMITS.maxProducts - have.products.length);
-  const { products } = cleanProducts({ ...(input as object), original: null }, ledger, already, Math.min(FIND_LIMITS.moreProducts, room));
-  return { ...have, products: [...have.products, ...products], found_at: new Date().toISOString(), searches: [...have.searches, ...ledger.queries] };
+  const { products } = cleanProducts({ ...(input as object), original: null }, ledger, already, Math.min(FIND_LIMITS.batch, room));
+  return { products: await (opts.images ?? pageImages)(products, opts.signal), searches: ledger.queries };
+}
+
+/** How many similar products the reader has been shown. */
+export function shownOf(f: ProductFinds): number {
+  const n = typeof f.shown === "number" && Number.isFinite(f.shown) ? f.shown : f.products.length;
+  return Math.max(0, Math.min(f.products.length, n));
+}
+
+/** Whether to look for more now: fewer than a batch is found ahead of what's shown, and more may turn up. */
+export function wantsMore(f: ProductFinds): boolean {
+  return !f.exhausted && f.products.length < Math.min(shownOf(f) + FIND_LIMITS.batch, FIND_LIMITS.maxProducts);
+}
+
+/** The list as the app and website get it: the products shown so far, each with its AI Value against the rest. */
+export function productView(f: ProductFinds): ProductView {
+  const shown = shownOf(f);
+  const valued = withValues({ ...f, products: f.products.slice(0, shown) });
+  const ready = f.products.length - shown;
+  return { ...valued, shown, ready, more: shown < FIND_LIMITS.maxProducts && (ready > 0 || !f.exhausted) };
 }
 
 /** Finds trending pages and posts. */
@@ -409,31 +471,51 @@ export function withValues(finds: ProductFinds): ProductFinds {
   return { ...finds, original: finds.original ? valued[0]! : null, products: finds.original ? valued.slice(1) : valued };
 }
 
-/** Sample finds in demo mode, so the screens can be tried without Claude. */
-export function demoProducts(record: FindRecord, more = 0): ProductFinds {
-  const name = record.report.product?.name || record.report.content.subject || "Crew Neck Sweater";
-  const sample = (n: number, brand: string, price: number, rating: number, reviews: number, quality: number, why: string): FoundProduct => {
-    const title = `${brand} ${n > 0 ? `Alternative ${n}` : name}`.slice(0, 60);
-    return {
-      name: title,
-      brand,
-      price: `$${price.toFixed(2)}`,
-      price_value: price,
-      currency: "USD",
-      url: shoppingSearch(title, brand),
-      site: "google.com",
-      link: "search",
-      rating,
-      reviews,
-      quality,
-      why,
-    };
+const DEMO_BRANDS = ["Northfield", "Harbor & Pine", "Altwell", "Kestrel", "Merriway", "Doverline", "Ashcombe", "Linden Row", "Brightloom", "Calder", "Oakhurst", "Wexley", "Fenmore", "Halcyon", "Ridgeway"];
+const DEMO_TYPES = ["crew neck sweater", "henley shirt", "quarter-zip pullover", "cardigan", "merino sweater"];
+
+function demoProduct(n: number, name: string, brand: string, price: number, rating: number, reviews: number, quality: number, why: string): FoundProduct {
+  const title = `${brand} ${n > 0 ? `Alternative ${n}` : name}`.slice(0, 60);
+  return {
+    name: title,
+    brand,
+    type: DEMO_TYPES[n % DEMO_TYPES.length],
+    price: `$${price.toFixed(2)}`,
+    price_value: price,
+    currency: "USD",
+    url: shoppingSearch(title, brand),
+    site: "google.com",
+    link: "search",
+    rating,
+    reviews,
+    quality,
+    why,
+    image: null,
   };
-  const brands = ["Northfield", "Harbor & Pine", "Altwell", "Kestrel", "Merriway", "Doverline", "Ashcombe", "Linden Row", "Brightloom", "Calder", "Oakhurst", "Wexley", "Fenmore"];
-  const products = brands.slice(0, FIND_LIMITS.firstProducts + more * FIND_LIMITS.moreProducts).map((b, i) =>
-    sample(i + 1, b, 24 + ((i * 17) % 60), 3.6 + ((i * 3) % 14) / 10, 40 + i * 230, 2 + (i % 4), "Sample product (demo mode)"),
-  );
-  return { original: sample(0, "Original Brand", 39.99, 4.2, 310, 3, "The scooped product (demo mode)"), products, found_at: new Date().toISOString(), searches: [], model: "demo" };
+}
+
+/** Sample similar products in demo mode, `count` of them after the first `from`. */
+function demoSimilar(name: string, from: number, count: number): FoundProduct[] {
+  const out: FoundProduct[] = [];
+  for (let i = from; i < Math.min(from + count, FIND_LIMITS.maxProducts); i++) {
+    const brand = DEMO_BRANDS[i] ?? `Sample Brand ${i + 1}`;
+    out.push(demoProduct(i + 1, name, brand, 24 + ((i * 17) % 60), 3.6 + ((i * 3) % 14) / 10, 40 + i * 230, 2 + (i % 4), "Sample product (demo mode)"));
+  }
+  return out;
+}
+
+const demoName = (record: FindRecord) => record.report.product?.name || record.report.content.subject || "Crew Neck Sweater";
+
+/** Sample finds in demo mode, so the screens can be tried without Claude: the scooped product and the first five. */
+export function demoProducts(record: FindRecord): ProductFinds {
+  const name = demoName(record);
+  const products = demoSimilar(name, 0, FIND_LIMITS.batch);
+  return { original: demoProduct(0, name, "Original Brand", 39.99, 4.2, 310, 3, "The scooped product (demo mode)"), products, shown: products.length, found_at: new Date().toISOString(), searches: [], model: "demo" };
+}
+
+/** The next five sample products in demo mode, after the ones found so far. */
+export function demoMoreProducts(record: FindRecord, have: ProductFinds): FoundProduct[] {
+  return demoSimilar(demoName(record), have.products.length, FIND_LIMITS.batch);
 }
 
 export function demoTrending(record: FindRecord): TrendingFinds {

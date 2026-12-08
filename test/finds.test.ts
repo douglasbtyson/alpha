@@ -12,12 +12,16 @@ import {
   findTrending,
   FIND_LIMITS,
   PRODUCTS_TOOL,
+  productView,
   shoppingSearch,
+  shownOf,
   TRENDING_TOOL,
-  withValues,
+  wantsMore,
   type FindRecord,
   type FoundProduct,
+  type ProductFinds,
 } from "../src/analysis/finds.js";
+import { imageFromHtml, noImages, pageImage, publicHttps, type FetchLike } from "../src/analysis/thumbs.js";
 import type { Streamer } from "../src/analysis/analyzer.js";
 import { UrlLedger } from "../src/analysis/grounding.js";
 import { aiValues, priceStanding, worthOf } from "../src/analysis/value.js";
@@ -51,6 +55,7 @@ const ledgerOf = (...urls: string[]) => {
 const raw = (over: Record<string, unknown>) => ({
   name: "Thing",
   brand: "Brand",
+  type: "sweater",
   price: "$30.00",
   price_value: 30,
   currency: "USD",
@@ -113,16 +118,21 @@ describe("Similar Products and Trending Posts", () => {
     const more = findInstruction("more", [{ name: "Acme Sweater", brand: "Acme" } as FoundProduct]);
     expect(more).toContain("Acme Sweater (Acme)");
     expect(more).toMatch(/5 more/);
+    expect(findInstruction("products")).toMatch(/5 best similar products/);
+    expect(findInstruction("products")).toMatch(/what kind of product it is/);
   });
 
-  it("asks the find model at its effort, with a few searches and the list tool", async () => {
-    const config = testConfig({ findModel: "claude-haiku-5-5", findEffort: "low" });
+  it("asks the find model with a few searches and the list tool, Similar Products at a higher effort than Trending Posts", async () => {
+    const config = testConfig({ findModel: "claude-haiku-5-5", findEffort: "low", productsEffort: "high" });
     const p = (await findParams(record, null, "products", config)) as unknown as { model: string; output_config: { effort: string }; tools: { name: string; max_uses?: number }[] };
     expect(p.model).toBe("claude-haiku-5-5");
-    expect(p.output_config.effort).toBe("low");
+    expect(p.output_config.effort).toBe("high");
     expect(p.tools.map((t) => t.name)).toEqual(["web_search", PRODUCTS_TOOL]);
     expect(p.tools[0]!.max_uses).toBe(FIND_LIMITS.searches.products);
-    const t = (await findParams(record, null, "trending", config)) as unknown as { tools: { name: string }[] };
+    const more = (await findParams(record, null, "more", config)) as unknown as { output_config: { effort: string } };
+    expect(more.output_config.effort).toBe("high");
+    const t = (await findParams(record, null, "trending", config)) as unknown as { output_config: { effort: string }; tools: { name: string }[] };
+    expect(t.output_config.effort).toBe("low");
     expect(t.tools[1]!.name).toBe(TRENDING_TOOL);
   });
 
@@ -141,7 +151,7 @@ describe("Similar Products and Trending Posts", () => {
       },
       ledger,
     );
-    expect(original).toMatchObject({ name: "Acme Crew Sweater", link: "page", site: "acme.com", price_value: 30 });
+    expect(original).toMatchObject({ name: "Acme Crew Sweater", brand: "Acme", type: "sweater", link: "page", site: "acme.com", price_value: 30 });
     expect(products.map((p) => p.name)).toEqual(["Bestknit Crew", "Madeup Pullover"]);
     expect(products[0]).toMatchObject({ link: "page", url: "https://www.bestknit.com/crew" });
     expect(products[1]).toMatchObject({ link: "search", url: shoppingSearch("Madeup Pullover", "Madeup"), site: "google.com" });
@@ -183,16 +193,19 @@ describe("Similar Products and Trending Posts", () => {
       );
     };
     const params = await findParams(record, null, "products", testConfig());
-    const found = await findProducts(params, claude);
+    const pictured = async (ps: FoundProduct[]) => ps.map((p) => ({ ...p, image: p.link === "page" ? `https://img.example.com/${p.brand}.jpg` : null }));
+    const found = await findProducts(params, claude, { images: pictured });
     expect(calls).toHaveLength(2);
     expect(found.searches).toEqual(["crew sweater"]);
-    expect(found.products[0]).toMatchObject({ name: "Bestknit Crew", link: "page" });
+    expect(found.products[0]).toMatchObject({ name: "Bestknit Crew", link: "page", image: "https://img.example.com/Bestknit.jpg" });
+    expect(found.shown).toBe(1);
 
-    // Show More adds to the list.
+    // The next five: only new brands.
     const more: Streamer = async () =>
       message([{ type: "tool_use", id: "t2", name: PRODUCTS_TOOL, input: { original: null, similar: [raw({ name: "Woolly V-Neck", brand: "Woolly" }), raw({ name: "Bestknit Crew", brand: "Bestknit" })] } }], "tool_use");
-    const all = await findMoreProducts(await findParams(record, null, "more", testConfig(), found.products), found, more);
-    expect(all.products.map((p) => p.name)).toEqual(["Bestknit Crew", "Woolly V-Neck"]);
+    const next = await findMoreProducts(await findParams(record, null, "more", testConfig(), found.products), found, more, { images: noImages });
+    expect(next.products.map((p) => p.name)).toEqual(["Woolly V-Neck"]);
+    expect(next.products[0]!.image).toBeNull();
   });
 
   it("finds trending posts", async () => {
@@ -210,11 +223,63 @@ describe("Similar Products and Trending Posts", () => {
     expect(found.posts[0]).toMatchObject({ source: "AP News", site: "apnews.com" });
   });
 
-  it("adds each product's AI Value to the list it sends", () => {
-    const finds = withValues(demoProducts(record));
-    expect(finds.original?.ai_value).toBeGreaterThanOrEqual(1);
-    expect(finds.products).toHaveLength(FIND_LIMITS.firstProducts);
-    for (const p of finds.products) expect(p.ai_value).toBeGreaterThanOrEqual(1);
-    expect(withValues(demoProducts(record, 1)).products).toHaveLength(FIND_LIMITS.firstProducts + FIND_LIMITS.moreProducts);
+  it("sends the products shown so far, each with its AI Value, and whether Show More can add more", () => {
+    const first = demoProducts(record);
+    expect(first.products).toHaveLength(FIND_LIMITS.batch);
+    expect(first.products[0]!.type).toBeTruthy();
+    const view = productView(first);
+    expect(view.original?.ai_value).toBeGreaterThanOrEqual(1);
+    expect(view.products).toHaveLength(5);
+    for (const p of view.products) expect(p.ai_value).toBeGreaterThanOrEqual(1);
+    expect(view).toMatchObject({ shown: 5, ready: 0, more: true });
+    expect(wantsMore(first)).toBe(true);
+
+    // Five more found ahead: still five shown, five waiting, and no need to look again.
+    const ahead: ProductFinds = { ...first, products: [...first.products, ...demoProducts(record).products.map((p, i) => ({ ...p, name: `${p.name} ${i}` }))] };
+    expect(productView(ahead)).toMatchObject({ shown: 5, ready: 5, more: true });
+    expect(productView(ahead).products).toHaveLength(5);
+    expect(wantsMore(ahead)).toBe(false);
+    // Nothing more turned up: Show More still shows the ones waiting, then stops.
+    expect(productView({ ...ahead, exhausted: true }).more).toBe(true);
+    expect(productView({ ...ahead, shown: 10, exhausted: true }).more).toBe(false);
+    // Lists found before batches show everything found.
+    expect(shownOf({ ...ahead, shown: undefined })).toBe(10);
+  });
+});
+
+describe("product pictures", () => {
+  it("reads the preview picture a page names for itself", () => {
+    const base = "https://www.acme.com/p/sweater";
+    expect(imageFromHtml('<head><meta property="og:image" content="https://cdn.acme.com/s.jpg?w=600&amp;h=600"></head>', base)).toBe("https://cdn.acme.com/s.jpg?w=600&h=600");
+    expect(imageFromHtml("<meta content='/img/s.png' name='twitter:image'>", base)).toBe("https://www.acme.com/img/s.png");
+    expect(imageFromHtml('<meta property="og:image" content="http://cdn.acme.com/s.jpg">', base)).toBe("https://cdn.acme.com/s.jpg");
+    expect(imageFromHtml('<script type="application/ld+json">{"@type":"Product","image":["https:\/\/cdn.acme.com\/ld.jpg"]}</script>', base)).toBe("https://cdn.acme.com/ld.jpg");
+    expect(imageFromHtml('<link rel="image_src" href="https://cdn.acme.com/l.jpg">', base)).toBe("https://cdn.acme.com/l.jpg");
+    expect(imageFromHtml('<meta property="og:image" content="data:image/png;base64,AAAA">', base)).toBeNull();
+    expect(imageFromHtml("<title>No picture</title>", base)).toBeNull();
+  });
+
+  it("only reads public https pages", () => {
+    expect(publicHttps("https://www.acme.com/a")?.hostname).toBe("www.acme.com");
+    for (const bad of ["http://acme.com/a", "https://localhost/a", "https://192.168.1.10/a", "https://[::1]/a", "https://router.lan/", "https://nas.local/", "https://pc.tail1234.ts.net/", "https://user:pw@acme.com/", "nope"]) {
+      expect(publicHttps(bad)).toBeNull();
+    }
+  });
+
+  it("follows redirects by hand, checking each, and gives up on anything that isn't a page", async () => {
+    const seen: string[] = [];
+    const fake: FetchLike = async (url) => {
+      const u = String(url);
+      seen.push(u);
+      if (u === "https://acme.com/p") return new Response(null, { status: 301, headers: { location: "https://www.acme.com/p" } });
+      if (u === "https://www.acme.com/p") return new Response('<html><head><meta property="og:image" content="/s.jpg"></head><body>…', { headers: { "content-type": "text/html; charset=utf-8" } });
+      if (u === "https://evil.example.com/p") return new Response(null, { status: 302, headers: { location: "http://192.168.1.1/admin" } });
+      return new Response("{}", { headers: { "content-type": "application/json" } });
+    };
+    expect(await pageImage("https://acme.com/p", { fetch: fake })).toBe("https://www.acme.com/s.jpg");
+    expect(await pageImage("https://evil.example.com/p", { fetch: fake })).toBeNull();
+    expect(seen).not.toContain("http://192.168.1.1/admin");
+    expect(await pageImage("https://api.example.com/x", { fetch: fake })).toBeNull();
+    expect(await pageImage("https://www.acme.com/slow", { fetch: () => new Promise(() => {}), timeoutMs: 20 })).toBeNull();
   });
 });
