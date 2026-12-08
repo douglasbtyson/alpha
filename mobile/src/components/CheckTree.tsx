@@ -78,7 +78,8 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
   }, []);
 
   // Similar Products has no line under its title (the owner asked for this in December 2026).
-  const badge = (k: TreeKid) => (k.id === "ask" ? "Ask troonooz about this scoop" : alternatives?.kind === "products" ? undefined : "What people are sharing about this");
+  // Similar Products and Trending Posts have no line under their title (the owner asked for this in December 2026).
+  const badge = (k: TreeKid) => (k.id === "ask" ? "Ask troonooz about this scoop" : undefined);
 
   return (
     <View style={styles.flex}>
@@ -101,7 +102,7 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
           reduceMotion={reduceMotion}
           width={width}
           // While a child screen is open, the briefing folds away, leaving the title.
-          inside={kid ? null : <BriefView brief={brief} onOpenUrl={onOpenUrl} reduceMotion={reduceMotion} />}
+          inside={<BriefView brief={brief} onOpenUrl={onOpenUrl} reduceMotion={reduceMotion} />}
           kids={kids3D}
           kid={kid}
           onKid={setKid}

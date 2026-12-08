@@ -117,12 +117,15 @@ export function stageMessage(job: Job, stage: string, now = Date.now()): PushMes
   return { title: `Analyzing · ${elapsedText(now - job.createdAt)}`, body: stage, data: { jobId: job.id }, replaces: job.id, quiet: true };
 }
 
+/** What the first notification says (the owner chose these words, and the ice cream, in December 2026). */
+export const STARTED_BODY = "troonooz is evaluating your screenshot. Tap to get the full scoop 🍨";
+
 /**
  * The notification that pops up as soon as a check from Back Tap starts. It comes from troonooz, so
  * tapping it opens the check in the app (a Shortcut's own Show Notification opens the Shortcuts app).
  */
 export function startedMessage(job: Job): PushMessage {
-  return { title: "Analyzing…", body: "troonooz is analyzing your screenshot. Tap to watch.", data: { jobId: job.id }, replaces: job.id, quiet: true };
+  return { title: "Analyzing…", body: STARTED_BODY, data: { jobId: job.id }, replaces: job.id, quiet: true };
 }
 
 /** How long the last update gets to arrive before the verdict, so it can't land after it and replace it. */

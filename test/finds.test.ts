@@ -121,6 +121,8 @@ describe("Similar Products and Trending Posts", () => {
     expect(findInstruction("products")).toMatch(/maker's own website/);
     expect(findInstruction("products")).toMatch(/never the same brand/);
     expect(findInstruction("trending")).toMatch(/3-6/);
+    expect(findInstruction("trending")).toMatch(/exactly one about this same story/);
+    expect(findInstruction("trending")).toMatch(/the rest about different but similar subjects/);
     const more = findInstruction("more", [{ name: "Acme Sweater", brand: "Acme" } as FoundProduct]);
     expect(more).toContain("Acme Sweater (Acme)");
     expect(more).toMatch(/5 more/);
@@ -129,6 +131,7 @@ describe("Similar Products and Trending Posts", () => {
     const morePosts = findInstruction("more-trending", [{ title: "Shark photo is from 2011", source: "AP News", url: "https://apnews.com/a" } as TrendingPost]);
     expect(morePosts).toContain("AP News: Shark photo is from 2011 (https://apnews.com/a)");
     expect(morePosts).toMatch(/5 more pages and social posts/);
+    expect(morePosts).toMatch(/different but similar subjects .*not this same story/);
   });
 
   it("asks the find model with a few searches and the list tool, Similar Products at a higher effort than Trending Posts", async () => {
@@ -261,6 +264,22 @@ describe("Similar Products and Trending Posts", () => {
     expect(next.searches).toEqual(["shark highway reddit"]);
   });
 
+  it("keeps one post about this same story, first, and the rest about similar subjects; Show More finds only similar subjects", () => {
+    const ledger = ledgerOf("https://a.com/1", "https://b.com/2", "https://c.com/3", "https://d.com/4");
+    const post = (title: string, url: string, about?: string) => ({ title, about, source: "Somebody", what: "", url, kind: "news", posted: "", engagement: "" });
+    const first = cleanTrending(
+      { posts: [post("Related one", "https://a.com/1", "related"), post("The story", "https://b.com/2", "same_story"), post("The story again", "https://c.com/3", "same_story"), post("Unmarked", "https://d.com/4")] },
+      ledger,
+    );
+    expect(first.map((p) => [p.title, p.about])).toEqual([
+      ["The story", "same_story"],
+      ["Related one", "related"],
+      ["Unmarked", "related"],
+    ]);
+    const more = cleanTrending({ posts: [post("The story again", "https://c.com/3", "same_story"), post("Unmarked", "https://d.com/4")] }, ledger, [first[0]!], 5);
+    expect(more.map((p) => p.title)).toEqual(["Unmarked"]);
+  });
+
   it("skips posts already found, and stops at the limit it's given", () => {
     const ledger = ledgerOf("https://apnews.com/a", "https://apnews.com/b", "https://x.com/c");
     const have = [{ title: "Shark photo is from 2011", url: "https://apnews.com/a" } as TrendingPost];
@@ -276,6 +295,7 @@ describe("Similar Products and Trending Posts", () => {
 
   it("sends the trending posts shown so far, and whether Show More can add more", () => {
     const first = demoTrending(record);
+    expect(first.posts.map((p) => p.about)).toEqual(["same_story", "related", "related"]);
     expect(trendingView(first)).toMatchObject({ shown: 3, ready: 0, more: true });
     expect(wantsMore(first)).toBe(true);
     const ahead: TrendingFinds = { ...first, posts: [...first.posts, ...demoMoreTrending(record, first)] };

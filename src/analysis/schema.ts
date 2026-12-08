@@ -357,7 +357,7 @@ export const ReportSchema = z.object({
   alternatives: z
     .array(AlternativeSchema)
     .describe(
-      `Shown as Similar Products or Trending Posts, best first. When something is sold or promoted, Similar Products (at most ${MAX_SIMILAR_PRODUCTS}): trustworthy alternatives, such as the official store, a reputable retailer, or a better-reviewed product; only real, well-known ones you are confident about. Otherwise, for a post, article, claim, image, or story, Trending Posts (3-${MAX_TRENDING_POSTS} when your research found them): pages and social posts people are sharing now about the same story or topic (news pages, fact-checks, and posts or threads on X, Reddit, TikTok, YouTube, Instagram, Facebook), the most relevant and most widely shared first, each a real page your research found, with its URL. [] if none.`,
+      `Shown as Similar Products or Trending Posts, best first. When something is sold or promoted, Similar Products (at most ${MAX_SIMILAR_PRODUCTS}): trustworthy alternatives, such as the official store, a reputable retailer, or a better-reviewed product; only real, well-known ones you are confident about. Otherwise, for a post, article, claim, image, or story, Trending Posts (3-${MAX_TRENDING_POSTS} when your research found them): pages and social posts people are sharing now, one about this same story first and the rest about different but similar subjects (related stories, the same kind of claim or event elsewhere, the wider topic), from news pages, fact-checks, and posts or threads on X, Reddit, TikTok, YouTube, Instagram, Facebook, the most widely shared first, each a real page your research found, with its URL. [] if none.`,
     ),
   questions: z
     .array(z.string())

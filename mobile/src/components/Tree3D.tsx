@@ -129,13 +129,26 @@ const BEHIND = 0.25;
 const OPEN_BELOW = 24;
 /** The other child while one is open; how long a child takes to fade or light up (ms). */
 const DIM = 0.4;
-const KID_MS = 300;
+const KID_MS = 250;
 /**
- * The children follow the subject's screen when it grows or shrinks (its briefing folding away or
- * coming back): about two thirds of the way in this time (ms). The briefing fades back in over FADE_MS.
+ * Opening a child is one half-second move (the owner asked for this in December 2026): the briefing
+ * folds up into the title in FOLD_MS, a light running down the arm as it goes, and the child's own
+ * screen grows out of the child in KID_OPEN_MS, starting once the fold is KID_AFTER of the way
+ * (0.6 × 250 + 350 = 500 ms), a scan line riding each moving edge. The arms and children hang from
+ * the scoop screen's bottom edge the whole way. Closing runs it backward in the same time: the
+ * child's screen shrinks away (KID_CLOSE_MS), then the briefing unfolds (FOLD_MS).
+ */
+const FOLD_MS = 250;
+const KID_AFTER = 0.6;
+const KID_OPEN_MS = 350;
+const KID_CLOSE_MS = 250;
+/**
+ * Until the subject's screen's parts are measured, the children follow it when it grows or shrinks:
+ * about two thirds of the way in this time (ms).
  */
 const SLIDE_MS = 110;
-const FADE_MS = 260;
+/** The subject's screen's border (styles.box), top and bottom. */
+const BOX_BORDER = 1.5;
 /** A child's corners, and an open child's screen's distance under the children. */
 const KID_RADIUS = 13;
 
@@ -151,6 +164,45 @@ const cardH = (b: Branch3D) => (b.summary?.items.length ? RING.tallCardH : RING.
 /** The flat transforms that turn a screen in 3D (see lib/glass.ts). */
 function turn(pose: PanePose) {
   return [{ skewY: `${pose.skewY.toFixed(3)}deg` }, { scaleX: pose.scaleX }, { scaleY: pose.scaleY }];
+}
+
+/** The point t of the way from a to b. */
+function along(a: { x: number; y: number }, b: { x: number; y: number }, t: number) {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+}
+
+/** A small bright light with a glow, running along an arm or a stem while a child's screen opens. */
+function Spark({ at, color, opacity }: { at: { x: number; y: number }; color: string; opacity: number }) {
+  if (opacity <= 0.01) return null;
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        left: at.x - 5,
+        top: at.y - 5,
+        width: 10,
+        height: 10,
+        borderRadius: 5,
+        backgroundColor: "#ffffff",
+        opacity,
+        boxShadow: `0px 0px 8px 3px ${withAlpha(color, 0.95)}, 0px 0px 18px 6px ${withAlpha(color, 0.45)}`,
+      }}
+    />
+  );
+}
+
+/**
+ * A scan line: a bright line with a glow, and a faint wash of light above it, riding the bottom edge
+ * of whatever holds it (a screen folding away or growing).
+ */
+function ScanLine({ color, opacity }: { color: string; opacity: number }) {
+  return (
+    <View pointerEvents="none" style={[styles.scan, { opacity }]}>
+      <View style={[styles.scanWash, { backgroundImage: `linear-gradient(to bottom, ${withAlpha(color, 0)}, ${withAlpha(color, 0.24)})` }]} />
+      <View style={[styles.scanLine, { backgroundColor: color, boxShadow: `0px 0px 8px 2px ${withAlpha(color, 0.85)}` }]} />
+    </View>
+  );
 }
 
 /** A straight line from a to b; with `gradient`, its color goes from the first (at a) to the second (at b). */
@@ -348,8 +400,10 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
   boxGoal.current = boxH;
   const shownBoxH = useRef(boxH);
   const measured = useRef(false);
-  // The briefing fades back in when the open child closes.
-  const insideAt = useRef(kid ? 0 : 1);
+  // How far the briefing has folded away into the title (0–1, eased when drawn), and the measured
+  // heights of the title and the briefing, from which the screen's height is worked out each frame.
+  const foldAt = useRef(kid ? 1 : 0);
+  const [parts, setParts] = useState<{ head: number; inside: number } | null>(null);
 
   // Dragging: how far the tree has been turned and tipped by hand, in degrees before the limits.
   const steer = useRef({ yaw: 0, pitch: 0 });
@@ -432,18 +486,26 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
       moving = true;
     } else shownBoxH.current = toBox;
 
-    // A child's screen that is no longer wanted shrinks back into it first; then the chosen child's grows out.
+    // A child's screen that is no longer wanted shrinks back into it first. With a child chosen, the
+    // briefing folds away and, once it mostly has, the child's screen grows out; with none, the
+    // briefing unfolds once the child's screen has gone.
     const ko = kidOpen.current;
     const kw = kidWant.current;
     if (ko.id !== kw) {
       if (ko.t > 0) {
-        ko.t = still ? 0 : Math.max(0, ko.t - dt / CLOSE_MS);
+        ko.t = still ? 0 : Math.max(0, ko.t - dt / KID_CLOSE_MS);
         moving = true;
       }
       if (ko.t <= 0) ko.id = kw;
     }
+    const foldGoal = kw ? 1 : 0;
+    if (foldAt.current !== foldGoal && (foldGoal === 1 || ko.t <= 0)) {
+      const by = dt / FOLD_MS;
+      foldAt.current = still ? foldGoal : foldGoal > foldAt.current ? Math.min(1, foldAt.current + by) : Math.max(0, foldAt.current - by);
+      moving = true;
+    }
     if (ko.id && ko.id === kw && ko.t < 1) {
-      ko.t = still ? 1 : Math.min(1, ko.t + dt / OPEN_MS);
+      if (still || foldAt.current >= KID_AFTER) ko.t = still ? 1 : Math.min(1, ko.t + dt / KID_OPEN_MS);
       moving = true;
     }
     const kf = kidGoalH.current;
@@ -458,11 +520,6 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
       const d = still ? 1 : dt / KID_MS;
       ka.o = g.o > ka.o ? Math.min(g.o, ka.o + d) : Math.max(g.o, ka.o - d);
       ka.on = g.on > ka.on ? Math.min(g.on, ka.on + d) : Math.max(g.on, ka.on - d);
-      moving = true;
-    }
-    const inGoal = kw ? 0 : 1;
-    if (insideAt.current !== inGoal) {
-      insideAt.current = inGoal === 0 || still ? inGoal : Math.min(1, insideAt.current + dt / FADE_MS);
       moving = true;
     }
     return moving;
@@ -657,7 +714,11 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
   // ---- The children ----
   // Side by side under the subject's screen, each hanging from the middle of its bottom edge on a
   // diagonal arm. They turn and lean like it, face a little outward, and sit a little in front of it.
-  const boxShown = shownBoxH.current;
+  // The subject's screen's height now: its title, and as much of its briefing as hasn't folded away.
+  // The arms and children hang from exactly this edge, so they stay joined to it as it folds.
+  const foldE = easeInOut(foldAt.current);
+  const clipH = flat && parts ? parts.inside * (1 - foldE) : undefined;
+  const boxShown = flat && parts ? 2 * BOX_BORDER + parts.head + clipH! : shownBoxH.current;
   const foot = { x: root.x, y: padTop + boxShown * subjectPose.scaleY };
   const kidTop = padTop + boxShown + CHILDREN.arm;
   const kidRow = flat ? childSpots(width, kids.length) : [];
@@ -678,7 +739,7 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
   const opening = o.id && o.t > 0 ? (placed.find((q) => q.b.id === o.id) ?? null) : null;
   let sheet: { left: number; top: number; w: number; h: number; corner: number; pose: PanePose; e: number; t: number } | null = null;
   // The stage holds the ring, or the subject's screen and its children.
-  let stageH = flat ? padTop + Math.max(boxH, boxShown) + (kidAt.length ? CHILDREN.arm + CHILDREN.h : 0) + BELOW : layout.height;
+  let stageH = flat ? padTop + (parts ? boxShown : Math.max(boxH, boxShown)) + (kidAt.length ? CHILDREN.arm + CHILDREN.h : 0) + BELOW : layout.height;
   if (opening) {
     const e = easeInOut(clamp01(o.t / 0.55));
     const eDown = easeInOut(clamp01((o.t - 0.25) / 0.75));
@@ -716,7 +777,7 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
   // across the phone, then grows down to fit what it holds. Open, it holds still while the tree sways.
   const ko = kidOpen.current;
   const kidOpening = ko.id && ko.t > 0 ? (kidAt.find((q) => q.k.id === ko.id) ?? null) : null;
-  let kidSheet: { left: number; top: number; w: number; h: number; corner: number; pose: PanePose; e: number; t: number } | null = null;
+  let kidSheet: { left: number; top: number; w: number; h: number; corner: number; pose: PanePose; e: number; t: number; down: number } | null = null;
   if (kidOpening) {
     const e = easeInOut(clamp01(ko.t / 0.55));
     const eDown = easeInOut(clamp01((ko.t - 0.25) / 0.75));
@@ -725,6 +786,7 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     kidSheet = {
       e,
       t: ko.t,
+      down: eDown,
       left: lerp(kidOpening.x - kidOpening.w / 2, OPEN_X, e),
       top,
       w: lerp(kidOpening.w, width - 2 * OPEN_X, e),
@@ -931,10 +993,18 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
   const kidNodes: ReactNode[] = [];
   if (kidAt.length) {
     let footColor = c.borderStrong;
+    // As the briefing folds, the chosen child's arm lights from the subject's screen down to the
+    // child, a light running ahead of it.
+    const reach = foldE;
     for (const q of kidAt) {
       const { o: ko2, on } = kidAnim.current.get(q.k.id) ?? { o: 1, on: 0 };
-      if (on < 1) armNodes.push(<Line key={`arm-${q.k.id}`} a={foot} b={q.end} color={c.borderStrong} width={3.5} opacity={ko2 * (1 - on)} />);
-      if (on > 0) armNodes.push(<Line key={`path-${q.k.id}`} a={foot} b={q.end} color={c.hue.blue} width={3.5} opacity={ko2 * on} gradient={[c.hue.violet, c.hue.blue]} />);
+      const lit = on > 0 && reach > 0.01;
+      if (!lit || on < 1 || reach < 1) armNodes.push(<Line key={`arm-${q.k.id}`} a={foot} b={q.end} color={c.borderStrong} width={3.5} opacity={ko2 * (lit && reach >= 1 ? 1 - on : 1)} />);
+      if (lit) {
+        const tip = along(foot, q.end, reach);
+        armNodes.push(<Line key={`path-${q.k.id}`} a={foot} b={tip} color={c.hue.blue} width={3.5} opacity={ko2 * Math.min(1, on * 2)} gradient={[c.hue.violet, c.hue.blue]} />);
+        if (reach < 0.99 && !reduceMotion) armNodes.push(<Spark key={`spark-${q.k.id}`} at={tip} color={c.hue.blue} opacity={Math.min(1, on * 2) * Math.sin(Math.PI * Math.max(0.15, reach))} />);
+      }
       armNodes.push(
         <View
           key={`armjoint-${q.k.id}`}
@@ -965,7 +1035,7 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
   let kidSheetNode: ReactNode = null;
   if (kidOpening && kidSheet) {
     const q = kidOpening;
-    const { left, top, w, h, corner, pose, e, t } = kidSheet;
+    const { left, top, w, h, corner, pose, e, t, down } = kidSheet;
     const look = glassLook(q.k.color, c.glass, "strong");
     const closedFade = 1 - clamp01(t / 0.3);
     const openFade = clamp01((t - 0.5) / 0.4);
@@ -976,24 +1046,43 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     const toX = Math.max(left + corner + 6, Math.min(left + w - corner - 6, q.x));
     const to = { x: toX, y: top + (toX - (left + w / 2)) * pose.scaleX * Math.tan(pose.skewY * DEG) };
     const stem = to.y - from.y > 3 ? e : 0;
+    // While it grows (or shrinks): a light runs down the stem, the glass glows at its edges, and a
+    // scan line rides its bottom edge down.
+    const opening = kid === q.k.id;
+    const glow = reduceMotion ? 0 : Math.sin(Math.PI * clamp01(t));
+    const scan = reduceMotion ? 0 : Math.sin(Math.PI * down);
+    const runner = opening && !reduceMotion && t < 0.5 ? clamp01(t / 0.5) : null;
     kidSheetNode = (
       <>
         {stem > 0.02 ? (
           <>
             <Line a={from} b={to} color={c.hue.blue} width={3} opacity={stem} />
             <View pointerEvents="none" style={[styles.joint, { left: to.x - 4, top: to.y - 4, width: 8, height: 8, borderRadius: 4, backgroundColor: c.hue.blue, opacity: stem }]} />
+            {runner !== null ? <Spark at={along(from, to, runner)} color={c.hue.blue} opacity={Math.sin(Math.PI * Math.max(0.15, runner))} /> : null}
           </>
         ) : null}
         <Edge left={left} top={top} width={w} height={h} radius={corner} line={1.5} pose={pose} color={look.edge} back={look.back} origin={origin} />
         <View
           style={[
             styles.sheet,
-            { left, top, width: w, height: h, borderRadius: corner, backgroundColor: look.fill, backgroundImage: look.sheen, boxShadow: look.shadow, transform: turn(pose), transformOrigin: origin },
+            {
+              left,
+              top,
+              width: w,
+              height: h,
+              borderRadius: corner,
+              backgroundColor: look.fill,
+              backgroundImage: look.sheen,
+              boxShadow: glow > 0.01 ? `${look.shadow}, 0px 0px ${(24 * glow).toFixed(1)}px ${(3 * glow).toFixed(1)}px ${withAlpha(c.hue.blue, 0.7 * glow)}` : look.shadow,
+              transform: turn(pose),
+              transformOrigin: origin,
+            },
           ]}
         >
           <View style={[styles.clip, { borderRadius: corner }]}>
             {/* Smoked glass behind the words, so a screen full of text stays easy to read. */}
             <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(c.glass.tint, 0.55), opacity: e }]} />
+            {scan > 0.01 ? <ScanLine color={c.hue.blue} opacity={scan} /> : null}
             {closedFade > 0 ? (
               <View pointerEvents="none" style={[styles.closedKid, { width: q.w, height: CHILDREN.h, opacity: closedFade }]}>
                 <Text style={[styles.kidTitle, { color: c.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.15}>
@@ -1033,7 +1122,11 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
         pose={subjectPose}
         hangs={flat}
         inside={inside}
-        insideOpacity={insideAt.current}
+        insideOpacity={1 - clamp01(foldAt.current / 0.7)}
+        clip={clipH}
+        fold={reduceMotion ? 0 : foldE}
+        hangTop={flat ? padTop : undefined}
+        onParts={(next) => setParts((cur) => (cur && Math.abs(cur.head - next.head) < 0.5 && Math.abs(cur.inside - next.inside) < 0.5 ? cur : next))}
         reduceMotion={reduceMotion}
         onHeight={(h) => {
           // The first height is where the children start; after that they follow it smoothly.
@@ -1191,8 +1284,12 @@ function SubjectBox({
   hangs,
   inside,
   insideOpacity,
+  clip,
+  fold = 0,
+  hangTop,
   reduceMotion,
   onHeight,
+  onParts,
   onPress,
 }: {
   head: Head3D;
@@ -1205,12 +1302,34 @@ function SubjectBox({
   /** Everything about the scoop, under its title. */
   inside?: ReactNode;
   insideOpacity: number;
+  /** How much of the briefing shows, as it folds away into the title (all of it when missing). */
+  clip?: number;
+  /** How far the briefing has folded away (0–1, eased), for the scan line riding its edge. */
+  fold?: number;
+  /** Where a hanging screen's top edge is (it stays put as the screen folds). */
+  hangTop?: number;
   reduceMotion: boolean;
   onHeight(h: number): void;
+  /** The title's and the briefing's own heights, as measured. */
+  onParts?(parts: { head: number; inside: number }): void;
   onPress(): void;
 }) {
   const c = useColors();
   const [h, setH] = useState(70);
+  // The title's and the briefing's own heights: the screen's height is worked out from them each frame.
+  const parts = useRef({ head: 0, inside: 0 });
+  const tellParts = useRef(onParts);
+  tellParts.current = onParts;
+  const measure = (part: "head" | "inside", next: number) => {
+    if (Math.abs(next - parts.current[part]) <= 0.5) return;
+    parts.current[part] = next;
+    if (parts.current.head > 0) tellParts.current?.({ ...parts.current });
+  };
+  const hasInside = Boolean(inside);
+  useEffect(() => {
+    if (!hasInside) measure("inside", 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasInside]);
   const pulse = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!head.working || reduceMotion) return;
@@ -1220,12 +1339,14 @@ function SubjectBox({
   }, [pulse, head.working, reduceMotion]);
   const look = glassLook(head.color, c.glass, head.working ? "strong" : "normal");
   const left = x - width / 2;
-  const top = bottom - h;
+  // Folding, its height is worked out (so the arms under it stay on its edge), not waited for.
+  const boxH = clip !== undefined && parts.current.head > 0 ? 2 * BOX_BORDER + parts.current.head + clip : h;
+  const top = hangs && hangTop !== undefined ? hangTop : bottom - boxH;
   // It stands on the trunk, so it turns and leans about its bottom edge; a full screen hangs from its top edge.
   const origin = hangs ? "50% 0%" : "50% 100%";
   return (
     <>
-      <Edge left={left} top={top} width={width} height={h} radius={16} line={1.5} pose={pose} color={look.edge} back={look.back} origin={origin} />
+      <Edge left={left} top={top} width={width} height={boxH} radius={16} line={1.5} pose={pose} color={look.edge} back={look.back} origin={origin} />
       <View
         onLayout={(e) => {
           const next = Math.round(e.nativeEvent.layout.height);
@@ -1249,7 +1370,7 @@ function SubjectBox({
           },
         ]}
       >
-      <Pressable onPress={onPress} accessible={false} style={styles.boxRow}>
+      <Pressable onPress={onPress} accessible={false} style={styles.boxRow} onLayout={(e) => measure("head", e.nativeEvent.layout.height)}>
         {head.thumbnail ? (
           <Pressable
             onPress={head.onOpenImage}
@@ -1293,8 +1414,21 @@ function SubjectBox({
           </Text>
         </Animated.View>
       </Pressable>
-      {/* Everything about the scoop, under its title on this same screen. */}
-      {inside ? <View style={[styles.inside, { borderTopColor: look.border, opacity: insideOpacity }]}>{inside}</View> : null}
+      {/* Everything about the scoop, under its title on this same screen. It folds away into the title
+          while a child's screen is open, a scan line riding its edge. */}
+      {inside ? (
+        <View
+          pointerEvents={insideOpacity < 0.99 ? "none" : "box-none"}
+          importantForAccessibility={insideOpacity < 0.05 ? "no-hide-descendants" : "auto"}
+          accessibilityElementsHidden={insideOpacity < 0.05}
+          style={[styles.insideClip, clip !== undefined ? { height: clip } : null]}
+        >
+          <View onLayout={(e) => measure("inside", e.nativeEvent.layout.height)} style={[styles.inside, { borderTopColor: look.border, opacity: insideOpacity }]}>
+            {inside}
+          </View>
+          {fold > 0.005 && fold < 0.995 ? <ScanLine color={c.hue.blue} opacity={Math.sin(Math.PI * fold)} /> : null}
+        </View>
+      ) : null}
       </View>
     </>
   );
@@ -1323,6 +1457,10 @@ const styles = StyleSheet.create({
   box: { position: "absolute", borderRadius: 16, borderWidth: 1.5 },
   boxRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10 },
   inside: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 2 },
+  insideClip: { overflow: "hidden" },
+  scan: { position: "absolute", left: 0, right: 0, bottom: 0, height: 44 },
+  scanWash: { position: "absolute", left: 0, right: 0, bottom: 0, height: 44 },
+  scanLine: { position: "absolute", left: 8, right: 8, bottom: 1, height: 2, borderRadius: 1 },
   kid: { position: "absolute", justifyContent: "center", alignItems: "center", paddingHorizontal: 12, borderRadius: KID_RADIUS },
   kidTitle: { fontSize: 14.5, fontWeight: "800", lineHeight: 19, textAlign: "center" },
   closedKid: { position: "absolute", left: 0, top: 0, justifyContent: "center", alignItems: "center", paddingHorizontal: 12 },

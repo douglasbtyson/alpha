@@ -121,7 +121,7 @@ describe("notifications while a check runs", () => {
     await sleep(10);
     expect(expo.sent).toHaveLength(1);
     // It comes from troonooz (not the Shortcuts app), so a tap opens the check in troonooz.
-    expect(expo.sent[0]).toMatchObject({ title: "Analyzing…", data: { jobId: job.id }, collapseId: job.id });
+    expect(expo.sent[0]).toMatchObject({ title: "Analyzing…", body: "troonooz is evaluating your screenshot. Tap to get the full scoop 🍨", data: { jobId: job.id }, collapseId: job.id });
     expect(expo.sent[0]!.sound).toBeUndefined();
 
     // The first stage waits a full gap after the opening, so the banner doesn't flicker.
