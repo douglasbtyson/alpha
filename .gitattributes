@@ -1,3 +1,7 @@
 # Windows scripts are stored with CRLF line endings and must not be converted.
 *.cmd -text
 *.ps1 -text
+# Scripts and files copied to the Linux cloud server keep Linux line endings, even in a Windows checkout.
+*.sh text eol=lf
+deploy/** text eol=lf
+Dockerfile text eol=lf

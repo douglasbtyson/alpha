@@ -5,3 +5,5 @@ data/
 *.log
 coverage/
 .DS_Store
+keys.env
+deploy/keys.env
