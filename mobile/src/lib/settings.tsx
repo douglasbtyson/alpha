@@ -19,9 +19,15 @@ interface Settings {
   /** Saves (or, when empty, removes) the token for the current server. */
   setToken(token: string): Promise<void>;
   setMode(mode: CheckMode): void;
+  /**
+   * "Crop photos before troonooz submission" (the owner asked for it in December 2026): each
+   * screenshot or photo opens on Home first, to crop, before it's sent. Off until turned on.
+   */
+  cropFirst: boolean;
+  setCropFirst(on: boolean): void;
 }
 
-const KEYS = { server: "troonooz.server", mode: "troonooz.mode" };
+const KEYS = { server: "troonooz.server", mode: "troonooz.mode", cropFirst: "troonooz.cropFirst" };
 
 // Tokens live in the iOS Keychain. The web preview (used only for testing) has no keychain.
 const secret = {
@@ -38,18 +44,20 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [token, setTokenState] = useState<string | null>(null);
   const [mode, setModeState] = useState<CheckMode>("quick");
   const [reduceMotion, setReduceMotion] = useState(false);
+  const [cropFirst, setCropFirstState] = useState(false);
 
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
-        const [s, m] = await Promise.all([AsyncStorage.getItem(KEYS.server), AsyncStorage.getItem(KEYS.mode)]);
+        const [s, m, crop] = await Promise.all([AsyncStorage.getItem(KEYS.server), AsyncStorage.getItem(KEYS.mode), AsyncStorage.getItem(KEYS.cropFirst)]);
         const origin = normalizeServer(s);
         const t = origin ? await secret.get(tokenKey(origin)).catch(() => null) : null;
         if (!alive) return;
         setServerState(origin);
         setTokenState(t || null);
         if (m === "quick" || m === "thorough") setModeState(m);
+        setCropFirstState(crop === "on");
       } finally {
         if (alive) setReady(true);
       }
@@ -92,11 +100,16 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     AsyncStorage.setItem(KEYS.mode, m).catch(() => {});
   }, []);
 
+  const setCropFirst = useCallback((on: boolean) => {
+    setCropFirstState(on);
+    AsyncStorage.setItem(KEYS.cropFirst, on ? "on" : "off").catch(() => {});
+  }, []);
+
   const client = useMemo(() => (server ? makeClient(server, token) : null), [server, token]);
 
   const value = useMemo<Settings>(
-    () => ({ ready, server, token, client, mode, reduceMotion, setServer, setToken, setMode }),
-    [ready, server, token, client, mode, reduceMotion, setServer, setToken, setMode],
+    () => ({ ready, server, token, client, mode, reduceMotion, setServer, setToken, setMode, cropFirst, setCropFirst }),
+    [ready, server, token, client, mode, reduceMotion, setServer, setToken, setMode, cropFirst, setCropFirst],
   );
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }

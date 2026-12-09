@@ -112,8 +112,18 @@ export function makeClient(server: string, token: string | null) {
     moreProducts: (id: string) => request<FindsAnswer>(`/api/reports/${encodeURIComponent(id)}/products/more`, { method: "POST" }, 120_000),
     /** Show More on Trending Posts: five more posts, answered with the whole list. */
     moreTrending: (id: string) => request<FindsAnswer>(`/api/reports/${encodeURIComponent(id)}/trending/more`, { method: "POST" }, 120_000),
-    /** Start a check of screenshots or photos (and any link or text that came with them). */
-    async check(input: { images: PickedImage[]; urls?: string[]; text?: string }, mode: CheckMode, source: "app" | "shortcut" = "app"): Promise<JobLinks> {
+    /**
+     * Start a check of screenshots or photos (and any link or text that came with them). `crops`
+     * (one box or null per picture, as fractions of the upright picture) has the server cut each
+     * picture first; its reply says how many it cut (`cropped`; missing from servers from before
+     * cropping, which scoop them whole).
+     */
+    async check(
+      input: { images: PickedImage[]; urls?: string[]; text?: string },
+      mode: CheckMode,
+      source: "app" | "shortcut" = "app",
+      crops?: ({ x: number; y: number; w: number; h: number } | null)[],
+    ): Promise<JobLinks> {
       const form = new FormData();
       for (const image of input.images) {
         if (Platform.OS === "web") {
@@ -126,6 +136,7 @@ export function makeClient(server: string, token: string | null) {
       }
       if (input.urls?.length) form.append("urls", JSON.stringify(input.urls));
       if (input.text) form.append("text", input.text);
+      if (crops?.some(Boolean)) form.append("crops", JSON.stringify(crops));
       form.append("source", source);
       form.append("mode", mode);
       return request<JobLinks>("/api/analyze", { method: "POST", body: form }, 120_000);

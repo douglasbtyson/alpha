@@ -356,6 +356,8 @@ export interface JobLinks {
   id: string;
   open_url: string;
   app_url?: string;
+  /** How many pictures the server cropped, when boxes were sent (servers from before cropping leave it out). */
+  cropped?: number;
 }
 
 /** A check running now, or finished in the last couple of minutes (GET /api/jobs). */

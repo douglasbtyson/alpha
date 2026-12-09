@@ -8,6 +8,7 @@ import { Sending, type SendState } from "../components/Sending";
 import { modeParam } from "../lib/incoming";
 import { sendProblem, serverProblem } from "../lib/send";
 import { useActiveChecks } from "../lib/activeChecks";
+import { askToCrop } from "../lib/cropQueue";
 import { useSettings } from "../lib/settings";
 
 /**
@@ -17,7 +18,7 @@ import { useSettings } from "../lib/settings";
  */
 export default function ScanScreen() {
   const params = useLocalSearchParams<{ mode?: string }>();
-  const { ready, client, mode: defaultMode } = useSettings();
+  const { ready, client, mode: defaultMode, cropFirst } = useSettings();
   const { refresh: refreshChecks } = useActiveChecks();
   const [state, setState] = useState<SendState>({ phase: "working", message: "Reading your screenshot…" });
   const started = useRef(false);
@@ -65,7 +66,7 @@ export default function ScanScreen() {
         }
         // Don't leave the screenshot sitting in the clipboard.
         void Clipboard.setStringAsync("").catch(() => {});
-        setState({ phase: "working", message: mode === "thorough" ? "Starting a thorough scoop…" : "Starting a quick scoop…" });
+        setState({ phase: "working", message: cropFirst ? "Opening your screenshot to crop…" : mode === "thorough" ? "Starting a thorough scoop…" : "Starting a quick scoop…" });
         let uri = image.data;
         if (Platform.OS !== "web") {
           temp = new File(Paths.cache, `backtap-${Date.now()}.jpg`);
@@ -73,7 +74,28 @@ export default function ScanScreen() {
           uri = temp.uri;
         }
         const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-        const job = await client.check({ images: [{ uri, name: `iphone-screenshot-${stamp}.jpg`, type: "image/jpeg" }] }, mode, "shortcut");
+        const screenshot = { uri, name: `iphone-screenshot-${stamp}.jpg`, type: "image/jpeg" };
+        // "Crop photos before troonooz submission" is on: crop it on Home first, which sends it.
+        if (cropFirst) {
+          const copy = temp;
+          temp = null;
+          askToCrop({
+            images: [screenshot],
+            mode,
+            source: "shortcut",
+            what: "screenshot",
+            cleanup: () => {
+              try {
+                copy?.delete();
+              } catch {
+                // Already gone; the system clears the cache folder too.
+              }
+            },
+          });
+          router.replace("/history");
+          return;
+        }
+        const job = await client.check({ images: [screenshot] }, mode, "shortcut");
         refreshChecks();
         router.replace({ pathname: "/report/[id]", params: { id: job.id } });
       } catch (err) {
@@ -86,7 +108,7 @@ export default function ScanScreen() {
         }
       }
     })();
-  }, [ready, client, defaultMode, params.mode]);
+  }, [ready, client, defaultMode, params.mode, cropFirst]);
 
   return (
     <>

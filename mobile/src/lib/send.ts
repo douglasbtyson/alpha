@@ -26,7 +26,7 @@ export async function serverProblem(client: Client): Promise<SendState | null> {
 }
 
 /** What to show when sending fails after the server answered. */
-export function sendProblem(err: unknown, what: string): SendState {
+export function sendProblem(err: unknown, what: string): Extract<SendState, { phase: "problem" }> {
   if (err instanceof ApiError && err.status === 0 && err.code === "network") {
     return {
       phase: "problem",

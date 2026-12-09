@@ -51,6 +51,7 @@ export function Button({
   disabled,
   busy,
   style,
+  color,
   accessibilityHint,
 }: {
   title: string;
@@ -59,11 +60,13 @@ export function Button({
   disabled?: boolean;
   busy?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** The words' color, when the button sits on something other than the page (the crop screen). */
+  color?: string;
   accessibilityHint?: string;
 }) {
   const c = useColors();
   const bg = kind === "primary" ? c.accent : kind === "secondary" ? c.surface2 : "transparent";
-  const fg = kind === "primary" ? c.onAccent : c.accent;
+  const fg = color ?? (kind === "primary" ? c.onAccent : c.accent);
   return (
     <Pressable
       accessibilityRole="button"
@@ -74,6 +77,31 @@ export function Button({
       style={({ pressed }) => [styles.button, { backgroundColor: bg, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }, style]}
     >
       {busy ? <ActivityIndicator color={fg} /> : <Text style={[styles.buttonText, { color: fg }]}>{title}</Text>}
+    </Pressable>
+  );
+}
+
+/**
+ * A checkbox with its words beside it: a rounded square, filled with its color (the accent unless
+ * given) and a check when checked. Used for Home's filters and Settings' crop option.
+ */
+export function CheckBox({ label, checked, color, onPress, style }: { label: string; checked: boolean; color?: string; onPress(): void; style?: StyleProp<ViewStyle> }) {
+  const c = useColors();
+  const fill = color ?? c.accent;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      aria-checked={checked}
+      accessibilityLabel={label}
+      hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+      style={({ pressed }) => [styles.check, { opacity: pressed ? 0.7 : 1 }, style]}
+    >
+      <View style={[styles.checkBox, { borderColor: checked ? fill : c.borderStrong, backgroundColor: checked ? fill : "transparent" }]}>
+        {checked ? <Text style={[styles.tick, { color: c.isDark ? c.bg : "#ffffff" }]}>✓</Text> : null}
+      </View>
+      <Text style={[styles.checkText, { color: c.text }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -118,6 +146,10 @@ const styles = StyleSheet.create({
   button: { minHeight: 48, paddingHorizontal: 18, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   buttonText: { fontSize: 17, fontWeight: "600" },
   card: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, padding: 16 },
+  check: { flexDirection: "row", alignItems: "center", gap: 7, minHeight: 32 },
+  checkBox: { width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  tick: { fontSize: 13, lineHeight: 15, fontWeight: "800" },
+  checkText: { fontSize: 15, fontWeight: "600", flexShrink: 1 },
   segmented: { flexDirection: "row", borderRadius: 10, padding: 3 },
   segment: { flex: 1, minHeight: 36, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   segmentText: { fontSize: 15, fontWeight: "600" },

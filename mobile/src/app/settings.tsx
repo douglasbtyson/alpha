@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput
 import { DoubleTapCard } from "../components/DoubleTapCard";
 import { PeopleCard } from "../components/PeopleCard";
 import { UpdatesCard } from "../components/UpdatesCard";
-import { Body, Button, Card, SectionLabel, Segmented } from "../components/ui";
+import { Body, Button, Card, CheckBox, SectionLabel, Segmented } from "../components/ui";
 import { makeClient } from "../lib/api";
 import { normalizeServer } from "../lib/server";
 import type { CheckMode } from "../lib/api";
@@ -13,7 +13,7 @@ import { useColors } from "../lib/theme";
 
 export default function SettingsScreen() {
   const c = useColors();
-  const { server, token, setServer, setToken, mode, setMode, reduceMotion } = useSettings();
+  const { server, token, setServer, setToken, mode, setMode, reduceMotion, cropFirst, setCropFirst } = useSettings();
   const [address, setAddress] = useState(server ?? "");
   // Never pre-filled: a saved token stays in the Keychain and is only replaced when you type a new one.
   const [tokenInput, setTokenInput] = useState("");
@@ -115,6 +115,16 @@ export default function SettingsScreen() {
             For screenshots and photos you scoop from the app.{" "}
             {mode === "quick" ? "Quick uses a lighter model and a few searches: usually under a minute." : "Thorough verifies the key claims with several searches: usually 1–2 minutes."}
             {reduceMotion ? " Reduce Motion is on, so the 3D tree won't turn by itself." : ""}
+          </Body>
+        </Card>
+
+        {/* Cropping before a scoop (the owner asked for this checkbox in December 2026). */}
+        <Card style={styles.gap}>
+          <CheckBox label="Crop photos before troonooz submission" checked={cropFirst} onPress={() => setCropFirst(!cropFirst)} />
+          <Body muted style={styles.small}>
+            {cropFirst
+              ? "Each screenshot or photo opens on Home first: drag the box around the part you want scooped, then tap Scoop It. This applies to Upload Scoop, the Share sheet, and a Back Tap shortcut that opens troonooz (one that sends straight to your computer can't be cropped)."
+              : "Turn this on to crop each screenshot or photo on Home before it's scooped (Upload Scoop, the Share sheet, and a Back Tap shortcut that opens troonooz)."}
           </Body>
         </Card>
 

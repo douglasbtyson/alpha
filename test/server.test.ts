@@ -173,6 +173,28 @@ describe("HTTP API", () => {
       await request(app).get("/api/reports/nope/thumbnail").expect(404);
     });
 
+    it("crops each picture to the box the app sends before the scoop, and says how many it cut", async () => {
+      const { app } = await makeApp();
+      const png = await solidPng(400, 800);
+      // The bottom half, then a second picture sent whole.
+      const res = await request(app)
+        .post("/api/analyze")
+        .attach("files", png, "post.png")
+        .attach("files", await solidPng(300, 300), "other.png")
+        .field("crops", JSON.stringify([{ x: 0, y: 0.5, w: 1, h: 0.5 }, null]))
+        .expect(202);
+      expect(res.body.cropped).toBe(1);
+      await waitForJob(res.body.id);
+      const img = await request(app).get(`/api/reports/${res.body.id}/original`).expect(200);
+      expect(img.headers["content-type"]).toBe("image/png");
+      const meta = await sharp(img.body).metadata();
+      expect([meta.width, meta.height]).toEqual([400, 400]);
+      // Without boxes, nothing is said about cropping (older apps).
+      const plain = await request(app).post("/api/analyze").attach("files", png, "post.png").expect(202);
+      expect(plain.body.cropped).toBeUndefined();
+      await waitForJob(plain.body.id);
+    });
+
     it("keeps the original screenshot of each audit and serves it full size", async () => {
       const { app, store } = await makeApp();
       const png = await solidPng(390, 844);

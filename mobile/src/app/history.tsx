@@ -1,11 +1,13 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
-import { Body, Button } from "../components/ui";
+import { CropScreen } from "../components/CropScreen";
+import { Body, Button, CheckBox } from "../components/ui";
 import { CONTENT_TYPES, OVERALL, auditTime, label, scoreText } from "../lib/labels";
 import { scorePaint } from "../lib/scoreColor";
 import { useActiveChecks } from "../lib/activeChecks";
 import { withAlpha } from "../lib/glass";
+import { usePendingCrop } from "../lib/cropQueue";
 import { keepFilter, keptFilter, passes, type ScoopFilter } from "../lib/scoopFilter";
 import { useSettings } from "../lib/settings";
 import { auditTitle } from "../lib/title";
@@ -33,6 +35,8 @@ export default function History() {
     setFilter(next);
   };
   const shown = useMemo(() => (reports ?? []).filter((r) => passes(r, filter)), [reports, filter]);
+  // Pictures waiting to be cropped ("Crop photos before troonooz submission" in Settings): the crop screen sits on top of Home.
+  const toCrop = usePendingCrop();
 
   const load = useCallback(async () => {
     if (!client) return;
@@ -83,9 +87,9 @@ export default function History() {
       {/* Which scoops to list: Products and Posts start checked, Score 70+ unchecked (the owner asked for these in December 2026). */}
       {server ? (
         <View style={styles.filters} accessibilityRole="toolbar" accessibilityLabel="Filter scoops">
-          <FilterBox label="Products" checked={filter.products} color={c.hue.violet} onPress={() => toggle("products")} />
-          <FilterBox label="Posts" checked={filter.posts} color={c.hue.sky} onPress={() => toggle("posts")} />
-          <FilterBox label="Score 70+" checked={filter.high} color={c.accent} onPress={() => toggle("high")} />
+          <CheckBox label="Products" checked={filter.products} color={c.hue.violet} onPress={() => toggle("products")} />
+          <CheckBox label="Posts" checked={filter.posts} color={c.hue.sky} onPress={() => toggle("posts")} />
+          <CheckBox label="Score 70+" checked={filter.high} color={c.accent} onPress={() => toggle("high")} />
         </View>
       ) : null}
       {error ? (
@@ -97,6 +101,8 @@ export default function History() {
   );
 
   return (
+    <>
+    {toCrop ? <CropScreen key={toCrop.key} request={toCrop} /> : null}
     <FlatList
       data={shown}
       keyExtractor={(r) => r.id}
@@ -108,26 +114,7 @@ export default function History() {
       initialNumToRender={8}
       windowSize={5}
     />
-  );
-}
-
-/** A checkbox with its word beside it: a rounded square, filled with its color and a check when checked. */
-function FilterBox({ label, checked, color, onPress }: { label: string; checked: boolean; color: string; onPress(): void }) {
-  const c = useColors();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
-      accessibilityLabel={label}
-      hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-      style={({ pressed }) => [styles.filter, { opacity: pressed ? 0.7 : 1 }]}
-    >
-      <View style={[styles.box, { borderColor: checked ? color : c.borderStrong, backgroundColor: checked ? color : "transparent" }]}>
-        {checked ? <Text style={[styles.tick, { color: c.isDark ? c.bg : "#ffffff" }]}>✓</Text> : null}
-      </View>
-      <Text style={[styles.filterText, { color: c.text }]}>{label}</Text>
-    </Pressable>
+    </>
   );
 }
 
@@ -176,10 +163,6 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 40, gap: 6 },
   head: { gap: 8, marginBottom: 4 },
   filters: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4, paddingVertical: 2 },
-  filter: { flexDirection: "row", alignItems: "center", gap: 7, minHeight: 32 },
-  box: { width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
-  tick: { fontSize: 13, lineHeight: 15, fontWeight: "800" },
-  filterText: { fontSize: 15, fontWeight: "600" },
   error: { fontSize: 15, marginTop: 6 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth },
   thumb: { width: 40, height: 40, borderRadius: 8 },

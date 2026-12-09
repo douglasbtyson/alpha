@@ -4,6 +4,7 @@ import { Sending, type SendState } from "../components/Sending";
 import { checkInputFromShare } from "../lib/incoming";
 import { localCopies, sendProblem, serverProblem } from "../lib/send";
 import { useActiveChecks } from "../lib/activeChecks";
+import { askToCrop } from "../lib/cropQueue";
 import { useSettings } from "../lib/settings";
 import { useIncomingShare } from "../lib/share";
 
@@ -15,7 +16,7 @@ const WAIT_MS = 4000;
  * or text for a scoop and shows the report.
  */
 export default function ShareScreen() {
-  const { ready, client, mode } = useSettings();
+  const { ready, client, mode, cropFirst } = useSettings();
   const { refresh: refreshChecks } = useActiveChecks();
   const share = useIncomingShare();
   const [state, setState] = useState<SendState>({ phase: "working", message: "Opening what you shared…" });
@@ -60,6 +61,14 @@ export default function ShareScreen() {
         setState(unreachable);
         return;
       }
+      // "Crop photos before troonooz submission" is on: crop the pictures on Home first, which sends them.
+      if (cropFirst && input.images.length) {
+        const copies = await localCopies(input.images);
+        share.reset();
+        askToCrop({ images: copies.images, urls: input.urls, text: input.text, mode, source: "app", what, cleanup: copies.cleanup });
+        router.replace("/history");
+        return;
+      }
       setState({ phase: "working", message: mode === "thorough" ? "Starting a thorough scoop…" : "Starting a quick scoop…" });
       const copies = await localCopies(input.images);
       try {
@@ -74,7 +83,7 @@ export default function ShareScreen() {
         copies.cleanup();
       }
     })();
-  }, [ready, share.ready, share.content, share.error, client, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, share.ready, share.content, share.error, client, mode, cropFirst]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>

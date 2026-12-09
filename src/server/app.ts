@@ -33,6 +33,7 @@ import { OWNER, People, visitorOf, type Person } from "./people.js";
 import { pickRecent, pickSimilar, RECENT, relatedAudit } from "./related.js";
 import { ID_RE, ReportStore, SetupStore, shortcutLink, type AnalysisRecord, type SetupInfo } from "./store.js";
 import { Finder, findKindOf } from "./finds.js";
+import { applyCrops, parseCrops } from "./crop.js";
 
 /**
  * Each model turn in a few words, for the server log:
@@ -297,7 +298,7 @@ export function createApp(deps: AppDeps): express.Express {
     });
   };
 
-  app.post("/api/analyze", requireAuth, (req, res, next) => multipart(req, res, next, () => handleAnalyze(req, res)));
+  app.post("/api/analyze", requireAuth, (req, res, next) => multipart(req, res, next, () => void handleAnalyze(req, res).catch(next)));
 
   /**
    * For the iPhone shortcut (and other one-tap clients): the screenshot is the
@@ -314,7 +315,7 @@ export function createApp(deps: AppDeps): express.Express {
         const body = (req.body ?? {}) as Record<string, unknown>;
         body.source ??= "shortcut";
         body.mode ??= typeof q.mode === "string" ? q.mode : "quick";
-        handleAnalyze(req, res);
+        void handleAnalyze(req, res).catch(next);
       });
       return;
     }
@@ -360,7 +361,7 @@ export function createApp(deps: AppDeps): express.Express {
     });
   });
 
-  const handleAnalyze = (req: Request, res: Response) => {
+  const handleAnalyze = async (req: Request, res: Response) => {
     if (jobs.runningCount() >= config.maxConcurrent) {
       res.status(429).json({ error: "busy", message: `Too many scoops are running (up to ${config.maxConcurrent} at once). Try again in a minute.` });
       return;
@@ -409,8 +410,14 @@ export function createApp(deps: AppDeps): express.Express {
     const sourceRaw = str(body.source);
     const source: InputSource =
       sourceRaw === "web" || sourceRaw === "extension" || sourceRaw === "shortcut" || sourceRaw === "app" ? sourceRaw : "api";
+    // Cropped on the iPhone first (the owner asked for this in December 2026): each picture is cut to
+    // its box before anything else sees it. The reply says how many were cut, so the app can tell an
+    // older troonooz that scooped them whole.
+    const crops = parseCrops(body.crops);
+    const uploads = (fileMap.files ?? []).map(toUpload);
+    const cut = crops.some(Boolean) ? await applyCrops(uploads, crops) : null;
     const input: AnalysisInput = {
-      files: (fileMap.files ?? []).map(toUpload),
+      files: cut ? cut.files : uploads,
       frames,
       imageUrls: parseList(body.image_urls).filter(isHttpUrl),
       text: str(body.text),
@@ -423,7 +430,7 @@ export function createApp(deps: AppDeps): express.Express {
     };
 
     const job = jobs.create(who(res).id);
-    res.status(202).json(jobLinks(job, req));
+    res.status(202).json({ ...jobLinks(job, req), ...(cut ? { cropped: cut.cropped } : {}) });
     void runJob(job, input, { reuse: parseBool(body.reuse, true) });
   };
 
