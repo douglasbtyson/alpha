@@ -1,3 +1,4 @@
+import { useRoute } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
@@ -8,6 +9,7 @@ import { ProductsScreen, TrendingScreen } from "./Finds";
 import { StarField } from "./StarField";
 import { Tree3D, type Head3D, type Kid3D } from "./Tree3D";
 import type { Client } from "../lib/api";
+import { setBarBack } from "../lib/barBack";
 import { withAlpha } from "../lib/glass";
 import { createSky } from "../lib/stars";
 import { useColors } from "../lib/theme";
@@ -75,6 +77,15 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
   // Closing a child screen (its ✕, or a tap on the scoop's own screen) goes back up to the scoop,
   // the page scrolling up while the child's screen shrinks away and the briefing unfolds (the owner
   // asked for this in December 2026).
+  // While Trending Posts or Similar Products is open, a yellow back arrow on the left of the title bar
+  // closes it and goes back up to the scoop (the owner asked for this in December 2026).
+  const routeKey = useRoute().key;
+  const altOpen = kid === "alternatives";
+  useEffect(() => {
+    if (!altOpen) return;
+    setBarBack(routeKey, { label: "Back to the scoop", onPress: () => setKid(null) });
+    return () => setBarBack(routeKey, null);
+  }, [altOpen, routeKey]);
   const lastKid = useRef<string | null>(kid);
   useEffect(() => {
     if (lastKid.current && !kid) scroll.current?.scrollTo({ y: 0, animated: !reduceMotion });

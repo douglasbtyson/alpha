@@ -117,6 +117,38 @@ export function scoreTone(score, rating) {
   return "bad";
 }
 
+/**
+ * The trust score's color by the score as shown (the owner asked for these in December 2026): 0–50
+ * red, 51–70 orange, 71–85 yellow, 86–100 green, each shading from its deeper to its brighter shade
+ * across its band (--score-*-lo and -hi in styles.css). Gray when there's nothing to verify or it
+ * couldn't be verified. The same as `scoreColor` in mobile/src/lib/scoreColor.ts.
+ */
+const SCORE_BANDS = [
+  [50, "red"],
+  [70, "orange"],
+  [85, "yellow"],
+  [100, "green"],
+];
+export function scoreColor(score, rating) {
+  if (rating === "unverifiable" || rating === "nothing_to_check") return "var(--neutral)";
+  const s = shownScore(score);
+  let from = 0;
+  for (const [to, name] of SCORE_BANDS) {
+    if (s <= to) {
+      const at = Math.round(((s - from) / (to - from)) * 100);
+      return `color-mix(in srgb, var(--score-${name}-hi) ${at}%, var(--score-${name}-lo))`;
+    }
+    from = to + 1;
+  }
+  return "var(--score-green-hi)";
+}
+
+/** A soft wash of the score's color, for behind it. */
+function scoreSoft(score, rating) {
+  if (rating === "unverifiable" || rating === "nothing_to_check") return "var(--neutral-soft)";
+  return `color-mix(in srgb, ${scoreColor(score, rating)} 14%, var(--surface))`;
+}
+
 const TONE_VAR = {
   good: "var(--good)",
   ok: "var(--ok)",
@@ -141,8 +173,8 @@ function trustMeter(score, rating) {
       h("span", {}, "Nothing to verify"),
     );
   }
-  const tone = scoreTone(score, rating);
-  const fill = h("span", { class: "trust-fill", style: { width: "0%", background: TONE_VAR[tone] } });
+  const color = scoreColor(score, rating);
+  const fill = h("span", { class: "trust-fill", style: { width: "0%", background: color } });
   const shown = shownScore(score);
   requestAnimationFrame(() => requestAnimationFrame(() => (fill.style.width = `${shown}%`)));
   return h(
@@ -152,7 +184,7 @@ function trustMeter(score, rating) {
       "div",
       { class: "trust-top" },
       h("span", { class: "trust-label" }, "Trust score"),
-      h("span", { class: "trust-value", style: { color: TONE_VAR[tone] } }, h("strong", {}, shown), h("span", { class: "trust-out-of" }, "/100")),
+      h("span", { class: "trust-value", style: { color } }, h("strong", {}, shown), h("span", { class: "trust-out-of" }, "/100")),
     ),
     h("div", { class: "trust-track" }, fill),
     h("div", { class: "trust-scale", "aria-hidden": "true" }, h("span", {}, "Untrustworthy"), h("span", {}, "Trustworthy")),
@@ -579,7 +611,7 @@ function renderStory(record) {
           h(
             "a",
             { href: `#/report/${m.id}` },
-            h("span", { class: `score-pill tone-${scoreTone(m.trust_score, m.rating)}`, "aria-label": scoreAria(m.trust_score, m.rating) }, scoreText(m.trust_score, m.rating)),
+            h("span", { class: "score-pill", style: { color: scoreColor(m.trust_score, m.rating), background: scoreSoft(m.trust_score, m.rating) }, "aria-label": scoreAria(m.trust_score, m.rating) }, scoreText(m.trust_score, m.rating)),
             h("span", { class: "related-text" }, h("span", { class: "related-title" }, m.headline), h("span", { class: "related-date" }, new Date(m.created_at).toLocaleString(), m.disputed ? " \u00b7 flagged as possibly wrong" : "")),
           ),
         ),
@@ -622,7 +654,7 @@ const SELLING = new Set(["advertisement", "marketplace_listing", "online_store"]
 /**
  * As in the app: Similar Products (the product on its maker's site, then similar products from other
  * brands, with price and AI Value) for something sold or promoted, Trending Posts (pages and social
- * posts people are sharing about the same story) for an article, post, or claim. What the app found
+ * posts people are sharing about similar stories) for an article, post, or claim. What the app found
  * after the scoop (`record.products`, `record.trending`) when it has looked, else the report's own
  * alternatives. Reports made before December 2026 have none.
  */

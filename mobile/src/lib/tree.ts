@@ -11,7 +11,7 @@
  *
  * Under the scoop's screen hang its two child screens (`kids`): Ask AI, a chat about the scoop with
  * three suggested questions (`questions`), and the alternatives: Similar Products for something sold
- * or promoted, Trending Posts (a short feed of pages and social posts about the same story) for an
+ * or promoted, Trending Posts (a short feed of pages and social posts about similar stories) for an
  * article, post, or claim. The owner asked for these in December 2026, in place of the Full Scoop.
  *
  * The rest of the report (`topics`) is still gathered into three sections with no scores of their
@@ -185,7 +185,7 @@ export interface AltItem {
   link?: BriefLink;
 }
 
-/** The alternatives' screen: Similar Products (products and sellers) or Trending Posts (pages and social posts about the same story). */
+/** The alternatives' screen: Similar Products (products and sellers) or Trending Posts (pages and social posts about similar stories). */
 export interface Alternatives {
   kind: "products" | "posts";
   title: string;
@@ -652,7 +652,7 @@ export function sellsSomething(r: Pick<Report, "vendor" | "product" | "content">
 }
 
 /**
- * What kind of scoop a My Scoops row is, for its color: something sold or promoted (products),
+ * What kind of scoop a Home row is, for its color: something sold or promoted (products),
  * a post, article, or claim (posts), or nothing to verify. Servers from December 2026 send it;
  * older ones are judged by the kind of material.
  */
@@ -665,7 +665,7 @@ export function scoopKind(s: Pick<RecordSummary, "kind" | "content_type" | "rati
 /**
  * The alternatives' screen, by what was scooped: Similar Products (the product on its maker's site,
  * then similar products from other brands) for something sold or promoted, Trending Posts (a short
- * feed of pages and social posts people are sharing about the same story) for an article, post, or
+ * feed of pages and social posts people are sharing about similar stories) for an article, post, or
  * claim. None for something with nothing to verify, or nothing sold and no claims made, unless the
  * report lists some anyway. These are the report's own; the screen looks up more once it's opened
  * (see lib/finds.ts) and shows these only when that finds nothing.

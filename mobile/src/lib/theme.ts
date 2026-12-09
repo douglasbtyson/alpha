@@ -28,12 +28,14 @@ const light = {
   tone: { good: "#15803d", ok: "#4d7c0f", caution: "#b45309", warn: "#c2410c", bad: "#b91c1c", neutral: "#64748b" } as Record<Tone, string>,
   toneSoft: { good: "#e6f4ea", ok: "#eef6e1", caution: "#fdf3e2", warn: "#fdece3", bad: "#fde8e8", neutral: "#eef1f5" } as Record<Tone, string>,
   /**
-   * My Scoops rows by kind (the owner asked for this in December 2026): product scoops light purple,
-   * post scoops light blue. A scoop with nothing to verify keeps the plain surface.
+   * Home's rows by kind (the owner asked for this in December 2026): product scoops light purple,
+   * post scoops light blue, at twice the opacity they first had (the owner asked for this in
+   * December 2026; once over white, #f4f0ff and #ebf6fd). A scoop with nothing to verify keeps the
+   * plain surface.
    */
   kind: {
-    products: { bg: "#f4f0ff", border: "#d9ccfb" },
-    posts: { bg: "#ebf6fd", border: "#b9e0f7" },
+    products: { bg: "#e9e1ff", border: "#b399f7" },
+    posts: { bg: "#d7edfb", border: "#73c1ef" },
   },
   /** The see-through panes the 3D tree's text sits on (see glass.ts). */
   glass: {
@@ -63,9 +65,10 @@ const dark: typeof light = {
   hue: { sky: "#38bdf8", violet: "#a78bfa", rose: "#f472b6", blue: "#60a5fa", yellow: "#facc15" },
   tone: { good: "#4ade80", ok: "#a3d65c", caution: "#fbbf24", warn: "#fb923c", bad: "#f87171", neutral: "#94a3b8" },
   toneSoft: { good: "#0f2d1b", ok: "#1e2b10", caution: "#33260b", warn: "#36190b", bad: "#3a1414", neutral: "#1f2732" },
+  // Twice the opacity they first had (#1f1a33 and #10222f over the surface).
   kind: {
-    products: { bg: "#1f1a33", border: "#3b2f63" },
-    posts: { bg: "#10222f", border: "#1f4258" },
+    products: { bg: "#291943", border: "#6143a3" },
+    posts: { bg: "#0b293b", border: "#29698d" },
   },
   glass: {
     isDark: true,

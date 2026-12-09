@@ -8,7 +8,7 @@ import type { PeopleInfo, SharedPerson } from "../lib/types";
 
 /**
  * Settings' People card. For the owner: everyone they share their computer with through Tailscale
- * (each has their own My Scoops and notifications), how many scoops each has made, and a button to
+ * (each has their own Home list of scoops and notifications), how many scoops each has made, and a button to
  * turn someone's access off. For anyone else: that their scoops are their own. Hidden when the
  * server is from before people were kept apart, or can't be reached.
  */
@@ -75,7 +75,7 @@ export function PeopleCard({ style }: { style?: object }) {
       </Text>
       {info.separating ? (
         <Body muted style={styles.small}>
-          Share your computer with someone in Tailscale and they get their own My Scoops: they don't see yours, and you don't see theirs. Their scoops are paid from your Claude
+          Share your computer with someone in Tailscale and they get their own Home, with their own scoops: they don't see yours, and you don't see theirs. Their scoops are paid from your Claude
           account.
         </Body>
       ) : (

@@ -1,6 +1,6 @@
 /**
  * Who is using troonooz: you (the owner), or someone you shared your computer with through
- * Tailscale. Each person has their own My Scoops, their own notifications, and their own running
+ * Tailscale. Each person has their own list of scoops (Home in the app), their own notifications, and their own running
  * scoops; nobody sees anyone else's.
  *
  * Nobody types a name or key. The iPhone reaches troonooz through `tailscale serve`, which tells

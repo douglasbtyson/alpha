@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { useActiveChecks } from "../lib/activeChecks";
 import { bannerFor } from "../lib/banner";
+import { scorePaint } from "../lib/scoreColor";
 import { useColors } from "../lib/theme";
 
 /**
@@ -34,7 +35,17 @@ export function CheckBanner({ viewing }: { viewing: string | null }) {
     router.push({ pathname: "/report/[id]", params: { id } });
   };
   const early = state.kind === "running" ? state.verdict : null;
-  const tone = state.kind === "done" ? c.tone[state.tone] : state.kind === "failed" ? c.tone.bad : early ? c.tone[early.tone] : c.accent;
+  // The score's color (red, orange, yellow or green by the score as shown) once there is one.
+  const tone =
+    state.kind === "done"
+      ? state.rating
+        ? scorePaint(state.score, state.rating, c).color
+        : c.tone.neutral
+      : state.kind === "failed"
+        ? c.tone.bad
+        : early
+          ? scorePaint(early.score, early.rating, c).color
+          : c.accent;
   const title =
     state.kind === "running"
       ? early

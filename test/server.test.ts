@@ -5,6 +5,7 @@ import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import sharp from "sharp";
 import { demoStreamer } from "../src/analysis/demo.js";
+import { TRENDING_VERSION } from "../src/analysis/finds.js";
 import { KnowledgeBase } from "../src/knowledge/base.js";
 import type { TriageRunner } from "../src/knowledge/triage.js";
 import type { Streamer } from "../src/analysis/analyzer.js";
@@ -299,7 +300,9 @@ describe("HTTP API", () => {
       expect((await request(app).get(`/api/reports/${id}`).expect(200)).body.trending).toBeNull();
       const fresh = await request(app).get(`/api/reports/${id}/trending`).expect(200);
       expect(fresh.body.trending.posts.map((p: { title: string }) => p.title)).not.toContain("Old 0");
-      expect(fresh.body.trending).toMatchObject({ shown: 4, version: 2 });
+      expect(fresh.body.trending).toMatchObject({ shown: 4, version: TRENDING_VERSION });
+      // None of them is about this same story.
+      expect(fresh.body.trending.posts.every((p: { about?: string }) => p.about === "related")).toBe(true);
       expect((await request(app).get(`/api/reports/${id}`).expect(200)).body.trending.shown).toBe(4);
       const list = await request(app).get("/api/reports").expect(200);
       expect(list.body.reports.find((r: { id: string }) => r.id === id).kind).toBe("posts");

@@ -99,7 +99,7 @@ export interface Reviews {
   source_url: string;
 }
 
-/** A similar product (a better product or seller) or a trending post (a page or social post about the same story), with why (reports from December 2026 on). */
+/** A similar product (a better product or seller) or a trending post (a page or social post about a similar story), with why (reports from December 2026 on). */
 export interface Alternative {
   /** A product or seller ("Apple Store"), or a post's headline ("Shark photo on flooded highway is fake"). */
   name: string;
@@ -152,7 +152,7 @@ export interface Report {
   green_flags?: string[];
   recommendations: string[];
   sources: Source[];
-  /** Similar Products (products, sellers) or Trending Posts (pages and social posts about the same story); reports made before December 2026 have none. */
+  /** Similar Products (products, sellers) or Trending Posts (pages and social posts about similar stories); reports made before December 2026 have none. */
   alternatives?: Alternative[];
   /** Three questions the reader might ask next, offered under Ask AI (reports made before December 2026 have none). */
   questions?: string[];
@@ -233,7 +233,7 @@ export interface ProductFinds {
   more?: boolean;
 }
 
-/** A page or social post people are sharing about the same story. */
+/** A page or social post people are sharing about a different but similar story. */
 export interface TrendingPost {
   title: string;
   /** About this very story (at most one, first), or a different but similar subject. */

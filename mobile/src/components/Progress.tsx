@@ -1,6 +1,7 @@
 import { Image, StyleSheet, Text, View } from "react-native";
 import { Badge, Body, Button, Card } from "./ui";
 import { OVERALL, label, scoreText, scoreTone, timeAgo } from "../lib/labels";
+import { scorePaint } from "../lib/scoreColor";
 import { useColors } from "../lib/theme";
 import type { MatchInfo } from "../lib/types";
 
@@ -27,7 +28,7 @@ export function MatchView({ match, onOpen, onFresh, busy }: { match: MatchInfo; 
             <Text style={[styles.draftHeadline, { color: c.text }]}>{match.headline}</Text>
             <Badge text={label(OVERALL, match.rating)[0]} tone={tone} />
           </View>
-          <Text style={[styles.draftScore, { color: c.tone[tone] }]}>{scoreText(match.trust_score, match.rating)}</Text>
+          <Text style={[styles.draftScore, { color: scorePaint(match.trust_score, match.rating, c).color }]}>{scoreText(match.trust_score, match.rating)}</Text>
         </View>
         <Button title="See that scoop" onPress={onOpen} />
         <Button title="Run a fresh scoop instead" kind="plain" onPress={onFresh} busy={busy} style={{ marginTop: 4 }} />
