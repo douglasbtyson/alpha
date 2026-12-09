@@ -1444,7 +1444,13 @@ function SubjectBox({
           accessibilityElementsHidden={insideOpacity < 0.05}
           style={[styles.insideClip, clip !== undefined ? { height: clip } : null]}
         >
-          <View onLayout={(e) => measure("inside", e.nativeEvent.layout.height)} style={[styles.inside, { borderTopColor: look.border, opacity: insideOpacity }]}>
+          {/* Once its height is known, the briefing hangs loose inside the fold so it always lays out
+              full height: on the iPhone, text squeezed into a folded box measures as if it were
+              that short, and the briefing then never unfolded again. */}
+          <View
+            onLayout={(e) => measure("inside", e.nativeEvent.layout.height)}
+            style={[styles.inside, clip !== undefined ? styles.insideLoose : null, { borderTopColor: look.border, opacity: insideOpacity }]}
+          >
             {inside}
           </View>
           {fold > 0.005 && fold < 0.995 ? <ScanLine color={c.hue.blue} opacity={Math.sin(Math.PI * fold)} /> : null}
@@ -1479,6 +1485,7 @@ const styles = StyleSheet.create({
   boxRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10 },
   inside: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 2 },
   insideClip: { overflow: "hidden" },
+  insideLoose: { position: "absolute", top: 0, left: 0, right: 0 },
   scan: { position: "absolute", left: 0, right: 0, bottom: 0, height: 44 },
   scanWash: { position: "absolute", left: 0, right: 0, bottom: 0, height: 44 },
   scanLine: { position: "absolute", left: 8, right: 8, bottom: 1, height: 2, borderRadius: 1 },
