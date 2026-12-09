@@ -22,32 +22,55 @@ your Droplet's page in DigitalOcean.
 
 ## 1. Before you start
 
-1. **A DigitalOcean Droplet**: Ubuntu 24.04 LTS, Basic → Regular, 2 GB, New York, with Backups on
+1. **A DigitalOcean Droplet**: Ubuntu 24.04 LTS, Basic → Regular, 2 GB (not smaller), with Backups on
    and your SSH key added.
-2. **A Tailscale auth key**: login.tailscale.com → Settings → Keys → Generate auth key, with
-   Reusable, Ephemeral and Tags all off.
-3. **A GitHub token**, so the server can download troonooz's image: github.com → your picture →
+2. **A GitHub token**, so the server can download troonooz's image: github.com → your picture →
    Settings → Developer settings → Personal access tokens → **Tokens (classic)** → Generate new token
    (classic). Note "troonooz server", Expiration "No expiration", tick only **read:packages**, then
-   Generate token and copy it.
-4. **The newest troonooz on your PC**: `.\scripts\windows\update.cmd` in the troonooz folder. It
+   Generate token and copy it. GitHub shows it only once.
+3. **The newest troonooz on your PC**: `.\scripts\windows\update.cmd` in the troonooz folder. It
    brings this `deploy` folder.
+
+A Tailscale auth key is optional: without one, the server is signed in to Tailscale with a link
+(step 2.4), which avoids a mistyped key.
 
 ## 2. Set up the server (about 15 minutes)
 
-From the troonooz folder on the PC:
+1. In Notepad, make a file named `keys.env` in the troonooz folder (Save as type: **All files**)
+   with your answers, one per line:
+   ```
+   ANTHROPIC_API_KEY=sk-ant-...
+   TROONOOZ_OWNER_LOGIN=you@example.com
+   GHCR_TOKEN=ghp_...
+   TS_AUTHKEY=
+   ```
+   (the Claude key is the `ANTHROPIC_API_KEY=` line of the PC's `.env`; leave `TS_AUTHKEY=` empty to
+   sign in with a link). Typing answers over ssh doesn't work in every Windows terminal, so the setup
+   reads this file instead, and deletes it on the server once read.
+2. From the troonooz folder on the PC:
+   ```
+   copy keys.env deploy\keys.env
+   scp -o StrictHostKeyChecking=accept-new -r deploy root@SERVER_IP:/root/troonooz-deploy
+   del keys.env, deploy\keys.env
+   ssh root@SERVER_IP "sed -i 's/\r$//' /root/troonooz-deploy/*.sh /root/troonooz-deploy/*.yml && bash /root/troonooz-deploy/setup.sh"
+   ```
+   (`accept-new` trusts the new server the first time without asking; the `sed` part removes
+   Windows line endings.)
+3. The setup takes a few minutes and ends with either troonooz's address or a
+   `https://login.tailscale.com/a/…` link.
+4. **Open the link** (if it printed one) and click **Connect**. The server joins your tailnet as
+   **troonooz-cloud**; check with
+   `ssh root@SERVER_IP "cd /opt/troonooz && docker compose exec -T tailscale tailscale status"`.
+5. **Keep it signed in**: login.tailscale.com → Machines → **troonooz-cloud** → **…** → **Disable key
+   expiry**. Otherwise Tailscale signs it out after a few months.
+6. Open `https://troonooz-cloud.<your tailnet>.ts.net` on the PC and run a scoop. The first load
+   takes about 20 seconds while it gets its certificate.
 
+If Tailscale on the server keeps restarting with "invalid key" in
+`docker compose logs tailscale`, the key was wrong: clear it and sign in with a link instead:
 ```
-scp -r deploy root@SERVER_IP:/root/troonooz-deploy
-ssh -t root@SERVER_IP "sed -i 's/\r$//' /root/troonooz-deploy/* && bash /root/troonooz-deploy/setup.sh"
+ssh root@SERVER_IP "cd /opt/troonooz && sed -i 's/^TS_AUTHKEY=.*/TS_AUTHKEY=/' .env && docker compose up -d --force-recreate && sleep 20 && docker compose logs tailscale 2>&1 | grep -A3 -i authenticate"
 ```
-
-Type `yes` if asked whether to trust the server. (`-t` lets the setup hide the keys as you paste them; the `sed` part removes Windows line endings from the scripts.) The setup asks for your Claude API key, the
-Tailscale key, your Tailscale email and the GitHub token (paste each and press Enter; keys don't
-show as you paste). It ends by printing troonooz's address, `https://troonooz-cloud.….ts.net`.
-Open that address in a browser on the PC and run a scoop to check.
-
-The server is now a machine named **troonooz-cloud** in your Tailscale admin console.
 
 ## 3. Rehearse with a copy of your data
 

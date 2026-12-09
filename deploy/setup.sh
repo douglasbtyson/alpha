@@ -28,17 +28,24 @@ chmod 0755 "$APP"/*.sh
 chown -R 1000:1000 "$APP/data"
 
 ask() { # ask VAR "question" [secret]
-  local current="${!1:-}"
-  if [ -n "$current" ]; then return; fi
+  # Already given (by keys.env or an earlier run), even if left empty on purpose.
+  if [ -n "${!1+x}" ]; then return; fi
   if [ "${3:-}" = secret ]; then read -r -s -p "$2: " "$1"; echo; else read -r -p "$2: " "$1"; fi
 }
+# Answers can come from a keys.env file next to this script (one NAME=value per line), so nothing
+# needs typing over ssh. It is read once, then deleted.
+if [ -f "$HERE/keys.env" ]; then
+  sed -i 's/\r$//; 1s/^\xEF\xBB\xBF//' "$HERE/keys.env"
+  set -a; . "$HERE/keys.env"; set +a
+  rm -f "$HERE/keys.env"
+fi
 # Keep what an earlier run saved.
 [ -f "$APP/.env" ] && set -a && . "$APP/.env" && set +a
 [ -f "$APP/troonooz.env" ] && set -a && . "$APP/troonooz.env" && set +a
 
 echo "== Your keys (typing is hidden for secrets; paste and press Enter) =="
 ask ANTHROPIC_API_KEY "Claude API key (sk-ant-...)" secret
-ask TS_AUTHKEY "Tailscale auth key (tskey-auth-...)" secret
+ask TS_AUTHKEY "Tailscale auth key (tskey-auth-..., or just Enter to sign in with a link)" secret
 ask TROONOOZ_OWNER_LOGIN "Your Tailscale account email"
 ask GHCR_TOKEN "GitHub token with read:packages (ghp_...)" secret
 
@@ -103,5 +110,14 @@ ADDR="$(docker compose exec -T tailscale tailscale status --json 2>/dev/null | s
 echo
 docker compose logs --tail 8 troonooz
 echo
-echo "Done. troonooz is at: https://${ADDR:-<this server name>.<your tailnet>.ts.net}"
-echo "Open it in a browser on any of your Tailscale devices."
+if [ -z "$ADDR" ]; then
+  echo "Tailscale isn't signed in yet. Open this link and click Connect:"
+  docker compose logs tailscale 2>&1 | grep -o 'https://login.tailscale.com/a/[A-Za-z0-9]*' | tail -n1
+  echo "(If it says \"invalid key\", the Tailscale key was wrong: run"
+  echo "  sed -i 's/^TS_AUTHKEY=.*/TS_AUTHKEY=/' /opt/troonooz/.env && cd /opt/troonooz && docker compose up -d --force-recreate"
+  echo " and open the link it then logs: docker compose logs tailscale | grep login.tailscale.com)"
+else
+  echo "Done. troonooz is at: https://$ADDR"
+  echo "Open it in a browser on any of your Tailscale devices."
+fi
+echo "Then, at login.tailscale.com -> Machines -> troonooz-cloud -> ... -> Disable key expiry."
