@@ -45,6 +45,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     maxImages: 40,
     videoFrames: 4,
     maxConcurrent: 3,
+    shutdownSeconds: 120,
     ...overrides,
   };
 }

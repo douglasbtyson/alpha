@@ -100,6 +100,13 @@ Two Windows settings help keep troonooz reachable:
 
 If troonooz is already running and you start a second copy, the second copy says so and exits.
 
+### Run troonooz in the cloud instead
+
+To have troonooz work while the PC is off, run it on a small cloud server (a DigitalOcean Droplet,
+about $15 a month). It stays private behind Tailscale, so the iPhone app, Back Tap, notifications
+and sharing work the same, and it updates and backs itself up each night. The steps, including
+moving your scoops over and switching back, are in [deploy/README.md](deploy/README.md).
+
 ### Keep troonooz up to date automatically
 
 A troonooz folder downloaded as a zip has to be downloaded again for every change. Turn it into a Git copy once and it updates itself from GitHub each time it starts:
@@ -326,6 +333,7 @@ All settings are environment variables; `.env` is loaded automatically. See `.en
 | `TROONOOZ_MAX_IMAGES` | `40` | Images sent to Claude per scoop (after tiling and frame sampling) |
 | `TROONOOZ_VIDEO_FRAMES` | `8` | Frames sampled per server-processed video |
 | `TROONOOZ_MAX_CONCURRENT` | `3` | Concurrent scoops (more get HTTP 429) |
+| `TROONOOZ_SHUTDOWN_SECONDS` | `120` | On a stop or restart, how long running scoops may take to finish first (new ones get HTTP 503 meanwhile). A second Ctrl+C stops at once |
 | `TROONOOZ_DATA_DIR` | `data` | Where reports are stored |
 | `TROONOOZ_PUBLIC_URL` | – | Address put in links for other apps (the iPhone Shortcut). Worked out from each request when unset. |
 | `TROONOOZ_DEMO` | `0` | Fixed sample reports, no API calls |

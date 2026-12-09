@@ -1,0 +1,133 @@
+# Run troonooz in the cloud
+
+troonooz can run on a small cloud server instead of your PC, so it works when the PC is off. It runs
+the same way it does on the PC: privately, through Tailscale, with nothing on the public internet. Your
+iPhone app, Back Tap shortcut, notifications and the people you share troonooz with keep working.
+
+What runs on the server, in Docker:
+
+- **tailscale** joins your tailnet and serves troonooz over HTTPS (`serve.json`), as
+  `tailscale serve` does on the PC. It adds the Tailscale-User-Login header that keeps each person's
+  scoops apart.
+- **troonooz**, built by GitHub (`.github/workflows/server-image.yml`) as the private image
+  `ghcr.io/douglasbtyson/troonooz`. It shares Tailscale's network, so Tailscale reaches it on
+  127.0.0.1, which is the only place troonooz trusts that header from.
+
+Everything troonooz keeps is in `/opt/troonooz/data`, the same `data` folder as on the PC. The
+server updates itself at 4:00 AM New York time (`update.sh`) and backs up `data` at 3:30 AM
+(`backup.sh`). Running scoops finish before troonooz restarts.
+
+The commands below are for PowerShell on your Windows PC. Replace `SERVER_IP` with the IP address on
+your Droplet's page in DigitalOcean.
+
+## 1. Before you start
+
+1. **A DigitalOcean Droplet**: Ubuntu 24.04 LTS, Basic → Regular, 2 GB, New York, with Backups on
+   and your SSH key added.
+2. **A Tailscale auth key**: login.tailscale.com → Settings → Keys → Generate auth key, with
+   Reusable, Ephemeral and Tags all off.
+3. **A GitHub token**, so the server can download troonooz's image: github.com → your picture →
+   Settings → Developer settings → Personal access tokens → **Tokens (classic)** → Generate new token
+   (classic). Note "troonooz server", Expiration "No expiration", tick only **read:packages**, then
+   Generate token and copy it.
+4. **The newest troonooz on your PC**: `.\scripts\windows\update.cmd` in the troonooz folder. It
+   brings this `deploy` folder.
+
+## 2. Set up the server (about 15 minutes)
+
+From the troonooz folder on the PC:
+
+```
+scp -r deploy root@SERVER_IP:/root/troonooz-deploy
+ssh root@SERVER_IP "bash /root/troonooz-deploy/setup.sh"
+```
+
+Type `yes` if asked whether to trust the server. The setup asks for your Claude API key, the
+Tailscale key, your Tailscale email and the GitHub token (paste each and press Enter; keys don't
+show as you paste). It ends by printing troonooz's address, `https://troonooz-cloud.….ts.net`.
+Open that address in a browser on the PC and run a scoop to check.
+
+The server is now a machine named **troonooz-cloud** in your Tailscale admin console.
+
+## 3. Rehearse with a copy of your data
+
+While troonooz still runs on the PC, copy its data to the server. In the troonooz folder on the PC:
+
+```
+tar -czf troonooz-data.tgz data
+scp troonooz-data.tgz root@SERVER_IP:/opt/troonooz/
+ssh root@SERVER_IP "/opt/troonooz/import-data.sh /opt/troonooz/troonooz-data.tgz"
+```
+
+Then, in the iPhone app, menu button → Settings → server address → the troonooz-cloud address.
+Check that Home lists your scoops, open one, and try Ask AI and Similar Products or Trending Posts.
+Run a scoop from the app with Upload Scoop and check the notification arrives. Then set the
+server address back to the PC's.
+
+## 4. Switch over (about 20 minutes)
+
+Pick a time you're not scooping.
+
+1. **Snapshot the server**: DigitalOcean → your Droplet → Snapshots → Take live snapshot.
+2. **Stop troonooz on the PC**: close the troonooz window, then in the troonooz folder:
+   ```
+   .\scripts\windows\uninstall-autostart.cmd
+   tailscale serve reset
+   ```
+3. **Copy the data one last time**, with the same three commands as in step 3.
+4. **Give the server the PC's name** in the Tailscale admin console (login.tailscale.com →
+   Machines):
+   1. The PC (**desktop-pk918rb**) → … → Edit machine name → turn off "Auto-generate from OS
+      hostname" → `desktop-pk918rb-old` → Update name.
+   2. **troonooz-cloud** → … → Edit machine name → turn off "Auto-generate" → `desktop-pk918rb` →
+      Update name.
+5. **Restart the server's Tailscale** so it gets a certificate for its new name:
+   ```
+   ssh root@SERVER_IP "cd /opt/troonooz && docker compose up -d --force-recreate"
+   ```
+6. **Check**: double-tap the back of the iPhone. The scoop should run and notify as before; nothing
+   on the phone changes, because its address now leads to the server.
+7. **Friends**: in Machines, the new **desktop-pk918rb** → … → Share… and send them the invite.
+   Shares belong to a machine, so the PC's old share doesn't carry over. Their app's address stays
+   the same.
+
+## 5. If something goes wrong (rollback)
+
+Any time while the PC still has troonooz:
+
+1. Pack the server's data (it includes scoops made since the switch) and bring it to the PC. In the
+   troonooz folder on the PC:
+   ```
+   ssh root@SERVER_IP "/opt/troonooz/export-data.sh"
+   scp root@SERVER_IP:/opt/troonooz/troonooz-data-export.tgz .
+   Rename-Item data data-before-rollback
+   tar -xzf troonooz-data-export.tgz
+   ```
+2. In Tailscale's Machines, rename the server back to `troonooz-cloud` and the PC back to
+   `desktop-pk918rb`.
+3. On the PC: `tailscale serve --bg 8787`, then `.\scripts\windows\install-autostart.cmd`, and sign
+   out and back in to Windows (or start `scripts\windows\troonooz-autostart.cmd`).
+
+## Everyday
+
+All of these run on the PC.
+
+| To | Run |
+| --- | --- |
+| See what troonooz is doing | `ssh root@SERVER_IP "cd /opt/troonooz && docker compose logs --tail 50 troonooz"` |
+| Update now instead of at 4:00 AM | `ssh root@SERVER_IP /opt/troonooz/update.sh` |
+| Restart troonooz | `ssh root@SERVER_IP "cd /opt/troonooz && docker compose restart troonooz"` |
+| Change a setting | `ssh root@SERVER_IP` then `nano /opt/troonooz/troonooz.env` (Ctrl+O, Enter, Ctrl+X to save), then `cd /opt/troonooz && docker compose up -d` |
+| Back up now | `ssh root@SERVER_IP /opt/troonooz/backup.sh` |
+| Get a backup | `scp root@SERVER_IP:/opt/troonooz/backups/troonooz-data-2026-12-20.tgz .` (with the date you want) |
+| See the newest scoops' timings | `ssh root@SERVER_IP "ls -t /opt/troonooz/data/reports/*.json \| head"` |
+
+Settings in `troonooz.env` are the same as in the PC's `.env` (see the main README's
+Configuration). `HOST`, `PORT` and `TROONOOZ_DATA_DIR` are set by `docker-compose.yml`.
+
+### Backups off the server (optional)
+
+Nightly backups stay on the server for 14 nights, and DigitalOcean's weekly backups copy the whole
+server. To also keep a copy elsewhere, set up an rclone remote named `offsite` (for example a
+DigitalOcean Spaces bucket): `ssh root@SERVER_IP` then `rclone config`, and follow its questions with
+the bucket's access key. `backup.sh` then copies each backup there too and keeps 30 days.
