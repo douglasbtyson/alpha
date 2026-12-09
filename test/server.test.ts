@@ -467,6 +467,23 @@ describe("HTTP API", () => {
     expect(res.body.error).toBe("busy");
   });
 
+  it("turns new scoops away while restarting, and drains running ones", async () => {
+    const { app } = await makeApp();
+    const running = jobs.create();
+    const drained = jobs.drain(2000, 10);
+    const res = await request(app).post("/api/analyze").field("text", "x").expect(503);
+    expect(res.body.error).toBe("restarting");
+    expect(res.headers["retry-after"]).toBe("30");
+    await request(app).post("/api/scan").set("Content-Type", "image/png").send(await solidPng(10, 10)).expect(503);
+    running.done();
+    expect(await drained).toBe(0);
+  });
+
+  it("stops waiting for running scoops after the shutdown timeout", async () => {
+    jobs.create();
+    expect(await jobs.drain(30, 5)).toBe(1);
+  });
+
   it("allows browser-extension origins only", async () => {
     const { app } = await makeApp();
     const ext = await request(app).options("/api/analyze").set("Origin", "chrome-extension://abcdef").expect(204);

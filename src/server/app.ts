@@ -206,6 +206,20 @@ export function createApp(deps: AppDeps): express.Express {
     next();
   });
 
+  /** Turns a new scoop away (and says so) while the server restarts or too many are running. */
+  const refuseIfBusy = (res: Response): boolean => {
+    if (jobs.draining) {
+      res.setHeader("Retry-After", "30");
+      res.status(503).json({ error: "restarting", message: "troonooz is restarting to update. Try again in a minute." });
+      return true;
+    }
+    if (jobs.runningCount() >= config.maxConcurrent) {
+      res.status(429).json({ error: "busy", message: `Too many scoops are running (up to ${config.maxConcurrent} at once). Try again in a minute.` });
+      return true;
+    }
+    return false;
+  };
+
   const tokenOk = (req: Request): boolean => {
     if (!config.apiToken) return true;
     const header = req.headers.authorization ?? "";
@@ -335,10 +349,7 @@ export function createApp(deps: AppDeps): express.Express {
         });
         return;
       }
-      if (jobs.runningCount() >= config.maxConcurrent) {
-        res.status(429).json({ error: "busy", message: `Too many scoops are running (up to ${config.maxConcurrent} at once). Try again in a minute.` });
-        return;
-      }
+      if (refuseIfBusy(res)) return;
       const type = String(req.headers["content-type"] ?? "application/octet-stream").split(";")[0]!.trim().toLowerCase();
       const shared = type.startsWith("text/") ? buf.toString("utf8").trim() : "";
       const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
@@ -361,10 +372,7 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   const handleAnalyze = (req: Request, res: Response) => {
-    if (jobs.runningCount() >= config.maxConcurrent) {
-      res.status(429).json({ error: "busy", message: `Too many scoops are running (up to ${config.maxConcurrent} at once). Try again in a minute.` });
-      return;
-    }
+    if (refuseIfBusy(res)) return;
     const body = (req.body ?? {}) as Record<string, unknown>;
     const fileMap = (req.files ?? {}) as Record<string, Express.Multer.File[]>;
     const toUpload = (f: Express.Multer.File): UploadedFile => ({
@@ -944,10 +952,7 @@ export function createApp(deps: AppDeps): express.Express {
       res.status(404).json({ error: "not_found", message: "This scoop can no longer be re-run. Submit the content again." });
       return;
     }
-    if (jobs.runningCount() >= config.maxConcurrent) {
-      res.status(429).json({ error: "busy", message: `Too many scoops are running (up to ${config.maxConcurrent} at once). Try again in a minute.` });
-      return;
-    }
+    if (refuseIfBusy(res)) return;
     const job = jobs.create(previous.person);
     res.status(202).json(jobLinks(job, req));
     const { input: retainedInput, evidence, linkTo, signature } = previous.retained;

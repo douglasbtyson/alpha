@@ -101,3 +101,25 @@ server.on("error", (err: NodeJS.ErrnoException) => {
   }
   process.exit(1);
 });
+
+/**
+ * A clean stop (Docker sends SIGTERM on every deploy and restart; Ctrl+C sends SIGINT): stop taking
+ * new scoops, let the running ones finish for up to TROONOOZ_SHUTDOWN_SECONDS, then close the
+ * knowledge base and exit. A second signal stops at once.
+ */
+let stopping = false;
+const shutdown = async (signal: string) => {
+  if (stopping) process.exit(1);
+  stopping = true;
+  const running = jobs.runningCount();
+  console.log(`${signal}: stopping troonooz${running ? ` after ${running} running scoop${running === 1 ? "" : "s"} finish (up to ${config.shutdownSeconds}s)` : ""}.`);
+  const left = await jobs.drain(config.shutdownSeconds * 1000);
+  if (left) console.warn(`Stopping with ${left} scoop${left === 1 ? "" : "s"} still running.`);
+  server.close();
+  server.closeAllConnections();
+  knowledge?.close();
+  jobs.close();
+  process.exit(0);
+};
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));

@@ -108,6 +108,8 @@ export class Job extends EventEmitter {
 export class JobStore {
   private readonly jobs = new Map<string, Job>();
   private readonly timer: NodeJS.Timeout;
+  /** Set while the server shuts down: running scoops finish, new ones are turned away. */
+  draining = false;
 
   constructor(private readonly ttlMs = 60 * 60 * 1000) {
     this.timer = setInterval(() => this.sweep(), 5 * 60 * 1000);
@@ -141,6 +143,18 @@ export class JobStore {
     for (const [id, job] of this.jobs) {
       if (job.finishedAt !== null && now - job.finishedAt > this.ttlMs) this.jobs.delete(id);
     }
+  }
+
+  /**
+   * Stop taking new scoops and wait for the running ones to finish (or for `timeoutMs`), so a
+   * restart (a cloud deploy, a server update) doesn't cut a scoop off halfway. Resolves with the
+   * number still running when it gave up.
+   */
+  async drain(timeoutMs: number, pollMs = 500): Promise<number> {
+    this.draining = true;
+    const until = Date.now() + timeoutMs;
+    while (this.runningCount() > 0 && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, pollMs));
+    return this.runningCount();
   }
 
   close(): void {

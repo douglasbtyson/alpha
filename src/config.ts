@@ -81,6 +81,8 @@ export interface Config {
   videoFrames: number;
   /** Scoops allowed to run at once; further requests get HTTP 429. */
   maxConcurrent: number;
+  /** On a stop or restart, how long running scoops may take to finish before troonooz exits anyway. */
+  shutdownSeconds: number;
 }
 
 function int(name: string, fallback: number): number {
@@ -158,5 +160,6 @@ export function loadConfig(): Config {
     maxImages: int("TROONOOZ_MAX_IMAGES", 40),
     videoFrames: int("TROONOOZ_VIDEO_FRAMES", 8),
     maxConcurrent: int("TROONOOZ_MAX_CONCURRENT", 3),
+    shutdownSeconds: int("TROONOOZ_SHUTDOWN_SECONDS", 120),
   };
 }
