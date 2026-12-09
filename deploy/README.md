@@ -39,10 +39,10 @@ From the troonooz folder on the PC:
 
 ```
 scp -r deploy root@SERVER_IP:/root/troonooz-deploy
-ssh root@SERVER_IP "bash /root/troonooz-deploy/setup.sh"
+ssh -t root@SERVER_IP "sed -i 's/\r$//' /root/troonooz-deploy/* && bash /root/troonooz-deploy/setup.sh"
 ```
 
-Type `yes` if asked whether to trust the server. The setup asks for your Claude API key, the
+Type `yes` if asked whether to trust the server. (`-t` lets the setup hide the keys as you paste them; the `sed` part removes Windows line endings from the scripts.) The setup asks for your Claude API key, the
 Tailscale key, your Tailscale email and the GitHub token (paste each and press Enter; keys don't
 show as you paste). It ends by printing troonooz's address, `https://troonooz-cloud.….ts.net`.
 Open that address in a browser on the PC and run a scoop to check.
