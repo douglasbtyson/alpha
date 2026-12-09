@@ -45,7 +45,7 @@ describe("check status banner", () => {
 
   it("announces a finished check's verdict for a minute", () => {
     const b = bannerFor([done("j1", 10, { report_id: "j1", rating: "questionable", trust_score: 38, headline: "Likely AI-made ad" })], opts);
-    expect(b).toEqual({ kind: "done", jobId: "j1", reportId: "j1", title: "Questionable · 57", headline: "Likely AI-made ad", tone: "warn" });
+    expect(b).toEqual({ kind: "done", jobId: "j1", reportId: "j1", title: "Questionable · 57", headline: "Likely AI-made ad", tone: "warn", score: 38, rating: "questionable" });
     const nothing = bannerFor([done("j2", 5, { report_id: "j2", rating: "nothing_to_check", trust_score: 50, headline: "A chat" })], opts);
     expect(nothing).toMatchObject({ title: "Nothing to verify", tone: "neutral" });
     const matched = bannerFor([{ ...done("j3", 5, { report_id: "earlier", rating: "untrustworthy", trust_score: 8, headline: "Recycled hoax", matched: true }), status: "matched" }], opts);

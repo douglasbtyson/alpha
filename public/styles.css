@@ -26,6 +26,17 @@
   --bad-soft: #fde8e8;
   --neutral: #64748b;
   --neutral-soft: #eef1f5;
+  /* The trust score's colors by the score as shown (the owner asked for these in December 2026):
+     0–50 red, 51–70 orange, 71–85 yellow, 86–100 green, each from its deeper shade (lo) to its
+     brighter one (hi) across its band. The same as SCORE_BANDS in mobile/src/lib/scoreColor.ts. */
+  --score-red-lo: #991b1b;
+  --score-red-hi: #dc2626;
+  --score-orange-lo: #c2410c;
+  --score-orange-hi: #ea580c;
+  --score-yellow-lo: #a16207;
+  --score-yellow-hi: #ca8a04;
+  --score-green-lo: #166534;
+  --score-green-hi: #16a34a;
 
   --radius: 14px;
   --radius-sm: 9px;
@@ -63,6 +74,14 @@
     --bad-soft: #3a1414;
     --neutral: #94a3b8;
     --neutral-soft: #1f2732;
+    --score-red-lo: #dc2626;
+    --score-red-hi: #f87171;
+    --score-orange-lo: #ea580c;
+    --score-orange-hi: #fb923c;
+    --score-yellow-lo: #ca8a04;
+    --score-yellow-hi: #facc15;
+    --score-green-lo: #16a34a;
+    --score-green-hi: #4ade80;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.25);
     color-scheme: dark;
   }

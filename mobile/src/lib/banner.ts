@@ -6,7 +6,7 @@ import type { ActiveJob } from "./types";
 export type BannerState =
   | { kind: "none" }
   | { kind: "running"; jobId: string; others: number; elapsed: string; step: string | null; verdict: RunningVerdict | null }
-  | { kind: "done"; jobId: string; reportId: string; title: string; headline: string; tone: Tone }
+  | { kind: "done"; jobId: string; reportId: string; title: string; headline: string; tone: Tone; score: number; rating: string }
   | { kind: "failed"; jobId: string; message: string };
 
 /** The verdict of a scoop that's still being written: it shows as soon as its headline is settled. */
@@ -15,6 +15,9 @@ export interface RunningVerdict {
   title: string;
   headline: string;
   tone: Tone;
+  /** Claude's score and rating, for the score's color (`scorePaint`). */
+  score: number;
+  rating: string;
 }
 
 /** "Likely scam store · 18", or the rating's word ("Untrustworthy · 18") when there's no tag; the score as shown. */
@@ -62,7 +65,7 @@ export function bannerFor(jobs: ActiveJob[], opts: { now: number; dismissed: Rea
       // As soon as the verdict's headline is written, the banner says so (the owner asked for this in December 2026).
       verdict:
         top.verdict && top.verdict.headline
-          ? { title: verdictTitle(top.verdict.rating, top.verdict.trust_score, top.verdict.tag), headline: top.verdict.headline, tone: scoreTone(top.verdict.trust_score, top.verdict.rating) }
+          ? { title: verdictTitle(top.verdict.rating, top.verdict.trust_score, top.verdict.tag), headline: top.verdict.headline, tone: scoreTone(top.verdict.trust_score, top.verdict.rating), score: top.verdict.trust_score, rating: top.verdict.rating }
           : null,
     };
   }
@@ -83,5 +86,7 @@ export function bannerFor(jobs: ActiveJob[], opts: { now: number; dismissed: Rea
     title: last.status === "matched" ? `Scooped before: ${title}` : title,
     headline: r?.headline ?? "Tap to see the result.",
     tone: rating ? scoreTone(score, rating) : "neutral",
+    score,
+    rating,
   };
 }

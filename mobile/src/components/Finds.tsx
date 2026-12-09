@@ -236,7 +236,7 @@ function Thumb({ uri, initial, color, cover }: { uri: string | null; initial: st
 }
 
 /**
- * Trending Posts: a feed of pages and social posts people are sharing about the same story. Each is
+ * Trending Posts: a feed of pages and social posts people are sharing about different but similar stories. Each is
  * who posted it in light blue, a colon, and its headline in bold, on one line ("AP News: Shark photo
  * is from 2011"), then under it when it was posted, what it adds, and how widely it's shared (the
  * owner asked for this in December 2026; who posted it shows only once). Tap one to open it. Under

@@ -124,8 +124,9 @@ describe("Similar Products and Trending Posts", () => {
     expect(findInstruction("products")).toMatch(/maker's own website/);
     expect(findInstruction("products")).toMatch(/never the same brand/);
     expect(findInstruction("trending")).toMatch(/3-5/);
-    expect(findInstruction("trending")).toMatch(/exactly one about this same story/);
-    expect(findInstruction("trending")).toMatch(/the rest about different but similar subjects/);
+    expect(findInstruction("trending")).toMatch(/every one about a different but similar story/);
+    expect(findInstruction("trending")).toMatch(/None about this same story/);
+    expect(findInstruction("trending")).not.toMatch(/exactly one about this same story/);
     const more = findInstruction("more", [{ name: "Acme Sweater", brand: "Acme" } as FoundProduct]);
     expect(more).toContain("Acme Sweater (Acme)");
     expect(more).toMatch(/5 more/);
@@ -134,7 +135,7 @@ describe("Similar Products and Trending Posts", () => {
     const morePosts = findInstruction("more-trending", [{ title: "Shark photo is from 2011", source: "AP News", url: "https://apnews.com/a" } as TrendingPost]);
     expect(morePosts).toContain("AP News: Shark photo is from 2011 (https://apnews.com/a)");
     expect(morePosts).toMatch(/5 more pages and social posts/);
-    expect(morePosts).toMatch(/different but similar subjects .*not this same story/);
+    expect(morePosts).toMatch(/different but similar story .*never this same story/);
   });
 
   it("asks the find model with a few searches and the list tool, Similar Products at a higher effort than Trending Posts", async () => {
@@ -267,7 +268,7 @@ describe("Similar Products and Trending Posts", () => {
     expect(next.searches).toEqual(["shark highway reddit"]);
   });
 
-  it("keeps one post about this same story, first, and the rest about similar subjects; Show More finds only similar subjects", () => {
+  it("leaves out posts about this same story: every one is about a different but similar story", () => {
     const ledger = ledgerOf("https://a.com/1", "https://b.com/2", "https://c.com/3", "https://d.com/4");
     const post = (title: string, url: string, about?: string) => ({ title, about, source: `Outlet ${title}`, what: "", url, kind: "news", posted: "", engagement: "" });
     const first = cleanTrending(
@@ -275,7 +276,6 @@ describe("Similar Products and Trending Posts", () => {
       ledger,
     );
     expect(first.map((p) => [p.title, p.about])).toEqual([
-      ["The story", "same_story"],
       ["Related one", "related"],
       ["Unmarked", "related"],
     ]);
@@ -334,13 +334,15 @@ describe("Similar Products and Trending Posts", () => {
     expect(findInstruction("trending")).toMatch(/at most 2 from any one source/i);
     expect(findInstruction("more-trending")).toMatch(/at most 2 from any one source/i);
     const ledger = ledgerOf(...Array.from({ length: 8 }, (_, i) => `https://site${i}.example/a`));
-    const many = cleanTrending({ posts: Array.from({ length: 8 }, (_, i) => ({ title: `Post ${i}`, about: i ? "related" : "same_story", source: `Outlet ${i}`, what: "", url: `https://site${i}.example/a`, kind: "news", posted: "", engagement: "" })) }, ledger);
+    const many = cleanTrending({ posts: Array.from({ length: 8 }, (_, i) => ({ title: `Post ${i}`, about: "related", source: `Outlet ${i}`, what: "", url: `https://site${i}.example/a`, kind: "news", posted: "", engagement: "" })) }, ledger);
     expect(many).toHaveLength(FIND_LIMITS.firstPosts);
     expect(FIND_LIMITS.firstPosts).toBe(5);
     const fresh = demoTrending(record);
     expect(fresh.version).toBe(TRENDING_VERSION);
     expect(currentTrending(fresh)).toBe(fresh);
     expect(currentTrending({ ...fresh, version: undefined })).toBeNull();
+    // Lists that kept one post about the same story are looked up again too.
+    expect(currentTrending({ ...fresh, version: 2 })).toBeNull();
     expect(currentTrending(null)).toBeNull();
   });
 
@@ -359,7 +361,7 @@ describe("Similar Products and Trending Posts", () => {
 
   it("sends the trending posts shown so far, and whether Show More can add more", () => {
     const first = demoTrending(record);
-    expect(first.posts.map((p) => p.about)).toEqual(["same_story", "related", "related", "related"]);
+    expect(first.posts.map((p) => p.about)).toEqual(["related", "related", "related", "related"]);
     expect(trendingView(first)).toMatchObject({ shown: 4, ready: 0, more: true });
     expect(wantsMore(first)).toBe(true);
     const ahead: TrendingFinds = { ...first, posts: [...first.posts, ...demoMoreTrending(record, first)] };

@@ -6,7 +6,7 @@
  *  - Similar Products: a table (the owner asked for it in place of the list in December 2026): the
  *    scooped product on its maker's own site first, then similar products from other brands, five
  *    at a time, each its picture, "Brand: type", price, and AI Value, with a Show More button.
- *  - Trending Posts: 3-5 pages and social posts people are sharing: one about the same story, the rest about similar ones.
+ *  - Trending Posts: 3-5 pages and social posts people are sharing, each about a different but similar story.
  *
  * The server finds the first five similar products when the scoop is done, and keeps five more
  * found ahead of the reader, so Show More is usually instant. Opening a finished scoop asks for its

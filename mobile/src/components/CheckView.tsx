@@ -8,6 +8,7 @@ import { Body, Button, Card } from "./ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import type { Client } from "../lib/api";
 import { OVERALL, label, scoreText, scoreTone } from "../lib/labels";
+import { scorePaint } from "../lib/scoreColor";
 import { prefetchFinds } from "../lib/finds";
 import { openLink } from "../lib/links";
 import { stepsFrom } from "../lib/progress";
@@ -128,18 +129,20 @@ function Scoop({ state, client, onChanged }: { state: Running | Finished; client
   // Both return the same shape, so the screen (and its 3D scene) stays the same one when the scoop finishes.
   if (tree && record) {
     const { root } = tree;
+    // The score's color by the score as shown: red, orange, yellow or green, shaded within each.
+    const paint = scorePaint(record.report.verdict.trust_score, record.report.verdict.rating, c);
     return (
       <>
         {/* One scene throughout, so opening a child screen stays in the same 3D scene and starry sky. */}
         <CheckTree
           head={{
             value: root.value,
-            color: c.tone[root.tone],
-            soft: c.toneSoft[root.tone],
+            color: paint.color,
+            soft: paint.soft,
             subject: root.subject,
             // The verdict in words, next to the score (the only score the scoop shows), then how sure and when.
             sub: verdictLine(root),
-            subColor: c.tone[root.tone],
+            subColor: paint.color,
             dateline: root.dateline,
             thumbnail: root.thumbnail,
             onOpenImage: root.thumbnail ? () => setViewing(true) : undefined,
@@ -169,18 +172,20 @@ function Scoop({ state, client, onChanged }: { state: Running | Finished; client
   const first = Math.max(0, all.length - STEPS_SHOWN);
   const steps: LiveStep[] = all.slice(first).map((st, k) => ({ id: `step-${first + k}`, icon: st.icon, text: st.text, now: first + k === all.length - 1 }));
   const known = draft?.trust_score != null && Boolean(draft.rating);
+  // The rubric's band (for how the key issues read) and the score's color by the score as shown.
   const tone = known ? scoreTone(draft!.trust_score!, draft!.rating ?? undefined) : null;
+  const paint = known ? scorePaint(draft!.trust_score!, draft!.rating ?? undefined, c) : null;
   const verdict = draft?.rating ? label(OVERALL, draft.rating)[0] : "";
   const elapsed = clock(Math.max(0, Math.round((now - startedAt) / 1000)));
   const confidence = draft?.confidence ? `${draft.confidence[0]!.toUpperCase()}${draft.confidence.slice(1)} confidence` : "";
   const head: TreeHead = {
-    value: tone && draft?.trust_score != null ? scoreText(draft.trust_score, draft.rating ?? undefined) : "…",
-    color: tone ? c.tone[tone] : c.accent,
-    soft: tone ? c.toneSoft[tone] : c.accentSoft,
+    value: paint && draft?.trust_score != null ? scoreText(draft.trust_score, draft.rating ?? undefined) : "…",
+    color: paint ? paint.color : c.accent,
+    soft: paint ? paint.soft : c.accentSoft,
     subject: (draft?.subject && titleOf(draft.subject)) || "Getting the scoop…",
     // The verdict in words as soon as it's written; until then, how long it has taken.
     sub: known ? draft?.tag || verdict : `Getting the scoop · ${elapsed}${reconnecting ? " · reconnecting…" : ""}`,
-    subColor: tone ? c.tone[tone] : undefined,
+    subColor: paint ? paint.color : undefined,
     dateline: known
       ? [confidence, `still writing · ${elapsed}`, reconnecting ? "reconnecting…" : ""].filter(Boolean).join(" · ")
       : "You can leave the app: troonooz will notify you.",

@@ -1,6 +1,7 @@
 import { router, type NativeStackHeaderProps } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useBarBack } from "../lib/barBack";
 import { useColors } from "../lib/theme";
 
 /** The words in the bar are 20% larger than they first were (13 points). */
@@ -13,13 +14,13 @@ const LINE = 20;
 /** Buttons keep a full-size touch area even though the bar is short. */
 const HIT = { top: 12, bottom: 12, left: 16, right: 16 };
 
-/** My Scoops: the list of past scoops. The title bar shows it on the left of every screen but that list itself. */
+/** Home (called My Scoops until December 2026): the list of past scoops. The title bar shows it on the left of every screen but Home itself. */
 export function goToMyScoops(): void {
   router.push("/history");
 }
 
 /**
- * Back to the main screen: the scoop running now, else the most recent one. My Scoops shows it as
+ * Back to the main screen: the scoop running now, else the most recent one. Home shows it as
  * Back on the left (the owner asked for this in December 2026). If the main screen is open
  * underneath, it's returned to as it was left.
  */
@@ -31,17 +32,20 @@ export function goToMain(): void {
  * A compact title bar: the screen's title in the middle (or, where a screen gives `headerTitle` as a
  * function, what it draws there, such as the troonooz logo), and the screen's own buttons (headerLeft /
  * headerRight) at the sides, all on one horizontal line. The two sides are always the same width, so
- * the title sits exactly in the middle. The left side says My Scoops, never Back (the owner asked for
- * this in December 2026), except on My Scoops itself, where Back returns to the main screen; the
+ * the title sits exactly in the middle. The left side says Home, never Back (the owner asked for
+ * this in December 2026), except on Home itself, where Back returns to the main screen; the
  * yellow arrows at the bottom go back.
  */
-export function TopBar({ options, back }: NativeStackHeaderProps) {
+export function TopBar({ options, back, route }: NativeStackHeaderProps) {
   const c = useColors();
+  // A screen can put a yellow back arrow here for a while, in place of Home: a scoop does while its
+  // Trending Posts or Similar Products screen is open (the owner asked for this in December 2026).
+  const barBack = useBarBack(route?.key);
   const insets = useSafeAreaInsets();
   const title = typeof options.headerTitle === "string" ? options.headerTitle : (options.title ?? "");
   const drawn = typeof options.headerTitle === "function" ? options.headerTitle({ children: title, tintColor: c.accent }) : null;
   const item = { tintColor: c.accent, canGoBack: Boolean(back), backgroundColor: c.surface };
-  const left = options.headerLeft?.(item);
+  const left = barBack ? <TopBarCaret onPress={barBack.onPress} accessibilityLabel={barBack.label} /> : options.headerLeft?.(item);
   const right = options.headerRight?.(item);
   return (
     <View style={[styles.bar, { paddingTop: insets.top, backgroundColor: c.surface, borderBottomColor: c.border }]}>
@@ -62,7 +66,7 @@ export function TopBar({ options, back }: NativeStackHeaderProps) {
   );
 }
 
-/** A word in the title bar that does something (My Scoops), the same size as the title and on its line. */
+/** A word in the title bar that does something (Home), the same size as the title and on its line. */
 export function TopBarButton({ label, onPress, accessibilityLabel }: { label: string; onPress(): void; accessibilityLabel?: string }) {
   const c = useColors();
   return (
@@ -70,6 +74,21 @@ export function TopBarButton({ label, onPress, accessibilityLabel }: { label: st
       <Text style={[styles.word, styles.button, { color: c.accent }]} numberOfLines={1}>
         {label}
       </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * A yellow caret pointing left, the same yellow as the arrows at the bottom of the screen, sized to
+ * sit on the title bar's line: it goes back (the owner asked for it in Settings and on Trending Posts
+ * and Similar Products in December 2026).
+ */
+export function TopBarCaret({ onPress, accessibilityLabel }: { onPress(): void; accessibilityLabel: string }) {
+  const c = useColors();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} hitSlop={HIT} style={({ pressed }) => [styles.caretHit, { opacity: pressed ? 0.5 : 1 }]}>
+      {/* Two sides of a square turned a quarter: its corner is the caret's point. */}
+      <View style={[styles.caret, { borderColor: c.hue.yellow }]} />
     </Pressable>
   );
 }
@@ -103,4 +122,19 @@ const styles = StyleSheet.create({
   // As tall as a capital letter in the bar's words, on the same line.
   menu: { width: 21, height: LINE, paddingVertical: 4, justifyContent: "space-between" },
   menuBar: { height: 2.2, borderRadius: 1.1 },
+  caretHit: { width: 28, height: LINE + 4, justifyContent: "center" },
+  caret: {
+    width: 13,
+    height: 13,
+    marginLeft: 7,
+    borderLeftWidth: 3.2,
+    borderBottomWidth: 3.2,
+    borderBottomLeftRadius: 1.5,
+    transform: [{ rotate: "45deg" }],
+    // A soft shadow, so the yellow stands out on a light title bar too.
+    shadowColor: "#000",
+    shadowOpacity: 0.25,
+    shadowRadius: 1,
+    shadowOffset: { width: 0, height: 0.5 },
+  },
 });

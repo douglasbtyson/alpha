@@ -83,7 +83,7 @@ export interface RecordSummary {
   person: string | null;
   mode: "quick" | "thorough";
   /**
-   * What kind of scoop it is, as the app colors it in My Scoops (the owner asked for this in
+   * What kind of scoop it is, as the app colors it on Home (the owner asked for this in
    * December 2026): something sold or promoted ("products", light purple), a post, article, or
    * claim ("posts", light blue), or nothing to verify ("nothing").
    */
