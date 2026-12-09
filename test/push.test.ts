@@ -192,7 +192,8 @@ describe("PushNotifier", () => {
 
 describe("server: status banner and notifications", () => {
   async function makeApp(push: PushNotifier | null, overrides: Parameters<typeof testConfig>[0] = {}) {
-    const config = testConfig({ dataDir: dir, demo: true, ...overrides });
+    // Nothing found in the background: a look-up still writing when a test ends makes removing its folder fail (ENOTEMPTY).
+    const config = testConfig({ dataDir: dir, demo: true, findEarly: false, ...overrides });
     const store = new ReportStore(dir);
     await store.init();
     return createApp({ config, streamer: demoStreamer({ delayMs: 0 }), store, jobs, push, log: () => {} });
