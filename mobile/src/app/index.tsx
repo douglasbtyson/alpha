@@ -5,6 +5,8 @@ import { CheckView } from "../components/CheckView";
 import { TopBarButton, goToMyScoops } from "../components/TopBar";
 import { Body, Button, Card } from "../components/ui";
 import { useActiveChecks } from "../lib/activeChecks";
+import { keptFilter, keptSearch, passes, searchResults } from "../lib/scoopFilter";
+import { hqLook, keepHqLook } from "../lib/travel";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
 import type { ActiveJob } from "../lib/types";
@@ -31,7 +33,14 @@ export default function Home() {
   const load = useCallback(async () => {
     if (!client) return;
     try {
-      const list = await client.reports(1);
+      // The whole list (a few kilobytes), so My HQ opens with it at once, and can be drawn, whole,
+      // during the move to it before it has ever been opened (lib/travel.ts).
+      const list = await client.reports(50);
+      if (!hqLook().open) {
+        const search = keptSearch();
+        const listed = search.trim() ? searchResults(list, null, search) : list;
+        keepHqLook({ reports: list, rows: listed.filter((r) => passes(r, keptFilter())) });
+      }
       setLatest(list[0]?.id ?? null);
       setError(null);
     } catch (err) {

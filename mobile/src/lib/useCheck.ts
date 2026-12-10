@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, type Client } from "./api";
+import { keepRecord, keptRecord, sameRecord } from "./scoopCache";
 import type { AnalysisRecord, JobEvent, MatchInfo, ReportDraft } from "./types";
 
 export type CheckState =
@@ -15,9 +16,16 @@ export type CheckState =
 
 const POLL_MS = 1200;
 
-/** Follows a check from "running" to its report, polling the server (React Native has no EventSource). */
+/**
+ * Follows a check from "running" to its report, polling the server (React Native has no EventSource).
+ * A finished scoop fetched earlier (or just now, by tapping its row on My HQ) shows at once, and is
+ * checked with the server behind it (lib/scoopCache.ts).
+ */
 export function useCheck(client: Client | null, id: string | undefined) {
-  const [state, setState] = useState<CheckState>({ phase: "loading" });
+  const [state, setState] = useState<CheckState>(() => {
+    const kept = keptRecord(id);
+    return kept ? { phase: "done", record: kept } : { phase: "loading" };
+  });
   const [attempt, setAttempt] = useState(0);
   const failures = useRef(0);
 
@@ -65,7 +73,10 @@ export function useCheck(client: Client | null, id: string | undefined) {
           return;
         }
         const record = await client!.report(id!);
-        if (alive) setState({ phase: "done", record });
+        if (!alive) return;
+        keepRecord(id!, record);
+        // Shown already, unchanged: nothing to redraw.
+        setState((s) => (s.phase === "done" && sameRecord(s.record, record) ? s : { phase: "done", record }));
       } catch (err) {
         if (!alive) return;
         const api = err instanceof ApiError ? err : null;

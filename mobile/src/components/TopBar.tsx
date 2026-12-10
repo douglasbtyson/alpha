@@ -29,8 +29,10 @@ export async function goToMyScoops(): Promise<void> {
   if (moving) return;
   moving = true;
   try {
-    const trip = (await leaverOf("scoop")?.({ id: null })) ?? null;
-    if (placeBelow(openStack())?.name === "history") router.back();
+    // Open just underneath, My HQ is returned to as it was left; otherwise it opens fresh.
+    const below = placeBelow(openStack())?.name === "history";
+    const trip = (await leaverOf("scoop")?.({ id: null, fresh: !below })) ?? null;
+    if (below) router.back();
     else router.push(trip ? { pathname: "/history", params: { via: "arm" } } : "/history");
   } finally {
     moving = false;
@@ -46,7 +48,8 @@ export async function goToMain(): Promise<void> {
   if (moving) return;
   moving = true;
   try {
-    await leaverOf("hq")?.({ id: null });
+    // The main screen is always open underneath, as it was left.
+    await leaverOf("hq")?.({ id: null, fresh: false });
     router.dismissTo("/");
   } finally {
     moving = false;

@@ -1,21 +1,59 @@
-import { useRoute } from "expo-router";
+import { useFocusEffect, useNavigation, useRoute } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
+import {
+  ActivityIndicator,
+  LayoutAnimation,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type HostInstance,
+  type ScrollViewInstance,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AskChat } from "./AskChat";
 import { Clamp } from "./Clamp";
+import { HqStandIn } from "./HqList";
 import { Orbs } from "./Orbs";
 import { ProductsScreen, TrendingScreen } from "./Finds";
 import { RefocusPanel } from "./Refocus";
+import { ScoopCard } from "./ScoopCard";
 import { StarField } from "./StarField";
+import { TravelLayer, useTravel, whenOnScreen } from "./Travel";
 import { Tree3D, type Head3D, type Kid3D } from "./Tree3D";
 import type { Client } from "../lib/api";
 import { setBarBack } from "../lib/barBack";
 import { withAlpha } from "../lib/glass";
+import { keepLayout, keptLayout } from "../lib/scoopCache";
 import { createSky } from "../lib/stars";
 import { useColors } from "../lib/theme";
 import { scorePaint } from "../lib/scoreColor";
+import { useSettings } from "../lib/settings";
+import {
+  TRAVEL,
+  arrived,
+  attachFor,
+  attachPoint,
+  canLeave,
+  courseOf,
+  hqLook,
+  keepScoopLook,
+  onSetOff,
+  pendingTrip,
+  rememberAttach,
+  rowPoint,
+  seenAt,
+  setOff,
+  summaryOf,
+  tripGoesTo,
+  type Box,
+  type Leave,
+  type Trip,
+} from "../lib/travel";
 import type { Alternatives, Brief, BriefLink, BriefProduct, BriefSource, LiveStep, TreeKid } from "../lib/tree";
 
 export type TreeHead = Head3D;
@@ -58,6 +96,9 @@ interface Props {
   /** The scoop's id, so its screen is joined to My HQ on its left by an arm, and moves along it (lib/travel.ts). */
   hqId?: string | null;
 }
+
+/** How long a scoop opened from My HQ may take to load before a spinner shows (ms). */
+const SPINNER_AFTER_MS = 400;
 
 /**
  * A scoop in 3D: what was scooped at the top, with its briefing on its own glass screen under its
@@ -104,13 +145,190 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
     setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 350);
   }, []);
 
+  // ---- Moving to and from My HQ, which lives on the left, along the arm (lib/travel.ts) ----
+  // This page carries the scoop's half of the move: the scoop's screen and My HQ's stand-in, both
+  // whole, with the level arm between them, as the view pulls back and travels on a slant.
+  const route = useRoute();
+  const navigation = useNavigation();
+  // The main screen (which shows the running or most recent scoop) is where a move that names no scoop goes.
+  const main = route.name === "index";
+  const motion = Boolean(hqId) && !reduceMotion;
+  const travel = useTravel("scoop", () => {
+    const t = motion ? pendingTrip() : null;
+    return t && tripGoesTo(t, hqId, main) ? { trip: t, box: t.scoop, at: TRAVEL.swap } : null;
+  });
+  const { start, play, end } = travel;
+  const page = useRef<HostInstance>(null);
+  const pageBox = useRef<Box | null>(null);
+  const scrolled = useRef(0);
+  // Where the arm meets the scoop's screen: the middle of its title, below the top of the page (Tree3D).
+  const attachLocal = useRef<number | null>(attachFor(hqId));
+  // Laid out as it was last time it was seen, so it's right from its first frame (it's measured again anyway).
+  const [seenLayout] = useState(() => keptLayout(hqId));
+  const arriving = useRef<Trip | null>(null);
+  const restTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const instance = useRef(`scoop-${Math.random().toString(36).slice(2)}`).current;
+  const measurePage = useCallback((then?: (box: Box | null) => void) => {
+    const v = page.current;
+    if (!v) return then?.(pageBox.current);
+    v.measureInWindow((_x, y, _w, h) => {
+      if (h > 0) pageBox.current = { top: y, h };
+      then?.(pageBox.current);
+    });
+  }, []);
+  /** Notes how this screen looks, for a move to it from My HQ that finds it as it was left. */
+  const keepLook = useCallback(() => {
+    if (!hqId) return;
+    keepScoopLook(main ? "main" : hqId, { id: hqId, scroll: scrolled.current, attach: attachLocal.current ?? TRAVEL.attach, box: pageBox.current });
+  }, [hqId, main]);
+
+  /** Arriving from My HQ: drawn where My HQ left the move (the middle), then the rest of the way once really on screen. */
+  const arrive = useCallback(
+    (trip: Trip) => {
+      arriving.current = trip;
+      const first = pageBox.current ?? trip.scoop;
+      start(trip, first, TRAVEL.swap);
+      let cancelled = false;
+      let finished = false;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const stopLooking = whenOnScreen(
+        () => page.current,
+        (seen) => {
+          const box = seen && seen.h > 0 ? { top: seen.y, h: seen.h } : first;
+          pageBox.current = box;
+          const began = Date.now();
+          const go = () => {
+            timer = null;
+            if (cancelled) return;
+            // The arm meets the scoop's title: wait a moment for it to be measured.
+            if (attachLocal.current === null && Date.now() - began < 600) {
+              timer = setTimeout(go, 30);
+              return;
+            }
+            const here: Trip = { ...trip, scoop: box, attach: attachPoint(box, attachLocal.current ?? TRAVEL.attach, scrolled.current) };
+            start(here, box, TRAVEL.swap);
+            void play(1).then((done) => {
+              if (!done || cancelled) return;
+              finished = true;
+              arrived(trip);
+              arriving.current = null;
+              end();
+              // It came in with no slide of its own; from now on it slides as usual (a swipe back to My HQ).
+              navigation.setOptions({ animation: "default" });
+            });
+          };
+          go();
+        },
+      );
+      return () => {
+        cancelled = true;
+        stopLooking();
+        if (timer) clearTimeout(timer);
+        if (arriving.current === trip) arriving.current = null;
+        // Left before it got here (Settings opened, say): it's here, at rest, for when it's back
+        // (its slide is set when it's back on top, not while it may be leaving).
+        if (!finished) {
+          arrived(trip);
+          end();
+        }
+      };
+    },
+    [start, play, end, navigation],
+  );
+
+  /** Leaving for My HQ: the scoop's half of the move, then the move is set off for My HQ to finish. */
+  const leave = useCallback<Leave>(
+    (to) =>
+      new Promise<Trip | null>((resolve) => {
+        measurePage((measured) => {
+          const box = measured ?? { top: 0, h: 0 };
+          const look = hqLook();
+          // My HQ opens fresh (scrolled to the top), or is returned to as it was left.
+          const hqScroll = to.fresh ? 0 : look.scroll;
+          const hqBox = look.box ?? box;
+          const target = to.id ?? hqId;
+          const row =
+            rowPoint(look, target, hqScroll, width, hqBox) ??
+            rowPoint(look, look.rows[0]?.id ?? null, hqScroll, width, hqBox) ?? { x: width - TRAVEL.rowInset, y: hqBox.top + TRAVEL.firstRow };
+          const trip: Trip = {
+            to: "hq",
+            id: target,
+            row,
+            attach: attachPoint(box, attachLocal.current ?? TRAVEL.attach, scrolled.current),
+            hq: hqBox,
+            scoop: box,
+            hqScroll,
+            scoopScroll: scrolled.current,
+            at: Date.now(),
+          };
+          keepLook();
+          // This screen closes without a slide of its own: the move is the animation.
+          navigation.setOptions({ animation: "none" });
+          start(trip, box, 1);
+          void play(TRAVEL.swap).then(() => {
+            setOff(trip);
+            resolve(trip);
+          });
+        });
+      }),
+    [measurePage, hqId, width, keepLook, navigation, start, play],
+  );
+
+  // Coming back to this screen: along the arm from My HQ, if that's how it was reached, else as it
+  // was left. While it's on top, it can leave for My HQ along the arm (the title bar's My HQ and the
+  // yellow back arrow ask it to).
+  useFocusEffect(
+    useCallback(() => {
+      if (!hqId) return;
+      if (restTimer.current) clearTimeout(restTimer.current);
+      restTimer.current = null;
+      let cancel: (() => void) | undefined;
+      const t = motion ? pendingTrip() : null;
+      if (t && tripGoesTo(t, hqId, main)) {
+        if (arriving.current !== t) cancel = arrive(t);
+      } else {
+        end();
+        navigation.setOptions({ animation: "default" });
+      }
+      const stop = motion ? canLeave("scoop", instance, leave) : undefined;
+      return () => {
+        stop?.();
+        cancel?.();
+        keepLook();
+        // Gone (to My HQ along the arm, or anywhere): at rest once out of sight, for a swipe back to it.
+        restTimer.current = setTimeout(() => {
+          if (!tripGoesTo(pendingTrip(), hqId, main)) end();
+        }, 400);
+      };
+    }, [hqId, motion, main, arrive, end, navigation, instance, leave, keepLook]),
+  );
+  // A move to this screen set off while it's underneath (the main screen, from My HQ's Back): ready
+  // for it, out of sight, so it shows the move from its first frame.
+  useEffect(() => {
+    if (!motion) return;
+    return onSetOff((t) => {
+      if (!tripGoesTo(t, hqId, main)) return;
+      if (restTimer.current) clearTimeout(restTimer.current);
+      restTimer.current = null;
+      start(t, pageBox.current ?? t.scoop, TRAVEL.swap);
+    });
+  }, [motion, hqId, main, start]);
+  useEffect(
+    () => () => {
+      if (restTimer.current) clearTimeout(restTimer.current);
+    },
+    [],
+  );
+
   // Similar Products has no line under its title (the owner asked for this in December 2026).
   // Similar Products and Trending Posts have no line under their title (the owner asked for this in December 2026).
   const badge = (k: TreeKid) => (k.id === "ask" ? (ask?.refocus ? "Ask troonooz, or correct what this scoop is about" : "Ask troonooz about this scoop") : undefined);
 
+  const scene = travel.scene;
   return (
-    <View style={styles.flex}>
+    <View ref={page} style={styles.flex} onLayout={() => measurePage()}>
       <StarField reduceMotion={reduceMotion} sky={sky} />
+      <TravelLayer travel={travel} width={width} spark={!reduceMotion} other={scene ? <HqStandIn scroll={scene.trip.hqScroll} height={scene.trip.hq.h} /> : null}>
       <ScrollView
         ref={scroll}
         style={styles.flex}
@@ -119,6 +337,10 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
+        onScroll={(e) => {
+          scrolled.current = e.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={16}
       >
         <Tree3D
           head={head}
@@ -183,9 +405,63 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
           steerable={steerable}
           onTurn={sky.set}
           hq={hqId ? { id: hqId } : null}
+          initialLayout={seenLayout}
+          onAttach={(y) => {
+            attachLocal.current = y;
+            if (hqId) rememberAttach(hqId, y);
+          }}
+          onLayoutKnown={(layout) => {
+            if (hqId) keepLayout(hqId, layout);
+          }}
         />
       </ScrollView>
       {footer ? <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 10) }]}>{footer}</View> : null}
+      </TravelLayer>
+    </View>
+  );
+}
+
+/**
+ * A scoop's page opened from My HQ, while its scoop loads: the move held where My HQ left it, at the
+ * middle, with My HQ and the scoop's screen (a card with what My HQ's row knows, until the scoop is
+ * here) both whole and in view, the lit arm between them. Once the scoop is here, its own screen
+ * carries on the move (CheckTree). A spinner shows over the card if it's slow.
+ */
+export function TravelHold({ trip }: { trip: Trip }) {
+  const c = useColors();
+  const { width } = useWindowDimensions();
+  const { reduceMotion } = useSettings();
+  const page = useRef<HostInstance>(null);
+  const travel = useTravel("scoop", () => ({ trip, box: trip.scoop, at: TRAVEL.swap }));
+  const { start } = travel;
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SPINNER_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const box = travel.scene?.box ?? trip.scoop;
+  // The middle of the card, on screen, for the spinner.
+  const k = courseOf(trip, width);
+  const spot = seenAt(TRAVEL.swap, k, { x: k.off.x + width / 2, y: trip.scoop.top + k.off.y + 180 });
+  return (
+    <View
+      ref={page}
+      style={styles.flex}
+      onLayout={() =>
+        page.current?.measureInWindow((_x, y, _w, h) => {
+          if (h > 0 && (Math.abs(y - box.top) > 0.5 || Math.abs(h - box.h) > 0.5)) start(trip, { top: y, h }, TRAVEL.swap);
+        })
+      }
+    >
+      <StarField reduceMotion={reduceMotion} />
+      <TravelLayer travel={travel} width={width} spark={!reduceMotion} other={<HqStandIn scroll={trip.hqScroll} height={trip.hq.h} />}>
+        <ScoopCard summary={summaryOf(trip.id)} width={width} />
+      </TravelLayer>
+      {slow ? (
+        <View pointerEvents="none" style={[styles.spinner, { left: spot.x - 20, top: spot.y - box.top - 20 }]}>
+          <ActivityIndicator color={c.accent} size="large" />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -593,4 +869,5 @@ const styles = StyleSheet.create({
   stepText: { flex: 1, fontSize: 14, lineHeight: 20 },
   // Kept at the bottom of the screen, see-through, so the starry sky shows behind it.
   bottom: { alignItems: "center", paddingTop: 6, paddingHorizontal: SCREEN_X },
+  spinner: { position: "absolute", width: 40, height: 40, alignItems: "center", justifyContent: "center" },
 });
