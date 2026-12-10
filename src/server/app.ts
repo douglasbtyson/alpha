@@ -516,6 +516,8 @@ export function createApp(deps: AppDeps): express.Express {
         add(Date.now() - t);
       }
     };
+    // Kept if the scoop fails, so the app's Try again can run it again without a new upload.
+    let prepared: PreparedEvidence | null = opts.evidence ?? null;
     try {
       if (!deps.streamer) {
         throw new AnalysisError(
@@ -528,6 +530,7 @@ export function createApp(deps: AppDeps): express.Express {
         status("Preparing evidence");
         evidence = await time(() => prepareEvidence(input, config, status), (ms) => (prepareMs += ms));
       }
+      prepared = evidence;
       const ev: PreparedEvidence = evidence;
       const reuseStarted = Date.now();
 
@@ -706,9 +709,10 @@ export function createApp(deps: AppDeps): express.Express {
           throw err;
         }
       } catch (err) {
-        // The quick model has no server-side refusal fallback; retry a declined quick check on the main model.
-        if (!(err instanceof AnalysisError && err.code === "refusal" && mode === "quick" && config.quickModel !== config.model)) throw err;
-        log(`[troonooz] ${job.id} quick scoop declined by ${config.quickModel}; retrying on ${config.model}`);
+        // The quick model has no server-side refusal fallback, and it sometimes can't write a report that
+        // passes the format check even when asked to fix it: retry either kind of failure on the main model.
+        if (!(err instanceof AnalysisError && (err.code === "refusal" || err.code === "invalid_output") && mode === "quick" && config.quickModel !== config.model)) throw err;
+        log(`[troonooz] ${job.id} quick scoop ${err.code === "refusal" ? "declined by" : "failed the format check on"} ${config.quickModel}; retrying on ${config.model}`);
         status(`Retrying with ${config.model}`);
         try {
           result = await run(config.model);
@@ -795,7 +799,10 @@ export function createApp(deps: AppDeps): express.Express {
       const fe = friendlyError(err, config.model, claudeConfigured);
       if (fe.internal) console.error(`[troonooz] ${job.id} failed:`, err);
       else log(`[troonooz] ${job.id} failed: ${fe.code}: ${fe.message}`);
-      job.fail(fe.code, fe.message);
+      // What the app's Try again needs to run it again from here (kept with the job, for an hour or until
+      // troonooz restarts). Not for material troonooz couldn't read: that has to be sent again.
+      const again = prepared && fe.code !== "input" ? { input, evidence: prepared, linkTo: opts.linkTo ?? null, signature: opts.signature ?? null, reuse: opts.reuse } : null;
+      job.fail(fe.code, fe.message, again);
     }
   };
 
@@ -955,19 +962,35 @@ export function createApp(deps: AppDeps): express.Express {
     res.json({ id, status: job.status, events: job.events, draft: job.status === "running" ? draft : null });
   });
 
-  /** Run a full check on content that matched an earlier report, without re-uploading it. */
+  /**
+   * Run a scoop again without re-uploading it: a full scoop of content that matched an earlier report
+   * ("Scoop it fresh"), or another try at one that failed (the app's Try again, which used to only
+   * look at the failed scoop again).
+   */
   app.post("/api/jobs/:id/rerun", requireAuth, (req, res) => {
     const found = jobs.get(String(req.params.id));
     const previous = found && theirs(res, found) ? found : undefined;
-    if (!previous || previous.status !== "matched" || !previous.retained) {
+    if (!previous || (previous.status !== "matched" && previous.status !== "error") || !previous.retained) {
       res.status(404).json({ error: "not_found", message: "This scoop can no longer be re-run. Submit the content again." });
+      return;
+    }
+    const failed = previous.status === "error";
+    // Try again tapped twice, or again after coming back: open the try already under way (or done)
+    // instead of paying for another, unless that one failed too.
+    const already = failed && previous.rerunAs ? jobs.get(previous.rerunAs) : undefined;
+    if (already && already.status !== "error") {
+      res.status(200).json(jobLinks(already, req));
       return;
     }
     if (refuseIfBusy(res)) return;
     const job = jobs.create(previous.person);
     res.status(202).json(jobLinks(job, req));
-    const { input: retainedInput, evidence, linkTo, signature } = previous.retained;
-    void runJob(job, retainedInput, { reuse: false, evidence, linkTo, signature });
+    const { input: retainedInput, evidence, linkTo, signature, reuse } = previous.retained;
+    if (failed) {
+      previous.rerunAs = job.id;
+      log(`[troonooz] ${job.id} trying ${previous.id} again`);
+    }
+    void runJob(job, retainedInput, { reuse: failed ? (reuse ?? false) : false, evidence, linkTo: linkTo ?? undefined, signature });
   });
 
   app.get("/api/jobs/:id/events", requireAuth, (req, res) => {

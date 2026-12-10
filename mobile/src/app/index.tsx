@@ -92,7 +92,8 @@ export default function Home() {
     return (
       <>
         {header}
-        <CheckView key={id} id={id} client={client} />
+        {/* Try again on a failed scoop: its new try shows here, as a scoop just started here does. */}
+        <CheckView key={id} id={id} client={client} onRetry={setPinned} />
       </>
     );
   }

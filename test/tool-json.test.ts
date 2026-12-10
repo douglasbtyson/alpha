@@ -1,10 +1,35 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { BetaMessageStream } from "@anthropic-ai/sdk/lib/BetaMessageStream";
 import { describe, expect, it } from "vitest";
-import { analyze, AnalysisError, anthropicStreamer, leadingJson, ToolInputError, type Streamer } from "../src/analysis/analyzer.js";
+import { analyze, AnalysisError, anthropicStreamer, leadingJson, readToolInput, ToolInputError, type Streamer } from "../src/analysis/analyzer.js";
 import { SAMPLE_NEWS_REPORT } from "../src/analysis/demo.js";
 import { prepareEvidence } from "../src/analysis/evidence.js";
 import { message, testConfig } from "./helpers.js";
+
+describe("readToolInput", () => {
+  it("reads valid input as it is", () => {
+    expect(readToolInput('{"a": 1}')).toEqual({ ok: true, value: { a: 1 } });
+    expect(readToolInput("  ")).toEqual({ ok: true, value: {} });
+  });
+
+  it("drops a stray character after a complete report, and says so", () => {
+    const read = readToolInput('{"a": 1}}');
+    expect(read).toMatchObject({ ok: true, value: { a: 1 } });
+    expect(read.ok && read.repaired).toMatch(/stray text after the report/);
+  });
+
+  it("fixes Claude's small JSON slips, and says what was wrong and where", () => {
+    const read = readToolInput(String.raw`{"headline": "Post says "free iPhones" for all", "note": "It\'s here"}`);
+    expect(read).toMatchObject({ ok: true, value: { headline: 'Post says "free iPhones" for all', note: "It's here" } });
+    expect(read.ok && read.repaired).toMatch(/position \d+.*near ".*free/);
+  });
+
+  it("gives up on input it can't safely fix, saying where it went wrong", () => {
+    const read = readToolInput('{"verdict": {"rating": "mixed",, "x"}}');
+    expect(read.ok).toBe(false);
+    expect(!read.ok && read.problem).toMatch(/position \d+, near/);
+  });
+});
 
 describe("leadingJson", () => {
   it("keeps the first complete JSON value and ignores what follows", () => {
@@ -62,8 +87,20 @@ describe("anthropicStreamer with unvalidated tool input", () => {
     expect(deltas.join("")).toBe(json);
   });
 
+  it("fixes a report with an unescaped quote instead of asking again (the SDK alone rejects it)", async () => {
+    const json = JSON.stringify(SAMPLE_NEWS_REPORT).replace(JSON.stringify(SAMPLE_NEWS_REPORT.verdict.headline), '"Post says "free" iPhones"');
+    const repaired: string[] = [];
+    const msg = await anthropicStreamer(replayClient(toolTurn(json)))({} as never, { onInputRepaired: (name, problem) => repaired.push(`${name}: ${problem}`) });
+    expect((msg.content[0] as { input: { verdict: { headline: string } } }).input.verdict.headline).toBe('Post says "free" iPhones');
+    expect(repaired).toHaveLength(1);
+    expect(repaired[0]).toMatch(/^submit_report: .*position \d+/);
+  });
+
   it("reports input that can't be repaired so the turn is asked again", async () => {
     await expect(anthropicStreamer(replayClient(toolTurn('{"verdict": {"rating": "mixed",, "x"}}')))({} as never, {})).rejects.toBeInstanceOf(ToolInputError);
+    // And says what was wrong, for the server log.
+    const err = await anthropicStreamer(replayClient(toolTurn('{"verdict": {"rating": "mixed",, "x"}}')))({} as never, {}).catch((e) => e);
+    expect((err as ToolInputError).detail).toMatch(/position \d+, near/);
   });
 });
 
@@ -88,6 +125,35 @@ describe("analyze with garbled report JSON", () => {
     expect(calls).toBe(2);
     expect(result.report.verdict.headline).toBe(SAMPLE_NEWS_REPORT.verdict.headline);
     expect(statuses).toContain("The report came back garbled; asking again");
+  });
+
+  it("asks again with the API checking the report's JSON, and logs what was wrong", async () => {
+    const eager: unknown[] = [];
+    const notes: string[] = [];
+    const streamer: Streamer = async (params) => {
+      const submitTool = (params.tools ?? []).find((t) => "name" in t && t.name === "submit_report") as Anthropic.Beta.BetaTool | undefined;
+      eager.push(submitTool?.eager_input_streaming);
+      if (eager.length === 1) throw new ToolInputError("garbled", 'Bad control character in string literal in JSON at position 12, near "abc"');
+      return message([submit], "tool_use");
+    };
+    const result = await analyze(await evidence(), { ...opts, note: (line) => notes.push(line) }, config, streamer, () => {});
+    // Word by word the first time (the briefing fills in live); checked by the API the second.
+    expect(eager).toEqual([true, false]);
+    expect(result.timing.turns.map((t) => t.report)).toEqual(["garbled", "accepted"]);
+    expect(result.timing.turns[0]).toMatchObject({ stop: "garbled", tools: ["submit_report"], report_issues: expect.stringContaining("position 12") });
+    expect(notes).toContain('report came back as JSON that couldn\'t be read: Bad control character in string literal in JSON at position 12, near "abc"');
+  });
+
+  it("marks a report whose JSON was fixed here as fixed", async () => {
+    const notes: string[] = [];
+    const streamer: Streamer = async (_params, hooks) => {
+      hooks.onInputRepaired?.("submit_report", "Bad escaped character in JSON at position 40");
+      return message([submit], "tool_use");
+    };
+    const result = await analyze(await evidence(), { ...opts, note: (line) => notes.push(line) }, config, streamer, () => {});
+    expect(result.timing.turns).toHaveLength(1);
+    expect(result.timing.turns[0]).toMatchObject({ report: "fixed", report_issues: "JSON: Bad escaped character in JSON at position 40" });
+    expect(notes).toEqual(["report's JSON had a slip, fixed without asking Claude again: Bad escaped character in JSON at position 40"]);
   });
 
   it("gives up with a clear message when it happens twice", async () => {

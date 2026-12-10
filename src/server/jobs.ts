@@ -18,13 +18,18 @@ export interface MatchInfo {
   story?: { id: string; title: string; checks: number; reason: string };
 }
 
-/** What a matched job keeps so the user can still ask for a fresh check. */
+/**
+ * What a matched or failed job keeps, so the user can ask for a fresh scoop of it, or try a failed
+ * one again (the app's Try again), without uploading it again.
+ */
 export interface Retained {
   input: AnalysisInput;
   evidence: PreparedEvidence;
   /** The earlier report the fresh check should join as the same story. */
-  linkTo: string;
+  linkTo: string | null;
   signature: StorySignature | null;
+  /** For a failed scoop: whether it looked for earlier scoops of the same content, so its next try does too. */
+  reuse?: boolean;
 }
 
 export type JobEvent =
@@ -39,8 +44,10 @@ export class Job extends EventEmitter {
   readonly events: JobEvent[] = [];
   status: JobStatus = "running";
   finishedAt: number | null = null;
-  /** Kept for matched jobs so the user can ask for a fresh check without re-uploading. */
+  /** Kept for matched and failed jobs so the user can ask for a fresh check, or try again, without re-uploading. */
   retained: Retained | null = null;
+  /** For a failed job: its latest try again, so tapping Try again twice opens that try instead of starting another. */
+  rerunAs: string | null = null;
   /** Whose scoop this is: null for the owner, else a person's id (see people.ts). */
   person: string | null = null;
 
@@ -97,9 +104,11 @@ export class Job extends EventEmitter {
     this.push({ type: "match", at: new Date().toISOString(), match });
   }
 
-  fail(code: string, message: string): void {
+  /** `retained`: what it needs to run again (the app's Try again), when it got far enough to have it. */
+  fail(code: string, message: string, retained: Retained | null = null): void {
     this.status = "error";
     this.finishedAt = Date.now();
+    this.retained = retained;
     this.push({ type: "error", at: new Date().toISOString(), code, message });
   }
 }

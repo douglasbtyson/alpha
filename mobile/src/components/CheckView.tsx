@@ -15,10 +15,13 @@ import { useSettings } from "../lib/settings";
 import { sameStack, stackFor } from "../lib/stack";
 import { useColors } from "../lib/theme";
 import { buildTree } from "../lib/tree";
+import { rerunProblem, tryAgainAction } from "../lib/tryAgain";
 import type { AnalysisRecord, MatchInfo } from "../lib/types";
 import { useCheck, type CheckState } from "../lib/useCheck";
 
 const openReport = (rid: string) => router.push({ pathname: "/report/[id]", params: { id: rid } });
+/** A scoop's page, after Try again: the new try takes the failed scoop's place. */
+const openRetry = (rid: string) => router.replace({ pathname: "/report/[id]", params: { id: rid } });
 
 /**
  * One scoop, in 3D: what was scooped at the top, and its briefing on one glass screen under its
@@ -30,8 +33,11 @@ const openReport = (rid: string) => router.push({ pathname: "/report/[id]", para
  * this one first (the owner asked for this in December 2026; `ScoopStack`, `stackFor`). They stay
  * together while you're on the page; once you leave it with all of them finished, it shows this
  * scoop alone again.
+ *
+ * `onRetry`: where the new try goes when Try again runs a failed scoop again (the home screen shows
+ * it in place; a scoop's page, by default, opens it in place of the failed one).
  */
-export function CheckView({ id, client, note }: { id: string; client: Client | null; note?: string }) {
+export function CheckView({ id, client, note, onRetry = openRetry }: { id: string; client: Client | null; note?: string; onRetry?: (newId: string) => void }) {
   const { setViewing, jobs, setTogether } = useActiveChecks();
   const { state, reload } = useCheck(client, id);
   const [stack, setStack] = useState<readonly string[]>([]);
@@ -67,12 +73,30 @@ export function CheckView({ id, client, note }: { id: string; client: Client | n
     <>
       {/* A new scoop's screen ignores sideways swipes while it runs: it doesn't swipe back, and the tree doesn't turn. */}
       <Stack.Screen options={{ gestureEnabled: !running }} />
-      {stack.length > 1 ? <ScoopStack ids={stack} client={client} own={{ id, state }} /> : <Phase id={id} client={client} note={note} state={state} reload={reload} />}
+      {stack.length > 1 ? (
+        <ScoopStack ids={stack} client={client} own={{ id, state }} />
+      ) : (
+        <Phase id={id} client={client} note={note} state={state} reload={reload} onRetry={onRetry} />
+      )}
     </>
   );
 }
 
-function Phase({ id, client, note, state, reload }: { id: string; client: Client | null; note?: string; state: CheckState; reload(): void }) {
+function Phase({
+  id,
+  client,
+  note,
+  state,
+  reload,
+  onRetry,
+}: {
+  id: string;
+  client: Client | null;
+  note?: string;
+  state: CheckState;
+  reload(): void;
+  onRetry(newId: string): void;
+}) {
   const c = useColors();
   switch (state.phase) {
     case "loading":
@@ -88,21 +112,71 @@ function Phase({ id, client, note, state, reload }: { id: string; client: Client
     case "matched":
       return <Matched id={id} match={state.match} client={client} />;
     case "error":
-      return (
-        <View style={styles.page}>
-          <Card>
-            <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
-              {state.code === "not_found" ? "Scoop not found" : "The scoop didn't finish"}
-            </Text>
-            <Body muted style={{ marginTop: 6 }}>
-              {note ? `${note} ` : ""}
-              {state.message}
-            </Body>
-            <Button title="Try again" style={{ marginTop: 14 }} onPress={reload} />
-          </Card>
-        </View>
-      );
+      return <Failed id={id} client={client} note={note} state={state} reload={reload} onRetry={onRetry} />;
   }
+}
+
+/**
+ * A scoop that didn't finish, and Try again. When the scoop itself failed on the server (a report
+ * that came back garbled, say), Try again runs it again from the screenshot the server kept and
+ * opens the new try; when the app only lost touch with the server, it looks again (`tryAgainAction`).
+ */
+function Failed({
+  id,
+  client,
+  note,
+  state,
+  reload,
+  onRetry,
+}: {
+  id: string;
+  client: Client | null;
+  note?: string;
+  state: Extract<CheckState, { phase: "error" }>;
+  reload(): void;
+  onRetry(newId: string): void;
+}) {
+  const c = useColors();
+  const { refresh } = useActiveChecks();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const tryAgain = async () => {
+    if (!client || tryAgainAction(state) === "reload") {
+      reload();
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    try {
+      const job = await client.rerun(id);
+      // The status banner and the main screen pick up the new try straight away.
+      refresh();
+      onRetry(job.id);
+    } catch (err) {
+      setProblem(rerunProblem(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={styles.page}>
+      <Card>
+        <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
+          {state.code === "not_found" ? "Scoop not found" : "The scoop didn't finish"}
+        </Text>
+        <Body muted style={{ marginTop: 6 }}>
+          {note ? `${note} ` : ""}
+          {state.message}
+        </Body>
+        <Button title="Try again" busy={busy} style={{ marginTop: 14 }} onPress={() => void tryAgain()} />
+        {problem ? (
+          <Body muted style={{ marginTop: 10 }}>
+            {problem}
+          </Body>
+        ) : null}
+      </Card>
+    </View>
+  );
 }
 
 type Finished = Extract<CheckState, { phase: "done" }>;

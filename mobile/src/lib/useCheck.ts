@@ -6,7 +6,11 @@ export type CheckState =
   | { phase: "loading" }
   | { phase: "running"; events: JobEvent[]; draft: ReportDraft | null; startedAt: number; reconnecting: boolean }
   | { phase: "matched"; match: MatchInfo }
-  | { phase: "error"; message: string; code: string }
+  /**
+   * `scoopFailed`: the scoop itself failed on the server, so Try again runs it again; otherwise the
+   * app couldn't follow it (lost touch with the server, or it isn't there), so Try again looks again.
+   */
+  | { phase: "error"; message: string; code: string; scoopFailed?: boolean }
   | { phase: "done"; record: AnalysisRecord };
 
 const POLL_MS = 1200;
@@ -57,7 +61,7 @@ export function useCheck(client: Client | null, id: string | undefined) {
         }
         if (job.status === "error") {
           const e = job.events.find((x) => x.type === "error");
-          setState({ phase: "error", message: e && e.type === "error" ? e.message : "The scoop failed.", code: e && e.type === "error" ? e.code : "error" });
+          setState({ phase: "error", message: e && e.type === "error" ? e.message : "The scoop failed.", code: e && e.type === "error" ? e.code : "error", scoopFailed: true });
           return;
         }
         const record = await client!.report(id!);
