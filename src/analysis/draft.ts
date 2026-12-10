@@ -6,7 +6,7 @@
  */
 
 import { withTrueStoryFloor } from "./schema.js";
-import { lessViral, titleWithoutViral, withoutDevice } from "./wording.js";
+import { lessViral, onlyAboutBeingAnAd, titleWithoutViral, withoutDevice } from "./wording.js";
 
 export interface ReportDraft {
   rating: string | null;
@@ -180,13 +180,20 @@ export function extractDraft(buf: string): ReportDraft | null {
   const subject = stringField(buf, "subject");
   const named = subject?.complete ? titleWithoutViral(withoutDevice(subject.value)) : "";
   const issues: DraftIssue[] = objectsIn(buf, "key_issues")
-    .map(({ from, to }) => ({
-      label: stringField(buf, "label", from, to)?.value ?? "",
-      text: stringField(buf, "text", from, to)?.value ?? "",
-      signal: done(stringField(buf, "signal", from, to)),
-      source_url: done(stringField(buf, "source_url", from, to)),
-    }))
-    .filter((k) => k.text.trim());
+    .map(({ from, to }) => {
+      const label = stringField(buf, "label", from, to)?.value ?? "";
+      const text = stringField(buf, "text", from, to);
+      return {
+        label,
+        text: text?.value ?? "",
+        signal: done(stringField(buf, "signal", from, to)),
+        source_url: done(stringField(buf, "source_url", from, to)),
+        // Like the finished report, a key issue that only says it's an ad is left out, once it's written.
+        onlyAd: Boolean(text?.complete) && onlyAboutBeingAnAd(label, text?.value ?? ""),
+      };
+    })
+    .filter((k) => k.text.trim() && !k.onlyAd)
+    .map(({ onlyAd: _, ...k }) => k);
   const at = objectAt(buf, "reviews");
   const reviewText = at ? (stringField(buf, "text", at.from, at.to)?.value ?? "") : "";
   const reviews: DraftReviews | null =

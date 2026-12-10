@@ -2,7 +2,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Body, Button } from "../components/ui";
-import { CONTENT_TYPES, OVERALL, auditTime, label, scoreText } from "../lib/labels";
+import { OVERALL, auditTime, label, scoreText } from "../lib/labels";
 import { scorePaint } from "../lib/scoreColor";
 import { useActiveChecks } from "../lib/activeChecks";
 import { withAlpha } from "../lib/glass";
@@ -131,12 +131,15 @@ function FilterBox({ label, checked, color, onPress }: { label: string; checked:
   );
 }
 
+/**
+ * One past scoop, on one line (the owner asked for this in December 2026): a small picture, the
+ * scoop's title, and its score. VoiceOver still reads when it ran and the verdict.
+ */
 function ReportRow({ item, image }: { item: RecordSummary; image: { uri: string; headers?: Record<string, string> } | null }) {
   const c = useColors();
   // Red, orange, yellow or green by the score as shown, shaded within each (the owner asked for these in December 2026).
   const paint = scorePaint(item.trust_score, item.rating, c);
   const [ratingLabel] = label(OVERALL, item.rating);
-  const kind = [CONTENT_TYPES[item.content_type], item.platform].filter(Boolean).join(" · ");
   // The scoop's own title ("Dallas Airport iPad Theft"), never the verdict words ("Recycled hoax: …").
   const title = auditTitle(item);
   // Product scoops are light purple, post scoops light blue (the owner asked for this in December 2026).
@@ -145,24 +148,14 @@ function ReportRow({ item, image }: { item: RecordSummary; image: { uri: string;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${what === "products" ? "Product scoop" : what === "posts" ? "Post scoop" : "Scoop"}, ${auditTime(item.created_at)}. ${title}. ${ratingLabel}${item.rating === "nothing_to_check" ? "" : `, trust score ${scoreText(item.trust_score, item.rating)}`}.`}
+      accessibilityLabel={`${what === "products" ? "Product scoop" : what === "posts" ? "Post scoop" : "Scoop"}, ${auditTime(item.created_at)}. ${title}. ${ratingLabel}${item.rating === "nothing_to_check" ? "" : `, trust score ${scoreText(item.trust_score, item.rating)}`}${item.disputed ? ", disputed" : ""}.`}
       onPress={() => router.push({ pathname: "/report/[id]", params: { id: item.id } })}
       style={({ pressed }) => [styles.row, { backgroundColor: tint?.bg ?? c.surface, borderColor: tint?.border ?? c.border, borderWidth: tint ? 1 : StyleSheet.hairlineWidth, opacity: pressed ? 0.85 : 1 }]}
     >
       {image ? <Image source={image} style={[styles.thumb, { backgroundColor: c.surface2 }]} /> : <View style={[styles.thumb, { backgroundColor: c.surface2 }]} />}
-      <View style={styles.rowText}>
-        <Text style={[styles.rowHeadline, { color: c.text }]} numberOfLines={1}>
-          {title}
-        </Text>
-        {/* When it ran first, then the verdict, the kind of thing and where. */}
-        <Text style={[styles.rowMeta, { color: c.text3 }]} numberOfLines={1}>
-          {auditTime(item.created_at)} · <Text style={[styles.rowRating, { color: paint.color }]}>{ratingLabel}</Text>
-          {[kind, item.disputed ? "Disputed" : ""]
-            .filter(Boolean)
-            .map((x) => ` · ${x}`)
-            .join("")}
-        </Text>
-      </View>
+      <Text style={[styles.rowHeadline, { color: c.text }]} numberOfLines={1}>
+        {title}
+      </Text>
       <View style={[styles.pill, { backgroundColor: paint.soft }]}>
         <Text style={[styles.pillText, { color: paint.color }]}>{scoreText(item.trust_score, item.rating)}</Text>
       </View>
@@ -170,10 +163,10 @@ function ReportRow({ item, image }: { item: RecordSummary; image: { uri: string;
   );
 }
 
-// Compact rows (about half the height they were): one line for the scoop's title, one for the verdict,
-// kind and time, small margins.
+// One-line rows (the owner asked for these in December 2026): a small picture, the title, and the
+// score, with small margins.
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 40, gap: 6 },
+  list: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 40, gap: 5 },
   head: { gap: 8, marginBottom: 4 },
   filters: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4, paddingVertical: 2 },
   filter: { flexDirection: "row", alignItems: "center", gap: 7, minHeight: 32 },
@@ -181,12 +174,9 @@ const styles = StyleSheet.create({
   tick: { fontSize: 13, lineHeight: 15, fontWeight: "800" },
   filterText: { fontSize: 15, fontWeight: "600" },
   error: { fontSize: 15, marginTop: 6 },
-  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth },
-  thumb: { width: 40, height: 40, borderRadius: 8 },
-  rowText: { flex: 1, gap: 1 },
-  rowHeadline: { fontSize: 15, fontWeight: "600", lineHeight: 19 },
-  rowMeta: { fontSize: 12.5, lineHeight: 16 },
-  rowRating: { fontWeight: "700" },
-  pill: { minWidth: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 },
-  pillText: { fontSize: 15, fontWeight: "800" },
+  row: { flexDirection: "row", alignItems: "center", gap: 9, paddingVertical: 4, paddingLeft: 5, paddingRight: 6, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
+  thumb: { width: 28, height: 28, borderRadius: 6 },
+  rowHeadline: { flex: 1, fontSize: 15, fontWeight: "600", lineHeight: 19 },
+  pill: { minWidth: 34, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+  pillText: { fontSize: 14, fontWeight: "800" },
 });

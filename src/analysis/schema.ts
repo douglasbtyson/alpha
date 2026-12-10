@@ -1,5 +1,5 @@
 import * as z from "zod/v4";
-import { cleanPlatform, lessViral, titleWithoutViral, withoutDevice, withoutDeviceLead } from "./wording.js";
+import { cleanPlatform, lessViral, onlyAboutBeingAnAd, titleWithoutViral, withoutDevice, withoutDeviceLead } from "./wording.js";
 
 /**
  * The structured report Claude submits through the `submit_report` tool.
@@ -152,7 +152,7 @@ const VendorSchema = z.object({
   score: score("How trustworthy the vendor and offer are (100 = well-established, reputable, safe to buy from)."),
   reputation_summary: z
     .string()
-    .describe("What independent sources say (reviews, complaints, scam reports, regulators, business age), in 1-2 short sentences."),
+    .describe("What independent sources say (how long it has been in business, reviews and how many, complaints, scam reports, regulators), in 1-2 short sentences."),
   offer_assessment: z
     .string()
     .describe('Whether the price, claims, and terms are realistic, in one sentence. "" if not applicable.'),
@@ -440,14 +440,18 @@ export function normalizeReport(report: Report): Report {
         return { true_story_wrong_date: misdated, rating: floored.rating, trust_score: floored.score, tag: lessViral(cleanTag(report.verdict.tag, misdated)) };
       })(),
       headline: lessViral(report.verdict.headline.trim()),
-      points: (report.verdict.points ?? []).map((p) => lessViral(p.trim())).filter(Boolean).slice(0, 2),
+      points: (report.verdict.points ?? [])
+        .map((p) => lessViral(p.trim()))
+        .filter((p) => p && !onlyAboutBeingAnAd(p))
+        .slice(0, 2),
       score_reason: report.verdict.score_reason.trim(),
       would_raise: report.verdict.rating === "nothing_to_check" ? "" : report.verdict.would_raise.trim(),
     },
     synopsis: lessViral(withoutDeviceLead(report.synopsis ?? "")),
     key_issues: (report.key_issues ?? [])
       .map((k) => ({ ...k, label: k.label.trim().replace(/[\s:]+$/, ""), text: lessViral(k.text.trim()), source_url: k.source_url.trim() }))
-      .filter((k) => k.text)
+      // Being an ad isn't a finding (the owner asked for this in December 2026): "Paid ad: marked Sponsored" goes.
+      .filter((k) => k.text && !onlyAboutBeingAnAd(k.label, k.text))
       .slice(0, MAX_KEY_ISSUES),
     reviews: normalizeReviews(report.reviews),
     alternatives: (report.alternatives ?? [])
@@ -469,11 +473,22 @@ export function normalizeReport(report: Report): Report {
       ...report.news,
       score: clampScore(report.news.score),
       claims: report.news.claims.map((c) => ({ ...c, source_urls: c.source_urls.filter(Boolean) })),
+      manipulation_tactics: report.news.manipulation_tactics.filter((t) => !onlyAboutBeingAnAd(t)),
     },
-    vendor: report.vendor && { ...report.vendor, score: clampScore(report.vendor.score) },
+    vendor: report.vendor && {
+      ...report.vendor,
+      score: clampScore(report.vendor.score),
+      green_flags: report.vendor.green_flags.filter((g) => !onlyAboutBeingAnAd(g)),
+      red_flags: report.vendor.red_flags.filter((f) => !onlyAboutBeingAnAd(f)),
+    },
     product: report.product && { ...report.product, score: clampScore(report.product.score) },
     media: report.media && {
-      items: report.media.items.map((m) => ({ ...m, authenticity_score: clampScore(m.authenticity_score) })),
+      items: report.media.items.map((m) => ({
+        ...m,
+        authenticity_score: clampScore(m.authenticity_score),
+        // How one can tell it's an ad ("Sponsored label under the name") isn't worth a finding.
+        findings: m.findings.filter((f) => !onlyAboutBeingAnAd(f.observation)),
+      })),
     },
     site: report.site && {
       ...report.site,
@@ -481,9 +496,15 @@ export function normalizeReport(report: Report): Report {
       score: clampScore(report.site.score),
       summary: report.site.summary.trim(),
     },
-    red_flags: report.red_flags.map((f) => ({ ...f, description: lessViral(f.description), short: lessViral((f.short ?? "").trim()) })),
+    // Being an ad is never a flag on its own (the owner asked for this in December 2026).
+    red_flags: report.red_flags
+      .filter((f) => !onlyAboutBeingAnAd(f.description))
+      .map((f) => {
+        const short = lessViral((f.short ?? "").trim());
+        return { ...f, description: lessViral(f.description), short: onlyAboutBeingAnAd(short) ? "" : short };
+      }),
     sources: report.sources.filter((s) => s.url.trim() !== ""),
-    green_flags: report.green_flags.map((g) => lessViral(g.trim())).filter(Boolean),
+    green_flags: report.green_flags.map((g) => lessViral(g.trim())).filter((g) => g && !onlyAboutBeingAnAd(g)),
     background: {
       simple: report.background.simple.trim(),
       sections: report.background.sections.filter((s) => s.title.trim() && s.body.trim()),
