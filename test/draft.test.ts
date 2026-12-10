@@ -62,6 +62,9 @@ describe("extractDraft", () => {
     // A brace inside a string doesn't end anything.
     const tricky = '{"verdict":{"rating":"mixed","trust_score":50,"confidence":"low","tag":"x","headline":"h"},"key_issues":[{"label":"A","text":"Uses } and ] in text","signal":"neutral","source_url":""},{"label":"B","text":"Next';
     expect(extractDraft(tricky)!.key_issues!.map((k) => k.text)).toEqual(["Uses } and ] in text", "Next"]);
+    // A key issue that only says it's an ad is left out once it's written, as in the finished report.
+    const ad = '{"verdict":{"rating":"mixed","trust_score":50,"confidence":"low","tag":"x","headline":"h"},"key_issues":[{"label":"Paid ad","text":"Marked Sponsored","signal":"concern","source_url":""},{"label":"Store age","text":"Registered 3 weeks ago';
+    expect(extractDraft(ad)!.key_issues!.map((k) => k.label)).toEqual(["Store age"]);
     // What people say shows once its text has started.
     const reviews = JSON_TEXT.indexOf('"reviews"');
     expect(extractDraft(JSON_TEXT.slice(0, JSON_TEXT.indexOf('"text"', reviews) + 12))!.reviews).toMatchObject({ kind: SAMPLE_NEWS_REPORT.reviews.kind, tone: SAMPLE_NEWS_REPORT.reviews.tone });

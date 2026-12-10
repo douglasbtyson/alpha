@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { SAMPLE_NEWS_REPORT, SAMPLE_NOTHING_REPORT, SAMPLE_VENDOR_REPORT } from "../src/analysis/demo.js";
 import { SYSTEM_PROMPT } from "../src/analysis/prompts.js";
 import { NO_REVIEWS, normalizeReport, ReportSchema, shownScore } from "../src/analysis/schema.js";
-import { cleanPlatform, lessViral, titleWithoutViral, withoutDevice, withoutDeviceLead } from "../src/analysis/wording.js";
+import { cleanPlatform, lessViral, onlyAboutBeingAnAd, titleWithoutViral, withoutDevice, withoutDeviceLead } from "../src/analysis/wording.js";
 
 const UNSUPPORTED = ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength", "minItems", "maxItems", "pattern"];
 
@@ -244,6 +244,90 @@ describe("report wording", () => {
     expect(SYSTEM_PROMPT).toMatch(/American English/);
     expect(SYSTEM_PROMPT).toMatch(/Don't call the material a screenshot/);
     // A paid or sponsored post isn't held against the material by itself.
-    expect(SYSTEM_PROMPT).toMatch(/Being an ad is not a red flag/);
+    expect(SYSTEM_PROMPT).toMatch(/Being an ad is not a red flag and never lowers the score/);
+    expect(SYSTEM_PROMPT).toMatch(/don't explain how you can tell it is an ad/);
+  });
+
+  it("asks for heavy weight on long-established brands and many good reviews", () => {
+    expect(SYSTEM_PROMPT).toMatch(/Established brands and solid reviews count for a lot/);
+    expect(SYSTEM_PROMPT).toMatch(/Established brands and reviews: when the material really comes from a long-established brand/);
+    // Scammers borrow famous names: the brand has to be the real one.
+    expect(SYSTEM_PROMPT).toMatch(/an impersonation is judged as the scam it is/);
+  });
+});
+
+describe("lines that only say it's an ad", () => {
+  it("knows a line that only says it's an ad, or how one can tell", () => {
+    for (const line of [
+      "Sponsored post",
+      "It's an ad",
+      "Paid promotion",
+      "Marked Sponsored with a Shop Now button",
+      "\u2018Sponsored\u2019 label under the account name",
+      "Instagram's Sponsored tag",
+      "Boosted Facebook post",
+      "Paid partnership label",
+    ]) {
+      expect(onlyAboutBeingAnAd(line), line).toBe(true);
+    }
+    expect(onlyAboutBeingAnAd("Paid ad", "Marked Sponsored with a Shop Now button")).toBe(true);
+  });
+
+  it("keeps anything that says more, and lines with no ad words", () => {
+    for (const line of [
+      "Undisclosed paid promotion",
+      "Ads from a week-old page",
+      "Ad dressed up as news",
+      "Paid post, not disclosed",
+      "Fake celebrity endorsement ad",
+      "Promotional pricing too good to be true",
+      "Shop Now button",
+      "Store domain is 3 weeks old",
+      "",
+    ]) {
+      expect(onlyAboutBeingAnAd(line), line).toBe(false);
+    }
+    expect(onlyAboutBeingAnAd("Advertiser", "Nike, in business since 1964")).toBe(false);
+  });
+
+  it("leaves them out of flags, key issues, findings and verdict points", () => {
+    const base = SAMPLE_VENDOR_REPORT;
+    const r = normalizeReport({
+      ...base,
+      verdict: { ...base.verdict, points: ["Sponsored post", ...base.verdict.points] },
+      key_issues: [{ label: "Paid ad", text: "Marked Sponsored with a Shop Now button", signal: "concern", source_url: "" }, ...base.key_issues],
+      red_flags: [
+        { severity: "low", category: "vendor", description: "Paid sponsored advertisement", short: "Sponsored ad" },
+        { severity: "high", category: "vendor", description: "Ads from a week-old page", short: "Sponsored post" },
+        ...base.red_flags,
+      ],
+      green_flags: ["Clearly labeled as sponsored", "Ships from a real warehouse"],
+      vendor: base.vendor && { ...base.vendor, red_flags: ["Sponsored ad", ...base.vendor.red_flags] },
+      media: {
+        items: [
+          {
+            ref: "img1",
+            label: "Ad photo",
+            rating: "likely_authentic",
+            authenticity_score: 80,
+            ai_generated_likelihood: "low",
+            manipulation_likelihood: "low",
+            findings: [
+              { observation: "'Sponsored' label below the account name", signal: "neutral" },
+              { observation: "Logo matches the brand's own site", signal: "authentic" },
+            ],
+            provenance: "",
+          },
+        ],
+      },
+    });
+    expect(r.verdict.points).toEqual(base.verdict.points.slice(0, 2));
+    expect(r.key_issues.map((k) => k.label)).not.toContain("Paid ad");
+    expect(r.red_flags.map((f) => f.description)).toEqual(["Ads from a week-old page", ...base.red_flags.map((f) => f.description)]);
+    // A kept flag whose short label only says "ad" shows the whole flag instead.
+    expect(r.red_flags[0]!.short).toBe("");
+    expect(r.green_flags).toEqual(["Ships from a real warehouse"]);
+    expect(r.vendor!.red_flags).toEqual(base.vendor!.red_flags);
+    expect(r.media!.items[0]!.findings.map((f) => f.observation)).toEqual(["Logo matches the brand's own site"]);
   });
 });

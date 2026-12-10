@@ -67,3 +67,46 @@ export function titleWithoutViral(s: string): string {
     .trim();
   return t ? `${t[0]!.toUpperCase()}${t.slice(1)}` : t;
 }
+
+/** Words that say the material is an ad: at least one of these, and nothing more than the words below. */
+const AD_WORDS = new Set(
+  "ad ads advert adverts advertisement advertisements advertising advertised advertiser sponsor sponsors sponsored sponsorship paid promotion promotions promotional promoted promo promos boosted commercial marketing partnership".split(
+    " ",
+  ),
+);
+
+/** How one can tell it's an ad, where it was, and filler: on their own, they add nothing to "it's an ad". */
+const AD_FILLER = new Set(
+  (
+    "label labels labeled labelled tag tags tagged marked marker badge notice banner button buttons link cta call action shop now learn more buy " +
+    "says reads shows show showing shown indicates indicate indicating means confirms visible displayed displays appears appear " +
+    "under above below beside next top bottom corner name account handle profile page layout format design interface ui " +
+    "a an the this that it it's its is are was as by for of with on in from and or just only clearly typical standard normal ordinary regular " +
+    "post posts content reel reels video story stories placement brand brand's sales pitch " +
+    "instagram facebook meta tiktok x twitter youtube google pinterest snapchat reddit linkedin"
+  ).split(" "),
+);
+
+/**
+ * Whether a line only says the material is an ad, or how one can tell ("Sponsored post", "Marked
+ * Sponsored with a Shop Now button", "Paid promotion"). Being an ad isn't held against anything and
+ * isn't dug into (the owner asked for this in December 2026), so such lines are left out of flags,
+ * key issues, findings and verdict points. A line that says anything more ("Undisclosed paid
+ * promotion", "Ads from a week-old page") is kept.
+ */
+export function onlyAboutBeingAnAd(...parts: string[]): boolean {
+  const words = parts
+    .join(" ")
+    .toLowerCase()
+    .replace(/[‘’]/g, "'")
+    .match(/[a-z0-9']+/g);
+  if (!words?.length) return false;
+  let ad = false;
+  for (const raw of words) {
+    const w = raw.replace(/^'+|'+$/g, "").replace(/'s$/, "");
+    if (!w) continue;
+    if (AD_WORDS.has(w)) ad = true;
+    else if (!AD_FILLER.has(w)) return false;
+  }
+  return ad;
+}
