@@ -47,12 +47,16 @@ export interface SetupStatus {
 
 const CHECKING: SetupFacts = { permission: null, registered: null, banners: null, connected: true, shortcutUsedAt: undefined, now: 0 };
 
-/** Where each setup step stands, checked again whenever you come back to troonooz (for example from Settings). */
-export function useSetupStatus(): SetupStatus {
+/**
+ * Where each setup step stands, checked again whenever you come back to troonooz (for example from
+ * Settings). With `initial` (a check just made), it starts from that instead of checking again.
+ */
+export function useSetupStatus(initial?: SetupCheck): SetupStatus {
   const { client } = useSettings();
-  const [check, setCheck] = useState<SetupCheck | null>(null);
+  const [check, setCheck] = useState<SetupCheck | null>(initial ?? null);
   const [tick, setTick] = useState(0);
   const latest = useRef(0);
+  const fresh = useRef(initial !== undefined);
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
@@ -62,6 +66,10 @@ export function useSetupStatus(): SetupStatus {
   }, []);
 
   useEffect(() => {
+    if (fresh.current) {
+      fresh.current = false;
+      return;
+    }
     const run = ++latest.current;
     checkSetup(client)
       .then((result) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agoText, bannerStyleFrom, setupSteps, setupSummary, shortcutLink, type SetupFacts } from "../src/lib/setup";
+import { REMIND, agoText, bannerStyleFrom, needsSetup, remindOn, remindStep, reopened, setupSteps, setupSummary, shortcutLink, type SetupFacts } from "../src/lib/setup";
 
 const ID = "0123456789abcdef0123456789abcdef";
 
@@ -75,5 +75,40 @@ describe("the double-tap audit checklist", () => {
     expect(agoText(3 * 3600_000 + 59_000)).toBe("3 h ago");
     expect(agoText(26 * 3600_000)).toBe("1 day ago");
     expect(agoText(50 * 3600_000)).toBe("2 days ago");
+  });
+});
+
+describe("the setup reminder as troonooz opens", () => {
+  const base = { permission: "granted", registered: true, banners: "persistent", connected: true, shortcutUsedAt: new Date(0).toISOString(), now: 60_000 } as const;
+
+  it("pops up only while a step still needs doing, not for steps iOS won't let it check", () => {
+    expect(needsSetup(setupSteps(base))).toBe(false);
+    expect(needsSetup(setupSteps({ ...base, banners: "temporary" }))).toBe(true);
+    expect(needsSetup(setupSteps({ ...base, shortcutUsedAt: null }))).toBe(true);
+    expect(needsSetup(setupSteps({ ...base, permission: "denied" }))).toBe(true);
+    // Banner style iOS didn't report, or a server that didn't say about the shortcut: not sure, so no reminder for those.
+    expect(needsSetup(setupSteps({ ...base, banners: "unknown" }))).toBe(false);
+    expect(needsSetup(setupSteps({ ...base, shortcutUsedAt: undefined }))).toBe(false);
+  });
+
+  it("counts coming back after a while away as opening troonooz again, but not a quick trip to Settings", () => {
+    expect(reopened(null, 1_000_000)).toBe(false);
+    expect(reopened(1_000_000, 1_000_000 + 30_000)).toBe(false);
+    expect(reopened(1_000_000, 1_000_000 + REMIND.awayMs)).toBe(true);
+  });
+
+  it("waits for the server, and skips while a scoop runs, over Settings and the setup page, or when the server is too slow", () => {
+    const at = { connected: true, loaded: true, busy: false, path: "/", waited: 0 };
+    expect(remindStep(at)).toBe("check");
+    expect(remindStep({ ...at, path: "/history" })).toBe("check");
+    expect(remindStep({ ...at, path: "/report/abc123" })).toBe("check");
+    expect(remindStep({ ...at, loaded: false })).toBe("wait");
+    expect(remindStep({ ...at, connected: false })).toBe("wait");
+    expect(remindStep({ ...at, loaded: false, waited: REMIND.waitMs })).toBe("skip");
+    expect(remindStep({ ...at, busy: true })).toBe("skip");
+    for (const path of ["/scan", "/share", "/settings", "/backtap"]) {
+      expect(remindOn(path)).toBe(false);
+      expect(remindStep({ ...at, path })).toBe("skip");
+    }
   });
 });

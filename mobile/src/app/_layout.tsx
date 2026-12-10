@@ -1,4 +1,3 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, type ReactElement } from "react";
@@ -7,13 +6,12 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { BackForward } from "../components/BackForward";
 import { CheckBanner } from "../components/CheckBanner";
 import { Logo } from "../components/Logo";
+import { SetupReminder } from "../components/SetupReminder";
 import { TopBar, TopBarButton, TopBarCaret, TopBarMenuButton, goToMain, goToMyScoops } from "../components/TopBar";
 import { ActiveChecksProvider, useActiveChecks } from "../lib/activeChecks";
 import { auditToOpen, jumpFor } from "../lib/autoOpen";
 import { useKeepAwake } from "../lib/keepAwake";
-import { askForNotifications, notificationPermission, notificationsAvailable, useNotifications } from "../lib/notifications";
-import { setupSteps } from "../lib/setup";
-import { checkSetup } from "../lib/setupStatus";
+import { useNotifications } from "../lib/notifications";
 import { SettingsProvider, useSettings } from "../lib/settings";
 import { ShareProvider } from "../lib/share";
 import { useColors } from "../lib/theme";
@@ -31,7 +29,7 @@ export default function RootLayout() {
           <ActiveChecksProvider>
             <Notifications />
             <AutoOpen />
-            <FirstRunSetup />
+            <SetupReminder />
             <KeepAwakeWhileAuditing />
             <ThemeProvider value={theme}>
               <StatusBar style="auto" />
@@ -111,59 +109,6 @@ function AutoOpen() {
     seen.current = next;
     if (step === "open") router.push({ pathname: "/report/[id]", params: { id: open.id } });
   }, [jobs, loaded, path, viewing]);
-  return null;
-}
-
-/** Where first-run setup has got to on this iPhone, so each part happens once. */
-const FIRST_RUN = { asked: "troonooz.setup.askedNotifications", shown: "troonooz.setup.shownSetup" };
-type FirstRunStep = "idle" | "working" | "asked" | "done";
-
-/**
- * Sets up double-tap scoops as far as iOS lets an app, the first time troonooz opens: asks to send
- * notifications, registers this iPhone with your troonooz server, and, once connected, opens the
- * Double-tap scoop page if a step still needs doing (iOS doesn't let apps choose their banner style,
- * add a shortcut or turn on Back Tap, so that page makes each of those one or two taps). Only on the
- * home screen and never while a scoop is running, so it doesn't get in the way.
- */
-function FirstRunSetup() {
-  const path = usePathname();
-  const { ready, client } = useSettings();
-  const { jobs, loaded } = useActiveChecks();
-  const busy = jobs.some((j) => j.status === "running");
-  const now = useRef({ path, busy });
-  now.current = { path, busy };
-  const step = useRef<FirstRunStep>("idle");
-
-  useEffect(() => {
-    if (!notificationsAvailable || !ready || path !== "/" || busy || step.current === "working" || step.current === "done") return;
-    if (step.current === "asked" && (!client || !loaded)) return;
-    const was: FirstRunStep = step.current;
-    step.current = "working";
-    void (async () => {
-      let next: FirstRunStep = was;
-      try {
-        const [asked, shown] = await Promise.all([AsyncStorage.getItem(FIRST_RUN.asked), AsyncStorage.getItem(FIRST_RUN.shown)]);
-        if (!asked) {
-          await AsyncStorage.setItem(FIRST_RUN.asked, new Date().toISOString());
-          if ((await notificationPermission()) === "undetermined") await askForNotifications();
-        }
-        next = "asked";
-        // The rest needs your troonooz server (the shortcut link, and whether the shortcut has been used).
-        if (shown) next = "done";
-        else if (client && loaded) {
-          const { facts } = await checkSetup(client);
-          await AsyncStorage.setItem(FIRST_RUN.shown, new Date().toISOString());
-          next = "done";
-          const needed = setupSteps({ ...facts, now: Date.now() }).some((s) => s.state === "todo");
-          if (needed && now.current.path === "/" && !now.current.busy) router.push("/backtap");
-        }
-      } catch {
-        // Storage or the server didn't answer: try again next time.
-      } finally {
-        step.current = next;
-      }
-    })();
-  }, [ready, client, loaded, path, busy]);
   return null;
 }
 

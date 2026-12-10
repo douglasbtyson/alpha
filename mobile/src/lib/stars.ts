@@ -51,6 +51,11 @@ export const SKY = {
   turn: 0.5,
   /** The sky reaches this far (in screen widths) above and below the screen, so tipping never shows its edge. */
   margin: 0.3,
+  /**
+   * On Home, how far each layer of stars drifts for each point the list scrolls, far to near: much
+   * slower than the list, so the stars look far behind it, the near ones a little faster.
+   */
+  scroll: [0.05, 0.1, 0.18],
 };
 
 /** Which layer a star of brightness `b` (0–1) is in: the brighter, the nearer. */
@@ -119,4 +124,15 @@ export function createSky(): Sky {
       return () => listeners.delete(listener);
     },
   };
+}
+
+/**
+ * How far up a layer of Home's stars is drawn once the list has scrolled `y` points: a small share
+ * of the scroll (`SKY.scroll`), wrapping round every `tileH` (the layer is drawn twice, one above
+ * the other), so it's in (-tileH, 0]. Pulling down past the top moves the stars down a little.
+ */
+export function scrollShift(y: number, tileH: number, layer: number): number {
+  if (tileH <= 0) return 0;
+  const moved = y * (SKY.scroll[layer] ?? SKY.scroll[1]!);
+  return -(((moved % tileH) + tileH) % tileH) || 0;
 }

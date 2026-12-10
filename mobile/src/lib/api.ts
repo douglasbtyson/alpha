@@ -67,7 +67,9 @@ export function makeClient(server: string, token: string | null) {
     server,
     health: () => request<Health>("/api/health", {}, 8_000),
     // Preview images come separately (thumbs=url), so the list stays a few kilobytes.
-    reports: (limit = 25) => request<{ reports: RecordSummary[] }>(`/api/reports?limit=${limit}&thumbs=url`).then((r) => r.reports),
+    /** The newest scoops; with `search`, only those it finds (servers before December 2026 ignore it: Home also matches on the iPhone). */
+    reports: (limit = 25, search = "") =>
+      request<{ reports: RecordSummary[] }>(`/api/reports?limit=${limit}&thumbs=url${search.trim() ? `&q=${encodeURIComponent(search.trim())}` : ""}`).then((r) => r.reports),
     /** An image source for a server path, with the API token when there is one. */
     image: (path: string) => ({ uri: `${server}${path}`, headers: token ? { Authorization: `Bearer ${token}` } : undefined }),
     report: (id: string) => request<AnalysisRecord>(`/api/reports/${encodeURIComponent(id)}`),
