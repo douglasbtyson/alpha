@@ -1,11 +1,10 @@
 import { Stack, router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { CheckTree } from "./CheckTree";
+import { CheckTree, TravelHold } from "./CheckTree";
 import { ImageViewer } from "./ImageViewer";
 import { MatchView } from "./Progress";
 import { ScoopStack } from "./ScoopStack";
-import { TravelHold } from "./Travel";
 import { finishedHead, runningParts, useNow, type Running } from "./scoopParts";
 import { Body, Button, Card } from "./ui";
 import { useActiveChecks } from "../lib/activeChecks";

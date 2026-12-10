@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
 import { withAlpha } from "../lib/glass";
-import { makeStars, SKY, skyShift, type Sky } from "../lib/stars";
+import { makeStars, SKY, scrollShift, skyShift, type Sky } from "../lib/stars";
+import { sampled, skyAt } from "../lib/travel";
 import { useColors } from "../lib/theme";
 
 /** How long each group of stars takes to fade a little and come back (ms): different, so the sky never pulses as one. */
@@ -17,7 +18,22 @@ const LAYERS = SKY.layerSpeed.length;
  * little faster, and wrap round (`scrollShift`). Not with Reduce Motion, when the sky stays still
  * and doesn't twinkle. In light mode the stars are faint and slate blue, like a sky at dawn.
  */
-export function StarField({ reduceMotion, sky, drift }: { reduceMotion: boolean; sky?: Sky; drift?: Animated.Value }) {
+export function StarField({
+  reduceMotion,
+  sky,
+  drift,
+  settle,
+}: {
+  reduceMotion: boolean;
+  sky?: Sky;
+  drift?: Animated.Value;
+  /**
+   * On My HQ, moving to or from a scoop (lib/travel.ts): how far through the move it is (`p`) and how
+   * far the list is scrolled. The drifted stars glide back to where a scoop's sky has them by the
+   * time the screens change over, so the sky doesn't jump there.
+   */
+  settle?: { p: Animated.Value; scroll: number } | null;
+}) {
   const c = useColors();
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   // The sky reaches past the top and bottom of the screen, so tipping the tree never shows its edge.
@@ -43,6 +59,16 @@ export function StarField({ reduceMotion, sky, drift }: { reduceMotion: boolean;
     loops.forEach((l) => l.start());
     return () => loops.forEach((l) => l.stop());
   }, [reduceMotion, twinkle]);
+
+  // Moving between My HQ and a scoop: each drifted layer glides, the shorter way round, back to no drift.
+  const settles = useMemo(() => {
+    if (!settle || !drift || tileH <= 0 || reduceMotion) return null;
+    return SKY.scroll.map((_speed, layer) => {
+      const now = scrollShift(settle.scroll, tileH, layer);
+      const by = (now > -tileH / 2 ? 0 : -tileH) - now;
+      return settle.p.interpolate({ ...sampled((q) => by * skyAt(q)), extrapolate: "clamp" });
+    });
+  }, [settle, drift, tileH, reduceMotion]);
 
   // Each frame the tree moves, each layer of stars moves as one (no redrawing of the stars themselves).
   useEffect(() => {
@@ -83,7 +109,13 @@ export function StarField({ reduceMotion, sky, drift }: { reduceMotion: boolean;
       {size
         ? shift.map((xy, layer) => (
             // A layer of stars, drawn twice side by side so the sky wraps round as it turns (on My HQ, one above the other, as it drifts).
-            <Animated.View key={layer} style={[StyleSheet.absoluteFill, { transform: drifts ? [{ translateY: drifts[layer]! }] : xy.getTranslateTransform() }]}>
+            <Animated.View
+              key={layer}
+              style={[
+                StyleSheet.absoluteFill,
+                { transform: drifts ? [{ translateY: drifts[layer]! }, ...(settles ? [{ translateY: settles[layer]! }] : [])] : xy.getTranslateTransform() },
+              ]}
+            >
               {twinkle.map((v, g) => (
                 <Animated.View key={g} style={[StyleSheet.absoluteFill, { opacity: v }]}>
                   {[0, 1].map((copy) =>

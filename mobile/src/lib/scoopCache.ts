@@ -1,0 +1,86 @@
+/**
+ * Finished scoops already fetched while the app is open, so a scoop's screen opens at once when it
+ * has been seen before (and checks the server for changes behind it), and so My HQ can draw a
+ * scoop's screen, whole, during the move to it (lib/travel.ts). Tapping a row starts fetching its
+ * scoop, so it is usually here before the screens change over. Also how each scoop's screen was laid
+ * out (its title's and briefing's measured heights), so a drawing of it is right from its first frame.
+ * No React Native imports, so it is unit-tested.
+ */
+import type { Client } from "./api";
+import type { AnalysisRecord } from "./types";
+
+/** The most finished scoops kept. */
+const KEEP = 24;
+
+/** How a scoop's screen was laid out: its subject screen's height, and its title's and briefing's own heights. */
+export interface TreeLayout {
+  boxH: number;
+  parts: { head: number; inside: number } | null;
+}
+
+const records = new Map<string, AnalysisRecord>();
+const layouts = new Map<string, TreeLayout>();
+const fetching = new Map<string, Promise<void>>();
+const listeners = new Set<() => void>();
+
+/** Keeps a finished scoop (under the id it was opened by, and its own). */
+export function keepRecord(id: string, record: AnalysisRecord): void {
+  for (const key of new Set([id, record.id])) {
+    records.delete(key);
+    records.set(key, record);
+  }
+  while (records.size > KEEP) {
+    const oldest = records.keys().next().value;
+    if (oldest === undefined) break;
+    records.delete(oldest);
+  }
+  for (const l of listeners) l();
+}
+
+/** A finished scoop fetched earlier, if it's still kept. */
+export function keptRecord(id: string | null | undefined): AnalysisRecord | null {
+  return id ? (records.get(id) ?? null) : null;
+}
+
+/** Hears whenever a scoop is kept. Returns a function that stops listening. */
+export function onRecord(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Starts fetching a finished scoop, unless it's kept or already on its way. Problems are ignored: its screen fetches it again. */
+export function prefetchRecord(client: Client | null, id: string): void {
+  if (!client || records.has(id) || fetching.has(id)) return;
+  const job = client
+    .report(id)
+    .then((record) => keepRecord(id, record))
+    .catch(() => {})
+    .finally(() => fetching.delete(id));
+  fetching.set(id, job);
+}
+
+/** Notes how a scoop's screen was laid out. */
+export function keepLayout(id: string, layout: TreeLayout): void {
+  layouts.set(id, layout);
+  if (layouts.size > KEEP * 2) {
+    const oldest = layouts.keys().next().value;
+    if (oldest !== undefined) layouts.delete(oldest);
+  }
+}
+
+export function keptLayout(id: string | null | undefined): TreeLayout | null {
+  return id ? (layouts.get(id) ?? null) : null;
+}
+
+/** Whether two copies of a scoop say the same thing (a scoop fetched again usually hasn't changed). */
+export function sameRecord(a: AnalysisRecord, b: AnalysisRecord): boolean {
+  if (a === b) return true;
+  if (a.id !== b.id) return false;
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}

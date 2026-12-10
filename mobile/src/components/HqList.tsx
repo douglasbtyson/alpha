@@ -1,0 +1,309 @@
+import { useRef } from "react";
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View, type HostInstance } from "react-native";
+import { glassLook, withAlpha } from "../lib/glass";
+import { OVERALL, auditTime, label, rowTime, scoreText } from "../lib/labels";
+import { keptFilter, keptSearch, type ScoopFilter } from "../lib/scoopFilter";
+import { scorePaint } from "../lib/scoreColor";
+import { useSettings } from "../lib/settings";
+import { useColors } from "../lib/theme";
+import { auditTitle } from "../lib/title";
+import { hqLook, rowsInView } from "../lib/travel";
+import { scoopKind } from "../lib/tree";
+import type { RecordSummary } from "../lib/types";
+
+/**
+ * My HQ's parts (app/history.tsx): its header (Upload Scoop, the filters, the search box) and its
+ * one-line rows, each on a glass slab. A scoop's screen draws My HQ with these same parts while the
+ * view moves between them (`HqStandIn`), so My HQ looks exactly as it is, whole, the whole way.
+ */
+
+/** How My HQ's glass rows look in 3D: each leans back a little, so its thickness shows along its bottom edge. */
+export const SLAB = { lean: 12, depth: 22, slices: 3 };
+export const SLAB_EDGE = SLAB.depth * Math.sin((SLAB.lean * Math.PI) / 180);
+/** The list's padding at the top and sides, the room between rows, and the room under the header. */
+export const LIST = { padTop: 10, padX: 12, gap: 5 + SLAB_EDGE, headGap: 6 };
+
+/** A row's picture: from the server (with its key), or sent with the list. */
+export function rowImage(item: RecordSummary, client: { image(path: string): { uri: string; headers?: Record<string, string> } } | null) {
+  return item.thumbnail_url && client ? client.image(item.thumbnail_url) : item.thumbnail ? { uri: item.thumbnail } : null;
+}
+
+/**
+ * My HQ's header: Upload Scoop, the three filters, the search box, and any problem reaching the
+ * server. Drawn without its handlers (a stand-in), nothing in it does anything.
+ */
+export function HqHeader({
+  server,
+  busy = false,
+  filter,
+  search,
+  error,
+  onUpload,
+  onToggle,
+  onSearch,
+  onHeight,
+}: {
+  server: boolean;
+  busy?: boolean;
+  filter: ScoopFilter;
+  search: string;
+  error: string | null;
+  onUpload?(): void;
+  onToggle?(key: keyof ScoopFilter): void;
+  onSearch?(text: string): void;
+  /** Told the header's height, with the room under it. */
+  onHeight?(h: number): void;
+}) {
+  const c = useColors();
+  return (
+    <View style={styles.head} onLayout={onHeight ? (e) => onHeight(e.nativeEvent.layout.height + LIST.headGap) : undefined}>
+      {server ? <UploadLink busy={busy} onPress={onUpload} /> : null}
+      {/* Which scoops to list: Products and Posts start checked, Score 70+ unchecked (the owner asked for these in December 2026). */}
+      {server ? (
+        <View style={styles.filters} accessibilityRole="toolbar" accessibilityLabel="Filter scoops">
+          <FilterBox label="Products" checked={filter.products} color={c.hue.violet} onPress={onToggle ? () => onToggle("products") : undefined} />
+          <FilterBox label="Posts" checked={filter.posts} color={c.hue.sky} onPress={onToggle ? () => onToggle("posts") : undefined} />
+          <FilterBox label="Score 70+" checked={filter.high} color={c.accent} onPress={onToggle ? () => onToggle("high") : undefined} />
+        </View>
+      ) : null}
+      {server ? <SearchBox value={search} onChange={onSearch} /> : null}
+      {error ? (
+        <Text style={[styles.error, { color: c.tone.bad }]} accessibilityRole="alert">
+          {error}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Upload Scoop: just its words, with the up-arrow emoji before them and no button behind them (the
+ * owner asked for this in December 2026, and for the arrow to be an emoji rather than drawn in the
+ * words' color). Picks a screenshot or photo to scoop.
+ */
+function UploadLink({ busy, onPress }: { busy: boolean; onPress?(): void }) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={busy || !onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Upload Scoop"
+      accessibilityHint="Pick a screenshot or photo to scoop"
+      accessibilityState={{ busy, disabled: busy }}
+      hitSlop={{ top: 8, bottom: 8, left: 24, right: 24 }}
+      style={({ pressed }) => [styles.upload, { opacity: pressed ? 0.55 : 1 }]}
+    >
+      {busy ? (
+        <ActivityIndicator color={c.accent} style={styles.arrow} />
+      ) : (
+        <Text style={styles.emoji} importantForAccessibility="no" accessibilityElementsHidden maxFontSizeMultiplier={1.3}>
+          ⬆️
+        </Text>
+      )}
+      <Text style={[styles.uploadText, { color: c.accent }]}>Upload Scoop</Text>
+    </Pressable>
+  );
+}
+
+/** The search box under the filters, on glass, with a magnifying glass and the iPhone's own clear button. */
+function SearchBox({ value, onChange }: { value: string; onChange?(text: string): void }) {
+  const c = useColors();
+  const look = glassLook(c.accent, c.glass);
+  return (
+    <View style={[styles.search, { backgroundColor: withAlpha(c.surface, c.isDark ? 0.62 : 0.78), backgroundImage: look.sheen, borderColor: withAlpha(c.accent, 0.55), boxShadow: look.shadow }]}>
+      <View style={styles.lens} importantForAccessibility="no" accessibilityElementsHidden>
+        <View style={[styles.lensRing, { borderColor: c.text3 }]} />
+        <View style={[styles.lensHandle, { backgroundColor: c.text3 }]} />
+      </View>
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        editable={Boolean(onChange)}
+        placeholder="Search scoops"
+        placeholderTextColor={c.text3}
+        style={[styles.searchInput, { color: c.text }]}
+        returnKeyType="search"
+        autoCorrect={false}
+        autoCapitalize="none"
+        accessibilityLabel="Search scoops"
+        accessibilityHint="Finds scoops by title, headline, site or date"
+        selectionColor={c.accent}
+        keyboardAppearance={c.isDark ? "dark" : "light"}
+      />
+      {value ? (
+        <Pressable onPress={onChange ? () => onChange("") : undefined} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} style={styles.clear}>
+          <Text style={[styles.clearText, { color: c.text3 }]}>✕</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** A checkbox with its word beside it: a rounded square, filled with its color and a check when checked. */
+function FilterBox({ label: word, checked, color, onPress }: { label: string; checked: boolean; color: string; onPress?(): void }) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      accessibilityLabel={word}
+      hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+      style={({ pressed }) => [styles.filter, { opacity: pressed ? 0.7 : 1 }]}
+    >
+      <View style={[styles.box, { borderColor: checked ? color : c.borderStrong, backgroundColor: checked ? color : "transparent" }]}>
+        {checked ? <Text style={[styles.tick, { color: c.isDark ? c.bg : "#ffffff" }]}>✓</Text> : null}
+      </View>
+      <Text style={[styles.filterText, { color: c.text }]}>{word}</Text>
+    </Pressable>
+  );
+}
+
+/**
+ * One past scoop, on one line (the owner asked for this in December 2026): a small picture, when it
+ * ran ("12/09 5:34pm"), the scoop's title, and its score. VoiceOver also reads the verdict. It sits
+ * on a glass slab, light purple for products and light blue for posts, that leans back a little so
+ * its thickness shows below it, like the scoops' own glass screens. Without `onOpen` (a stand-in),
+ * tapping it does nothing.
+ */
+export function ReportRow({
+  item,
+  image,
+  views,
+  onOpen,
+  onHeight,
+}: {
+  item: RecordSummary;
+  image: { uri: string; headers?: Record<string, string> } | null;
+  /** Where each row's view is kept, so its arm can leave from it. */
+  views?: Map<string, HostInstance>;
+  onOpen?(id: string, view: HostInstance | null): void;
+  /** Told the row's height. */
+  onHeight?(h: number): void;
+}) {
+  const slab = useRef<HostInstance>(null);
+  const c = useColors();
+  // Red, orange, yellow or green by the score as shown, shaded within each (the owner asked for these in December 2026).
+  const paint = scorePaint(item.trust_score, item.rating, c);
+  const [ratingLabel] = label(OVERALL, item.rating);
+  // The scoop's own title ("Dallas Airport iPad Theft"), never the verdict words ("Recycled hoax: …").
+  const title = auditTitle(item);
+  // Product scoops are light purple, post scoops light blue (the owner asked for this in December 2026).
+  const what = scoopKind(item);
+  const tint = what === "nothing" ? null : c.kind[what];
+  const look = glassLook(what === "products" ? c.hue.violet : what === "posts" ? c.hue.sky : c.text3, c.glass);
+  return (
+    <View
+      style={styles.slab}
+      onLayout={onHeight ? (e) => onHeight(e.nativeEvent.layout.height) : undefined}
+      ref={(v) => {
+        if (views) {
+          if (v) views.set(item.id, v);
+          else if (views.get(item.id) === slab.current) views.delete(item.id);
+        }
+        slab.current = v;
+      }}
+    >
+      {/* The slab's thickness: outlines stepping down behind it, the last filled faintly, as on the tree's glass. */}
+      {Array.from({ length: SLAB.slices }, (_, i) => {
+        const f = (i + 1) / SLAB.slices;
+        return (
+          <View
+            key={i}
+            pointerEvents="none"
+            style={[
+              styles.edge,
+              { top: SLAB_EDGE * f, bottom: -SLAB_EDGE * f, borderColor: tint ? withAlpha(tint.border, 0.55) : look.edge, backgroundColor: i === SLAB.slices - 1 ? look.back : "transparent" },
+            ]}
+          />
+        );
+      })}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${what === "products" ? "Product scoop" : what === "posts" ? "Post scoop" : "Scoop"}, ${auditTime(item.created_at)}. ${title}. ${ratingLabel}${item.rating === "nothing_to_check" ? "" : `, trust score ${scoreText(item.trust_score, item.rating)}`}${item.disputed ? ", disputed" : ""}.`}
+        onPress={onOpen ? () => onOpen(item.id, slab.current) : undefined}
+        style={({ pressed }) => [
+          styles.row,
+          {
+            // As see-through as a scoop's own glass screen (the owner asked for this in December 2026).
+            backgroundColor: tint ? withAlpha(tint.bg, c.glass.fill) : look.fill,
+            backgroundImage: look.sheen,
+            borderColor: tint?.border ?? look.border,
+            boxShadow: look.shadow,
+            opacity: pressed ? 0.8 : 1,
+          },
+        ]}
+      >
+        {image ? <Image source={image} style={[styles.thumb, { backgroundColor: c.surface2 }]} /> : <View style={[styles.thumb, { backgroundColor: c.surface2 }]} />}
+        <Text style={styles.rowLine} numberOfLines={1}>
+          <Text style={[styles.rowTime, { color: c.text3 }]}>{rowTime(item.created_at)}</Text>
+          {"  "}
+          <Text style={[styles.rowHeadline, { color: c.text }]}>{title}</Text>
+        </Text>
+        <View style={[styles.pill, { backgroundColor: paint.soft }]}>
+          <Text style={[styles.pillText, { color: paint.color }]}>{scoreText(item.trust_score, item.rating)}</Text>
+        </View>
+      </Pressable>
+    </View>
+  );
+}
+
+/**
+ * My HQ as it was last seen (lib/travel.ts: `hqLook`), for a scoop's screen to draw during the move:
+ * its header and the rows in view, scrolled `scroll` points, each where it was, made of the same
+ * parts as My HQ itself. Nothing in it can be tapped.
+ */
+export function HqStandIn({ scroll, height }: { scroll: number; height: number }) {
+  const { server, client } = useSettings();
+  const look = hqLook();
+  const rows = rowsInView(look, scroll, height);
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <View style={[styles.standIn, { top: look.padTop - scroll }]}>
+        <HqHeader server={Boolean(server)} filter={keptFilter()} search={keptSearch()} error={look.error} />
+      </View>
+      {rows.map(({ row, top }) => (
+        <View key={row.id} style={[styles.standIn, { top }]}>
+          <ReportRow item={row} image={rowImage(row, client)} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// One-line rows (the owner asked for these in December 2026): a small picture, when it ran, the
+// title, and the score, with small margins, each on a glass slab with room under it for its edge.
+export const styles = StyleSheet.create({
+  list: { paddingHorizontal: LIST.padX, paddingTop: LIST.padTop, paddingBottom: 80, gap: LIST.gap },
+  head: { gap: 8, marginBottom: LIST.headGap },
+  standIn: { position: "absolute", left: LIST.padX, right: LIST.padX },
+  upload: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, minHeight: 40, alignSelf: "center", paddingHorizontal: 10 },
+  uploadText: { fontSize: 18, fontWeight: "700" },
+  arrow: { width: 22, height: 22 },
+  // The up-arrow emoji, a little larger than the words so it reads as a picture.
+  emoji: { fontSize: 20, lineHeight: 24 },
+  filters: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4, paddingVertical: 2 },
+  filter: { flexDirection: "row", alignItems: "center", gap: 7, minHeight: 32 },
+  box: { width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  tick: { fontSize: 13, lineHeight: 15, fontWeight: "800" },
+  filterText: { fontSize: 15, fontWeight: "600" },
+  search: { flexDirection: "row", alignItems: "center", gap: 8, height: 40, borderRadius: 20, borderWidth: 1, paddingLeft: 13, paddingRight: 10 },
+  lens: { width: 16, height: 16 },
+  lensRing: { position: "absolute", left: 0, top: 0, width: 11.5, height: 11.5, borderRadius: 6, borderWidth: 2 },
+  lensHandle: { position: "absolute", left: 9.4, top: 11, width: 6, height: 2.2, borderRadius: 1.1, transform: [{ rotate: "45deg" }] },
+  searchInput: { flex: 1, fontSize: 16, paddingVertical: 0, height: 40 },
+  clear: { width: 22, height: 22, alignItems: "center", justifyContent: "center" },
+  clearText: { fontSize: 15, fontWeight: "700" },
+  error: { fontSize: 15, marginTop: 6 },
+  empty: { textAlign: "center", marginTop: 18 },
+  slab: { position: "relative" },
+  edge: { position: "absolute", left: 0, right: 0, borderRadius: 10, borderWidth: 1 },
+  row: { flexDirection: "row", alignItems: "center", gap: 9, paddingVertical: 4, paddingLeft: 5, paddingRight: 6, borderRadius: 10, borderWidth: 1 },
+  thumb: { width: 28, height: 28, borderRadius: 6 },
+  rowLine: { flex: 1, lineHeight: 19 },
+  rowTime: { fontSize: 13, fontWeight: "500", fontVariant: ["tabular-nums"] },
+  rowHeadline: { fontSize: 15, fontWeight: "600" },
+  pill: { minWidth: 34, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+  pillText: { fontSize: 14, fontWeight: "800" },
+});

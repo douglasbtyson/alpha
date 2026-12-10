@@ -1,11 +1,11 @@
 import { StyleSheet, View } from "react-native";
 import { mix, withAlpha } from "../lib/glass";
 import { useColors } from "../lib/theme";
-import { PIPE, pathPieces, pathUpTo, type Point } from "../lib/tree3d";
+import { PIPE, type Point } from "../lib/tree3d";
 
 /**
  * The 3D pipes that join the screens: the family-tree pipes from a scoop's screen to its children,
- * the stem to an open child's screen, and the arm from My HQ to each scoop. All the same width
+ * the stem to an open child's screen, and the arm from My HQ to each scoop (drawn by Travel.tsx). All the same width
  * (`PIPE`), running only straight across or straight up and down, shaded round, with ball joints at
  * the corners and collars where they meet a screen.
  */
@@ -113,47 +113,5 @@ export function Collar({ at, color, opacity = 1, upright = false }: { at: Point;
     >
       <View style={[StyleSheet.absoluteFill, { borderRadius: 2.5, backgroundImage: upright ? SHADE_ACROSS : SHADE_DOWN }]} />
     </View>
-  );
-}
-
-/**
- * A whole route of pipe: metal, with a ball at each corner, lit from its start as far as `reach`
- * (0–1 of its length), violet at the start to blue at the end, with a light running at the tip
- * while it goes. `lit` fades the light; `opacity` the whole route.
- */
-export function Arm({ route, reach, lit, opacity = 1, spark = true }: { route: Point[]; reach: number; lit: number; opacity?: number; spark?: boolean }) {
-  const c = useColors();
-  if (opacity <= 0.01 || route.length < 2) return null;
-  const metal = pipeMetal(c);
-  const pieces = pathPieces(route);
-  const corners = route.slice(1, -1);
-  const glowing = lit > 0.01 && reach > 0.001;
-  const shown = glowing ? pathUpTo(route, reach) : null;
-  return (
-    <>
-      {pieces.map((piece, n) => (
-        <Pipe key={`p${n}`} a={piece.a} b={piece.b} color={metal} opacity={opacity} />
-      ))}
-      {corners.map((p, n) => (
-        <Joint key={`j${n}`} at={p} color={metal} opacity={opacity} />
-      ))}
-      {shown?.pieces.map((piece, n) => (
-        <Pipe
-          key={`l${n}`}
-          a={piece.a}
-          b={piece.b}
-          color={c.hue.blue}
-          along={[mix(c.hue.violet, c.hue.blue, piece.from), mix(c.hue.violet, c.hue.blue, piece.to)]}
-          opacity={opacity * lit}
-        />
-      ))}
-      {glowing
-        ? corners.map((p, n) => {
-            const at = pieces[n]?.to ?? 1;
-            return at <= reach ? <Joint key={`lj${n}`} at={p} color={mix(c.hue.violet, c.hue.blue, at)} opacity={opacity * lit} /> : null;
-          })
-        : null}
-      {shown && spark && reach < 0.995 ? <Spark at={shown.tip} color={c.hue.blue} opacity={opacity * lit * Math.sin(Math.PI * Math.max(0.15, reach))} /> : null}
-    </>
   );
 }
