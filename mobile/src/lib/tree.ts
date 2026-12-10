@@ -725,7 +725,7 @@ export function sellsSomething(r: Pick<Report, "vendor" | "product" | "content">
 }
 
 /**
- * What kind of scoop a Home row is, for its color: something sold or promoted (products),
+ * What kind of scoop a My HQ row is, for its color: something sold or promoted (products),
  * a post, article, or claim (posts), or nothing to verify. Servers from December 2026 send it;
  * older ones are judged by the kind of material.
  */

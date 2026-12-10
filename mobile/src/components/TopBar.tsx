@@ -1,7 +1,9 @@
 import { router, type NativeStackHeaderProps } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { openStack, placeBelow } from "../lib/backForward";
 import { useBarBack } from "../lib/barBack";
+import { leaverOf } from "../lib/travel";
 import { useColors } from "../lib/theme";
 
 /** The words in the bar are 20% larger than they first were (13 points). */
@@ -14,31 +16,54 @@ const LINE = 20;
 /** Buttons keep a full-size touch area even though the bar is short. */
 const HIT = { top: 12, bottom: 12, left: 16, right: 16 };
 
-/** Home (called My Scoops until December 2026): the list of past scoops. The title bar shows it on the left of every screen but Home itself. */
-export function goToMyScoops(): void {
-  router.push("/history");
+/** While a move along My HQ's arm plays, the title bar's My HQ and Back wait for it. */
+let moving = false;
+
+/**
+ * My HQ (called Home, and My Scoops before that, until the owner renamed it in December 2026): the
+ * list of past scoops. The title bar shows it on the left of every screen but My HQ itself. My HQ
+ * lives on the left of the scoops, so from a scoop's screen the view moves left along the arm
+ * joining them (lib/travel.ts); if My HQ is open just underneath, it's returned to as it was left.
+ */
+export async function goToMyScoops(): Promise<void> {
+  if (moving) return;
+  moving = true;
+  try {
+    const trip = (await leaverOf("scoop")?.({ id: null })) ?? null;
+    if (placeBelow(openStack())?.name === "history") router.back();
+    else router.push(trip ? { pathname: "/history", params: { via: "arm" } } : "/history");
+  } finally {
+    moving = false;
+  }
 }
 
 /**
- * Back to the main screen: the scoop running now, else the most recent one. Home shows it as
- * Back on the left (the owner asked for this in December 2026). If the main screen is open
- * underneath, it's returned to as it was left.
+ * Back to the main screen: the scoop running now, else the most recent one. My HQ shows it as
+ * Back on the left (the owner asked for this in December 2026); the view moves right along the arm
+ * out of My HQ's first row. If the main screen is open underneath, it's returned to as it was left.
  */
-export function goToMain(): void {
-  router.dismissTo("/");
+export async function goToMain(): Promise<void> {
+  if (moving) return;
+  moving = true;
+  try {
+    await leaverOf("hq")?.({ id: null });
+    router.dismissTo("/");
+  } finally {
+    moving = false;
+  }
 }
 
 /**
  * A compact title bar: the screen's title in the middle (or, where a screen gives `headerTitle` as a
  * function, what it draws there, such as the troonooz logo), and the screen's own buttons (headerLeft /
  * headerRight) at the sides, all on one horizontal line. The two sides are always the same width, so
- * the title sits exactly in the middle. The left side says Home, never Back (the owner asked for
- * this in December 2026), except on Home itself, where Back returns to the main screen; the
+ * the title sits exactly in the middle. The left side says My HQ, never Back (the owner asked for
+ * this in December 2026), except on My HQ itself, where Back returns to the main screen; the
  * yellow arrows at the bottom go back.
  */
 export function TopBar({ options, back, route }: NativeStackHeaderProps) {
   const c = useColors();
-  // A screen can put a yellow back arrow here for a while, in place of Home: a scoop does while its
+  // A screen can put a yellow back arrow here for a while, in place of My HQ: a scoop does while its
   // Trending Posts or Similar Products screen is open (the owner asked for this in December 2026).
   const barBack = useBarBack(route?.key);
   const insets = useSafeAreaInsets();
@@ -66,7 +91,7 @@ export function TopBar({ options, back, route }: NativeStackHeaderProps) {
   );
 }
 
-/** A word in the title bar that does something (Home), the same size as the title and on its line. */
+/** A word in the title bar that does something (My HQ), the same size as the title and on its line. */
 export function TopBarButton({ label, onPress, accessibilityLabel }: { label: string; onPress(): void; accessibilityLabel?: string }) {
   const c = useColors();
   return (

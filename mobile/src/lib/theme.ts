@@ -28,7 +28,7 @@ const light = {
   tone: { good: "#15803d", ok: "#4d7c0f", caution: "#b45309", warn: "#c2410c", bad: "#b91c1c", neutral: "#64748b" } as Record<Tone, string>,
   toneSoft: { good: "#e6f4ea", ok: "#eef6e1", caution: "#fdf3e2", warn: "#fdece3", bad: "#fde8e8", neutral: "#eef1f5" } as Record<Tone, string>,
   /**
-   * Home's rows by kind (the owner asked for this in December 2026): product scoops light purple,
+   * My HQ's rows by kind (the owner asked for this in December 2026): product scoops light purple,
    * post scoops light blue, at twice the opacity they first had (the owner asked for this in
    * December 2026; once over white, #f4f0ff and #ebf6fd). A scoop with nothing to verify keeps the
    * plain surface.

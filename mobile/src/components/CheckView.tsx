@@ -5,6 +5,7 @@ import { CheckTree } from "./CheckTree";
 import { ImageViewer } from "./ImageViewer";
 import { MatchView } from "./Progress";
 import { ScoopStack } from "./ScoopStack";
+import { TravelHold } from "./Travel";
 import { finishedHead, runningParts, useNow, type Running } from "./scoopParts";
 import { Body, Button, Card } from "./ui";
 import { useActiveChecks } from "../lib/activeChecks";
@@ -17,6 +18,7 @@ import { useColors } from "../lib/theme";
 import { buildTree } from "../lib/tree";
 import { rerunProblem, tryAgainAction } from "../lib/tryAgain";
 import type { AnalysisRecord, MatchInfo } from "../lib/types";
+import { arrived, tripFor } from "../lib/travel";
 import { useCheck, type CheckState } from "../lib/useCheck";
 
 const openReport = (rid: string) => router.push({ pathname: "/report/[id]", params: { id: rid } });
@@ -50,6 +52,11 @@ export function CheckView({ id, client, note, onRetry = openRetry }: { id: strin
   }, [id, running, jobs]);
   const jobsNow = useRef(jobs);
   jobsNow.current = jobs;
+  // Several scoops together have no arm to My HQ: a move from My HQ just shows them.
+  const together = stack.length > 1;
+  useEffect(() => {
+    if (together) arrived(tripFor("scoop", id));
+  }, [together, id]);
 
   // The status banner doesn't repeat the scoops that are on screen.
   useFocusEffect(
@@ -98,8 +105,17 @@ function Phase({
   onRetry(newId: string): void;
 }) {
   const c = useColors();
+  const { reduceMotion } = useSettings();
+  // A scoop that won't show in 3D has no arm to My HQ: a move from My HQ just shows it.
+  const flatPhase = state.phase === "matched" || state.phase === "error";
+  useEffect(() => {
+    if (flatPhase) arrived(tripFor("scoop", id));
+  }, [flatPhase, id]);
+  const coming = state.phase === "loading" && !reduceMotion ? tripFor("scoop", id) : null;
   switch (state.phase) {
     case "loading":
+      // Opened from My HQ: the move holds where My HQ left it until the scoop is here.
+      if (coming) return <TravelHold trip={coming} />;
       return (
         <View style={[styles.page, styles.center]}>
           <ActivityIndicator color={c.accent} size="large" />
@@ -108,7 +124,7 @@ function Phase({
     // The same screen while it runs and once it's done, so it keeps growing instead of starting over.
     case "running":
     case "done":
-      return <Scoop state={state} client={client} onChanged={reload} />;
+      return <Scoop id={id} state={state} client={client} onChanged={reload} />;
     case "matched":
       return <Matched id={id} match={state.match} client={client} />;
     case "error":
@@ -191,7 +207,7 @@ type Finished = Extract<CheckState, { phase: "done" }>;
  * where it is, its briefing folds away and the child's screen grows out of it; tap its ✕, or the
  * scoop's own screen, to go back up to the scoop (tapping the child again leaves its screen open).
  */
-function Scoop({ state, client, onChanged }: { state: Running | Finished; client: Client | null; onChanged(): void }) {
+function Scoop({ id, state, client, onChanged }: { id: string; state: Running | Finished; client: Client | null; onChanged(): void }) {
   const c = useColors();
   const { reduceMotion } = useSettings();
   const { refresh } = useActiveChecks();
@@ -232,6 +248,7 @@ function Scoop({ state, client, onChanged }: { state: Running | Finished; client
               : null,
           }}
           finds={{ reportId: record.id, client }}
+          hqId={id}
           footer={<Dispute record={record} client={client} onDisputed={onChanged} />}
           reduceMotion={reduceMotion}
           onOpenUrl={openLink}
@@ -249,7 +266,7 @@ function Scoop({ state, client, onChanged }: { state: Running | Finished; client
   const { head, brief } = runningParts(running!, now, c);
   return (
     <>
-      <CheckTree head={head} brief={brief} reduceMotion={reduceMotion} onOpenUrl={openLink} steerable={false} />
+      <CheckTree head={head} brief={brief} reduceMotion={reduceMotion} onOpenUrl={openLink} steerable={false} hqId={id} />
       {null}
     </>
   );

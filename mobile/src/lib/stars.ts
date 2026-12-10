@@ -52,7 +52,7 @@ export const SKY = {
   /** The sky reaches this far (in screen widths) above and below the screen, so tipping never shows its edge. */
   margin: 0.3,
   /**
-   * On Home, how far each layer of stars drifts for each point the list scrolls, far to near: much
+   * On My HQ, how far each layer of stars drifts for each point the list scrolls, far to near: much
    * slower than the list, so the stars look far behind it, the near ones a little faster.
    */
   scroll: [0.05, 0.1, 0.18],
@@ -127,7 +127,7 @@ export function createSky(): Sky {
 }
 
 /**
- * How far up a layer of Home's stars is drawn once the list has scrolled `y` points: a small share
+ * How far up a layer of My HQ's stars is drawn once the list has scrolled `y` points: a small share
  * of the scroll (`SKY.scroll`), wrapping round every `tileH` (the layer is drawn twice, one above
  * the other), so it's in (-tileH, 0]. Pulling down past the top moves the stars down a little.
  */

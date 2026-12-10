@@ -1,9 +1,11 @@
 import * as Haptics from "expo-haptics";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useNavigation } from "expo-router";
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, Image, PanResponder, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Image, PanResponder, Platform, Pressable, StyleSheet, Text, View, type HostInstance } from "react-native";
 import { GLASS, fanOf, glassLook, mix, panePose, withAlpha, type PanePose } from "../lib/glass";
 import { swayAt } from "../lib/sway";
+import { TRAVEL, armOpacity, armReach, armRoute, arrived, canLeave, litOpacity, rowFor, scoopOpacity, scoopShift, setOff, tripFor, type Trip } from "../lib/travel";
+import { Arm, COLLAR_H, Collar, Joint, Pipe, Spark, pipeMetal } from "./Pipes";
 import { useColors } from "../lib/theme";
 import {
   CHILDREN,
@@ -113,6 +115,13 @@ interface Props {
    * brings the front down). The starry sky turns with it.
    */
   onTurn?(turn: number, tip: number): void;
+  /**
+   * A scoop's screen joined to My HQ, which lives on its left (the owner asked for this in December
+   * 2026; lib/travel.ts): the scoop's id. A short piece of the arm to My HQ shows on the screen's
+   * left side; the move from My HQ ends here (the screen slides in from the right at the end of the
+   * arm), and the move back to My HQ starts here.
+   */
+  hq?: { id: string } | null;
 }
 
 const PAD_TOP = 14;
@@ -188,107 +197,6 @@ const cardH = (b: Branch3D) => (b.summary?.items.length ? RING.tallCardH : RING.
 /** The flat transforms that turn a screen in 3D (see lib/glass.ts). */
 function turn(pose: PanePose) {
   return [{ skewY: `${pose.skewY.toFixed(3)}deg` }, { scaleX: pose.scaleX }, { scaleY: pose.scaleY }];
-}
-
-/** A small bright light with a glow, running along a pipe while a child's screen opens. */
-function Spark({ at, color, opacity }: { at: { x: number; y: number }; color: string; opacity: number }) {
-  if (opacity <= 0.01) return null;
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: "absolute",
-        left: at.x - 5,
-        top: at.y - 5,
-        width: 10,
-        height: 10,
-        borderRadius: 5,
-        backgroundColor: "#ffffff",
-        opacity,
-        boxShadow: `0px 0px 8px 3px ${withAlpha(color, 0.95)}, 0px 0px 18px 6px ${withAlpha(color, 0.45)}`,
-      }}
-    />
-  );
-}
-
-/** The pipes' metal, when they aren't lit: between the theme's strong border and its gray text. */
-function pipeMetal(c: ReturnType<typeof useColors>): string {
-  return mix(c.borderStrong, c.text3, 0.5);
-}
-
-/**
- * Shading across a pipe, so it reads as round metal lit from the top left (as the spheres are): a
- * shadow at one edge, a bright streak a third of the way across, and a deeper shadow at the other edge.
- */
-const SHADE = (dir: "to right" | "to bottom") =>
-  `linear-gradient(${dir}, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.06) 16%, rgba(255, 255, 255, 0.72) 33%, rgba(255, 255, 255, 0.12) 52%, rgba(0, 0, 0, 0.14) 74%, rgba(0, 0, 0, 0.55) 100%)`;
-const SHADE_ACROSS = SHADE("to right");
-const SHADE_DOWN = SHADE("to bottom");
-/** A ball joint's shine: bright at the top left, darker round the far side. */
-const BALL = "radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.28) 28%, rgba(255, 255, 255, 0) 52%, rgba(0, 0, 0, 0.5) 100%)";
-/** The shadow a pipe casts on the sky behind it. */
-const PIPE_SHADOW = "0px 2px 3px rgba(0, 0, 0, 0.35)";
-/** A ball joint at a corner is this much wider than the pipe; a collar, where a pipe meets a screen, this wide and tall. */
-const JOINT = PIPE * 1.6;
-const COLLAR_W = PIPE * 2.6;
-const COLLAR_H = PIPE * 1.1;
-
-/**
- * A straight piece of 3D pipe from a to b, running straight down or straight across (never at a
- * slant), with round ends, shaded round across its width. With `along`, its color goes from the
- * first (at a) to the second (at b): the lit pipe, violet to blue.
- */
-function Pipe({ a, b, color, along: grad, opacity = 1 }: { a: Point; b: Point; color: string; along?: [string, string]; opacity?: number }) {
-  const down = Math.abs(b.y - a.y) >= Math.abs(b.x - a.x);
-  const len = down ? Math.abs(b.y - a.y) : Math.abs(b.x - a.x);
-  if (len < 0.5 || opacity <= 0.01) return null;
-  const r = PIPE / 2;
-  const dir = down ? (b.y >= a.y ? "to bottom" : "to top") : b.x >= a.x ? "to right" : "to left";
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: "absolute",
-        left: (down ? a.x : Math.min(a.x, b.x)) - r,
-        top: (down ? Math.min(a.y, b.y) : a.y) - r,
-        width: down ? PIPE : len + PIPE,
-        height: down ? len + PIPE : PIPE,
-        borderRadius: r,
-        backgroundColor: grad ? grad[0] : color,
-        backgroundImage: grad ? `linear-gradient(${dir}, ${grad[0]}, ${grad[1]})` : undefined,
-        boxShadow: PIPE_SHADOW,
-        opacity,
-      }}
-    >
-      <View style={[StyleSheet.absoluteFill, { borderRadius: r, backgroundImage: down ? SHADE_ACROSS : SHADE_DOWN }]} />
-    </View>
-  );
-}
-
-/** A ball joint where two pipes meet at a corner, shining at the top left. */
-function Joint({ at, color, opacity = 1 }: { at: Point; color: string; opacity?: number }) {
-  if (opacity <= 0.01) return null;
-  return (
-    <View
-      pointerEvents="none"
-      style={{ position: "absolute", left: at.x - JOINT / 2, top: at.y - JOINT / 2, width: JOINT, height: JOINT, borderRadius: JOINT / 2, backgroundColor: color, boxShadow: PIPE_SHADOW, opacity }}
-    >
-      <View style={[StyleSheet.absoluteFill, { borderRadius: JOINT / 2, backgroundImage: BALL }]} />
-    </View>
-  );
-}
-
-/** A collar where a pipe meets a screen: a short, wider piece of pipe lying across it. */
-function Collar({ at, color, opacity = 1 }: { at: Point; color: string; opacity?: number }) {
-  if (opacity <= 0.01) return null;
-  return (
-    <View
-      pointerEvents="none"
-      style={{ position: "absolute", left: at.x - COLLAR_W / 2, top: at.y - COLLAR_H / 2, width: COLLAR_W, height: COLLAR_H, borderRadius: 2.5, backgroundColor: color, boxShadow: PIPE_SHADOW, opacity }}
-    >
-      <View style={[StyleSheet.absoluteFill, { borderRadius: 2.5, backgroundImage: SHADE_DOWN }]} />
-    </View>
-  );
 }
 
 /**
@@ -432,7 +340,7 @@ interface Spin {
  * fades, and the next screen grows out of it: it slides down under the children and widens across
  * the phone, then grows down to fit what it holds. Tap the child again (or the subject) to close it.
  */
-export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width, detail, inside, kids = [], kid = null, onKid, kidDetail, onSteering, steerable = true, onTurn, onHead }: Props) {
+export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width, detail, inside, kids = [], kid = null, onKid, kidDetail, onSteering, steerable = true, onTurn, onHead, hq = null }: Props) {
   const c = useColors();
   const [boxH, setBoxH] = useState(70);
   const [openH, setOpenH] = useState(0);
@@ -514,6 +422,33 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
   steering.current = onSteering;
   const canSteer = useRef(steerable);
   canSteer.current = steerable;
+
+  // ---- Moving to and from My HQ, on the left (lib/travel.ts) ----
+  // How far through the move the view is (1: here, at rest), where it's heading, the move itself,
+  // and what to do once it gets there. A move from My HQ waits at the changeover (the screen not yet
+  // showing) until the screen has been measured.
+  const hqId = hq?.id ?? null;
+  const travel = useRef<{ p: number; goal: number; trip: Trip | null; to: "scoop" | "hq"; waitSince: number | null; done?: () => void } | null>(null);
+  if (!travel.current) {
+    const coming = hqId && !reduceMotion ? tripFor("scoop", hqId) : null;
+    travel.current = coming ? { p: TRAVEL.swap, goal: TRAVEL.swap, trip: coming, to: "scoop", waitSince: clock.current.t } : { p: 1, goal: 1, trip: null, to: "scoop", waitSince: null };
+  }
+  // Where the stage is in the window, to meet My HQ's arm where it left the row.
+  const stage = useRef<HostInstance>(null);
+  const stageWin = useRef<{ x: number; y: number } | null>(null);
+  const measureStage = useCallback((then?: () => void) => {
+    const view = stage.current;
+    if (!view) return then?.();
+    view.measureInWindow((x, y, w, h) => {
+      // A screen just opened can be laid out a moment before it's shown, with no size: not there yet.
+      if (w > 0 && h > 0) stageWin.current = { x, y };
+      then?.();
+    });
+  }, []);
+  const lastMeasure = useRef(0);
+  const measuredParts = useRef(false);
+  // Where the arm to My HQ meets the subject's screen (worked out each frame, kept for leaving).
+  const attachRef = useRef<Point>({ x: FLAT_X, y: TRAVEL.attach });
 
   const settle = useCallback((dt: number) => {
     const still = !motion.current;
@@ -621,6 +556,32 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
       ka.o = g.o > ka.o ? Math.min(g.o, ka.o + d) : Math.max(g.o, ka.o - d);
       ka.on = g.on > ka.on ? Math.min(g.on, ka.on + d) : Math.max(g.on, ka.on - d);
       moving = true;
+    }
+
+    // Moving to or from My HQ: a move from My HQ waits, hidden, until the screen has been measured
+    // (or a moment has passed), then slides it in from the right; a move to My HQ slides it away.
+    const tv = travel.current!;
+    if (tv.waitSince !== null) {
+      if (still || (measuredParts.current && stageWin.current) || clock.current.t - tv.waitSince > 700) {
+        tv.waitSince = null;
+        tv.goal = 1;
+      } else if (!stageWin.current && clock.current.t - lastMeasure.current > 50) {
+        // Not on screen yet: look again.
+        lastMeasure.current = clock.current.t;
+        measureStage();
+      }
+      moving = true;
+    }
+    if (tv.p !== tv.goal) {
+      const by = (dt * (1 - TRAVEL.swap)) / TRAVEL.inMs;
+      tv.p = still ? tv.goal : tv.goal > tv.p ? Math.min(tv.goal, tv.p + by) : Math.max(tv.goal, tv.p - by);
+      moving = true;
+      if (tv.p === tv.goal) {
+        if (tv.to === "scoop") arrived(tv.trip);
+        const done = tv.done;
+        tv.done = undefined;
+        done?.();
+      }
     }
     return moving;
   }, []);
@@ -732,6 +693,60 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
         focused.current = false;
       };
     }, [kick]),
+  );
+
+  // Coming back to this screen: from My HQ along the arm, if that's how it was reached, else as it
+  // was left. While it's on top, it can leave for My HQ along the arm (the title bar's My HQ and
+  // the yellow back arrow ask it to).
+  const navigation = useNavigation();
+  const motionNow = useRef(!reduceMotion);
+  motionNow.current = !reduceMotion;
+  const instance = useRef(`tree-${Math.random().toString(36).slice(2)}`).current;
+  useFocusEffect(
+    useCallback(() => {
+      if (!hqId) return;
+      // Opened along the arm, this screen came in with no slide of its own; once it has arrived, it
+      // slides as usual (a swipe back to My HQ). Changing it while it's still arriving can hold the
+      // screen back until that slide would have finished.
+      const slides = () => navigation.setOptions({ animation: "default" });
+      const tv = travel.current!;
+      const coming = motionNow.current ? tripFor("scoop", hqId) : null;
+      if (coming && coming !== tv.trip) {
+        travel.current = { p: TRAVEL.swap, goal: TRAVEL.swap, trip: coming, to: "scoop", waitSince: clock.current.t, done: slides };
+        measureStage();
+      } else if (coming && tv.p !== tv.goal) {
+        tv.done = slides;
+      } else {
+        if (!coming && (tv.to === "hq" || tv.p !== tv.goal)) travel.current = { p: 1, goal: 1, trip: null, to: "scoop", waitSince: null };
+        slides();
+      }
+      kick();
+      if (!motionNow.current) return;
+      return canLeave("scoop", instance, (to) => {
+        return new Promise<Trip | null>((resolve) => {
+          measureStage(() => {
+            const win = stageWin.current ?? { x: 0, y: 0 };
+            const a = attachRef.current;
+            const row = rowFor(hqId) ?? { x: width - TRAVEL.rowInset, y: win.y + TRAVEL.firstRow };
+            const trip: Trip = { to: "hq", id: to.id ?? hqId, row, attachY: win.y + a.y, top: win.y, at: Date.now() };
+            // This screen closes without a slide of its own: the move is the animation.
+            navigation.setOptions({ animation: "none" });
+            travel.current = {
+              p: 1,
+              goal: TRAVEL.swap,
+              trip,
+              to: "hq",
+              waitSince: null,
+              done: () => {
+                setOff(trip);
+                resolve(trip);
+              },
+            };
+            kick();
+          });
+        });
+      });
+    }, [hqId, kick, measureStage, navigation, instance, width]),
   );
 
   const choose = useCallback(
@@ -1268,8 +1283,58 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     );
   }
 
+  // The arm to My HQ, on the left (the owner asked for this in December 2026; lib/travel.ts). It meets
+  // the subject's screen at the middle of its title, on its left side. At rest, a short piece of it
+  // runs in from the phone's left edge; moving to or from My HQ, the whole screen slides along it
+  // and all of it shows: out of My HQ's row, across, up or down, and across into the screen, lit the
+  // way the move is going.
+  const tv = travel.current!;
+  const traveling = Boolean(hqId) && flat && tv.p < 1;
+  const headMid = parts ? BOX_BORDER + parts.head / 2 : TRAVEL.attach - padTop;
+  const attach = {
+    x: root.x - (boxW / 2) * subjectPose.scaleX,
+    y: padTop + headMid * subjectPose.scaleY - (boxW / 2) * subjectPose.scaleX * Math.tan(subjectPose.skewY * DEG),
+  };
+  attachRef.current = attach;
+  const travelX = traveling ? scoopShift(tv.p, width) : 0;
+  const contentO = traveling ? scoopOpacity(tv.p) : 1;
+  let hqNode: ReactNode = null;
+  if (hqId && flat) {
+    const metal = pipeMetal(c);
+    const collarAt = { x: attach.x - COLLAR_H / 2, y: attach.y };
+    if (traveling && tv.trip) {
+      // Until the stage is measured, it starts where the page the trip left did.
+      const win = stageWin.current ?? { x: 0, y: tv.trip.top };
+      const route = armRoute({ x: tv.trip.row.x, y: tv.trip.row.y - win.y }, attach, width);
+      const lit = litOpacity(tv.p, tv.to);
+      const reach = armReach(tv.p, tv.to);
+      // The collar lights up as the light reaches the screen.
+      const collarLit = tv.to === "scoop" ? (reach > 0.97 ? lit : 0) : lit;
+      hqNode = (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ translateX: travelX }] }]}>
+          <Arm route={tv.to === "scoop" ? route : [...route].reverse()} reach={reach} lit={lit} opacity={armOpacity(tv.p)} spark={!reduceMotion} />
+          <Collar at={collarAt} color={mix(metal, c.hue.blue, collarLit)} upright />
+        </View>
+      );
+    } else {
+      hqNode = (
+        <>
+          <Pipe a={{ x: -PIPE, y: attach.y }} b={attach} color={metal} />
+          <Collar at={collarAt} color={metal} upright />
+        </>
+      );
+    }
+  }
+
   return (
-    <View style={[styles.stage, { height: Math.ceil(stageH) }]} {...pan.panHandlers}>
+    <View
+      ref={stage}
+      onLayout={() => measureStage()}
+      style={[styles.stage, { height: Math.ceil(stageH) }, traveling ? styles.stageOpen : null]}
+      {...pan.panHandlers}
+    >
+      {/* Everything on the stage slides together while moving to or from My HQ. */}
+      <View pointerEvents={traveling ? "none" : "box-none"} style={[StyleSheet.absoluteFill, { opacity: contentO, transform: [{ translateX: travelX }] }]}>
       {layers.map((l) => l.node)}
       {armNodes}
       {kidNodes}
@@ -1287,7 +1352,10 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
         clip={clipH}
         fold={reduceMotion ? 0 : foldE}
         hangTop={flat ? padTop : undefined}
-        onParts={(next) => setParts((cur) => (cur && Math.abs(cur.head - next.head) < 0.5 && Math.abs(cur.inside - next.inside) < 0.5 ? cur : next))}
+        onParts={(next) => {
+          measuredParts.current = true;
+          setParts((cur) => (cur && Math.abs(cur.head - next.head) < 0.5 && Math.abs(cur.inside - next.inside) < 0.5 ? cur : next));
+        }}
         reduceMotion={reduceMotion}
         onHeight={(h) => {
           // The first height is where the children start; after that they follow it smoothly.
@@ -1305,6 +1373,8 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
           onHead();
         }}
       />
+      </View>
+      {hqNode}
     </View>
   );
 }
@@ -1606,6 +1676,8 @@ function SubjectBox({
 
 const styles = StyleSheet.create({
   stage: { overflow: "hidden" },
+  // While moving to or from My HQ, the arm reaches past the stage (to a row lower down My HQ).
+  stageOpen: { overflow: "visible" },
   ring: { position: "absolute", borderWidth: 1.5, borderStyle: "dashed" },
   hub: { position: "absolute", width: 12, height: 12, borderRadius: 6 },
   joint: { position: "absolute" },
