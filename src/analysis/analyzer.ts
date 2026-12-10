@@ -10,6 +10,7 @@ import { extractDraft, type ReportDraft } from "./draft.js";
 import { supportsFallbacks } from "../knowledge/triage.js";
 import { normalizeReport, ReportSchema, type FinalReport, type FocusArea } from "./schema.js";
 import { repairReport } from "./repair.js";
+import { repairJsonText } from "./jsonfix.js";
 
 type MessageParams = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
 type BetaMessage = Anthropic.Beta.BetaMessage;
@@ -43,6 +44,8 @@ export interface StreamHooks {
   onBlock?: (block: ContentBlock) => void;
   /** Raw JSON fragment of a client tool's input as it streams. */
   onToolInputDelta?: (toolName: string, partialJson: string) => void;
+  /** A tool's input wasn't valid JSON but was fixed here (`problem` says what was wrong), so the turn stands. */
+  onInputRepaired?: (toolName: string, problem: string) => void;
 }
 
 /**
@@ -53,7 +56,56 @@ export interface StreamHooks {
 export type Streamer = (params: MessageParams, hooks: StreamHooks, signal?: AbortSignal) => Promise<BetaMessage>;
 
 /** A tool's input came back as JSON that couldn't be read even after repair; the turn should be re-run. */
-export class ToolInputError extends Error {}
+export class ToolInputError extends Error {
+  constructor(
+    message: string,
+    /** What was wrong with the JSON and where, for the server log. */
+    readonly detail?: string,
+  ) {
+    super(message);
+  }
+}
+
+/** A JSON.parse error in a few words, with the text around where it went wrong ("…near "says "free" iPho""). */
+export function describeJsonError(text: string, err: unknown): string {
+  const message = (err instanceof Error ? err.message : String(err))
+    .split("\n")[0]!
+    .replace(/ \(line \d+ column \d+\)/, "")
+    .slice(0, 160);
+  const at = /position (\d+)/.exec(message);
+  if (!at) return message;
+  const pos = Number(at[1]);
+  return `${message}, near ${JSON.stringify(text.slice(Math.max(0, pos - 50), pos + 30))}`;
+}
+
+/**
+ * A tool's raw input, read as leniently as is safe: as it is; else its first complete JSON value
+ * (a stray character after an otherwise complete report); else with Claude's small JSON slips fixed
+ * (`repairJsonText`). `repaired` says what was wrong when it had to be fixed.
+ */
+export function readToolInput(text: string): { ok: true; value: object; repaired?: string } | { ok: false; problem: string } {
+  if (!text.trim()) return { ok: true, value: {} };
+  let problem: string;
+  try {
+    const value: unknown = JSON.parse(text);
+    if (value !== null && typeof value === "object") return { ok: true, value };
+    problem = "not a JSON object";
+  } catch (err) {
+    problem = describeJsonError(text, err);
+  }
+  const leading = leadingJson(text);
+  if (leading !== null && typeof leading === "object") return { ok: true, value: leading, repaired: `${problem} (stray text after the report)` };
+  const fixed = repairJsonText(text);
+  if (fixed !== null) {
+    try {
+      const value: unknown = JSON.parse(fixed);
+      if (value !== null && typeof value === "object" && !Array.isArray(value)) return { ok: true, value, repaired: problem };
+    } catch {
+      // Not one of the slips fixed there: the turn is asked again.
+    }
+  }
+  return { ok: false, problem };
+}
 
 /**
  * The first complete JSON object or array in `text`, ignoring anything after it. Tool input is
@@ -160,20 +212,15 @@ function streamOnce(client: Anthropic) {
     } catch (err) {
       if (!isToolInputParseError(err)) throw err;
       // The SDK stops at the block whose input it couldn't parse. Rebuild the message from what
-      // arrived, keeping the first complete JSON value of each tool input.
+      // arrived, reading each tool input as leniently as is safe (see readToolInput).
       const snapshot = stream.currentMessage;
       if (!snapshot) throw new ToolInputError("The model's tool input could not be read.");
       const content = snapshot.content.map((block, i) => {
         if (block.type !== "tool_use" || !raw.has(i)) return block;
-        const text = raw.get(i)!;
-        let input: unknown;
-        try {
-          input = text.trim() ? JSON.parse(text) : {};
-        } catch {
-          input = leadingJson(text);
-        }
-        if (input === undefined || input === null || typeof input !== "object") throw new ToolInputError(`The model's input for ${block.name} was not valid JSON.`);
-        return { ...block, input };
+        const read = readToolInput(raw.get(i)!);
+        if (!read.ok) throw new ToolInputError(`The model's input for ${block.name} was not valid JSON.`, read.problem);
+        if (read.repaired) hooks.onInputRepaired?.(block.name, read.repaired);
+        return { ...block, input: read.value };
       });
       // The tool block was complete (the error comes at its end), and it is the turn's last block.
       return { ...snapshot, content, stop_reason: snapshot.stop_reason ?? "tool_use" } as BetaMessage;
@@ -235,9 +282,12 @@ export interface TurnTiming {
   tools: string[];
   /** "fast" when the turn ran in fast mode. */
   speed?: string;
-  /** What happened to a report submitted this turn: accepted, fixed here (small format slips), or sent back. */
-  report?: "accepted" | "fixed" | "rejected";
-  /** For a fixed report, the slips fixed here; for a rejected one, the problems sent back to Claude. */
+  /**
+   * What happened to a report submitted this turn: accepted, fixed here (small format or JSON
+   * slips), sent back, or garbled (JSON that couldn't be read, so the turn was asked again).
+   */
+  report?: "accepted" | "fixed" | "rejected" | "garbled";
+  /** For a fixed report, the slips fixed here; for a rejected one, the problems sent back to Claude; for a garbled one, what was wrong with its JSON. */
   report_issues?: string;
 }
 
@@ -338,7 +388,13 @@ const ZoomInput = z.object({
   reason: z.string(),
 });
 
-function buildTools(limits: Limits, webResearch: boolean, zoomable: boolean, knowledge: boolean): ToolUnion[] {
+/**
+ * The tools Claude may use. `checkedReport`: the API checks the report's JSON before sending it on
+ * (standard streaming) instead of passing it through as Claude writes it (fine-grained streaming,
+ * which lets the briefing fill in live but can let a garbled report through). Used when asking again
+ * after a garbled report.
+ */
+function buildTools(limits: Limits, webResearch: boolean, zoomable: boolean, knowledge: boolean, checkedReport = false): ToolUnion[] {
   const tools: ToolUnion[] = [];
   // Without filtering, Claude calls the web tools itself rather than from code in a sandbox.
   const direct = limits.filtering ? {} : { allowed_callers: ["direct" as const] };
@@ -403,7 +459,7 @@ function buildTools(limits: Limits, webResearch: boolean, zoomable: boolean, kno
     // Not `strict`: the report schema is too large for the API's constrained-decoding grammar
     // ("The compiled grammar is too large"). The input is validated with Zod below and a failed
     // report is sent back to the model with the validation errors.
-    eager_input_streaming: true,
+    eager_input_streaming: !checkedReport,
     input_schema: betaZodOutputFormat(ReportSchema).schema as Anthropic.Beta.BetaTool.InputSchema,
   });
   return tools;
@@ -440,7 +496,9 @@ export async function analyze(
   const limits = limitsFor(config, mode);
   if (options.model) limits.model = options.model;
   const zoomable = evidence.images.length > 0;
-  const tools = buildTools(limits, options.webResearch, zoomable, options.knowledge !== undefined && limits.lookups);
+  const knowledgeTool = options.knowledge !== undefined && limits.lookups;
+  // After a garbled report, the API checks the report's JSON from then on (see buildTools).
+  let tools = buildTools(limits, options.webResearch, zoomable, knowledgeTool);
   const today = options.today ?? new Date().toISOString().slice(0, 10);
   const imagesById = new Map<string, EvidenceImage>(evidence.images.map((i) => [i.id, i]));
 
@@ -467,7 +525,6 @@ export async function analyze(
     system: [{ type: "text" as const, text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" as const } }],
     // Auto-cache the growing conversation so continuation turns re-read evidence and search results from cache.
     cache_control: { type: "ephemeral" as const },
-    tools,
     tool_choice: { type: "auto" as const },
     ...(config.fallbacks && supportsFallbacks(limits.model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
     // Faster writing at a higher price; the streamer drops to standard speed when fast mode is busy.
@@ -503,6 +560,14 @@ export async function analyze(
   let draftJson = "";
   let draftSentAt = 0;
   let lastDraft = "";
+  // This turn's report wasn't valid JSON but was fixed here: what was wrong with it.
+  let jsonFixed: string | null = null;
+  /** What was wrong with this turn's report JSON, when it was fixed here, forgetting it for the next turn. */
+  const takeJsonFixed = (): string | null => {
+    const problem = jsonFixed;
+    jsonFixed = null;
+    return problem;
+  };
 
   const hooks: StreamHooks = {
     onConnect: () => {
@@ -544,6 +609,9 @@ export async function analyze(
       } else if (block.type === "fallback") {
         progress({ type: "fallback", from: block.from.model, to: block.to.model });
       }
+    },
+    onInputRepaired: (name, problem) => {
+      if (name === SUBMIT_TOOL) jsonFixed = problem;
     },
   };
 
@@ -612,27 +680,45 @@ export async function analyze(
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
     if (options.signal?.aborted) throw new AnalysisError("cancelled", "The scoop was stopped.");
     let msg: BetaMessage;
-    const request = { ...baseParams, messages };
+    const request = { ...baseParams, tools, messages };
     const sentKb = Math.round(Buffer.byteLength(JSON.stringify(request)) / 1024);
     turnStartedAt = Date.now();
     answeredAt = null;
     readyAt = null;
     firstBlockAt = null;
+    takeJsonFixed();
     try {
       msg = await streamer(request, hooks, options.signal);
     } catch (err) {
       if (options.signal?.aborted) throw new AnalysisError("cancelled", "The scoop was stopped.");
-      // Garbled tool input there was no repairing: ask again once (there is no tool_use to answer).
-      if (!(err instanceof ToolInputError) || ++badJson > MAX_BAD_JSON) {
-        if (err instanceof ToolInputError) throw new AnalysisError("invalid_output", "The model's report came back garbled twice. Try the scoop again.");
-        throw err;
-      }
+      if (!(err instanceof ToolInputError)) throw err;
+      // Garbled tool input there was no repairing. The turn still took its time, and the log says
+      // what was wrong, so the next one can be fixed here too.
+      turnTimings.push({
+        ms: Date.now() - turnStartedAt,
+        answered_ms: answeredAt === null ? null : answeredAt - turnStartedAt,
+        sent_kb: sentKb,
+        ready_ms: readyAt === null ? null : readyAt - turnStartedAt,
+        first_ms: firstBlockAt === null ? null : firstBlockAt - turnStartedAt,
+        output_tokens: 0,
+        stop: "garbled",
+        tools: [SUBMIT_TOOL],
+        report: "garbled",
+        ...(err.detail ? { report_issues: err.detail.slice(0, 600) } : {}),
+      });
+      options.note?.(`report came back as JSON that couldn't be read${err.detail ? `: ${err.detail}` : ""}`);
+      if (++badJson > MAX_BAD_JSON) throw new AnalysisError("invalid_output", "The model's report came back garbled twice. Try the scoop again.");
+      // Ask again once (there is no tool_use to answer). The same request again tends to come back
+      // garbled the same way, so this time the API checks the report's JSON before sending it on:
+      // the briefing fills in a part at a time instead of word by word.
+      tools = buildTools(limits, options.webResearch, zoomable, knowledgeTool, true);
       progress({ type: "status", message: "The report came back garbled; asking again" });
       continue;
     }
 
     // A model that doesn't watch the signal (the demo) still stops here.
     if (options.signal?.aborted) throw new AnalysisError("cancelled", "The scoop was stopped.");
+    const jsonSlip = takeJsonFixed();
     usage.input_tokens += msg.usage.input_tokens;
     usage.output_tokens += msg.usage.output_tokens;
     usage.cache_read_input_tokens += msg.usage.cache_read_input_tokens ?? 0;
@@ -673,6 +759,11 @@ export async function analyze(
       let parsed = ReportSchema.safeParse(submit.input);
       const thisTurn = turnTimings.at(-1)!;
       let issues = "";
+      if (jsonSlip) {
+        options.note?.(`report's JSON had a slip, fixed without asking Claude again: ${jsonSlip}`);
+        thisTurn.report = "fixed";
+        thisTurn.report_issues = `JSON: ${jsonSlip}`.slice(0, 600);
+      }
       if (!parsed.success) {
         // Fix mechanical slips here rather than have Claude write the whole report again.
         const fixedInput = repairReport(submit.input);
@@ -684,10 +775,10 @@ export async function analyze(
             : `report failed the format check, asking Claude to fix it: ${issues}`,
         );
         thisTurn.report = repaired.success ? "fixed" : "rejected";
-        thisTurn.report_issues = issues.slice(0, 600);
+        thisTurn.report_issues = (jsonSlip ? `JSON: ${jsonSlip}; ${issues}` : issues).slice(0, 600);
         if (repaired.success) parsed = repaired;
         else parsed = { ...parsed, error: repaired.error };
-      } else {
+      } else if (!jsonSlip) {
         thisTurn.report = "accepted";
       }
       if (parsed.success) {

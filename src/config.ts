@@ -41,7 +41,7 @@ export interface Config {
    * ready when tapped. Off: only when tapped (cheaper, but the reader waits).
    */
   findEarly: boolean;
-  /** Run Opus 5.5 (thorough scoops, and a declined quick scoop's retry) in fast mode: faster writing, about twice the price. */
+  /** Run Opus 5.5 (thorough scoops, and a quick scoop's retry on Opus) in fast mode: faster writing, about twice the price. */
   fastMode: boolean;
   /** Max web searches Claude may run per analysis (0 disables web search). */
   webSearchMaxUses: number;

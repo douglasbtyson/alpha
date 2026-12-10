@@ -8,7 +8,7 @@ import { demoStreamer } from "../src/analysis/demo.js";
 import { TRENDING_VERSION } from "../src/analysis/finds.js";
 import { KnowledgeBase } from "../src/knowledge/base.js";
 import type { TriageRunner } from "../src/knowledge/triage.js";
-import type { Streamer } from "../src/analysis/analyzer.js";
+import { AnalysisError, ToolInputError, type Streamer } from "../src/analysis/analyzer.js";
 import { createApp, uiVersion } from "../src/server/app.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import { JobStore } from "../src/server/jobs.js";
@@ -170,6 +170,64 @@ describe("HTTP API", () => {
     expect(job.status).toBe("done");
     expect(models).toEqual(["claude-haiku-5-5", "claude-opus-5-5"]);
     expect((await store.get(res.body.id))!.input.mode).toBe("quick");
+  });
+
+  it("retries a quick check on the main model when the quick model's report can't be read", async () => {
+    const config = testConfig({ dataDir: dir, demo: true, findEarly: false });
+    const store = new ReportStore(dir);
+    await store.init();
+    const demo = demoStreamer({ delayMs: 0 });
+    const models: string[] = [];
+    const streamer: Streamer = async (params, hooks) => {
+      models.push(params.model);
+      if (params.model === config.quickModel) throw new ToolInputError("garbled", "Bad escaped character in JSON at position 9");
+      return demo(params, hooks);
+    };
+    const app = createApp({ config, streamer, store, jobs, log: () => {} });
+    const res = await request(app).post("/api/analyze").field("text", "Shark on the highway").field("mode", "quick").expect(202);
+    const job = await waitForJob(res.body.id);
+    expect(job.status).toBe("done");
+    // Twice on the quick model (the second time with the API checking the report's JSON), then on the main model.
+    expect(models).toEqual(["claude-haiku-5-5", "claude-haiku-5-5", "claude-opus-5-5"]);
+  });
+
+  it("runs a failed scoop again on Try again, from the screenshot it kept, and opens that try if tapped twice", async () => {
+    const config = testConfig({ dataDir: dir, demo: true, findEarly: false });
+    const store = new ReportStore(dir);
+    await store.init();
+    const demo = demoStreamer({ delayMs: 0 });
+    let calls = 0;
+    const streamer: Streamer = async (params, hooks) => {
+      calls++;
+      // The first try fails; the next one works.
+      if (calls === 1) throw new AnalysisError("incomplete", "The model finished without submitting a report.");
+      return demo(params, hooks);
+    };
+    const app = createApp({ config, streamer, store, jobs, log: () => {} });
+    const res = await request(app).post("/api/analyze").attach("files", await solidPng(300, 200), "post.png").expect(202);
+    const failed = await waitForJob(res.body.id);
+    expect(failed.status).toBe("error");
+
+    const again = await request(app).post(`/api/jobs/${failed.id}/rerun`).expect(202);
+    expect(again.body.id).not.toBe(failed.id);
+    const retried = await waitForJob(again.body.id);
+    expect(retried.status).toBe("done");
+    await request(app).get(`/api/reports/${retried.id}`).expect(200);
+    await request(app).get(`/api/reports/${retried.id}/original`).expect(200);
+    expect(calls).toBe(2);
+
+    // Tapped again (or again after coming back): the same try, not another scoop.
+    const twice = await request(app).post(`/api/jobs/${failed.id}/rerun`).expect(200);
+    expect(twice.body.id).toBe(retried.id);
+    expect(calls).toBe(2);
+  });
+
+  it("can't run a scoop again when its material never arrived", async () => {
+    const { app } = await makeApp();
+    const res = await request(app).post("/api/analyze").field("source", "web").expect(202);
+    const job = await waitForJob(res.body.id);
+    expect(job.status).toBe("error");
+    await request(app).post(`/api/jobs/${job.id}/rerun`).expect(404);
   });
 
   it("sends report drafts live without adding them to the replay history", () => {
@@ -552,7 +610,7 @@ describe("HTTP API", () => {
       const fresh = await waitForJob(rerun.body.id);
       expect(fresh.status).toBe("done");
       await request(app).get(`/api/reports/${fresh.id}`).expect(200);
-      await request(app).post(`/api/jobs/${first.id}/rerun`).expect(404); // only matched jobs can be re-run
+      await request(app).post(`/api/jobs/${first.id}/rerun`).expect(404); // only matched and failed jobs can be re-run
 
       const forced = await check(app, img, { reuse: "false" });
       expect(forced.status).toBe("done");
