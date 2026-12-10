@@ -316,6 +316,29 @@ describe("HTTP API", () => {
       await request(app).post("/api/reports/nope-nope-nope/ask").send({ question: "Hi?" }).expect(404);
     });
 
+    it("refocuses a finished scoop: scoops the kept screenshot again about what the reader chose, as a new scoop", async () => {
+      const { app, store } = await makeApp();
+      const first = await request(app).post("/api/analyze").attach("files", await solidPng(200, 300), "photo.png").field("source", "app").field("mode", "quick").expect(202);
+      await waitForJob(first.body.id);
+      const res = await request(app).post(`/api/reports/${first.body.id}/refocus`).send({ focus: '  The "handbag" itself ' }).expect(202);
+      expect(res.body.id).not.toBe(first.body.id);
+      await waitForJob(res.body.id);
+      const again = (await store.get(res.body.id))!;
+      expect(again.input).toMatchObject({ source: "app", mode: "quick", refocus: { focus: "The 'handbag' itself", from: first.body.id } });
+      await request(app).post(`/api/reports/${first.body.id}/refocus`).send({ focus: " " }).expect(400);
+      await request(app).post("/api/reports/nope-nope-nope/refocus").send({ focus: "The ad" }).expect(404);
+    });
+
+    it("can't refocus a scoop when nothing it was made from was kept", async () => {
+      const { app, store } = await makeApp();
+      const first = await request(app).post("/api/analyze").field("text", "Shark on the highway").expect(202);
+      await waitForJob(first.body.id);
+      const rec = (await store.get(first.body.id))!;
+      await store.save({ ...rec, input: { ...rec.input, text_excerpt: "", urls: [] } });
+      const res = await request(app).post(`/api/reports/${first.body.id}/refocus`).send({ focus: "The account" }).expect(409);
+      expect(res.body.message).toMatch(/Upload Scoop/);
+    });
+
     it("finds Similar Products and Trending Posts five at a time, five ahead for Show More, and keeps them with the scoop", async () => {
       const { app } = await makeApp({ findEarly: true });
       const shop = await request(app).post("/api/analyze").field("text", "Designer bag store, 90% off, buy now").expect(202);

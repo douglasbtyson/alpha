@@ -110,6 +110,14 @@ export const MAX_ALTERNATIVES = MAX_TRENDING_POSTS;
 /** The suggested questions under Ask AI. */
 export const MAX_QUESTIONS = 3;
 
+/**
+ * The other focuses Refocus offers, under Ask AI (the owner asked for it in December 2026): other
+ * things in the material the reader may have meant the scoop to be about.
+ */
+export const MAX_OTHER_FOCI = 3;
+/** The longest focus a reader can write for Refocus (characters). */
+export const MAX_FOCUS_TEXT = 200;
+
 /** Kinds of material that sell or promote something: their alternatives are Similar Products (as in the app). */
 const SELLING_TYPES: ReadonlySet<string> = new Set(["advertisement", "marketplace_listing", "online_store"]);
 
@@ -346,6 +354,11 @@ export const ReportSchema = z.object({
   product: ProductSchema.nullable().describe("Product quality assessment, or null if no specific product is advertised, sold, or reviewed."),
   media: MediaSchema.nullable().describe("Image/video authenticity assessment, or null if there is no photo or video content to assess."),
   site: SiteSchema.describe("The main website involved, if any, and how trustworthy it is."),
+  product_page: z
+    .string()
+    .describe(
+      'For something sold or promoted: the URL of the page where this exact product or offer is sold (the listing or store page the material shows or links to, or the product\'s page your research found), shown to the reader as a link. Only a URL that appeared in the material or your research. "" when nothing is sold or no such page turned up.',
+    ),
   red_flags: z
     .array(RedFlagSchema)
     .describe("The most important concerning signals across news, seller, product, and media, most severe first (at most 5)."),
@@ -363,6 +376,11 @@ export const ReportSchema = z.object({
     .array(z.string())
     .describe(
       `${MAX_QUESTIONS} questions the reader might ask troonooz next about this material, shown as suggestions they can tap under Ask AI. Each specific to this material, under 50 characters, phrased as the reader would ask, e.g. "Is the 90% discount real?", "Where was this photo really taken?", "How do I get my money back?". Don't ask what the briefing already answers.`,
+    ),
+  other_foci: z
+    .array(z.string())
+    .describe(
+      `1-${MAX_OTHER_FOCI} other things in this material the reader might have meant the scoop to be about instead of what you chose, offered under Ask AI when the reader says the scoop got the focus wrong: another post, ad, or product in the picture; a different claim; the seller rather than the product; the photo rather than its caption. Each a short name in Title Case, like the title (under 40 characters), e.g. "The Shoe Ad Below the Post", "Seller ShoeDealsHub", "Where the Flood Photo Came From". Never what this scoop is already about. [] when the material holds nothing else.`,
     ),
   limitations: z.array(z.string()).describe("What you could not check, briefly (1-3 short items)."),
 });
@@ -427,6 +445,29 @@ function normalizeReviews(r: Reviews | undefined): Reviews {
   return { ...r, source: r.source.trim(), rating: r.rating.trim(), count: r.count.trim(), text: lessViral(text), source_url: r.source_url.trim() };
 }
 
+/** A web address, or "" for anything else. */
+function httpUrl(url: string | undefined): string {
+  const u = (url ?? "").trim();
+  return /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(u) ? u : "";
+}
+
+/** Lowercase letters and digits only, to tell whether two focuses are the same. */
+const focusKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** The other focuses Refocus offers: tidied, none twice, none the same as what the scoop is about. */
+export function otherFoci(foci: string[] | undefined, subject: string): string[] {
+  const seen = new Set<string>([focusKey(subject)]);
+  const out: string[] = [];
+  for (const raw of foci ?? []) {
+    const f = titleWithoutViral(withoutDeviceLead(String(raw ?? "").replace(/\s+/g, " ").trim())).replace(/[.\s]+$/, "");
+    const key = focusKey(f);
+    if (!key || seen.has(key) || f.length > MAX_FOCUS_TEXT) continue;
+    seen.add(key);
+    out.push(f);
+  }
+  return out.slice(0, MAX_OTHER_FOCI);
+}
+
 /** Clamp scores and tidy strings. Grounding is applied separately (see grounding.ts). */
 export function normalizeReport(report: Report): Report {
   return {
@@ -462,6 +503,8 @@ export function normalizeReport(report: Report): Report {
       .map((q) => lessViral(q.trim().replace(/\s+/g, " ")))
       .filter(Boolean)
       .slice(0, MAX_QUESTIONS),
+    other_foci: otherFoci(report.other_foci, report.content.subject ?? ""),
+    product_page: sellsSomething(report) ? httpUrl(report.product_page) : "",
     summary: lessViral(report.summary.trim()),
     content: {
       ...report.content,

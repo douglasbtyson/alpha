@@ -33,6 +33,7 @@ import { OWNER, People, visitorOf, type Person } from "./people.js";
 import { pickRecent, pickSimilar, RECENT, relatedAudit } from "./related.js";
 import { ID_RE, ReportStore, SetupStore, shortcutLink, type AnalysisRecord, type SetupInfo } from "./store.js";
 import { Finder, findKindOf } from "./finds.js";
+import { cleanFocus, refocusInput } from "./refocus.js";
 
 /**
  * Each model turn in a few words, for the server log:
@@ -688,6 +689,7 @@ export function createApp(deps: AppDeps): express.Express {
             knowledge,
             mode,
             model,
+            refocus: input.refocus ?? null,
             signal: stopper.signal,
             lateContext,
             note: (line) => log(`[troonooz] ${job.id} ${line}`),
@@ -746,6 +748,7 @@ export function createApp(deps: AppDeps): express.Express {
           notes: evidence.notes,
           fingerprints: evidence.fingerprints,
           story_signature: signature,
+          ...(input.refocus ? { refocus: { focus: input.refocus.focus, from: input.refocus.from } } : {}),
         },
         signals: evidence.signals,
         domains: evidence.domains,
@@ -1225,6 +1228,36 @@ export function createApp(deps: AppDeps): express.Express {
       else log(`[troonooz] ${id} Ask AI failed: ${f.message}`);
       res.status(502).json({ error: f.code, message: f.internal ? "troonooz couldn't answer just now. Try again in a moment." : f.message });
     }
+  });
+
+  /**
+   * Refocus (the owner asked for it in December 2026): the reader says this scoop was about the wrong
+   * thing and chose or wrote what it should be about. troonooz scoops the same material again about
+   * that, from the screenshot it kept, as a new scoop (never matched to an earlier one, which would
+   * be this very scoop). Body: { focus }. Answers like a new scoop: { id, events_url, ... }.
+   */
+  app.post("/api/reports/:id/refocus", requireAuth, express.json({ limit: "16kb" }), async (req, res) => {
+    const id = String(req.params.id);
+    const rec = ID_RE.test(id) && mine(res, id) ? await store.get(id) : null;
+    if (!rec) {
+      res.status(404).json({ error: "not_found", message: "No such report." });
+      return;
+    }
+    const focus = cleanFocus((req.body as { focus?: unknown } | undefined)?.focus);
+    if (!focus) {
+      res.status(400).json({ error: "input", message: "Choose or write what this scoop should be about." });
+      return;
+    }
+    const input = refocusInput(rec, await store.original(id), focus);
+    if (!input) {
+      res.status(409).json({ error: "not_kept", message: "troonooz didn't keep what this scoop was made from, so it can't scoop it again. Scoop it again with Upload Scoop on Home." });
+      return;
+    }
+    if (refuseIfBusy(res)) return;
+    const job = jobs.create(who(res).id);
+    res.status(202).json(jobLinks(job, req));
+    log(`[troonooz] ${job.id} refocusing ${id} on "${focus}"`);
+    void runJob(job, input, { reuse: false });
   });
 
   /**

@@ -287,7 +287,8 @@ function ReportRow({ item, image }: { item: RecordSummary; image: { uri: string;
         style={({ pressed }) => [
           styles.row,
           {
-            backgroundColor: tint ? withAlpha(tint.bg, c.isDark ? 0.82 : 0.86) : look.fill,
+            // As see-through as a scoop's own glass screen (the owner asked for this in December 2026).
+            backgroundColor: tint ? withAlpha(tint.bg, c.glass.fill) : look.fill,
             backgroundImage: look.sheen,
             borderColor: tint?.border ?? look.border,
             boxShadow: look.shadow,

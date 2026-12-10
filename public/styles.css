@@ -1021,6 +1021,26 @@ input:focus {
   color: var(--text-3);
 }
 
+/* A product scoop's link to the product's page, and the warning under it below 86. */
+.product-link {
+  color: var(--link);
+  text-decoration: none;
+}
+
+.product-link:hover strong {
+  text-decoration: underline;
+}
+
+.product-host {
+  opacity: 0.8;
+}
+
+.product-warn {
+  margin: 4px 0 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
 .brief-from {
   font-weight: 600;
   text-transform: none;

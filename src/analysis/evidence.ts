@@ -4,7 +4,7 @@ import { candidateDomains, describeDomain, lookupDomain, type DomainInfo } from 
 import { prepareImage, thumbnail, type Region } from "./images.js";
 import { isHttpUrl, type AnalysisInput, type PageCapture, type UploadedFile } from "./input.js";
 import { describeSignals, extractImageSignals } from "./metadata.js";
-import { focusInstruction, QUICK_INSTRUCTION, type CheckMode } from "./prompts.js";
+import { focusInstruction, QUICK_INSTRUCTION, refocusInstruction, type CheckMode } from "./prompts.js";
 import type { FocusArea } from "./schema.js";
 import { describeProbe, extractVideoFrames } from "./video.js";
 import { imageHash, imagePrint, textHash, type Fingerprint } from "../knowledge/fingerprint.js";
@@ -337,7 +337,16 @@ function pageBlock(page: PageCapture): string {
 /** Build the single user turn that carries all evidence. */
 export function buildUserContent(
   ev: PreparedEvidence,
-  opts: { focus: FocusArea[]; webResearch: boolean; zoomAvailable: boolean; source: string; today: string; mode?: CheckMode },
+  opts: {
+    focus: FocusArea[];
+    webResearch: boolean;
+    zoomAvailable: boolean;
+    source: string;
+    today: string;
+    mode?: CheckMode;
+    /** What the reader says this scoop should be about, when it corrects an earlier one. */
+    refocus?: { focus: string; previous: string } | null;
+  },
 ): ContentBlock[] {
   const blocks: ContentBlock[] = [];
   const inventory: string[] = [];
@@ -350,6 +359,7 @@ export function buildUserContent(
   const preamble = [
     `Today's date: ${opts.today}.`,
     focusInstruction(opts.focus),
+    ...(opts.refocus?.focus.trim() ? [refocusInstruction(opts.refocus)] : []),
     opts.webResearch
       ? "Web research is available: use web_search and web_fetch to verify what matters."
       : "Web research is disabled for this request. Base the assessment on the material itself and your background knowledge, mark claims you cannot verify as unverifiable, and say so in limitations.",

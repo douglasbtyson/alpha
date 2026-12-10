@@ -151,11 +151,13 @@ export function edgePoint(from: { x: number; y: number }, to: { x: number; y: nu
 }
 
 /**
- * A finished scoop's child screens, Ask AI and its alternatives (Similar Products or Similar
- * Posts): small glass screens side by side under the scoop's screen, each hanging from
- * the middle of its bottom edge on a diagonal arm. They sit a little in front of the scoop's screen,
- * so when the tree turns they shift a little with it and the arms swing. Tapping one opens the next
- * screen under them, grown out of it.
+ * A finished scoop's child screens, Ask AI / Refocus and its alternatives (Similar Products or
+ * Trending Posts): small glass screens side by side under the scoop's screen, joined to the middle
+ * of its bottom edge by 3D pipes that run only straight down and straight across, like the lines of
+ * a family tree (the owner asked for this in December 2026, in place of diagonal arms): down from the
+ * scoop's screen, across, and down to the middle of each child's top edge. They sit a little in
+ * front of the scoop's screen, so when the tree turns they shift a little with it, and the pipes
+ * across stretch and shrink. Tapping one opens the next screen under them, grown out of it.
  */
 export const CHILDREN = {
   /** A child screen's height, and the room above it for the arms, up to the scoop's screen. */
@@ -167,8 +169,8 @@ export const CHILDREN = {
   edge: 14,
   /** How far in front of the scoop's screen they sit (points). */
   front: 50,
-  /** Where an arm meets its child: this share of the way from the child's middle toward the trunk. */
-  attach: 0.3,
+  /** Where the pipe across runs: this share of the way down from the scoop's screen to the children. */
+  bar: 0.5,
   /** The room between the children and the screen one of them opens. */
   open: 22,
 };
@@ -186,6 +188,66 @@ export function childSpots(width: number, n: number): { x: number; w: number }[]
 /** Where a child's middle (`x`) is seen when the tree is turned by `yaw` radians about `cx`: it sits CHILDREN.front in front. */
 export function childShift(x: number, cx: number, yaw: number): number {
   return cx + (x - cx) * Math.cos(yaw) + CHILDREN.front * Math.sin(yaw);
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/**
+ * Every pipe on the tree is this wide (points), the arms and the stem to an open child's screen
+ * alike (the owner asked for pipes of the same width in December 2026).
+ */
+export const PIPE = 7;
+
+/**
+ * A pipe's route from `from` down to `to` that only runs straight down and straight across, like a
+ * family tree's lines: straight down when they line up, else down to `midY`, across, and down.
+ */
+export function elbowPath(from: Point, to: Point, midY = (from.y + to.y) / 2): Point[] {
+  if (Math.abs(to.x - from.x) < 0.5) return [from, { x: from.x, y: to.y }];
+  const y = Math.max(Math.min(from.y, to.y), Math.min(Math.max(from.y, to.y), midY));
+  return [from, { x: from.x, y }, { x: to.x, y }, to];
+}
+
+/** The pieces of a route, each with where it starts and ends along the whole route (0 to 1). */
+export function pathPieces(points: Point[]): { a: Point; b: Point; from: number; to: number }[] {
+  const lengths = points.slice(1).map((p, i) => Math.hypot(p.x - points[i]!.x, p.y - points[i]!.y));
+  const total = lengths.reduce((s, l) => s + l, 0);
+  if (total <= 0) return [];
+  let at = 0;
+  return lengths
+    .map((l, i) => {
+      const piece = { a: points[i]!, b: points[i + 1]!, from: at / total, to: (at + l) / total };
+      at += l;
+      return piece;
+    })
+    .filter((p) => p.to > p.from);
+}
+
+/**
+ * The route as far as `t` of its length (0 to 1): its pieces, the last one cut short, and where it
+ * ends (the tip a light runs along).
+ */
+export function pathUpTo(points: Point[], t: number): { pieces: { a: Point; b: Point; from: number; to: number }[]; tip: Point } {
+  const k = Math.max(0, Math.min(1, t));
+  const all = pathPieces(points);
+  const pieces: typeof all = [];
+  let tip = points[0] ?? { x: 0, y: 0 };
+  for (const p of all) {
+    if (p.from >= k) break;
+    if (p.to <= k) {
+      pieces.push(p);
+      tip = p.b;
+      continue;
+    }
+    const f = (k - p.from) / (p.to - p.from);
+    tip = { x: p.a.x + (p.b.x - p.a.x) * f, y: p.a.y + (p.b.y - p.a.y) * f };
+    pieces.push({ ...p, b: tip, to: k });
+    break;
+  }
+  return { pieces, tip };
 }
 
 /** The signed shortest turn from a to b. */

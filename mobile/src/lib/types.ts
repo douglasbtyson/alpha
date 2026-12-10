@@ -156,6 +156,10 @@ export interface Report {
   alternatives?: Alternative[];
   /** Three questions the reader might ask next, offered under Ask AI (reports made before December 2026 have none). */
   questions?: string[];
+  /** 1–3 other things the material might have been meant to be about, offered by Refocus under Ask AI (reports before December 10, 2026 have none). */
+  other_foci?: string[];
+  /** For something sold: the page where this product or offer is sold ("" when none turned up; reports before December 10, 2026 have none). */
+  product_page?: string;
   limitations: string[];
 }
 
@@ -181,7 +185,13 @@ export interface AnalysisRecord {
   duration_ms: number;
   demo: boolean;
   model: string;
-  input: { source: string; mode?: "quick" | "thorough"; thumbnails: Thumbnail[] };
+  input: {
+    source: string;
+    mode?: "quick" | "thorough";
+    thumbnails: Thumbnail[];
+    /** A refocused scoop: what the reader said it should be about, and the scoop it corrects. */
+    refocus?: { focus: string; from: string };
+  };
   report: Report;
   disputed?: { at: string; note: string } | null;
   story?: { id: string; title: string; checks: number; members: StoryMember[] } | null;

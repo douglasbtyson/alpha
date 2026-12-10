@@ -7,6 +7,7 @@ import { AskChat } from "./AskChat";
 import { Clamp } from "./Clamp";
 import { Orbs } from "./Orbs";
 import { ProductsScreen, TrendingScreen } from "./Finds";
+import { RefocusPanel } from "./Refocus";
 import { StarField } from "./StarField";
 import { Tree3D, type Head3D, type Kid3D } from "./Tree3D";
 import type { Client } from "../lib/api";
@@ -14,7 +15,8 @@ import { setBarBack } from "../lib/barBack";
 import { withAlpha } from "../lib/glass";
 import { createSky } from "../lib/stars";
 import { useColors } from "../lib/theme";
-import type { Alternatives, Brief, BriefLink, BriefSource, LiveStep, TreeKid } from "../lib/tree";
+import { scorePaint } from "../lib/scoreColor";
+import type { Alternatives, Brief, BriefLink, BriefProduct, BriefSource, LiveStep, TreeKid } from "../lib/tree";
 
 export type TreeHead = Head3D;
 
@@ -43,8 +45,11 @@ interface Props {
   kids?: TreeKid[];
   /** What the alternatives' child screen holds: Similar Products or Trending Posts. */
   alternatives?: Alternatives | null;
-  /** What Ask AI needs: the scoop, the server, and three suggested questions. */
-  ask?: { reportId: string; client: Client | null; questions: string[] } | null;
+  /**
+   * What Ask AI needs: the scoop, the server, and three suggested questions; for a post or product
+   * scoop, Refocus too: the other focuses it offers, and what to do once the refocused scoop starts.
+   */
+  ask?: { reportId: string; client: Client | null; questions: string[]; refocus?: { foci: string[]; onStarted(newId: string): void } | null } | null;
   /**
    * Where Similar Products and Trending Posts are looked up (after the scoop; see lib/finds.ts).
    * Without it, the screen shows the report's own alternatives.
@@ -99,7 +104,7 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
 
   // Similar Products has no line under its title (the owner asked for this in December 2026).
   // Similar Products and Trending Posts have no line under their title (the owner asked for this in December 2026).
-  const badge = (k: TreeKid) => (k.id === "ask" ? "Ask troonooz about this scoop" : undefined);
+  const badge = (k: TreeKid) => (k.id === "ask" ? (ask?.refocus ? "Ask troonooz, or correct what this scoop is about" : "Ask troonooz about this scoop") : undefined);
 
   return (
     <View style={styles.flex}>
@@ -131,7 +136,20 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
               <KidScreen key={shownKid.id} kid={shownKid} color={kidColor(shownKid.id)} badge={badge(shownKid)} onClose={closeKid}>
                 {shownKid.id === "ask" ? (
                   ask ? (
-                    <AskChat reportId={ask.reportId} client={ask.client} questions={ask.questions} onOpenUrl={onOpenUrl} onFocusInput={toInput} />
+                    <>
+                      <AskChat reportId={ask.reportId} client={ask.client} questions={ask.questions} onOpenUrl={onOpenUrl} onFocusInput={toInput} />
+                      {/* Under Ask AI, on posts and products: Correct the focus of this scoop (the owner asked for it in December 2026). */}
+                      {ask.refocus ? (
+                        <RefocusPanel
+                          reportId={ask.reportId}
+                          client={ask.client}
+                          foci={ask.refocus.foci}
+                          reduceMotion={reduceMotion}
+                          onStarted={ask.refocus.onStarted}
+                          onFocusInput={toInput}
+                        />
+                      ) : null}
+                    </>
                   ) : null
                 ) : alternatives ? (
                   finds && alternatives.kind === "products" ? (
@@ -378,6 +396,7 @@ export function BriefView({ brief, onOpenUrl, reduceMotion }: { brief: Brief; on
             <Clamp style={text} lines={BRIEF_LINES.bottom} open={open.has("bottom")} onToggle={() => toggle("bottom")} parts={[{ text: brief.bottomLine }]} />
           </View>
         ) : null}
+        {brief.product && !brief.live ? <ProductLink product={brief.product} onOpenUrl={onOpenUrl} /> : null}
         {brief.live ? (
           <>
             <LiveSteps steps={brief.live} started={Boolean(brief.headline || brief.synopsis || brief.issues.length)} />
@@ -416,6 +435,38 @@ export function BriefView({ brief, onOpenUrl, reduceMotion }: { brief: Brief; on
             <SourceRow key={src.id} source={src} onOpenUrl={onOpenUrl} />
           ))}
         </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * A product scoop's link to the product's page, in light blue (the owner asked for it in December
+ * 2026), and under it, when the scoop scored below 86, a warning in the score's color.
+ */
+function ProductLink({ product, onOpenUrl }: { product: BriefProduct; onOpenUrl(url: string): void }) {
+  const c = useColors();
+  const warn = product.warning ? scorePaint(product.score, product.rating, c).color : c.text3;
+  return (
+    <View style={styles.part}>
+      <Pressable
+        onPress={() => onOpenUrl(product.link.url)}
+        style={({ pressed }) => [styles.productRow, pressed ? styles.pressed : null]}
+        accessibilityRole="link"
+        accessibilityLabel={`${product.label}, ${product.host}${product.warning ? `. Warning: ${product.warning}` : ""}`}
+        accessibilityHint="Opens the page"
+        hitSlop={6}
+      >
+        <Text style={styles.productIcon}>{"\u{1F6D2}"}</Text>
+        <Text style={[styles.productText, { color: c.link }]} numberOfLines={1}>
+          <Text style={styles.strong}>{product.label}</Text>
+          <Text style={{ color: withAlpha(c.link, 0.8) }}>{`  ${product.host} \u203A`}</Text>
+        </Text>
+      </Pressable>
+      {product.warning ? (
+        <Text style={[styles.productWarn, { color: warn }]} importantForAccessibility="no" accessibilityElementsHidden>
+          {`\u26A0\uFE0E ${product.warning}`}
+        </Text>
       ) : null}
     </View>
   );
@@ -519,6 +570,11 @@ const styles = StyleSheet.create({
   footRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   footNote: { flex: 1, fontSize: 12.5, lineHeight: 17 },
   fullLink: { fontSize: 13.5, fontWeight: "800", lineHeight: 18 },
+  // A product scoop's link to the product's page, and the warning under it.
+  productRow: { flexDirection: "row", alignItems: "center", gap: 7 },
+  productIcon: { fontSize: 15, lineHeight: 20 },
+  productText: { flex: 1, fontSize: 15, lineHeight: 20 },
+  productWarn: { fontSize: 13.5, fontWeight: "700", lineHeight: 18, marginTop: 3 },
   // The sources, folded out under the briefing, in light blue.
   sourceList: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: SCREEN_PAD + 2, paddingTop: 10, paddingBottom: 12, gap: 10 },
   source: { flexDirection: "row", alignItems: "flex-start", gap: 8 },

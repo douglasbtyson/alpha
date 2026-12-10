@@ -253,6 +253,44 @@ function linkOf(url) {
   return name ? { name, url: u } : null;
 }
 
+/** Shown scores below this get a warning by a product scoop's link (as in the app): anything but green. */
+const PRODUCT_WARN_BELOW = 86;
+/** Social sites, whose home page says nothing about the product. */
+const SOCIAL = ["facebook.com", "fb.com", "instagram.com", "tiktok.com", "x.com", "twitter.com", "youtube.com", "reddit.com", "pinterest.com", "threads.net", "threads.com", "snapchat.com", "linkedin.com"];
+
+/** The warning by a product scoop's link, by the score as shown: "" at 86 and over (as in the app). */
+export function productWarning(score, rating) {
+  if (rating === "nothing_to_check") return "";
+  const shown = shownScore(score);
+  if (shown >= PRODUCT_WARN_BELOW) return "";
+  if (shown <= 50) return `Scored ${shown}: troonooz advises against buying here.`;
+  if (shown <= 70) return `Scored ${shown}: be careful buying here.`;
+  return `Scored ${shown}: check the details before you buy.`;
+}
+
+/** A store's site ("acme.com" or its address) as a link to open, or "" for none or a social site. */
+function storeUrl(site) {
+  const s = (site ?? "").trim();
+  if (!s || /\s/.test(s)) return "";
+  const url = /^https?:\/\//i.test(s) ? s : `https://${s}`;
+  const host = hostOf(url).toLowerCase();
+  const social = SOCIAL.some((x) => host === x || host.endsWith(`.${x}`));
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) && !social ? url : "";
+}
+
+/**
+ * A product scoop's link to the product's page, as in the app: the page the report found it sold
+ * on, or else the seller's or store's website, with a warning when it scored below 86.
+ */
+export function productLinkOf(rep) {
+  const selling = Boolean(rep.vendor || rep.product) || SELLING.has(rep.content?.type);
+  if (rep.verdict.rating === "nothing_to_check" || !selling) return null;
+  const page = /^https?:\/\/\S+$/i.test((rep.product_page ?? "").trim()) ? rep.product_page.trim() : "";
+  const url = page || storeUrl(rep.vendor?.website) || storeUrl(rep.site?.domain);
+  if (!url || !safeHref(url)) return null;
+  return { label: page ? "Product page" : "Store website", url, host: hostOf(url), warning: productWarning(rep.verdict.trust_score, rep.verdict.rating), color: scoreColor(rep.verdict.trust_score, rep.verdict.rating) };
+}
+
 /** Where reviews come from, with the rating and how many: "Trustpilot 4.0/5 · ~300 reviews". */
 function reviewsFrom(v) {
   const where = [v.source?.trim(), v.rating?.trim()].filter(Boolean).join(" ");
@@ -318,6 +356,7 @@ export function briefOf(rep) {
     issues,
     reviews,
     bottomLine: (rep.summary ?? "").trim(),
+    product: productLinkOf(rep),
   };
 }
 
@@ -366,6 +405,20 @@ function renderBrief(b) {
         )
       : null,
     b.bottomLine ? part("Bottom line", "", h("p", { class: "brief-bottom" }, b.bottomLine)) : null,
+    b.product
+      ? h(
+          "div",
+          { class: "brief-product" },
+          h(
+            "a",
+            { class: "product-link", href: safeHref(b.product.url), target: "_blank", rel: "noopener noreferrer nofollow", title: b.product.url },
+            h("span", { "aria-hidden": "true" }, "\u{1F6D2} "),
+            h("strong", {}, b.product.label),
+            h("span", { class: "product-host" }, ` ${b.product.host} \u203A`),
+          ),
+          b.product.warning ? h("p", { class: "product-warn", style: { color: b.product.color } }, `\u26A0\uFE0E ${b.product.warning}`) : null,
+        )
+      : null,
   ];
 }
 
