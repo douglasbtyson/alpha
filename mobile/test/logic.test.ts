@@ -6,7 +6,7 @@ import { stepsFrom } from "../src/lib/progress";
 import { incomingServer, normalizeServer, tokenKey } from "../src/lib/server";
 import type { Colors } from "../src/lib/theme";
 import { SWAY, swayAt } from "../src/lib/sway";
-import { createSky, makeStars, SKY, skyShift } from "../src/lib/stars";
+import { createSky, makeStars, SKY, scrollShift, skyShift } from "../src/lib/stars";
 import { alternativesOf, branchColor, buildTree, draftBrief, keyIssues, questionsOf, reviewsOf, scoopKind, siteName, subjectOf, synopsisOf, verdictLine, withoutDevice } from "../src/lib/tree";
 import { CHILDREN, RING, STEER, angleDiff, cardWidth, edgePoint, childShift, childSpots, frontSpin, project, ringAngle, ringPoint, rotate, soften, stageLayout, steerFor } from "../src/lib/tree3d";
 import type { JobEvent, Report } from "../src/lib/types";
@@ -669,6 +669,22 @@ describe("labels and progress", () => {
 });
 
 describe("starry sky", () => {
+  it("drifts up behind Home's list as it scrolls, far slower than the list, near stars faster, and wraps round", () => {
+    const tile = 1000;
+    expect(scrollShift(0, tile, 1)).toBe(0);
+    expect(scrollShift(100, tile, 1)).toBeCloseTo(-100 * SKY.scroll[1]!);
+    expect(scrollShift(100, tile, 2)).toBeLessThan(scrollShift(100, tile, 1));
+    expect(scrollShift(100, tile, 1)).toBeLessThan(scrollShift(100, tile, 0));
+    expect(-scrollShift(100, tile, 2)).toBeLessThan(100);
+    // However far it scrolls, or pulled down past the top, the layer stays drawable: two copies, one above the other, cover the screen.
+    for (const y of [-300, -1, 5_000, 123_456]) {
+      const shift = scrollShift(y, tile, 2);
+      expect(shift).toBeLessThanOrEqual(0);
+      expect(shift).toBeGreaterThan(-tile);
+    }
+    expect(scrollShift(-100, tile, 1)).toBeCloseTo(100 * SKY.scroll[1]! - tile);
+  });
+
   it("places the same stars every time, inside the sky", () => {
     const a = makeStars(390, 800);
     expect(makeStars(390, 800)).toEqual(a);

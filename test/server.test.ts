@@ -12,7 +12,7 @@ import type { Streamer } from "../src/analysis/analyzer.js";
 import { createApp, uiVersion } from "../src/server/app.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import { JobStore } from "../src/server/jobs.js";
-import { ReportStore } from "../src/server/store.js";
+import { ReportStore, foldForSearch, matchesSearch } from "../src/server/store.js";
 import { photo, solidPng, testConfig } from "./helpers.js";
 
 let dir: string;
@@ -84,6 +84,33 @@ describe("HTTP API", () => {
 
     await request(app).delete(`/api/reports/${res.body.id}`).expect(204);
     await request(app).get(`/api/reports/${res.body.id}`).expect(404);
+  });
+
+  it("searches the list of scoops for Home's search box (?q=)", async () => {
+    const { app } = await makeApp();
+    const res = await request(app).post("/api/analyze").field("text", "Shark on the highway").expect(202);
+    await waitForJob(res.body.id);
+    const { subject, headline, platform } = (await request(app).get("/api/reports").expect(200)).body.reports[0];
+    const word = (text: string) => text.split(/\s+/).find((w) => w.length > 3)!;
+    // Every word typed must be somewhere in the title, headline or site, in any case.
+    for (const q of [word(subject), word(headline).toUpperCase(), `${word(subject)} ${word(headline)}`, platform]) {
+      const found = await request(app).get(`/api/reports?q=${encodeURIComponent(q)}&thumbs=url`).expect(200);
+      expect(found.body.reports.map((r: { id: string }) => r.id)).toEqual([res.body.id]);
+    }
+    for (const q of ["zzqx", `${word(subject)} zzqx`]) {
+      expect((await request(app).get(`/api/reports?q=${encodeURIComponent(q)}`).expect(200)).body.reports).toEqual([]);
+    }
+    // Nothing typed (or only spaces): the newest, as before.
+    expect((await request(app).get("/api/reports?q=%20%20").expect(200)).body.reports).toHaveLength(1);
+  });
+
+  it("matches searches without minding case or accents", () => {
+    const scoop = { subject: "Café Owner's Shark Photo", headline: "Recycled hoax: the photo is from 2011", platform: "Facebook" };
+    expect(matchesSearch(scoop, "cafe shark")).toBe(true);
+    expect(matchesSearch(scoop, "FACEBOOK 2011")).toBe(true);
+    expect(matchesSearch(scoop, "  ")).toBe(true);
+    expect(matchesSearch(scoop, "shark tiktok")).toBe(false);
+    expect(foldForSearch("Crème BRÛLÉE")).toBe("creme brulee");
   });
 
   it("resumes event streams from Last-Event-ID and stops finished ones with 204", async () => {

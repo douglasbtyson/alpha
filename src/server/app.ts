@@ -1032,7 +1032,9 @@ export function createApp(deps: AppDeps): express.Express {
 
   app.get("/api/reports", requireAuth, (req, res) => {
     const limit = Math.min(200, Math.max(1, Number.parseInt(String(req.query.limit ?? "50"), 10) || 50));
-    const reports = store.list(limit, who(res).id);
+    // ?q= is what was typed in Home's search box: only the scoops it finds (every word in the title, headline or site).
+    const search = typeof req.query.q === "string" ? req.query.q.slice(0, 100) : "";
+    const reports = store.list(limit, who(res).id, search);
     // ?thumbs=url keeps the list small: each preview image is fetched (and cached) on its own when shown.
     if (req.query.thumbs === "url") {
       res.json({

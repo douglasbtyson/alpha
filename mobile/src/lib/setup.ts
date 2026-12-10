@@ -118,3 +118,40 @@ export function setupSummary(steps: SetupStep[]): { done: number; total: number;
   const text = done === steps.length ? "All set" : checking ? "Checking…" : `${done} of ${steps.length} steps set up`;
   return { done, total: steps.length, text };
 }
+
+/** Whether a step still needs doing (a "!" in the checklist): what the reminder as troonooz opens looks for. */
+export function needsSetup(steps: SetupStep[]): boolean {
+  return steps.some((s) => s.state === "todo");
+}
+
+/**
+ * The reminder that pops up as troonooz opens while double-tap scoops aren't fully set up (the owner
+ * asked for it in December 2026). Coming back to troonooz after `awayMs` away counts as opening it
+ * again; a quick trip to the iPhone's Settings to change a step doesn't. If your troonooz server
+ * hasn't answered `waitMs` after opening, there's no reminder that time.
+ */
+export const REMIND = { awayMs: 5 * 60_000, waitMs: 60_000 };
+
+/** Screens the reminder never covers: sending a scoop, Settings, and the Double-tap scoop page itself. */
+const NO_REMINDER = new Set(["/scan", "/share", "/settings", "/backtap"]);
+
+/** Whether the reminder (or the first-time question about notifications) may show over this screen. */
+export function remindOn(path: string): boolean {
+  return !NO_REMINDER.has(path);
+}
+
+/** Whether coming back to troonooz now, after leaving it at `leftAt` (ms), counts as opening it again. */
+export function reopened(leftAt: number | null, now: number): boolean {
+  return leftAt !== null && now - leftAt >= REMIND.awayMs;
+}
+
+/**
+ * What the reminder does as troonooz opens: "wait" until it's connected and has heard from your
+ * troonooz server, "skip" this time (a scoop is running or being sent, you're already in Settings or
+ * on the Double-tap scoop page, or the server took too long), or "check" the steps now.
+ */
+export function remindStep(o: { connected: boolean; loaded: boolean; busy: boolean; path: string; waited: number }): "wait" | "skip" | "check" {
+  if (o.busy || !remindOn(o.path)) return "skip";
+  if (!o.connected || !o.loaded) return o.waited >= REMIND.waitMs ? "skip" : "wait";
+  return "check";
+}

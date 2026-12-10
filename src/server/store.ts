@@ -92,6 +92,23 @@ export interface RecordSummary {
 
 export const ID_RE = /^[A-Za-z0-9_-]{8,40}$/;
 
+/** Lowercase and without accents ("Café" → "cafe"), so a search matches however it's typed. */
+export function foldForSearch(text: string): string {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+/**
+ * Whether a scoop matches what was typed in Home's search box: every word of it is somewhere in
+ * the scoop's title, its verdict's headline, or the site or app it was seen on ("shark", "Facebook
+ * handbags"). The app also matches the date and time it shows ("12/09").
+ */
+export function matchesSearch(s: Pick<RecordSummary, "subject" | "headline" | "platform">, search: string): boolean {
+  const words = foldForSearch(search).split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const text = foldForSearch([s.subject, s.headline, s.platform].join(" "));
+  return words.every((w) => text.includes(w));
+}
+
 function summarize(r: AnalysisRecord): RecordSummary {
   return {
     id: r.id,
@@ -285,11 +302,15 @@ export class ReportStore {
     return next;
   }
 
-  /** The newest scoops: everyone's, or only this person's (null: the owner's). */
-  list(limit = 50, person?: string | null): RecordSummary[] {
+  /**
+   * The newest scoops: everyone's, or only this person's (null: the owner's). With `search`, only
+   * those it finds (`matchesSearch`), so Home's search box reaches every scoop, not just the newest.
+   */
+  list(limit = 50, person?: string | null, search = ""): RecordSummary[] {
     const all = [...this.index.values()];
     const theirs = person === undefined ? all : all.filter((r) => r.person === person);
-    return theirs.sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, limit);
+    const found = search.trim() ? theirs.filter((r) => matchesSearch(r, search)) : theirs;
+    return found.sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, limit);
   }
 
   /** Whether this scoop is this person's (null: the owner's). */

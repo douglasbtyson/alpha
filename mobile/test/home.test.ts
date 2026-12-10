@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { barBackOf, setBarBack } from "../src/lib/barBack";
-import { DEFAULT_FILTER, passes } from "../src/lib/scoopFilter";
+import { DEFAULT_FILTER, foldForSearch, matchesSearch, passes, searchResults } from "../src/lib/scoopFilter";
 import { SCORE_BANDS, scoreBand, scoreColor, scorePaint } from "../src/lib/scoreColor";
 
 describe("trust score colors", () => {
@@ -79,5 +79,44 @@ describe("the title bar's yellow back arrow", () => {
     expect(closed).toBe(1);
     setBarBack("scoop-1", null);
     expect(barBackOf("scoop-1")).toBeNull();
+  });
+});
+
+describe("Home's search box", () => {
+  // Local time, as Home shows it: "12/09 5:34pm".
+  const at = (d: number, h: number) => new Date(2026, 11, d, h, 34).toISOString();
+  const scoop = (id: string, subject: string, created_at: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    subject,
+    headline: "Recycled hoax: the photo is from 2011",
+    platform: "Facebook",
+    content_type: "social_post",
+    created_at,
+    ...extra,
+  });
+
+  it("finds every word typed in the title, headline, site or date, whatever the case or accents", () => {
+    const s = scoop("a", "Shark on Flooded I-95", at(9, 17));
+    expect(matchesSearch(s, "shark")).toBe(true);
+    expect(matchesSearch(s, "SHARK i-95")).toBe(true);
+    expect(matchesSearch(s, "facebook 2011")).toBe(true);
+    expect(matchesSearch(s, "12/09")).toBe(true);
+    expect(matchesSearch(s, "5:34pm")).toBe(true);
+    expect(matchesSearch(s, "shark tiktok")).toBe(false);
+    expect(matchesSearch(s, "   ")).toBe(true);
+    expect(matchesSearch(scoop("b", "Crème Brûlée Recall", at(9, 8)), "creme brulee")).toBe(true);
+    expect(foldForSearch("Café")).toBe("cafe");
+    // An older scoop with no title is found by the title made from its headline.
+    expect(matchesSearch(scoop("c", "", at(1, 9), { headline: "Mostly accurate: Dallas airport iPad theft" }), "dallas ipad")).toBe(true);
+  });
+
+  it("lists what the server found and what's already listed, each once, newest first, only if it matches", () => {
+    const old = scoop("old", "Shark Photo From 2011", at(1, 9));
+    const recent = scoop("new", "Shark on Flooded I-95", at(9, 17));
+    const other = scoop("x", "90%-Off Designer Handbags", at(8, 12));
+    expect(searchResults([recent, other], null, "shark").map((r) => r.id)).toEqual(["new"]);
+    expect(searchResults([recent, other], [old, recent], "shark").map((r) => r.id)).toEqual(["new", "old"]);
+    // A server from before search sends its newest scoops whatever was typed: they're still matched here.
+    expect(searchResults([recent], [other, recent], "shark").map((r) => r.id)).toEqual(["new"]);
   });
 });
