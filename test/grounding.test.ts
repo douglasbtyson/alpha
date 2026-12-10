@@ -86,6 +86,17 @@ describe("UrlLedger", () => {
     expect(unseen).toContain("https://made-up-shop.example/deal");
   });
 
+  it("keeps the product page when the research surfaced it or another page on its site", () => {
+    const onSite = new UrlLedger();
+    onSite.add("https://luxebags-outlet.example/about");
+    expect(applyGrounding(SAMPLE_VENDOR_REPORT, onSite, []).report.product_page).toBe("https://luxebags-outlet.example/sale/designer-tote");
+    const elsewhere = new UrlLedger();
+    elsewhere.add("https://example.org/fake-online-stores");
+    const { report, unseen } = applyGrounding(SAMPLE_VENDOR_REPORT, elsewhere, []);
+    expect(report.product_page).toBe("");
+    expect(unseen).toContain("https://luxebags-outlet.example/sale/designer-tote");
+  });
+
   it("keeps a similar post only when the research surfaced that very page", () => {
     const ledger = new UrlLedger();
     ledger.add("https://apnews.com/article/shark-photo-fake");

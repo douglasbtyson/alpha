@@ -141,5 +141,9 @@ export function applyGrounding(report: Report, ledger: UrlLedger, userUrls: stri
         if (a.url) unseen.add(a.url);
         return false;
       });
-  return { report: { ...report, key_issues, reviews, alternatives, sources }, unseen: [...unseen] };
+  // The product's page is shown as a plain link too: kept when it, or another page on its site, came
+  // up (a store's product page is often reached from its home page).
+  const page = report.product_page ?? "";
+  const product_page = !page || ledger.has(page) || ledger.hasSite(page) ? page : (unseen.add(page), "");
+  return { report: { ...report, key_issues, reviews, alternatives, product_page, sources }, unseen: [...unseen] };
 }

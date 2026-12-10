@@ -121,6 +121,25 @@ describe("report schema", () => {
     expect(normalizeReport({ ...SAMPLE_NEWS_REPORT, questions: undefined } as never).questions).toEqual([]);
   });
 
+  it("asks for other focuses for Refocus, and tidies them: none twice, none the scoop's own subject", () => {
+    const props = Object.keys((schema as { properties: Record<string, unknown> }).properties);
+    expect(props).toContain("other_foci");
+    expect(SYSTEM_PROMPT).toContain("other_foci");
+    const r = normalizeReport({
+      ...SAMPLE_NEWS_REPORT,
+      other_foci: [" The Flooded Highway Photo. ", "the flooded highway photo", "", "Shark on Flooded I-95", "Viral Account Posting It", "One More", "Too Many"],
+    });
+    expect(r.other_foci).toEqual(["The Flooded Highway Photo", "Account Posting It", "One More"]);
+    expect(normalizeReport({ ...SAMPLE_NEWS_REPORT, other_foci: undefined } as never).other_foci).toEqual([]);
+  });
+
+  it("keeps a product page only for something sold, and only a web address", () => {
+    expect(normalizeReport(SAMPLE_VENDOR_REPORT).product_page).toBe("https://luxebags-outlet.example/sale/designer-tote");
+    expect(normalizeReport({ ...SAMPLE_VENDOR_REPORT, product_page: "luxebags-outlet.example" }).product_page).toBe("");
+    expect(normalizeReport({ ...SAMPLE_NEWS_REPORT, product_page: "https://shop.example/item" }).product_page).toBe("");
+    expect(normalizeReport({ ...SAMPLE_VENDOR_REPORT, product_page: undefined } as never).product_page).toBe("");
+  });
+
   it("asks for green flags alongside red flags and drops empty ones", () => {
     expect((schema.required as string[])).toEqual(expect.arrayContaining(["red_flags", "green_flags"]));
     const r = normalizeReport({ ...SAMPLE_VENDOR_REPORT, green_flags: ["  Long track record ", " "] });

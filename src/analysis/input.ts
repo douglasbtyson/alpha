@@ -63,6 +63,18 @@ export interface AnalysisInput {
   source: InputSource;
   /** "quick" trades thoroughness for speed; defaults to "thorough". */
   mode?: CheckMode;
+  /**
+   * Refocus (the owner asked for it in December 2026): an earlier scoop of this same material was
+   * about the wrong thing, and the reader chose or wrote what it should be about.
+   */
+  refocus?: Refocus | null;
+}
+
+/** What a refocused scoop should be about, the title of the scoop it corrects, and that scoop's id. */
+export interface Refocus {
+  focus: string;
+  previous: string;
+  from: string;
 }
 
 export function isHttpUrl(s: string): boolean {

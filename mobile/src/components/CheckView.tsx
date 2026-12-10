@@ -194,6 +194,7 @@ type Finished = Extract<CheckState, { phase: "done" }>;
 function Scoop({ state, client, onChanged }: { state: Running | Finished; client: Client | null; onChanged(): void }) {
   const c = useColors();
   const { reduceMotion } = useSettings();
+  const { refresh } = useActiveChecks();
   const [viewing, setViewing] = useState(false);
   const record = state.phase === "done" ? state.record : null;
   const running = state.phase === "running" ? state : null;
@@ -215,7 +216,21 @@ function Scoop({ state, client, onChanged }: { state: Running | Finished; client
           brief={tree.brief}
           kids={tree.kids}
           alternatives={tree.alternatives}
-          ask={{ reportId: record.id, client, questions: tree.questions }}
+          ask={{
+            reportId: record.id,
+            client,
+            questions: tree.questions,
+            // Refocus starts a new scoop of the same screenshot: the status banner picks it up, and it opens.
+            refocus: tree.refocus
+              ? {
+                  foci: tree.refocus.foci,
+                  onStarted: (newId: string) => {
+                    refresh();
+                    openReport(newId);
+                  },
+                }
+              : null,
+          }}
           finds={{ reportId: record.id, client }}
           footer={<Dispute record={record} client={client} onDisputed={onChanged} />}
           reduceMotion={reduceMotion}

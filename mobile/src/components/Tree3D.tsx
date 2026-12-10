@@ -2,10 +2,32 @@ import * as Haptics from "expo-haptics";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, Image, PanResponder, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { GLASS, fanOf, glassLook, panePose, withAlpha, type PanePose } from "../lib/glass";
+import { GLASS, fanOf, glassLook, mix, panePose, withAlpha, type PanePose } from "../lib/glass";
 import { swayAt } from "../lib/sway";
 import { useColors } from "../lib/theme";
-import { CHILDREN, RING, STEER, angleDiff, cardWidth, childShift, childSpots, edgePoint, frontSpin, project, ringAngle, ringPoint, rotate, stageLayout, steerFor, type Vec3 } from "../lib/tree3d";
+import {
+  CHILDREN,
+  PIPE,
+  RING,
+  STEER,
+  angleDiff,
+  cardWidth,
+  childShift,
+  childSpots,
+  edgePoint,
+  elbowPath,
+  frontSpin,
+  pathPieces,
+  pathUpTo,
+  project,
+  ringAngle,
+  ringPoint,
+  rotate,
+  stageLayout,
+  steerFor,
+  type Point,
+  type Vec3,
+} from "../lib/tree3d";
 
 export interface Branch3D {
   id: string;
@@ -72,7 +94,7 @@ interface Props {
    * the subject's screen is as wide as the phone allows and hangs from its top edge.
    */
   inside?: ReactNode;
-  /** With `inside`: the child screens hanging under the subject's screen, each on an arm. */
+  /** With `inside`: the child screens hanging under the subject's screen, joined to it by pipes. */
   kids?: Kid3D[];
   /** The open child, whose screen has grown out of it, under the children (null: none). */
   kid?: string | null;
@@ -168,12 +190,7 @@ function turn(pose: PanePose) {
   return [{ skewY: `${pose.skewY.toFixed(3)}deg` }, { scaleX: pose.scaleX }, { scaleY: pose.scaleY }];
 }
 
-/** The point t of the way from a to b. */
-function along(a: { x: number; y: number }, b: { x: number; y: number }, t: number) {
-  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-}
-
-/** A small bright light with a glow, running along an arm or a stem while a child's screen opens. */
+/** A small bright light with a glow, running along a pipe while a child's screen opens. */
 function Spark({ at, color, opacity }: { at: { x: number; y: number }; color: string; opacity: number }) {
   if (opacity <= 0.01) return null;
   return (
@@ -191,6 +208,86 @@ function Spark({ at, color, opacity }: { at: { x: number; y: number }; color: st
         boxShadow: `0px 0px 8px 3px ${withAlpha(color, 0.95)}, 0px 0px 18px 6px ${withAlpha(color, 0.45)}`,
       }}
     />
+  );
+}
+
+/** The pipes' metal, when they aren't lit: between the theme's strong border and its gray text. */
+function pipeMetal(c: ReturnType<typeof useColors>): string {
+  return mix(c.borderStrong, c.text3, 0.5);
+}
+
+/**
+ * Shading across a pipe, so it reads as round metal lit from the top left (as the spheres are): a
+ * shadow at one edge, a bright streak a third of the way across, and a deeper shadow at the other edge.
+ */
+const SHADE = (dir: "to right" | "to bottom") =>
+  `linear-gradient(${dir}, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.06) 16%, rgba(255, 255, 255, 0.72) 33%, rgba(255, 255, 255, 0.12) 52%, rgba(0, 0, 0, 0.14) 74%, rgba(0, 0, 0, 0.55) 100%)`;
+const SHADE_ACROSS = SHADE("to right");
+const SHADE_DOWN = SHADE("to bottom");
+/** A ball joint's shine: bright at the top left, darker round the far side. */
+const BALL = "radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.28) 28%, rgba(255, 255, 255, 0) 52%, rgba(0, 0, 0, 0.5) 100%)";
+/** The shadow a pipe casts on the sky behind it. */
+const PIPE_SHADOW = "0px 2px 3px rgba(0, 0, 0, 0.35)";
+/** A ball joint at a corner is this much wider than the pipe; a collar, where a pipe meets a screen, this wide and tall. */
+const JOINT = PIPE * 1.6;
+const COLLAR_W = PIPE * 2.6;
+const COLLAR_H = PIPE * 1.1;
+
+/**
+ * A straight piece of 3D pipe from a to b, running straight down or straight across (never at a
+ * slant), with round ends, shaded round across its width. With `along`, its color goes from the
+ * first (at a) to the second (at b): the lit pipe, violet to blue.
+ */
+function Pipe({ a, b, color, along: grad, opacity = 1 }: { a: Point; b: Point; color: string; along?: [string, string]; opacity?: number }) {
+  const down = Math.abs(b.y - a.y) >= Math.abs(b.x - a.x);
+  const len = down ? Math.abs(b.y - a.y) : Math.abs(b.x - a.x);
+  if (len < 0.5 || opacity <= 0.01) return null;
+  const r = PIPE / 2;
+  const dir = down ? (b.y >= a.y ? "to bottom" : "to top") : b.x >= a.x ? "to right" : "to left";
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        left: (down ? a.x : Math.min(a.x, b.x)) - r,
+        top: (down ? Math.min(a.y, b.y) : a.y) - r,
+        width: down ? PIPE : len + PIPE,
+        height: down ? len + PIPE : PIPE,
+        borderRadius: r,
+        backgroundColor: grad ? grad[0] : color,
+        backgroundImage: grad ? `linear-gradient(${dir}, ${grad[0]}, ${grad[1]})` : undefined,
+        boxShadow: PIPE_SHADOW,
+        opacity,
+      }}
+    >
+      <View style={[StyleSheet.absoluteFill, { borderRadius: r, backgroundImage: down ? SHADE_ACROSS : SHADE_DOWN }]} />
+    </View>
+  );
+}
+
+/** A ball joint where two pipes meet at a corner, shining at the top left. */
+function Joint({ at, color, opacity = 1 }: { at: Point; color: string; opacity?: number }) {
+  if (opacity <= 0.01) return null;
+  return (
+    <View
+      pointerEvents="none"
+      style={{ position: "absolute", left: at.x - JOINT / 2, top: at.y - JOINT / 2, width: JOINT, height: JOINT, borderRadius: JOINT / 2, backgroundColor: color, boxShadow: PIPE_SHADOW, opacity }}
+    >
+      <View style={[StyleSheet.absoluteFill, { borderRadius: JOINT / 2, backgroundImage: BALL }]} />
+    </View>
+  );
+}
+
+/** A collar where a pipe meets a screen: a short, wider piece of pipe lying across it. */
+function Collar({ at, color, opacity = 1 }: { at: Point; color: string; opacity?: number }) {
+  if (opacity <= 0.01) return null;
+  return (
+    <View
+      pointerEvents="none"
+      style={{ position: "absolute", left: at.x - COLLAR_W / 2, top: at.y - COLLAR_H / 2, width: COLLAR_W, height: COLLAR_H, borderRadius: 2.5, backgroundColor: color, boxShadow: PIPE_SHADOW, opacity }}
+    >
+      <View style={[StyleSheet.absoluteFill, { borderRadius: 2.5, backgroundImage: SHADE_DOWN }]} />
+    </View>
   );
 }
 
@@ -330,7 +427,8 @@ interface Spin {
  *
  * A finished scoop has no trunk or ring (`inside`): its briefing is on the subject's own screen,
  * under its title, and that screen hangs from its top edge. Under it hang its child screens (`kids`),
- * each on a diagonal arm from the middle of its bottom edge. Tap one and it lights up, the other
+ * joined to the middle of its bottom edge by 3D pipes that run only straight down and straight
+ * across, like a family tree's lines. Tap one and it lights up, the other
  * fades, and the next screen grows out of it: it slides down under the children and widens across
  * the phone, then grows down to fit what it holds. Tap the child again (or the subject) to close it.
  */
@@ -730,7 +828,8 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
 
   // ---- The children ----
   // Side by side under the subject's screen, each hanging from the middle of its bottom edge on a
-  // diagonal arm. They turn and lean like it, face a little outward, and sit a little in front of it.
+  // pipe (straight down, across, and down). They turn and lean like it, face a little outward, and
+  // sit a little in front of it.
   // The subject's screen's height now: its title, and as much of its briefing as hasn't folded away.
   // The arms and children hang from exactly this edge, so they stay joined to it as it folds.
   const foldE = easeInOut(foldAt.current);
@@ -745,9 +844,8 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     const x = childShift(spot.x, root.x, GLASS.subjectFollow * yaw);
     const yawK = subjectYaw + side * GLASS.fan * 0.5;
     const pose = panePose(yawK, subjectPitch, GLASS.depth * 0.6);
-    // The arm meets the child's top edge a little in from its middle, toward the trunk.
-    const off = (root.x - x) * CHILDREN.attach * pose.scaleX;
-    return { k, x, w: spot.w, yaw: yawK, pose, end: { x: x + off, y: kidTop + off * Math.tan(pose.skewY * DEG) } };
+    // Its pipe comes straight down to the middle of its top edge, which stays put as it turns.
+    return { k, x, w: spot.w, yaw: yawK, pose, end: { x, y: kidTop } };
   });
 
   // The open branch's screen grows from its place at the front of the ring into a screen across the
@@ -1004,31 +1102,66 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     );
   }
 
-  // The children, on their arms. The open one lights up, and its arm is the way you just came:
-  // violet at the subject, blue at the child; the other one and its arm fade.
+  // The children, joined to the scoop's screen by 3D pipes that run straight down and straight
+  // across, like a family tree's lines: down from the middle of its bottom edge, across, and down to
+  // the middle of each child's top edge. The open one lights up, and its pipe is the way you just
+  // came: violet at the subject, blue at the child; the other one and its pipe fade.
   const armNodes: ReactNode[] = [];
   const kidNodes: ReactNode[] = [];
   if (kidAt.length) {
-    let footColor = c.borderStrong;
-    // As the briefing folds, the chosen child's arm lights from the subject's screen down to the
+    const metal = pipeMetal(c);
+    // Drawn in this order, so joints hide the seams between pipes and the lit pipe lies over the rest.
+    const pipes: ReactNode[] = [];
+    const joints: ReactNode[] = [];
+    const litPipes: ReactNode[] = [];
+    const litJoints: ReactNode[] = [];
+    const tops: ReactNode[] = [];
+    let footColor = metal;
+    // The pipe across runs this far down, between the scoop's screen and the children.
+    const barY = foot.y + (kidTop - foot.y) * CHILDREN.bar;
+    const tee = { x: foot.x, y: barY };
+    const routes = kidAt.map((q) => elbowPath(foot, q.end, barY));
+    // The pipe down from the scoop's screen is shared, so it's drawn once, at full strength.
+    const shared = kidAt.some((q) => Math.abs(q.end.x - foot.x) >= 0.5);
+    if (shared) {
+      pipes.push(<Pipe key="trunk" a={foot} b={tee} color={metal} />);
+      joints.push(<Joint key="tee" at={tee} color={metal} />);
+    }
+    // As the briefing folds, the chosen child's pipe lights from the subject's screen down to the
     // child, a light running ahead of it.
     const reach = foldE;
-    for (const q of kidAt) {
+    kidAt.forEach((q, i) => {
       const { o: ko2, on } = kidAnim.current.get(q.k.id) ?? { o: 1, on: 0 };
+      const route = routes[i]!;
+      const pieces = pathPieces(route);
+      // Its own part of the route: from where it leaves the shared pipe down (all of it, when it's straight under the trunk).
+      (shared ? pieces.slice(1) : pieces).forEach((piece, n) => pipes.push(<Pipe key={`arm-${q.k.id}-${n}`} a={piece.a} b={piece.b} color={metal} opacity={ko2} />));
+      if (route.length > 3) joints.push(<Joint key={`corner-${q.k.id}`} at={route[2]!} color={metal} opacity={ko2} />);
       const lit = on > 0 && reach > 0.01;
-      if (!lit || on < 1 || reach < 1) armNodes.push(<Line key={`arm-${q.k.id}`} a={foot} b={q.end} color={c.borderStrong} width={3.5} opacity={ko2 * (lit && reach >= 1 ? 1 - on : 1)} />);
+      const glow = Math.min(1, on * 2);
       if (lit) {
-        const tip = along(foot, q.end, reach);
-        armNodes.push(<Line key={`path-${q.k.id}`} a={foot} b={tip} color={c.hue.blue} width={3.5} opacity={ko2 * Math.min(1, on * 2)} gradient={[c.hue.violet, c.hue.blue]} />);
-        if (reach < 0.99 && !reduceMotion) armNodes.push(<Spark key={`spark-${q.k.id}`} at={tip} color={c.hue.blue} opacity={Math.min(1, on * 2) * Math.sin(Math.PI * Math.max(0.15, reach))} />);
+        const shown = pathUpTo(route, reach);
+        shown.pieces.forEach((piece, n) =>
+          litPipes.push(
+            <Pipe
+              key={`path-${q.k.id}-${n}`}
+              a={piece.a}
+              b={piece.b}
+              color={c.hue.blue}
+              along={[mix(c.hue.violet, c.hue.blue, piece.from), mix(c.hue.violet, c.hue.blue, piece.to)]}
+              opacity={ko2 * glow}
+            />,
+          ),
+        );
+        // The corners it has passed light up too.
+        route.slice(1, -1).forEach((corner, n) => {
+          const at = pieces[n]?.to ?? 1;
+          if (at <= reach) litJoints.push(<Joint key={`litcorner-${q.k.id}-${n}`} at={corner} color={mix(c.hue.violet, c.hue.blue, at)} opacity={ko2 * glow} />);
+        });
+        if (reach < 0.99 && !reduceMotion) tops.push(<Spark key={`spark-${q.k.id}`} at={shown.tip} color={c.hue.blue} opacity={glow * Math.sin(Math.PI * Math.max(0.15, reach))} />);
       }
-      armNodes.push(
-        <View
-          key={`armjoint-${q.k.id}`}
-          pointerEvents="none"
-          style={[styles.joint, { left: q.end.x - 4, top: q.end.y - 4, width: 8, height: 8, borderRadius: 4, backgroundColor: on > 0.5 ? c.hue.blue : c.borderStrong, opacity: ko2 }]}
-        />,
-      );
+      // Where the pipe meets the child: a collar on its top edge.
+      tops.push(<Collar key={`collar-${q.k.id}`} at={{ x: q.end.x, y: q.end.y - COLLAR_H / 2 }} color={on > 0.5 ? c.hue.blue : metal} opacity={ko2} />);
       kidNodes.push(
         <ChildBox
           key={`kid-${q.k.id}`}
@@ -1045,11 +1178,13 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
         />,
       );
       if (on > 0.5) footColor = c.hue.violet;
-    }
-    armNodes.push(<View key="foot" pointerEvents="none" style={[styles.hub, { left: foot.x - 6, top: foot.y - 6, backgroundColor: footColor }]} />);
+    });
+    // Where the pipe leaves the scoop's screen: a collar on its bottom edge.
+    tops.push(<Collar key="foot" at={{ x: foot.x, y: foot.y + COLLAR_H / 2 }} color={footColor} />);
+    armNodes.push(...pipes, ...joints, ...litPipes, ...litJoints, ...tops);
   }
 
-  // The open child's screen, joined to its child by a short blue stem, the way you came.
+  // The open child's screen, joined to its child by a short blue pipe, the way you came.
   let kidSheetNode: ReactNode = null;
   if (kidOpening && kidSheet) {
     const q = kidOpening;
@@ -1059,11 +1194,13 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
     const openFade = clamp01((t - 0.5) / 0.4);
     const content = shownKid.current?.id === q.k.id ? shownKid.current.node : null;
     const origin = "50% 0%";
-    // The stem runs from the child's bottom edge to the open screen's top edge, once there is room.
+    // The stem, a pipe as wide as the others, runs straight down from the middle of the child's bottom
+    // edge to the open screen's top edge (across and down if they don't line up), once there is room.
     const from = { x: q.x, y: kidTop + CHILDREN.h * q.pose.scaleY };
     const toX = Math.max(left + corner + 6, Math.min(left + w - corner - 6, q.x));
     const to = { x: toX, y: top + (toX - (left + w / 2)) * pose.scaleX * Math.tan(pose.skewY * DEG) };
-    const stem = to.y - from.y > 3 ? e : 0;
+    const stem = to.y - from.y > PIPE ? e : 0;
+    const stemRoute = elbowPath(from, to);
     // While it grows (or shrinks): a light runs down the stem, the glass glows at its edges, and a
     // scan line rides its bottom edge down.
     const opening = kid === q.k.id;
@@ -1074,9 +1211,15 @@ export function Tree3D({ head, branches, selected, onSelect, reduceMotion, width
       <>
         {stem > 0.02 ? (
           <>
-            <Line a={from} b={to} color={c.hue.blue} width={3} opacity={stem} />
-            <View pointerEvents="none" style={[styles.joint, { left: to.x - 4, top: to.y - 4, width: 8, height: 8, borderRadius: 4, backgroundColor: c.hue.blue, opacity: stem }]} />
-            {runner !== null ? <Spark at={along(from, to, runner)} color={c.hue.blue} opacity={Math.sin(Math.PI * Math.max(0.15, runner))} /> : null}
+            {pathPieces(stemRoute).map((piece, n) => (
+              <Pipe key={`stem-${n}`} a={piece.a} b={piece.b} color={c.hue.blue} opacity={stem} />
+            ))}
+            {stemRoute.slice(1, -1).map((p, n) => (
+              <Joint key={`stemcorner-${n}`} at={p} color={c.hue.blue} opacity={stem} />
+            ))}
+            <Collar at={{ x: from.x, y: from.y + COLLAR_H / 2 }} color={c.hue.blue} opacity={stem} />
+            <Collar at={{ x: to.x, y: to.y - COLLAR_H / 2 }} color={c.hue.blue} opacity={stem} />
+            {runner !== null ? <Spark at={pathUpTo(stemRoute, runner).tip} color={c.hue.blue} opacity={Math.sin(Math.PI * Math.max(0.15, runner))} /> : null}
           </>
         ) : null}
         <Edge left={left} top={top} width={w} height={h} radius={corner} line={1.5} pose={pose} color={look.edge} back={look.back} origin={origin} />

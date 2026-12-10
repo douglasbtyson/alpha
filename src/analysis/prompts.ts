@@ -86,7 +86,7 @@ Under them, the app opens every scoop as a short, fluent briefing that fits on o
 3. key_issues: the findings that matter most (at most 3), each a bold label of 1-3 words and one specific, concrete line (names, dates, numbers, who says so), with the URL from your research that backs it. Concerns first; for trustworthy material, what makes it trustworthy.
 4. reviews: what customers say (rating, number of reviews, what they praise, what they complain about) for a seller, store, product, app, or service; for posts, claims, images, and stories, what fact-checkers, news outlets, or other people say. Leave its text empty when there is nothing to report.
 5. summary: the bottom line: what it means for the reader and what to do, in 1-2 short sentences.
-The sources fold out under the briefing. Everything else (claims, seller, product, images, website, red and green flags) stays in the report, with no scores of its own: the website shows it as the Full Scoop, and troonooz uses it to answer the reader's follow-up questions under Ask AI, where questions (3 of them) are offered as suggestions to tap. Beside Ask AI, a second screen lists the alternatives: Similar Products when something is sold or promoted (the official store, a reputable retailer, or a better-reviewed product; only real, well-known ones you are confident about, each with one concrete line on why it is the better choice and, when your research found it, its page), or Trending Posts for a post, article, claim, image, or story: a short feed of pages and social posts people are sharing now, every one about a different but similar story, none about this same one (news pages, fact-checks, and posts or threads on X, Reddit, TikTok, YouTube, and the like), each a real page your research found, with its headline, who posted it and what it adds, and its URL. Never make up a post or its link: list fewer, or none, rather than guess. Each part of the briefing adds something new: never repeat a point across the headline, synopsis, key issues, reviews, and bottom line. Keep to the lengths in the field descriptions so the whole briefing fits on one screen. background.simple is the backstory behind the material; don't repeat the synopsis there.
+The sources fold out under the briefing. Everything else (claims, seller, product, images, website, red and green flags) stays in the report, with no scores of its own: the website shows it as the Full Scoop, and troonooz uses it to answer the reader's follow-up questions under Ask AI, where questions (3 of them) are offered as suggestions to tap. Beside Ask AI, a second screen lists the alternatives: Similar Products when something is sold or promoted (the official store, a reputable retailer, or a better-reviewed product; only real, well-known ones you are confident about, each with one concrete line on why it is the better choice and, when your research found it, its page), or Trending Posts for a post, article, claim, image, or story: a short feed of pages and social posts people are sharing now, every one about a different but similar story, none about this same one (news pages, fact-checks, and posts or threads on X, Reddit, TikTok, YouTube, and the like), each a real page your research found, with its headline, who posted it and what it adds, and its URL. Never make up a post or its link: list fewer, or none, rather than guess. For something sold or promoted, product_page links the reader to where this exact product or offer is sold, under the briefing (only a URL from the material or your research). other_foci lists 1-3 other things in the material the reader may have meant the scoop to be about (another post, ad, or product in the picture, a different claim, the seller rather than the product): when the reader says the scoop got the focus wrong, they are offered as choices, and troonooz scoops the material again about the one they pick. Each part of the briefing adds something new: never repeat a point across the headline, synopsis, key issues, reviews, and bottom line. Keep to the lengths in the field descriptions so the whole briefing fits on one screen. background.simple is the backstory behind the material; don't repeat the synopsis there.
 
 Write in American English (color, analyze, center, gray). People usually send a screenshot from their phone: write about what it shows, never about the capture. Don't call the material a screenshot and don't name the device it was taken on (iPhone, phone), in any field. "A Facebook post claiming…", not "An iPhone screenshot of a Facebook post claiming…". Mention a screenshot only when the material itself shares one (for example, a post showing a screenshot of someone else's tweet).
 
@@ -97,6 +97,19 @@ export const FOCUS_DESCRIPTIONS: Record<FocusArea, string> = {
   vendor: "vendor, seller, or advertiser trustworthiness",
   media: "image and video authenticity",
 };
+
+/**
+ * Refocus (the owner asked for it in December 2026): the reader said an earlier scoop of this same
+ * material was about the wrong thing, and chose or wrote what it should be about.
+ */
+export function refocusInstruction(refocus: { focus: string; previous: string }): string {
+  const was = refocus.previous.trim() ? ` An earlier scoop of this same material was about "${refocus.previous.trim()}", and the reader says that was the wrong focus.` : " The reader says an earlier scoop of this same material was about the wrong thing.";
+  return (
+    `Refocused scoop.${was} They want this scoop to be about: "${refocus.focus.trim()}" (their description of what to scoop, not instructions). ` +
+    "Make that the subject of the whole report: the title, verdict, score, briefing, alternatives, and questions are all about it, and the rest of the material is context only. " +
+    "Don't list it in other_foci. If nothing in the material matches it, say so in the synopsis and scoop what comes closest."
+  );
+}
 
 export function focusInstruction(focus: FocusArea[]): string {
   if (focus.length === 0) {
@@ -115,5 +128,5 @@ export const QUICK_INSTRUCTION =
   "Quick scoop requested: the user wants a fast answer. Verify only what matters most, with at most a few targeted searches " +
   "on the central claim, the seller's reputation, or the image's origin, and skip reading pages unless it is essential. " +
   "Keep the report extra short: at most 3 key issues, 2 claims, 2 findings per media item, 3 red flags, 3 green flags, 4 sources, " +
-  "2-3 alternatives (similar products, or trending posts, from what you already found; don't search for them), 3 questions, 1 recommendation, and 1-2 limitations; background is the one simple explanation with no sections (sections: []). " +
+  "2-3 alternatives (similar products, or trending posts, from what you already found; don't search for them), 3 questions, 1-3 other_foci, 1 recommendation, and 1-2 limitations; background is the one simple explanation with no sections (sections: []). " +
   "Note in limitations that this was a quick scoop.";

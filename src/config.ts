@@ -159,7 +159,7 @@ export function loadConfig(): Config {
     maxFileBytes: int("TROONOOZ_MAX_FILE_MB", 100) * 1024 * 1024,
     maxImages: int("TROONOOZ_MAX_IMAGES", 40),
     videoFrames: int("TROONOOZ_VIDEO_FRAMES", 8),
-    maxConcurrent: int("TROONOOZ_MAX_CONCURRENT", 3),
+    maxConcurrent: int("TROONOOZ_MAX_CONCURRENT", 6),
     shutdownSeconds: int("TROONOOZ_SHUTDOWN_SECONDS", 120),
   };
 }

@@ -34,6 +34,8 @@ export interface AnalysisRecord {
     fingerprints?: Fingerprint[];
     /** Triage's description of the content, used to recognize the same story later. */
     story_signature?: StorySignature | null;
+    /** A refocused scoop: what the reader said it should be about, and the scoop it corrects (see Refocus). */
+    refocus?: { focus: string; from: string };
   };
   signals: SignalEntry[];
   domains: DomainInfo[];

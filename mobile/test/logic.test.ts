@@ -8,7 +8,7 @@ import type { Colors } from "../src/lib/theme";
 import { SWAY, swayAt } from "../src/lib/sway";
 import { createSky, makeStars, SKY, scrollShift, skyShift } from "../src/lib/stars";
 import { alternativesOf, branchColor, buildTree, draftBrief, keyIssues, questionsOf, reviewsOf, scoopKind, siteName, subjectOf, synopsisOf, verdictLine, withoutDevice } from "../src/lib/tree";
-import { CHILDREN, RING, STEER, angleDiff, cardWidth, edgePoint, childShift, childSpots, frontSpin, project, ringAngle, ringPoint, rotate, soften, stageLayout, steerFor } from "../src/lib/tree3d";
+import { CHILDREN, RING, STEER, angleDiff, cardWidth, edgePoint, childShift, childSpots, elbowPath, frontSpin, pathPieces, pathUpTo, project, ringAngle, ringPoint, rotate, soften, stageLayout, steerFor } from "../src/lib/tree3d";
 import type { JobEvent, Report } from "../src/lib/types";
 
 const record = (report: unknown, extra: Record<string, unknown> = {}) => ({ id: "abc", report: report as Report, story: null, ...extra });
@@ -170,7 +170,7 @@ describe("child screens under a finished scoop", () => {
   it("hangs Ask AI and Similar Products under something sold or promoted", () => {
     const t = buildTree(record(SAMPLE_VENDOR_REPORT));
     expect(t.kids.map((k) => [k.id, k.title])).toEqual([
-      ["ask", "Ask AI"],
+      ["ask", "Ask AI / Refocus"],
       ["alternatives", "Similar Products"],
     ]);
     expect(t.alternatives!.kind).toBe("products");
@@ -179,7 +179,7 @@ describe("child screens under a finished scoop", () => {
 
   it("hangs Ask AI and Trending Posts under an article, post, or claim, each post with its site as a link", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
-    expect(t.kids.map((k) => k.title)).toEqual(["Ask AI", "Trending Posts"]);
+    expect(t.kids.map((k) => k.title)).toEqual(["Ask AI / Refocus", "Trending Posts"]);
     expect(t.alternatives!.kind).toBe("posts");
     expect(t.alternatives!.items[0]).toMatchObject({ name: SAMPLE_NEWS_REPORT.alternatives![0]!.name, link: { name: "example" } });
     // A feed of up to five, so the first screen fits on the phone.
@@ -205,10 +205,35 @@ describe("child screens under a finished scoop", () => {
     expect(older.empty).toMatch(/before December 2026/);
   });
 
-  it("has no alternatives for something with nothing to verify, but still Ask AI", () => {
+  it("has no alternatives for something with nothing to verify, but still Ask AI (with no Refocus)", () => {
     const t = buildTree(record(SAMPLE_NOTHING_REPORT));
     expect(t.alternatives).toBeNull();
-    expect(t.kids.map((k) => k.id)).toEqual(["ask"]);
+    expect(t.kids.map((k) => [k.id, k.title])).toEqual([["ask", "Ask AI"]]);
+    expect(t.refocus).toBeNull();
+  });
+
+  it("offers Refocus on posts and products, with the report's other focuses", () => {
+    expect(buildTree(record(SAMPLE_VENDOR_REPORT)).refocus).toEqual({ foci: SAMPLE_VENDOR_REPORT.other_foci });
+    expect(buildTree(record(SAMPLE_NEWS_REPORT)).refocus).toEqual({ foci: SAMPLE_NEWS_REPORT.other_foci });
+  });
+
+  it("links a product scoop to the product's page, with a warning below 86", () => {
+    const scam = buildTree(record(SAMPLE_VENDOR_REPORT)).brief.product!;
+    expect(scam).toMatchObject({ label: "Product page", host: "luxebags-outlet.example", link: { url: SAMPLE_VENDOR_REPORT.product_page } });
+    expect(scam.warning).toBe("Scored 18: troonooz advises against buying here.");
+    // No page found: the store's own site instead; and none for a social site.
+    const store = buildTree(record({ ...SAMPLE_VENDOR_REPORT, product_page: "" })).brief.product!;
+    expect(store).toMatchObject({ label: "Store website", link: { url: "https://luxebags-outlet.example" } });
+    const social = { ...SAMPLE_VENDOR_REPORT, product_page: "", vendor: { ...SAMPLE_VENDOR_REPORT.vendor!, website: "www.facebook.com" }, site: { ...SAMPLE_VENDOR_REPORT.site, domain: "" } };
+    expect(buildTree(record(social)).brief.product).toBeUndefined();
+    // The warning by the score as shown: orange, yellow, then none from 86 (green).
+    const at = (trust_score: number) => buildTree(record({ ...SAMPLE_VENDOR_REPORT, verdict: { ...SAMPLE_VENDOR_REPORT.verdict, rating: "mixed", trust_score } })).brief.product!.warning;
+    expect(at(40)).toBe("Scored 60: be careful buying here.");
+    expect(at(60)).toBe("Scored 80: check the details before you buy.");
+    expect(at(70)).toBe("Scored 85: check the details before you buy.");
+    expect(at(72)).toBe("");
+    // Not for posts.
+    expect(buildTree(record({ ...SAMPLE_NEWS_REPORT, product_page: "https://shop.example/x" })).brief.product).toBeUndefined();
   });
 
   it("offers three questions to ask: the report's own, topped up by kind for older reports", () => {
@@ -470,6 +495,40 @@ describe("3D tree", () => {
     // Turned, they shift the same way a little, as things further in front do.
     expect(childShift(100, 196, 0)).toBe(100);
     expect(childShift(196, 196, 0.1)).toBeGreaterThan(196);
+  });
+
+  it("routes the pipes to the children like a family tree: straight down, across, and down, never at a slant", () => {
+    const route = elbowPath({ x: 196, y: 100 }, { x: 100, y: 140 }, 120);
+    expect(route).toEqual([
+      { x: 196, y: 100 },
+      { x: 196, y: 120 },
+      { x: 100, y: 120 },
+      { x: 100, y: 140 },
+    ]);
+    for (const p of pathPieces(route)) expect(p.a.x === p.b.x || p.a.y === p.b.y).toBe(true);
+    // Lined up: one straight pipe down.
+    expect(elbowPath({ x: 196, y: 100 }, { x: 196.2, y: 140 })).toEqual([
+      { x: 196, y: 100 },
+      { x: 196, y: 140 },
+    ]);
+    // The pipe across stays between the two ends.
+    expect(elbowPath({ x: 0, y: 0 }, { x: 10, y: 10 }, 50)[1]).toEqual({ x: 0, y: 10 });
+  });
+
+  it("lights a pipe a share of the way along it, for the light that runs down it", () => {
+    const route = elbowPath({ x: 0, y: 0 }, { x: 40, y: 40 }, 20);
+    // 20 down, 40 across, 20 down: 80 in all.
+    expect(pathPieces(route).map((p) => [p.from, p.to])).toEqual([
+      [0, 0.25],
+      [0.25, 0.75],
+      [0.75, 1],
+    ]);
+    const half = pathUpTo(route, 0.5);
+    expect(half.tip).toEqual({ x: 20, y: 20 });
+    expect(half.pieces).toHaveLength(2);
+    expect(half.pieces[1]).toMatchObject({ to: 0.5, b: { x: 20, y: 20 } });
+    expect(pathUpTo(route, 1).tip).toEqual({ x: 40, y: 40 });
+    expect(pathUpTo(route, 0).pieces).toEqual([]);
   });
 
   it("puts every branch at the same height and the same distance from the trunk", () => {

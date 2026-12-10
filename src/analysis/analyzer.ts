@@ -310,6 +310,8 @@ export interface AnalyzeOptions {
   mode?: CheckMode;
   /** Use this model instead of the mode's (e.g. to retry a declined quick check on the thorough model). */
   model?: string;
+  /** What the reader says this scoop should be about, when it corrects an earlier scoop's focus (Refocus). */
+  refocus?: { focus: string; previous: string } | null;
   /** Stops the scoop (a match found while it ran made it unnecessary). */
   signal?: AbortSignal;
   /** A line for the server log (a report's format slips, for example). */
@@ -512,6 +514,7 @@ export async function analyze(
         mode,
         source: options.source,
         today,
+        refocus: options.refocus,
       }),
     },
   ];

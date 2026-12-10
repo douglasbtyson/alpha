@@ -24,8 +24,9 @@
  * Reports made before the briefing existed get one built from the rest of the report. While a scoop
  * runs, the same briefing grows as the report is written (`draftBrief`).
  */
-import { CLAIM, CONTENT_TYPES, LIKELIHOOD, MEDIA, NEWS, OVERALL, PRODUCT, SEVERITY, VENDOR, auditTime, hostOf, label, scoreText, scoreTone, type Tone } from "./labels";
+import { CLAIM, CONTENT_TYPES, LIKELIHOOD, MEDIA, NEWS, OVERALL, PRODUCT, SEVERITY, VENDOR, auditTime, hostOf, label, scoreText, scoreTone, shownScore, type Tone } from "./labels";
 import type { Colors } from "./theme";
+import { canRefocus, fociOf } from "./refocus";
 import { titleOf } from "./title";
 import type { AnalysisRecord, RecordSummary, Report, ReportDraft, Reviews } from "./types";
 
@@ -150,6 +151,23 @@ export interface BriefSource {
   unseen: boolean;
 }
 
+/**
+ * Under a product scoop's briefing, a link to the product's page (the owner asked for it in
+ * December 2026), with a warning when the scoop scored below 86 as shown (anything but green).
+ */
+export interface BriefProduct {
+  /** "Product page" (the page it's sold on), or "Store website" when only the store's site is known. */
+  label: string;
+  link: BriefLink;
+  /** Where it goes: "luxebags-outlet.com". */
+  host: string;
+  /** "Scored 18: troonooz advises against buying here." ("" at 86 and over). */
+  warning: string;
+  /** Claude's score and the rating, for the warning's color. */
+  score: number;
+  rating: string;
+}
+
 /** A step of a running scoop, shown under its briefing while the report is written. */
 export interface LiveStep {
   id: string;
@@ -173,6 +191,8 @@ export interface Brief {
   warning?: string;
   /** The sources, folded under the briefing until Sources is tapped (none: no Sources link). */
   sources: BriefSource[];
+  /** A product scoop: a link to the product's page, with a warning below 86 (absent otherwise). */
+  product?: BriefProduct;
   /** While the scoop runs: its latest steps, under what's been written so far (absent once it's done). */
   live?: LiveStep[];
 }
@@ -214,6 +234,8 @@ export interface Tree {
   alternatives: Alternatives | null;
   /** Ask AI's three suggested questions. */
   questions: string[];
+  /** Whether Ask AI / Refocus offers "Correct the focus of this scoop" (posts and products), and the other focuses it offers. */
+  refocus: { foci: string[] } | null;
   /** The child screens under the scoop's screen, in order: Ask AI, then the alternatives. */
   kids: TreeKid[];
 }
@@ -584,6 +606,8 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
   const meta = [
     record.input?.mode === "quick" ? "Quick scoop" : record.input?.mode === "thorough" ? "Thorough scoop" : "",
     record.duration_ms ? `took ${Math.round(record.duration_ms / 1000)}s` : "",
+    // A scoop refocused from Ask AI / Refocus says so.
+    record.input?.refocus ? "refocused" : "",
     record.demo ? "sample data" : "",
   ].filter(Boolean);
   const conf = r.verdict.confidence;
@@ -617,12 +641,61 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
     note: root.meta,
     warning: root.disputed ? "You flagged this result as possibly wrong." : undefined,
     sources: sourceList,
+    product: productLinkOf(r) ?? undefined,
   };
   const full = branches(topics);
   const alternatives = alternativesOf(r);
-  const kids: TreeKid[] = [{ id: "ask", title: "Ask AI", icon: "\u2728" }];
+  // Posts and products can be refocused, so their Ask AI says so (the owner asked for this in December 2026).
+  const refocus = canRefocus(r) ? { foci: fociOf(r) } : null;
+  const kids: TreeKid[] = [{ id: "ask", title: refocus ? "Ask AI / Refocus" : "Ask AI", icon: "\u2728" }];
   if (alternatives) kids.push({ id: "alternatives", title: alternatives.title, icon: alternatives.kind === "products" ? "\u{1F6CD}️" : "\u{1F4F0}" });
-  return { root, brief, topics: full, alternatives, questions: questionsOf(r), kids };
+  return { root, brief, topics: full, alternatives, questions: questionsOf(r), refocus, kids };
+}
+
+/** Shown scores below this get a warning by a product scoop's link (the owner asked for this in December 2026): anything but green. */
+export const PRODUCT_WARN_BELOW = 86;
+
+/** The warning by a product scoop's link, by the score as shown: "" at 86 and over. */
+export function productWarning(score: number, rating: string): string {
+  if (rating === "nothing_to_check") return "";
+  const shown = shownScore(score);
+  if (shown >= PRODUCT_WARN_BELOW) return "";
+  if (shown <= 50) return `Scored ${shown}: troonooz advises against buying here.`;
+  if (shown <= 70) return `Scored ${shown}: be careful buying here.`;
+  return `Scored ${shown}: check the details before you buy.`;
+}
+
+/** Social sites, whose home page says nothing about the product. */
+const SOCIAL = new Set(["facebook.com", "fb.com", "instagram.com", "tiktok.com", "x.com", "twitter.com", "youtube.com", "reddit.com", "pinterest.com", "threads.net", "threads.com", "snapchat.com", "linkedin.com"]);
+
+/** A store's site ("acme.com" or its address) as a link to open, or "" for none or a social site. */
+function storeUrl(site: string | undefined): string {
+  const s = (site ?? "").trim();
+  if (!s || /\s/.test(s)) return "";
+  const url = /^https?:\/\//i.test(s) ? s : `https://${s}`;
+  const host = hostOf(url).toLowerCase();
+  const social = [...SOCIAL].some((s) => host === s || host.endsWith(`.${s}`));
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) && !social ? url : "";
+}
+
+/**
+ * A product scoop's link to the product's page: the page the report found it sold on, or else the
+ * seller's or store's website. Null for anything that isn't sold, or when there's no such page.
+ */
+export function productLinkOf(r: Report): BriefProduct | null {
+  if (r.verdict.rating === "nothing_to_check" || !sellsSomething(r)) return null;
+  const page = /^https?:\/\/\S+$/i.test((r.product_page ?? "").trim()) ? r.product_page!.trim() : "";
+  const url = page || storeUrl(r.vendor?.website) || storeUrl(r.site?.domain);
+  const link = linkOf(url);
+  if (!link) return null;
+  return {
+    label: page ? "Product page" : "Store website",
+    link,
+    host: hostOf(url),
+    warning: productWarning(r.verdict.trust_score, r.verdict.rating),
+    score: r.verdict.trust_score,
+    rating: r.verdict.rating,
+  };
 }
 
 /** Questions to suggest when a report has none of its own (reports made before December 2026), by what was scooped. */

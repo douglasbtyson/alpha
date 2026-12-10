@@ -103,6 +103,13 @@ export function makeClient(server: string, token: string | null) {
         { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, history }) },
         90_000,
       ),
+    /** Refocus: scoop the same material again about what the reader chose or wrote, as a new scoop. */
+    refocus: (id: string, focus: string) =>
+      request<JobLinks>(
+        `/api/reports/${encodeURIComponent(id)}/refocus`,
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ focus }) },
+        30_000,
+      ),
     /**
      * Similar Products or Trending Posts for a finished scoop. "view" (opening the scoop) only starts
      * the look-up and answers at once; "preload" (loading them in the background) and "tap" wait for

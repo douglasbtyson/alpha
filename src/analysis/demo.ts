@@ -115,6 +115,7 @@ export const SAMPLE_NEWS_REPORT: Report = {
     ],
   },
   site: { domain: "", well_known: false, score: 50, summary: "" },
+  product_page: "",
   red_flags: [
     { severity: "critical", category: "media", description: "The image is a known composite that has been debunked repeatedly.", short: "Known composite photo" },
     { severity: "high", category: "news", description: "A years-old image is presented as happening \"right now\".", short: "Old photo shown as new" },
@@ -142,6 +143,7 @@ export const SAMPLE_NEWS_REPORT: Report = {
     { name: "Storm hoaxes to ignore (example)", why: "Example outlet: lists the shark photo among repeat hoaxes", url: "https://example.org/storm-hoaxes" },
   ],
   questions: ["Where are the two original photos from?", "Why does this photo come back every storm?", "How can I spot a fake storm photo?"],
+  other_foci: ["The Flooded Highway Photo", "The Account That Posted It"],
   limitations: [
     "Demo data: no real analysis was performed.",
     "Reverse image search was not available; provenance relies on published fact-checks.",
@@ -233,6 +235,7 @@ export const SAMPLE_VENDOR_REPORT: Report = {
     score: 8,
     summary: "Registered 23 days ago, no company details, and its design matches stores reported as scams.",
   },
+  product_page: "https://luxebags-outlet.example/sale/designer-tote",
   red_flags: [
     { severity: "critical", category: "vendor", description: "The store's domain is only weeks old while claiming to be a long-running boutique.", short: "Weeks-old store domain" },
     { severity: "high", category: "vendor", description: "Bank-transfer-only payment means no way to recover money.", short: "Bank transfer only" },
@@ -255,6 +258,7 @@ export const SAMPLE_VENDOR_REPORT: Report = {
     { name: "Authorized retailers", why: "Listed on the brand's site; genuine stock", url: "" },
   ],
   questions: ["Can I get my money back if I paid?", "Where can I buy this bag safely?", "How do I report this store?"],
+  other_foci: ["The Handbag Itself", "The Brand Being Copied", "The Closing-Down Sale Claim"],
   limitations: ["Demo data: no real analysis was performed."],
 };
 
@@ -291,12 +295,14 @@ export const SAMPLE_NOTHING_REPORT: Report = {
   product: null,
   media: null,
   site: { domain: "", well_known: false, score: 50, summary: "" },
+  product_page: "",
   red_flags: [],
   green_flags: ["Ordinary conversation with nothing to verify"],
   recommendations: ["No action needed."],
   sources: [],
   alternatives: [],
   questions: [],
+  other_foci: [],
   limitations: ["Demo data: no real analysis was performed."],
 };
 
