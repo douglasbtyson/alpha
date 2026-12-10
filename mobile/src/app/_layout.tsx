@@ -38,9 +38,10 @@ export default function RootLayout() {
                 screenOptions={{
                   // A compact title bar, a little shorter than the usual one (the Settings sheet keeps the standard one).
                   header: (props) => <TopBar {...props} />,
-                  // Home (the list of past scoops) on the left of every screen, never Back (the owner asked for this in December 2026), but Home
-                  // itself, where Back returns to the main screen; the yellow arrows go back.
-                  headerLeft: () => <TopBarButton label="Home" accessibilityLabel="Home, your scoops" onPress={goToMyScoops} />,
+                  // My HQ (the list of past scoops; called Home until the owner renamed it in December 2026) on the left of every screen,
+                  // never Back (the owner asked for this in December 2026), but My HQ itself, where Back returns to the main screen; the
+                  // yellow arrows go back.
+                  headerLeft: () => <TopBarButton label="My HQ" accessibilityLabel="My HQ, your scoops" onPress={goToMyScoops} />,
                   // The menu (three bars, for Settings) is on the right of every screen's title bar.
                   headerRight: () => <TopBarMenuButton accessibilityLabel="Settings" onPress={() => router.push("/settings")} />,
                   // iOS 26 makes the title bar see-through by default, which lets screens slide under it.
@@ -53,11 +54,17 @@ export default function RootLayout() {
               >
                 {/* A scoop's screens show the troonooz logo in the title bar (the owner asked for it in December 2026). */}
                 <Stack.Screen name="index" options={{ title: "troonooz", headerTitle: () => <Logo /> }} />
-                <Stack.Screen name="report/[id]" options={{ title: "Scoop", headerTitle: () => <Logo /> }} />
-                {/* Back to the main screen (the scoop running now, else the most recent one): the owner asked for it in December 2026. */}
+                {/* Opened along the arm from My HQ (`via`), a scoop's screen has no slide of its own: the move along the arm is its animation (lib/travel.ts). */}
+                <Stack.Screen name="report/[id]" options={({ route }) => ({ title: "Scoop", headerTitle: () => <Logo />, animation: alongArm(route.params) ? "none" : "default" })} />
+                {/* Back to the main screen (the scoop running now, else the most recent one): the owner asked for it in December 2026. My HQ
+                    lives on the left of the scoops, so it slides in from the left, unless the view moves to it along a scoop's arm. */}
                 <Stack.Screen
                   name="history"
-                  options={{ title: "Home", headerLeft: () => <TopBarButton label="Back" accessibilityLabel="Back to the scoop" onPress={goToMain} /> }}
+                  options={({ route }) => ({
+                    title: "My HQ",
+                    headerLeft: () => <TopBarButton label="Back" accessibilityLabel="Back to the scoop" onPress={goToMain} />,
+                    animation: alongArm(route.params) ? "none" : "slide_from_left",
+                  })}
                 />
                 {/* A yellow back arrow on the left closes Settings (the owner asked for it in December 2026). */}
                 <Stack.Screen
@@ -76,6 +83,11 @@ export default function RootLayout() {
       </ShareProvider>
     </SafeAreaProvider>
   );
+}
+
+/** Whether a screen was opened along the arm between My HQ and a scoop (lib/travel.ts). */
+function alongArm(params: unknown): boolean {
+  return Boolean(params && typeof params === "object" && typeof (params as { via?: unknown }).via === "string");
 }
 
 /** Registers for "scoop finished" notifications and opens the scoop when one is tapped. */

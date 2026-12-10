@@ -85,7 +85,7 @@ export interface RecordSummary {
   person: string | null;
   mode: "quick" | "thorough";
   /**
-   * What kind of scoop it is, as the app colors it on Home (the owner asked for this in
+   * What kind of scoop it is, as the app colors it on My HQ (the owner asked for this in
    * December 2026): something sold or promoted ("products", light purple), a post, article, or
    * claim ("posts", light blue), or nothing to verify ("nothing").
    */
@@ -100,7 +100,7 @@ export function foldForSearch(text: string): string {
 }
 
 /**
- * Whether a scoop matches what was typed in Home's search box: every word of it is somewhere in
+ * Whether a scoop matches what was typed in My HQ's search box: every word of it is somewhere in
  * the scoop's title, its verdict's headline, or the site or app it was seen on ("shark", "Facebook
  * handbags"). The app also matches the date and time it shows ("12/09").
  */
@@ -306,7 +306,7 @@ export class ReportStore {
 
   /**
    * The newest scoops: everyone's, or only this person's (null: the owner's). With `search`, only
-   * those it finds (`matchesSearch`), so Home's search box reaches every scoop, not just the newest.
+   * those it finds (`matchesSearch`), so My HQ's search box reaches every scoop, not just the newest.
    */
   list(limit = 50, person?: string | null, search = ""): RecordSummary[] {
     const all = [...this.index.values()];

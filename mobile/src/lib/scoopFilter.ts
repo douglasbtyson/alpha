@@ -1,5 +1,5 @@
 /**
- * The filters under Upload Scoop on Home (the owner asked for these in December 2026): Products and
+ * The filters under Upload Scoop on My HQ (the owner asked for these in December 2026): Products and
  * Posts, both checked to begin with, and Score 70+, unchecked. They're kept while the app is open,
  * and start that way again the next time it opens.
  */
@@ -31,7 +31,7 @@ export function keptFilter(): ScoopFilter {
 export function keepFilter(f: ScoopFilter): void {
   kept = f;
 }
-/** What was last typed in Home's search box while the app has been open. */
+/** What was last typed in My HQ's search box while the app has been open. */
 export function keptSearch(): string {
   return keptText;
 }
@@ -62,9 +62,9 @@ export function foldForSearch(text: string): string {
 }
 
 /**
- * Whether a scoop matches what was typed in Home's search box (the owner asked for it in December
+ * Whether a scoop matches what was typed in My HQ's search box (the owner asked for it in December
  * 2026): every word of it is somewhere in the scoop's title, its verdict's headline, the site or app
- * it was seen on, or when it ran as Home shows it ("shark", "facebook handbags", "12/09"). Your
+ * it was seen on, or when it ran as My HQ shows it ("shark", "facebook handbags", "12/09"). Your
  * troonooz server searches the same way (`matchesSearch` in src/server/store.ts), but for the date.
  */
 export function matchesSearch(s: Pick<RecordSummary, "subject" | "headline" | "platform" | "created_at" | "content_type">, search: string): boolean {

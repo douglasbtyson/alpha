@@ -45,7 +45,7 @@ describe("trust score colors", () => {
   });
 });
 
-describe("Home's filters", () => {
+describe("My HQ's filters", () => {
   const product = { kind: "products" as const, content_type: "online_store", rating: "untrustworthy" as const, trust_score: 12 };
   const post = { kind: "posts" as const, content_type: "news_article", rating: "mostly_trustworthy" as const, trust_score: 72 };
   const nothing = { kind: "nothing" as const, content_type: "message", rating: "nothing_to_check" as const, trust_score: 50 };
@@ -82,8 +82,8 @@ describe("the title bar's yellow back arrow", () => {
   });
 });
 
-describe("Home's search box", () => {
-  // Local time, as Home shows it: "12/09 5:34pm".
+describe("My HQ's search box", () => {
+  // Local time, as My HQ shows it: "12/09 5:34pm".
   const at = (d: number, h: number) => new Date(2026, 11, d, h, 34).toISOString();
   const scoop = (id: string, subject: string, created_at: string, extra: Record<string, unknown> = {}) => ({
     id,

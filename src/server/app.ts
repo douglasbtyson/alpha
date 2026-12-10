@@ -1058,7 +1058,7 @@ export function createApp(deps: AppDeps): express.Express {
 
   app.get("/api/reports", requireAuth, (req, res) => {
     const limit = Math.min(200, Math.max(1, Number.parseInt(String(req.query.limit ?? "50"), 10) || 50));
-    // ?q= is what was typed in Home's search box: only the scoops it finds (every word in the title, headline or site).
+    // ?q= is what was typed in My HQ's search box: only the scoops it finds (every word in the title, headline or site).
     const search = typeof req.query.q === "string" ? req.query.q.slice(0, 100) : "";
     const reports = store.list(limit, who(res).id, search);
     // ?thumbs=url keeps the list small: each preview image is fetched (and cached) on its own when shown.
@@ -1250,7 +1250,7 @@ export function createApp(deps: AppDeps): express.Express {
     }
     const input = refocusInput(rec, await store.original(id), focus);
     if (!input) {
-      res.status(409).json({ error: "not_kept", message: "troonooz didn't keep what this scoop was made from, so it can't scoop it again. Scoop it again with Upload Scoop on Home." });
+      res.status(409).json({ error: "not_kept", message: "troonooz didn't keep what this scoop was made from, so it can't scoop it again. Scoop it again with Upload Scoop on My HQ." });
       return;
     }
     if (refuseIfBusy(res)) return;

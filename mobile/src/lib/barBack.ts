@@ -1,5 +1,5 @@
 /**
- * A yellow back arrow a screen can put on the left of its title bar for a while, in place of Home:
+ * A yellow back arrow a screen can put on the left of its title bar for a while, in place of My HQ:
  * a scoop does while its Trending Posts or Similar Products screen is open, so the arrow closes it
  * and goes back up to the scoop (the owner asked for this in December 2026). Kept by the screen's
  * route key, which `TopBar` reads.

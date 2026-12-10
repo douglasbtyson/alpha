@@ -211,6 +211,21 @@ export function elbowPath(from: Point, to: Point, midY = (from.y + to.y) / 2): P
   return [from, { x: from.x, y }, { x: to.x, y }, to];
 }
 
+/**
+ * A pipe's route from `from` across to `to` that only runs straight across and straight up or down:
+ * straight across when they line up, else across to `midX`, up or down, and across. The arm from
+ * My HQ to a scoop runs this way.
+ */
+export function sidePath(from: Point, to: Point, midX = (from.x + to.x) / 2): Point[] {
+  if (Math.abs(to.y - from.y) < 0.5) return [from, { x: to.x, y: from.y }];
+  return [from, { x: midX, y: from.y }, { x: midX, y: to.y }, to];
+}
+
+/** The same route, moved `dx` across and `dy` down. */
+export function shiftPath(points: Point[], dx: number, dy = 0): Point[] {
+  return points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+}
+
 /** The pieces of a route, each with where it starts and ends along the whole route (0 to 1). */
 export function pathPieces(points: Point[]): { a: Point; b: Point; from: number; to: number }[] {
   const lengths = points.slice(1).map((p, i) => Math.hypot(p.x - points[i]!.x, p.y - points[i]!.y));

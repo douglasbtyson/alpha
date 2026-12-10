@@ -86,7 +86,7 @@ describe("HTTP API", () => {
     await request(app).get(`/api/reports/${res.body.id}`).expect(404);
   });
 
-  it("searches the list of scoops for Home's search box (?q=)", async () => {
+  it("searches the list of scoops for My HQ's search box (?q=)", async () => {
     const { app } = await makeApp();
     const res = await request(app).post("/api/analyze").field("text", "Shark on the highway").expect(202);
     await waitForJob(res.body.id);

@@ -12,7 +12,7 @@ const LAYERS = SKY.layerSpeed.length;
  * A starry sky behind the 3D tree: it fills the screen and stays put while the page scrolls. Stars
  * twinkle gently in three groups. With `sky`, the stars turn with the tree, as if the whole universe
  * turned around it: when a branch swings to the front or the tree is dragged, the stars behind it
- * sweep the other way, the near (bright) ones faster than the far ones. With `drift` (how far Home's
+ * sweep the other way, the near (bright) ones faster than the far ones. With `drift` (how far My HQ's
  * list has scrolled), the stars drift up as it scrolls, far slower than the list, the near ones a
  * little faster, and wrap round (`scrollShift`). Not with Reduce Motion, when the sky stays still
  * and doesn't twinkle. In light mode the stars are faint and slate blue, like a sky at dawn.
@@ -55,7 +55,7 @@ export function StarField({ reduceMotion, sky, drift }: { reduceMotion: boolean;
     });
   }, [sky, size, reduceMotion, shift]);
 
-  // Home's stars drift as its list scrolls, on the UI thread (the same sum as `scrollShift`).
+  // My HQ's stars drift as its list scrolls, on the UI thread (the same sum as `scrollShift`).
   const drifts = useMemo(
     () =>
       drift && tileH > 0 && !reduceMotion
@@ -82,7 +82,7 @@ export function StarField({ reduceMotion, sky, drift }: { reduceMotion: boolean;
     >
       {size
         ? shift.map((xy, layer) => (
-            // A layer of stars, drawn twice side by side so the sky wraps round as it turns (on Home, one above the other, as it drifts).
+            // A layer of stars, drawn twice side by side so the sky wraps round as it turns (on My HQ, one above the other, as it drifts).
             <Animated.View key={layer} style={[StyleSheet.absoluteFill, { transform: drifts ? [{ translateY: drifts[layer]! }] : xy.getTranslateTransform() }]}>
               {twinkle.map((v, g) => (
                 <Animated.View key={g} style={[StyleSheet.absoluteFill, { opacity: v }]}>

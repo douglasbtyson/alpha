@@ -55,6 +55,8 @@ interface Props {
    * Without it, the screen shows the report's own alternatives.
    */
   finds?: { reportId: string; client: Client | null } | null;
+  /** The scoop's id, so its screen is joined to My HQ on its left by an arm, and moves along it (lib/travel.ts). */
+  hqId?: string | null;
 }
 
 /**
@@ -65,7 +67,7 @@ interface Props {
  * leaving the title, while the child's screen grows out of it with what it holds. While a drag turns
  * the tree, the page doesn't scroll.
  */
-export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steerable = true, onHead, kids = [], alternatives = null, ask = null, finds = null }: Props) {
+export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steerable = true, onHead, kids = [], alternatives = null, ask = null, finds = null, hqId = null }: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -180,6 +182,7 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
           onSteering={setSteering}
           steerable={steerable}
           onTurn={sky.set}
+          hq={hqId ? { id: hqId } : null}
         />
       </ScrollView>
       {footer ? <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 10) }]}>{footer}</View> : null}

@@ -2,7 +2,8 @@ import { router, useRootNavigationState, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { NO_VISITS, SKIPPED, arrive, backTo, closeCount, forwardTo, pathOf, placeParams, type Move, type Place } from "../lib/backForward";
+import { NO_VISITS, SKIPPED, arrive, backTo, closeCount, forwardTo, pathOf, placeParams, setOpenStack, type Move, type Place } from "../lib/backForward";
+import { isScoopScreen, leaverOf, type Trip } from "../lib/travel";
 import { useColors } from "../lib/theme";
 
 /** The app's screens (as in _layout.tsx), to find its stack in the navigation state. */
@@ -36,11 +37,14 @@ export function BackForward() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const stack = stackOf(useRootNavigationState());
+  setOpenStack(stack);
   const here = stack ? stack.places[stack.top] : undefined;
   const hereKey = here ? JSON.stringify([here.name, Object.entries(here.params).sort()]) : "";
   const [visits, setVisits] = useState(NO_VISITS);
   // The arrow just tapped, so the next screen is known to be a step back or forward.
   const move = useRef<Move>(null);
+  // While a move along My HQ's arm plays, the arrows wait for it.
+  const busy = useRef(false);
 
   useEffect(() => {
     if (!here) return;
@@ -55,19 +59,29 @@ export function BackForward() {
   const back = backTo(visits);
   const forward = forwardTo(visits);
 
-  const go = (to: Place, m: Move) => {
-    move.current = m;
-    // Still open underneath: close the screens above it, so it's just as you left it.
-    const close = stack ? closeCount(stack.places, stack.top, to) : 0;
-    if (close > 0) router.dismiss(close);
-    else router.push({ pathname: pathOf(to.name), params: to.params } as unknown as Href);
+  const go = async (to: Place, m: Move) => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      // Between a scoop and My HQ (on its left), the view moves along the arm joining them (lib/travel.ts).
+      let trip: Trip | null = null;
+      if (isScoopScreen(here.name) && to.name === "history") trip = (await leaverOf("scoop")?.({ id: null })) ?? null;
+      else if (here.name === "history" && isScoopScreen(to.name)) trip = (await leaverOf("hq")?.({ id: to.params.id ?? null })) ?? null;
+      move.current = m;
+      // Still open underneath: close the screens above it, so it's just as you left it.
+      const close = stack ? closeCount(stack.places, stack.top, to) : 0;
+      if (close > 0) router.dismiss(close);
+      else router.push({ pathname: pathOf(to.name), params: trip ? { ...to.params, via: "arm" } : to.params } as unknown as Href);
+    } finally {
+      busy.current = false;
+    }
   };
   // The arrows grew around their centers, which stay where they were.
   const bottom = Math.max(insets.bottom, 10) + 2 - (48 * ARROW_SCALE - 48) / 2;
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      <Arrow side="left" color={c.hue.yellow} bottom={bottom} label="Back to the previous screen" onPress={back ? () => go(back, "back") : undefined} />
-      <Arrow side="right" color={c.hue.yellow} bottom={bottom} label="Forward to the screen you came back from" onPress={forward ? () => go(forward, "forward") : undefined} />
+      <Arrow side="left" color={c.hue.yellow} bottom={bottom} label="Back to the previous screen" onPress={back ? () => void go(back, "back") : undefined} />
+      <Arrow side="right" color={c.hue.yellow} bottom={bottom} label="Forward to the screen you came back from" onPress={forward ? () => void go(forward, "forward") : undefined} />
     </View>
   );
 }

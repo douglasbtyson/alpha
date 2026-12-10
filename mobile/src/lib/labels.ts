@@ -143,7 +143,7 @@ export function auditTime(iso: string, now = Date.now()): string {
 }
 
 /**
- * When a scoop ran, short, for Home's one-line rows: "12/09 5:34pm" (the owner asked for this form
+ * When a scoop ran, short, for My HQ's one-line rows: "12/09 5:34pm" (the owner asked for this form
  * in December 2026), in the phone's time zone.
  */
 export function rowTime(iso: string): string {

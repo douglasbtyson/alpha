@@ -81,9 +81,29 @@ export function pathOf(name: string): string {
   return name === "index" ? "/" : `/${name}`;
 }
 
-/** A route's params as plain text (the only kind a place keeps). */
+/**
+ * A route's params as plain text (the only kind a place keeps), without `via`, which only says how
+ * it was opened (along the arm from My HQ or a scoop, with no slide of its own: lib/travel.ts).
+ */
 export function placeParams(params: unknown): Record<string, string> {
   const out: Record<string, string> = {};
-  if (params && typeof params === "object") for (const [k, v] of Object.entries(params)) if (typeof v === "string") out[k] = v;
+  if (params && typeof params === "object") for (const [k, v] of Object.entries(params)) if (typeof v === "string" && k !== "via") out[k] = v;
   return out;
+}
+
+let open: { places: Place[]; top: number } | null = null;
+
+/** The app's stack of open screens, bottom first, as the arrows last saw it. */
+export function setOpenStack(stack: { places: Place[]; top: number } | null): void {
+  open = stack;
+}
+
+/** The app's stack of open screens, bottom first, and which one is on top (null before it's known). */
+export function openStack(): { places: Place[]; top: number } | null {
+  return open;
+}
+
+/** The screen just under the one on top, if there is one. */
+export function placeBelow(stack: { places: Place[]; top: number } | null): Place | null {
+  return stack && stack.top > 0 ? (stack.places[stack.top - 1] ?? null) : null;
 }

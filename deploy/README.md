@@ -83,7 +83,7 @@ ssh root@SERVER_IP "/opt/troonooz/import-data.sh /opt/troonooz/troonooz-data.tgz
 ```
 
 Then, in the iPhone app, menu button → Settings → server address → the troonooz-cloud address.
-Check that Home lists your scoops, open one, and try Ask AI and Similar Products or Trending Posts.
+Check that My HQ lists your scoops, open one, and try Ask AI and Similar Products or Trending Posts.
 Run a scoop from the app with Upload Scoop and check the notification arrives. Then set the
 server address back to the PC's.
 

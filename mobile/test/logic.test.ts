@@ -704,7 +704,7 @@ describe("labels and progress", () => {
     expect(auditTime(local(2026, 0, 2, 0, 5), now)).toBe("Jan 2, 12:05 AM");
     expect(auditTime(local(2025, 6, 9, 12, 30), now)).toBe("Jul 9, 2025, 12:30 PM");
     expect(auditTime("nonsense", now)).toBe("");
-    // Home's one-line rows: "12/09 5:34pm".
+    // My HQ's one-line rows: "12/09 5:34pm".
     expect(rowTime(local(2026, 11, 9, 17, 34))).toBe("12/09 5:34pm");
     expect(rowTime(local(2026, 0, 2, 0, 5))).toBe("01/02 12:05am");
     expect(rowTime(local(2026, 6, 9, 12, 30))).toBe("07/09 12:30pm");
@@ -728,7 +728,7 @@ describe("labels and progress", () => {
 });
 
 describe("starry sky", () => {
-  it("drifts up behind Home's list as it scrolls, far slower than the list, near stars faster, and wraps round", () => {
+  it("drifts up behind My HQ's list as it scrolls, far slower than the list, near stars faster, and wraps round", () => {
     const tile = 1000;
     expect(scrollShift(0, tile, 1)).toBe(0);
     expect(scrollShift(100, tile, 1)).toBeCloseTo(-100 * SKY.scroll[1]!);
