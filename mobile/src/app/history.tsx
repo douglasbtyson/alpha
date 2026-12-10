@@ -2,7 +2,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Body, Button } from "../components/ui";
-import { OVERALL, auditTime, label, scoreText } from "../lib/labels";
+import { OVERALL, auditTime, label, rowTime, scoreText } from "../lib/labels";
 import { scorePaint } from "../lib/scoreColor";
 import { useActiveChecks } from "../lib/activeChecks";
 import { withAlpha } from "../lib/glass";
@@ -132,8 +132,8 @@ function FilterBox({ label, checked, color, onPress }: { label: string; checked:
 }
 
 /**
- * One past scoop, on one line (the owner asked for this in December 2026): a small picture, the
- * scoop's title, and its score. VoiceOver still reads when it ran and the verdict.
+ * One past scoop, on one line (the owner asked for this in December 2026): a small picture, when it
+ * ran ("12/09 5:34pm"), the scoop's title, and its score. VoiceOver also reads the verdict.
  */
 function ReportRow({ item, image }: { item: RecordSummary; image: { uri: string; headers?: Record<string, string> } | null }) {
   const c = useColors();
@@ -153,8 +153,10 @@ function ReportRow({ item, image }: { item: RecordSummary; image: { uri: string;
       style={({ pressed }) => [styles.row, { backgroundColor: tint?.bg ?? c.surface, borderColor: tint?.border ?? c.border, borderWidth: tint ? 1 : StyleSheet.hairlineWidth, opacity: pressed ? 0.85 : 1 }]}
     >
       {image ? <Image source={image} style={[styles.thumb, { backgroundColor: c.surface2 }]} /> : <View style={[styles.thumb, { backgroundColor: c.surface2 }]} />}
-      <Text style={[styles.rowHeadline, { color: c.text }]} numberOfLines={1}>
-        {title}
+      <Text style={styles.rowLine} numberOfLines={1}>
+        <Text style={[styles.rowTime, { color: c.text3 }]}>{rowTime(item.created_at)}</Text>
+        {"  "}
+        <Text style={[styles.rowHeadline, { color: c.text }]}>{title}</Text>
       </Text>
       <View style={[styles.pill, { backgroundColor: paint.soft }]}>
         <Text style={[styles.pillText, { color: paint.color }]}>{scoreText(item.trust_score, item.rating)}</Text>
@@ -163,8 +165,8 @@ function ReportRow({ item, image }: { item: RecordSummary; image: { uri: string;
   );
 }
 
-// One-line rows (the owner asked for these in December 2026): a small picture, the title, and the
-// score, with small margins.
+// One-line rows (the owner asked for these in December 2026): a small picture, when it ran, the
+// title, and the score, with small margins.
 const styles = StyleSheet.create({
   list: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 40, gap: 5 },
   head: { gap: 8, marginBottom: 4 },
@@ -176,7 +178,9 @@ const styles = StyleSheet.create({
   error: { fontSize: 15, marginTop: 6 },
   row: { flexDirection: "row", alignItems: "center", gap: 9, paddingVertical: 4, paddingLeft: 5, paddingRight: 6, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
   thumb: { width: 28, height: 28, borderRadius: 6 },
-  rowHeadline: { flex: 1, fontSize: 15, fontWeight: "600", lineHeight: 19 },
+  rowLine: { flex: 1, lineHeight: 19 },
+  rowTime: { fontSize: 13, fontWeight: "500", fontVariant: ["tabular-nums"] },
+  rowHeadline: { fontSize: 15, fontWeight: "600" },
   pill: { minWidth: 34, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
   pillText: { fontSize: 14, fontWeight: "800" },
 });

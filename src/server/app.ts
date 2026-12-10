@@ -28,7 +28,7 @@ import {
 import { hasFfmpeg } from "../analysis/video.js";
 import type { Config } from "../config.js";
 import { JobStore, type Job, type JobEvent, type MatchInfo } from "./jobs.js";
-import { finishedMessage, isPushToken, startedMessage, type PushMessage, type PushNotifier } from "./push.js";
+import { finishedMessage, isPushToken, receivingMessage, startedMessage, type PushMessage, type PushNotifier } from "./push.js";
 import { OWNER, People, visitorOf, type Person } from "./people.js";
 import { pickRecent, pickSimilar, RECENT, relatedAudit } from "./related.js";
 import { ID_RE, ReportStore, SetupStore, shortcutLink, type AnalysisRecord, type SetupInfo } from "./store.js";
@@ -332,24 +332,35 @@ export function createApp(deps: AppDeps): express.Express {
       });
       return;
     }
+    // Back Tap: the iPhone says so the moment the screenshot starts arriving, before it has finished
+    // uploading (the owner asked for this in December 2026). The scoop is set up now, so tapping the
+    // banner opens its page straight away, and it fills in once the screenshot is in. (When troonooz
+    // is busy or restarting, nothing is set up, and the upload is turned away as before.)
+    const early = !jobs.draining && jobs.runningCount() < config.maxConcurrent ? jobs.create(who(res).id) : null;
+    if (early) {
+      early.progress({ type: "status", message: "Receiving the screenshot" });
+      if (deps.push) void deps.push.send(receivingMessage(early), early.person);
+    }
+    // The upload didn't make it: the scoop ends, and the banner says why.
+    const refuse = (status: number, error: string, message: string) => {
+      res.status(status).json({ error, message });
+      if (!early) return;
+      early.fail(error, message);
+      const done = finishedMessage(early, () => null);
+      if (deps.push && done) void deps.push.send({ ...done, replaces: early.id }, early.person);
+    };
     rawBody(req, res, (err: unknown) => {
       if (err) {
         const tooBig = (err as { type?: string }).type === "entity.too.large";
-        res.status(tooBig ? 413 : 400).json({
-          error: "upload",
-          message: tooBig ? `The screenshot is larger than the ${Math.round(config.maxFileBytes / 1048576)} MB limit.` : "Could not read the upload.",
-        });
+        refuse(tooBig ? 413 : 400, "upload", tooBig ? `The screenshot is larger than the ${Math.round(config.maxFileBytes / 1048576)} MB limit.` : "Could not read the upload.");
         return;
       }
       const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
       if (buf.length === 0) {
-        res.status(400).json({
-          error: "input",
-          message: "No screenshot received. In the shortcut's Get Contents of URL action, set Method to POST and Request Body to File (the screenshot).",
-        });
+        refuse(400, "input", "No screenshot received. In the shortcut's Get Contents of URL action, set Method to POST and Request Body to File (the screenshot).");
         return;
       }
-      if (refuseIfBusy(res)) return;
+      if (!early && refuseIfBusy(res)) return;
       const type = String(req.headers["content-type"] ?? "application/octet-stream").split(";")[0]!.trim().toLowerCase();
       const shared = type.startsWith("text/") ? buf.toString("utf8").trim() : "";
       const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
@@ -365,7 +376,7 @@ export function createApp(deps: AppDeps): express.Express {
         source: "shortcut",
         mode: q.mode === "thorough" ? "thorough" : "quick",
       };
-      const job = jobs.create(who(res).id);
+      const job = early ?? jobs.create(who(res).id);
       res.status(202).json(jobLinks(job, req));
       void runJob(job, input, { reuse: parseBool(q.reuse, true) });
     });

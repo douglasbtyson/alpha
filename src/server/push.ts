@@ -117,6 +117,18 @@ export function stageMessage(job: Job, stage: string, now = Date.now()): PushMes
   return { title: `Analyzing · ${elapsedText(now - job.createdAt)}`, body: stage, data: { jobId: job.id }, replaces: job.id, quiet: true };
 }
 
+/**
+ * The banner sent the moment a Back Tap screenshot starts uploading, before it has arrived (the owner
+ * asked for this, in these words, in December 2026). The scoop is already set up, so tapping it opens
+ * the scoop's page, which fills in as the scoop starts. "Analyzing…" replaces it once the screenshot
+ * is in.
+ */
+export const RECEIVING_TITLE = "Tap for troonooz review";
+
+export function receivingMessage(job: Job): PushMessage {
+  return { title: RECEIVING_TITLE, body: "", data: { jobId: job.id }, replaces: job.id, quiet: true };
+}
+
 /** What the first notification says (the owner chose these words, and the ice cream, in December 2026). */
 export const STARTED_BODY = "troonooz is evaluating your screenshot. Tap to get the full scoop 🍨";
 
@@ -214,7 +226,8 @@ export class PushNotifier {
           tokens.map((to) => ({
             to,
             title: message.title,
-            body: message.body,
+            // A banner can be just its title ("Tap for troonooz review").
+            ...(message.body ? { body: message.body } : {}),
             data: message.data,
             priority: "high",
             ...(message.quiet ? {} : { sound: "default" }),

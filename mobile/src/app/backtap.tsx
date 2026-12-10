@@ -62,7 +62,7 @@ export default function BackTapSetup() {
       {notificationsAvailable ? (
         <>
           <Body muted>
-            Double-tap the back of your iPhone in any app and keep scrolling. troonooz gets the scoop on what's on screen: a notification says "Analyzing…", shows each step, then
+            Double-tap the back of your iPhone in any app and keep scrolling. troonooz gets the scoop on what's on screen: a notification says "Tap for troonooz review" at once, shows each step, then
             the verdict. Tap it any time to watch the scoop in troonooz. Four steps, most of them one tap.
           </Body>
 
@@ -166,7 +166,7 @@ function ShortcutSteps({ server }: { server: string | null }) {
       </View>
       {server ? <CopyRow value={`${server}/api/scan?mode=quick`} /> : <Body muted>Connect to your troonooz server in Settings first; its address appears here.</Body>}
       <Body muted style={styles.gap}>
-        Don't add a Show Notification action: troonooz sends its own "Analyzing…" notification, and tapping that opens the scoop here (a Shortcut's notification opens the Shortcuts app instead).
+        Don't add a Show Notification action: troonooz sends its own "Tap for troonooz review" notification as soon as the screenshot starts uploading, and tapping that opens the scoop here (a Shortcut's notification opens the Shortcuts app instead).
       </Body>
       <Button title="Open Shortcuts" kind="secondary" onPress={() => void Linking.openURL("shortcuts://create-shortcut").catch(() => {})} style={styles.gap} />
     </>

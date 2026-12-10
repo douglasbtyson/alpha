@@ -1,26 +1,22 @@
 import { Stack, router, useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { CheckTree, type TreeHead } from "./CheckTree";
+import { CheckTree } from "./CheckTree";
 import { ImageViewer } from "./ImageViewer";
 import { MatchView } from "./Progress";
+import { ScoopStack } from "./ScoopStack";
+import { finishedHead, runningParts, useNow, type Running } from "./scoopParts";
 import { Body, Button, Card } from "./ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import type { Client } from "../lib/api";
-import { OVERALL, label, scoreText, scoreTone } from "../lib/labels";
-import { scorePaint } from "../lib/scoreColor";
 import { prefetchFinds } from "../lib/finds";
 import { openLink } from "../lib/links";
-import { stepsFrom } from "../lib/progress";
 import { useSettings } from "../lib/settings";
+import { sameStack, stackFor } from "../lib/stack";
 import { useColors } from "../lib/theme";
-import { titleOf } from "../lib/title";
-import { buildTree, draftBrief, verdictLine, type LiveStep } from "../lib/tree";
+import { buildTree } from "../lib/tree";
 import type { AnalysisRecord, MatchInfo } from "../lib/types";
 import { useCheck, type CheckState } from "../lib/useCheck";
-
-/** A running scoop's latest steps, shown under its briefing as it grows. */
-const STEPS_SHOWN = 3;
 
 const openReport = (rid: string) => router.push({ pathname: "/report/[id]", params: { id: rid } });
 
@@ -29,24 +25,49 @@ const openReport = (rid: string) => router.push({ pathname: "/report/[id]", para
  * title. While it runs, that screen keeps growing as the report is written; once it's done, the
  * finished briefing takes its place, on the same screen, with Ask AI and the alternatives hanging
  * underneath. Used by the home screen and by each scoop's page.
+ *
+ * When other scoops are running while this one is, they show together, each on its own 3D screen,
+ * this one first (the owner asked for this in December 2026; `ScoopStack`, `stackFor`). They stay
+ * together while you're on the page; once you leave it with all of them finished, it shows this
+ * scoop alone again.
  */
 export function CheckView({ id, client, note }: { id: string; client: Client | null; note?: string }) {
-  const { setViewing } = useActiveChecks();
+  const { setViewing, jobs, setTogether } = useActiveChecks();
   const { state, reload } = useCheck(client, id);
+  const [stack, setStack] = useState<readonly string[]>([]);
+  const running = state.phase === "running";
+  useEffect(() => {
+    setStack((prev) => {
+      const next = stackFor(id, running, jobs, prev);
+      return sameStack(next, prev) ? prev : next;
+    });
+  }, [id, running, jobs]);
+  const jobsNow = useRef(jobs);
+  jobsNow.current = jobs;
 
-  // The status banner doesn't repeat the scoop that's on screen.
+  // The status banner doesn't repeat the scoops that are on screen.
   useFocusEffect(
     useCallback(() => {
       setViewing(id);
-      return () => setViewing((v) => (v === id ? null : v));
+      return () => {
+        setViewing((v) => (v === id ? null : v));
+        // Left with all of them finished: next time, this scoop shows alone.
+        setStack((prev) => (prev.some((x) => jobsNow.current.some((j) => j.id === x && j.status === "running")) ? prev : []));
+      };
     }, [id, setViewing]),
+  );
+  useFocusEffect(
+    useCallback(() => {
+      setTogether(stack);
+      return () => setTogether((t) => (t === stack ? [] : t));
+    }, [stack, setTogether]),
   );
 
   return (
     <>
       {/* A new scoop's screen ignores sideways swipes while it runs: it doesn't swipe back, and the tree doesn't turn. */}
-      <Stack.Screen options={{ gestureEnabled: state.phase !== "running" }} />
-      <Phase id={id} client={client} note={note} state={state} reload={reload} />
+      <Stack.Screen options={{ gestureEnabled: !running }} />
+      {stack.length > 1 ? <ScoopStack ids={stack} client={client} own={{ id, state }} /> : <Phase id={id} client={client} note={note} state={state} reload={reload} />}
     </>
   );
 }
@@ -84,23 +105,6 @@ function Phase({ id, client, note, state, reload }: { id: string; client: Client
   }
 }
 
-/** The time now, ticking every second while `active`. */
-function useNow(active: boolean): number {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!active) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [active]);
-  return now;
-}
-
-/** "12s", "1:05". */
-function clock(seconds: number): string {
-  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
-type Running = Extract<CheckState, { phase: "running" }>;
 type Finished = Extract<CheckState, { phase: "done" }>;
 
 /**
@@ -129,25 +133,11 @@ function Scoop({ state, client, onChanged }: { state: Running | Finished; client
   // Both return the same shape, so the screen (and its 3D scene) stays the same one when the scoop finishes.
   if (tree && record) {
     const { root } = tree;
-    // The score's color by the score as shown: red, orange, yellow or green, shaded within each.
-    const paint = scorePaint(record.report.verdict.trust_score, record.report.verdict.rating, c);
     return (
       <>
         {/* One scene throughout, so opening a child screen stays in the same 3D scene and starry sky. */}
         <CheckTree
-          head={{
-            value: root.value,
-            color: paint.color,
-            soft: paint.soft,
-            subject: root.subject,
-            // The verdict in words, next to the score (the only score the scoop shows), then how sure and when.
-            sub: verdictLine(root),
-            subColor: paint.color,
-            dateline: root.dateline,
-            thumbnail: root.thumbnail,
-            onOpenImage: root.thumbnail ? () => setViewing(true) : undefined,
-            label: root.value && root.value !== "–" ? `Trust score ${root.value}, ${root.verdict}` : root.verdict,
-          }}
+          head={finishedHead(record, tree, c, root.thumbnail ? () => setViewing(true) : undefined)}
           brief={tree.brief}
           kids={tree.kids}
           alternatives={tree.alternatives}
@@ -167,34 +157,10 @@ function Scoop({ state, client, onChanged }: { state: Running | Finished; client
     );
   }
 
-  const { events, draft, startedAt, reconnecting } = running!;
-  const all = stepsFrom(events);
-  const first = Math.max(0, all.length - STEPS_SHOWN);
-  const steps: LiveStep[] = all.slice(first).map((st, k) => ({ id: `step-${first + k}`, icon: st.icon, text: st.text, now: first + k === all.length - 1 }));
-  const known = draft?.trust_score != null && Boolean(draft.rating);
-  // The rubric's band (for how the key issues read) and the score's color by the score as shown.
-  const tone = known ? scoreTone(draft!.trust_score!, draft!.rating ?? undefined) : null;
-  const paint = known ? scorePaint(draft!.trust_score!, draft!.rating ?? undefined, c) : null;
-  const verdict = draft?.rating ? label(OVERALL, draft.rating)[0] : "";
-  const elapsed = clock(Math.max(0, Math.round((now - startedAt) / 1000)));
-  const confidence = draft?.confidence ? `${draft.confidence[0]!.toUpperCase()}${draft.confidence.slice(1)} confidence` : "";
-  const head: TreeHead = {
-    value: paint && draft?.trust_score != null ? scoreText(draft.trust_score, draft.rating ?? undefined) : "…",
-    color: paint ? paint.color : c.accent,
-    soft: paint ? paint.soft : c.accentSoft,
-    subject: (draft?.subject && titleOf(draft.subject)) || "Getting the scoop…",
-    // The verdict in words as soon as it's written; until then, how long it has taken.
-    sub: known ? draft?.tag || verdict : `Getting the scoop · ${elapsed}${reconnecting ? " · reconnecting…" : ""}`,
-    subColor: paint ? paint.color : undefined,
-    dateline: known
-      ? [confidence, `still writing · ${elapsed}`, reconnecting ? "reconnecting…" : ""].filter(Boolean).join(" · ")
-      : "You can leave the app: troonooz will notify you.",
-    label: verdict ? `Getting the scoop, ${verdict} so far` : "Getting the scoop",
-    working: true,
-  };
+  const { head, brief } = runningParts(running!, now, c);
   return (
     <>
-      <CheckTree head={head} brief={draftBrief(draft, steps, tone ?? "neutral")} reduceMotion={reduceMotion} onOpenUrl={openLink} steerable={false} />
+      <CheckTree head={head} brief={brief} reduceMotion={reduceMotion} onOpenUrl={openLink} steerable={false} />
       {null}
     </>
   );
