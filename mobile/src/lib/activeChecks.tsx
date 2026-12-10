@@ -15,9 +15,22 @@ interface ActiveChecks {
   /** The check on screen now (the status banner doesn't repeat it). */
   viewing: string | null;
   setViewing: Dispatch<SetStateAction<string | null>>;
+  /** Other scoops on screen with it, when several run at once (the banner doesn't repeat them either). */
+  together: readonly string[];
+  setTogether: Dispatch<SetStateAction<readonly string[]>>;
 }
 
-const Context = createContext<ActiveChecks>({ jobs: [], loaded: false, dismissed: new Set(), dismiss: () => {}, refresh: () => {}, viewing: null, setViewing: () => {} });
+const Context = createContext<ActiveChecks>({
+  jobs: [],
+  loaded: false,
+  dismissed: new Set(),
+  dismiss: () => {},
+  refresh: () => {},
+  viewing: null,
+  setViewing: () => {},
+  together: [],
+  setTogether: () => {},
+});
 
 /** How often to ask the server while the app is open: often while a check runs, rarely otherwise. */
 const BUSY_MS = 2500;
@@ -35,6 +48,7 @@ export function ActiveChecksProvider({ children }: { children: ReactNode }) {
   const [active, setActive] = useState(AppState.currentState === "active");
   const [tick, setTick] = useState(0);
   const [viewing, setViewing] = useState<string | null>(null);
+  const [together, setTogether] = useState<readonly string[]>([]);
   const unsupported = useRef(false);
 
   useEffect(() => {
@@ -78,7 +92,10 @@ export function ActiveChecksProvider({ children }: { children: ReactNode }) {
 
   const dismiss = useCallback((jobId: string) => setDismissed((d) => new Set(d).add(jobId)), []);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
-  const value = useMemo(() => ({ jobs, loaded, dismissed, dismiss, refresh, viewing, setViewing }), [jobs, loaded, dismissed, dismiss, refresh, viewing]);
+  const value = useMemo(
+    () => ({ jobs, loaded, dismissed, dismiss, refresh, viewing, setViewing, together, setTogether }),
+    [jobs, loaded, dismissed, dismiss, refresh, viewing, together],
+  );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 // The server's own sample reports, so the app is tested against the real report shape.
 import { SAMPLE_NEWS_REPORT, SAMPLE_NOTHING_REPORT, SAMPLE_VENDOR_REPORT } from "../../src/analysis/demo";
-import { auditTime, scoreText, scoreTone, shownScore, timeAgo } from "../src/lib/labels";
+import { auditTime, rowTime, scoreText, scoreTone, shownScore, timeAgo } from "../src/lib/labels";
 import { stepsFrom } from "../src/lib/progress";
 import { incomingServer, normalizeServer, tokenKey } from "../src/lib/server";
 import type { Colors } from "../src/lib/theme";
@@ -645,6 +645,11 @@ describe("labels and progress", () => {
     expect(auditTime(local(2026, 0, 2, 0, 5), now)).toBe("Jan 2, 12:05 AM");
     expect(auditTime(local(2025, 6, 9, 12, 30), now)).toBe("Jul 9, 2025, 12:30 PM");
     expect(auditTime("nonsense", now)).toBe("");
+    // Home's one-line rows: "12/09 5:34pm".
+    expect(rowTime(local(2026, 11, 9, 17, 34))).toBe("12/09 5:34pm");
+    expect(rowTime(local(2026, 0, 2, 0, 5))).toBe("01/02 12:05am");
+    expect(rowTime(local(2026, 6, 9, 12, 30))).toBe("07/09 12:30pm");
+    expect(rowTime("nonsense")).toBe("");
     expect(timeAgo("2026-11-26T11:15:00Z", now)).toBe("45 min ago");
     expect(timeAgo("2026-11-25T12:00:00Z", now)).toBe("1 day ago");
   });

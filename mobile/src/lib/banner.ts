@@ -49,10 +49,15 @@ export function keepLastLine(previous: ActiveJob[], latest: ActiveJob[]): Active
 
 /**
  * The newest running check wins; otherwise the newest check that finished in the last minute.
- * Checks you're already looking at (`viewing`, a job or report id) or dismissed don't show.
+ * Checks you're already looking at (`viewing`, a job or report id, and `together`, the scoops on
+ * screen with it when several run at once) or dismissed don't show.
  */
-export function bannerFor(jobs: ActiveJob[], opts: { now: number; dismissed: ReadonlySet<string>; viewing: string | null }): BannerState {
-  const visible = jobs.filter((j) => !opts.dismissed.has(j.id) && j.id !== opts.viewing && j.result?.report_id !== opts.viewing);
+export function bannerFor(
+  jobs: ActiveJob[],
+  opts: { now: number; dismissed: ReadonlySet<string>; viewing: string | null; together?: readonly string[] },
+): BannerState {
+  const shown = new Set([...(opts.viewing ? [opts.viewing] : []), ...(opts.together ?? [])]);
+  const visible = jobs.filter((j) => !opts.dismissed.has(j.id) && !shown.has(j.id) && !(j.result?.report_id && shown.has(j.result.report_id)));
   const running = visible.filter((j) => j.status === "running").sort((a, b) => b.started_at.localeCompare(a.started_at));
   const top = running[0];
   if (top) {

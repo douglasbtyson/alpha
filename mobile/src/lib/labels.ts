@@ -142,6 +142,19 @@ export function auditTime(iso: string, now = Date.now()): string {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}${year}, ${clock}`;
 }
 
+/**
+ * When a scoop ran, short, for Home's one-line rows: "12/09 5:34pm" (the owner asked for this form
+ * in December 2026), in the phone's time zone.
+ */
+export function rowTime(iso: string): string {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return "";
+  const d = new Date(t);
+  const h = d.getHours();
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${two(d.getMonth() + 1)}/${two(d.getDate())} ${h % 12 || 12}:${two(d.getMinutes())}${h < 12 ? "am" : "pm"}`;
+}
+
 export function timeAgo(iso: string, now = Date.now()): string {
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return "";

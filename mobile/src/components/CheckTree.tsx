@@ -1,10 +1,11 @@
 import { useRoute } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
+import { LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AskChat } from "./AskChat";
 import { Clamp } from "./Clamp";
+import { Orbs } from "./Orbs";
 import { ProductsScreen, TrendingScreen } from "./Finds";
 import { StarField } from "./StarField";
 import { Tree3D, type Head3D, type Kid3D } from "./Tree3D";
@@ -308,7 +309,7 @@ const BRIEF_LINES = { issue: 2, reviews: 2, bottom: 3 };
  * linking straight to its page. While the scoop runs, the parts appear as they're written, with the
  * latest steps under them.
  */
-function BriefView({ brief, onOpenUrl, reduceMotion }: { brief: Brief; onOpenUrl(url: string): void; reduceMotion: boolean }) {
+export function BriefView({ brief, onOpenUrl, reduceMotion }: { brief: Brief; onOpenUrl(url: string): void; reduceMotion: boolean }) {
   const c = useColors();
   // The parts tapped open to read in full, and whether the sources show.
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
@@ -378,7 +379,11 @@ function BriefView({ brief, onOpenUrl, reduceMotion }: { brief: Brief; onOpenUrl
           </View>
         ) : null}
         {brief.live ? (
-          <LiveSteps steps={brief.live} started={Boolean(brief.headline || brief.synopsis || brief.issues.length)} />
+          <>
+            <LiveSteps steps={brief.live} started={Boolean(brief.headline || brief.synopsis || brief.issues.length)} />
+            {/* Three spheres circling at the bottom of the screen while the scoop is still loading. */}
+            <Orbs reduceMotion={reduceMotion} />
+          </>
         ) : (
           <View style={styles.briefFoot}>
             {brief.warning ? <Text style={[styles.small, { color: c.tone.warn }]}>{brief.warning}</Text> : null}
@@ -442,8 +447,9 @@ function SourceRow({ source, onOpenUrl }: { source: BriefSource; onOpenUrl(url: 
 }
 
 /**
- * A running scoop's latest steps, under what's been written so far: the newest with a spinner, the
- * ones before it fading. Before anything is written, they are all the briefing shows.
+ * A running scoop's latest steps, under what's been written so far: the newest in full, the ones
+ * before it fading. Before anything is written, they are all the briefing shows. The three spheres
+ * under them (`Orbs`) show it's still loading.
  */
 function LiveSteps({ steps, started }: { steps: LiveStep[]; started: boolean }) {
   const c = useColors();
@@ -451,7 +457,6 @@ function LiveSteps({ steps, started }: { steps: LiveStep[]; started: boolean }) 
     return (
       <View style={[styles.live, started ? styles.liveAfter : null]}>
         <View style={styles.step}>
-          <ActivityIndicator size="small" color={c.accent} style={styles.stepIcon} />
           <Text style={[styles.stepText, { color: c.text2 }]}>Starting…</Text>
         </View>
       </View>
@@ -462,8 +467,8 @@ function LiveSteps({ steps, started }: { steps: LiveStep[]; started: boolean }) 
     <View style={[styles.live, started ? [styles.liveAfter, { borderTopColor: c.border }] : null]} accessibilityLiveRegion="polite">
       {steps.map((st, i) => (
         <View key={st.id} style={[styles.step, { opacity: st.now ? 1 : Math.max(0.35, 0.75 - (n - 1 - i) * 0.15) }]}>
-          {st.now ? <ActivityIndicator size="small" color={c.accent} style={styles.stepIcon} /> : <Text style={[styles.stepIcon, styles.stepEmoji]}>{st.icon}</Text>}
-          <Text style={[styles.stepText, { color: st.now ? c.text : c.text2 }]} numberOfLines={2}>
+          <Text style={[styles.stepIcon, styles.stepEmoji]}>{st.icon}</Text>
+          <Text style={[styles.stepText, { color: st.now ? c.text : c.text2 }, st.now ? styles.strong : null]} numberOfLines={2}>
             {st.text}
           </Text>
         </View>

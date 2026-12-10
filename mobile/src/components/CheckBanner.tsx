@@ -15,7 +15,7 @@ import { useColors } from "../lib/theme";
  */
 export function CheckBanner({ viewing }: { viewing: string | null }) {
   const c = useColors();
-  const { jobs, dismissed, dismiss } = useActiveChecks();
+  const { jobs, dismissed, dismiss, together } = useActiveChecks();
   const [, setTick] = useState(0);
   const running = jobs.some((j) => j.status === "running");
 
@@ -26,7 +26,7 @@ export function CheckBanner({ viewing }: { viewing: string | null }) {
     return () => clearInterval(t);
   }, [jobs.length, running]);
 
-  const state = bannerFor(jobs, { now: Date.now(), dismissed, viewing });
+  const state = bannerFor(jobs, { now: Date.now(), dismissed, viewing, together });
   if (state.kind === "none") return null;
 
   const open = () => {

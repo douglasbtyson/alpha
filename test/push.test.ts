@@ -1,4 +1,6 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { request as httpRequest, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import request from "supertest";
@@ -6,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { demoStreamer } from "../src/analysis/demo.js";
 import { createApp } from "../src/server/app.js";
 import { JobStore } from "../src/server/jobs.js";
-import { PushNotifier, finishedMessage, isPushToken, stageText, startedMessage, type FetchLike } from "../src/server/push.js";
+import { PushNotifier, RECEIVING_TITLE, finishedMessage, isPushToken, stageText, startedMessage, type FetchLike } from "../src/server/push.js";
 import { ReportStore } from "../src/server/store.js";
 import { solidPng, testConfig } from "./helpers.js";
 
@@ -254,16 +256,72 @@ describe("server: status banner and notifications", () => {
     const phone = await request(app).post("/api/scan").set("Content-Type", "image/png").send(await solidPng(200, 300)).expect(202);
     await waitFor(jobs.get(phone.body.id)!);
     // The verdict waits a moment after the "Analyzing…" notification, so it can't be overtaken.
-    while (expo.sent.length < 3) await new Promise((r) => setTimeout(r, 50));
-    expect(expo.sent).toHaveLength(3);
-    // Back Tap gets "Analyzing…" from troonooz straight away (tapping it opens the check in the app).
-    expect(expo.sent[0]).toMatchObject({ title: "Analyzing…", data: { jobId: phone.body.id }, collapseId: phone.body.id });
+    while (expo.sent.length < 4) await new Promise((r) => setTimeout(r, 50));
+    expect(expo.sent).toHaveLength(4);
+    // Back Tap gets "Tap for troonooz review" as soon as the screenshot starts arriving, just its title,
+    // quiet; tapping it opens the scoop in the app.
+    expect(expo.sent[0]).toMatchObject({ title: RECEIVING_TITLE, data: { jobId: phone.body.id }, collapseId: phone.body.id });
+    expect(expo.sent[0]!.body).toBeUndefined();
+    expect(expo.sent[0]!.sound).toBeUndefined();
+    // Then "Analyzing…" replaces it once the screenshot is in.
+    expect(expo.sent[1]).toMatchObject({ title: "Analyzing…", data: { jobId: phone.body.id }, collapseId: phone.body.id });
     // The verdict replaces it as soon as Claude has written it, before the rest of the report, and plays the sound.
-    expect(expo.sent[1]).toMatchObject({ to: TOKEN, data: { jobId: phone.body.id }, collapseId: phone.body.id, sound: "default" });
-    expect(expo.sent[1]!.title).toMatch(/· \d+$/);
+    expect(expo.sent[2]).toMatchObject({ to: TOKEN, data: { jobId: phone.body.id }, collapseId: phone.body.id, sound: "default" });
+    expect(expo.sent[2]!.title).toMatch(/· \d+$/);
     // The finished report says the same, so it replaces that quietly; tapping it opens the report.
-    expect(expo.sent[2]).toMatchObject({ to: TOKEN, data: { reportId: phone.body.id }, collapseId: phone.body.id, title: expo.sent[1]!.title, body: expo.sent[1]!.body });
-    expect(expo.sent[2]!.sound).toBeUndefined();
+    expect(expo.sent[3]).toMatchObject({ to: TOKEN, data: { reportId: phone.body.id }, collapseId: phone.body.id, title: expo.sent[2]!.title, body: expo.sent[2]!.body });
+    expect(expo.sent[3]!.sound).toBeUndefined();
+  });
+
+  it("says \"Tap for troonooz review\" before the screenshot has finished uploading, and opens the scoop it becomes", async () => {
+    const expo = fakeExpo();
+    const push = new PushNotifier(dir, expo.fetchImpl, () => {});
+    await push.add(TOKEN, "ios");
+    const server: Server = (await makeApp(push)).listen(0);
+    try {
+      const { port } = server.address() as AddressInfo;
+      const png = await solidPng(200, 300);
+      let reply = "";
+      const answered = new Promise<number>((resolve, reject) => {
+        const req = httpRequest({ port, method: "POST", path: "/api/scan", headers: { "Content-Type": "image/png", "Content-Length": png.length } }, (res) => {
+          res.on("data", (d: Buffer) => (reply += d.toString()));
+          res.on("end", () => resolve(res.statusCode ?? 0));
+        });
+        req.on("error", reject);
+        // Only the first part of the screenshot: the banner goes out already.
+        req.write(png.subarray(0, 10));
+        void (async () => {
+          while (!expo.sent.length) await sleep(10);
+          req.end(png.subarray(10));
+        })();
+      });
+      while (!expo.sent.length) await sleep(10);
+      expect(expo.sent[0]).toMatchObject({ title: RECEIVING_TITLE, collapseId: expect.any(String) });
+      const reserved = (expo.sent[0]!.data as { jobId: string }).jobId;
+      // The scoop is already there, so the app can open it.
+      expect(jobs.get(reserved)?.status).toBe("running");
+      expect(await answered).toBe(202);
+      // Once the screenshot is in, it's that same scoop.
+      expect(JSON.parse(reply).id).toBe(reserved);
+      await waitFor(jobs.get(reserved)!);
+      expect(jobs.get(reserved)!.status).toBe("done");
+    } finally {
+      await new Promise((r) => server.close(r));
+    }
+  });
+
+  it("ends the reserved scoop, and says why, when no screenshot arrives", async () => {
+    const expo = fakeExpo();
+    const push = new PushNotifier(dir, expo.fetchImpl, () => {});
+    await push.add(TOKEN, "ios");
+    const app = await makeApp(push);
+    await request(app).post("/api/scan").set("Content-Type", "image/png").send(Buffer.alloc(0)).expect(400);
+    while (expo.sent.length < 2) await sleep(10);
+    const id = (expo.sent[0]!.data as { jobId: string }).jobId;
+    expect(expo.sent[0]!.title).toBe(RECEIVING_TITLE);
+    expect(jobs.get(id)!.status).toBe("error");
+    expect(expo.sent[1]).toMatchObject({ title: "troonooz couldn't finish the scoop", collapseId: id, data: { jobId: id } });
+    expect(expo.sent[1]!.body).toContain("No screenshot received");
   });
 
   it("sends the verdict as soon as it's written, and no more stages after it", async () => {
