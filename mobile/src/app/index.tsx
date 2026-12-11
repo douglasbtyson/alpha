@@ -3,9 +3,10 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { CheckView } from "../components/CheckView";
 import { TopBarButton, goToMyScoops } from "../components/TopBar";
-import { Body, Button, Card } from "../components/ui";
+import { Body, Button, Card, LinkLine } from "../components/ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import { keptFilter, keptSearch, passes, searchResults } from "../lib/scoopFilter";
+import { openTailscale } from "../lib/setupActions";
 import { hqLook, keepHqLook } from "../lib/travel";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
@@ -90,10 +91,19 @@ export default function Home() {
     return (
       <View style={styles.page}>
         {header}
+        {/* A link for each step of getting connected (the owner asked for a link for each setup step in December 2026). */}
         <Card>
-          <Text style={[styles.title, { color: c.text }]}>Connect to your troonooz server</Text>
-          <Body muted>
-            On your computer, open troonooz and go to the Phone page. Follow its steps, then run the shortcut once: the app connects itself. Or enter your server's address yourself.
+          <Text style={[styles.title, { color: c.text }]}>Connect to a troonooz server</Text>
+          <Body muted>troonooz gets its scoops from a private server that your iPhone reaches through Tailscale. Two steps:</Body>
+          <LinkLine
+            label="1. Get Tailscale"
+            then="Sign in and leave it on. If someone shared their troonooz with you, open their Tailscale invite and accept it, signed in the same way."
+            onPress={openTailscale}
+            style={styles.gap}
+          />
+          <Text style={[styles.step, { color: c.text }]}>2. Connect</Text>
+          <Body muted style={styles.small}>
+            Tap the connect link you were sent: it fills in the server's address for you. Or enter the address yourself (your own server's is on troonooz's Phone page).
           </Body>
           <Button title="Enter server address" onPress={() => router.push("/settings")} style={styles.gap} />
         </Card>
@@ -139,6 +149,8 @@ const styles = StyleSheet.create({
   page: { flex: 1, padding: 16 },
   center: { alignItems: "center", justifyContent: "center" },
   title: { fontSize: 20, fontWeight: "800", marginBottom: 6 },
+  step: { fontSize: 15, fontWeight: "700", marginTop: 12 },
+  small: { fontSize: 14, lineHeight: 19, marginTop: 2 },
   gap: { marginTop: 14 },
   gapSmall: { marginTop: 8 },
 });

@@ -7,7 +7,7 @@ import { isScoopScreen, leaverOf, type Trip } from "../lib/travel";
 import { useColors } from "../lib/theme";
 
 /** The app's screens (as in _layout.tsx), to find its stack in the navigation state. */
-const SCREENS = new Set(["index", "report/[id]", "history", "settings", "backtap", "scan", "share"]);
+const SCREENS = new Set(["index", "report/[id]", "history", "settings", "backtap", "connect", "scan", "share"]);
 
 interface NavState {
   index?: number;

@@ -6,7 +6,8 @@ import { SetupChecklist } from "./SetupChecklist";
 import { useActiveChecks } from "../lib/activeChecks";
 import { glassLook } from "../lib/glass";
 import { askForNotifications, notificationPermission, notificationsAvailable } from "../lib/notifications";
-import { needsSetup, remindOn, remindStep, reopened, setupSteps, type StepId } from "../lib/setup";
+import { needsSetup, remindOn, remindStep, reopened, setupSteps } from "../lib/setup";
+import { runStepLink } from "../lib/setupActions";
 import { checkSetup, useSetupStatus, type SetupCheck } from "../lib/setupStatus";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
@@ -17,10 +18,10 @@ const KEYS = { asked: "troonooz.setup.askedNotifications", dontRemind: "troonooz
 /**
  * Each time troonooz opens (or comes back after a while away), checks whether double-tap scoops
  * are set up, and if a step still needs doing, pops up a reminder with the same checklist as
- * Settings' Double-tap scoop card: what's done (✓) and what still needs doing, each with a link to
- * it (the owner asked for this in December 2026). The very first time, it asks to send
- * notifications first. Never while a scoop is running or being sent, nor over Settings or the
- * Double-tap scoop page.
+ * Settings' Double-tap scoop card: what's done (✓) and what still needs doing, each with its own
+ * link that does the step (the owner asked for the reminder, and then for a link for each step, in
+ * December 2026). The very first time, it asks to send notifications first. Never while a scoop is
+ * running or being sent, nor over Settings, the Double-tap scoop page or a connect link's screen.
  */
 export function SetupReminder() {
   const path = usePathname();
@@ -128,16 +129,21 @@ export function SetupReminder() {
 /**
  * The reminder itself, on a screen with a glowing glass edge over the starry sky: what double-tap
  * scoops do, how many steps are done, and the checklist, which turns ✓ as steps are done (for
- * example after changing the banner style in the iPhone's Settings and coming back).
+ * example after changing the banner style in the iPhone's Settings and coming back). Tapping a step
+ * does it, or as much of it as iOS lets an app do, and the reminder stays open behind.
  */
 function SetupPopup({ initial, onClose, onDontRemind }: { initial: SetupCheck; onClose(): void; onDontRemind(): void }) {
   const c = useColors();
   const status = useSetupStatus(initial);
   const allSet = status.summary.done === status.summary.total;
   const look = glassLook(c.accent, c.glass, "strong");
-  const go = (step?: StepId) => {
+  const go = () => {
     onClose();
-    router.push(step ? { pathname: "/backtap", params: { step } } : "/backtap");
+    router.push("/backtap");
+  };
+  const connect = () => {
+    onClose();
+    router.push("/settings");
   };
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
@@ -164,9 +170,16 @@ function SetupPopup({ initial, onClose, onDontRemind }: { initial: SetupCheck; o
             <Text style={[styles.summary, { color: allSet ? c.tone.good : c.tone.warn }]} accessibilityLiveRegion="polite">
               {status.summary.text}
             </Text>
-            <SetupChecklist steps={status.steps} onGo={go} />
+            <SetupChecklist
+              steps={status.steps}
+              direct
+              onGo={(step) => runStepLink(step, { shortcutUrl: status.check?.shortcutUrl, refresh: status.refresh, connect })}
+            />
+          </ScrollView>
+          {/* Under the list and always in view: with a link, and what to tap after, under each step, the list can be taller than the screen. */}
+          <View style={[styles.foot, { borderTopColor: c.border }]}>
             <Pressable
-              onPress={allSet ? onClose : () => go()}
+              onPress={allSet ? onClose : go}
               accessibilityRole="button"
               style={({ pressed }) => [styles.main, { backgroundColor: c.accent, opacity: pressed ? 0.8 : 1 }]}
             >
@@ -188,7 +201,7 @@ function SetupPopup({ initial, onClose, onDontRemind }: { initial: SetupCheck; o
                 </Pressable>
               </View>
             )}
-          </ScrollView>
+          </View>
         </View>
       </View>
     </Modal>
@@ -202,7 +215,8 @@ const styles = StyleSheet.create({
   title: { fontSize: 21, fontWeight: "800" },
   text: { fontSize: 15.5, lineHeight: 21 },
   summary: { fontSize: 15, fontWeight: "700" },
-  main: { marginTop: 10, minHeight: 48, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  foot: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16, gap: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  main: { minHeight: 48, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   mainText: { fontSize: 17, fontWeight: "700" },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4, paddingTop: 4 },
   link: { fontSize: 16, fontWeight: "700" },

@@ -75,6 +75,8 @@ export default function RootLayout() {
                   options={{ title: "Settings", presentation: "modal", header: undefined, headerLeft: () => <TopBarCaret accessibilityLabel="Back" onPress={() => router.back()} />, headerRight: () => null }}
                 />
                 <Stack.Screen name="backtap" options={{ title: "Double-tap scoop" }} />
+                {/* Opened by a connect link (troonooz://connect?server=…), which the owner sends from Settings' People card. */}
+                <Stack.Screen name="connect" options={{ title: "Connect" }} />
                 <Stack.Screen name="scan" options={{ title: "Starting the scoop" }} />
                 <Stack.Screen name="share" options={{ title: "Starting the scoop" }} />
               </Stack>

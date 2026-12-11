@@ -22,8 +22,8 @@ export interface Visits {
 /** Which arrow was just tapped, if one was. */
 export type Move = "back" | "forward" | null;
 
-/** Screens the arrows leave out: Settings (a sheet you swipe away) and the short "Getting the scoop" screens that hand over to the scoop. */
-export const SKIPPED = new Set(["settings", "scan", "share"]);
+/** Screens the arrows leave out: Settings (a sheet you swipe away), the short "Getting the scoop" screens that hand over to the scoop, and a connect link's screen, which is done with once it has connected. */
+export const SKIPPED = new Set(["settings", "scan", "share", "connect"]);
 
 /** How many places are remembered. */
 const MAX = 50;

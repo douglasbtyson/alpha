@@ -1,8 +1,8 @@
-import * as Linking from "expo-linking";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Body, Button, Card } from "./ui";
 import { askForNotifications, notificationPermission, notificationsAvailable, registerForNotifications, type NotificationPermission } from "../lib/notifications";
+import { openNotificationSettings } from "../lib/setupActions";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
 
@@ -36,8 +36,9 @@ export function NotificationsCard({ style, bare, onChange }: { style?: object; b
   if (!notificationsAvailable) return null;
 
   const turnOn = async () => {
+    // iOS asks only once: after a no, the switch is in troonooz's notification settings.
     if (permission === "denied") {
-      void Linking.openSettings();
+      openNotificationSettings();
       return;
     }
     setBusy(true);
@@ -56,14 +57,14 @@ export function NotificationsCard({ style, bare, onChange }: { style?: object; b
           ? { ok: true, text: "On. Scoops you start on this iPhone show their progress and verdict as a notification." }
           : null
       : permission === "denied"
-        ? { ok: false, text: "Notifications are off for troonooz. Turn them on in Settings → Notifications → troonooz." }
+        ? { ok: false, text: "Notifications are off for troonooz. Tap the button, then turn on Allow Notifications." }
         : null;
 
   const Wrap = bare ? View : Card;
   return (
     <Wrap style={style}>
       {bare ? null : <Text style={[styles.title, { color: c.text }]}>Notify me when a scoop finishes</Text>}
-      <Body muted>Double-tap in any app and keep scrolling: a notification shows each step of the scoop, then the verdict, usually within a minute or two. Tap it to see the whole scoop.</Body>
+      <Body muted>A notification shows each step of a scoop, then the verdict, usually within a minute or two, so you don't have to wait in troonooz. Tap it to see the whole scoop.</Body>
       {status ? (
         <Text style={[styles.status, { color: status.ok ? c.tone.good : c.tone.warn }]} accessibilityLiveRegion="polite">
           {status.text}
@@ -71,7 +72,7 @@ export function NotificationsCard({ style, bare, onChange }: { style?: object; b
       ) : null}
       {permission !== "granted" || registered === false ? (
         <Button
-          title={permission === "denied" ? "Open Settings" : registered === false ? "Try again" : "Turn on notifications"}
+          title={permission === "denied" ? "Open notification settings" : registered === false ? "Try again" : "Turn on notifications"}
           kind="secondary"
           busy={busy}
           onPress={turnOn}

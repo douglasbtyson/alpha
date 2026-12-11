@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { REMIND, agoText, bannerStyleFrom, needsSetup, remindOn, remindStep, reopened, setupSteps, setupSummary, shortcutLink, type SetupFacts } from "../src/lib/setup";
+import {
+  BUILT_IN_SHORTCUT,
+  REMIND,
+  addsBuiltIn,
+  agoText,
+  bannerStyleFrom,
+  needsSetup,
+  remindOn,
+  remindStep,
+  reopened,
+  setupSteps,
+  setupSummary,
+  shortcutLink,
+  shortcutToAdd,
+  type SetupFacts,
+} from "../src/lib/setup";
 
 const ID = "0123456789abcdef0123456789abcdef";
 
@@ -12,6 +27,18 @@ describe("one-tap setup", () => {
     expect(shortcutLink("https://www.icloud.com/shortcuts/short")).toBeNull();
     expect(shortcutLink("")).toBeNull();
     expect(shortcutLink(null)).toBeNull();
+  });
+
+  it("adds the shortcut that comes with troonooz unless the server has one saved", () => {
+    // The built-in link is a real shared-shortcut link, so the Shortcuts app can open it.
+    expect(shortcutLink(BUILT_IN_SHORTCUT)).toBe(BUILT_IN_SHORTCUT);
+    expect(shortcutToAdd(null)).toBe(BUILT_IN_SHORTCUT);
+    expect(shortcutToAdd(undefined)).toBe(BUILT_IN_SHORTCUT);
+    expect(shortcutToAdd("not a link")).toBe(BUILT_IN_SHORTCUT);
+    expect(shortcutToAdd(`https://www.icloud.com/shortcuts/${ID}`)).toBe(`https://www.icloud.com/shortcuts/${ID}`);
+    expect(addsBuiltIn(null)).toBe(true);
+    expect(addsBuiltIn(BUILT_IN_SHORTCUT)).toBe(true);
+    expect(addsBuiltIn(`https://www.icloud.com/shortcuts/${ID}`)).toBe(false);
   });
 
   it("reads troonooz's banner style from iOS's alert style", () => {
@@ -63,6 +90,51 @@ describe("the double-tap audit checklist", () => {
     expect(summary).toEqual({ done: 1, total: 4, text: "1 of 4 steps set up" });
   });
 
+  describe("a link for each step", () => {
+    const fresh: SetupFacts = { permission: "undetermined", registered: null, banners: "off", connected: true, shortcutUsedAt: null, now: NOW };
+    const links = (f: Partial<SetupFacts>, from: SetupFacts = fresh) => Object.fromEntries(setupSteps({ ...from, ...f }).map((s) => [s.id, s.link?.action ?? null]));
+
+    it("gives every step that isn't done a link that does it, on a new iPhone", () => {
+      const steps = setupSteps(fresh);
+      expect(steps.map((s) => s.link?.action)).toEqual(["ask", "ask", "shortcut", "settings"]);
+      expect(steps.map((s) => s.link?.label)).toEqual(["Turn on notifications", "Turn on notifications", "Add the troonooz shortcut", "Open Settings"]);
+      // What iOS leaves to you is spelled out: where Back Tap is, since nothing can link to it.
+      expect(steps[3]!.link?.then).toContain("Accessibility → Touch → Back Tap → Double Tap");
+    });
+
+    it("gives finished steps no link", () => {
+      expect(setupSteps(all).every((s) => s.link === undefined)).toBe(true);
+    });
+
+    it("asks once, then sends you to troonooz's notification settings", () => {
+      expect(links({ permission: "undetermined" }).notifications).toBe("ask");
+      expect(links({ permission: "denied" })).toMatchObject({ notifications: "notifications", banners: "notifications" });
+      expect(setupSteps({ ...fresh, permission: "denied" })[0]!.link?.then).toContain("Allow Notifications");
+      expect(links({ registered: false }, all).notifications).toBe("retry");
+    });
+
+    it("opens notification settings for the banner style, and says what to tap there", () => {
+      expect(links({ banners: "temporary" }, all).banners).toBe("notifications");
+      expect(setupSteps({ ...all, banners: "temporary" })[1]!.link?.then).toBe("Then tap Banner Style → Persistent, and come back. If you don't see it, tap Notifications first.");
+      expect(setupSteps({ ...all, banners: "off" })[1]!.link?.then).toContain("turn on Banners");
+      expect(links({ banners: "unknown" }, all).banners).toBe("notifications");
+    });
+
+    it("adds the shortcut whether it's unused or the server couldn't say", () => {
+      expect(links({ shortcutUsedAt: null }, all)).toMatchObject({ shortcut: "shortcut", backtap: "settings" });
+      expect(links({ shortcutUsedAt: undefined }, all).shortcut).toBe("shortcut");
+    });
+
+    it("sends you to the server's address first when the app isn't connected", () => {
+      expect(links({ connected: false, shortcutUsedAt: undefined }, all)).toMatchObject({ notifications: "connect", shortcut: "connect" });
+    });
+
+    it("has no link while it's still checking", () => {
+      const steps = setupSteps({ ...all, permission: null, registered: null, banners: null, shortcutUsedAt: "not a date" });
+      expect(steps.slice(0, 3).every((s) => s.link === undefined)).toBe(true);
+    });
+  });
+
   it("says it's still checking until it knows", () => {
     const steps = setupSteps({ ...all, permission: null, registered: null, banners: null, shortcutUsedAt: undefined });
     expect(setupSummary(steps).text).toBe("Checking…");
@@ -97,7 +169,7 @@ describe("the setup reminder as troonooz opens", () => {
     expect(reopened(1_000_000, 1_000_000 + REMIND.awayMs)).toBe(true);
   });
 
-  it("waits for the server, and skips while a scoop runs, over Settings and the setup page, or when the server is too slow", () => {
+  it("waits for the server, and skips while a scoop runs, over Settings, the setup page and a connect link's screen, or when the server is too slow", () => {
     const at = { connected: true, loaded: true, busy: false, path: "/", waited: 0 };
     expect(remindStep(at)).toBe("check");
     expect(remindStep({ ...at, path: "/history" })).toBe("check");
@@ -106,7 +178,7 @@ describe("the setup reminder as troonooz opens", () => {
     expect(remindStep({ ...at, connected: false })).toBe("wait");
     expect(remindStep({ ...at, loaded: false, waited: REMIND.waitMs })).toBe("skip");
     expect(remindStep({ ...at, busy: true })).toBe("skip");
-    for (const path of ["/scan", "/share", "/settings", "/backtap"]) {
+    for (const path of ["/scan", "/share", "/settings", "/backtap", "/connect"]) {
       expect(remindOn(path)).toBe(false);
       expect(remindStep({ ...at, path })).toBe("skip");
     }
