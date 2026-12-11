@@ -1,5 +1,5 @@
 /**
- * The filters under Upload Scoop on My HQ (the owner asked for these in December 2026): Products and
+ * The filters at the top of My HQ (the owner asked for these in December 2026): Products and
  * Posts, both checked to begin with, and Score 70+, unchecked. They're kept while the app is open,
  * and start that way again the next time it opens.
  */

@@ -10,7 +10,7 @@ import { Orbs } from "./Orbs";
 import { ProductsScreen, TrendingScreen } from "./Finds";
 import { RefocusPanel } from "./Refocus";
 import { StarField } from "./StarField";
-import { TravelLayer, useTravel } from "./Travel";
+import { TravelLayer, slideOnceOpen, useTravel } from "./Travel";
 import { FOLD_MS, KID_CLOSE_MS, Tree3D, type Head3D, type Kid3D } from "./Tree3D";
 import type { Client } from "../lib/api";
 import { setBarBack } from "../lib/barBack";
@@ -130,6 +130,10 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
   const motion = Boolean(hqId) && !reduceMotion;
   const travel = useTravel("scoop");
   const { start, play, end } = travel;
+  // Opened along the arm (`via`), it opened with no slide of its own; it gets its slide back once open.
+  const viaArm = typeof (route.params as { via?: unknown } | undefined)?.via === "string";
+  const firstFocus = useRef(true);
+  const stopSlide = useRef<(() => void) | null>(null);
   // Just the headline while moving (the owner asked for this in December 2026). "now": folded at
   // once, with no animation (opened along the arm, or out of sight underneath).
   const [collapsed, setCollapsed] = useState<boolean | "now">(() => (motion && tripGoesTo(pendingTrip(), hqId, main) ? "now" : false));
@@ -223,6 +227,7 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
             const trip: Trip = { to: "hq", id: target, row, attach: attachPoint(box), hq: hqBox, scoop: box, hqScroll, at: Date.now() };
             keepLook();
             // This screen closes without a slide of its own: the move is the animation.
+            stopSlide.current?.();
             navigation.setOptions({ animation: "none" });
             start(trip, box, 1);
             setOff(trip);
@@ -255,10 +260,16 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
           unfold();
         }, UNFOLD_AFTER_MS);
       } else setCollapsed(false);
-      // It slides as usual from now on (a swipe back to My HQ), even if it came in with no slide of its own.
-      navigation.setOptions({ animation: "default" });
+      // It slides as usual from now on (a swipe back to My HQ), even if it came in with no slide of its
+      // own: once it has finished opening, if it has only just been opened along the arm.
+      const opening = firstFocus.current && viaArm;
+      firstFocus.current = false;
+      if (opening) stopSlide.current = slideOnceOpen(navigation, "default");
+      else navigation.setOptions({ animation: "default" });
       const stop = motion ? canLeave("scoop", instance, leave) : undefined;
       return () => {
+        stopSlide.current?.();
+        stopSlide.current = null;
         stop?.();
         if (unfoldTimer.current) clearTimeout(unfoldTimer.current);
         unfoldTimer.current = null;
@@ -269,9 +280,9 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
           if (!leaving.current) end();
         }, 400);
       };
-    }, [hqId, motion, main, end, navigation, instance, leave, keepLook, unfold]),
+    }, [hqId, motion, main, end, navigation, instance, leave, keepLook, unfold, viaArm]),
   );
-  // A move to this screen set off while it's underneath (the main screen, from My HQ's Back): it gets
+  // A move to this screen set off while it's underneath (from My HQ, by the yellow arrows): it gets
   // ready out of sight, folded to its headline at the top of its page, as My HQ draws it arriving.
   useEffect(() => {
     if (!motion) return;

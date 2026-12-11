@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View, type HostInstance } from "react-native";
+import { Image, Pressable, StyleSheet, Text, TextInput, View, type HostInstance } from "react-native";
 import { glassLook, withAlpha } from "../lib/glass";
 import { OVERALL, auditTime, label, rowTime, scoreText } from "../lib/labels";
 import { keptFilter, keptSearch, type ScoopFilter } from "../lib/scoopFilter";
@@ -12,7 +12,7 @@ import { scoopKind } from "../lib/tree";
 import type { RecordSummary } from "../lib/types";
 
 /**
- * My HQ's parts (app/history.tsx): its header (Upload Scoop, the filters, the search box) and its
+ * My HQ's parts (app/history.tsx): its header (the filters and the search box) and its
  * one-line rows, each on a glass slab. A scoop's screen draws My HQ with these same parts while the
  * view moves between them (`HqStandIn`), so My HQ looks exactly as it is, whole, the whole way.
  */
@@ -29,26 +29,23 @@ export function rowImage(item: RecordSummary, client: { image(path: string): { u
 }
 
 /**
- * My HQ's header: Upload Scoop, the three filters, the search box, and any problem reaching the
- * server. Drawn without its handlers (a stand-in), nothing in it does anything.
+ * My HQ's header: the three filters, the search box, and any problem reaching the server (Upload
+ * Scoop is on the left of the title bar: `TopBarUpload`). Drawn without its handlers (a stand-in),
+ * nothing in it does anything.
  */
 export function HqHeader({
   server,
-  busy = false,
   filter,
   search,
   error,
-  onUpload,
   onToggle,
   onSearch,
   onHeight,
 }: {
   server: boolean;
-  busy?: boolean;
   filter: ScoopFilter;
   search: string;
   error: string | null;
-  onUpload?(): void;
   onToggle?(key: keyof ScoopFilter): void;
   onSearch?(text: string): void;
   /** Told the header's height, with the room under it. */
@@ -57,7 +54,6 @@ export function HqHeader({
   const c = useColors();
   return (
     <View style={styles.head} onLayout={onHeight ? (e) => onHeight(e.nativeEvent.layout.height + LIST.headGap) : undefined}>
-      {server ? <UploadLink busy={busy} onPress={onUpload} /> : null}
       {/* Which scoops to list: Products and Posts start checked, Score 70+ unchecked (the owner asked for these in December 2026). */}
       {server ? (
         <View style={styles.filters} accessibilityRole="toolbar" accessibilityLabel="Filter scoops">
@@ -73,40 +69,6 @@ export function HqHeader({
         </Text>
       ) : null}
     </View>
-  );
-}
-
-/**
- * Upload Scoop: the up-arrow emoji and its words in teal, inside a teal button border with as much
- * room above and below the words as at each side (the owner asked for the border in December 2026,
- * after first asking for no button behind the words, and for the arrow to be an emoji rather than
- * drawn in the words' color). Picks a screenshot or photo to scoop.
- */
-function UploadLink({ busy, onPress }: { busy: boolean; onPress?(): void }) {
-  const c = useColors();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={busy || !onPress}
-      accessibilityRole="button"
-      accessibilityLabel="Upload Scoop"
-      accessibilityHint="Pick a screenshot or photo to scoop"
-      accessibilityState={{ busy, disabled: busy }}
-      hitSlop={6}
-      style={({ pressed }) => [
-        styles.upload,
-        { borderColor: withAlpha(c.accent, 0.8), boxShadow: `0px 0px 10px ${withAlpha(c.accent, c.isDark ? 0.28 : 0.16)}`, opacity: pressed ? 0.55 : 1 },
-      ]}
-    >
-      {busy ? (
-        <ActivityIndicator color={c.accent} style={styles.arrow} />
-      ) : (
-        <Text style={styles.emoji} importantForAccessibility="no" accessibilityElementsHidden maxFontSizeMultiplier={1.3}>
-          ⬆️
-        </Text>
-      )}
-      <Text style={[styles.uploadText, { color: c.accent }]}>Upload Scoop</Text>
-    </Pressable>
   );
 }
 
@@ -282,13 +244,6 @@ export const styles = StyleSheet.create({
   list: { paddingHorizontal: LIST.padX, paddingTop: LIST.padTop, paddingBottom: 80, gap: LIST.gap },
   head: { gap: 8, marginBottom: LIST.headGap },
   standIn: { position: "absolute", left: LIST.padX, right: LIST.padX },
-  // Upload Scoop's button: the same room inside its border above and below the words as at each side,
-  // and each line just as tall as the emoji, so the room looks the same too.
-  upload: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, alignSelf: "center", padding: 12, borderWidth: 1.5, borderRadius: 12 },
-  uploadText: { fontSize: 18, lineHeight: 22, fontWeight: "700" },
-  arrow: { width: 22, height: 22 },
-  // The up-arrow emoji, a little larger than the words so it reads as a picture.
-  emoji: { fontSize: 20, lineHeight: 22 },
   filters: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4, paddingVertical: 2 },
   filter: { flexDirection: "row", alignItems: "center", gap: 7, minHeight: 32 },
   box: { width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },

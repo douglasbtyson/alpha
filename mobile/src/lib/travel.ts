@@ -59,7 +59,7 @@ export const TRAVEL = {
   /** A row's right end is this far from the phone's right edge (My HQ's list padding). */
   rowInset: 12,
   /** The middle of My HQ's first row, below the top of its page: where the arm goes for a scoop whose row isn't known. */
-  firstRow: 175,
+  firstRow: 118,
   /** Rows (and a scoop's title) nearer than this to the top or bottom of the page have the arm drawn this far in, so it stays on screen. */
   margin: 40,
   /** A move set off longer ago than this is forgotten (ms). */
@@ -279,7 +279,7 @@ export interface HqLook {
   scroll: number;
   box: Box | null;
   padTop: number;
-  /** The header (Upload Scoop, the filters, the search box) and the room under it. */
+  /** The header (the filters and the search box) and the room under it. */
   headerH: number;
   rowH: number;
   gap: number;
@@ -290,7 +290,7 @@ export interface HqLook {
   open: boolean;
 }
 
-let hqSeen: HqLook = { reports: null, rows: [], scroll: 0, box: null, padTop: 10, headerH: 147, rowH: 38, gap: 9.6, shift: 0, error: null, open: false };
+let hqSeen: HqLook = { reports: null, rows: [], scroll: 0, box: null, padTop: 10, headerH: 90, rowH: 38, gap: 9.6, shift: 0, error: null, open: false };
 
 /** My HQ as it was last seen. */
 export function hqLook(): HqLook {
