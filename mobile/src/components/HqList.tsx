@@ -77,9 +77,10 @@ export function HqHeader({
 }
 
 /**
- * Upload Scoop: just its words, with the up-arrow emoji before them and no button behind them (the
- * owner asked for this in December 2026, and for the arrow to be an emoji rather than drawn in the
- * words' color). Picks a screenshot or photo to scoop.
+ * Upload Scoop: the up-arrow emoji and its words in teal, inside a teal button border with as much
+ * room above and below the words as at each side (the owner asked for the border in December 2026,
+ * after first asking for no button behind the words, and for the arrow to be an emoji rather than
+ * drawn in the words' color). Picks a screenshot or photo to scoop.
  */
 function UploadLink({ busy, onPress }: { busy: boolean; onPress?(): void }) {
   const c = useColors();
@@ -91,8 +92,11 @@ function UploadLink({ busy, onPress }: { busy: boolean; onPress?(): void }) {
       accessibilityLabel="Upload Scoop"
       accessibilityHint="Pick a screenshot or photo to scoop"
       accessibilityState={{ busy, disabled: busy }}
-      hitSlop={{ top: 8, bottom: 8, left: 24, right: 24 }}
-      style={({ pressed }) => [styles.upload, { opacity: pressed ? 0.55 : 1 }]}
+      hitSlop={6}
+      style={({ pressed }) => [
+        styles.upload,
+        { borderColor: withAlpha(c.accent, 0.8), boxShadow: `0px 0px 10px ${withAlpha(c.accent, c.isDark ? 0.28 : 0.16)}`, opacity: pressed ? 0.55 : 1 },
+      ]}
     >
       {busy ? (
         <ActivityIndicator color={c.accent} style={styles.arrow} />
@@ -278,11 +282,13 @@ export const styles = StyleSheet.create({
   list: { paddingHorizontal: LIST.padX, paddingTop: LIST.padTop, paddingBottom: 80, gap: LIST.gap },
   head: { gap: 8, marginBottom: LIST.headGap },
   standIn: { position: "absolute", left: LIST.padX, right: LIST.padX },
-  upload: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, minHeight: 40, alignSelf: "center", paddingHorizontal: 10 },
-  uploadText: { fontSize: 18, fontWeight: "700" },
+  // Upload Scoop's button: the same room inside its border above and below the words as at each side,
+  // and each line just as tall as the emoji, so the room looks the same too.
+  upload: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, alignSelf: "center", padding: 12, borderWidth: 1.5, borderRadius: 12 },
+  uploadText: { fontSize: 18, lineHeight: 22, fontWeight: "700" },
   arrow: { width: 22, height: 22 },
   // The up-arrow emoji, a little larger than the words so it reads as a picture.
-  emoji: { fontSize: 20, lineHeight: 24 },
+  emoji: { fontSize: 20, lineHeight: 22 },
   filters: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4, paddingVertical: 2 },
   filter: { flexDirection: "row", alignItems: "center", gap: 7, minHeight: 32 },
   box: { width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },

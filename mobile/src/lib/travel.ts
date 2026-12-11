@@ -12,8 +12,8 @@
  * the phone, without ever stopping on the way. The scoop's screen travels as just its headline,
  * folded up the way it folds when Similar Products or Trending Posts opens, and unfolds once it's
  * there; going back to My HQ, it folds up first, and the same move runs backward. Neither screen
- * fades: both are drawn whole the whole way, each inside a glass frame that shows while the view is
- * pulled back.
+ * fades: both are drawn whole the whole way, My HQ inside a glass frame that shows while the view is
+ * pulled back, and the scoop as just its glass headline, with no empty screen around it.
  *
  * My HQ and the scoop are separate screens, so each draws the other as it looks (a stand-in) where it
  * sits in the world. The screen the move starts on plays all of it, so nothing it waits for (a
@@ -46,7 +46,7 @@ export const TRAVEL = {
   foldLead: 0.6,
   /** Back on My HQ, how long its stars take to glide back to where its list has them (ms). */
   settleMs: 420,
-  /** The corners of a screen's glass frame while the view is pulled back (points, at full size). */
+  /** The corners of My HQ's glass frame while the view is pulled back (points, at full size). */
   corner: 26,
   /** A scoop's screen's left side is this far from the phone's left edge (Tree3D's FLAT_X). */
   edge: 14,
@@ -59,7 +59,7 @@ export const TRAVEL = {
   /** A row's right end is this far from the phone's right edge (My HQ's list padding). */
   rowInset: 12,
   /** The middle of My HQ's first row, below the top of its page: where the arm goes for a scoop whose row isn't known. */
-  firstRow: 166,
+  firstRow: 175,
   /** Rows (and a scoop's title) nearer than this to the top or bottom of the page have the arm drawn this far in, so it stays on screen. */
   margin: 40,
   /** A move set off longer ago than this is forgotten (ms). */
@@ -290,7 +290,7 @@ export interface HqLook {
   open: boolean;
 }
 
-let hqSeen: HqLook = { reports: null, rows: [], scroll: 0, box: null, padTop: 10, headerH: 138, rowH: 38, gap: 9.6, shift: 0, error: null, open: false };
+let hqSeen: HqLook = { reports: null, rows: [], scroll: 0, box: null, padTop: 10, headerH: 147, rowH: 38, gap: 9.6, shift: 0, error: null, open: false };
 
 /** My HQ as it was last seen. */
 export function hqLook(): HqLook {

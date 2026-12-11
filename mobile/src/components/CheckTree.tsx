@@ -1,7 +1,7 @@
 import { useFocusEffect, useNavigation, useRoute } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type HostInstance, type ScrollViewInstance } from "react-native";
+import { Animated, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type HostInstance, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AskChat } from "./AskChat";
 import { Clamp } from "./Clamp";
@@ -147,6 +147,15 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
       setCollapsed(false);
     }
   }, [ready]);
+  // Feedback / Input folds away with the briefing and comes back with it, so the scoop travels as
+  // just its headline, with nothing under it (the owner asked for this in December 2026).
+  const footShown = useRef(new Animated.Value(collapsed ? 0 : 1)).current;
+  useEffect(() => {
+    const goal = collapsed ? 0 : 1;
+    footShown.stopAnimation();
+    if (collapsed === "now" || reduceMotion) footShown.setValue(goal);
+    else Animated.timing(footShown, { toValue: goal, duration: FOLD_MS, useNativeDriver: true }).start();
+  }, [collapsed, reduceMotion, footShown]);
   const kidNow = useRef(kid);
   kidNow.current = kid;
   const page = useRef<HostInstance>(null);
@@ -371,7 +380,11 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
           }}
         />
       </ScrollView>
-      {footer ? <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 10) }]}>{footer}</View> : null}
+      {footer ? (
+        <Animated.View pointerEvents={collapsed ? "none" : "box-none"} style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 10), opacity: footShown }]}>
+          {footer}
+        </Animated.View>
+      ) : null}
       </TravelLayer>
     </View>
   );

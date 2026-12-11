@@ -8,9 +8,10 @@ import { TRAVEL, armOpacity, armReach, collarLit, courseOf, layerAt, litOpacity,
 
 /**
  * The move between My HQ and a scoop, as the screen it starts on draws it (lib/travel.ts): its own
- * page and the other screen's stand-in where they sit in the world, both whole, each in a glass frame
- * that shows as the view pulls back, and the level arm between them, lit as the view travels along
- * it. It runs on the phone's own animation thread, so nothing else the phone is doing can hold it up.
+ * page and the other screen's stand-in where they sit in the world, both whole, My HQ in a glass
+ * frame that shows as the view pulls back and the scoop as just its glass headline, and the level arm
+ * between them, lit as the view travels along it. It runs on the phone's own animation thread, so
+ * nothing else the phone is doing can hold it up.
  */
 
 /** A move along the arm as one screen draws it: the move, and where this screen's page is in the window. */
@@ -92,8 +93,9 @@ function motionOf(scene: Scene, side: "hq" | "scoop", p: Animated.Value, width: 
 /**
  * A screen's page, drawn as the view sees it while moving along the arm: the page itself
  * (`children`), the other screen's stand-in where it sits in the world (`other`), and the arm between
- * them, both pages whole, each in a glass frame that shows as the view pulls back. At rest, just the
- * page, as it is.
+ * them, both whole. My HQ shows in a glass frame as the view pulls back; a scoop has none, so it
+ * travels as just its glass headline, with no empty screen around it (the owner asked for this in
+ * December 2026). At rest, just the page, as it is.
  */
 export function TravelLayer({ travel, width, other, spark = true, children }: { travel: Travel; width: number; other?: ReactNode; spark?: boolean; children: ReactNode }) {
   const c = useColors();
@@ -101,23 +103,27 @@ export function TravelLayer({ travel, width, other, spark = true, children }: { 
   const m = useMemo(() => (scene ? motionOf(scene, side, p, width) : null), [scene, side, p, width]);
   const frame = { borderColor: withAlpha(c.text, c.isDark ? 0.34 : 0.28), boxShadow: `0px 0px 24px 4px ${withAlpha(c.hue.blue, c.isDark ? 0.34 : 0.2)}` };
   const fill = withAlpha(c.glass.tint, c.isDark ? 0.42 : 0.5);
+  // Which page is My HQ's, the one in a glass frame: this screen's own (My HQ leaving), or the other.
+  const ownFramed = Boolean(m) && side === "hq";
+  const otherFramed = Boolean(m) && side === "scoop";
   return (
     <Animated.View
       pointerEvents={m ? "none" : "box-none"}
       style={[StyleSheet.absoluteFill, m ? { transform: [{ translateX: m.x }, { translateY: m.y }, { scale: m.scale }] } : null]}
     >
-      <View style={[styles.page, m ? styles.framed : null]}>
-        {m ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: fill, opacity: m.zoom }]} /> : null}
+      {/* The same views at rest and moving, so the page itself is never drawn afresh (My HQ's list keeps its place). */}
+      <View style={[styles.page, ownFramed ? styles.framed : null]}>
+        {m && ownFramed ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: fill, opacity: m.zoom }]} /> : null}
         {children}
       </View>
-      {m ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.frame, frame, { opacity: m.zoom }]} /> : null}
+      {m && ownFramed ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.frame, frame, { opacity: m.zoom }]} /> : null}
       {m ? (
         <View pointerEvents="none" style={[styles.other, { left: m.other.x, top: m.other.y, width, height: m.other.h }]}>
-          <View style={[StyleSheet.absoluteFill, styles.framed]}>
-            <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fill, opacity: m.zoom }]} />
+          <View style={[StyleSheet.absoluteFill, otherFramed ? styles.framed : null]}>
+            {otherFramed ? <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fill, opacity: m.zoom }]} /> : null}
             {other}
           </View>
-          <Animated.View style={[StyleSheet.absoluteFill, styles.frame, frame, { opacity: m.zoom }]} />
+          {otherFramed ? <Animated.View style={[StyleSheet.absoluteFill, styles.frame, frame, { opacity: m.zoom }]} /> : null}
         </View>
       ) : null}
       {m && scene ? (
