@@ -20,7 +20,7 @@ const SEARCH_WAIT_MS = 300;
 
 /**
  * My HQ (called Home until the owner renamed it in December 2026, and My Scoops before that): every
- * scoop on the server, newest first, under its filters and the search box (Upload Scoop is on the
+ * scoop on the server, newest first, under its in-progress line, filters and search box (Upload is on the
  * left of its title bar: `TopBarUpload`). It floats
  * in the same starry sky as the scoops (the owner asked for this in December 2026): the rows are
  * glass slabs, and the stars drift behind them as the list scrolls. My HQ lives on the far left of
@@ -32,7 +32,7 @@ const SEARCH_WAIT_MS = 300;
 export default function History() {
   const c = useColors();
   const { server, client, reduceMotion } = useSettings();
-  const { jobs: activeJobs } = useActiveChecks();
+  const { jobs: activeJobs, setViewing } = useActiveChecks();
   // The list as it was last loaded, so My HQ opens with it at once (and a scoop's screen can draw it).
   const [reports, setReports] = useState<RecordSummary[] | null>(() => hqLook().reports);
   const [error, setError] = useState<string | null>(null);
@@ -234,10 +234,16 @@ export default function History() {
     [],
   );
 
-  /** Opens a scoop: along its arm, out of its row (`view`), unless Reduce Motion is on. */
+  /**
+   * Opens a scoop: along its arm, out of its row (`view`; or the in-progress line, for a scoop in
+   * progress), unless Reduce Motion is on.
+   */
   const openScoop = useCallback(
     async (id: string, view: HostInstance | null) => {
       if (moving.current) return;
+      // Its screen opens as the one on screen, so the status banner there never shows it (and moves
+      // its page) before it's there.
+      setViewing(id);
       if (reduceMotion) return router.push({ pathname: "/report/[id]", params: { id } });
       moving.current = true;
       if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
@@ -250,7 +256,7 @@ export default function History() {
         moving.current = false;
       }
     },
-    [client, leaveFor, reduceMotion],
+    [client, leaveFor, reduceMotion, setViewing],
   );
 
   const load = useCallback(async () => {
@@ -292,6 +298,7 @@ export default function History() {
       error={error}
       onToggle={toggle}
       onSearch={setSearch}
+      onProgress={(id, view) => void openScoop(id, view)}
       onHeight={(h) => keepHqLook({ headerH: h })}
     />
   );

@@ -7,7 +7,7 @@ import { BackForward } from "../components/BackForward";
 import { CheckBanner } from "../components/CheckBanner";
 import { Logo } from "../components/Logo";
 import { SetupReminder } from "../components/SetupReminder";
-import { TopBar, TopBarButton, TopBarCaret, TopBarMenuButton, TopBarUpload, goToMyScoops } from "../components/TopBar";
+import { BIG_TITLE, TopBar, TopBarButton, TopBarCaret, TopBarMenuButton, TopBarUpload, goToMyScoops } from "../components/TopBar";
 import { ActiveChecksProvider, useActiveChecks } from "../lib/activeChecks";
 import { auditToOpen, jumpFor } from "../lib/autoOpen";
 import { useKeepAwake } from "../lib/keepAwake";
@@ -56,12 +56,14 @@ export default function RootLayout() {
                 <Stack.Screen name="index" options={{ title: "troonooz", headerTitle: () => <Logo /> }} />
                 {/* Opened along the arm from My HQ (`via`), a scoop's screen has no slide of its own: the move along the arm is its animation (lib/travel.ts). */}
                 <Stack.Screen name="report/[id]" options={({ route }) => ({ title: "Scoop", headerTitle: () => <Logo />, animation: alongArm(route.params) ? "none" : "default" })} />
-                {/* Upload Scoop on the left of My HQ's title bar, in place of Back (the owner asked for this in December 2026). My HQ
-                    lives on the left of the scoops, so it slides in from the left, unless the view moves to it along a scoop's arm. */}
+                {/* Upload on the left of My HQ's title bar, in place of Back, and its title 30% larger (the owner asked for both in
+                    December 2026). My HQ lives on the left of the scoops, so it slides in from the left, unless the view moves to it
+                    along a scoop's arm. */}
                 <Stack.Screen
                   name="history"
                   options={({ route }) => ({
                     title: "My HQ",
+                    headerTitleStyle: { color: c.text, fontSize: BIG_TITLE },
                     headerLeft: () => <TopBarUpload />,
                     animation: alongArm(route.params) ? "none" : "slide_from_left",
                   })}
@@ -132,10 +134,14 @@ function KeepAwakeWhileAuditing() {
   return null;
 }
 
-/** Puts the scoop-status banner under the title bar of every screen (but not for the scoop already on screen). */
+/**
+ * Puts the scoop-status banner under the title bar of every screen (but not for the scoop already on
+ * screen), except My HQ, whose in-progress line says what's running instead, so its list never jumps
+ * as the banner comes and goes (the owner asked for this in December 2026).
+ */
 function WithBanner({ route, children }: { route: { name: string }; children: ReactElement }) {
   const { viewing } = useActiveChecks();
-  if (route.name === "scan" || route.name === "share") return children;
+  if (route.name === "scan" || route.name === "share" || route.name === "history") return children;
   return (
     <View style={{ flex: 1 }}>
       <CheckBanner viewing={viewing} />

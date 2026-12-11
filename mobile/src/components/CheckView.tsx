@@ -2,15 +2,16 @@ import { Stack, router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { CheckTree } from "./CheckTree";
-import { rowImage } from "./HqList";
 import { ImageViewer } from "./ImageViewer";
 import { MatchView } from "./Progress";
+import { useMovingHead } from "./ScoopHeadline";
 import { ScoopStack } from "./ScoopStack";
-import { finishedHead, runningParts, summaryHead, useNow, type Running } from "./scoopParts";
+import { finishedHead, runningParts, useNow, type Running } from "./scoopParts";
 import { Body, Button, Card } from "./ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import type { Client } from "../lib/api";
 import { prefetchFinds } from "../lib/finds";
+import { keepHead } from "../lib/scoopCache";
 import { openLink } from "../lib/links";
 import { useSettings } from "../lib/settings";
 import { sameStack, stackFor } from "../lib/stack";
@@ -18,7 +19,7 @@ import { useColors } from "../lib/theme";
 import { buildTree, type Brief } from "../lib/tree";
 import { rerunProblem, tryAgainAction } from "../lib/tryAgain";
 import type { AnalysisRecord, MatchInfo } from "../lib/types";
-import { arrived, summaryOf, tripFor } from "../lib/travel";
+import { arrived, tripFor } from "../lib/travel";
 import { useCheck, type CheckState } from "../lib/useCheck";
 
 const openReport = (rid: string) => router.push({ pathname: "/report/[id]", params: { id: rid } });
@@ -227,6 +228,8 @@ function Scoop({ id, state, client, onChanged }: { id: string; state: Running | 
     if (record) prefetchFinds(client, record);
   }, [record, client]);
   const now = useNow(Boolean(running));
+  // Opened along the arm while it loads: its headline as My HQ drew it arriving.
+  const movingHead = useMovingHead(id, state.phase === "loading");
 
   // Both return the same shape, so the screen (and its 3D scene) stays the same one when the scoop finishes.
   if (tree && record) {
@@ -272,6 +275,8 @@ function Scoop({ id, state, client, onChanged }: { id: string; state: Running | 
 
   if (running) {
     const { head, brief } = runningParts(running, now, c);
+    // For My HQ's drawing of it, while the view moves to it from the in-progress line.
+    keepHead(id, head);
     return (
       <>
         <CheckTree head={head} brief={brief} reduceMotion={reduceMotion} onOpenUrl={openLink} steerable={false} hqId={id} />
@@ -280,11 +285,10 @@ function Scoop({ id, state, client, onChanged }: { id: string; state: Running | 
     );
   }
 
-  const summary = summaryOf(id);
   return (
     <>
       <CheckTree
-        head={summaryHead(summary, summary ? rowImage(summary, client) : null, c)}
+        head={movingHead!}
         brief={NO_BRIEF}
         reduceMotion={reduceMotion}
         onOpenUrl={openLink}

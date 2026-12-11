@@ -20,6 +20,7 @@ export interface TreeLayout {
 
 const records = new Map<string, AnalysisRecord>();
 const layouts = new Map<string, TreeLayout>();
+const heads = new Map<string, unknown>();
 const fetching = new Map<string, Promise<void>>();
 const listeners = new Set<() => void>();
 
@@ -72,6 +73,23 @@ export function keepLayout(id: string, layout: TreeLayout): void {
 
 export function keptLayout(id: string | null | undefined): TreeLayout | null {
   return id ? (layouts.get(id) ?? null) : null;
+}
+
+/**
+ * Notes a running scoop's headline as its own screen last drew it (its title, once the report names
+ * it), so My HQ can draw it the same way while the view moves to it from the in-progress line.
+ */
+export function keepHead<T>(id: string, head: T): void {
+  heads.delete(id);
+  heads.set(id, head);
+  if (heads.size > KEEP) {
+    const oldest = heads.keys().next().value;
+    if (oldest !== undefined) heads.delete(oldest);
+  }
+}
+
+export function keptHead<T>(id: string | null | undefined): T | null {
+  return id ? ((heads.get(id) as T | undefined) ?? null) : null;
 }
 
 /** Whether two copies of a scoop say the same thing (a scoop fetched again usually hasn't changed). */

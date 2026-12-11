@@ -73,7 +73,7 @@ export default function Home() {
     if (started) setPinned(started);
   };
 
-  // My HQ on the left (the menu, three bars for Settings, is on the right of every screen). Scoops start from Back Tap, the Share sheet, or My HQ's Upload Scoop.
+  // My HQ on the left (the menu, three bars for Settings, is on the right of every screen). Scoops start from Back Tap, the Share sheet, or My HQ's Upload.
   const header = (
     <Stack.Screen
       options={{
