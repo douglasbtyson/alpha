@@ -301,6 +301,21 @@ describe("HTTP API", () => {
       job.fail("internal", "boom");
     });
 
+    it("tells My HQ what a scoop in progress is about as soon as its report names it", async () => {
+      const { app } = await makeApp();
+      const job = jobs.create();
+      job.progress({ type: "writing" });
+      const base = { rating: null, trust_score: null, confidence: null, headline: "", summary: "", explanation: "", settled: false };
+      job.progress({ type: "draft", draft: base });
+      const unnamed = await request(app).get("/api/jobs").expect(200);
+      expect(unnamed.body.jobs[0].subject).toBeUndefined();
+      job.progress({ type: "draft", draft: { ...base, subject: "90%-off designer handbags" } });
+      const named = await request(app).get("/api/jobs").expect(200);
+      expect(named.body.jobs[0]).toMatchObject({ status: "running", subject: "90%-off designer handbags" });
+      expect(named.body.jobs[0].verdict).toBeUndefined();
+      job.fail("internal", "boom");
+    });
+
     it("answers Ask AI questions about a finished scoop (a sample answer in demo mode)", async () => {
       const { app } = await makeApp();
       const res = await request(app).post("/api/analyze").field("text", "Shark on the highway").expect(202);

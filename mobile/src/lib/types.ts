@@ -391,6 +391,8 @@ export interface ActiveJob {
   result?: { report_id: string; rating?: string; trust_score?: number; headline?: string; matched?: boolean } | null;
   /** While it runs: the verdict, once it's written in full and the rest of the report is still being written (servers from December 2026 on). */
   verdict?: { rating: string; trust_score: number; headline: string; tag?: string };
+  /** While it runs: what it's about, as soon as the report names it, for My HQ's in-progress line (servers from mid-December 2026 on). */
+  subject?: string;
   error?: string;
 }
 

@@ -4,9 +4,11 @@ import { rowImage } from "./HqList";
 import { finishedHead, jobHead, summaryHead } from "./scoopParts";
 import { Tree3D, headOnly, type Head3D } from "./Tree3D";
 import { useActiveChecks } from "../lib/activeChecks";
+import { runningTitle } from "../lib/banner";
 import { keptHead, keptLayout, keptRecord, onRecord } from "../lib/scoopCache";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
+import { UNNAMED_TITLE } from "../lib/title";
 import { summaryOf } from "../lib/travel";
 import { buildTree } from "../lib/tree";
 
@@ -36,8 +38,9 @@ export function ScoopHeadline({ id, width }: { id: string | null; width: number 
 /**
  * A scoop's headline as it shows while moving to it, before its screen has its own: from the scoop
  * once fetched; a scoop still running as its own screen last drew it, or from the list of running
- * scoops; else from what My HQ's row knows. Its screen shows the same while it loads, so nothing
- * changes when the screens change over. Not `wanted`: null, with nothing worked out.
+ * scoops (with its title as soon as its report names it); else from what My HQ's row knows. Its
+ * screen shows the same while it loads, so nothing changes when the screens change over. Not
+ * `wanted`: null, with nothing worked out.
  */
 export function useMovingHead(id: string | null, wanted = true): Head3D | null {
   const c = useColors();
@@ -48,8 +51,18 @@ export function useMovingHead(id: string | null, wanted = true): Head3D | null {
   const job = id && !record ? (jobs.find((j) => j.id === id && j.status === "running") ?? null) : null;
   return useMemo(() => {
     if (!wanted) return null;
-    if (record) return finishedHead(record, buildTree(record), c);
-    if (job) return keptHead<Head3D>(job.id) ?? jobHead(job, Date.now(), c);
+    // A drawing that can't be made from what's known falls back to the next one: it never stops the move.
+    try {
+      if (record) return finishedHead(record, buildTree(record), c);
+    } catch {
+      // A scoop that can't be drawn: its headline from what My HQ knows instead.
+    }
+    if (job) {
+      const head = keptHead<Head3D>(job.id) ?? jobHead(job, Date.now(), c);
+      // Its title as soon as the report names it, even before its own screen has drawn it.
+      const title = runningTitle(job);
+      return title && head.subject === UNNAMED_TITLE ? { ...head, subject: title } : head;
+    }
     return summaryHead(summary, summary ? rowImage(summary, client) : null, c);
   }, [wanted, record, job, summary, client, c]);
 }

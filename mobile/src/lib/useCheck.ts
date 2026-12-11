@@ -80,6 +80,11 @@ export function useCheck(client: Client | null, id: string | undefined) {
       } catch (err) {
         if (!alive) return;
         const api = err instanceof ApiError ? err : null;
+        // Asked for its report a moment before it was written: look again.
+        if (api?.code === "running") {
+          later(POLL_MS);
+          return;
+        }
         if (api?.status === 404) {
           setState({ phase: "error", message: "This scoop isn't on your troonooz server. It may have been deleted, or it ran on a different server.", code: "not_found" });
           return;

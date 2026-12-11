@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
 import { COLLAR_H, Collar, Pipe, pipeMetal } from "./Pipes";
 import { withAlpha } from "../lib/glass";
@@ -48,6 +48,21 @@ export function slideOnceOpen(navigation: unknown, animation: "default" | "slide
   unsubscribe = nav.addListener?.("transitionEnd", restore);
   timer = setTimeout(restore, OPENING_MS);
   return stop;
+}
+
+/**
+ * The other screen's stand-in, drawn only if it can be: a drawing that fails leaves the move without
+ * it, rather than stopping the app (one did, in December 2026: tapping My HQ's in-progress line drew
+ * the scoop in progress from what wasn't a scoop yet, and the app closed).
+ */
+class Quietly extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }
 
 /** A move along the arm as one screen draws it: the move, and where this screen's page is in the window. */
@@ -157,7 +172,7 @@ export function TravelLayer({ travel, width, other, spark = true, children }: { 
         <View pointerEvents="none" style={[styles.other, { left: m.other.x, top: m.other.y, width, height: m.other.h }]}>
           <View style={[StyleSheet.absoluteFill, otherFramed ? styles.framed : null]}>
             {otherFramed ? <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fill, opacity: m.zoom }]} /> : null}
-            {other}
+            <Quietly>{other}</Quietly>
           </View>
           {otherFramed ? <Animated.View style={[StyleSheet.absoluteFill, styles.frame, frame, { opacity: m.zoom }]} /> : null}
         </View>

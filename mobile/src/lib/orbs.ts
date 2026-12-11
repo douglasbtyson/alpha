@@ -53,6 +53,54 @@ export function orbTrack(i: number): { at: number[]; x: number[]; y: number[]; s
   return { at, x: poses.map((p) => p.x), y: poses.map((p) => p.y), scale: poses.map((p) => p.scale), opacity: poses.map((p) => p.opacity) };
 }
 
+/**
+ * With no scoop in progress (the owner asked for this in December 2026), the spheres don't circle:
+ * circling means something is loading. They rest where the ring stopped, one in front in the middle
+ * and one behind on each side, and float there, each slowly rising and sinking and swaying a little,
+ * out of step with the others.
+ */
+export const FLOAT = {
+  /** Where on the ring they rest (a share of a turn): the first in front, in the middle. */
+  at: 0.25,
+  /** One slow rise and fall (ms). */
+  ms: 4200,
+  /** How far each rises and sinks, and sways sideways, at full size (points). */
+  rise: 6.5,
+  sway: 2,
+} as const;
+
+/** How far below the ring's middle the resting spheres' middle is (the one in front sits lower), so they float centered. */
+function restMiddle(): number {
+  let top = Infinity;
+  let bottom = -Infinity;
+  for (let i = 0; i < ORBS.count; i++) {
+    const p = orbPose(i, FLOAT.at);
+    const r = (ORBS.size * p.scale) / 2;
+    top = Math.min(top, p.y - r);
+    bottom = Math.max(bottom, p.y + r);
+  }
+  return (top + bottom) / 2;
+}
+const REST_MIDDLE = restMiddle();
+
+/**
+ * Sphere `i` floating, at `t` (0–1 of one rise and fall): where it rests on the stopped ring (the
+ * three of them centered), plus its drift.
+ */
+export function floatPose(i: number, t: number): OrbPose {
+  const rest = orbPose(i, FLOAT.at);
+  const phase = 2 * Math.PI * (t + i / ORBS.count);
+  // Up and down once, side to side twice: a lazy figure eight, never a circle.
+  return { ...rest, x: rest.x + FLOAT.sway * Math.sin(2 * phase), y: rest.y - REST_MIDDLE + FLOAT.rise * Math.sin(phase) };
+}
+
+/** Sphere `i` floating, sampled over one rise and fall: the input and outputs for the animation's interpolations. */
+export function floatTrack(i: number): { at: number[]; x: number[]; y: number[]; scale: number[]; opacity: number[] } {
+  const at = Array.from({ length: ORBS.samples + 1 }, (_, k) => k / ORBS.samples);
+  const poses = at.map((t) => floatPose(i, t));
+  return { at, x: poses.map((p) => p.x), y: poses.map((p) => p.y), scale: poses.map((p) => p.scale), opacity: poses.map((p) => p.opacity) };
+}
+
 /** The room the ring needs (points), with the front sphere at its biggest. */
 export function orbBox(): { width: number; height: number } {
   const biggest = ORBS.size * (1 + ORBS.depthScale);

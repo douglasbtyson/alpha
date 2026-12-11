@@ -842,12 +842,15 @@ export function createApp(deps: AppDeps): express.Express {
       const e = j.events.find((x) => x.type === "error");
       return { ...base, error: e && e.type === "error" ? e.message : "The scoop failed." };
     }
-    // As soon as the verdict is written in full, the app's banner says so, while the rest is still being written.
     const draft = j.latestDraft?.type === "progress" && j.latestDraft.event.type === "draft" ? j.latestDraft.event.draft : null;
+    // As soon as the report names what it's about, My HQ's in-progress line shows its title (the owner asked for this in December 2026).
+    const subject = draft?.subject?.trim();
+    const named = subject ? { subject } : {};
+    // As soon as the verdict is written in full, the app's banner says so, while the rest is still being written.
     if (draft?.settled && draft.rating !== null && draft.trust_score !== null) {
-      return { ...base, verdict: { rating: draft.rating, trust_score: draft.trust_score, headline: draft.headline.trim(), ...(draft.tag ? { tag: draft.tag } : {}) } };
+      return { ...base, ...named, verdict: { rating: draft.rating, trust_score: draft.trust_score, headline: draft.headline.trim(), ...(draft.tag ? { tag: draft.tag } : {}) } };
     }
-    return base;
+    return { ...base, ...named };
   };
 
   /** The iPhone app registers here to be notified when its checks finish. */

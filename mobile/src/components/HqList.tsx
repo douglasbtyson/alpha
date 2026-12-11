@@ -2,8 +2,10 @@ import { useRef } from "react";
 import { Image, Pressable, StyleSheet, Text, TextInput, View, type HostInstance } from "react-native";
 import { Orbs } from "./Orbs";
 import { useActiveChecks } from "../lib/activeChecks";
+import { progressLine } from "../lib/banner";
 import { glassLook, withAlpha } from "../lib/glass";
 import { OVERALL, auditTime, label, rowTime, scoreText } from "../lib/labels";
+import { keptTitle } from "../lib/scoopCache";
 import { keptFilter, keptSearch, type ScoopFilter } from "../lib/scoopFilter";
 import { scorePaint } from "../lib/scoreColor";
 import { useSettings } from "../lib/settings";
@@ -81,34 +83,40 @@ export function HqHeader({
 /**
  * The line at the top of My HQ saying whether any scoops are in progress (the owner asked for it in
  * December 2026, in place of the status banner there, whose coming and going made the list jump):
- * "Scoop in progress" (or how many), in teal, with small spheres circling at its end, and tapping it
- * moves along the arm to the scoop (the newest, when there are several); "No scoops in progress" in
- * gray when none is. It's always there, one line tall, so the list never moves when a scoop starts
- * or finishes.
+ * "Scoop in progress" (or how many) in teal, then each one's title as soon as its report names it
+ * ("Scoop in progress: Shark on Flooded I-95"; the owner asked for this in December 2026), with
+ * small spheres circling at its end. Tapping it moves along the arm to the scoop (the newest, when
+ * there are several). With none in progress, no words: just the three spheres in the middle of the
+ * line, floating where they are instead of circling, since circling means something is loading (the
+ * owner asked for this in December 2026). It's always there, one line tall, so the list never moves
+ * when a scoop starts or finishes.
  */
 function ProgressLine({ onOpen }: { onOpen?(id: string, view: HostInstance | null): void }) {
   const c = useColors();
   const { reduceMotion } = useSettings();
   const { jobs } = useActiveChecks();
   const view = useRef<HostInstance>(null);
-  const running = jobs.filter((j) => j.status === "running").sort((a, b) => b.started_at.localeCompare(a.started_at));
-  const top = running[0] ?? null;
-  const text = !top ? "No scoops in progress" : running.length === 1 ? "Scoop in progress" : `${running.length} scoops in progress`;
+  const line = progressLine(jobs, keptTitle);
+  const titles = line ? line.titles.join(", ") : "";
+  const said = !line ? "No scoops in progress" : titles ? `${line.label}: ${titles}` : line.label;
   return (
     <Pressable
       ref={view}
-      onPress={top && onOpen ? () => onOpen(top.id, view.current) : undefined}
-      disabled={!top || !onOpen}
-      accessibilityRole={top ? "button" : "text"}
-      accessibilityLabel={text}
-      accessibilityHint={top ? "Opens the scoop in progress" : undefined}
+      onPress={line && onOpen ? () => onOpen(line.id, view.current) : undefined}
+      disabled={!line || !onOpen}
+      accessibilityRole={line ? "button" : "text"}
+      accessibilityLabel={said}
+      accessibilityHint={line ? "Opens the scoop in progress" : undefined}
       hitSlop={{ top: 4, bottom: 4 }}
-      style={({ pressed }) => [styles.progress, { opacity: pressed ? 0.55 : 1 }]}
+      style={({ pressed }) => [styles.progress, line ? null : styles.progressIdle, { opacity: pressed ? 0.55 : 1 }]}
     >
-      <Text style={[styles.progressText, { color: top ? c.accent : c.text3 }]} numberOfLines={1}>
-        {text}
-      </Text>
-      {top ? <Orbs reduceMotion={reduceMotion} small /> : null}
+      {line ? (
+        <Text style={[styles.progressText, { color: c.accent }]} numberOfLines={1}>
+          {titles ? `${line.label}: ` : line.label}
+          {titles ? <Text style={[styles.progressTitle, { color: c.text }]}>{titles}</Text> : null}
+        </Text>
+      ) : null}
+      <Orbs reduceMotion={reduceMotion} small floating={!line} />
     </Pressable>
   );
 }
@@ -286,7 +294,10 @@ export const styles = StyleSheet.create({
   head: { gap: 8, marginBottom: LIST.headGap },
   // The in-progress line: always one line tall, so the list under it never moves.
   progress: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, height: 34, paddingHorizontal: 4 },
+  // With no scoop in progress: just the spheres, in the middle.
+  progressIdle: { justifyContent: "center" },
   progressText: { flexShrink: 1, fontSize: 16, lineHeight: 21, fontWeight: "600" },
+  progressTitle: { fontWeight: "500" },
   standIn: { position: "absolute", left: LIST.padX, right: LIST.padX },
   filters: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4, paddingVertical: 2 },
   filter: { flexDirection: "row", alignItems: "center", gap: 7, minHeight: 32 },

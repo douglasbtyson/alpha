@@ -1,6 +1,7 @@
-/** What the scoop-status banner shows (pure, so it is unit-tested). */
+/** What the scoop-status banner and My HQ's in-progress line show (pure, so it is unit-tested). */
 import { OVERALL, label, scoreText, scoreTone, type Tone } from "./labels";
 import { stepFor } from "./progress";
+import { titleOf } from "./title";
 import type { ActiveJob } from "./types";
 
 export type BannerState =
@@ -45,6 +46,42 @@ export function keepLastLine(previous: ActiveJob[], latest: ActiveJob[]): Active
     const before = previous.find((p) => p.id === job.id)?.last_event;
     return before && stepFor(before) ? { ...job, last_event: before } : job;
   });
+}
+
+/**
+ * A scoop in progress's title, as soon as its report names what it's about: from the server's list of
+ * running scoops (servers from mid-December 2026 on), or as the scoop's own screen last drew it
+ * (`keptTitle`). Null until then.
+ */
+export function runningTitle(job: ActiveJob, keptTitle: (id: string) => string | null = () => null): string | null {
+  const named = job.subject?.trim() ? titleOf(job.subject) : "";
+  return named || keptTitle(job.id) || null;
+}
+
+/** What My HQ's in-progress line says while scoops are in progress. */
+export interface ProgressLine {
+  /** The scoop tapping the line opens: the newest in progress. */
+  id: string;
+  /** "Scoop in progress", or how many. */
+  label: string;
+  /** Their titles, newest first, once their reports name them ("Shark on Flooded I-95"). */
+  titles: string[];
+}
+
+/**
+ * My HQ's in-progress line (the owner asked for it in December 2026): "Scoop in progress" (or how
+ * many), then the titles of the scoops in progress as soon as their reports name them (the owner
+ * asked for these in December 2026), newest first. Null when no scoop is in progress.
+ */
+export function progressLine(jobs: ActiveJob[], keptTitle?: (id: string) => string | null): ProgressLine | null {
+  const running = jobs.filter((j) => j.status === "running").sort((a, b) => b.started_at.localeCompare(a.started_at));
+  const top = running[0];
+  if (!top) return null;
+  return {
+    id: top.id,
+    label: running.length === 1 ? "Scoop in progress" : `${running.length} scoops in progress`,
+    titles: running.map((j) => runningTitle(j, keptTitle)).filter((t): t is string => Boolean(t)),
+  };
 }
 
 /**
