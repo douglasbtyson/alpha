@@ -24,7 +24,8 @@ const light = {
   /** Extra branch colors for the evidence tree's information branches (sources, related checks). */
   // blue and violet also color the path just traveled on the tree: violet where you were, blue where you are.
   // yellow is the back and forward arrows at the bottom of the screen.
-  hue: { sky: "#0369a1", violet: "#6d28d9", rose: "#be185d", blue: "#2563eb", yellow: "#eab308" },
+  // orange is the ✕ that cancels a scoop in progress on My HQ, and its "Cancel Scoop?" popup (the owner asked for orange in December 2026).
+  hue: { sky: "#0369a1", violet: "#6d28d9", rose: "#be185d", blue: "#2563eb", yellow: "#eab308", orange: "#ea580c" },
   tone: { good: "#15803d", ok: "#4d7c0f", caution: "#b45309", warn: "#c2410c", bad: "#b91c1c", neutral: "#64748b" } as Record<Tone, string>,
   toneSoft: { good: "#e6f4ea", ok: "#eef6e1", caution: "#fdf3e2", warn: "#fdece3", bad: "#fde8e8", neutral: "#eef1f5" } as Record<Tone, string>,
   /**
@@ -62,7 +63,7 @@ const dark: typeof light = {
   accentSoft: "#10312e",
   onAccent: "#04201d",
   link: "#7dd3fc",
-  hue: { sky: "#38bdf8", violet: "#a78bfa", rose: "#f472b6", blue: "#60a5fa", yellow: "#facc15" },
+  hue: { sky: "#38bdf8", violet: "#a78bfa", rose: "#f472b6", blue: "#60a5fa", yellow: "#facc15", orange: "#fb923c" },
   tone: { good: "#4ade80", ok: "#a3d65c", caution: "#fbbf24", warn: "#fb923c", bad: "#f87171", neutral: "#94a3b8" },
   toneSoft: { good: "#0f2d1b", ok: "#1e2b10", caution: "#33260b", warn: "#36190b", bad: "#3a1414", neutral: "#1f2732" },
   // Twice the opacity they first had (#1f1a33 and #10222f over the surface).

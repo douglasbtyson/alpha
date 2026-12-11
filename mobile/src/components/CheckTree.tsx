@@ -13,7 +13,6 @@ import { StarField } from "./StarField";
 import { TravelLayer, slideOnceOpen, useTravel } from "./Travel";
 import { FOLD_MS, KID_CLOSE_MS, Tree3D, type Head3D, type Kid3D } from "./Tree3D";
 import type { Client } from "../lib/api";
-import { setBarBack } from "../lib/barBack";
 import { withAlpha } from "../lib/glass";
 import { keepLayout, keptLayout } from "../lib/scoopCache";
 import { createSky } from "../lib/stars";
@@ -116,15 +115,9 @@ export function CheckTree({
   // Closing a child screen (its ✕, or a tap on the scoop's own screen) goes back up to the scoop,
   // the page scrolling up while the child's screen shrinks away and the briefing unfolds (the owner
   // asked for this in December 2026).
-  // While Trending Posts or Similar Products is open, a yellow back arrow on the left of the title bar
-  // closes it and goes back up to the scoop (the owner asked for this in December 2026).
-  const routeKey = useRoute().key;
-  const altOpen = kid === "alternatives";
-  useEffect(() => {
-    if (!altOpen) return;
-    setBarBack(routeKey, { label: "Back to the scoop", onPress: () => setKid(null) });
-    return () => setBarBack(routeKey, null);
-  }, [altOpen, routeKey]);
+  // While Trending Posts or Similar Products is open, the title bar's left still says My HQ (the owner
+  // asked for this in December 2026, in place of a yellow back arrow there): it folds the scoop up,
+  // closing that screen, on the way to My HQ (`leave`).
   const lastKid = useRef<string | null>(kid);
   useEffect(() => {
     if (lastKid.current && !kid) scroll.current?.scrollTo({ y: 0, animated: !reduceMotion });

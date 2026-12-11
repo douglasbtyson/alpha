@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SHOW_FINISHED_MS, bannerFor, justFinished, keepLastLine, progressLine, runningTitle, seenFinished } from "../src/lib/banner";
+import { SHOW_FINISHED_MS, bannerFor, justFinished, keepLastLine, progressLine, progressStatus, runningFinding, runningTitle, seenFinished } from "../src/lib/banner";
 import type { ActiveJob } from "../src/lib/types";
 
 const now = Date.parse("2026-12-03T12:00:00Z");
@@ -73,19 +73,20 @@ describe("My HQ's in-progress line", () => {
   });
 
   it("says a scoop is in progress, then its title as soon as its report names it", () => {
-    expect(progressLine([running("r", 10)])).toEqual({ id: "r", ids: ["r"], label: "Scoop in progress", titles: [] });
+    expect(progressLine([running("r", 10)])).toEqual({ id: "r", ids: ["r"], label: "Scoop in progress", titles: [], finding: null, step: null, since: at(10) });
     const named: ActiveJob = { ...running("r", 12), subject: "Instagram ad for 90%-off designer handbags" };
-    expect(progressLine([named])).toEqual({ id: "r", ids: ["r"], label: "Scoop in progress", titles: ["90%-Off Designer Handbags"] });
+    expect(progressLine([named])).toMatchObject({ id: "r", ids: ["r"], label: "Scoop in progress", titles: ["90%-Off Designer Handbags"] });
   });
 
-  it("names the newest first, and tapping it opens the newest", () => {
+  it("names the newest first, and its ✕ cancels the newest", () => {
     const older: ActiveJob = { ...running("old", 80), subject: "Shark on a flooded I-95" };
     const newer: ActiveJob = { ...running("new", 20), subject: "Dallas airport iPad theft" };
-    expect(progressLine([older, newer, done("d", 5, null)])).toEqual({
+    expect(progressLine([older, newer, done("d", 5, null)])).toMatchObject({
       id: "new",
       ids: ["new", "old"],
       label: "2 scoops in progress",
       titles: ["Dallas Airport iPad Theft", "Shark on a Flooded I-95"],
+      since: at(20),
     });
     // One not named yet is left out of the titles.
     expect(progressLine([older, running("new", 20)])).toMatchObject({ id: "new", titles: ["Shark on a Flooded I-95"] });
@@ -96,6 +97,30 @@ describe("My HQ's in-progress line", () => {
     expect(progressLine([running("r", 10)], kept)).toMatchObject({ titles: ["Shark on Flooded I-95"] });
     expect(runningTitle(running("q", 10), kept)).toBeNull();
     expect(runningTitle({ ...running("q", 10), subject: "  " }, kept)).toBeNull();
+  });
+});
+
+describe("the in-progress line's key findings and progress", () => {
+  it("shows the newest key finding as it's written, the verdict's headline before any, and nothing before that", () => {
+    const job = running("r", 30);
+    expect(runningFinding(job)).toBeNull();
+    const verdict = { rating: "untrustworthy", trust_score: 12, headline: " Copycat store selling fake bags " };
+    expect(runningFinding({ ...job, verdict })).toEqual({ label: "", text: "Copycat store selling fake bags" });
+    const findings = [
+      { label: "Domain & owner", text: "Registered three weeks ago" },
+      { label: " Reviews ", text: "None anywhere " },
+      { label: "Prices", text: "  " },
+    ];
+    expect(runningFinding({ ...job, verdict, findings })).toEqual({ label: "Reviews", text: "None anywhere" });
+    expect(progressLine([{ ...job, verdict, findings }])?.finding).toEqual({ label: "Reviews", text: "None anywhere" });
+  });
+
+  it("says how long the newest has run and what it's doing", () => {
+    const search = { type: "search" as const, query: "shark flooded highway" };
+    const line = progressLine([running("old", 200), running("new", 24, search)])!;
+    expect(line.step).toBe("Searched: “shark flooded highway”");
+    expect(progressStatus(line, now)).toBe("24s · Searched: “shark flooded highway”");
+    expect(progressStatus(progressLine([running("r", 65)])!, now)).toBe("1:05 · Getting the scoop");
   });
 });
 

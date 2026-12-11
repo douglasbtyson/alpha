@@ -338,6 +338,27 @@ describe("HTTP API", () => {
       const named = await request(app).get("/api/jobs").expect(200);
       expect(named.body.jobs[0]).toMatchObject({ status: "running", subject: "90%-off designer handbags" });
       expect(named.body.jobs[0].verdict).toBeUndefined();
+      expect(named.body.jobs[0].findings).toBeUndefined();
+      job.fail("internal", "boom");
+    });
+
+    it("tells My HQ a scoop in progress's key findings as they're written", async () => {
+      const { app } = await makeApp();
+      const job = jobs.create();
+      job.progress({ type: "writing" });
+      const base = { rating: "untrustworthy", trust_score: 12, confidence: "high", headline: "Copycat store", summary: "", explanation: "", settled: true };
+      const issue = (label: string, text: string) => ({ label, text, signal: "", source_url: "" });
+      job.progress({
+        type: "draft",
+        draft: { ...base, key_issues: [issue("Domain & owner", "Registered  three weeks ago;\nowner hidden"), issue(" Reviews ", "None anywhere"), issue("Prices", "  ")] },
+      });
+      const list = await request(app).get("/api/jobs").expect(200);
+      // Each its label and what was found, on one line; one whose text hasn't started yet is left out.
+      expect(list.body.jobs[0].findings).toEqual([
+        { label: "Domain & owner", text: "Registered three weeks ago; owner hidden" },
+        { label: "Reviews", text: "None anywhere" },
+      ]);
+      expect(list.body.jobs[0].verdict).toMatchObject({ headline: "Copycat store" });
       job.fail("internal", "boom");
     });
 

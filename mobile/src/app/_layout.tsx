@@ -52,7 +52,8 @@ export default function RootLayout() {
                   contentStyle: { backgroundColor: c.bg },
                 }}
               >
-                {/* A scoop's screens show the troonooz logo in the title bar (the owner asked for it in December 2026). */}
+                {/* A scoop's screens show the troonooz logo in the title bar (the owner asked for it in December 2026), or, once
+                    the scoop is known, Media for a post scoop and Market for a product scoop (lib/barWord.ts, set by CheckView). */}
                 <Stack.Screen name="index" options={{ title: "troonooz", headerTitle: () => <Logo /> }} />
                 {/* Opened along the arm from My HQ (`via`), a scoop's screen has no slide of its own: the move along the arm is its animation (lib/travel.ts). */}
                 <Stack.Screen name="report/[id]" options={({ route }) => ({ title: "Scoop", headerTitle: () => <Logo />, animation: alongArm(route.params) ? "none" : "default" })} />

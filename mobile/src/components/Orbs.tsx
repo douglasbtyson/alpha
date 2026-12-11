@@ -2,7 +2,7 @@ import * as Haptics from "expo-haptics";
 import { useEffect, useMemo, useRef } from "react";
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from "react-native";
 import { mix, withAlpha } from "../lib/glass";
-import { FLOAT, ORBS, floatPose, floatTrack, orbBox, orbPose, orbTrack } from "../lib/orbs";
+import { FLOAT, JOSTLE, ORBS, floatPose, floatTrack, jostleDir, orbBox, orbPose, orbTrack } from "../lib/orbs";
 import { useColors } from "../lib/theme";
 
 /** The small spheres on My HQ's in-progress line: the same ring, about a third the size. */
@@ -18,7 +18,8 @@ export const FLOAT_SCALE = SMALL * 1.5;
  * the size, with no room around them, on My HQ's in-progress line (the line says what they mean, so
  * they aren't read out on their own); `scale` sets the size outright. `floating`: nothing is loading,
  * so they don't circle: they rest where the ring stopped and slowly float there (`FLOAT`); with
- * `turnable`, a tap sends them floating the other way (the owner asked for this in December 2026).
+ * `turnable`, a tap jostles them, knocking them apart to bounce back (`JOSTLE`), and sends them
+ * floating the other way (the owner asked for both in December 2026).
  */
 export function Orbs({
   reduceMotion,
@@ -35,6 +36,8 @@ export function Orbs({
 }) {
   const c = useColors();
   const t = useRef(new Animated.Value(0)).current;
+  // A tap's jostle: 0 at rest, 1 knocked all the way out, springing back through 0 a few times.
+  const kick = useRef(new Animated.Value(0)).current;
   // Floating, they run along their drift forward or backward (taps turn them round), one rise and
   // fall at a time, so the phone only ever works out a few seconds of it.
   const heading = useRef<1 | -1>(1);
@@ -80,10 +83,15 @@ export function Orbs({
     return () => loop.stop();
   }, [reduceMotion, t, floating]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Sends them floating the other way, from just where they are. */
+  /** Jostles them, knocking them apart to bounce back, and sends them floating the other way, from just where they are. */
   const turn = () => {
     if (reduceMotion) return;
-    if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
+    if (Platform.OS === "ios") void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    kick.stopAnimation();
+    Animated.sequence([
+      Animated.timing(kick, { toValue: 1, duration: JOSTLE.outMs, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.spring(kick, { toValue: 0, friction: JOSTLE.friction, tension: JOSTLE.tension, useNativeDriver: true }),
+    ]).start();
     t.stopAnimation((at) => {
       heading.current = heading.current === 1 ? -1 : 1;
       floatOn(at);
@@ -97,6 +105,10 @@ export function Orbs({
         const pose = reduceMotion ? (floating ? floatPose(i, 0) : orbPose(i, 0.1)) : null;
         const still = pose ? { ...pose, x: pose.x * k, y: pose.y * k } : null;
         const along = (out: number[]) => t.interpolate({ inputRange: track.at, outputRange: out });
+        // Floating, a tap knocks each its own way and it springs back (past where it was, the spring overshooting).
+        const dir = jostleDir(i);
+        const knock = (amount: number) => kick.interpolate({ inputRange: [-1, 1], outputRange: [-amount, amount] });
+        const jostled = (base: Animated.AnimatedInterpolation<number>, amount: number) => (floating && turnable ? Animated.add(base, knock(amount)) : base);
         return (
           <Animated.View
             key={i}
@@ -115,7 +127,11 @@ export function Orbs({
                 opacity: still ? still.opacity : along(track.opacity),
                 transform: still
                   ? [{ translateX: still.x }, { translateY: still.y }, { scale: still.scale }]
-                  : [{ translateX: along(track.x) }, { translateY: along(track.y) }, { scale: along(track.scale) }],
+                  : [
+                      { translateX: jostled(along(track.x), JOSTLE.push * k * dir.x) },
+                      { translateY: jostled(along(track.y), JOSTLE.push * k * dir.y) },
+                      { scale: jostled(along(track.scale), JOSTLE.grow) },
+                    ],
               },
             ]}
           />

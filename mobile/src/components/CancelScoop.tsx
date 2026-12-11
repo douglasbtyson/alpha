@@ -8,14 +8,21 @@ import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
 
 /**
- * Cancelling a scoop in progress from My HQ (the owner asked for this in December 2026): a red ✕ at
- * the left of the in-progress line asks "Cancel Scoop?" with one button, Yes (tap outside to keep
+ * Cancelling a scoop in progress from My HQ (the owner asked for this in December 2026): an orange ✕
+ * at the left of the in-progress line asks "Cancel Scoop?" with one button, Yes (tap outside to keep
  * it). Cancelled, the scoop stops on your troonooz server and the same line says "Cancelled scoop"
- * until its red ✕ is tapped again (lib/marksStore.ts keeps it on the iPhone).
+ * until its ✕ is tapped again (lib/marksStore.ts keeps it on the iPhone). The ✕ and the popup are
+ * orange (`c.hue.orange`; the owner asked for orange in place of red in December 2026).
  */
 
-/** The red ✕ at the left of My HQ's in-progress line, while a scoop is in progress or cancelled. Without `onPress`, it's only drawn (a stand-in). */
-export function RedX({ label, onPress }: { label: string; onPress?(): void }) {
+/**
+ * A deeper orange for the popup's Yes button, so its white word stays easy to read in dark mode
+ * too, where the ✕'s own orange is lighter.
+ */
+const YES_ORANGE = "#ea580c";
+
+/** The orange ✕ at the left of My HQ's in-progress line, while a scoop is in progress or cancelled. Without `onPress`, it's only drawn (a stand-in). */
+export function CancelX({ label, onPress }: { label: string; onPress?(): void }) {
   const c = useColors();
   return (
     <Pressable
@@ -26,15 +33,15 @@ export function RedX({ label, onPress }: { label: string; onPress?(): void }) {
       hitSlop={{ top: 10, bottom: 10, left: 10, right: 6 }}
       style={({ pressed }) => [styles.x, { opacity: pressed ? 0.5 : 1 }]}
     >
-      <Text style={[styles.xText, { color: c.tone.bad }]}>✕</Text>
+      <Text style={[styles.xText, { color: c.hue.orange }]}>✕</Text>
     </Pressable>
   );
 }
 
-/** "Cancel Scoop?" with one button, Yes (the owner asked for exactly this); tapping outside it closes it, keeping the scoop. */
+/** "Cancel Scoop?" with one button, Yes (the owner asked for exactly this), in orange; tapping outside it closes it, keeping the scoop. */
 export function CancelPopup({ visible, onYes, onClose }: { visible: boolean; onYes(): void; onClose(): void }) {
   const c = useColors();
-  const look = glassLook(c.tone.bad, c.glass, "strong");
+  const look = glassLook(c.hue.orange, c.glass, "strong");
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <Pressable
@@ -52,7 +59,7 @@ export function CancelPopup({ visible, onYes, onClose }: { visible: boolean; onY
           <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
             Cancel Scoop?
           </Text>
-          <Pressable onPress={onYes} accessibilityRole="button" style={({ pressed }) => [styles.yes, { backgroundColor: c.tone.bad, opacity: pressed ? 0.8 : 1 }]}>
+          <Pressable onPress={onYes} accessibilityRole="button" style={({ pressed }) => [styles.yes, { backgroundColor: YES_ORANGE, opacity: pressed ? 0.8 : 1 }]}>
             <Text style={styles.yesText}>Yes</Text>
           </Pressable>
         </View>

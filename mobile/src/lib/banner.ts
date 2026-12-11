@@ -58,9 +58,32 @@ export function runningTitle(job: ActiveJob, keptTitle: (id: string) => string |
   return named || keptTitle(job.id) || null;
 }
 
-/** What My HQ's in-progress line says while scoops are in progress. */
+/** A key finding of a scoop in progress: its label ("Domain & owner"; "" for the verdict's headline) and what was found. */
+export interface RunningFinding {
+  label: string;
+  text: string;
+}
+
+/**
+ * The newest key finding a scoop in progress has written so far (servers from mid-December 2026 on
+ * send them), so My HQ's in-progress line changes as each is found; before any, the verdict's
+ * headline once it's written (the report writes it first; older servers send only that). Null
+ * until then.
+ */
+export function runningFinding(job: ActiveJob): RunningFinding | null {
+  const found = (job.findings ?? []).filter((f) => f.text?.trim());
+  const newest = found[found.length - 1];
+  if (newest) return { label: newest.label?.trim() ?? "", text: newest.text.trim() };
+  const headline = job.verdict?.headline?.trim();
+  return headline ? { label: "", text: headline } : null;
+}
+
+/**
+ * What My HQ's in-progress line says while scoops are in progress, on three lines (the owner asked
+ * for these in December 2026): what they're about, the newest one's key findings, and how far it has got.
+ */
 export interface ProgressLine {
-  /** The scoop tapping the line opens: the newest in progress. */
+  /** The scoop the ✕ cancels: the newest in progress. */
   id: string;
   /** Every scoop in progress, newest first. */
   ids: string[];
@@ -68,12 +91,20 @@ export interface ProgressLine {
   label: string;
   /** Their titles, newest first, once their reports name them ("Shark on Flooded I-95"). */
   titles: string[];
+  /** The newest one's latest key finding, once it has one (`runningFinding`). */
+  finding: RunningFinding | null;
+  /** The newest one's latest step ("Searched: “shark flooded highway”"), once it has one. */
+  step: string | null;
+  /** When the newest one started (ISO time), for how long it has run. */
+  since: string;
 }
 
 /**
  * My HQ's in-progress line (the owner asked for it in December 2026): "Scoop in progress" (or how
  * many), then the titles of the scoops in progress as soon as their reports name them (the owner
- * asked for these in December 2026), newest first. Null when no scoop is in progress.
+ * asked for these in December 2026), newest first; under that, the newest one's key findings as
+ * they're written, and how far it has got (the owner asked for these in December 2026). Null when no
+ * scoop is in progress.
  */
 export function progressLine(jobs: ActiveJob[], keptTitle?: (id: string) => string | null): ProgressLine | null {
   const running = jobs.filter((j) => j.status === "running").sort((a, b) => b.started_at.localeCompare(a.started_at));
@@ -84,7 +115,15 @@ export function progressLine(jobs: ActiveJob[], keptTitle?: (id: string) => stri
     ids: running.map((j) => j.id),
     label: running.length === 1 ? "Scoop in progress" : `${running.length} scoops in progress`,
     titles: running.map((j) => runningTitle(j, keptTitle)).filter((t): t is string => Boolean(t)),
+    finding: runningFinding(top),
+    step: top.last_event ? (stepFor(top.last_event)?.text ?? null) : null,
+    since: top.started_at,
   };
+}
+
+/** The in-progress line's last line: how long the newest scoop has run, then its latest step ("24s · Writing the report"). */
+export function progressStatus(line: Pick<ProgressLine, "step" | "since">, now: number): string {
+  return `${elapsed(line.since, now)} · ${line.step ?? "Getting the scoop"}`;
 }
 
 /**

@@ -393,6 +393,8 @@ export interface ActiveJob {
   verdict?: { rating: string; trust_score: number; headline: string; tag?: string };
   /** While it runs: what it's about, as soon as the report names it, for My HQ's in-progress line (servers from mid-December 2026 on). */
   subject?: string;
+  /** While it runs: its key findings as they're written (the last perhaps still being written), for My HQ's in-progress line (servers from mid-December 2026 on). */
+  findings?: { label: string; text: string }[];
   error?: string;
   /** Why it didn't finish ("cancelled": you cancelled it from My HQ; servers from mid-December 2026 on). */
   error_code?: string;

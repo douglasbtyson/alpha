@@ -50,7 +50,7 @@ export class Job extends EventEmitter {
   rerunAs: string | null = null;
   /** Whose scoop this is: null for the owner, else a person's id (see people.ts). */
   person: string | null = null;
-  /** The person cancelled it (My HQ's red ✕ in the app; the owner asked for this in December 2026). */
+  /** The person cancelled it (My HQ's orange ✕ in the app; the owner asked for this in December 2026). */
   cancelled = false;
   /** Stops the scoop's work while it runs (set by the code running it). */
   private stopper: AbortController | null = null;

@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
+import type { BarWord } from "../lib/barWord";
 import { useColors } from "../lib/theme";
 
 /**
@@ -57,6 +58,26 @@ export function Logo({ size = 22 }: { size?: number }) {
         troo<Text style={{ color: c.accent }}>nooz</Text>
       </Text>
     </View>
+  );
+}
+
+/**
+ * The word a scoop's title bar shows in place of the logo (the owner asked for this in December 2026):
+ * **Media** on a post scoop, light blue like post scoops on My HQ, and **Market** on a product scoop,
+ * light purple like product scoops there (lib/barWord.ts). The same size and weight as the logo's name.
+ */
+export function BarWordTitle({ word, size = 22 }: { word: BarWord; size?: number }) {
+  const c = useColors();
+  return (
+    <Text
+      style={[styles.name, { fontSize: size * 0.82, lineHeight: size, color: word === "Market" ? c.hue.violet : c.hue.sky }]}
+      maxFontSizeMultiplier={1.2}
+      numberOfLines={1}
+      accessibilityRole="header"
+      accessibilityLabel={word === "Market" ? "Market: a product scoop" : "Media: a post scoop"}
+    >
+      {word}
+    </Text>
   );
 }
 

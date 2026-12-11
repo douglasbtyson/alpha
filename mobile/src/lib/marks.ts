@@ -1,7 +1,7 @@
 /**
  * What My HQ keeps on the iPhone about its scoops (the owner asked for both in December 2026): the
  * scoops you cancelled, whose "Scoop cancelled" lines stay at the top of My HQ until you remove them
- * with their red ✕, and which new scoops you haven't opened yet, whose rows glow 50% brighter with a
+ * with their orange ✕, and which new scoops you haven't opened yet, whose rows glow 50% brighter with a
  * sparkle until you do. The pure parts, so they are unit-tested; lib/marksStore.ts keeps them.
  */
 import type { RecordSummary } from "./types";

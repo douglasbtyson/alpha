@@ -101,6 +101,32 @@ export function floatTrack(i: number): { at: number[]; x: number[]; y: number[];
   return { at, x: poses.map((p) => p.x), y: poses.map((p) => p.y), scale: poses.map((p) => p.scale), opacity: poses.map((p) => p.opacity) };
 }
 
+/**
+ * A tap on the floating spheres jostles them (the owner asked for more of a jostle in December 2026,
+ * on top of turning their drift round): each is knocked a little way out from the others, the one in
+ * front up and the two behind out to their sides, grows a little, and springs back, overshooting and
+ * bouncing a few times before it settles.
+ */
+export const JOSTLE = {
+  /** How far each is knocked out (points, at full size), and how much bigger it gets there. */
+  push: 14,
+  grow: 0.24,
+  /** The knock itself (ms), then the spring back: low friction, so it bounces. */
+  outMs: 90,
+  friction: 3.2,
+  tension: 150,
+} as const;
+
+/** Which way sphere `i` is knocked when the floating spheres are tapped (a unit vector, right and down): away from the other two. */
+export function jostleDir(i: number): { x: number; y: number } {
+  const rest = orbPose(i, FLOAT.at);
+  // The one in front goes up; the two behind go out to their sides, and a little down.
+  const x = rest.x / ORBS.radius;
+  const y = rest.depth > 0.5 ? -1 : 0.4;
+  const len = Math.hypot(x, y);
+  return { x: x / len, y: y / len };
+}
+
 /** The room the ring needs (points), with the front sphere at its biggest. */
 export function orbBox(): { width: number; height: number } {
   const biggest = ORBS.size * (1 + ORBS.depthScale);

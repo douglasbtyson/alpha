@@ -52,7 +52,7 @@ export function keepCancelled(line: CancelledLine): void {
   });
 }
 
-/** Removes a scoop's "Scoop cancelled" line (its red ✕, tapped again). */
+/** Removes a scoop's "Scoop cancelled" line (its orange ✕, tapped again). */
 export function dropCancelled(id: string): void {
   void ready().then(() => {
     cancelled = withoutCancelled(cancelled, id);
