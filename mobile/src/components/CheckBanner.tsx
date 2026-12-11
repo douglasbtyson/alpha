@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { goToMyScoops } from "./TopBar";
 import { useActiveChecks } from "../lib/activeChecks";
 import { bannerFor } from "../lib/banner";
 import { scorePaint } from "../lib/scoreColor";
@@ -30,8 +31,10 @@ export function CheckBanner({ viewing }: { viewing: string | null }) {
   if (state.kind === "none") return null;
 
   const open = () => {
+    // A scoop in progress shows on My HQ (the owner asked for this in December 2026).
+    if (state.kind === "running") return void goToMyScoops();
     const id = state.kind === "done" ? state.reportId : state.jobId;
-    if (state.kind !== "running") dismiss(state.jobId);
+    dismiss(state.jobId);
     router.push({ pathname: "/report/[id]", params: { id } });
   };
   const early = state.kind === "running" ? state.verdict : null;

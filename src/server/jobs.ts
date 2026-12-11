@@ -50,6 +50,10 @@ export class Job extends EventEmitter {
   rerunAs: string | null = null;
   /** Whose scoop this is: null for the owner, else a person's id (see people.ts). */
   person: string | null = null;
+  /** The person cancelled it (My HQ's red ✕ in the app; the owner asked for this in December 2026). */
+  cancelled = false;
+  /** Stops the scoop's work while it runs (set by the code running it). */
+  private stopper: AbortController | null = null;
 
   constructor(
     readonly id: string,
@@ -91,13 +95,37 @@ export class Job extends EventEmitter {
     this.push(e);
   }
 
+  /**
+   * What stops the scoop's work while it runs, so cancelling it stops Claude too. A scoop cancelled
+   * before its work started is stopped as soon as it's given.
+   */
+  stopWith(stopper: AbortController): void {
+    this.stopper = stopper;
+    if (this.cancelled) stopper.abort();
+  }
+
+  /**
+   * Cancels the scoop while it runs: it ends at once as cancelled, and its work stops (nothing is
+   * kept). False when it has already finished.
+   */
+  cancel(): boolean {
+    if (this.status !== "running") return false;
+    this.cancelled = true;
+    this.stopper?.abort();
+    this.fail("cancelled", "You cancelled this scoop.");
+    return true;
+  }
+
+  // A scoop ends once: one cancelled stays cancelled whatever its work does as it stops.
   done(): void {
+    if (this.status !== "running") return;
     this.status = "done";
     this.finishedAt = Date.now();
     this.push({ type: "done", at: new Date().toISOString(), id: this.id });
   }
 
   matched(match: MatchInfo, retained: Retained): void {
+    if (this.status !== "running") return;
     this.status = "matched";
     this.finishedAt = Date.now();
     this.retained = retained;
@@ -106,6 +134,7 @@ export class Job extends EventEmitter {
 
   /** `retained`: what it needs to run again (the app's Try again), when it got far enough to have it. */
   fail(code: string, message: string, retained: Retained | null = null): void {
+    if (this.status !== "running") return;
     this.status = "error";
     this.finishedAt = Date.now();
     this.retained = retained;

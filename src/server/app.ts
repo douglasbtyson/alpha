@@ -479,6 +479,12 @@ export function createApp(deps: AppDeps): express.Express {
     // Proof for the app's setup checklist that the Back Tap shortcut works.
     if (input.source === "shortcut") setup.noteShortcut(new Date(), job.person).catch((err) => log(`[troonooz] could not note the shortcut's use: ${String(err)}`));
     const push = input.source === "shortcut" || input.source === "app" ? deps.push : null;
+    // Cancelled while its screenshot was still arriving: nothing to scoop.
+    if (job.status !== "running") {
+      const message = finishedMessage(job, (id) => store.summary(id));
+      if (push && message) await push.send({ ...message, replaces: job.id }, job.person);
+      return;
+    }
     // Back Tap runs in another app, so say straight away that the screenshot arrived.
     const opening = input.source === "shortcut" ? startedMessage(job) : undefined;
     const gapMs = Math.max(0, config.pushStageSeconds * 1000);
@@ -531,6 +537,7 @@ export function createApp(deps: AppDeps): express.Express {
         status("Preparing evidence");
         evidence = await time(() => prepareEvidence(input, config, status), (ms) => (prepareMs += ms));
       }
+      if (job.cancelled) return;
       prepared = evidence;
       const ev: PreparedEvidence = evidence;
       const reuseStarted = Date.now();
@@ -567,6 +574,8 @@ export function createApp(deps: AppDeps): express.Express {
       let linkTo: string | null = opts.linkTo ?? null;
       let signature: StorySignature | null = opts.signature ?? null;
       const stopper = new AbortController();
+      // Cancelling the scoop (My HQ's red ✕) stops Claude too.
+      job.stopWith(stopper);
       const side: { story: StoryOutcome | null; stoppedFor: MatchInfo | null; writing: boolean; ms: number; leadSent: boolean } = {
         story: null,
         stoppedFor: null,
@@ -729,6 +738,8 @@ export function createApp(deps: AppDeps): express.Express {
         signature = side.story.signature ?? signature;
         if (side.story.high && side.story.card && !linkTo) linkTo = side.story.card.latestReport;
       }
+      // Cancelled as the report came in: nothing is kept.
+      if (job.cancelled) return;
       const record: AnalysisRecord = {
         id: job.id,
         created_at: new Date(started).toISOString(),
@@ -799,6 +810,8 @@ export function createApp(deps: AppDeps): express.Express {
       );
       log(`[troonooz] ${job.id} turns: ${describeTurns(result.timing.turns)}`);
     } catch (err) {
+      // Cancelled: it has already ended, as cancelled.
+      if (job.cancelled) return;
       const fe = friendlyError(err, config.model, claudeConfigured);
       if (fe.internal) console.error(`[troonooz] ${job.id} failed:`, err);
       else log(`[troonooz] ${job.id} failed: ${fe.code}: ${fe.message}`);
@@ -840,7 +853,8 @@ export function createApp(deps: AppDeps): express.Express {
     }
     if (j.status === "error") {
       const e = j.events.find((x) => x.type === "error");
-      return { ...base, error: e && e.type === "error" ? e.message : "The scoop failed." };
+      // error_code "cancelled": you cancelled it (the app shows no failure for it).
+      return { ...base, error: e && e.type === "error" ? e.message : "The scoop failed.", ...(e && e.type === "error" ? { error_code: e.code } : {}) };
     }
     const draft = j.latestDraft?.type === "progress" && j.latestDraft.event.type === "draft" ? j.latestDraft.event.draft : null;
     // As soon as the report names what it's about, My HQ's in-progress line shows its title (the owner asked for this in December 2026).
@@ -852,6 +866,25 @@ export function createApp(deps: AppDeps): express.Express {
     }
     return { ...base, ...named };
   };
+
+  /**
+   * Cancels a scoop in progress (My HQ's red ✕ in the app; the owner asked for this in December
+   * 2026): it ends at once as cancelled, Claude stops, and nothing is kept. 409 when it has already
+   * finished.
+   */
+  app.post("/api/jobs/:id/cancel", requireAuth, (req, res) => {
+    const job = jobs.get(String(req.params.id));
+    if (!job || !theirs(res, job)) {
+      res.status(404).json({ error: "not_found", message: "No such scoop." });
+      return;
+    }
+    if (!job.cancel()) {
+      res.status(409).json({ error: "finished", message: "This scoop has already finished." });
+      return;
+    }
+    log(`[troonooz] ${job.id} cancelled`);
+    res.json({ id: job.id, status: job.status });
+  });
 
   /** The iPhone app registers here to be notified when its checks finish. */
   app.post("/api/devices", requireAuth, express.json({ limit: "4kb" }), async (req, res) => {
@@ -1060,7 +1093,8 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   app.get("/api/reports", requireAuth, (req, res) => {
-    const limit = Math.min(200, Math.max(1, Number.parseInt(String(req.query.limit ?? "50"), 10) || 50));
+    // Up to 1000: My HQ asks for 20 more each time it's scrolled to the bottom (the owner asked for this in December 2026).
+    const limit = Math.min(1000, Math.max(1, Number.parseInt(String(req.query.limit ?? "50"), 10) || 50));
     // ?q= is what was typed in My HQ's search box: only the scoops it finds (every word in the title, headline or site).
     const search = typeof req.query.q === "string" ? req.query.q.slice(0, 100) : "";
     const reports = store.list(limit, who(res).id, search);

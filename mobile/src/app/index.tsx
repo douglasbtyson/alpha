@@ -18,8 +18,10 @@ function checkOf(job: ActiveJob): string {
 }
 
 /**
- * troonooz opens straight into a scoop in 3D: the one running now if there is one (however it was
- * started), otherwise the most recent. My HQ (the list of scoops) and Settings are in the title bar.
+ * troonooz opens straight into a scoop in 3D: the most recent one that has ended. A scoop in progress
+ * shows on My HQ's top line instead, with no screen of its own (the owner asked for this in December
+ * 2026), and the app goes there when one starts (`AutoOpen` in _layout.tsx). My HQ (the list of
+ * scoops) and Settings are in the title bar.
  */
 export default function Home() {
   const c = useColors();
@@ -27,7 +29,6 @@ export default function Home() {
   const { jobs } = useActiveChecks();
   const { pick, busy } = usePickCheck();
   const [latest, setLatest] = useState<string | null | undefined>(undefined);
-  const [pinned, setPinned] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -64,13 +65,16 @@ export default function Home() {
     if (finished) void load();
   }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const newest = [...jobs].sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))[0];
-  // A scoop just started here shows at once, before the server's list of running scoops catches up.
-  const id = pinned && !jobs.some((j) => j.id === pinned) ? pinned : newest ? checkOf(newest) : (latest ?? null);
+  // The newest scoop that has ended, not one in progress (it shows on My HQ) or one you cancelled.
+  const newest = jobs
+    .filter((j) => j.status !== "running" && !(j.status === "error" && j.error_code === "cancelled"))
+    .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))[0];
+  const id = newest ? checkOf(newest) : (latest ?? null);
 
+  // A scoop started here shows in progress on My HQ.
   const startCheck = async () => {
     const started = await pick();
-    if (started) setPinned(started);
+    if (started) void goToMyScoops();
   };
 
   // My HQ on the left (the menu, three bars for Settings, is on the right of every screen). Scoops start from Back Tap, the Share sheet, or My HQ's Upload.
@@ -101,8 +105,8 @@ export default function Home() {
     return (
       <>
         {header}
-        {/* Try again on a failed scoop: its new try shows here, as a scoop just started here does. */}
-        <CheckView key={id} id={id} client={client} onRetry={setPinned} />
+        {/* Try again on a failed scoop: its new try shows in progress on My HQ. */}
+        <CheckView key={id} id={id} client={client} onRetry={() => void goToMyScoops()} onInProgress={() => void goToMyScoops()} />
       </>
     );
   }

@@ -1,6 +1,7 @@
 import { Stack, router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Sending, type SendState } from "../components/Sending";
+import { showMyHq } from "../components/TopBar";
 import { checkInputFromShare } from "../lib/incoming";
 import { localCopies, sendProblem, serverProblem } from "../lib/send";
 import { useActiveChecks } from "../lib/activeChecks";
@@ -63,10 +64,11 @@ export default function ShareScreen() {
       setState({ phase: "working", message: mode === "thorough" ? "Starting a thorough scoop…" : "Starting a quick scoop…" });
       const copies = await localCopies(input.images);
       try {
-        const job = await client.check({ ...input, images: copies.images }, mode);
+        await client.check({ ...input, images: copies.images }, mode);
         share.reset();
         refreshChecks();
-        router.replace({ pathname: "/report/[id]", params: { id: job.id } });
+        // It shows in progress on My HQ's top line, which takes this screen's place (the owner asked for this in December 2026).
+        showMyHq();
       } catch (err) {
         started.current = false;
         setState(sendProblem(err, what));
@@ -78,7 +80,7 @@ export default function ShareScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: "Getting the scoop" }} />
+      <Stack.Screen options={{ title: "Starting the scoop" }} />
       <Sending state={state} />
     </>
   );

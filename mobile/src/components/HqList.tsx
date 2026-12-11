@@ -1,10 +1,12 @@
-import { useMemo, useRef } from "react";
-import { Animated, Image, Pressable, StyleSheet, Text, TextInput, View, type HostInstance } from "react-native";
-import { Orbs } from "./Orbs";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Animated, Easing, Image, Pressable, StyleSheet, Text, TextInput, View, type HostInstance } from "react-native";
+import { CancelPopup, RedX, useCancelScoop } from "./CancelScoop";
+import { FLOAT_SCALE, Orbs } from "./Orbs";
 import { useActiveChecks } from "../lib/activeChecks";
-import { progressLine, type ProgressLine as LineState } from "../lib/banner";
-import { glassLook, withAlpha } from "../lib/glass";
+import { progressLine, runningTitle, type ProgressLine as LineState } from "../lib/banner";
+import { brighten, glassLook, withAlpha } from "../lib/glass";
 import { OVERALL, auditTime, label, rowTime, scoreText } from "../lib/labels";
+import { dropCancelled, useCancelledLines, useUnviewed } from "../lib/marksStore";
 import { keptTitle } from "../lib/scoopCache";
 import { keptFilter, keptSearch, type ScoopFilter } from "../lib/scoopFilter";
 import { scorePaint } from "../lib/scoreColor";
@@ -33,9 +35,10 @@ export function rowImage(item: RecordSummary, client: { image(path: string): { u
 }
 
 /**
- * My HQ's header: the line saying whether any scoops are in progress, the three filters, the search
- * box, and any problem reaching the server (Upload is on the left of the title bar: `TopBarUpload`).
- * Drawn without its handlers (a stand-in), nothing in it does anything.
+ * My HQ's header: the line saying whether any scoops are in progress (or that one was cancelled), the
+ * three filters, the search box, and any problem reaching the server (Upload is on the left of the
+ * title bar: `TopBarUpload`). Drawn as a stand-in (not `interactive`, without its handlers), nothing
+ * in it does anything.
  */
 export function HqHeader({
   server,
@@ -44,9 +47,9 @@ export function HqHeader({
   error,
   onToggle,
   onSearch,
-  onProgress,
   onHeight,
   line,
+  interactive = false,
 }: {
   server: boolean;
   filter: ScoopFilter;
@@ -54,22 +57,22 @@ export function HqHeader({
   error: string | null;
   onToggle?(key: keyof ScoopFilter): void;
   onSearch?(text: string): void;
-  /** Tapping the in-progress line: the scoop in progress (the newest, when there are several), and the line, where its arm leaves from. */
-  onProgress?(id: string, view: HostInstance | null): void;
   /** Told the header's height, with the room under it. */
   onHeight?(h: number): void;
   /** While a scoop that has just finished moves from the in-progress line into the list (`LineArrival`). */
   line?: LineArrival | null;
+  /** My HQ itself (not a stand-in): the red ✕ cancels, and the floating spheres turn when tapped. */
+  interactive?: boolean;
 }) {
   const c = useColors();
   return (
     <View style={styles.head} onLayout={onHeight ? (e) => onHeight(e.nativeEvent.layout.height + LIST.headGap) : undefined}>
-      {server ? <ProgressLine onOpen={onProgress} arrival={line ?? null} /> : null}
-      {/* Which scoops to list: Products and Posts start checked, Score 70+ unchecked (the owner asked for these in December 2026). */}
+      {server ? <ProgressLine arrival={line ?? null} interactive={interactive} /> : null}
+      {/* Which scoops to list: Posts, Products and Score 70+, in that order (the owner asked for these in December 2026); Posts and Products start checked, Score 70+ unchecked. */}
       {server ? (
         <View style={styles.filters} accessibilityRole="toolbar" accessibilityLabel="Filter scoops">
-          <FilterBox label="Products" checked={filter.products} color={c.hue.violet} onPress={onToggle ? () => onToggle("products") : undefined} />
           <FilterBox label="Posts" checked={filter.posts} color={c.hue.sky} onPress={onToggle ? () => onToggle("posts") : undefined} />
+          <FilterBox label="Products" checked={filter.products} color={c.hue.violet} onPress={onToggle ? () => onToggle("products") : undefined} />
           <FilterBox label="Score 70+" checked={filter.high} color={c.accent} onPress={onToggle ? () => onToggle("high") : undefined} />
         </View>
       ) : null}
@@ -85,47 +88,83 @@ export function HqHeader({
 
 /**
  * The line at the top of My HQ saying whether any scoops are in progress (the owner asked for it in
- * December 2026, in place of the status banner there, whose coming and going made the list jump):
- * "Scoop in progress" (or how many) in teal, then each one's title as soon as its report names it
- * ("Scoop in progress: Shark on Flooded I-95"; the owner asked for this in December 2026), with
- * small spheres circling at its end. Tapping it moves along the arm to the scoop (the newest, when
- * there are several). With none in progress, no words: just the three spheres in the middle of the
- * line, floating where they are instead of circling, since circling means something is loading (the
- * owner asked for this in December 2026). It's always there, one line tall, so the list never moves
- * when a scoop starts or finishes. When one finishes while My HQ is on screen, the line holds it until
- * its row is ready, and the scoop then moves down into the list (`LineArrival`, `ArrivingLine`).
+ * December 2026, in place of the status banner there, whose coming and going made the list jump): a
+ * red ✕, then "Scoop in progress" (or how many) in teal, then each one's title as soon as its report
+ * names it ("Scoop in progress: Shark on Flooded I-95"), with small spheres circling at its end.
+ * Scoops in progress have no screen of their own: they process here, and move into the list when
+ * they're done (the owner asked for this in December 2026). The red ✕ asks "Cancel Scoop?" and
+ * cancels the newest one (`CancelScoop.tsx`); the line then says "Cancelled scoop: …" until the red ✕
+ * is tapped again. With none in progress, no words: just the three spheres in the middle of the line,
+ * 50% larger, floating where they are instead of circling, since circling means something is loading;
+ * tap them and they float the other way (the owner asked for these in December 2026). It's always
+ * there, one line tall, so the list never moves when a scoop starts, finishes or is cancelled. When
+ * one finishes while My HQ is on screen, the line holds it until its row is ready, and the scoop then
+ * moves down into the list (`LineArrival`, `ArrivingLine`).
  */
-function ProgressLine({ onOpen, arrival }: { onOpen?(id: string, view: HostInstance | null): void; arrival: LineArrival | null }) {
+function ProgressLine({ arrival, interactive }: { arrival: LineArrival | null; interactive: boolean }) {
   const c = useColors();
   const { reduceMotion } = useSettings();
   const { jobs } = useActiveChecks();
-  const view = useRef<HostInstance>(null);
+  const cancelled = useCancelledLines();
+  const cancel = useCancelScoop();
+  const [asking, setAsking] = useState<{ id: string; title: string | null } | null>(null);
+  // A scoop just cancelled leaves the line at once, before the server's list catches up.
+  const live = useMemo(() => (cancelled.length ? jobs.filter((j) => !cancelled.some((x) => x.id === j.id)) : jobs), [jobs, cancelled]);
   // Held as it was while the scoop that has just finished waits for its row; then as it is now,
   // fading in as the scoop moves away.
-  const line = arrival?.held ?? progressLine(jobs, keptTitle);
+  const line = arrival?.held ?? progressLine(live, keptTitle);
+  // A scoop you cancelled says so on the line, the newest first, until its red ✕ is tapped again.
+  const notice = arrival?.held ? null : (cancelled[0] ?? null);
   const titles = line ? line.titles.join(", ") : "";
-  const said = !line ? "No scoops in progress" : titles ? `${line.label}: ${titles}` : line.label;
-  const tappable = Boolean(line && onOpen && !arrival?.held);
+  const said = notice
+    ? `Cancelled scoop${notice.title ? `: ${notice.title}` : ""}`
+    : !line
+      ? "No scoops in progress"
+      : titles
+        ? `${line.label}: ${titles}`
+        : line.label;
+  const newest = line ? live.find((j) => j.id === line.id) : undefined;
+  const canCancel = Boolean(line && interactive && !arrival?.held);
   return (
     <Animated.View style={arrival?.fade ? { opacity: arrival.fade } : null}>
-      <Pressable
-        ref={view}
-        onPress={tappable ? () => onOpen!(line!.id, view.current) : undefined}
-        disabled={!tappable}
-        accessibilityRole={line ? "button" : "text"}
-        accessibilityLabel={said}
-        accessibilityHint={line ? "Opens the scoop in progress" : undefined}
-        hitSlop={{ top: 4, bottom: 4 }}
-        style={({ pressed }) => [styles.progress, line ? null : styles.progressIdle, { opacity: pressed ? 0.55 : 1 }]}
-      >
-        {line ? (
-          <Text ref={arrival?.textRef} style={[styles.progressText, { color: c.accent }]} numberOfLines={1}>
-            {titles ? `${line.label}: ` : line.label}
-            {titles ? <Text style={[styles.progressTitle, { color: c.text }]}>{titles}</Text> : null}
-          </Text>
-        ) : null}
-        <Orbs reduceMotion={reduceMotion} small floating={!line} />
-      </Pressable>
+      <View style={[styles.progress, line || notice ? null : styles.progressIdle]}>
+        {notice ? (
+          <>
+            <RedX label={`Remove the line for the cancelled scoop${notice.title ? `, ${notice.title}` : ""}`} onPress={interactive ? () => dropCancelled(notice.id) : undefined} />
+            <Text style={[styles.progressText, { color: c.text3 }]} numberOfLines={1} accessibilityLabel={said}>
+              {notice.title ? "Cancelled scoop: " : "Cancelled scoop"}
+              {notice.title ? <Text style={[styles.progressTitle, { color: c.text2 }]}>{notice.title}</Text> : null}
+            </Text>
+          </>
+        ) : line ? (
+          <>
+            <RedX
+              label={line.ids.length > 1 ? "Cancel the newest scoop in progress" : "Cancel this scoop"}
+              onPress={canCancel ? () => setAsking({ id: line.id, title: newest ? runningTitle(newest, keptTitle) : null }) : undefined}
+            />
+            <Text ref={arrival?.textRef} style={[styles.progressText, { color: c.accent }]} numberOfLines={1} accessibilityLabel={said}>
+              {titles ? `${line.label}: ` : line.label}
+              {titles ? <Text style={[styles.progressTitle, { color: c.text }]}>{titles}</Text> : null}
+            </Text>
+            <Orbs reduceMotion={reduceMotion} small />
+          </>
+        ) : (
+          <View accessible accessibilityRole="text" accessibilityLabel={said} style={styles.idleSpot}>
+            <Orbs reduceMotion={reduceMotion} scale={FLOAT_SCALE} floating turnable={interactive} />
+          </View>
+        )}
+      </View>
+      {interactive ? (
+        <CancelPopup
+          visible={asking !== null}
+          onClose={() => setAsking(null)}
+          onYes={() => {
+            const which = asking;
+            setAsking(null);
+            if (which) void cancel(which.id, which.title);
+          }}
+        />
+      ) : null}
     </Animated.View>
   );
 }
@@ -288,6 +327,7 @@ export function ReportRow({
 }) {
   const slab = useRef<HostInstance>(null);
   const c = useColors();
+  const { reduceMotion } = useSettings();
   // Red, orange, yellow or green by the score as shown, shaded within each (the owner asked for these in December 2026).
   const paint = scorePaint(item.trust_score, item.rating, c);
   const [ratingLabel] = label(OVERALL, item.rating);
@@ -295,8 +335,13 @@ export function ReportRow({
   const title = auditTitle(item);
   // Product scoops are light purple, post scoops light blue (the owner asked for this in December 2026).
   const what = scoopKind(item);
-  const tint = what === "nothing" ? null : c.kind[what];
-  const look = glassLook(what === "products" ? c.hue.violet : what === "posts" ? c.hue.sky : c.text3, c.glass);
+  const hue = what === "products" ? c.hue.violet : what === "posts" ? c.hue.sky : c.text3;
+  // A new scoop not yet opened glows 50% brighter, with a sparkle, until it's opened (the owner asked
+  // for this in December 2026; lib/marks.ts).
+  const fresh = useUnviewed(item);
+  const look = glassLook(hue, c.glass, fresh ? "strong" : "normal");
+  const kind = what === "nothing" ? null : c.kind[what];
+  const tint = kind && fresh ? { bg: brighten(kind.bg, BRIGHTER), border: brighten(kind.border, BRIGHTER) } : kind;
   return (
     <View
       style={styles.slab}
@@ -327,7 +372,7 @@ export function ReportRow({
         })}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${what === "products" ? "Product scoop" : what === "posts" ? "Post scoop" : "Scoop"}, ${auditTime(item.created_at)}. ${title}. ${ratingLabel}${item.rating === "nothing_to_check" ? "" : `, trust score ${scoreText(item.trust_score, item.rating)}`}${item.disputed ? ", disputed" : ""}.`}
+          accessibilityLabel={`${fresh ? "New. " : ""}${what === "products" ? "Product scoop" : what === "posts" ? "Post scoop" : "Scoop"}, ${auditTime(item.created_at)}. ${title}. ${ratingLabel}${item.rating === "nothing_to_check" ? "" : `, trust score ${scoreText(item.trust_score, item.rating)}`}${item.disputed ? ", disputed" : ""}.`}
           onPress={onOpen ? () => onOpen(item.id, slab.current) : undefined}
           style={({ pressed }) => [
             styles.row,
@@ -356,7 +401,64 @@ export function ReportRow({
             <Text style={[styles.pillText, { color: paint.color }]}>{scoreText(item.trust_score, item.rating)}</Text>
           </View>
         </Pressable>
+        {fresh ? <Sparkle color={hue} reduceMotion={reduceMotion} /> : null}
       </Animated.View>
+    </View>
+  );
+}
+
+/**
+ * At the bottom of My HQ's list while 20 more scoops come from your troonooz server (the owner asked
+ * for this in December 2026): the three spheres circling, with "More loading..." under them.
+ */
+export function MoreLoading({ reduceMotion }: { reduceMotion: boolean }) {
+  const c = useColors();
+  return (
+    <View style={styles.more} accessible accessibilityRole="progressbar" accessibilityLabel="More loading">
+      <Orbs reduceMotion={reduceMotion} scale={MORE_SCALE} />
+      <Text style={[styles.moreText, { color: c.text2 }]}>More loading...</Text>
+    </View>
+  );
+}
+
+/** The spheres under My HQ's list while more scoops load: half the size of a running scoop's. */
+const MORE_SCALE = 0.5;
+
+/** How much brighter a new scoop's row is until it has been opened (the owner asked for 50% brighter, December 2026). */
+const BRIGHTER = 1.5;
+/** One twinkle of a new scoop's sparkle (ms). */
+const SPARKLE_MS = 1700;
+
+/**
+ * The sparkle at the top-left corner of a new scoop's row until the scoop has been opened (the owner
+ * asked for it in December 2026): a white four-pointed star glowing in the row's color, twinkling and
+ * turning, with a smaller one beside it twinkling out of step. Still with Reduce Motion.
+ */
+function Sparkle({ color, reduceMotion }: { color: string; reduceMotion: boolean }) {
+  const t = useRef(new Animated.Value(0.5)).current;
+  useEffect(() => {
+    if (reduceMotion) {
+      t.setValue(0.5);
+      return;
+    }
+    t.setValue(0);
+    const loop = Animated.loop(Animated.timing(t, { toValue: 1, duration: SPARKLE_MS, easing: Easing.linear, useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [reduceMotion, t]);
+  const twinkle = useMemo(() => {
+    const at = (out: number[]) => t.interpolate({ inputRange: [0, 0.5, 1], outputRange: out });
+    return {
+      // A four-pointed star looks the same a quarter turn round, so the turn loops without a jump.
+      big: { opacity: at([0.6, 1, 0.6]), transform: [{ scale: at([0.75, 1.15, 0.75]) }, { rotate: t.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "90deg"] }) }] },
+      small: { opacity: at([1, 0.35, 1]), transform: [{ scale: at([1, 0.6, 1]) }] },
+    };
+  }, [t]);
+  const glow = { textShadowColor: withAlpha(color, 0.95), textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 6 };
+  return (
+    <View pointerEvents="none" style={styles.sparkle} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <Animated.Text style={[styles.sparkleBig, glow, twinkle.big]}>✦</Animated.Text>
+      <Animated.Text style={[styles.sparkleSmall, glow, twinkle.small]}>✦</Animated.Text>
     </View>
   );
 }
@@ -390,10 +492,12 @@ export const styles = StyleSheet.create({
   list: { paddingHorizontal: LIST.padX, paddingTop: LIST.padTop, paddingBottom: 80, gap: LIST.gap },
   head: { gap: 8, marginBottom: LIST.headGap },
   // The in-progress line: always one line tall, so the list under it never moves.
-  progress: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, height: 34, paddingHorizontal: 4 },
+  progress: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, height: 34, paddingHorizontal: 4 },
   // With no scoop in progress: just the spheres, in the middle.
   progressIdle: { justifyContent: "center" },
-  progressText: { flexShrink: 1, fontSize: 16, lineHeight: 21, fontWeight: "600" },
+  idleSpot: { alignItems: "center", justifyContent: "center" },
+  // Right after the red ✕, taking the room up to the spheres.
+  progressText: { flex: 1, fontSize: 16, lineHeight: 21, fontWeight: "600" },
   progressTitle: { fontWeight: "500" },
   // The words moving from the in-progress line into the list: placed by their move, one over the other.
   arriving: { position: "absolute", left: 0, top: 0 },
@@ -415,6 +519,12 @@ export const styles = StyleSheet.create({
   empty: { textAlign: "center", marginTop: 18 },
   slab: { position: "relative" },
   edge: { position: "absolute", left: 0, right: 0, borderRadius: 10, borderWidth: 1 },
+  more: { alignItems: "center", gap: 6, paddingTop: 14, paddingBottom: 6 },
+  moreText: { fontSize: 14, fontWeight: "600" },
+  // A new scoop's sparkle, over the row's top-left corner.
+  sparkle: { position: "absolute", left: -8, top: -11, width: 30, height: 26 },
+  sparkleBig: { position: "absolute", left: 0, top: 0, fontSize: 17, lineHeight: 20, color: "#ffffff" },
+  sparkleSmall: { position: "absolute", left: 15, top: 11, fontSize: 9, lineHeight: 11, color: "#ffffff" },
   row: { flexDirection: "row", alignItems: "center", gap: 9, paddingVertical: 4, paddingLeft: 5, paddingRight: 6, borderRadius: 10, borderWidth: 1 },
   thumb: { width: 28, height: 28, borderRadius: 6 },
   rowLine: { flex: 1, lineHeight: 19 },

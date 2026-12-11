@@ -10,11 +10,13 @@ const job = (id: string, startedAt: string, status: ActiveJob["status"] = "runni
   last_event: null,
 });
 
-describe("opening a new audit by itself", () => {
-  it("doesn't treat audits already running when the list first arrives as new", () => {
+describe("showing a scoop in progress on My HQ by itself", () => {
+  it("offers a scoop already running when the list first arrives once, as the first", () => {
     const first = auditToOpen([job("a", "2026-12-03T10:00:00Z")], undefined);
-    expect(first.open).toBeNull();
+    expect(first.open?.id).toBe("a");
+    expect(first.first).toBe(true);
     expect(auditToOpen([job("a", "2026-12-03T10:00:00Z")], first.seen).open).toBeNull();
+    expect(auditToOpen([job("a", "2026-12-03T10:00:00Z", "done")], undefined).open).toBeNull();
   });
 
   it("opens an audit that starts later, once", () => {
@@ -34,14 +36,15 @@ describe("opening a new audit by itself", () => {
     expect(auditToOpen(jobs, r.seen).open).toBeNull();
   });
 
-  it("goes to the audit, except where it already shows or a screen is busy", () => {
-    const a = job("abc", "2026-12-03T10:00:00Z");
-    expect(jumpFor("/history", a, null)).toBe("open");
-    expect(jumpFor("/report/older", a, "older")).toBe("open");
-    expect(jumpFor("/backtap", a, null)).toBe("open");
-    expect(jumpFor("/", a, null)).toBe("stay");
-    expect(jumpFor("/report/abc", a, null)).toBe("stay");
-    expect(jumpFor("/history", a, "abc")).toBe("stay");
-    for (const busy of ["/scan", "/share", "/settings"]) expect(jumpFor(busy, a, null)).toBe("wait");
+  it("goes to My HQ, where it shows in progress, unless you're there or a screen is busy", () => {
+    expect(jumpFor("/")).toBe("open");
+    expect(jumpFor("/report/older")).toBe("open");
+    expect(jumpFor("/backtap")).toBe("open");
+    expect(jumpFor("/history")).toBe("stay");
+    for (const busy of ["/scan", "/share", "/settings"]) expect(jumpFor(busy)).toBe("wait");
+    // One already running when the app opens: My HQ only from the main screen, not over a scoop opened from a notification.
+    expect(jumpFor("/", true)).toBe("open");
+    expect(jumpFor("/report/older", true)).toBe("stay");
+    expect(jumpFor("/history", true)).toBe("stay");
   });
 });

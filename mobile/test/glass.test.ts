@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GLASS, fanOf, glassLook, mix, panePose, withAlpha } from "../src/lib/glass";
+import { GLASS, brighten, fanOf, glassLook, mix, panePose, withAlpha } from "../src/lib/glass";
 import { rotate } from "../src/lib/tree3d";
 
 const DEG = Math.PI / 180;
@@ -65,5 +65,15 @@ describe("glass screens", () => {
     expect(normal.shadow.split(/,(?![^()]*\))/).length).toBe(3);
     expect(normal.shadow).toContain("inset");
     expect(normal.sheen).toBe(theme.sheen);
+  });
+});
+
+describe("a new scoop's row, 50% brighter", () => {
+  it("scales each of red, green and blue by half again, kept within range", () => {
+    expect(brighten("#291943", 1.5)).toBe("#3e2665");
+    expect(brighten("#e9e1ff", 1.5)).toBe("#ffffff");
+    expect(brighten("#000", 1.5)).toBe("#000000");
+    // Other kinds of color come back as they are.
+    expect(brighten("rgba(1, 2, 3, 0.5)", 1.5)).toBe("rgba(1, 2, 3, 0.5)");
   });
 });

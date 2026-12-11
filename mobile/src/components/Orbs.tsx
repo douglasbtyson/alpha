@@ -1,11 +1,14 @@
+import * as Haptics from "expo-haptics";
 import { useEffect, useMemo, useRef } from "react";
-import { Animated, Easing, StyleSheet, View } from "react-native";
+import { Animated, Easing, Platform, Pressable, StyleSheet, View } from "react-native";
 import { mix, withAlpha } from "../lib/glass";
 import { FLOAT, ORBS, floatPose, floatTrack, orbBox, orbPose, orbTrack } from "../lib/orbs";
 import { useColors } from "../lib/theme";
 
 /** The small spheres on My HQ's in-progress line: the same ring, about a third the size. */
-const SMALL = 0.32;
+export const SMALL = 0.32;
+/** The spheres floating at rest in the middle of My HQ's top line: 50% larger than the circling ones (the owner asked for this in December 2026). */
+export const FLOAT_SCALE = SMALL * 1.5;
 
 /**
  * Three glowing spheres circling a tilted ring, at the bottom of a running scoop's glass screen, to
@@ -13,13 +16,30 @@ const SMALL = 0.32;
  * lit from the top left, glows in its own color (violet, blue, sky), and is bigger and brighter as it
  * comes round to the front (lib/orbs.ts). With Reduce Motion they stay still. `small`: about a third
  * the size, with no room around them, on My HQ's in-progress line (the line says what they mean, so
- * they aren't read out on their own). `floating`: nothing is loading, so they don't circle: they
- * rest where the ring stopped and slowly float there (`FLOAT`).
+ * they aren't read out on their own); `scale` sets the size outright. `floating`: nothing is loading,
+ * so they don't circle: they rest where the ring stopped and slowly float there (`FLOAT`); with
+ * `turnable`, a tap sends them floating the other way (the owner asked for this in December 2026).
  */
-export function Orbs({ reduceMotion, small = false, floating = false }: { reduceMotion: boolean; small?: boolean; floating?: boolean }) {
+export function Orbs({
+  reduceMotion,
+  small = false,
+  scale,
+  floating = false,
+  turnable = false,
+}: {
+  reduceMotion: boolean;
+  small?: boolean;
+  scale?: number;
+  floating?: boolean;
+  turnable?: boolean;
+}) {
   const c = useColors();
   const t = useRef(new Animated.Value(0)).current;
-  const k = small ? SMALL : 1;
+  // Floating, they run along their drift forward or backward (taps turn them round), one rise and
+  // fall at a time, so the phone only ever works out a few seconds of it.
+  const heading = useRef<1 | -1>(1);
+  const k = scale ?? (small ? SMALL : 1);
+  const tiny = small || scale !== undefined;
   const box = useMemo(() => {
     const full = orbBox();
     return { width: Math.ceil(full.width * k), height: Math.ceil(full.height * k) };
@@ -35,56 +55,90 @@ export function Orbs({ reduceMotion, small = false, floating = false }: { reduce
   const size = ORBS.size * k;
   const colors = [c.hue.violet, c.hue.blue, c.hue.sky];
 
+  /** Floats on from `from` (0–1 of a rise and fall) to the end of it the way they're heading, then round again. */
+  const floatOn = (from: number) => {
+    const to = heading.current === 1 ? 1 : 0;
+    t.setValue(from);
+    Animated.timing(t, { toValue: to, duration: Math.max(16, Math.abs(to - from) * FLOAT.ms), easing: Easing.linear, useNativeDriver: true }).start(({ finished }) => {
+      // Round again from the other end, which is the same place.
+      if (finished) floatOn(to === 1 ? 0 : 1);
+    });
+  };
+
   useEffect(() => {
     if (reduceMotion) {
       t.setValue(0.1);
       return;
     }
+    if (floating) {
+      floatOn(0);
+      return () => t.stopAnimation();
+    }
     t.setValue(0);
-    const loop = Animated.loop(Animated.timing(t, { toValue: 1, duration: floating ? FLOAT.ms : ORBS.turnMs, easing: Easing.linear, useNativeDriver: true }));
+    const loop = Animated.loop(Animated.timing(t, { toValue: 1, duration: ORBS.turnMs, easing: Easing.linear, useNativeDriver: true }));
     loop.start();
     return () => loop.stop();
-  }, [reduceMotion, t, floating]);
+  }, [reduceMotion, t, floating]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Sends them floating the other way, from just where they are. */
+  const turn = () => {
+    if (reduceMotion) return;
+    if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
+    t.stopAnimation((at) => {
+      heading.current = heading.current === 1 ? -1 : 1;
+      floatOn(at);
+    });
+  };
+
+  const spheres = (
+    <View style={{ width: box.width, height: box.height }} pointerEvents="none">
+      {tracks.map((track, i) => {
+        const color = colors[i % colors.length]!;
+        const pose = reduceMotion ? (floating ? floatPose(i, 0) : orbPose(i, 0.1)) : null;
+        const still = pose ? { ...pose, x: pose.x * k, y: pose.y * k } : null;
+        const along = (out: number[]) => t.interpolate({ inputRange: track.at, outputRange: out });
+        return (
+          <Animated.View
+            key={i}
+            style={[
+              styles.orb,
+              {
+                left: box.width / 2 - size / 2,
+                top: box.height / 2 - size / 2,
+                width: size,
+                height: size,
+                borderRadius: size / 2,
+                backgroundColor: color,
+                // Lit from the top left, darker underneath, so each reads as a sphere.
+                backgroundImage: `radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.95) 0%, ${color} 46%, ${mix(color, "#000000", 0.45)} 100%)`,
+                boxShadow: `0px 0px ${tiny ? Math.max(5, 15 * k) : 12}px ${withAlpha(color, 0.9)}`,
+                opacity: still ? still.opacity : along(track.opacity),
+                transform: still
+                  ? [{ translateX: still.x }, { translateY: still.y }, { scale: still.scale }]
+                  : [{ translateX: along(track.x) }, { translateY: along(track.y) }, { scale: along(track.scale) }],
+              },
+            ]}
+          />
+        );
+      })}
+    </View>
+  );
 
   return (
     <View
-      style={small ? null : styles.row}
-      accessible={!small}
-      accessibilityRole={small ? undefined : "progressbar"}
-      accessibilityLabel={small ? undefined : "Still getting the scoop"}
-      importantForAccessibility={small ? "no-hide-descendants" : "auto"}
+      style={tiny ? null : styles.row}
+      accessible={!tiny}
+      accessibilityRole={tiny ? undefined : "progressbar"}
+      accessibilityLabel={tiny ? undefined : "Still getting the scoop"}
+      importantForAccessibility={tiny ? "no-hide-descendants" : "auto"}
     >
-      <View style={{ width: box.width, height: box.height }} pointerEvents="none">
-        {tracks.map((track, i) => {
-          const color = colors[i % colors.length]!;
-          const pose = reduceMotion ? (floating ? floatPose(i, 0) : orbPose(i, 0.1)) : null;
-          const still = pose ? { ...pose, x: pose.x * k, y: pose.y * k } : null;
-          const along = (out: number[]) => t.interpolate({ inputRange: track.at, outputRange: out });
-          return (
-            <Animated.View
-              key={i}
-              style={[
-                styles.orb,
-                {
-                  left: box.width / 2 - size / 2,
-                  top: box.height / 2 - size / 2,
-                  width: size,
-                  height: size,
-                  borderRadius: size / 2,
-                  backgroundColor: color,
-                  // Lit from the top left, darker underneath, so each reads as a sphere.
-                  backgroundImage: `radial-gradient(circle at 34% 30%, rgba(255, 255, 255, 0.95) 0%, ${color} 46%, ${mix(color, "#000000", 0.45)} 100%)`,
-                  boxShadow: `0px 0px ${small ? 5 : 12}px ${withAlpha(color, 0.9)}`,
-                  opacity: still ? still.opacity : along(track.opacity),
-                  transform: still
-                    ? [{ translateX: still.x }, { translateY: still.y }, { scale: still.scale }]
-                    : [{ translateX: along(track.x) }, { translateY: along(track.y) }, { scale: along(track.scale) }],
-                },
-              ]}
-            />
-          );
-        })}
-      </View>
+      {turnable && floating ? (
+        <Pressable onPress={turn} hitSlop={{ top: 10, bottom: 10, left: 24, right: 24 }}>
+          {spheres}
+        </Pressable>
+      ) : (
+        spheres
+      )}
     </View>
   );
 }
