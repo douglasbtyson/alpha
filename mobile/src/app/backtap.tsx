@@ -9,7 +9,8 @@ import { Body, Bullet, Button, Card, SectionLabel } from "../components/ui";
 import { ApiError, type Client } from "../lib/api";
 import { SCAN_URL } from "../lib/incoming";
 import { notificationsAvailable } from "../lib/notifications";
-import { shortcutLink, type SetupStep, type StepId } from "../lib/setup";
+import { addsBuiltIn, shortcutLink, shortcutToAdd, type SetupStep, type StepId } from "../lib/setup";
+import { openAppSettings, openNotificationSettings, openShortcut } from "../lib/setupActions";
 import { useSettings } from "../lib/settings";
 import { useSetupStatus } from "../lib/setupStatus";
 import { shareAvailable } from "../lib/share";
@@ -18,10 +19,11 @@ import { useColors } from "../lib/theme";
 /**
  * Setting up a double-tap on the back of the iPhone to scoop what's on screen, as close to one tap
  * per step as iOS allows. Apps can't change their own banner style, turn on Back Tap, or add a
- * shortcut by themselves, so each step does what an app can (ask for notifications, open troonooz's
- * page in Settings, open a shared shortcut so Shortcuts offers Add Shortcut) and says where to tap.
- * At the top, a checklist says which steps are done, and links to each one that isn't. Opened with
- * `?step=banners` (from Settings), it goes straight to that step.
+ * shortcut by themselves, so each step has a link that does what an app can (ask for notifications,
+ * open troonooz's notification settings, open the shared shortcut so Shortcuts offers Add Shortcut,
+ * open the iPhone's Settings) and says what's left to tap (the owner asked for a link for each step
+ * in December 2026). At the top, a checklist says which steps are done, and links to each one that
+ * isn't. Opened with `?step=banners`, it goes straight to that step.
  */
 export default function BackTapSetup() {
   const c = useColors();
@@ -31,7 +33,14 @@ export default function BackTapSetup() {
   const byId = Object.fromEntries(status.steps.map((s) => [s.id, s])) as Record<StepId, SetupStep>;
   const done = (id: StepId) => byId[id].state === "done";
   const banners = status.check?.facts.banners ?? null;
-  const link = status.check?.shortcutUrl ?? null;
+  // Until notifications are allowed (step 1), there's no banner style to choose in Settings.
+  const permission = status.check?.facts.permission ?? null;
+  const notAllowedYet = permission === "denied" || permission === "undetermined";
+  // The shortcut link the owner saved on the server, if any, and the one step 3's button opens: that one, else the shortcut that comes with troonooz.
+  const saved = status.check?.shortcutUrl ?? null;
+  const link = shortcutToAdd(saved);
+  const builtIn = addsBuiltIn(saved);
+  const owner = useIsOwner(client);
 
   // Where each step's card is on the page, so the checklist can scroll to it.
   const scroll = useRef<ScrollViewInstance>(null);
@@ -61,10 +70,17 @@ export default function BackTapSetup() {
       </Text>
       {notificationsAvailable ? (
         <>
-          <Body muted>
-            Double-tap the back of your iPhone in any app and keep scrolling. troonooz gets the scoop on what's on screen: a notification says "Tap for troonooz review" at once, shows each step, then
-            the verdict. Tap it any time to watch the scoop in troonooz. Four steps, most of them one tap.
-          </Body>
+          {builtIn ? (
+            <Body muted>
+              Double-tap the back of your iPhone in any app: troonooz opens and gets the scoop on what's on screen. Once it has started you can go back to what you were doing: a notification shows
+              each step, then the verdict. Four steps, most of them one tap.
+            </Body>
+          ) : (
+            <Body muted>
+              Double-tap the back of your iPhone in any app and keep scrolling. troonooz gets the scoop on what's on screen: a notification says "Tap for troonooz review" at once, shows each step, then
+              the verdict. Tap it any time to watch the scoop in troonooz. Four steps, most of them one tap.
+            </Body>
+          )}
 
           <Card style={styles.card}>
             <View style={styles.statusHead}>
@@ -75,7 +91,7 @@ export default function BackTapSetup() {
                 {status.summary.text}
               </Text>
             </View>
-            <SetupChecklist steps={status.steps} onGo={goTo} />
+            <SetupChecklist steps={status.steps} onGo={(step) => goTo(step.id)} />
           </Card>
 
           <Step n={1} title="Turn on notifications" done={done("notifications")} onLayout={placed("notifications")}>
@@ -85,12 +101,14 @@ export default function BackTapSetup() {
           <Step n={2} title="Keep banners on screen" done={done("banners")} onLayout={placed("banners")}>
             {banners === "persistent" ? (
               <Body muted>Done. troonooz's banner stays at the top until you swipe it away or the next step replaces it.</Body>
+            ) : notAllowedYet ? (
+              <Body muted>Turn on notifications first (step 1). Then this step is one button and two taps.</Body>
             ) : (
               <>
                 <Body>So each step of a scoop stays at the top of the screen until the next one replaces it.</Body>
-                <Button title="Open troonooz in Settings" kind="secondary" onPress={() => void Linking.openSettings()} style={styles.gap} />
+                <Button title="Open notification settings" kind="secondary" onPress={openNotificationSettings} style={styles.gap} />
                 <Body muted style={styles.small}>
-                  Then tap Notifications → Banner Style → Persistent{banners === "off" ? " (turn on Banners first)" : ""}, and come back here.
+                  Then tap Banner Style → Persistent{banners === "off" ? " (turn on Banners first)" : ""}, and come back here. If Settings opens on troonooz's main page instead, tap Notifications first.
                 </Body>
               </>
             )}
@@ -99,18 +117,18 @@ export default function BackTapSetup() {
           <Step n={3} title="Add the shortcut" done={done("shortcut")} onLayout={placed("shortcut")}>
             {done("shortcut") ? (
               <Body muted>{byId.shortcut.detail}</Body>
-            ) : link ? (
+            ) : (
               <>
-                <Body>Tap the button, then tap Add Shortcut in the Shortcuts app.</Body>
-                <Button title="Add the troonooz shortcut" onPress={() => void Linking.openURL(link).catch(() => {})} style={styles.gap} />
+                <Body>Tap the button, then tap Add Shortcut in the Shortcuts app. There's nothing to make by hand.</Body>
+                <Button title="Add the troonooz shortcut" onPress={() => openShortcut(link)} style={styles.gap} />
                 <Body muted style={styles.small}>
-                  Already added it? Go on to step 4, then double-tap to try it: this step turns green once the shortcut sends a scoop.
+                  {builtIn ? "It takes a screenshot and opens troonooz, which gets the scoop. " : ""}Already added it? Go on to step 4, then double-tap to try it: this step turns green once the shortcut sends a
+                  scoop.
                 </Body>
               </>
-            ) : (
-              <ShortcutSteps server={server} />
             )}
-            {client && status.check?.serverAnswered ? <SaveShortcut client={client} url={link} onSaved={status.setShortcutUrl} /> : null}
+            {builtIn ? <PasteTip used={done("shortcut")} /> : null}
+            {client && owner && status.check?.serverAnswered ? <SaveShortcut client={client} url={saved} onSaved={status.setShortcutUrl} /> : null}
           </Step>
 
           <Step n={4} title="Turn on Back Tap" done={done("backtap")} onLayout={placed("backtap")}>
@@ -122,7 +140,8 @@ export default function BackTapSetup() {
         <>
           <Body muted>Double-tap the back of your iPhone in any app and troonooz gets the scoop on what's on screen. Setup takes about two minutes.</Body>
           <Step n={1} title="Add the shortcut">
-            <OpenAppShortcut />
+            <Body>Tap the button, then tap Add Shortcut in the Shortcuts app.</Body>
+            <Button title="Add the troonooz shortcut" onPress={() => openShortcut(link)} style={styles.gap} />
           </Step>
           <Step n={2} title="Turn on Back Tap">
             <BackTapPath />
@@ -138,28 +157,81 @@ export default function BackTapSetup() {
         <Bullet>Already have the older shortcut that sends screenshots straight to your computer? It keeps working. To open its results in this app, change the key in its Get Dictionary Value action from open_url to app_url.</Bullet>
       </Card>
 
+      <Text style={[styles.subtitle, { color: c.text }]} accessibilityRole="header">
+        Or make the shortcut by hand
+      </Text>
+      <Card style={styles.card}>
+        <SectionLabel>The one that opens troonooz</SectionLabel>
+        <OpenAppShortcut />
+        <Body muted style={styles.small}>
+          Stay in troonooz until the scoop has started: leaving while it's still sending the screenshot can stop it.
+        </Body>
+      </Card>
       {notificationsAvailable ? (
-        <>
-          <Text style={[styles.subtitle, { color: c.text }]} accessibilityRole="header">
-            Or: open troonooz and watch the scoop live
-          </Text>
-          <Card style={styles.card}>
-            <OpenAppShortcut />
-            <Body muted style={styles.small}>
-              Stay in troonooz until the scoop has started: leaving while it's still sending the screenshot can stop it.
-            </Body>
-          </Card>
-        </>
+        <Card style={styles.card}>
+          <SectionLabel>The one that keeps you scrolling</SectionLabel>
+          <ShortcutSteps server={server} />
+        </Card>
       ) : null}
     </ScrollView>
   );
 }
 
-/** Making the shortcut by hand. It sends the screenshot straight to your server, so troonooz doesn't need to open. */
+/**
+ * Whether this iPhone is the owner's, or someone's the owner shares troonooz with: null until the
+ * server has said, and the owner's when it doesn't say (a server from before people were kept apart).
+ */
+function useIsOwner(client: Client | null): boolean | null {
+  const [owner, setOwner] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    if (!client) return;
+    client
+      .health()
+      .then((h) => {
+        if (alive) setOwner(h.you?.owner ?? true);
+      })
+      .catch(() => {
+        // Not reachable just now: the part only the owner sees stays hidden.
+      });
+    return () => {
+      alive = false;
+    };
+  }, [client]);
+  return owner;
+}
+
+/**
+ * troonooz's own shortcut copies the screenshot and troonooz pastes it, which iOS asks about on every
+ * double-tap until Paste from Other Apps is set to Allow. That setting only appears in troonooz's
+ * page in Settings once troonooz has pasted, so the button comes after the first double-tap (`used`).
+ */
+function PasteTip({ used }: { used: boolean }) {
+  if (!used) {
+    return (
+      <Body muted style={styles.small}>
+        The first time you double-tap, iOS asks whether troonooz may paste from Shortcuts: tap Allow Paste.
+      </Body>
+    );
+  }
+  return (
+    <>
+      <Body muted style={styles.small}>
+        If iOS asks to Allow Paste on every double-tap: tap the button, then Paste from Other Apps → Allow.
+      </Body>
+      <Button title="Open troonooz settings" kind="secondary" onPress={openAppSettings} style={styles.gap} />
+    </>
+  );
+}
+
+/** Making the keep-scrolling shortcut by hand. It sends the screenshot straight to your server, so troonooz doesn't need to open. */
 function ShortcutSteps({ server }: { server: string | null }) {
   return (
     <>
-      <Body>In the Shortcuts app, make a shortcut named Scoop with troonooz with these two actions, in order:</Body>
+      <Body>
+        This one sends the screenshot straight to your troonooz server, so troonooz doesn't open: a notification says "Tap for troonooz review" at once, shows each step, then the verdict. In the
+        Shortcuts app, make a shortcut named Scoop with troonooz with these two actions, in order:
+      </Body>
       <View style={styles.gap}>
         <Bullet mark="1.">Take Screenshot</Bullet>
         <Bullet mark="2.">Get Contents of URL, with this address. Tap the arrow and set Method to POST and Request Body to File (the screenshot):</Bullet>
@@ -174,8 +246,9 @@ function ShortcutSteps({ server }: { server: string | null }) {
 }
 
 /**
- * Saves the shared shortcut's iCloud link on your troonooz server, so step 3 is one tap on any iPhone
- * connected to it (a new phone, or after reinstalling).
+ * For the owner: has step 3's button add a shortcut of their own (say, the keep-scrolling one made
+ * by hand) in place of the one that comes with troonooz, on every iPhone connected to their server,
+ * or goes back to troonooz's own. The link is kept on the server; once one is saved, only the owner can change it.
  */
 function SaveShortcut({ client, url, onSaved }: { client: Client; url: string | null; onSaved(url: string | null): void }) {
   const c = useColors();
@@ -196,7 +269,7 @@ function SaveShortcut({ client, url, onSaved }: { client: Client; url: string | 
       }
       const info = await client.saveSetup(copied);
       onSaved(shortcutLink(info?.shortcut_url) ?? copied);
-      setNote({ ok: true, text: "Saved. On any iPhone connected to your troonooz server, step 3 is now one tap." });
+      setNote({ ok: true, text: "Saved. On every iPhone connected to your troonooz server, the button above now adds this shortcut." });
     } catch (err) {
       setNote({ ok: false, text: err instanceof ApiError ? err.message : "Couldn't save the link. Try again." });
     } finally {
@@ -204,15 +277,30 @@ function SaveShortcut({ client, url, onSaved }: { client: Client; url: string | 
     }
   };
 
+  const forget = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      await client.saveSetup(null);
+      onSaved(null);
+      setNote({ ok: true, text: "Done. The button above adds the shortcut that comes with troonooz again." });
+    } catch (err) {
+      setNote({ ok: false, text: err instanceof ApiError ? err.message : "Couldn't change it. Try again." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <View style={[styles.save, { borderTopColor: c.border }]}>
-      <Text style={[styles.saveTitle, { color: c.text }]}>{url ? "Saved for one-tap setup" : "Make it one tap next time"}</Text>
+      <Text style={[styles.saveTitle, { color: c.text }]}>{url ? "Using a shortcut you saved" : "Use a shortcut of your own instead"}</Text>
       <Body muted style={styles.small}>
         {url
-          ? "To change it, copy the new link (in Shortcuts: touch and hold the shortcut, Share, Copy iCloud Link), then tap the button."
-          : "Once your shortcut works: in Shortcuts, touch and hold it, tap Share, then Copy iCloud Link. Come back and tap the button. Anyone with the link can see the shortcut, including your server's address."}
+          ? "The button above adds the shortcut whose link you saved, on every iPhone connected to your troonooz server. To change it, copy the new link (in Shortcuts: touch and hold the shortcut, Share, Copy iCloud Link), then tap the button."
+          : "The button above adds the shortcut that comes with troonooz. To have it add one you made instead, on every iPhone connected to your troonooz server: in Shortcuts, touch and hold yours, tap Share, then Copy iCloud Link. Come back and tap the button. Anyone with the link can see the shortcut, including any server address in it."}
       </Body>
       <Button title={url ? "Replace with the copied link" : "Save the copied link"} kind={url ? "plain" : "secondary"} busy={busy} onPress={() => void save()} style={styles.gap} />
+      {url ? <Button title="Go back to troonooz's own shortcut" kind="plain" disabled={busy} onPress={() => void forget()} /> : null}
       {note ? (
         <Text style={[styles.note, { color: note.ok ? c.tone.good : c.tone.warn }]} accessibilityLiveRegion="polite">
           {note.text}
@@ -222,11 +310,11 @@ function SaveShortcut({ client, url, onSaved }: { client: Client; url: string | 
   );
 }
 
-/** The shortcut that opens troonooz, which sends the screenshot itself and shows the check live. */
+/** The shortcut that opens troonooz, which sends the screenshot itself: what the button in step 3 adds, for making by hand. */
 function OpenAppShortcut() {
   return (
     <>
-      <Body>In the Shortcuts app, make a shortcut with these three actions, in order:</Body>
+      <Body>This is what the shortcut that comes with troonooz does. To make it yourself, in the Shortcuts app, make a shortcut with these three actions, in order:</Body>
       <View style={styles.gap}>
         <Bullet mark="1.">Take Screenshot</Bullet>
         <Bullet mark="2.">Copy to Clipboard</Bullet>
@@ -239,19 +327,27 @@ function OpenAppShortcut() {
       <Body muted style={styles.small}>
         The first time, iOS asks whether troonooz may paste from Shortcuts: tap Allow Paste. To stop it asking, set Paste from Other Apps to Allow in troonooz's settings.
       </Body>
-      <Button title="Open troonooz settings" kind="secondary" onPress={() => void Linking.openSettings()} style={styles.gap} />
+      <Button title="Open troonooz settings" kind="secondary" onPress={openAppSettings} style={styles.gap} />
     </>
   );
 }
 
-/** iOS doesn't let apps open or change the Back Tap setting, so this step can only say where it is. */
+/**
+ * iOS doesn't let apps open or change the Back Tap setting (there is no link to its screen), so
+ * this step opens the iPhone's Settings, as near as an app can get, and says where to tap from there.
+ */
 function BackTapPath() {
   return (
     <>
-      <Body>Open Settings → Accessibility → Touch → Back Tap → Double Tap, and choose your troonooz shortcut.</Body>
+      <Body>iOS has no link straight to Back Tap, so this step takes a few taps in the iPhone's Settings:</Body>
+      <View style={styles.gap}>
+        <Bullet mark="1.">Tap the button below. It opens troonooz's page in Settings: go back from there to the main Settings list.</Bullet>
+        <Bullet mark="2.">Tap Accessibility → Touch → Back Tap → Double Tap. (Or search Settings for Back Tap.)</Bullet>
+        <Bullet mark="3.">Choose the troonooz shortcut, under Shortcuts near the bottom of the list.</Bullet>
+      </View>
+      <Button title="Open Settings" kind="secondary" onPress={openAppSettings} style={styles.gap} />
       <Body muted style={styles.small}>
-        iOS doesn't let apps open or change this setting, so this one is up to you. On iPhone 15 Pro and later you can use the Action Button instead: Settings → Action Button →
-        Shortcut.
+        On iPhone 15 Pro and later you can use the Action Button instead: Settings → Action Button → Shortcut.
       </Body>
     </>
   );

@@ -40,8 +40,8 @@ describe("the back and forward arrows", () => {
     expect(visit(home, a, { ...a, params: { id: "aaa", via: "similar" } }).places).toHaveLength(2);
   });
 
-  it("leaves out Settings and the Auditing screens", () => {
-    const v = visit(home, { name: "settings", params: {} }, { name: "scan", params: {} }, a);
+  it("leaves out Settings, the Auditing screens and a connect link's screen", () => {
+    const v = visit(home, { name: "settings", params: {} }, { name: "scan", params: {} }, { name: "connect", params: { server: "pc.tail1.ts.net" } }, a);
     expect(v.places.map((p) => p.name)).toEqual(["index", "report/[id]"]);
   });
 

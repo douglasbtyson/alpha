@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { TAILSCALE_APP, connectLink, connectTrouble, connectVerdict, inviteText, shortAddress } from "../src/lib/connect";
+import { normalizeServer } from "../src/lib/server";
+
+const SERVER = "https://desktop-pk1.tail1.ts.net";
+
+describe("the connect link", () => {
+  it("names the server the way people type it, and the app reads it back as the same server", () => {
+    expect(shortAddress(SERVER)).toBe("desktop-pk1.tail1.ts.net");
+    expect(connectLink(SERVER)).toBe("troonooz://connect?server=desktop-pk1.tail1.ts.net");
+    // A local server keeps what the app needs to find it again.
+    expect(shortAddress("http://192.168.1.20:8787")).toBe("192.168.1.20:8787");
+    expect(shortAddress("http://plain.example")).toBe("http://plain.example");
+    for (const server of [SERVER, "http://192.168.1.20:8787", "http://plain.example", "http://my-pc:8787"]) {
+      const link = new URL(connectLink(server));
+      expect(link.protocol).toBe("troonooz:");
+      expect(link.host).toBe("connect");
+      expect(normalizeServer(link.searchParams.get("server"))).toBe(server);
+    }
+  });
+
+  it("goes in an invite that lists each step and ends with the address to type if the link doesn't open", () => {
+    const lines = inviteText(SERVER).split("\n");
+    expect(lines[0]).toBe("Join my troonooz:");
+    expect(lines[1]).toContain(TAILSCALE_APP);
+    expect(lines[4]!.endsWith(connectLink(SERVER))).toBe(true);
+    expect(lines[5]!.endsWith("desktop-pk1.tail1.ts.net")).toBe(true);
+    // The link ends its line, so a message app doesn't take what follows as part of it.
+    expect(lines.filter((l) => l.includes("troonooz://")).length).toBe(1);
+  });
+});
+
+describe("what the server's answer means when connecting", () => {
+  const ready = { app: "troonooz", demo: false, claude_configured: true, auth_required: false, you: { owner: false, name: "Sam", blocked: false } };
+
+  it("keeps a troonooz server that's ready", () => {
+    expect(connectVerdict(ready)).toEqual({ keep: true, ok: true, text: "Connected." });
+    // A server from before people were kept apart doesn't say who you are.
+    expect(connectVerdict({ ...ready, you: undefined }).ok).toBe(true);
+    expect(connectVerdict({ ...ready, demo: true, claude_configured: false }).ok).toBe(true);
+  });
+
+  it("doesn't keep something that isn't troonooz", () => {
+    expect(connectVerdict({ ...ready, app: "something else" })).toMatchObject({ keep: false, ok: false });
+  });
+
+  it("keeps the server but says what's left to fix", () => {
+    expect(connectVerdict({ ...ready, you: { owner: false, name: "Sam", blocked: true } })).toMatchObject({ keep: true, ok: false });
+    expect(connectVerdict({ ...ready, auth_required: true }).text).toContain("API token");
+    expect(connectVerdict({ ...ready, claude_configured: false }).text).toContain("Claude API key");
+  });
+
+  it("points at Tailscale when the server can't be reached", () => {
+    expect(connectTrouble({ code: "network", message: "Can't reach your troonooz server." })).toContain("Open Tailscale");
+    expect(connectTrouble({ code: "timeout", message: "x" })).toContain("Open Tailscale");
+    expect(connectTrouble(new Error("The server answered with an error (500)."))).toBe("The server answered with an error (500).");
+    expect(connectTrouble(null)).toBe("Something went wrong while connecting. Try again.");
+  });
+});

@@ -35,10 +35,47 @@ export function shortcutLink(text: string | null | undefined): string | null {
   return m ? `https://www.icloud.com/shortcuts/${m[1]}` : null;
 }
 
+/**
+ * The shortcut that comes with troonooz: Take Screenshot → Copy to Clipboard → Open troonooz://scan,
+ * so troonooz opens and sends the screenshot itself. It names no server, so this one link works on
+ * every iPhone, and adding the shortcut is one tap with nothing to make by hand (the owner made and
+ * shared it in December 2026, and asked for a link that creates the shortcut). iOS adds a shortcut
+ * only from an iCloud link like this one: an app can't make one itself.
+ */
+export const BUILT_IN_SHORTCUT = "https://www.icloud.com/shortcuts/96c83630b0fa4d279be81a3310277420";
+
+/** The link that adds the shortcut: the one saved on your troonooz server when there is one, else the one that comes with troonooz. */
+export function shortcutToAdd(saved: string | null | undefined): string {
+  return shortcutLink(saved) ?? BUILT_IN_SHORTCUT;
+}
+
+/** Whether that link adds the shortcut that comes with troonooz (the one that opens troonooz, which pastes the screenshot). */
+export function addsBuiltIn(saved: string | null | undefined): boolean {
+  return shortcutToAdd(saved) === BUILT_IN_SHORTCUT;
+}
+
 export type StepId = "notifications" | "banners" | "shortcut" | "backtap";
 
 /** done: set up and working. todo: needs doing. unknown: still checking, or iOS doesn't let apps check. */
 export type StepState = "done" | "todo" | "unknown";
+
+/**
+ * What tapping a step's link does (`runStepLink` in setupActions.ts): "ask" has iOS ask to allow
+ * notifications; "notifications" opens troonooz's notification settings in the iPhone's Settings;
+ * "retry" asks your troonooz server again; "connect" goes to where the server's address is entered;
+ * "shortcut" opens the shared shortcut, so the Shortcuts app offers Add Shortcut; "settings" opens
+ * the iPhone's Settings (iOS has no link to Back Tap itself).
+ */
+export type StepAction = "ask" | "notifications" | "retry" | "connect" | "shortcut" | "settings";
+
+/** A step's own link: one tap does the step, or as much of it as iOS lets an app do (the owner asked for a link for each step in December 2026). */
+export interface StepLink {
+  action: StepAction;
+  /** The link's words, such as "Turn on notifications". */
+  label: string;
+  /** What's left to tap once it has opened, when iOS doesn't let troonooz do the rest. */
+  then?: string;
+}
 
 export interface SetupStep {
   id: StepId;
@@ -46,7 +83,29 @@ export interface SetupStep {
   state: StepState;
   /** One line on where it stands. */
   detail: string;
+  /** The link that does this step. None once it's done, or while troonooz is still checking. */
+  link?: StepLink;
 }
+
+// The notification links say what to do if iOS opens troonooz's page in Settings instead of its notification settings (see `openNotificationSettings`).
+const LINKS = {
+  ask: { action: "ask", label: "Turn on notifications" },
+  allow: { action: "notifications", label: "Open notification settings", then: "Then turn on Allow Notifications, and come back. If you don't see it, tap Notifications first." },
+  retry: { action: "retry", label: "Try again" },
+  connect: { action: "connect", label: "Enter your server's address" },
+  banners: { action: "notifications", label: "Open notification settings", then: "Then tap Banner Style → Persistent, and come back. If you don't see it, tap Notifications first." },
+  bannersOff: {
+    action: "notifications",
+    label: "Open notification settings",
+    then: "Then turn on Banners, tap Banner Style → Persistent, and come back. If you don't see them, tap Notifications first.",
+  },
+  shortcut: { action: "shortcut", label: "Add the troonooz shortcut", then: "Then tap Add Shortcut. Already added it? Double-tap the back of your iPhone to try it." },
+  backtap: {
+    action: "settings",
+    label: "Open Settings",
+    then: "iOS has no link straight to Back Tap. Go back to the main Settings list, then tap Accessibility → Touch → Back Tap → Double Tap, and choose the troonooz shortcut.",
+  },
+} satisfies Record<string, StepLink>;
 
 /** What the app knows about each step. null: still checking. */
 export interface SetupFacts {
@@ -76,37 +135,38 @@ export function agoText(ms: number): string {
   return `${d} ${d === 1 ? "day" : "days"} ago`;
 }
 
-/** The four steps of setting up a double-tap scoop, each with whether it's done. */
+/** The four steps of setting up a double-tap scoop, each with whether it's done and, when it isn't, the link that does it. */
 export function setupSteps(f: SetupFacts): SetupStep[] {
   const used = typeof f.shortcutUsedAt === "string" && !Number.isNaN(Date.parse(f.shortcutUsedAt)) ? Date.parse(f.shortcutUsedAt) : null;
   const ago = used !== null ? agoText(f.now - used) : "";
 
   const notifications: SetupStep = { id: "notifications", title: "Notifications", state: "unknown", detail: "Checking…" };
   if (f.permission === "granted") {
-    if (!f.connected) Object.assign(notifications, { state: "todo", detail: "Allowed. Connect to your troonooz server to finish." });
+    if (!f.connected) Object.assign(notifications, { state: "todo", detail: "Allowed. Connect to your troonooz server to finish.", link: LINKS.connect });
     else if (f.registered) Object.assign(notifications, { state: "done", detail: "On: each scoop shows its progress and verdict." });
-    else if (f.registered === false) Object.assign(notifications, { state: "todo", detail: "Allowed, but your troonooz server didn't answer." });
-  } else if (f.permission === "denied") Object.assign(notifications, { state: "todo", detail: "Off for troonooz." });
-  else if (f.permission === "undetermined") Object.assign(notifications, { state: "todo", detail: "Not turned on yet." });
+    else if (f.registered === false) Object.assign(notifications, { state: "todo", detail: "Allowed, but your troonooz server didn't answer.", link: LINKS.retry });
+  } else if (f.permission === "denied") Object.assign(notifications, { state: "todo", detail: "Off for troonooz.", link: LINKS.allow });
+  else if (f.permission === "undetermined") Object.assign(notifications, { state: "todo", detail: "Not turned on yet.", link: LINKS.ask });
 
   const banners: SetupStep = { id: "banners", title: "Banners stay on screen", state: "unknown", detail: "Checking…" };
-  if (f.permission === "denied" || f.permission === "undetermined") Object.assign(banners, { state: "todo", detail: "Turn on notifications first." });
+  // Until notifications are allowed there's no banner style to choose, so this step's link is that step's.
+  if (f.permission === "denied" || f.permission === "undetermined") Object.assign(banners, { state: "todo", detail: "Turn on notifications first.", link: notifications.link });
   else if (f.banners === "persistent") Object.assign(banners, { state: "done", detail: "Persistent: each step stays at the top until the next one." });
-  else if (f.banners === "temporary") Object.assign(banners, { state: "todo", detail: "Temporary: each step disappears after a few seconds." });
-  else if (f.banners === "off") Object.assign(banners, { state: "todo", detail: "Off: scoops don't show at the top of the screen." });
-  else if (f.banners === "unknown") Object.assign(banners, { state: "unknown", detail: "iOS didn't say. Check Banner Style in troonooz's notification settings." });
+  else if (f.banners === "temporary") Object.assign(banners, { state: "todo", detail: "Temporary: each step disappears after a few seconds.", link: LINKS.banners });
+  else if (f.banners === "off") Object.assign(banners, { state: "todo", detail: "Off: scoops don't show at the top of the screen.", link: LINKS.bannersOff });
+  else if (f.banners === "unknown") Object.assign(banners, { state: "unknown", detail: "iOS didn't say. Check Banner Style in troonooz's notification settings.", link: LINKS.banners });
 
   const shortcut: SetupStep = { id: "shortcut", title: "Shortcut", state: "unknown", detail: "Checking…" };
-  if (!f.connected) Object.assign(shortcut, { state: "todo", detail: "Connect to your troonooz server first." });
+  if (!f.connected) Object.assign(shortcut, { state: "todo", detail: "Connect to your troonooz server first.", link: LINKS.connect });
   else if (used !== null) Object.assign(shortcut, { state: "done", detail: `Working: it last sent a scoop ${ago}.` });
-  else if (f.shortcutUsedAt === null) Object.assign(shortcut, { state: "todo", detail: "Not used yet: add it, then double-tap to try it." });
-  else if (f.shortcutUsedAt === undefined) Object.assign(shortcut, { state: "unknown", detail: "Couldn't check: your troonooz server didn't say (it may need updating)." });
+  else if (f.shortcutUsedAt === null) Object.assign(shortcut, { state: "todo", detail: "Not used yet: add it, then double-tap to try it.", link: LINKS.shortcut });
+  else if (f.shortcutUsedAt === undefined) Object.assign(shortcut, { state: "unknown", detail: "Couldn't check: your troonooz server didn't say (it may need updating).", link: LINKS.shortcut });
 
-  // iOS gives apps no way to read the Back Tap setting; a double-tap scoop arriving is the best sign.
+  // iOS gives apps no way to read the Back Tap setting, or to open it; a double-tap scoop arriving is the best sign.
   const backtap: SetupStep =
     used !== null
       ? { id: "backtap", title: "Back Tap", state: "done", detail: `Looks set up: your last double-tap scoop was ${ago}.` }
-      : { id: "backtap", title: "Back Tap", state: "unknown", detail: "iOS doesn't let apps check this. Once it's on, double-tap the back of your iPhone to test it." };
+      : { id: "backtap", title: "Back Tap", state: "unknown", detail: "iOS doesn't let apps check this. Once it's on, double-tap the back of your iPhone to test it.", link: LINKS.backtap };
 
   return [notifications, banners, shortcut, backtap];
 }
@@ -132,8 +192,8 @@ export function needsSetup(steps: SetupStep[]): boolean {
  */
 export const REMIND = { awayMs: 5 * 60_000, waitMs: 60_000 };
 
-/** Screens the reminder never covers: sending a scoop, Settings, and the Double-tap scoop page itself. */
-const NO_REMINDER = new Set(["/scan", "/share", "/settings", "/backtap"]);
+/** Screens the reminder never covers: sending a scoop, Settings, the Double-tap scoop page itself, and a connect link's screen. */
+const NO_REMINDER = new Set(["/scan", "/share", "/settings", "/backtap", "/connect"]);
 
 /** Whether the reminder (or the first-time question about notifications) may show over this screen. */
 export function remindOn(path: string): boolean {
@@ -147,8 +207,8 @@ export function reopened(leftAt: number | null, now: number): boolean {
 
 /**
  * What the reminder does as troonooz opens: "wait" until it's connected and has heard from your
- * troonooz server, "skip" this time (a scoop is running or being sent, you're already in Settings or
- * on the Double-tap scoop page, or the server took too long), or "check" the steps now.
+ * troonooz server, "skip" this time (a scoop is running or being sent, you're already in Settings,
+ * on the Double-tap scoop page or connecting with a link, or the server took too long), or "check" the steps now.
  */
 export function remindStep(o: { connected: boolean; loaded: boolean; busy: boolean; path: string; waited: number }): "wait" | "skip" | "check" {
   if (o.busy || !remindOn(o.path)) return "skip";

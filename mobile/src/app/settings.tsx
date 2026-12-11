@@ -1,13 +1,14 @@
 import Constants from "expo-constants";
-import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from "react-native";
 import { DoubleTapCard } from "../components/DoubleTapCard";
 import { PeopleCard } from "../components/PeopleCard";
 import { UpdatesCard } from "../components/UpdatesCard";
-import { Body, Button, Card, SectionLabel, Segmented } from "../components/ui";
+import { Body, Button, Card, LinkLine, SectionLabel, Segmented } from "../components/ui";
 import { makeClient } from "../lib/api";
 import { normalizeServer } from "../lib/server";
 import type { CheckMode } from "../lib/api";
+import { openTailscale } from "../lib/setupActions";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
 
@@ -19,6 +20,8 @@ export default function SettingsScreen() {
   const [tokenInput, setTokenInput] = useState("");
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [testing, setTesting] = useState(false);
+  // The server's address is at the top of this page: the Double-tap scoop card's "Enter your server's address" link goes there.
+  const page = useRef<ScrollViewInstance>(null);
 
   useEffect(() => setAddress(server ?? ""), [server]);
 
@@ -56,12 +59,13 @@ export default function SettingsScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={page} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
         <Card>
           <Text style={[styles.title, { color: c.text }]}>Your troonooz server</Text>
           <Body muted>
-            The address of troonooz on your computer, shared with your iPhone through Tailscale. Find it on the troonooz Phone page. The app fills this in by itself the first time your shortcut opens it.
+            The address of the troonooz server your iPhone reaches through Tailscale. A connect link from whoever runs it fills this in for you; your own server's address is on troonooz's Phone page.
           </Body>
+          {server ? null : <LinkLine label="Get Tailscale" then="Sign in, accept the invite to the server if you were sent one, and leave Tailscale on." onPress={openTailscale} style={styles.gap} />}
           <SectionLabel>Address</SectionLabel>
           <TextInput
             value={address}
@@ -120,7 +124,7 @@ export default function SettingsScreen() {
 
         <PeopleCard style={styles.gap} />
 
-        <DoubleTapCard style={styles.gap} />
+        <DoubleTapCard style={styles.gap} onConnect={() => page.current?.scrollTo({ y: 0, animated: true })} />
 
         <UpdatesCard style={styles.gap} />
 

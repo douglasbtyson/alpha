@@ -1,7 +1,10 @@
+import * as Clipboard from "expo-clipboard";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, StyleSheet, Text, View } from "react-native";
-import { Body, Button, Card } from "./ui";
+import { Alert, Share, StyleSheet, Text, View } from "react-native";
+import { Body, Button, Card, LinkLine } from "./ui";
+import { APP_STORE_CONNECT, TAILSCALE_MACHINES, inviteText } from "../lib/connect";
 import { personDetail, personTitle, usageText } from "../lib/people";
+import { openInSafari } from "../lib/setupActions";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
 import type { PeopleInfo, SharedPerson } from "../lib/types";
@@ -9,15 +12,19 @@ import type { PeopleInfo, SharedPerson } from "../lib/types";
 /**
  * Settings' People card. For the owner: everyone they share their computer with through Tailscale
  * (each has their own My HQ list of scoops and notifications), how many scoops each has made, and a button to
- * turn someone's access off. For anyone else: that their scoops are their own. Hidden when the
- * server is from before people were kept apart, or can't be reached.
+ * turn someone's access off; and, under Invite someone, a link for each step of letting someone in:
+ * Tailscale's Machines page (to share the server), App Store Connect (to add them to TestFlight),
+ * and the Share sheet with an invite that ends in a connect link, so they have no address to type
+ * (the owner asked for a link for each step in December 2026). For anyone else: that their scoops
+ * are their own. Hidden when the server is from before people were kept apart, or can't be reached.
  */
 export function PeopleCard({ style }: { style?: object }) {
   const c = useColors();
-  const { client } = useSettings();
+  const { client, server } = useSettings();
   const [info, setInfo] = useState<PeopleInfo | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const load = useCallback(async () => {
     if (!client) return setInfo(null);
@@ -51,6 +58,20 @@ export function PeopleCard({ style }: { style?: object }) {
       { text: "Cancel", style: "cancel" },
       { text: "Turn off", style: "destructive", onPress: () => void setBlocked(p, true) },
     ]);
+
+  // The steps to join, ending with the link that connects their app to this server, ready to send in a message.
+  const sendInvite = async () => {
+    if (!server) return;
+    const message = inviteText(server);
+    setCopied(false);
+    try {
+      await Share.share({ message });
+    } catch {
+      // No Share sheet here: copy it instead, to paste into a message.
+      await Clipboard.setStringAsync(message).catch(() => {});
+      setCopied(true);
+    }
+  };
 
   if (!info) return null;
 
@@ -111,6 +132,34 @@ export function PeopleCard({ style }: { style?: object }) {
       {info.separating && info.people.length === 0 ? (
         <Text style={[styles.detail, styles.none, { color: c.text3 }]}>Nobody else uses your troonooz yet.</Text>
       ) : null}
+      {info.separating && server ? (
+        <View style={[styles.row, { borderTopColor: c.border }]}>
+          <Text style={[styles.name, { color: c.text }]}>Invite someone</Text>
+          <LinkLine
+            label="1. Share your server in Tailscale"
+            then="On the Machines page, tap … next to your troonooz server, then Share…, and send them the invite link it makes."
+            onPress={() => openInSafari(TAILSCALE_MACHINES)}
+            style={styles.step}
+          />
+          <LinkLine
+            label="2. Add them to TestFlight"
+            then="In App Store Connect: troonooz → TestFlight → your External Testing group → add their email."
+            onPress={() => openInSafari(APP_STORE_CONNECT)}
+            style={styles.step}
+          />
+          <LinkLine
+            label="3. Send them the connect link"
+            then="The invite lists their steps and ends with a link: one tap on it connects their troonooz to your server."
+            onPress={() => void sendInvite()}
+            style={styles.step}
+          />
+          {copied ? (
+            <Text style={[styles.detail, { color: c.tone.good }]} accessibilityLiveRegion="polite">
+              Copied the invite. Paste it into a message to them.
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
       {error ? (
         <Text style={[styles.detail, { color: c.tone.bad }]} accessibilityRole="alert">
           {error}
@@ -127,5 +176,6 @@ const styles = StyleSheet.create({
   name: { fontSize: 16, fontWeight: "700" },
   detail: { fontSize: 14, marginTop: 2 },
   none: { marginTop: 10 },
+  step: { marginTop: 8 },
   action: { alignSelf: "flex-start", marginTop: 2, paddingHorizontal: 0, minHeight: 36 },
 });

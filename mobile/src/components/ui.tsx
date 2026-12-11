@@ -78,6 +78,27 @@ export function Button({
   );
 }
 
+/**
+ * A link on a line of its own ("Open Settings ›") and, under it, what's left to tap once it has
+ * opened. Used for the setup links, where one tap does a step or as much of it as iOS lets an app do.
+ */
+export function LinkLine({ label, then, onPress, style }: { label: string; then?: string; onPress: () => void; style?: StyleProp<ViewStyle> }) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={then}
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => [styles.linkLine, { opacity: pressed ? 0.6 : 1 }, style]}
+    >
+      <Text style={[styles.linkLabel, { color: c.accent }]}>{label} ›</Text>
+      {then ? <Text style={[styles.linkThen, { color: c.text3 }]}>{then}</Text> : null}
+    </Pressable>
+  );
+}
+
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const c = useColors();
   return <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }, style]}>{children}</View>;
@@ -117,6 +138,9 @@ const styles = StyleSheet.create({
   bulletText: { flex: 1 },
   button: { minHeight: 48, paddingHorizontal: 18, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   buttonText: { fontSize: 17, fontWeight: "600" },
+  linkLine: { gap: 2, paddingVertical: 2 },
+  linkLabel: { fontSize: 15, fontWeight: "700" },
+  linkThen: { fontSize: 14, lineHeight: 19 },
   card: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, padding: 16 },
   segmented: { flexDirection: "row", borderRadius: 10, padding: 3 },
   segment: { flex: 1, minHeight: 36, borderRadius: 8, alignItems: "center", justifyContent: "center" },
