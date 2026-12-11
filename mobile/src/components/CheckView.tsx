@@ -41,10 +41,19 @@ const openRetry = (rid: string) => router.replace({ pathname: "/report/[id]", pa
  * it in place; a scoop's page, by default, opens it in place of the failed one).
  */
 export function CheckView({ id, client, note, onRetry = openRetry }: { id: string; client: Client | null; note?: string; onRetry?: (newId: string) => void }) {
-  const { setViewing, jobs, setTogether } = useActiveChecks();
+  const { setViewing, jobs, setTogether, dismiss } = useActiveChecks();
   const { state, reload } = useCheck(client, id);
   const [stack, setStack] = useState<readonly string[]>([]);
   const running = state.phase === "running";
+  // Its end seen here (finished, scooped before, or failed), the status banner doesn't announce it
+  // again on other screens (the owner saw such banners out of place in December 2026). Marked as soon
+  // as this page shows it, before the list of running scoops catches up.
+  const ended = state.phase === "done" || state.phase === "matched" || state.phase === "error";
+  useFocusEffect(
+    useCallback(() => {
+      if (ended) dismiss(id);
+    }, [ended, id, dismiss]),
+  );
   useEffect(() => {
     setStack((prev) => {
       const next = stackFor(id, running, jobs, prev);
