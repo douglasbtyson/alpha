@@ -10,7 +10,7 @@ describe("Try again on a scoop that didn't finish", () => {
 
   it("says what to do when the server can't run it again", () => {
     const gone = Object.assign(new Error("This scoop can no longer be re-run. Submit the content again."), { status: 404 });
-    expect(rerunProblem(gone)).toMatch(/Double-tap again, or use Upload Scoop on My HQ/);
+    expect(rerunProblem(gone)).toMatch(/Double-tap again, or use Upload on My HQ/);
     const busy = Object.assign(new Error("Too many scoops are running (up to 3 at once). Try again in a minute."), { status: 429 });
     expect(rerunProblem(busy)).toBe("Too many scoops are running (up to 3 at once). Try again in a minute.");
     expect(rerunProblem(new Error(""))).toBe("Couldn't start the scoop again. Try again in a minute.");

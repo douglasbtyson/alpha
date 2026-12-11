@@ -336,7 +336,7 @@ describe("HTTP API", () => {
       const rec = (await store.get(first.body.id))!;
       await store.save({ ...rec, input: { ...rec.input, text_excerpt: "", urls: [] } });
       const res = await request(app).post(`/api/reports/${first.body.id}/refocus`).send({ focus: "The account" }).expect(409);
-      expect(res.body.message).toMatch(/Upload Scoop/);
+      expect(res.body.message).toMatch(/Upload on My HQ/);
     });
 
     it("finds Similar Products and Trending Posts five at a time, five ahead for Show More, and keeps them with the scoop", async () => {

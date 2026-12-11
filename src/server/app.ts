@@ -1250,7 +1250,7 @@ export function createApp(deps: AppDeps): express.Express {
     }
     const input = refocusInput(rec, await store.original(id), focus);
     if (!input) {
-      res.status(409).json({ error: "not_kept", message: "troonooz didn't keep what this scoop was made from, so it can't scoop it again. Scoop it again with Upload Scoop on My HQ." });
+      res.status(409).json({ error: "not_kept", message: "troonooz didn't keep what this scoop was made from, so it can't scoop it again. Scoop it again with Upload on My HQ." });
       return;
     }
     if (refuseIfBusy(res)) return;

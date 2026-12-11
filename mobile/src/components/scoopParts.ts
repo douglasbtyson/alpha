@@ -5,7 +5,7 @@ import { scorePaint } from "../lib/scoreColor";
 import type { Colors } from "../lib/theme";
 import { auditTitle, titleOf } from "../lib/title";
 import { draftBrief, verdictLine, type Brief, type LiveStep, type Tree } from "../lib/tree";
-import type { AnalysisRecord, RecordSummary } from "../lib/types";
+import type { ActiveJob, AnalysisRecord, RecordSummary } from "../lib/types";
 import type { CheckState } from "../lib/useCheck";
 import type { TreeHead } from "./CheckTree";
 
@@ -103,5 +103,28 @@ export function summaryHead(summary: RecordSummary | null, image: { uri: string;
     dateline: auditTime(summary.created_at),
     thumbnailSource: image ?? undefined,
     label: value !== "–" ? `Trust score ${value}, ${verdict}` : verdict,
+  };
+}
+
+/**
+ * A running scoop's headline from the server's list of running scoops, for My HQ's drawing of it
+ * while the view moves to it from the in-progress line, when its own screen hasn't drawn it yet: as
+ * its screen shows it before the report names it (its verdict and score once they're written).
+ */
+export function jobHead(job: ActiveJob, now: number, c: Colors): TreeHead {
+  const v = job.verdict;
+  const paint = v ? scorePaint(v.trust_score, v.rating, c) : null;
+  const verdict = v ? label(OVERALL, v.rating)[0] : "";
+  const elapsed = clock(Math.max(0, Math.round((now - Date.parse(job.started_at)) / 1000)));
+  return {
+    value: v ? scoreText(v.trust_score, v.rating) : "…",
+    color: paint ? paint.color : c.accent,
+    soft: paint ? paint.soft : c.accentSoft,
+    subject: "Getting the scoop…",
+    sub: v ? v.tag || verdict : `Getting the scoop · ${elapsed}`,
+    subColor: paint ? paint.color : undefined,
+    dateline: v ? `still writing · ${elapsed}` : "You can leave the app: troonooz will notify you.",
+    label: verdict ? `Getting the scoop, ${verdict} so far` : "Getting the scoop",
+    working: true,
   };
 }

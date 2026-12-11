@@ -15,7 +15,7 @@ export function tryAgainAction(state: { scoopFailed?: boolean }): "rerun" | "rel
 export function rerunProblem(err: unknown): string {
   const status = (err as { status?: unknown } | null)?.status;
   if (status === 404) {
-    return "troonooz doesn't have this screenshot anymore (it keeps it for an hour after a scoop fails), so it can't scoop it again from here. Double-tap again, or use Upload Scoop on My HQ.";
+    return "troonooz doesn't have this screenshot anymore (it keeps it for an hour after a scoop fails), so it can't scoop it again from here. Double-tap again, or use Upload on My HQ.";
   }
   const message = err instanceof Error ? err.message.trim() : "";
   return message || "Couldn't start the scoop again. Try again in a minute.";

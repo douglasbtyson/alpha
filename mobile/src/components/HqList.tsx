@@ -1,5 +1,7 @@
 import { useRef } from "react";
 import { Image, Pressable, StyleSheet, Text, TextInput, View, type HostInstance } from "react-native";
+import { Orbs } from "./Orbs";
+import { useActiveChecks } from "../lib/activeChecks";
 import { glassLook, withAlpha } from "../lib/glass";
 import { OVERALL, auditTime, label, rowTime, scoreText } from "../lib/labels";
 import { keptFilter, keptSearch, type ScoopFilter } from "../lib/scoopFilter";
@@ -12,8 +14,8 @@ import { scoopKind } from "../lib/tree";
 import type { RecordSummary } from "../lib/types";
 
 /**
- * My HQ's parts (app/history.tsx): its header (the filters and the search box) and its
- * one-line rows, each on a glass slab. A scoop's screen draws My HQ with these same parts while the
+ * My HQ's parts (app/history.tsx): its header (the in-progress line, the filters and the search box)
+ * and its one-line rows, each on a glass slab. A scoop's screen draws My HQ with these same parts while the
  * view moves between them (`HqStandIn`), so My HQ looks exactly as it is, whole, the whole way.
  */
 
@@ -29,9 +31,9 @@ export function rowImage(item: RecordSummary, client: { image(path: string): { u
 }
 
 /**
- * My HQ's header: the three filters, the search box, and any problem reaching the server (Upload
- * Scoop is on the left of the title bar: `TopBarUpload`). Drawn without its handlers (a stand-in),
- * nothing in it does anything.
+ * My HQ's header: the line saying whether any scoops are in progress, the three filters, the search
+ * box, and any problem reaching the server (Upload is on the left of the title bar: `TopBarUpload`).
+ * Drawn without its handlers (a stand-in), nothing in it does anything.
  */
 export function HqHeader({
   server,
@@ -40,6 +42,7 @@ export function HqHeader({
   error,
   onToggle,
   onSearch,
+  onProgress,
   onHeight,
 }: {
   server: boolean;
@@ -48,12 +51,15 @@ export function HqHeader({
   error: string | null;
   onToggle?(key: keyof ScoopFilter): void;
   onSearch?(text: string): void;
+  /** Tapping the in-progress line: the scoop in progress (the newest, when there are several), and the line, where its arm leaves from. */
+  onProgress?(id: string, view: HostInstance | null): void;
   /** Told the header's height, with the room under it. */
   onHeight?(h: number): void;
 }) {
   const c = useColors();
   return (
     <View style={styles.head} onLayout={onHeight ? (e) => onHeight(e.nativeEvent.layout.height + LIST.headGap) : undefined}>
+      {server ? <ProgressLine onOpen={onProgress} /> : null}
       {/* Which scoops to list: Products and Posts start checked, Score 70+ unchecked (the owner asked for these in December 2026). */}
       {server ? (
         <View style={styles.filters} accessibilityRole="toolbar" accessibilityLabel="Filter scoops">
@@ -69,6 +75,41 @@ export function HqHeader({
         </Text>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * The line at the top of My HQ saying whether any scoops are in progress (the owner asked for it in
+ * December 2026, in place of the status banner there, whose coming and going made the list jump):
+ * "Scoop in progress" (or how many), in teal, with small spheres circling at its end, and tapping it
+ * moves along the arm to the scoop (the newest, when there are several); "No scoops in progress" in
+ * gray when none is. It's always there, one line tall, so the list never moves when a scoop starts
+ * or finishes.
+ */
+function ProgressLine({ onOpen }: { onOpen?(id: string, view: HostInstance | null): void }) {
+  const c = useColors();
+  const { reduceMotion } = useSettings();
+  const { jobs } = useActiveChecks();
+  const view = useRef<HostInstance>(null);
+  const running = jobs.filter((j) => j.status === "running").sort((a, b) => b.started_at.localeCompare(a.started_at));
+  const top = running[0] ?? null;
+  const text = !top ? "No scoops in progress" : running.length === 1 ? "Scoop in progress" : `${running.length} scoops in progress`;
+  return (
+    <Pressable
+      ref={view}
+      onPress={top && onOpen ? () => onOpen(top.id, view.current) : undefined}
+      disabled={!top || !onOpen}
+      accessibilityRole={top ? "button" : "text"}
+      accessibilityLabel={text}
+      accessibilityHint={top ? "Opens the scoop in progress" : undefined}
+      hitSlop={{ top: 4, bottom: 4 }}
+      style={({ pressed }) => [styles.progress, { opacity: pressed ? 0.55 : 1 }]}
+    >
+      <Text style={[styles.progressText, { color: top ? c.accent : c.text3 }]} numberOfLines={1}>
+        {text}
+      </Text>
+      {top ? <Orbs reduceMotion={reduceMotion} small /> : null}
+    </Pressable>
   );
 }
 
@@ -243,6 +284,9 @@ export function HqStandIn({ scroll, height }: { scroll: number; height: number }
 export const styles = StyleSheet.create({
   list: { paddingHorizontal: LIST.padX, paddingTop: LIST.padTop, paddingBottom: 80, gap: LIST.gap },
   head: { gap: 8, marginBottom: LIST.headGap },
+  // The in-progress line: always one line tall, so the list under it never moves.
+  progress: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, height: 34, paddingHorizontal: 4 },
+  progressText: { flexShrink: 1, fontSize: 16, lineHeight: 21, fontWeight: "600" },
   standIn: { position: "absolute", left: LIST.padX, right: LIST.padX },
   filters: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4, paddingVertical: 2 },
   filter: { flexDirection: "row", alignItems: "center", gap: 7, minHeight: 32 },

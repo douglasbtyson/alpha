@@ -14,6 +14,8 @@ export const TOP_BAR_HEIGHT = Math.round(22 * GROW * 1.5);
 /** Every word in the bar (the title and the buttons) is the same size and line height, so they all sit on one line. */
 const FONT = 13 * GROW;
 const LINE = 20;
+/** My HQ's title is 30% larger than the bar's other words (the owner asked for this in December 2026). */
+export const BIG_TITLE = Math.round(FONT * 1.3 * 10) / 10;
 /** Buttons keep a full-size touch area even though the bar is short. */
 const HIT = { top: 12, bottom: 12, left: 16, right: 16 };
 
@@ -45,7 +47,7 @@ export async function goToMyScoops(): Promise<void> {
  * function, what it draws there, such as the troonooz logo), and the screen's own buttons (headerLeft /
  * headerRight) at the sides, all on one horizontal line. The two sides are always the same width, so
  * the title sits exactly in the middle. The left side says My HQ, never Back (the owner asked for
- * this in December 2026), except on My HQ itself, where it says Upload Scoop; the yellow arrows at
+ * this in December 2026), except on My HQ itself, where it says Upload; the yellow arrows at
  * the bottom go back.
  */
 export function TopBar({ options, back, route }: NativeStackHeaderProps) {
@@ -55,6 +57,9 @@ export function TopBar({ options, back, route }: NativeStackHeaderProps) {
   const barBack = useBarBack(route?.key);
   const insets = useSafeAreaInsets();
   const title = typeof options.headerTitle === "string" ? options.headerTitle : (options.title ?? "");
+  // A screen can make its title larger (My HQ's is): its line grows with it, and stays centered on the bar's line.
+  const size = (options.headerTitleStyle as { fontSize?: number } | undefined)?.fontSize;
+  const titleSize = size ? { fontSize: size, lineHeight: Math.round((size * LINE) / FONT) } : null;
   const drawn = typeof options.headerTitle === "function" ? options.headerTitle({ children: title, tintColor: c.accent }) : null;
   const item = { tintColor: c.accent, canGoBack: Boolean(back), backgroundColor: c.surface };
   const left = barBack ? <TopBarCaret onPress={barBack.onPress} accessibilityLabel={barBack.label} /> : options.headerLeft?.(item);
@@ -68,7 +73,7 @@ export function TopBar({ options, back, route }: NativeStackHeaderProps) {
         {drawn ? (
           <View style={styles.drawn}>{drawn}</View>
         ) : (
-          <Text style={[styles.title, { color: c.text }]} numberOfLines={1} accessibilityRole="header">
+          <Text style={[styles.title, titleSize, { color: c.text }]} numberOfLines={1} accessibilityRole="header">
             {title}
           </Text>
         )}
@@ -91,9 +96,9 @@ export function TopBarButton({ label, onPress, accessibilityLabel }: { label: st
 }
 
 /**
- * Upload Scoop, on the left of My HQ's title bar in place of Back (the owner asked for this in
- * December 2026, and for it to be just the words): picks a screenshot or photo to scoop, and opens
- * the new scoop. While the picture is being sent, a spinner shows in place of the words.
+ * Upload, on the left of My HQ's title bar in place of Back (the owner asked for this in December
+ * 2026, first as Upload Scoop, then just Upload): picks a screenshot or photo to scoop, and opens the
+ * new scoop. While the picture is being sent, a spinner shows in place of the word.
  */
 export function TopBarUpload() {
   const c = useColors();
@@ -108,7 +113,7 @@ export function TopBarUpload() {
       onPress={() => void upload()}
       disabled={busy}
       accessibilityRole="button"
-      accessibilityLabel="Upload Scoop"
+      accessibilityLabel="Upload"
       accessibilityHint="Pick a screenshot or photo to scoop"
       accessibilityState={{ busy, disabled: busy }}
       hitSlop={HIT}
@@ -118,7 +123,7 @@ export function TopBarUpload() {
         <ActivityIndicator size="small" color={c.accent} />
       ) : (
         <Text style={[styles.word, styles.button, { color: c.accent }]} numberOfLines={1}>
-          Upload Scoop
+          Upload
         </Text>
       )}
     </Pressable>
