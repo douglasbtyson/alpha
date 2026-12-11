@@ -1,8 +1,8 @@
-import { useRef } from "react";
-import { Image, Pressable, StyleSheet, Text, TextInput, View, type HostInstance } from "react-native";
+import { useMemo, useRef } from "react";
+import { Animated, Image, Pressable, StyleSheet, Text, TextInput, View, type HostInstance } from "react-native";
 import { Orbs } from "./Orbs";
 import { useActiveChecks } from "../lib/activeChecks";
-import { progressLine } from "../lib/banner";
+import { progressLine, type ProgressLine as LineState } from "../lib/banner";
 import { glassLook, withAlpha } from "../lib/glass";
 import { OVERALL, auditTime, label, rowTime, scoreText } from "../lib/labels";
 import { keptTitle } from "../lib/scoopCache";
@@ -46,6 +46,7 @@ export function HqHeader({
   onSearch,
   onProgress,
   onHeight,
+  line,
 }: {
   server: boolean;
   filter: ScoopFilter;
@@ -57,11 +58,13 @@ export function HqHeader({
   onProgress?(id: string, view: HostInstance | null): void;
   /** Told the header's height, with the room under it. */
   onHeight?(h: number): void;
+  /** While a scoop that has just finished moves from the in-progress line into the list (`LineArrival`). */
+  line?: LineArrival | null;
 }) {
   const c = useColors();
   return (
     <View style={styles.head} onLayout={onHeight ? (e) => onHeight(e.nativeEvent.layout.height + LIST.headGap) : undefined}>
-      {server ? <ProgressLine onOpen={onProgress} /> : null}
+      {server ? <ProgressLine onOpen={onProgress} arrival={line ?? null} /> : null}
       {/* Which scoops to list: Products and Posts start checked, Score 70+ unchecked (the owner asked for these in December 2026). */}
       {server ? (
         <View style={styles.filters} accessibilityRole="toolbar" accessibilityLabel="Filter scoops">
@@ -89,37 +92,120 @@ export function HqHeader({
  * there are several). With none in progress, no words: just the three spheres in the middle of the
  * line, floating where they are instead of circling, since circling means something is loading (the
  * owner asked for this in December 2026). It's always there, one line tall, so the list never moves
- * when a scoop starts or finishes.
+ * when a scoop starts or finishes. When one finishes while My HQ is on screen, the line holds it until
+ * its row is ready, and the scoop then moves down into the list (`LineArrival`, `ArrivingLine`).
  */
-function ProgressLine({ onOpen }: { onOpen?(id: string, view: HostInstance | null): void }) {
+function ProgressLine({ onOpen, arrival }: { onOpen?(id: string, view: HostInstance | null): void; arrival: LineArrival | null }) {
   const c = useColors();
   const { reduceMotion } = useSettings();
   const { jobs } = useActiveChecks();
   const view = useRef<HostInstance>(null);
-  const line = progressLine(jobs, keptTitle);
+  // Held as it was while the scoop that has just finished waits for its row; then as it is now,
+  // fading in as the scoop moves away.
+  const line = arrival?.held ?? progressLine(jobs, keptTitle);
   const titles = line ? line.titles.join(", ") : "";
   const said = !line ? "No scoops in progress" : titles ? `${line.label}: ${titles}` : line.label;
+  const tappable = Boolean(line && onOpen && !arrival?.held);
   return (
-    <Pressable
-      ref={view}
-      onPress={line && onOpen ? () => onOpen(line.id, view.current) : undefined}
-      disabled={!line || !onOpen}
-      accessibilityRole={line ? "button" : "text"}
-      accessibilityLabel={said}
-      accessibilityHint={line ? "Opens the scoop in progress" : undefined}
-      hitSlop={{ top: 4, bottom: 4 }}
-      style={({ pressed }) => [styles.progress, line ? null : styles.progressIdle, { opacity: pressed ? 0.55 : 1 }]}
-    >
-      {line ? (
-        <Text style={[styles.progressText, { color: c.accent }]} numberOfLines={1}>
-          {titles ? `${line.label}: ` : line.label}
-          {titles ? <Text style={[styles.progressTitle, { color: c.text }]}>{titles}</Text> : null}
-        </Text>
-      ) : null}
-      <Orbs reduceMotion={reduceMotion} small floating={!line} />
-    </Pressable>
+    <Animated.View style={arrival?.fade ? { opacity: arrival.fade } : null}>
+      <Pressable
+        ref={view}
+        onPress={tappable ? () => onOpen!(line!.id, view.current) : undefined}
+        disabled={!tappable}
+        accessibilityRole={line ? "button" : "text"}
+        accessibilityLabel={said}
+        accessibilityHint={line ? "Opens the scoop in progress" : undefined}
+        hitSlop={{ top: 4, bottom: 4 }}
+        style={({ pressed }) => [styles.progress, line ? null : styles.progressIdle, { opacity: pressed ? 0.55 : 1 }]}
+      >
+        {line ? (
+          <Text ref={arrival?.textRef} style={[styles.progressText, { color: c.accent }]} numberOfLines={1}>
+            {titles ? `${line.label}: ` : line.label}
+            {titles ? <Text style={[styles.progressTitle, { color: c.text }]}>{titles}</Text> : null}
+          </Text>
+        ) : null}
+        <Orbs reduceMotion={reduceMotion} small floating={!line} />
+      </Pressable>
+    </Animated.View>
   );
 }
+
+/**
+ * A scoop in progress that has just finished, on its way from My HQ's in-progress line into the list
+ * as its new row (the owner asked for this in December 2026): first the line holds it as it was
+ * (`held`) until its row is ready; then, while it moves, the line shows how things are now, fading
+ * in (`fade`). `textRef`: the line's words, where the move starts.
+ */
+export interface LineArrival {
+  held: LineState | null;
+  fade: Animated.AnimatedInterpolation<number> | null;
+  textRef?: (view: HostInstance | null) => void;
+}
+
+/**
+ * The new row's part in the move (`ReportRow`): its glass slab, picture and score fade in behind the
+ * arriving words (`glass`), and its own line of words shows once they've landed on it (`line`).
+ * `onLine`: its line of words, where the move ends; `onReady`: told once it's laid out.
+ */
+export interface RowArrival {
+  glass: Animated.AnimatedInterpolation<number>;
+  line: Animated.AnimatedInterpolation<number>;
+  onLine(view: HostInstance | null): void;
+  onReady(): void;
+}
+
+/** Where a line of words is on the page (points). */
+export interface Spot {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * The words moving from My HQ's in-progress line down into the list (the owner asked for this in
+ * December 2026): they leave the line as it said ("Scoop in progress: Shark on Flooded I-95"), and
+ * arrive as the new row's own line ("12/10 10:13pm  Shark on Flooded I-95"), crossing over on the
+ * way, while the row's glass fades in behind them. `t` runs from 0 to 1 on the phone's animation thread.
+ */
+export function ArrivingLine({ t, from, to, held, row }: { t: Animated.Value; from: Spot; to: Spot; held: LineState; row: RecordSummary }) {
+  const c = useColors();
+  const titles = held.titles.join(", ");
+  // Worked out once per move, so drawing it again partway doesn't disturb it.
+  const move = useMemo(() => {
+    const along = (a: number, b: number) => t.interpolate({ inputRange: [0, 1], outputRange: [a, b] });
+    const fade = (range: [number, number], out: [number, number]) => t.interpolate({ inputRange: range, outputRange: out, extrapolate: "clamp" });
+    return {
+      place: { transform: [{ translateX: along(from.x, to.x) }, { translateY: along(from.y, to.y) }] },
+      leaving: { opacity: fade(ARRIVING.lineOut, [1, 0]) },
+      arriving: { opacity: fade(ARRIVING.rowIn, [0, 1]) },
+    };
+  }, [t, from, to]);
+  return (
+    <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[styles.arriving, move.place]}>
+      <Animated.Text style={[styles.progressText, styles.arrivingText, { width: from.w, color: c.accent }, move.leaving]} numberOfLines={1}>
+        {titles ? `${held.label}: ` : held.label}
+        {titles ? <Text style={[styles.progressTitle, { color: c.text }]}>{titles}</Text> : null}
+      </Animated.Text>
+      <Animated.Text style={[styles.rowLine, styles.arrivingText, { width: to.w }, move.arriving]} numberOfLines={1}>
+        <Text style={[styles.rowTime, { color: c.text3 }]}>{rowTime(row.created_at)}</Text>
+        {"  "}
+        <Text style={[styles.rowHeadline, { color: c.text }]}>{auditTitle(row)}</Text>
+      </Animated.Text>
+    </Animated.View>
+  );
+}
+
+/**
+ * When, during the move (0–1), the line's words fade out, the row's words fade in over them, the row's
+ * glass fades in behind them, and the line shows how things are now.
+ */
+export const ARRIVING = {
+  lineOut: [0, 0.55] as [number, number],
+  rowIn: [0.25, 0.85] as [number, number],
+  glassIn: [0.3, 1] as [number, number],
+  lineBack: [0.2, 0.6] as [number, number],
+};
 
 /** The search box under the filters, on glass, with a magnifying glass and the iPhone's own clear button. */
 function SearchBox({ value, onChange }: { value: string; onChange?(text: string): void }) {
@@ -188,6 +274,7 @@ export function ReportRow({
   views,
   onOpen,
   onHeight,
+  arrive = null,
 }: {
   item: RecordSummary;
   image: { uri: string; headers?: Record<string, string> } | null;
@@ -196,6 +283,8 @@ export function ReportRow({
   onOpen?(id: string, view: HostInstance | null): void;
   /** Told the row's height. */
   onHeight?(h: number): void;
+  /** A scoop that has just finished, arriving from the in-progress line (`RowArrival`). */
+  arrive?: RowArrival | null;
 }) {
   const slab = useRef<HostInstance>(null);
   const c = useColors();
@@ -220,46 +309,54 @@ export function ReportRow({
         slab.current = v;
       }}
     >
-      {/* The slab's thickness: outlines stepping down behind it, the last filled faintly, as on the tree's glass. */}
-      {Array.from({ length: SLAB.slices }, (_, i) => {
-        const f = (i + 1) / SLAB.slices;
-        return (
-          <View
-            key={i}
-            pointerEvents="none"
-            style={[
-              styles.edge,
-              { top: SLAB_EDGE * f, bottom: -SLAB_EDGE * f, borderColor: tint ? withAlpha(tint.border, 0.55) : look.edge, backgroundColor: i === SLAB.slices - 1 ? look.back : "transparent" },
-            ]}
-          />
-        );
-      })}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${what === "products" ? "Product scoop" : what === "posts" ? "Post scoop" : "Scoop"}, ${auditTime(item.created_at)}. ${title}. ${ratingLabel}${item.rating === "nothing_to_check" ? "" : `, trust score ${scoreText(item.trust_score, item.rating)}`}${item.disputed ? ", disputed" : ""}.`}
-        onPress={onOpen ? () => onOpen(item.id, slab.current) : undefined}
-        style={({ pressed }) => [
-          styles.row,
-          {
-            // As see-through as a scoop's own glass screen (the owner asked for this in December 2026).
-            backgroundColor: tint ? withAlpha(tint.bg, c.glass.fill) : look.fill,
-            backgroundImage: look.sheen,
-            borderColor: tint?.border ?? look.border,
-            boxShadow: look.shadow,
-            opacity: pressed ? 0.8 : 1,
-          },
-        ]}
-      >
-        {image ? <Image source={image} style={[styles.thumb, { backgroundColor: c.surface2 }]} /> : <View style={[styles.thumb, { backgroundColor: c.surface2 }]} />}
-        <Text style={styles.rowLine} numberOfLines={1}>
-          <Text style={[styles.rowTime, { color: c.text3 }]}>{rowTime(item.created_at)}</Text>
-          {"  "}
-          <Text style={[styles.rowHeadline, { color: c.text }]}>{title}</Text>
-        </Text>
-        <View style={[styles.pill, { backgroundColor: paint.soft }]}>
-          <Text style={[styles.pillText, { color: paint.color }]}>{scoreText(item.trust_score, item.rating)}</Text>
-        </View>
-      </Pressable>
+      {/* Its glass, picture and score fade in behind the words arriving from the in-progress line, when it has just finished. */}
+      <Animated.View style={arrive ? { opacity: arrive.glass } : null}>
+        {/* The slab's thickness: outlines stepping down behind it, the last filled faintly, as on the tree's glass. */}
+        {Array.from({ length: SLAB.slices }, (_, i) => {
+          const f = (i + 1) / SLAB.slices;
+          return (
+            <View
+              key={i}
+              pointerEvents="none"
+              style={[
+                styles.edge,
+                { top: SLAB_EDGE * f, bottom: -SLAB_EDGE * f, borderColor: tint ? withAlpha(tint.border, 0.55) : look.edge, backgroundColor: i === SLAB.slices - 1 ? look.back : "transparent" },
+              ]}
+            />
+          );
+        })}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${what === "products" ? "Product scoop" : what === "posts" ? "Post scoop" : "Scoop"}, ${auditTime(item.created_at)}. ${title}. ${ratingLabel}${item.rating === "nothing_to_check" ? "" : `, trust score ${scoreText(item.trust_score, item.rating)}`}${item.disputed ? ", disputed" : ""}.`}
+          onPress={onOpen ? () => onOpen(item.id, slab.current) : undefined}
+          style={({ pressed }) => [
+            styles.row,
+            {
+              // As see-through as a scoop's own glass screen (the owner asked for this in December 2026).
+              backgroundColor: tint ? withAlpha(tint.bg, c.glass.fill) : look.fill,
+              backgroundImage: look.sheen,
+              borderColor: tint?.border ?? look.border,
+              boxShadow: look.shadow,
+              opacity: pressed ? 0.8 : 1,
+            },
+          ]}
+        >
+          {image ? <Image source={image} style={[styles.thumb, { backgroundColor: c.surface2 }]} /> : <View style={[styles.thumb, { backgroundColor: c.surface2 }]} />}
+          <Animated.Text
+            ref={arrive ? arrive.onLine : undefined}
+            onLayout={arrive ? () => arrive.onReady() : undefined}
+            style={[styles.rowLine, arrive ? { opacity: arrive.line } : null]}
+            numberOfLines={1}
+          >
+            <Text style={[styles.rowTime, { color: c.text3 }]}>{rowTime(item.created_at)}</Text>
+            {"  "}
+            <Text style={[styles.rowHeadline, { color: c.text }]}>{title}</Text>
+          </Animated.Text>
+          <View style={[styles.pill, { backgroundColor: paint.soft }]}>
+            <Text style={[styles.pillText, { color: paint.color }]}>{scoreText(item.trust_score, item.rating)}</Text>
+          </View>
+        </Pressable>
+      </Animated.View>
     </View>
   );
 }
@@ -298,6 +395,9 @@ export const styles = StyleSheet.create({
   progressIdle: { justifyContent: "center" },
   progressText: { flexShrink: 1, fontSize: 16, lineHeight: 21, fontWeight: "600" },
   progressTitle: { fontWeight: "500" },
+  // The words moving from the in-progress line into the list: placed by their move, one over the other.
+  arriving: { position: "absolute", left: 0, top: 0 },
+  arrivingText: { position: "absolute", left: 0, top: 0 },
   standIn: { position: "absolute", left: LIST.padX, right: LIST.padX },
   filters: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4, paddingVertical: 2 },
   filter: { flexDirection: "row", alignItems: "center", gap: 7, minHeight: 32 },

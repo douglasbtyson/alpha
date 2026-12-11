@@ -62,6 +62,8 @@ export function runningTitle(job: ActiveJob, keptTitle: (id: string) => string |
 export interface ProgressLine {
   /** The scoop tapping the line opens: the newest in progress. */
   id: string;
+  /** Every scoop in progress, newest first. */
+  ids: string[];
   /** "Scoop in progress", or how many. */
   label: string;
   /** Their titles, newest first, once their reports name them ("Shark on Flooded I-95"). */
@@ -79,9 +81,33 @@ export function progressLine(jobs: ActiveJob[], keptTitle?: (id: string) => stri
   if (!top) return null;
   return {
     id: top.id,
+    ids: running.map((j) => j.id),
     label: running.length === 1 ? "Scoop in progress" : `${running.length} scoops in progress`,
     titles: running.map((j) => runningTitle(j, keptTitle)).filter((t): t is string => Boolean(t)),
   };
+}
+
+/**
+ * The scoop on My HQ's in-progress line (`before`) that has just finished with a report of its own,
+ * to move down into the list as its new row (the owner asked for this in December 2026): not one
+ * scooped before (it has no new row) or one that failed. The newest, if several finished at once.
+ */
+export function justFinished(before: ProgressLine | null, jobs: ActiveJob[]): string | null {
+  if (!before) return null;
+  for (const id of before.ids) if (jobs.some((j) => j.id === id && j.status === "done")) return id;
+  return null;
+}
+
+/**
+ * Finished scoops whose end has been on screen (`onScreen`: the scoop's own page, or the scoops shown
+ * together with it) and aren't dismissed yet. Seen there, they aren't announced again on other
+ * screens: the owner saw banners for scoops they had just watched finish, out of place on other
+ * scoops' pages (December 2026).
+ */
+export function seenFinished(jobs: ActiveJob[], onScreen: ReadonlySet<string>, dismissed: ReadonlySet<string>): string[] {
+  return jobs
+    .filter((j) => j.status !== "running" && !dismissed.has(j.id) && (onScreen.has(j.id) || Boolean(j.result?.report_id && onScreen.has(j.result.report_id))))
+    .map((j) => j.id);
 }
 
 /**

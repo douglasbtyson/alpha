@@ -1,14 +1,27 @@
 import * as Haptics from "expo-haptics";
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Platform, RefreshControl, StyleSheet, View, useWindowDimensions, type HostInstance, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
-import { HqHeader, LIST, ReportRow, rowImage, styles as hq } from "../components/HqList";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  Animated,
+  Easing,
+  LayoutAnimation,
+  Platform,
+  RefreshControl,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type HostInstance,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from "react-native";
+import { ARRIVING, ArrivingLine, HqHeader, LIST, ReportRow, rowImage, styles as hq, type LineArrival, type RowArrival, type Spot } from "../components/HqList";
 import { ScoopHeadline } from "../components/ScoopHeadline";
 import { StarField } from "../components/StarField";
 import { TravelLayer, slideOnceOpen, useTravel } from "../components/Travel";
 import { Body } from "../components/ui";
 import { useActiveChecks } from "../lib/activeChecks";
-import { prefetchRecord } from "../lib/scoopCache";
+import { justFinished, progressLine, type ProgressLine } from "../lib/banner";
+import { keptTitle, prefetchRecord } from "../lib/scoopCache";
 import { keepFilter, keepSearch, keptFilter, keptSearch, passes, searchResults, type ScoopFilter } from "../lib/scoopFilter";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
@@ -17,6 +30,35 @@ import type { RecordSummary } from "../lib/types";
 
 /** How long after the last letter typed My HQ asks your troonooz server to search (ms). */
 const SEARCH_WAIT_MS = 300;
+
+/**
+ * A scoop that finishes while My HQ is on screen moves from the in-progress line down into the list,
+ * as its new row's glass fades in behind it (the owner asked for this in December 2026).
+ */
+const ARRIVE = {
+  /** The move (ms). */
+  ms: 650,
+  /** The rows under it sliding down to make room (ms). */
+  slideMs: 320,
+  /** How long the line holds it while its row comes from your troonooz server, at most (ms). */
+  waitMs: 5000,
+  /** Scrolled further than this (points), the line is out of sight: no move. */
+  maxScroll: 40,
+};
+
+/** A scoop that has just finished, on its way from the in-progress line into the list. */
+interface Arrival {
+  id: string;
+  /** The line as it was, held until the scoop's row is ready. */
+  held: ProgressLine;
+  /** The move, 0 to 1, on the phone's animation thread. */
+  t: Animated.Value;
+  /** Once both ends are measured: where the move starts and ends on the page, and the new row. */
+  fly: { from: Spot; to: Spot; row: RecordSummary } | null;
+}
+
+/** Where a view is in the window. */
+const measure = (view: HostInstance) => new Promise<Spot>((resolve) => view.measureInWindow((x, y, w, h) => resolve({ x, y, w, h })));
 
 /**
  * My HQ (called Home until the owner renamed it in December 2026, and My Scoops before that): every
@@ -234,6 +276,112 @@ export default function History() {
     [],
   );
 
+  // ---- A scoop finishing while My HQ is on screen moves from the in-progress line into the list ----
+  // (the owner asked for this in December 2026): the line holds it as it was until its row is ready,
+  // the rows under it slide down to make room, and its words move down onto the new row, whose glass
+  // fades in behind them.
+  const [arrival, setArrival] = useState<Arrival | null>(null);
+  const arrivalNow = useRef(arrival);
+  arrivalNow.current = arrival;
+  const reportsNow = useRef(reports);
+  reportsNow.current = reports;
+  const focusedNow = useRef(false);
+  // Not while My HQ is moving to or from a scoop along an arm.
+  const travelNow = useRef(travel);
+  travelNow.current = travel;
+  const lineText = useRef<HostInstance | null>(null);
+  const arrivingLine = useRef<HostInstance | null>(null);
+  const jobsBefore = useRef(activeJobs);
+  // Before the line is drawn without it, so the line never shows it gone and back.
+  useLayoutEffect(() => {
+    const before = jobsBefore.current;
+    jobsBefore.current = activeJobs;
+    if (before === activeJobs || arrivalNow.current || reduceMotion || !focusedNow.current || moving.current || travelNow.current.scene || searching || scrollY.current > ARRIVE.maxScroll) return;
+    const held = progressLine(before, keptTitle);
+    const id = justFinished(held, activeJobs);
+    // Already listed (a refresh brought it): it's there, and the line just catches up.
+    if (!held || !id || reportsNow.current?.some((r) => r.id === id)) return;
+    setArrival({ id, held, t: new Animated.Value(0), fly: null });
+  }, [activeJobs, reduceMotion, searching]);
+  /** Ends the move at once, with everything shown where it belongs (left partway, a row could stay faded). */
+  const endArrival = useCallback(() => {
+    const a = arrivalNow.current;
+    if (!a) return;
+    a.t.stopAnimation();
+    a.t.setValue(1);
+    setArrival(null);
+  }, []);
+  // Its row never came (your troonooz server was slow, or the filters leave it out): the line lets go.
+  useEffect(() => {
+    if (!arrival || arrival.fly) return;
+    const timer = setTimeout(endArrival, ARRIVE.waitMs);
+    return () => clearTimeout(timer);
+  }, [arrival, endArrival]);
+  useEffect(() => {
+    if (arrival && !arrival.fly && reports?.some((r) => r.id === arrival.id) && !shown.some((r) => r.id === arrival.id)) endArrival();
+  }, [arrival, reports, shown, endArrival]);
+  /** Its row is laid out: measures where the move starts (the line's words) and ends (the row's), and sets it off. */
+  const startArrival = useCallback(() => {
+    const a = arrivalNow.current;
+    const from = lineText.current;
+    const to = arrivingLine.current;
+    const row = shownNow.current.find((r) => r.id === a?.id);
+    if (!a || a.fly || !from || !to || !row) return;
+    void Promise.all([measure(from), measure(to)]).then(([start, end]) => {
+      if (arrivalNow.current !== a) return;
+      if (!start.w || !end.w) return endArrival();
+      const top = pageBox.current?.top ?? 0;
+      setArrival({ ...a, fly: { from: { ...start, y: start.y - top }, to: { ...end, y: end.y - top }, row } });
+    });
+  }, [endArrival]);
+  // The move itself, once its words are on the page.
+  useEffect(() => {
+    if (!arrival?.fly) return;
+    const move = Animated.timing(arrival.t, { toValue: 1, duration: ARRIVE.ms, easing: Easing.inOut(Easing.cubic), useNativeDriver: true });
+    move.start(({ finished }) => {
+      if (finished) setArrival((a) => (a === arrival ? null : a));
+    });
+    return () => move.stop();
+  }, [arrival]);
+  // Leaving My HQ ends it: the scoop is simply in the list, as it would have been.
+  useFocusEffect(
+    useCallback(() => {
+      focusedNow.current = true;
+      return () => {
+        focusedNow.current = false;
+        endArrival();
+      };
+    }, [endArrival]),
+  );
+  const lineArrival = useMemo<LineArrival | null>(
+    () =>
+      arrival
+        ? {
+            held: arrival.fly ? null : arrival.held,
+            fade: arrival.fly ? arrival.t.interpolate({ inputRange: [0, ...ARRIVING.lineBack], outputRange: [0, 0, 1] }) : null,
+            textRef: (v) => {
+              lineText.current = v;
+            },
+          }
+        : null,
+    [arrival],
+  );
+  const arrivingT = arrival?.t ?? null;
+  const rowArrival = useMemo<RowArrival | null>(
+    () =>
+      arrivingT
+        ? {
+            glass: arrivingT.interpolate({ inputRange: [0, ...ARRIVING.glassIn], outputRange: [0, 0, 1] }),
+            line: arrivingT.interpolate({ inputRange: [0, 0.97, 1], outputRange: [0, 0, 1] }),
+            onLine: (v) => {
+              arrivingLine.current = v;
+            },
+            onReady: startArrival,
+          }
+        : null,
+    [arrivingT, startArrival],
+  );
+
   /**
    * Opens a scoop: along its arm, out of its row (`view`; or the in-progress line, for a scoop in
    * progress: `running`), unless Reduce Motion is on.
@@ -241,6 +389,7 @@ export default function History() {
   const openScoop = useCallback(
     async (id: string, view: HostInstance | null, running = false) => {
       if (moving.current) return;
+      endArrival();
       // Its screen opens as the one on screen, so the status banner there never shows it (and moves
       // its page) before it's there.
       setViewing(id);
@@ -257,13 +406,19 @@ export default function History() {
         moving.current = false;
       }
     },
-    [client, leaveFor, reduceMotion, setViewing],
+    [client, leaveFor, reduceMotion, setViewing, endArrival],
   );
 
   const load = useCallback(async () => {
     if (!client) return;
     try {
-      setReports(await client.reports(50));
+      const list = await client.reports(50);
+      // The scoop that has just finished arrives at the top: the rows under it slide down to make room.
+      const coming = arrivalNow.current;
+      if (coming && !coming.fly && list.some((r) => r.id === coming.id) && !reportsNow.current?.some((r) => r.id === coming.id)) {
+        LayoutAnimation.configureNext({ duration: ARRIVE.slideMs, update: { type: LayoutAnimation.Types.easeInEaseOut } });
+      }
+      setReports(list);
       setError(null);
     } catch (err) {
       setError((err as Error).message);
@@ -301,6 +456,7 @@ export default function History() {
       onSearch={setSearch}
       onProgress={(id, view) => void openScoop(id, view, true)}
       onHeight={(h) => keepHqLook({ headerH: h })}
+      line={lineArrival}
     />
   );
 
@@ -342,12 +498,15 @@ export default function History() {
               views={rowViews}
               onOpen={openScoop}
               onHeight={index === 0 ? (h) => keepHqLook({ rowH: h, gap: LIST.gap, padTop: LIST.padTop }) : undefined}
+              arrive={arrival && item.id === arrival.id ? rowArrival : null}
             />
           )}
+          extraData={arrival}
           initialNumToRender={12}
           windowSize={7}
         />
       </TravelLayer>
+      {arrival?.fly ? <ArrivingLine t={arrival.t} from={arrival.fly.from} to={arrival.fly.to} held={arrival.held} row={arrival.fly.row} /> : null}
     </View>
   );
 }

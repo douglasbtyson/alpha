@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { AppState } from "react-native";
-import { keepLastLine } from "./banner";
+import { keepLastLine, seenFinished } from "./banner";
 import { useSettings } from "./settings";
 import type { ActiveJob } from "./types";
 
@@ -90,7 +90,14 @@ export function ActiveChecksProvider({ children }: { children: ReactNode }) {
     };
   }, [client, active, tick]);
 
-  const dismiss = useCallback((jobId: string) => setDismissed((d) => new Set(d).add(jobId)), []);
+  // A scoop whose end was on screen (its own page, or with others on one page) isn't announced again
+  // on other screens: seen there, it's dismissed.
+  useEffect(() => {
+    const seen = seenFinished(jobs, new Set([...(viewing ? [viewing] : []), ...together]), dismissed);
+    if (seen.length) setDismissed((d) => new Set([...d, ...seen]));
+  }, [jobs, viewing, together, dismissed]);
+
+  const dismiss = useCallback((jobId: string) => setDismissed((d) => (d.has(jobId) ? d : new Set(d).add(jobId))), []);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
   const value = useMemo(
     () => ({ jobs, loaded, dismissed, dismiss, refresh, viewing, setViewing, together, setTogether }),

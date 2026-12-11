@@ -1,10 +1,11 @@
-import { router } from "expo-router";
-import { useMemo } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useMemo } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { BriefView } from "./CheckTree";
 import { StarField } from "./StarField";
 import { Tree3D } from "./Tree3D";
 import { finishedHead, runningParts, useNow } from "./scoopParts";
+import { useActiveChecks } from "../lib/activeChecks";
 import type { Client } from "../lib/api";
 import { withAlpha } from "../lib/glass";
 import { openLink } from "../lib/links";
@@ -49,6 +50,14 @@ function StackedScoop({ id, client, state: given, onTurn }: { id: string; client
   // The page's own scoop is already followed; the others follow themselves.
   const followed = useCheck(client, given ? undefined : id);
   const state = given ?? followed.state;
+  // Its end seen here, the status banner doesn't announce it again on other screens.
+  const { dismiss } = useActiveChecks();
+  const ended = state.phase === "done" || state.phase === "matched" || state.phase === "error";
+  useFocusEffect(
+    useCallback(() => {
+      if (ended) dismiss(id);
+    }, [ended, id, dismiss]),
+  );
   const now = useNow(state.phase === "running");
   const record = state.phase === "done" ? state.record : null;
   const tree = useMemo(() => (record ? buildTree(record) : null), [record]);
