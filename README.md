@@ -132,7 +132,7 @@ troonooz keeps each person's scoops apart by itself. Share your computer with so
 
 1. In the Tailscale admin console (login.tailscale.com → **Machines**), open your computer's **…** menu → **Share…**, and send them the invite link. They create a free Tailscale account, install Tailscale on their iPhone, and accept it. They reach only that computer.
 2. They install the troonooz app (in App Store Connect, add them to an **External Testing** group in TestFlight).
-3. They connect the app to your troonooz: send them the **connect link** (`troonooz://connect?server=…`), and one tap on it in a message opens the app, names your server, and connects when they tap **Connect**. Or they enter your troonooz address (`tailscale serve status` on your computer shows it) under Settings in the app.
+3. They connect the app to your troonooz: send them the **connect link** (`troonooz://connect?server=…`), and one tap on it in a message opens the app, names your server, and connects when they tap **Connect**. On a fresh install they first open troonooz, wait about 10 seconds, swipe it closed and open it again, so it has updated itself (the invite says so): the first time it opens, a new install shows the last build's screens, which may not have the connect screen yet. Or they enter your troonooz address (`tailscale serve status` on your computer shows it) under Settings in the app.
 
 In the app on your iPhone, **Settings → People → Invite someone** has a link for each of these: Tailscale's Machines page, App Store Connect, and **Send them the connect link**, which opens the Share sheet with an invite that lists their steps and ends with the link.
 
