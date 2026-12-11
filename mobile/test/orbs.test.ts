@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLOAT, ORBS, floatPose, floatTrack, orbBox, orbPose, orbTrack } from "../src/lib/orbs";
+import { FLOAT, JOSTLE, ORBS, floatPose, floatTrack, jostleDir, orbBox, orbPose, orbTrack } from "../src/lib/orbs";
 
 describe("the three loading spheres", () => {
   it("are spread evenly round the ring", () => {
@@ -72,5 +72,24 @@ describe("the spheres at rest, with no scoop in progress", () => {
       t.x.forEach((x, k) => expect(Math.abs(x) + (ORBS.size * t.scale[k]!) / 2).toBeLessThanOrEqual(box.width / 2 + 0.01));
       t.y.forEach((y, k) => expect(Math.abs(y) + (ORBS.size * t.scale[k]!) / 2).toBeLessThanOrEqual(box.height / 2 + 0.01));
     }
+  });
+});
+
+describe("the floating spheres jostled by a tap", () => {
+  it("are each knocked away from the others: the one in front up, the two behind out to their sides", () => {
+    const [front, left, right] = [0, 1, 2].map(jostleDir);
+    for (const d of [front!, left!, right!]) expect(Math.hypot(d.x, d.y)).toBeCloseTo(1, 9);
+    expect(front!.x).toBeCloseTo(0, 6);
+    expect(front!.y).toBeLessThan(0);
+    // Each goes out on its own side of the middle, mirrored.
+    expect(Math.sign(left!.x)).toBe(Math.sign(orbPose(1, FLOAT.at).x));
+    expect(Math.sign(right!.x)).toBe(Math.sign(orbPose(2, FLOAT.at).x));
+    expect(left!.x).toBeCloseTo(-right!.x, 6);
+    expect(left!.y).toBeCloseTo(right!.y, 6);
+  });
+
+  it("are knocked further than they drift, so the jostle shows", () => {
+    expect(JOSTLE.push).toBeGreaterThan(FLOAT.rise);
+    expect(JOSTLE.grow).toBeGreaterThan(0);
   });
 });

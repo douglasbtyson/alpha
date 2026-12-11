@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Image, Pressable, StyleSheet, Text, TextInput, View, type HostInstance } from "react-native";
-import { CancelPopup, RedX, useCancelScoop } from "./CancelScoop";
+import { CancelPopup, CancelX, useCancelScoop } from "./CancelScoop";
 import { FLOAT_SCALE, Orbs } from "./Orbs";
+import { useNow } from "./scoopParts";
 import { useActiveChecks } from "../lib/activeChecks";
-import { progressLine, runningTitle, type ProgressLine as LineState } from "../lib/banner";
+import { progressLine, progressStatus, runningTitle, type ProgressLine as LineState } from "../lib/banner";
 import { brighten, glassLook, withAlpha } from "../lib/glass";
 import { OVERALL, auditTime, label, rowTime, scoreText } from "../lib/labels";
 import { dropCancelled, useCancelledLines, useUnviewed } from "../lib/marksStore";
@@ -61,7 +62,7 @@ export function HqHeader({
   onHeight?(h: number): void;
   /** While a scoop that has just finished moves from the in-progress line into the list (`LineArrival`). */
   line?: LineArrival | null;
-  /** My HQ itself (not a stand-in): the red ✕ cancels, and the floating spheres turn when tapped. */
+  /** My HQ itself (not a stand-in): the orange ✕ cancels, and the floating spheres jostle when tapped. */
   interactive?: boolean;
 }) {
   const c = useColors();
@@ -88,18 +89,21 @@ export function HqHeader({
 
 /**
  * The line at the top of My HQ saying whether any scoops are in progress (the owner asked for it in
- * December 2026, in place of the status banner there, whose coming and going made the list jump): a
- * red ✕, then "Scoop in progress" (or how many) in teal, then each one's title as soon as its report
- * names it ("Scoop in progress: Shark on Flooded I-95"), with small spheres circling at its end.
+ * December 2026, in place of the status banner there, whose coming and going made the list jump):
+ * three lines tall (the owner asked for three in December 2026). While one runs: an orange ✕, then
+ * "Scoop in progress" (or how many) in teal and each one's title as soon as its report names it
+ * ("Scoop in progress: Shark on Flooded I-95"); under that, the newest one's latest key finding as
+ * it's written (before any, the verdict's headline); and under that, how long it has run and what
+ * it's doing ("24s · Searched: “shark flooded highway”"), with small spheres circling on the right.
  * Scoops in progress have no screen of their own: they process here, and move into the list when
- * they're done (the owner asked for this in December 2026). The red ✕ asks "Cancel Scoop?" and
- * cancels the newest one (`CancelScoop.tsx`); the line then says "Cancelled scoop: …" until the red ✕
- * is tapped again. With none in progress, no words: just the three spheres in the middle of the line,
- * 50% larger, floating where they are instead of circling, since circling means something is loading;
- * tap them and they float the other way (the owner asked for these in December 2026). It's always
- * there, one line tall, so the list never moves when a scoop starts, finishes or is cancelled. When
- * one finishes while My HQ is on screen, the line holds it until its row is ready, and the scoop then
- * moves down into the list (`LineArrival`, `ArrivingLine`).
+ * they're done (the owner asked for this in December 2026). The orange ✕ asks "Cancel Scoop?" and
+ * cancels the newest one (`CancelScoop.tsx`); the line then says "Cancelled scoop: …" until its ✕ is
+ * tapped again. With none in progress, no words: just the three spheres in the middle, 50% larger,
+ * floating where they are instead of circling, since circling means something is loading; tap them
+ * and they jostle and float the other way (the owner asked for these in December 2026). It's always
+ * there, always three lines tall, so the list never moves when a scoop starts, finishes or is
+ * cancelled. When one finishes while My HQ is on screen, the line holds it until its row is ready,
+ * and the scoop then moves down into the list (`LineArrival`, `ArrivingLine`).
  */
 function ProgressLine({ arrival, interactive }: { arrival: LineArrival | null; interactive: boolean }) {
   const c = useColors();
@@ -113,16 +117,11 @@ function ProgressLine({ arrival, interactive }: { arrival: LineArrival | null; i
   // Held as it was while the scoop that has just finished waits for its row; then as it is now,
   // fading in as the scoop moves away.
   const line = arrival?.held ?? progressLine(live, keptTitle);
-  // A scoop you cancelled says so on the line, the newest first, until its red ✕ is tapped again.
+  // How long it has run ticks on every second.
+  const now = useNow(Boolean(line) && !arrival?.held);
+  // A scoop you cancelled says so on the line, the newest first, until its ✕ is tapped again.
   const notice = arrival?.held ? null : (cancelled[0] ?? null);
-  const titles = line ? line.titles.join(", ") : "";
-  const said = notice
-    ? `Cancelled scoop${notice.title ? `: ${notice.title}` : ""}`
-    : !line
-      ? "No scoops in progress"
-      : titles
-        ? `${line.label}: ${titles}`
-        : line.label;
+  const said = notice ? `Cancelled scoop${notice.title ? `: ${notice.title}` : ""}` : !line ? "No scoops in progress" : progressSaid(line, now);
   const newest = line ? live.find((j) => j.id === line.id) : undefined;
   const canCancel = Boolean(line && interactive && !arrival?.held);
   return (
@@ -130,22 +129,24 @@ function ProgressLine({ arrival, interactive }: { arrival: LineArrival | null; i
       <View style={[styles.progress, line || notice ? null : styles.progressIdle]}>
         {notice ? (
           <>
-            <RedX label={`Remove the line for the cancelled scoop${notice.title ? `, ${notice.title}` : ""}`} onPress={interactive ? () => dropCancelled(notice.id) : undefined} />
-            <Text style={[styles.progressText, { color: c.text3 }]} numberOfLines={1} accessibilityLabel={said}>
+            <CancelX label={`Remove the line for the cancelled scoop${notice.title ? `, ${notice.title}` : ""}`} onPress={interactive ? () => dropCancelled(notice.id) : undefined} />
+            <Text style={[styles.progressText, styles.progressFill, { color: c.text3 }]} numberOfLines={1} accessibilityLabel={said}>
               {notice.title ? "Cancelled scoop: " : "Cancelled scoop"}
               {notice.title ? <Text style={[styles.progressTitle, { color: c.text2 }]}>{notice.title}</Text> : null}
             </Text>
           </>
         ) : line ? (
           <>
-            <RedX
-              label={line.ids.length > 1 ? "Cancel the newest scoop in progress" : "Cancel this scoop"}
-              onPress={canCancel ? () => setAsking({ id: line.id, title: newest ? runningTitle(newest, keptTitle) : null }) : undefined}
-            />
-            <Text ref={arrival?.textRef} style={[styles.progressText, { color: c.accent }]} numberOfLines={1} accessibilityLabel={said}>
-              {titles ? `${line.label}: ` : line.label}
-              {titles ? <Text style={[styles.progressTitle, { color: c.text }]}>{titles}</Text> : null}
-            </Text>
+            {/* Beside the first line, the title's. */}
+            <View style={styles.progressX}>
+              <CancelX
+                label={line.ids.length > 1 ? "Cancel the newest scoop in progress" : "Cancel this scoop"}
+                onPress={canCancel ? () => setAsking({ id: line.id, title: newest ? runningTitle(newest, keptTitle) : null }) : undefined}
+              />
+            </View>
+            <View style={styles.progressFill} accessible accessibilityRole="text" accessibilityLabel={said}>
+              <ProgressWords line={line} now={now} textRef={arrival?.textRef} />
+            </View>
             <Orbs reduceMotion={reduceMotion} small />
           </>
         ) : (
@@ -166,6 +167,47 @@ function ProgressLine({ arrival, interactive }: { arrival: LineArrival | null; i
         />
       ) : null}
     </Animated.View>
+  );
+}
+
+/** What VoiceOver reads for the in-progress line: its three lines, in words. */
+function progressSaid(line: LineState, now: number): string {
+  const titles = line.titles.join(", ");
+  const found = line.finding ? `${line.finding.label ? `${line.finding.label}: ` : ""}${line.finding.text}` : "No key findings yet";
+  return `${titles ? `${line.label}: ${titles}` : line.label}. ${found}. ${progressStatus(line, now)}`;
+}
+
+/**
+ * The in-progress line's three lines of words (the owner asked for these in December 2026): what's
+ * being scooped ("Scoop in progress: Shark on Flooded I-95"), the newest one's latest key finding
+ * ("Photo origin: First posted in 2011", or the verdict's headline before any key finding is
+ * written), and how far it has got ("24s · Writing the report"), each cut with "…" when it doesn't
+ * fit. `textRef`: the first line, where a finished scoop's move into the list starts.
+ */
+function ProgressWords({ line, now, textRef }: { line: LineState; now: number; textRef?: (view: HostInstance | null) => void }) {
+  const c = useColors();
+  const titles = line.titles.join(", ");
+  const found = line.finding;
+  return (
+    <View>
+      <Text ref={textRef} style={[styles.progressText, { color: c.accent }]} numberOfLines={1}>
+        {titles ? `${line.label}: ` : line.label}
+        {titles ? <Text style={[styles.progressTitle, { color: c.text }]}>{titles}</Text> : null}
+      </Text>
+      <Text style={[styles.progressSub, { color: found ? c.text2 : c.text3 }]} numberOfLines={1}>
+        {found ? (
+          <>
+            {found.label ? <Text style={[styles.progressLabel, { color: c.text }]}>{`${found.label}: `}</Text> : null}
+            {found.text}
+          </>
+        ) : (
+          "Looking for key findings…"
+        )}
+      </Text>
+      <Text style={[styles.progressSub, styles.progressStatus, { color: c.text3 }]} numberOfLines={1}>
+        {progressStatus(line, now)}
+      </Text>
+    </View>
   );
 }
 
@@ -203,13 +245,14 @@ export interface Spot {
 
 /**
  * The words moving from My HQ's in-progress line down into the list (the owner asked for this in
- * December 2026): they leave the line as it said ("Scoop in progress: Shark on Flooded I-95"), and
- * arrive as the new row's own line ("12/10 10:13pm  Shark on Flooded I-95"), crossing over on the
- * way, while the row's glass fades in behind them. `t` runs from 0 to 1 on the phone's animation thread.
+ * December 2026): they leave the line as it said ("Scoop in progress: Shark on Flooded I-95", with its
+ * key finding and progress under it), and arrive as the new row's own line ("12/10 10:13pm  Shark on
+ * Flooded I-95"), crossing over on the way, while the row's glass fades in behind them. `t` runs from 0 to 1 on the phone's animation thread.
  */
 export function ArrivingLine({ t, from, to, held, row }: { t: Animated.Value; from: Spot; to: Spot; held: LineState; row: RecordSummary }) {
   const c = useColors();
-  const titles = held.titles.join(", ");
+  // The line's clock stops where it was as the scoop leaves it.
+  const [now] = useState(Date.now);
   // Worked out once per move, so drawing it again partway doesn't disturb it.
   const move = useMemo(() => {
     const along = (a: number, b: number) => t.interpolate({ inputRange: [0, 1], outputRange: [a, b] });
@@ -222,10 +265,10 @@ export function ArrivingLine({ t, from, to, held, row }: { t: Animated.Value; fr
   }, [t, from, to]);
   return (
     <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[styles.arriving, move.place]}>
-      <Animated.Text style={[styles.progressText, styles.arrivingText, { width: from.w, color: c.accent }, move.leaving]} numberOfLines={1}>
-        {titles ? `${held.label}: ` : held.label}
-        {titles ? <Text style={[styles.progressTitle, { color: c.text }]}>{titles}</Text> : null}
-      </Animated.Text>
+      {/* All three of the line's lines leave together, the first moving onto the row's line. */}
+      <Animated.View style={[styles.arrivingText, { width: from.w }, move.leaving]}>
+        <ProgressWords line={held} now={now} />
+      </Animated.View>
       <Animated.Text style={[styles.rowLine, styles.arrivingText, { width: to.w }, move.arriving]} numberOfLines={1}>
         <Text style={[styles.rowTime, { color: c.text3 }]}>{rowTime(row.created_at)}</Text>
         {"  "}
@@ -486,19 +529,29 @@ export function HqStandIn({ scroll, height }: { scroll: number; height: number }
   );
 }
 
+/** The in-progress line's three lines (points): the title's and the two under it, all three, the ✕'s box, and the line's height. */
+const PROGRESS = { title: 21, sub: 19, words: 21 + 19 * 2, x: 24, height: 66 };
+
 // One-line rows (the owner asked for these in December 2026): a small picture, when it ran, the
 // title, and the score, with small margins, each on a glass slab with room under it for its edge.
 export const styles = StyleSheet.create({
   list: { paddingHorizontal: LIST.padX, paddingTop: LIST.padTop, paddingBottom: 80, gap: LIST.gap },
   head: { gap: 8, marginBottom: LIST.headGap },
-  // The in-progress line: always one line tall, so the list under it never moves.
-  progress: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, height: 34, paddingHorizontal: 4 },
+  // The in-progress line: always three lines tall (the owner asked for three in December 2026), so the list under it never moves.
+  progress: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, height: PROGRESS.height, paddingHorizontal: 4 },
   // With no scoop in progress: just the spheres, in the middle.
   progressIdle: { justifyContent: "center" },
   idleSpot: { alignItems: "center", justifyContent: "center" },
-  // Right after the red ✕, taking the room up to the spheres.
-  progressText: { flex: 1, fontSize: 16, lineHeight: 21, fontWeight: "600" },
+  // The ✕ beside the first line (the title's), with the three lines centered in the line's height.
+  progressX: { alignSelf: "flex-start", marginTop: (PROGRESS.height - PROGRESS.words) / 2 + (PROGRESS.title - PROGRESS.x) / 2 },
+  // Right after the ✕, taking the room up to the spheres.
+  progressFill: { flex: 1 },
+  progressText: { fontSize: 16, lineHeight: PROGRESS.title, fontWeight: "600" },
   progressTitle: { fontWeight: "500" },
+  // The key finding, and how far it has got.
+  progressSub: { fontSize: 14, lineHeight: PROGRESS.sub, fontWeight: "500" },
+  progressLabel: { fontWeight: "700" },
+  progressStatus: { fontVariant: ["tabular-nums"] },
   // The words moving from the in-progress line into the list: placed by their move, one over the other.
   arriving: { position: "absolute", left: 0, top: 0 },
   arrivingText: { position: "absolute", left: 0, top: 0 },

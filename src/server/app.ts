@@ -574,7 +574,7 @@ export function createApp(deps: AppDeps): express.Express {
       let linkTo: string | null = opts.linkTo ?? null;
       let signature: StorySignature | null = opts.signature ?? null;
       const stopper = new AbortController();
-      // Cancelling the scoop (My HQ's red ✕) stops Claude too.
+      // Cancelling the scoop (My HQ's orange ✕) stops Claude too.
       job.stopWith(stopper);
       const side: { story: StoryOutcome | null; stoppedFor: MatchInfo | null; writing: boolean; ms: number; leadSent: boolean } = {
         story: null,
@@ -859,7 +859,13 @@ export function createApp(deps: AppDeps): express.Express {
     const draft = j.latestDraft?.type === "progress" && j.latestDraft.event.type === "draft" ? j.latestDraft.event.draft : null;
     // As soon as the report names what it's about, My HQ's in-progress line shows its title (the owner asked for this in December 2026).
     const subject = draft?.subject?.trim();
-    const named = subject ? { subject } : {};
+    // And the key findings as they're written, under the title (the owner asked for this in December 2026): each its label and what
+    // was found, the last perhaps still being written.
+    const findings = (draft?.key_issues ?? [])
+      .map((k) => ({ label: k.label.trim(), text: k.text.trim().replace(/\s+/g, " ") }))
+      .filter((k) => k.text)
+      .slice(0, 5);
+    const named = { ...(subject ? { subject } : {}), ...(findings.length ? { findings } : {}) };
     // As soon as the verdict is written in full, the app's banner says so, while the rest is still being written.
     if (draft?.settled && draft.rating !== null && draft.trust_score !== null) {
       return { ...base, ...named, verdict: { rating: draft.rating, trust_score: draft.trust_score, headline: draft.headline.trim(), ...(draft.tag ? { tag: draft.tag } : {}) } };
@@ -868,7 +874,7 @@ export function createApp(deps: AppDeps): express.Express {
   };
 
   /**
-   * Cancels a scoop in progress (My HQ's red ✕ in the app; the owner asked for this in December
+   * Cancels a scoop in progress (My HQ's orange ✕ in the app; the owner asked for this in December
    * 2026): it ends at once as cancelled, Claude stops, and nothing is kept. 409 when it has already
    * finished.
    */

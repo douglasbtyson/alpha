@@ -573,7 +573,7 @@ export default function History() {
           windowSize={7}
           onEndReached={() => void loadMore()}
           onEndReachedThreshold={0.3}
-          ListFooterComponent={loadingMore ? <MoreLoading reduceMotion={reduceMotion} /> : null}
+          ListFooterComponent={loadingMore ? <MoreLoading reduceMotion={reduceMotion} /> : undefined}
         />
       </TravelLayer>
       {arrival?.fly ? <ArrivingLine t={arrival.t} from={arrival.fly.from} to={arrival.fly.to} held={arrival.held} row={arrival.fly.row} /> : null}

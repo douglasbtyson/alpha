@@ -1,8 +1,9 @@
 import { router, type NativeStackHeaderProps } from "expo-router";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BarWordTitle } from "./Logo";
 import { openStack, placeBelow } from "../lib/backForward";
-import { useBarBack } from "../lib/barBack";
+import { useBarWordOf } from "../lib/barWord";
 import { leaverOf } from "../lib/travel";
 import { useColors } from "../lib/theme";
 import { usePickCheck } from "../lib/usePickCheck";
@@ -58,22 +59,23 @@ export function showMyHq(): void {
  * function, what it draws there, such as the troonooz logo), and the screen's own buttons (headerLeft /
  * headerRight) at the sides, all on one horizontal line. The two sides are always the same width, so
  * the title sits exactly in the middle. The left side says My HQ, never Back (the owner asked for
- * this in December 2026), except on My HQ itself, where it says Upload; the yellow arrows at
- * the bottom go back.
+ * this in December 2026), even while a scoop's Trending Posts or Similar Products screen is open (the
+ * owner asked for My HQ there in December 2026, in place of a yellow back arrow), except on My HQ
+ * itself, where it says Upload; the yellow arrows at the bottom go back. A scoop's screen shows Media
+ * or Market in place of the logo (lib/barWord.ts).
  */
 export function TopBar({ options, back, route }: NativeStackHeaderProps) {
   const c = useColors();
-  // A screen can put a yellow back arrow here for a while, in place of My HQ: a scoop does while its
-  // Trending Posts or Similar Products screen is open (the owner asked for this in December 2026).
-  const barBack = useBarBack(route?.key);
+  // A post scoop's title bar says Media, a product scoop's Market, in place of the logo (the owner asked for this in December 2026).
+  const word = useBarWordOf(route?.key);
   const insets = useSafeAreaInsets();
   const title = typeof options.headerTitle === "string" ? options.headerTitle : (options.title ?? "");
   // A screen can make its title larger (My HQ's is): its line grows with it, and stays centered on the bar's line.
   const size = (options.headerTitleStyle as { fontSize?: number } | undefined)?.fontSize;
   const titleSize = size ? { fontSize: size, lineHeight: Math.round((size * LINE) / FONT) } : null;
-  const drawn = typeof options.headerTitle === "function" ? options.headerTitle({ children: title, tintColor: c.accent }) : null;
+  const drawn = word ? <BarWordTitle word={word} /> : typeof options.headerTitle === "function" ? options.headerTitle({ children: title, tintColor: c.accent }) : null;
   const item = { tintColor: c.accent, canGoBack: Boolean(back), backgroundColor: c.surface };
-  const left = barBack ? <TopBarCaret onPress={barBack.onPress} accessibilityLabel={barBack.label} /> : options.headerLeft?.(item);
+  const left = options.headerLeft?.(item);
   const right = options.headerRight?.(item);
   return (
     <View style={[styles.bar, { paddingTop: insets.top, backgroundColor: c.surface, borderBottomColor: c.border }]}>
@@ -144,8 +146,7 @@ export function TopBarUpload() {
 
 /**
  * A yellow caret pointing left, the same yellow as the arrows at the bottom of the screen, sized to
- * sit on the title bar's line: it goes back (the owner asked for it in Settings and on Trending Posts
- * and Similar Products in December 2026).
+ * sit on the title bar's line: it closes Settings (the owner asked for it there in December 2026).
  */
 export function TopBarCaret({ onPress, accessibilityLabel }: { onPress(): void; accessibilityLabel: string }) {
   const c = useColors();

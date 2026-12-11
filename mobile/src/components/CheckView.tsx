@@ -1,4 +1,4 @@
-import { Stack, router, useFocusEffect } from "expo-router";
+import { Stack, router, useFocusEffect, useRoute } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { CheckTree } from "./CheckTree";
@@ -10,6 +10,7 @@ import { goToMyScoops, showMyHq } from "./TopBar";
 import { finishedHead, runningParts, useNow, type Running } from "./scoopParts";
 import { Body, Button, Card } from "./ui";
 import { useActiveChecks } from "../lib/activeChecks";
+import { barWordFor, useBarWord, type BarWord } from "../lib/barWord";
 import { markViewed } from "../lib/marksStore";
 import type { Client } from "../lib/api";
 import { prefetchFinds } from "../lib/finds";
@@ -113,6 +114,12 @@ export function CheckView({
     }, [stack, setTogether]),
   );
 
+  // Its title bar says Media for a post scoop and Market for a product scoop, in place of the logo
+  // (the owner asked for this in December 2026), from the scoop once it's here, else from My HQ's row.
+  const routeKey = useRoute().key;
+  const word = useScoopWord(id, state, together);
+  useBarWord(routeKey, word);
+
   // Nothing of it shows while it runs: My HQ is on its way.
   if (inProgress) return <View style={styles.flex} />;
 
@@ -127,6 +134,21 @@ export function CheckView({
       )}
     </>
   );
+}
+
+/**
+ * The word for a scoop's title bar (lib/barWord.ts): Media or Market by the scoop's kind, from the
+ * scoop once it's here, else from My HQ's row while it loads (and, loading again, the word it had).
+ * None (the logo) for one with nothing to verify, one scooped before, one that failed, or several
+ * scoops shown together.
+ */
+function useScoopWord(id: string, state: CheckState, together: boolean): BarWord | null {
+  const last = useRef<{ id: string; word: BarWord | null }>({ id, word: null });
+  const listed = state.phase === "loading" ? summaryOf(id) : null;
+  let word = together ? null : state.phase === "done" ? barWordFor(recordKind(state.record)) : listed ? barWordFor(scoopKind(listed)) : null;
+  if (!word && !together && state.phase === "loading" && last.current.id === id) word = last.current.word;
+  last.current = { id, word };
+  return word;
 }
 
 function Phase({

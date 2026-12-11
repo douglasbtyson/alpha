@@ -100,7 +100,7 @@ export function makeClient(server: string, token: string | null) {
     setBlocked: (id: string, blocked: boolean) =>
       request<void>(`/api/people/${encodeURIComponent(id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ blocked }) }),
     rerun: (id: string) => request<JobLinks>(`/api/jobs/${encodeURIComponent(id)}/rerun`, { method: "POST" }),
-    /** Cancels a scoop in progress (My HQ's red ✕): 409 when it has already finished; servers from before mid-December 2026 answer 404. */
+    /** Cancels a scoop in progress (My HQ's orange ✕): 409 when it has already finished; servers from before mid-December 2026 answer 404. */
     cancel: (id: string) => request<{ id: string; status: string }>(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
     dispute: (id: string, note: string) =>
       request<void>(`/api/reports/${encodeURIComponent(id)}/dispute`, {

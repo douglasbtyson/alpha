@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barBackOf, setBarBack } from "../src/lib/barBack";
+import { barWordFor, barWordOf, setBarWord } from "../src/lib/barWord";
 import { DEFAULT_FILTER, foldForSearch, matchesSearch, passes, searchResults } from "../src/lib/scoopFilter";
 import { SCORE_BANDS, scoreBand, scoreColor, scorePaint } from "../src/lib/scoreColor";
 
@@ -69,16 +69,22 @@ describe("My HQ's filters", () => {
   });
 });
 
-describe("the title bar's yellow back arrow", () => {
+describe("the title bar's Media or Market", () => {
+  it("says Media on a post scoop and Market on a product scoop, and keeps the logo otherwise", () => {
+    expect(barWordFor("posts")).toBe("Media");
+    expect(barWordFor("products")).toBe("Market");
+    expect(barWordFor("nothing")).toBeNull();
+    expect(barWordFor(null)).toBeNull();
+  });
+
   it("is kept by screen until it's taken away", () => {
-    let closed = 0;
-    setBarBack("scoop-1", { label: "Back to the scoop", onPress: () => closed++ });
-    expect(barBackOf("scoop-1")?.label).toBe("Back to the scoop");
-    expect(barBackOf("scoop-2")).toBeNull();
-    barBackOf("scoop-1")!.onPress();
-    expect(closed).toBe(1);
-    setBarBack("scoop-1", null);
-    expect(barBackOf("scoop-1")).toBeNull();
+    setBarWord("scoop-1", "Market");
+    expect(barWordOf("scoop-1")).toBe("Market");
+    expect(barWordOf("scoop-2")).toBeNull();
+    setBarWord("scoop-1", "Media");
+    expect(barWordOf("scoop-1")).toBe("Media");
+    setBarWord("scoop-1", null);
+    expect(barWordOf("scoop-1")).toBeNull();
   });
 });
 
