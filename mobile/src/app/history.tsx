@@ -3,33 +3,16 @@ import { router, useFocusEffect, useNavigation } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Platform, RefreshControl, StyleSheet, View, useWindowDimensions, type HostInstance, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { HqHeader, LIST, ReportRow, rowImage, styles as hq } from "../components/HqList";
-import { ScoopStandIn } from "../components/ScoopFace";
+import { ScoopHeadline } from "../components/ScoopHeadline";
 import { StarField } from "../components/StarField";
-import { TravelLayer, useTravel, whenOnScreen } from "../components/Travel";
+import { TravelLayer, useTravel } from "../components/Travel";
 import { Body } from "../components/ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import { prefetchRecord } from "../lib/scoopCache";
 import { keepFilter, keepSearch, keptFilter, keptSearch, passes, searchResults, type ScoopFilter } from "../lib/scoopFilter";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
-import {
-  TRAVEL,
-  arrived,
-  attachFor,
-  attachPoint,
-  canLeave,
-  hqLook,
-  keepHqLook,
-  onSetOff,
-  rowEnd,
-  rowTop,
-  scoopLook,
-  setOff,
-  tripFor,
-  type Box,
-  type Leave,
-  type Trip,
-} from "../lib/travel";
+import { TRAVEL, arrived, attachPoint, canLeave, hqLook, keepHqLook, onSetOff, rowEnd, rowTop, scoopLook, setOff, tripFor, type Box, type Leave, type Trip } from "../lib/travel";
 import type { RecordSummary } from "../lib/types";
 import { usePickCheck } from "../lib/usePickCheck";
 
@@ -42,9 +25,9 @@ const SEARCH_WAIT_MS = 300;
  * in the same starry sky as the scoops (the owner asked for this in December 2026): the rows are
  * glass slabs, and the stars drift behind them as the list scrolls. My HQ lives on the far left of
  * the 3D world, the scoops to its right, each joined to its row by a level arm (the owner asked for
- * these in December 2026): tap one and the view pulls back until My HQ and the scoop's screen are
- * both in view, whole, travels on a slant along the lit arm, and closes in on the scoop
- * (lib/travel.ts); going back to My HQ runs it backward.
+ * these in December 2026): tap one and the view pulls back a little, travels on a slant along the
+ * lit arm with My HQ and the scoop's headline both whole, and closes in on the scoop, which then
+ * unfolds into its briefing (lib/travel.ts); going back to My HQ runs it backward.
  */
 export default function History() {
   const c = useColors();
@@ -111,12 +94,13 @@ export default function History() {
   const rowViews = useRef(new Map<string, HostInstance>()).current;
   const shownNow = useRef(shown);
   shownNow.current = shown;
-  // Opened by a move from a scoop: drawn from its first frame where the scoop's screen left the move.
-  const travel = useTravel("hq", () => {
-    const t = reduceMotion ? null : tripFor("hq", null);
-    return t ? { trip: t, box: t.hq, at: TRAVEL.swap } : null;
-  });
-  const { start, play, end } = travel;
+  const travel = useTravel("hq");
+  const { start, play, end, p } = travel;
+  // Back from a scoop along the arm: My HQ's stars, settled while the move came here (as a scoop's
+  // sky has them), glide back to where its list has them.
+  const [glide, setGlide] = useState<{ scroll: number } | null>(null);
+  const glideNow = useRef(glide);
+  glideNow.current = glide;
   const restTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const moving = useRef(false);
   const instance = useRef(`hq-${Math.random().toString(36).slice(2)}`).current;
@@ -134,17 +118,19 @@ export default function History() {
   }, []);
 
   /**
-   * Leaves for a scoop along its arm: out of its row (the row given, or the scoop's own row, or the
-   * first one), and sets off the move for the scoop's screen to finish. `fresh`: the scoop's screen
-   * opens new; otherwise it's returned to as it was left (the main screen, or one the arrows go back to).
+   * Leaves for a scoop along its arm, out of its row (the row given, or the scoop's own row, or the
+   * first one): the view travels all the way to the scoop's headline, and resolves once it's there,
+   * for the caller to open the scoop's screen. `fresh`: the scoop's screen opens new; otherwise it's
+   * returned to as it was left (the main screen, or one the arrows go back to).
    */
   const leaveFor = useCallback(
     (id: string | null, fresh: boolean, rowView?: HostInstance | null) =>
       new Promise<Trip | null>((resolve) => {
         if (restTimer.current) clearTimeout(restTimer.current);
+        restTimer.current = null;
         measurePage((measured) => {
           const box = measured ?? { top: 0, h: 0 };
-          // The scoop's screen as it will be: new, scrolled to its top, or as it was left.
+          // The scoop's screen as it will be: new, or as it was left (it's always at its top while moving).
           const seen = scoopLook(id ?? "main");
           const target = id ?? seen?.id ?? null;
           const list = shownNow.current;
@@ -156,27 +142,23 @@ export default function History() {
             const y = middle ?? (i >= 0 ? box.top + rowTop(hqLook(), i) - scrollY.current + look.rowH / 2 : box.top + TRAVEL.firstRow);
             const rowAt = rowEnd(y - box.top, width, box.h || y - box.top + TRAVEL.margin);
             const scoopBox = (!fresh && seen?.box) || box;
-            const scoopScroll = !fresh && seen ? seen.scroll : 0;
-            const local = (!fresh && seen?.attach) || attachFor(target) || TRAVEL.attach;
             const trip: Trip = {
               to: "scoop",
               id,
               row: { x: rowAt.x, y: rowAt.y + box.top },
-              attach: attachPoint(scoopBox, local, scoopScroll),
+              attach: attachPoint(scoopBox),
               hq: box,
               scoop: scoopBox,
               hqScroll: scrollY.current,
-              scoopScroll,
               at: Date.now(),
             };
             keepHqLook({ box, scroll: scrollY.current });
             // My HQ closes without a slide of its own when it goes to the main screen: the move is the animation.
             navigation.setOptions({ animation: "none" });
+            setGlide(null);
             start(trip, box, 0);
-            void play(TRAVEL.swap).then(() => {
-              setOff(trip);
-              resolve(trip);
-            });
+            setOff(trip);
+            void play(1).then(() => resolve(trip));
           };
           // The scoop's own row if it's listed (where the list puts it, when it's scrolled out of the
           // list's reach), else the first one.
@@ -191,91 +173,49 @@ export default function History() {
   );
   const leave = useCallback<Leave>((to) => leaveFor(to.id, to.fresh ?? true), [leaveFor]);
 
-  /** Arriving from a scoop: drawn where the scoop's screen left the move (the middle), then onto the scoop's row as it really is. */
-  const arrive = useCallback(
-    (trip: Trip) => {
-      start(trip, pageBox.current ?? trip.hq, TRAVEL.swap);
-      let cancelled = false;
-      let finished = false;
-      const stopLooking = whenOnScreen(
-        () => page.current,
-        (seen) => {
-          if (cancelled) return;
-          const box = seen && seen.h > 0 ? { top: seen.y, h: seen.h } : (pageBox.current ?? trip.hq);
-          pageBox.current = box;
-          keepHqLook({ box });
-          const land = (row?: { x: number; y: number }) => {
-            if (cancelled) return;
-            start(row ? { ...trip, land: row } : trip, box, TRAVEL.swap);
-            void play(0).then((done) => {
-              if (!done || cancelled) return;
-              finished = true;
-              arrived(trip);
-              end();
-              // Reached along the arm, My HQ came in with no slide of its own; from now on it slides in from the left as usual.
-              navigation.setOptions({ animation: "slide_from_left" });
-            });
-          };
-          // The scoop's own row, if it's listed, else the first one: where the arm comes to rest. Found
-          // from the list's own layout, not measured: mid-move, the list is drawn small.
-          const target = trip.id ?? scoopLook("main")?.id ?? null;
-          const list = shownNow.current;
-          const own = target ? list.findIndex((r) => r.id === target) : -1;
-          const i = own >= 0 ? own : list.length ? 0 : -1;
-          if (i < 0) return land();
-          const look = hqLook();
-          const rowAt = rowEnd(rowTop(look, i) - scrollY.current + look.rowH / 2, width, box.h);
-          land({ x: rowAt.x, y: rowAt.y + box.top });
-        },
-      );
-      return () => {
-        cancelled = true;
-        stopLooking();
-        // Left before it got here: it's here, at rest, for when it's back (its slide is set when it's back on top).
-        if (!finished) {
-          arrived(trip);
-          end();
-        }
-      };
-    },
-    [start, play, end, navigation, width],
-  );
-
-  // Back on My HQ: along the arm from a scoop, if that's how it was reached, else as it was left.
-  // While it's on top, it can leave for a scoop along its arm (its Back, and the yellow forward arrow).
+  // Back on My HQ: from a scoop along the arm, if that's how it was reached (its stars glide back to
+  // where its list has them), else as it was left. While it's on top, it can leave for a scoop along
+  // its arm (its Back, and the yellow forward arrow).
   useFocusEffect(
     useCallback(() => {
       if (restTimer.current) clearTimeout(restTimer.current);
       restTimer.current = null;
       const coming = reduceMotion ? null : tripFor("hq", null);
-      let cancel: (() => void) | undefined;
-      if (coming) cancel = arrive(coming);
-      else {
+      if (coming) arrived(coming);
+      if (coming && glideNow.current) {
+        void play(0, TRAVEL.settleMs).then((done) => {
+          if (done) setGlide(null);
+        });
+      } else {
         end();
-        navigation.setOptions({ animation: "slide_from_left" });
+        setGlide(null);
       }
+      // It slides in from the left as usual from now on, even if it came in with no slide of its own.
+      navigation.setOptions({ animation: "slide_from_left" });
       const stop = reduceMotion ? undefined : canLeave("hq", instance, leave);
       return () => {
         stop?.();
-        cancel?.();
         keepHqLook({ scroll: scrollY.current });
         // Gone to a scoop: back at rest once out of sight, for a swipe back to it.
         restTimer.current = setTimeout(() => {
           if (!tripFor("hq", null)) end();
         }, 400);
       };
-    }, [arrive, end, instance, leave, navigation, reduceMotion]),
+    }, [end, play, instance, leave, navigation, reduceMotion]),
   );
-  // A move back to My HQ set off while a scoop's screen is still on top: be ready for it, out of sight.
+  // A move back to My HQ set off while a scoop's screen is on top: My HQ gets ready out of sight, at
+  // rest, with its stars where the scoop's sky has them, so they don't jump when it shows.
   useEffect(
     () =>
       onSetOff((trip) => {
         if (trip.to !== "hq" || reduceMotion) return;
         if (restTimer.current) clearTimeout(restTimer.current);
         restTimer.current = null;
-        start(trip, pageBox.current ?? trip.hq, TRAVEL.swap);
+        end();
+        p.setValue(0.5);
+        setGlide({ scroll: scrollY.current });
       }),
-    [start, reduceMotion],
+    [end, p, reduceMotion],
   );
   useEffect(
     () => () => {
@@ -291,7 +231,7 @@ export default function History() {
       if (reduceMotion) return router.push({ pathname: "/report/[id]", params: { id } });
       moving.current = true;
       if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
-      // Fetched on the way, so its screen is usually there, whole, before the screens change over.
+      // Fetched on the way, so its screen usually opens with it, ready to unfold, once the view gets there.
       prefetchRecord(client, id);
       try {
         await leaveFor(id, true, view);
@@ -352,13 +292,13 @@ export default function History() {
   );
 
   const scene = travel.scene;
-  const settle = useMemo(() => (scene ? { p: travel.p, scroll: scene.trip.hqScroll } : null), [scene, travel.p]);
-  // The scoop's screen the move goes to (or comes from): the main screen's, when it names none.
+  const settle = useMemo(() => (scene ? { p, scroll: scene.trip.hqScroll } : glide ? { p, scroll: glide.scroll } : null), [scene, glide, p]);
+  // The scoop's screen the move goes to: the main screen's, when it names none.
   const standInId = scene ? (scene.trip.id ?? scoopLook("main")?.id ?? null) : null;
   return (
     <View ref={page} style={styles.flex} onLayout={() => measurePage()}>
       <StarField reduceMotion={reduceMotion} drift={scrolled} settle={settle} />
-      <TravelLayer travel={travel} width={width} spark={!reduceMotion} other={scene ? <ScoopStandIn id={standInId} width={width} scroll={scene.trip.scoopScroll} /> : null}>
+      <TravelLayer travel={travel} width={width} spark={!reduceMotion} other={scene ? <ScoopHeadline id={standInId} width={width} /> : null}>
         <Animated.FlatList
           style={styles.flex}
           data={shown}

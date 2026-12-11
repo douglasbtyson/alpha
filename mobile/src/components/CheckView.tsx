@@ -1,11 +1,12 @@
 import { Stack, router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { CheckTree, TravelHold } from "./CheckTree";
+import { CheckTree } from "./CheckTree";
+import { rowImage } from "./HqList";
 import { ImageViewer } from "./ImageViewer";
 import { MatchView } from "./Progress";
 import { ScoopStack } from "./ScoopStack";
-import { finishedHead, runningParts, useNow, type Running } from "./scoopParts";
+import { finishedHead, runningParts, summaryHead, useNow, type Running } from "./scoopParts";
 import { Body, Button, Card } from "./ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import type { Client } from "../lib/api";
@@ -14,10 +15,10 @@ import { openLink } from "../lib/links";
 import { useSettings } from "../lib/settings";
 import { sameStack, stackFor } from "../lib/stack";
 import { useColors } from "../lib/theme";
-import { buildTree } from "../lib/tree";
+import { buildTree, type Brief } from "../lib/tree";
 import { rerunProblem, tryAgainAction } from "../lib/tryAgain";
 import type { AnalysisRecord, MatchInfo } from "../lib/types";
-import { arrived, tripFor } from "../lib/travel";
+import { arrived, summaryOf, tripFor } from "../lib/travel";
 import { useCheck, type CheckState } from "../lib/useCheck";
 
 const openReport = (rid: string) => router.push({ pathname: "/report/[id]", params: { id: rid } });
@@ -110,11 +111,13 @@ function Phase({
   useEffect(() => {
     if (flatPhase) arrived(tripFor("scoop", id));
   }, [flatPhase, id]);
-  const coming = state.phase === "loading" && !reduceMotion ? tripFor("scoop", id) : null;
+  // Opened along the arm from My HQ while it loads: its headline (from My HQ's row) shows folded, as
+  // My HQ drew it arriving, on the same screen that unfolds into the briefing once the scoop is here.
+  const alongArm = useRef(false);
+  if (state.phase === "loading" && !reduceMotion && tripFor("scoop", id)) alongArm.current = true;
   switch (state.phase) {
     case "loading":
-      // Opened from My HQ: the move holds where My HQ left it until the scoop is here.
-      if (coming) return <TravelHold trip={coming} />;
+      if (alongArm.current) return <Scoop id={id} state={state} client={client} onChanged={reload} />;
       return (
         <View style={[styles.page, styles.center]}>
           <ActivityIndicator color={c.accent} size="large" />
@@ -195,6 +198,10 @@ function Failed({
 }
 
 type Finished = Extract<CheckState, { phase: "done" }>;
+type Loading = Extract<CheckState, { phase: "loading" }>;
+
+/** A loading scoop's briefing: nothing yet (it shows folded, as just its headline). */
+const NO_BRIEF: Brief = { headline: "", synopsis: "", issuesTitle: "", issues: [], reviews: null, bottomLine: "", note: "", sources: [] };
 
 /**
  * A scoop on one glass screen. While it runs: what's being scooped at the top (its title, then its
@@ -205,8 +212,9 @@ type Finished = Extract<CheckState, { phase: "done" }>;
  * suggested questions) and Similar Products or Trending Posts. Tap one and, with this scoop staying
  * where it is, its briefing folds away and the child's screen grows out of it; tap its ✕, or the
  * scoop's own screen, to go back up to the scoop (tapping the child again leaves its screen open).
+ * Opened along the arm from My HQ before it has loaded, just its headline, from My HQ's row, until it's here.
  */
-function Scoop({ id, state, client, onChanged }: { id: string; state: Running | Finished; client: Client | null; onChanged(): void }) {
+function Scoop({ id, state, client, onChanged }: { id: string; state: Running | Finished | Loading; client: Client | null; onChanged(): void }) {
   const c = useColors();
   const { reduceMotion } = useSettings();
   const { refresh } = useActiveChecks();
@@ -262,10 +270,28 @@ function Scoop({ id, state, client, onChanged }: { id: string; state: Running | 
     );
   }
 
-  const { head, brief } = runningParts(running!, now, c);
+  if (running) {
+    const { head, brief } = runningParts(running, now, c);
+    return (
+      <>
+        <CheckTree head={head} brief={brief} reduceMotion={reduceMotion} onOpenUrl={openLink} steerable={false} hqId={id} />
+        {null}
+      </>
+    );
+  }
+
+  const summary = summaryOf(id);
   return (
     <>
-      <CheckTree head={head} brief={brief} reduceMotion={reduceMotion} onOpenUrl={openLink} steerable={false} hqId={id} />
+      <CheckTree
+        head={summaryHead(summary, summary ? rowImage(summary, client) : null, c)}
+        brief={NO_BRIEF}
+        reduceMotion={reduceMotion}
+        onOpenUrl={openLink}
+        steerable={false}
+        hqId={id}
+        ready={false}
+      />
       {null}
     </>
   );

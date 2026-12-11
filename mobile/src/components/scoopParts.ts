@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { OVERALL, label, scoreText, scoreTone } from "../lib/labels";
+import { OVERALL, auditTime, label, scoreText, scoreTone } from "../lib/labels";
 import { stepsFrom } from "../lib/progress";
 import { scorePaint } from "../lib/scoreColor";
 import type { Colors } from "../lib/theme";
-import { titleOf } from "../lib/title";
+import { auditTitle, titleOf } from "../lib/title";
 import { draftBrief, verdictLine, type Brief, type LiveStep, type Tree } from "../lib/tree";
-import type { AnalysisRecord } from "../lib/types";
+import type { AnalysisRecord, RecordSummary } from "../lib/types";
 import type { CheckState } from "../lib/useCheck";
 import type { TreeHead } from "./CheckTree";
 
@@ -80,5 +80,28 @@ export function finishedHead(record: AnalysisRecord, tree: Tree, c: Colors, onOp
     thumbnail: root.thumbnail,
     onOpenImage,
     label: root.value && root.value !== "–" ? `Trust score ${root.value}, ${root.verdict}` : root.verdict,
+  };
+}
+
+/**
+ * A scoop's headline from what My HQ's list knows of it, until the scoop itself has loaded (it moves
+ * in from My HQ as just its headline): its picture, title, verdict and score, and when it ran.
+ * Without a row (`summary` null), a screen waiting for its title.
+ */
+export function summaryHead(summary: RecordSummary | null, image: { uri: string; headers?: Record<string, string> } | null, c: Colors): TreeHead {
+  if (!summary) return { value: "", color: c.tone.neutral, soft: c.toneSoft.neutral, subject: "Opening the scoop…", label: "Opening the scoop" };
+  const paint = scorePaint(summary.trust_score, summary.rating, c);
+  const value = scoreText(summary.trust_score, summary.rating);
+  const verdict = label(OVERALL, summary.rating)[0];
+  return {
+    value,
+    color: paint.color,
+    soft: paint.soft,
+    subject: auditTitle(summary),
+    sub: verdict,
+    subColor: paint.color,
+    dateline: auditTime(summary.created_at),
+    thumbnailSource: image ?? undefined,
+    label: value !== "–" ? `Trust score ${value}, ${verdict}` : verdict,
   };
 }

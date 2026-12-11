@@ -28,9 +28,10 @@ export function StarField({
   sky?: Sky;
   drift?: Animated.Value;
   /**
-   * On My HQ, moving to or from a scoop (lib/travel.ts): how far through the move it is (`p`) and how
-   * far the list is scrolled. The drifted stars glide back to where a scoop's sky has them by the
-   * time the screens change over, so the sky doesn't jump there.
+   * On My HQ, moving to a scoop or arriving from one (lib/travel.ts): how far through the move it is
+   * (`p`) and how far the list is scrolled. The drifted stars glide to where a scoop's sky has them by
+   * the middle of the move (and back once My HQ shows again), so the sky doesn't jump when the
+   * screens change over.
    */
   settle?: { p: Animated.Value; scroll: number } | null;
 }) {
