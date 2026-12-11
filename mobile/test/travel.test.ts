@@ -5,7 +5,6 @@ import {
   armOpacity,
   armReach,
   arrived,
-  attachFor,
   attachPoint,
   cameraAt,
   canLeave,
@@ -15,15 +14,12 @@ import {
   isScoopScreen,
   keepHqLook,
   keepScoopLook,
-  landingAt,
   layerAt,
   leaverOf,
   litOpacity,
   onSetOff,
   pendingTrip,
-  rememberAttach,
   rowEnd,
-  rowFor,
   rowPoint,
   rowTop,
   rowsInView,
@@ -57,7 +53,6 @@ const tripFrom = (rowY: number, over: Partial<Trip> = {}): Trip => ({
   hq: PAGE,
   scoop: PAGE,
   hqScroll: 0,
-  scoopScroll: 0,
   at: 1000,
   ...over,
 });
@@ -117,47 +112,61 @@ describe("the view moving from My HQ to a scoop", () => {
       expect(end.y).toBeCloseTo(0, 6);
       expect(end.scale).toBe(1);
     });
-    it(`shows both screens whole, side by side, at the middle (row at ${rowY})`, () => {
-      const corners = (dx: number, dy: number) => [
-        { x: dx, y: PAGE.top + dy },
-        { x: dx + W, y: PAGE.top + dy },
-        { x: dx, y: PAGE.top + PAGE.h + dy },
-        { x: dx + W, y: PAGE.top + PAGE.h + dy },
-      ];
-      for (const c of [...corners(0, 0), ...corners(k.off.x, k.off.y)]) {
-        const s = seenAt(TRAVEL.swap, k, c);
-        expect(s.x).toBeGreaterThanOrEqual(-0.01);
-        expect(s.x).toBeLessThanOrEqual(W + 0.01);
-        expect(s.y).toBeGreaterThanOrEqual(PAGE.top - 0.01);
-        expect(s.y).toBeLessThanOrEqual(PAGE.top + PAGE.h + 0.01);
+    it(`pulls back half as far as it would take to show both screens whole, at the middle (row at ${rowY})`, () => {
+      // How small both screens would have to be to fit whole, side by side, with the arm between.
+      const whole = Math.min((W - 2 * TRAVEL.room) / (span(W) + W), (PAGE.h - 2 * TRAVEL.room) / (PAGE.h + Math.abs(k.off.y)));
+      expect(k.small).toBeCloseTo(1 - TRAVEL.pullBack * (1 - Math.max(TRAVEL.minScale, whole)), 6);
+      expect(TRAVEL.pullBack).toBe(0.5);
+      expect(cameraAt(0.5, k).scale).toBeCloseTo(k.small, 9);
+      expect(zoomAt(0.5, k)).toBeCloseTo(1, 6);
+      // The facing sides of the two screens are both in view, with the arm between them.
+      const hqSide = seenAt(0.5, k, { x: W, y: k.arm.y });
+      const scoopSide = seenAt(0.5, k, { x: k.off.x, y: k.arm.y });
+      for (const s of [hqSide, scoopSide]) {
+        expect(s.x).toBeGreaterThan(0);
+        expect(s.x).toBeLessThan(W);
+        expect(s.y).toBeGreaterThan(PAGE.top);
+        expect(s.y).toBeLessThan(PAGE.top + PAGE.h);
       }
-      // As big as they can be and still both fit.
-      expect(k.small).toBeCloseTo(Math.min((W - 2 * TRAVEL.room) / (span(W) + W), (PAGE.h - 2 * TRAVEL.room) / (PAGE.h + Math.abs(k.off.y))), 6);
-      expect(zoomAt(TRAVEL.swap, k)).toBeCloseTo(1, 6);
+      expect(scoopSide.x - hqSide.x).toBeGreaterThan(30);
     });
-    it(`travels on a slant, across and down together, with no screen ever fading (row at ${rowY})`, () => {
+    it(`travels on a slant, across and down together, never back (row at ${rowY})`, () => {
       let last = cameraAt(0, k);
       for (let i = 1; i <= 40; i++) {
         const now = cameraAt(i / 40, k);
-        // Across all the way, and down (or up) all the way, never back.
-        expect(now.pan.x).toBeGreaterThanOrEqual(last.pan.x - 1e-9);
-        if (k.off.y >= 0) expect(now.pan.y).toBeGreaterThanOrEqual(Math.min(last.pan.y, k.half.y) - 1e-9);
+        expect(now.pan.x).toBeGreaterThan(last.pan.x);
+        if (k.off.y > 0) expect(now.pan.y).toBeGreaterThan(last.pan.y);
+        else expect(now.pan.y).toBeLessThan(last.pan.y);
         last = now;
       }
-      expect(cameraAt(TRAVEL.swap, k).pan).toEqual(k.half);
-      expect(cameraAt(TRAVEL.swap, k).scale).toBeCloseTo(k.small, 9);
+      expect(cameraAt(0.5, k).pan.x).toBeCloseTo(k.off.x / 2, 9);
+      expect(cameraAt(0.5, k).pan.y).toBeCloseTo(k.off.y / 2, 9);
     });
   }
 
-  it("pulls back as it leaves a screen and closes in as it arrives, easing to a stop at the middle", () => {
+  it("never stops on the way: fastest at the middle, slowing only to arrive", () => {
     const k = courseOf(tripFrom(500), W);
     expect(cameraAt(0.25, k).scale).toBeLessThan(1);
     expect(cameraAt(0.25, k).scale).toBeGreaterThan(k.small);
     expect(cameraAt(0.75, k).scale).toBeGreaterThan(k.small);
-    // Nearly still on either side of the middle, so a pause there (while a scoop loads) doesn't jolt.
-    const before = cameraAt(TRAVEL.swap - 0.01, k).pan.x;
-    const after = cameraAt(TRAVEL.swap + 0.01, k).pan.x;
-    expect(Math.abs(after - before)).toBeLessThan(1);
+    const speed = (p: number) => cameraAt(p + 0.005, k).pan.x - cameraAt(p - 0.005, k).pan.x;
+    // At the middle, where the old move paused, it's moving fastest.
+    for (const p of [0.1, 0.25, 0.4, 0.6, 0.75, 0.9]) expect(speed(0.5)).toBeGreaterThan(speed(p));
+    expect(speed(0.5)).toBeGreaterThan(5);
+    for (let i = 1; i < 100; i++) expect(speed(i / 100)).toBeGreaterThan(0);
+  });
+
+  it("changes screens where nothing of the move shows: each end is just as the screen is at rest", () => {
+    const k = courseOf(tripFrom(500), W);
+    // On the scoop: no pull back, no frame, and the arm plain metal, as the scoop's own stub is.
+    expect(cameraAt(1, k)).toEqual({ pan: k.off, scale: 1 });
+    expect(zoomAt(1, k)).toBe(0);
+    expect(litOpacity(1, "scoop")).toBe(0);
+    expect(collarLit(1, "scoop", "scoop")).toBe(0);
+    // On My HQ: no arm at all, as My HQ has none at rest.
+    expect(cameraAt(0, k)).toEqual({ pan: { x: 0, y: 0 }, scale: 1 });
+    expect(zoomAt(0, k)).toBe(0);
+    expect(armOpacity(0)).toBe(0);
   });
 
   it("draws the same world on both screens, so nothing jumps where they change over", () => {
@@ -171,7 +180,7 @@ describe("the view moving from My HQ to a scoop", () => {
         { x: 0, y: PAGE.top },
         { x: k.off.x + W, y: PAGE.top + PAGE.h + k.off.y },
       ];
-      for (const p of [0.2, TRAVEL.swap, 0.8]) {
+      for (const p of [0.2, 0.5, 0.8]) {
         for (const w of ends) {
           const want = seenAt(p, k, w);
           const onHq = drawnAt(p, trip, "hq", { x: w.x, y: w.y - PAGE.top });
@@ -187,15 +196,15 @@ describe("the view moving from My HQ to a scoop", () => {
 
   it("keeps the arm level and in view, between the two screens, at the middle", () => {
     const k = courseOf(tripFrom(700), W);
-    const a = seenAt(TRAVEL.swap, k, { x: k.arm.x0, y: k.arm.y });
-    const b = seenAt(TRAVEL.swap, k, { x: k.arm.x1, y: k.arm.y });
+    const a = seenAt(0.5, k, { x: k.arm.x0, y: k.arm.y });
+    const b = seenAt(0.5, k, { x: k.arm.x1, y: k.arm.y });
     expect(a.y).toBeCloseTo(b.y, 9);
     expect(b.x - a.x).toBeGreaterThan(30);
     expect(a.x).toBeGreaterThan(0);
     expect(b.x).toBeLessThan(W);
   });
 
-  it("samples a curve for the phone's animation thread, with the changeover among the samples", () => {
+  it("samples a curve for the phone's animation thread, with the middle among the samples", () => {
     const s = sampled((p) => p * 2, 10);
     expect(s.inputRange[0]).toBe(0);
     expect(s.inputRange[s.inputRange.length - 1]).toBe(1);
@@ -207,11 +216,11 @@ describe("the view moving from My HQ to a scoop", () => {
 describe("the arm", () => {
   it("lights from the end the move starts at, ahead of the view, then turns back to metal", () => {
     expect(armReach(0, "scoop")).toBe(0);
-    expect(armReach(TRAVEL.swap, "scoop")).toBe(1);
+    expect(armReach(0.5, "scoop")).toBe(1);
     expect(armReach(0.6, "scoop")).toBe(1);
     expect(armReach(1, "hq")).toBe(0);
     expect(armReach(0.4, "hq")).toBe(1);
-    expect(litOpacity(TRAVEL.swap, "scoop")).toBe(1);
+    expect(litOpacity(0.5, "scoop")).toBe(1);
     expect(litOpacity(1, "scoop")).toBe(0);
     expect(litOpacity(0, "hq")).toBe(0);
     expect(litOpacity(1, "hq")).toBe(1);
@@ -220,7 +229,7 @@ describe("the arm", () => {
     expect(collarLit(0.04, "scoop", "hq")).toBe(0);
     expect(collarLit(0.12, "scoop", "hq")).toBeGreaterThan(0);
     expect(collarLit(0.2, "scoop", "scoop")).toBe(0);
-    expect(collarLit(TRAVEL.swap, "scoop", "scoop")).toBe(1);
+    expect(collarLit(0.5, "scoop", "scoop")).toBe(1);
     expect(collarLit(0.9, "hq", "scoop")).toBeGreaterThan(0);
   });
   it("comes out of the row as the move leaves My HQ, and goes back into it there", () => {
@@ -228,27 +237,19 @@ describe("the arm", () => {
     expect(armOpacity(0.1)).toBe(1);
     expect(armOpacity(1)).toBe(1);
   });
-  it("slides onto the row as it really is, coming back to My HQ", () => {
-    const trip = tripFrom(400, { to: "hq", land: { x: W - TRAVEL.rowInset, y: 460 } });
-    expect(landingAt(TRAVEL.swap, trip)).toBe(0);
-    expect(landingAt(1, trip)).toBe(0);
-    expect(landingAt(0, trip)).toBe(60);
-    expect(landingAt(TRAVEL.swap / 2, trip)).toBeCloseTo(30);
-    expect(landingAt(0, tripFrom(400))).toBe(0);
-  });
-  it("glides My HQ's drifted stars back into place by the changeover, and out again on the way back", () => {
+  it("glides My HQ's drifted stars into place by the middle of the move, where a scoop's sky has them", () => {
     expect(skyAt(0)).toBe(0);
-    expect(skyAt(TRAVEL.swap)).toBe(1);
+    expect(skyAt(0.5)).toBe(1);
     expect(skyAt(1)).toBe(1);
-    expect(skyAt(TRAVEL.swap / 2)).toBeCloseTo(0.5);
+    expect(skyAt(0.25)).toBeCloseTo(0.5);
   });
   it("keeps the row's end and the scoop's title on screen", () => {
     expect(rowEnd(5, W, 700)).toEqual({ x: W - TRAVEL.rowInset, y: TRAVEL.margin });
     expect(rowEnd(900, W, 700)).toEqual({ x: W - TRAVEL.rowInset, y: 700 - TRAVEL.margin });
     expect(rowEnd(300, W, 700).y).toBe(300);
-    expect(attachPoint(PAGE, 54, 0)).toEqual({ x: TRAVEL.edge, y: PAGE.top + 54 });
-    // Scrolled away: the arm meets the screen at the top of the page instead.
-    expect(attachPoint(PAGE, 54, 400)).toEqual({ x: TRAVEL.edge, y: PAGE.top + TRAVEL.margin });
+    // Always the same place on a scoop's screen (it's at the top of its page while moving), so the
+    // arm lines up with it before the screen has been seen.
+    expect(attachPoint(PAGE)).toEqual({ x: TRAVEL.edge, y: PAGE.top + TRAVEL.attach });
   });
 });
 
@@ -299,17 +300,13 @@ describe("drawing My HQ on a scoop's screen", () => {
 
 describe("how each scoop's screen looks", () => {
   it("is kept by its id, or as the main screen", () => {
-    keepScoopLook("main", { id: "m1", scroll: 120, attach: 64, box: PAGE });
-    expect(scoopLook("main")).toEqual({ id: "m1", scroll: 120, attach: 64, box: PAGE });
-    expect(attachFor("m1")).toBe(64);
-    rememberAttach("r2", 75);
-    expect(attachFor("r2")).toBe(75);
-    expect(attachFor(null)).toBeNull();
+    keepScoopLook("main", { id: "m1", box: PAGE });
+    expect(scoopLook("main")).toEqual({ id: "m1", box: PAGE });
     expect(scoopLook("never")).toBeNull();
   });
 });
 
-describe("a move handed from one screen to the next", () => {
+describe("a move set off for the screen it goes to", () => {
   const trip = (over: Partial<Trip> = {}): Trip => ({ ...tripFrom(300), at: 1000, ...over });
 
   it("is found by the screen it goes to, once, and not by others", () => {
@@ -349,13 +346,6 @@ describe("a move handed from one screen to the next", () => {
     arrived(old);
     expect(tripFor("scoop", "def", 1100)).toBe(next);
     arrived(next);
-  });
-  it("remembers the row a scoop was opened from", () => {
-    setOff(trip({ id: "row1", row: { x: 381, y: 222 } }));
-    expect(rowFor("row1")).toEqual({ x: 381, y: 222 });
-    expect(rowFor(null)).toBeNull();
-    expect(rowFor("never")).toBeNull();
-    arrived(tripFor("scoop", "row1", 1100));
   });
   it("tells the screen it goes to when it sets off", () => {
     const heard: Trip[] = [];

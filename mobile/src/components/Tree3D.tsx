@@ -61,6 +61,8 @@ export interface Head3D {
   /** A gray line under that, once done: how sure, and when the scoop ran ("High confidence · Dec 5, 3:42 PM"). */
   dateline?: string;
   thumbnail?: string;
+  /** The picture from the server's list (with its key), for a headline drawn before the scoop has loaded. */
+  thumbnailSource?: { uri: string; headers?: Record<string, string> };
   /** Tapping the picture opens what was scooped, full size. */
   onOpenImage?(): void;
   /** Read out for the score, e.g. "Trust score 72, Mostly trustworthy". */
@@ -118,11 +120,16 @@ interface Props {
   /**
    * A scoop's screen joined to My HQ, which lives on its left (the owner asked for this in December
    * 2026; lib/travel.ts): the scoop's id. A short piece of the arm to My HQ shows on the screen's
-   * left side, at the middle of its title; the page around it carries the move to and from My HQ.
+   * left side, near the top of its title, always at the same height (`TRAVEL.attach`); the page
+   * around it carries the move to and from My HQ.
    */
   hq?: { id: string } | null;
-  /** Told where the arm meets the subject's screen: the middle of its title, below the top of the stage. */
-  onAttach?(y: number): void;
+  /**
+   * Just the headline (the owner asked for this in December 2026, for moving to and from My HQ): the
+   * briefing folds up into the title and the children fade away, as when a child's screen opens, and
+   * unfold again when it's false. "now": folded at once, with no animation (out of sight).
+   */
+  collapsed?: boolean | "now";
   /** How this scoop's screen was laid out before, so it's right from its first frame (a drawing of it during a move). */
   initialLayout?: TreeLayout | null;
   /** Told how the screen is laid out, once measured. */
@@ -174,10 +181,10 @@ const KID_MS = 250;
  * the scoop screen's bottom edge the whole way. Closing runs it backward in the same time: the
  * child's screen shrinks away (KID_CLOSE_MS), then the briefing unfolds (FOLD_MS).
  */
-const FOLD_MS = 250;
+export const FOLD_MS = 250;
 const KID_AFTER = 0.6;
 const KID_OPEN_MS = 350;
-const KID_CLOSE_MS = 250;
+export const KID_CLOSE_MS = 250;
 /** How long a tap on the open child shows it pressed in (ms). */
 const PULSE_MS = 180;
 /**
@@ -187,6 +194,15 @@ const PULSE_MS = 180;
 const SLIDE_MS = 110;
 /** The subject's screen's border (styles.box), top and bottom. */
 const BOX_BORDER = 1.5;
+
+/**
+ * How a scoop's screen is laid out with just its headline, its briefing folded away (as it moves to
+ * and from My HQ), from how it was laid out whole; null until its title has been measured.
+ */
+export function headOnly(layout: TreeLayout | null): TreeLayout | null {
+  const head = layout?.parts?.head;
+  return head ? { boxH: 2 * BOX_BORDER + head, parts: { head, inside: 0 } } : null;
+}
 /** A child's corners, and an open child's screen's distance under the children. */
 const KID_RADIUS = 13;
 
@@ -363,7 +379,7 @@ export function Tree3D({
   onTurn,
   onHead,
   hq = null,
-  onAttach,
+  collapsed = false,
   initialLayout = null,
   onLayoutKnown,
 }: Props) {
@@ -419,7 +435,10 @@ export function Tree3D({
   // Each child's opacity (the other one fades while one is open) and how lit up it is (open: 1).
   const kidAnim = useRef(new Map<string, { o: number; on: number }>());
   const kidGoals = useRef<{ id: string; o: number; on: number }[]>([]);
-  kidGoals.current = kids.map((k) => ({ id: k.id, o: kid && kid !== k.id ? DIM : 1, on: kid === k.id ? 1 : 0 }));
+  // Folded to its headline, the children fade away; otherwise the one not open dims.
+  kidGoals.current = kids.map((k) => ({ id: k.id, o: collapsed ? 0 : kid && kid !== k.id ? DIM : 1, on: kid === k.id ? 1 : 0 }));
+  const collapsedNow = useRef(collapsed);
+  collapsedNow.current = collapsed;
   // Children there from the start show at once; ones that arrive later (when a running scoop
   // finishes, on the same screen) fade in.
   const born = useRef(false);
@@ -436,7 +455,7 @@ export function Tree3D({
   const measured = useRef(Boolean(initialLayout));
   // How far the briefing has folded away into the title (0–1, eased when drawn), and the measured
   // heights of the title and the briefing, from which the screen's height is worked out each frame.
-  const foldAt = useRef(kid ? 1 : 0);
+  const foldAt = useRef(kid || collapsed ? 1 : 0);
   const [parts, setParts] = useState<{ head: number; inside: number } | null>(initialLayout?.parts ?? null);
 
   // Dragging: how far the tree has been turned and tipped by hand, in degrees before the limits.
@@ -451,6 +470,8 @@ export function Tree3D({
 
   const settle = useCallback((dt: number) => {
     const still = !motion.current;
+    // Folded to its headline out of sight: at once.
+    const atOnce = still || collapsedNow.current === "now";
     const kGrow = still ? 1 : 1 - Math.exp(-dt / GROW_MS);
     const r0 = radiusRef.current;
     let moving = false;
@@ -527,15 +548,16 @@ export function Tree3D({
     const kw = kidWant.current;
     if (ko.id !== kw) {
       if (ko.t > 0) {
-        ko.t = still ? 0 : Math.max(0, ko.t - dt / KID_CLOSE_MS);
+        ko.t = atOnce ? 0 : Math.max(0, ko.t - dt / KID_CLOSE_MS);
         moving = true;
       }
       if (ko.t <= 0) ko.id = kw;
     }
-    const foldGoal = kw ? 1 : 0;
+    // The briefing folds away for an open child, or to leave just the headline.
+    const foldGoal = kw || collapsedNow.current ? 1 : 0;
     if (foldAt.current !== foldGoal && (foldGoal === 1 || ko.t <= 0)) {
       const by = dt / FOLD_MS;
-      foldAt.current = still ? foldGoal : foldGoal > foldAt.current ? Math.min(1, foldAt.current + by) : Math.max(0, foldAt.current - by);
+      foldAt.current = atOnce ? foldGoal : foldGoal > foldAt.current ? Math.min(1, foldAt.current + by) : Math.max(0, foldAt.current - by);
       moving = true;
     }
     if (ko.id && ko.id === kw && ko.t < 1) {
@@ -551,7 +573,7 @@ export function Tree3D({
     for (const g of kidGoals.current) {
       const ka = kidAnim.current.get(g.id);
       if (!ka || (ka.o === g.o && ka.on === g.on)) continue;
-      const d = still ? 1 : dt / KID_MS;
+      const d = atOnce ? 1 : dt / KID_MS;
       ka.o = g.o > ka.o ? Math.min(g.o, ka.o + d) : Math.max(g.o, ka.o - d);
       ka.on = g.on > ka.on ? Math.min(g.on, ka.on + d) : Math.max(g.on, ka.on - d);
       moving = true;
@@ -646,7 +668,7 @@ export function Tree3D({
   const kidIds = kids.map((k) => k.id).join("|");
   useEffect(() => {
     kick();
-  }, [kick, ids, R, reduceMotion, selected, openH, kidIds, kid, kidH, boxH]);
+  }, [kick, ids, R, reduceMotion, selected, openH, kidIds, kid, kidH, boxH, collapsed]);
   useEffect(() => {
     born.current = true;
   }, []);
@@ -768,7 +790,9 @@ export function Tree3D({
   // The subject's screen's height now: its title, and as much of its briefing as hasn't folded away.
   // The arms and children hang from exactly this edge, so they stay joined to it as it folds.
   const foldE = easeInOut(foldAt.current);
-  const clipH = flat && parts ? parts.inside * (1 - foldE) : undefined;
+  // Folded before its parts are measured (it opened as just its headline), the briefing is hidden
+  // from the first frame, and measured where it hangs loose inside the fold.
+  const clipH = flat && (parts || foldAt.current > 0) ? (parts?.inside ?? 0) * (1 - foldE) : undefined;
   const boxShown = flat && parts ? 2 * BOX_BORDER + parts.head + clipH! : shownBoxH.current;
   const foot = { x: root.x, y: padTop + boxShown * subjectPose.scaleY };
   const kidTop = padTop + boxShown + CHILDREN.arm;
@@ -1058,9 +1082,11 @@ export function Tree3D({
     const routes = kidAt.map((q) => elbowPath(foot, q.end, barY));
     // The pipe down from the scoop's screen is shared, so it's drawn once, at full strength.
     const shared = kidAt.some((q) => Math.abs(q.end.x - foot.x) >= 0.5);
+    // The pipe down from the scoop's screen and its collar fade with the children (folded to its headline).
+    const kidsO = Math.max(0, ...kidAt.map((q) => kidAnim.current.get(q.k.id)?.o ?? 1));
     if (shared) {
-      pipes.push(<Pipe key="trunk" a={foot} b={tee} color={metal} />);
-      joints.push(<Joint key="tee" at={tee} color={metal} />);
+      pipes.push(<Pipe key="trunk" a={foot} b={tee} color={metal} opacity={kidsO} />);
+      joints.push(<Joint key="tee" at={tee} color={metal} opacity={kidsO} />);
     }
     // As the briefing folds, the chosen child's pipe lights from the subject's screen down to the
     // child, a light running ahead of it.
@@ -1115,7 +1141,7 @@ export function Tree3D({
       if (on > 0.5) footColor = c.hue.violet;
     });
     // Where the pipe leaves the scoop's screen: a collar on its bottom edge.
-    tops.push(<Collar key="foot" at={{ x: foot.x, y: foot.y + COLLAR_H / 2 }} color={footColor} />);
+    tops.push(<Collar key="foot" at={{ x: foot.x, y: foot.y + COLLAR_H / 2 }} color={footColor} opacity={kidsO} />);
     armNodes.push(...pipes, ...joints, ...litPipes, ...litJoints, ...tops);
   }
 
@@ -1204,22 +1230,15 @@ export function Tree3D({
   }
 
   // The arm to My HQ, on the left (the owner asked for this in December 2026; lib/travel.ts): a short
-  // piece of it runs in from the phone's left edge to the subject's screen, meeting it at the middle
-  // of its title. The page around the stage draws the rest of it while moving to or from My HQ.
+  // piece of it runs in from the phone's left edge to the subject's screen, meeting it near the top
+  // of its title, always at the same height (`TRAVEL.attach`). The page around the stage draws the
+  // rest of it while moving to or from My HQ.
   const hqId = hq?.id ?? null;
-  const headMid = parts ? BOX_BORDER + parts.head / 2 : TRAVEL.attach - padTop;
+  const headMid = TRAVEL.attach - padTop;
   const attach = {
     x: root.x - (boxW / 2) * subjectPose.scaleX,
     y: padTop + headMid * subjectPose.scaleY - (boxW / 2) * subjectPose.scaleX * Math.tan(subjectPose.skewY * DEG),
   };
-  // Where the arm meets the subject's screen when it's still, once its title is measured, for the
-  // page around the stage, which draws the rest of the arm while moving to or from My HQ.
-  const restAttach = flat && parts ? Math.round((padTop + headMid) * 2) / 2 : null;
-  const tellAttach = useRef(onAttach);
-  tellAttach.current = onAttach;
-  useEffect(() => {
-    if (restAttach !== null) tellAttach.current?.(restAttach);
-  }, [restAttach]);
   // How the screen is laid out, once measured, so a drawing of it is right from its first frame.
   const tellLayout = useRef(onLayoutKnown);
   tellLayout.current = onLayoutKnown;
@@ -1383,6 +1402,10 @@ function ChildBox({
       <Edge left={left} top={top} width={width} height={height} radius={KID_RADIUS} line={1.5} pose={pose} color={look.edge} back={look.back} origin={origin} opacity={opacity} />
       <Pressable
         onPress={onPress}
+        // Faded away (its scoop folded to just its headline), it can't be tapped or read out.
+        disabled={opacity < 0.05}
+        importantForAccessibility={opacity < 0.05 ? "no-hide-descendants" : "auto"}
+        accessibilityElementsHidden={opacity < 0.05}
         hitSlop={4}
         accessibilityRole="button"
         accessibilityLabel={kid.title}
@@ -1516,7 +1539,7 @@ function SubjectBox({
         ]}
       >
       <Pressable onPress={onPress} accessible={false} style={styles.boxRow} onLayout={(e) => measure("head", e.nativeEvent.layout.height)}>
-        {head.thumbnail ? (
+        {head.thumbnail || head.thumbnailSource ? (
           <Pressable
             onPress={head.onOpenImage}
             disabled={!head.onOpenImage}
@@ -1525,7 +1548,7 @@ function SubjectBox({
             accessibilityLabel="What was scooped"
             accessibilityHint={head.onOpenImage ? "Opens it full size" : undefined}
           >
-            <Image source={{ uri: head.thumbnail }} style={[styles.thumb, { backgroundColor: c.surface2 }]} />
+            <Image source={head.thumbnail ? { uri: head.thumbnail } : head.thumbnailSource!} style={[styles.thumb, { backgroundColor: c.surface2 }]} />
           </Pressable>
         ) : null}
         <View style={styles.boxText}>

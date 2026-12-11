@@ -1,23 +1,26 @@
 /**
- * Moving between My HQ and a scoop, in 3D (the owner asked for this in December 2026, and then for
- * both screens to stay fully in view the whole way, joined by an arm that runs only straight
- * across). My HQ lives on the left, each scoop to its right, joined to My HQ by a 3D pipe: an arm
- * that runs level, straight across, from the right end of the scoop's row into the left side of the
- * scoop's screen, at its title. The row and the title are at different heights on their own
- * screens, so the scoop's screen sits higher or lower than My HQ (as far as it takes for the arm to
- * run level), and the view travels to it on a slant.
+ * Moving between My HQ and a scoop, in 3D (the owner asked for this in December 2026, then for both
+ * screens to stay in view, joined by an arm that runs only straight across, and then for the view to
+ * pull back only half as far and never pause on the way). My HQ lives on the left, each scoop to its
+ * right, joined to My HQ by a 3D pipe: an arm that runs level, straight across, from the right end of
+ * the scoop's row into the left side of the scoop's screen, near the top of its title. The row and
+ * the title are at different heights on their own screens, so the scoop's screen sits higher or lower
+ * than My HQ (as far as it takes for the arm to run level), and the view travels to it on a slant.
  *
- * Tapping a scoop on My HQ sets the view off along the arm: it pulls back until My HQ and the
- * scoop's screen are both in view, whole, side by side with the lit arm between them, moving across
- * and down (or up) as it goes, then closes in on the scoop's screen until it fills the phone. Going
- * back to My HQ runs the same move backward. Neither screen fades: both are drawn whole the whole way,
- * each inside a glass frame that shows while the view is pulled back.
+ * Tapping a scoop on My HQ sets the view off along the arm in one unbroken move: it pulls back a
+ * little and travels across and down (or up), then closes in on the scoop's screen until it fills
+ * the phone, without ever stopping on the way. The scoop's screen travels as just its headline,
+ * folded up the way it folds when Similar Products or Trending Posts opens, and unfolds once it's
+ * there; going back to My HQ, it folds up first, and the same move runs backward. Neither screen
+ * fades: both are drawn whole the whole way, each inside a glass frame that shows while the view is
+ * pulled back.
  *
- * My HQ and the scoop are separate screens, so the move is made in two halves. The screen it starts
- * on plays the first half, drawing the other screen as it looks (a stand-in) where it sits in the
- * world; at the middle of the move, where both are small and in view, the other screen opens with
- * no animation of its own and plays the rest, drawing the first one's stand-in. No React Native
- * imports, so it is unit-tested.
+ * My HQ and the scoop are separate screens, so each draws the other as it looks (a stand-in) where it
+ * sits in the world. The screen the move starts on plays all of it, so nothing it waits for (a
+ * screen opening, a scoop loading) can hold it up; once the view is there, the screens change over,
+ * the other one opening with no animation of its own, looking just as its stand-in did. The move is
+ * set off for the other screen as it starts, so one already open underneath can get ready out of
+ * sight. No React Native imports, so it is unit-tested.
  */
 import type { Point } from "./tree3d";
 import type { RecordSummary } from "./types";
@@ -25,19 +28,33 @@ import type { RecordSummary } from "./types";
 export const TRAVEL = {
   /** The gap between My HQ and the scoops, in screen widths: the arm crosses it. */
   gap: 0.25,
-  /** Each screen's half of the move (ms): My HQ's, then the scoop's (or the other way round). */
-  halfMs: 420,
-  /** Where the screens change over (0–1 through the move): the middle, where both are in view. */
-  swap: 0.5,
-  /** Room left around the two screens when the view has pulled back to show them both (points). */
+  /** The whole move, from one screen to the other (ms). */
+  ms: 820,
+  /**
+   * How far the view pulls back at the middle, as a share of the way to having both screens whole
+   * in view: half (the owner asked for half as far as that in December 2026).
+   */
+  pullBack: 0.5,
+  /** Room left around the two screens when they would both be in view (points). */
   room: 10,
   /** The furthest the view pulls back: the screens never get smaller than this. */
   minScale: 0.3,
+  /**
+   * Going back to My HQ, the scoop's screen folds up into its headline first; the move sets off this
+   * share of the way through the fold, as a child's screen grows from part of the way through it.
+   */
+  foldLead: 0.6,
+  /** Back on My HQ, how long its stars take to glide back to where its list has them (ms). */
+  settleMs: 420,
   /** The corners of a screen's glass frame while the view is pulled back (points, at full size). */
   corner: 26,
   /** A scoop's screen's left side is this far from the phone's left edge (Tree3D's FLAT_X). */
   edge: 14,
-  /** Before a scoop's screen has been seen: how far below the top of its page its arm meets it (the middle of its title). */
+  /**
+   * How far below the top of a scoop's page its arm meets its screen: the middle of its headline
+   * when its title is one line long, and near the top of a longer one. Always the same, so the arm
+   * lines up with it before the screen has been seen.
+   */
   attach: 54,
   /** A row's right end is this far from the phone's right edge (My HQ's list padding). */
   rowInset: 12,
@@ -57,10 +74,13 @@ export interface Box {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const clamp01 = (t: number) => clamp(t, 0, 1);
-/** Eases in and out: slow away, fast in the middle, slow to a stop. */
-export const ease = (t: number) => {
-  const k = clamp01(t);
-  return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(2 - 2 * k, 3) / 2;
+/** Eases in and out: slow away, steady in the middle, slow to a stop, with no pause anywhere between. */
+export const ease = (t: number) => (1 - Math.cos(Math.PI * clamp01(t))) / 2;
+/** How far the view has pulled back (0 at either screen, exactly, 1 at the middle), rising and falling smoothly. */
+const bump = (t: number) => {
+  if (t <= 0 || t >= 1) return 0;
+  const s = Math.sin(Math.PI * t);
+  return s * s;
 };
 const smooth = (t: number) => {
   const k = clamp01(t);
@@ -80,28 +100,22 @@ export interface Trip {
   id: string | null;
   /** Where the arm leaves My HQ: the right end of the scoop's row, with My HQ as it is (or will be) at rest. */
   row: Point;
-  /** Where the arm meets the scoop's screen, with its page as it is at rest: its left side, at the middle of its title. */
+  /** Where the arm meets the scoop's screen, with its page at rest: its left side, near the top of its headline (`attachPoint`). */
   attach: Point;
   /** My HQ's page and the scoop's page. */
   hq: Box;
   scoop: Box;
-  /** How far each page's list is scrolled, as it is (or will be) at rest. */
+  /** How far My HQ's list is scrolled, as it is (or will be) at rest. A scoop's page is always at its top while moving. */
   hqScroll: number;
-  scoopScroll: number;
-  /**
-   * Coming back to My HQ: the row as it really is there, once found. The arm, still level, slides
-   * onto it from `row` (where the scoop's screen aimed) on My HQ's half of the move.
-   */
-  land?: Point;
-  /** When it set off (ms). */
+  /** When the move was set off (ms since 1970). */
   at: number;
 }
 
 /**
  * Where everything is in the world for a move: My HQ's page where it is at rest in the window, the
  * scoop's page `off` to the right and down (up when negative) from where it is at rest, so the arm
- * runs level; and the view, from My HQ to the middle of the move (`half` across and down, the
- * screens `small`) to the scoop.
+ * runs level; and the view, traveling from My HQ to the scoop, pulled back most at the middle
+ * (the screens `small` there).
  */
 export interface Course {
   width: number;
@@ -109,8 +123,7 @@ export interface Course {
   off: Point;
   /** The middle of the view, which the view pulls back toward. */
   mid: Point;
-  /** How far the view has moved at the middle of the move, and how small the screens are there. */
-  half: Point;
+  /** How small the screens are at the middle of the move. */
   small: number;
   /** The arm, level: from My HQ's row (`x0`) to the scoop's screen (`x1`), at `y`, in the world. */
   arm: { x0: number; x1: number; y: number };
@@ -129,12 +142,13 @@ export function courseOf(trip: Trip, width: number): Course {
   const wide = across + width;
   const tall = Math.max(1, bottom - top);
   const room = 2 * TRAVEL.room;
-  const small = clamp(Math.min((width - room) / wide, (vBottom - vTop - room) / tall), TRAVEL.minScale, 1);
+  // As small as the screens would have to be for both to be whole in view, then only part of the way there.
+  const whole = clamp(Math.min((width - room) / wide, (vBottom - vTop - room) / tall), TRAVEL.minScale, 1);
+  const small = 1 - TRAVEL.pullBack * (1 - whole);
   return {
     width,
     off: { x: across, y: down },
     mid,
-    half: { x: wide / 2 - width / 2, y: (top + bottom) / 2 - mid.y },
     small,
     arm: { x0: trip.row.x, x1: across + trip.attach.x, y: trip.row.y },
   };
@@ -142,27 +156,18 @@ export function courseOf(trip: Trip, width: number): Course {
 
 /**
  * Where the view is at `p` through the move (0: on My HQ, 1: on the scoop): how far it has moved
- * across and down from My HQ (`pan`), and how big the screens are (`scale`). Each half eases in and
- * out on its own: from one screen, pulling back and moving to where both are in view, and from there
- * closing in on the other, so a pause at the changeover (while a scoop loads) never looks like a stop.
+ * across and down from My HQ (`pan`), and how big the screens are (`scale`). One unbroken move, easing
+ * away from one screen and into the other, pulling back as it goes and closing in again, with no
+ * pause at the middle.
  */
 export function cameraAt(p: number, k: Course): { pan: Point; scale: number } {
-  const t = clamp01(p);
-  if (t <= TRAVEL.swap) {
-    const e = ease(t / TRAVEL.swap);
-    return { pan: { x: k.half.x * e, y: k.half.y * e }, scale: Math.pow(k.small, e) };
-  }
-  const e = ease((t - TRAVEL.swap) / (1 - TRAVEL.swap));
-  return {
-    pan: { x: k.half.x + (k.off.x - k.half.x) * e, y: k.half.y + (k.off.y - k.half.y) * e },
-    scale: Math.pow(k.small, 1 - e),
-  };
+  const e = ease(p);
+  return { pan: { x: k.off.x * e, y: k.off.y * e }, scale: Math.pow(k.small, bump(p)) };
 }
 
-/** How far the view has pulled back at `p` (0: at rest, on a screen; 1: at the middle, both screens in view). */
+/** How far the view has pulled back at `p` (0: at rest, on a screen; 1: at the middle). */
 export function zoomAt(p: number, k: Course): number {
-  if (k.small >= 0.999) return 0;
-  return clamp01(Math.log(cameraAt(p, k).scale) / Math.log(k.small));
+  return k.small >= 0.999 ? 0 : bump(p);
 }
 
 /**
@@ -188,22 +193,12 @@ export function seenAt(p: number, k: Course, world: Point): Point {
 }
 
 /**
- * Coming back to My HQ, how far the arm and the scoop's page have slid down (up when negative) at
- * `p`, onto the row as it really is (`land`) from where the scoop's screen aimed (`row`): all of the
- * way by the time My HQ is at rest, none of it at the changeover.
- */
-export function landingAt(p: number, trip: Trip): number {
-  if (!trip.land) return 0;
-  return (trip.land.y - trip.row.y) * (1 - smooth(p / TRAVEL.swap));
-}
-
-/**
  * How far My HQ's stars, drifted as its list scrolled, have glided back to where a scoop's sky has
- * them (0: as drifted, on My HQ at rest; 1: by the changeover), so the sky doesn't jump when the
- * screens change over.
+ * them (0: as drifted, on My HQ at rest; 1: by the middle of the move, and from then on), so the sky
+ * doesn't jump when the screens change over.
  */
 export function skyAt(p: number): number {
-  return smooth(p / TRAVEL.swap);
+  return smooth(2 * p);
 }
 
 /** How far along a move toward `to` is at `p` (0 where it starts, 1 where it ends). */
@@ -212,7 +207,7 @@ const along = (p: number, to: "scoop" | "hq") => clamp01(to === "scoop" ? p : 1 
 /**
  * How much of the arm is lit (0–1 of its length), from the end the move starts at: a light runs
  * along it ahead of the view, from the row to the scoop (or back), and gets there just before the
- * screens change over, where both are in view.
+ * middle of the move, where both screens are in view.
  */
 export function armReach(p: number, to: "scoop" | "hq"): number {
   return smooth((along(p, to) - 0.05) / 0.42);
@@ -246,7 +241,7 @@ export function collarLit(p: number, to: "scoop" | "hq", end: "scoop" | "hq"): n
 
 /**
  * A curve sampled for React Native's animations, which run it on the phone's own animation thread
- * (straight lines between the samples): `n` steps across 0–1, with the middle (the changeover) among them.
+ * (straight lines between the samples): `n` steps across 0–1, with the middle among them.
  */
 export function sampled(f: (p: number) => number, n = 64): { inputRange: number[]; outputRange: number[] } {
   const steps = Math.max(2, Math.round(n / 2) * 2);
@@ -262,13 +257,11 @@ export function rowEnd(y: number, width: number, height: number): Point {
 }
 
 /**
- * Where the arm meets a scoop's screen, in the window: its left side, `local` points below the top
- * of its page when it isn't scrolled (the middle of its title), with the page in `box` scrolled
- * `scroll` points; kept on screen when the title has scrolled away.
+ * Where the arm meets a scoop's screen, in the window: its left side, near the top of its title,
+ * with its page in `box` (it's always scrolled to the top while moving).
  */
-export function attachPoint(box: Box, local: number, scroll: number): Point {
-  const y = box.top + local - scroll;
-  return { x: TRAVEL.edge, y: clamp(y, box.top + TRAVEL.margin, Math.max(box.top + TRAVEL.margin, box.top + box.h - TRAVEL.margin)) };
+export function attachPoint(box: Box): Point {
+  return { x: TRAVEL.edge, y: box.top + TRAVEL.attach };
 }
 
 // ---- How My HQ looks, for its stand-in on a scoop's screen ----
@@ -343,50 +336,35 @@ export function summaryOf(id: string | null): RecordSummary | null {
 
 // ---- How each scoop's screen looks, for the move to it from My HQ ----
 
-/** A scoop's screen as it was last seen: which scoop, how far it was scrolled, where its title is, and where its page is. */
+/** A scoop's screen as it was last seen: which scoop, and where its page is. */
 export interface ScoopLook {
   id: string;
-  scroll: number;
-  /** The middle of its title, below the top of its page when it isn't scrolled (where the arm meets it). */
-  attach: number;
   box: Box | null;
 }
 
 const scoopsSeen = new Map<string, ScoopLook>();
-const attaches = new Map<string, number>();
 
 /** Notes how a scoop's screen looks: by its id, or "main" for the main screen (which shows the running or most recent scoop). */
 export function keepScoopLook(key: string, look: ScoopLook): void {
   scoopsSeen.set(key, look);
-  attaches.set(look.id, look.attach);
 }
 
 export function scoopLook(key: string): ScoopLook | null {
   return scoopsSeen.get(key) ?? null;
 }
 
-/** Notes where a scoop's arm meets its screen (the middle of its title, below the top of its page). */
-export function rememberAttach(id: string, local: number): void {
-  attaches.set(id, local);
-}
-
-/** Where a scoop's arm meets its screen, below the top of its page, once its screen has been seen. */
-export function attachFor(id: string | null): number | null {
-  return id ? (attaches.get(id) ?? null) : null;
-}
-
 // ---- Handing a move from one screen to the next ----
 
 let pending: Trip | null = null;
-/** Where each scoop's row was on My HQ when it was last opened from there (window points). */
-const rows = new Map<string, Point>();
 
 const listeners = new Set<(trip: Trip) => void>();
 
-/** Sets off a move; the screen it goes to finishes it. */
+/**
+ * Sets off a move, as it starts: the screen it goes to, if it's already open underneath, gets ready
+ * out of sight, and shows once the move is there.
+ */
 export function setOff(trip: Trip): void {
   pending = trip;
-  if (trip.to === "scoop" && trip.id) rows.set(trip.id, trip.row);
   for (const l of listeners) l(trip);
 }
 
@@ -420,19 +398,15 @@ export function pendingTrip(now = Date.now()): Trip | null {
   return pending && now - pending.at <= TRAVEL.stale ? pending : null;
 }
 
-/** The move has been finished (or dropped): it won't be played again. */
+/** The screen the move went to is showing (or the move was dropped): it's over. */
 export function arrived(trip: Trip | null): void {
   if (trip && pending === trip) pending = null;
 }
 
-/** Where a scoop's row was on My HQ when it was last opened from there. */
-export function rowFor(id: string | null): Point | null {
-  return id ? (rows.get(id) ?? null) : null;
-}
-
 /**
- * Plays a screen's half of a move away from it, and sets off the move for the next screen. `fresh`:
- * the screen it goes to opens new (scrolled to the top), rather than being returned to as it was left.
+ * Plays a move away from a screen, all of it, and resolves once the view is there, for the caller to
+ * change screens. `fresh`: the screen it goes to opens new (scrolled to the top), rather than being
+ * returned to as it was left.
  */
 export type Leave = (to: { id: string | null; fresh?: boolean }) => Promise<Trip | null>;
 

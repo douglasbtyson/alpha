@@ -1,60 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, StyleSheet, View, type HostInstance } from "react-native";
+import { Animated, Easing, StyleSheet, View } from "react-native";
 import { COLLAR_H, Collar, Pipe, pipeMetal } from "./Pipes";
 import { withAlpha } from "../lib/glass";
 import { useColors } from "../lib/theme";
 import { PIPE } from "../lib/tree3d";
-import { TRAVEL, armOpacity, armReach, collarLit, courseOf, landingAt, layerAt, litOpacity, sampled, sparkOpacity, zoomAt, type Box, type Trip } from "../lib/travel";
+import { TRAVEL, armOpacity, armReach, collarLit, courseOf, layerAt, litOpacity, sampled, sparkOpacity, zoomAt, type Box, type Trip } from "../lib/travel";
 
 /**
- * The move between My HQ and a scoop, as each screen draws its half of it (lib/travel.ts): its own
+ * The move between My HQ and a scoop, as the screen it starts on draws it (lib/travel.ts): its own
  * page and the other screen's stand-in where they sit in the world, both whole, each in a glass frame
  * that shows as the view pulls back, and the level arm between them, lit as the view travels along
- * it. It runs on the phone's own animation thread, so it stays smooth while a screen is opening.
+ * it. It runs on the phone's own animation thread, so nothing else the phone is doing can hold it up.
  */
-
-/** Where a view is in the window, in points. */
-export interface WindowBox {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-/**
- * Calls `then` once the view is really on screen (it has a size), or after `limitMs` with the last
- * place found: a screen just opened can be laid out a moment before it's shown, and its half of a
- * move would play unseen. Returns a function that cancels it.
- */
-export function whenOnScreen(view: () => HostInstance | null, then: (box: WindowBox | null) => void, limitMs = 700): () => void {
-  const start = Date.now();
-  let last: WindowBox | null = null;
-  let frame: number | null = null;
-  let done = false;
-  const finish = (box: WindowBox | null) => {
-    if (done) return;
-    done = true;
-    then(box);
-  };
-  const look = () => {
-    frame = null;
-    if (done) return;
-    const v = view();
-    if (!v) return Date.now() - start > limitMs ? finish(last) : void (frame = requestAnimationFrame(look));
-    v.measureInWindow((x, y, w, h) => {
-      if (done) return;
-      last = { x, y, w, h };
-      if (w > 0 && h > 0) finish(last);
-      else if (Date.now() - start > limitMs) finish(last);
-      else frame = requestAnimationFrame(look);
-    });
-  };
-  look();
-  return () => {
-    done = true;
-    if (frame !== null) cancelAnimationFrame(frame);
-  };
-}
 
 /** A move along the arm as one screen draws it: the move, and where this screen's page is in the window. */
 export interface Scene {
@@ -71,22 +28,17 @@ export interface Travel {
   p: Animated.Value;
   /** Draws the move at `at` (0–1), without moving. */
   start(trip: Trip, box: Box, at: number): void;
-  /** Plays the move to `to` (0–1) in `ms`: true once there, false if it was stopped first. */
+  /** Plays the move to `to` (0–1) in `ms`, at a steady rate (the view's easing is in lib/travel.ts): true once there, false if it was stopped first. */
   play(to: number, ms?: number): Promise<boolean>;
   /** At rest on this screen: nothing of the move drawn. */
   end(): void;
 }
 
-/**
- * A screen's part in moves along the arm: My HQ (`hq`) or a scoop's screen (`scoop`). `first`: a move
- * already on its way here when the screen opens, drawn from its very first frame where the other
- * screen left it.
- */
-export function useTravel(side: "hq" | "scoop", first?: () => { trip: Trip; box: Box; at: number } | null): Travel {
+/** A screen's part in moves along the arm, away from it: My HQ (`hq`) or a scoop's screen (`scoop`). */
+export function useTravel(side: "hq" | "scoop"): Travel {
   const rest = side === "hq" ? 0 : 1;
-  const [initial] = useState(() => first?.() ?? null);
-  const [scene, setScene] = useState<Scene | null>(initial ? { trip: initial.trip, box: initial.box } : null);
-  const p = useRef(new Animated.Value(initial ? initial.at : rest)).current;
+  const [scene, setScene] = useState<Scene | null>(null);
+  const p = useRef(new Animated.Value(rest)).current;
   useEffect(() => () => p.stopAnimation(), [p]);
   const start = useCallback(
     (trip: Trip, box: Box, at: number) => {
@@ -97,7 +49,7 @@ export function useTravel(side: "hq" | "scoop", first?: () => { trip: Trip; box:
     [p],
   );
   const play = useCallback(
-    (to: number, ms: number = TRAVEL.halfMs) =>
+    (to: number, ms: number = TRAVEL.ms) =>
       new Promise<boolean>((resolve) => {
         Animated.timing(p, { toValue: to, duration: ms, easing: Easing.linear, useNativeDriver: true }).start(({ finished }) => resolve(finished));
       }),
@@ -121,15 +73,12 @@ function motionOf(scene: Scene, side: "hq" | "scoop", p: Animated.Value, width: 
   const layer = (q: number) => layerAt(q, k, box, self);
   // The other screen's page, in this page's own points.
   const other = side === "hq" ? { x: k.off.x, y: trip.scoop.top + k.off.y - box.top, h: trip.scoop.h } : { x: -k.off.x, y: trip.hq.top - k.off.y - box.top, h: trip.hq.h };
-  // Coming back to My HQ, the arm and the scoop's page slide onto the row as it really is.
-  const lands = side === "hq" && trip.land !== undefined && Math.abs(trip.land.y - trip.row.y) > 0.5;
   return {
     x: curve((q) => layer(q).x),
     y: curve((q) => layer(q).y),
     scale: curve((q) => layer(q).scale),
     zoom: curve((q) => zoomAt(q, k)),
     other,
-    drift: lands ? curve((q) => landingAt(q, trip)) : null,
     arm: { x0: k.arm.x0 - self.x, x1: k.arm.x1 - self.x, y: k.arm.y - self.y - box.top },
     reach: curve((q) => armReach(q, trip.to)),
     lit: curve((q) => litOpacity(q, trip.to)),
@@ -163,16 +112,13 @@ export function TravelLayer({ travel, width, other, spark = true, children }: { 
       </View>
       {m ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.frame, frame, { opacity: m.zoom }]} /> : null}
       {m ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.other, { left: m.other.x, top: m.other.y, width, height: m.other.h }, m.drift ? { transform: [{ translateY: m.drift }] } : null]}
-        >
+        <View pointerEvents="none" style={[styles.other, { left: m.other.x, top: m.other.y, width, height: m.other.h }]}>
           <View style={[StyleSheet.absoluteFill, styles.framed]}>
             <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fill, opacity: m.zoom }]} />
             {other}
           </View>
           <Animated.View style={[StyleSheet.absoluteFill, styles.frame, frame, { opacity: m.zoom }]} />
-        </Animated.View>
+        </View>
       ) : null}
       {m && scene ? (
         <ArmTrack
@@ -186,7 +132,6 @@ export function TravelLayer({ travel, width, other, spark = true, children }: { 
           spark={spark ? m.spark : null}
           hqCollar={m.hqCollar}
           scoopCollar={m.scoopCollar}
-          drift={m.drift}
         />
       ) : null}
     </Animated.View>
@@ -211,7 +156,6 @@ function ArmTrack({
   spark,
   hqCollar,
   scoopCollar,
-  drift,
 }: {
   x0: number;
   x1: number;
@@ -223,7 +167,6 @@ function ArmTrack({
   spark: Anim | null;
   hqCollar: Anim;
   scoopCollar: Anim;
-  drift: Anim | null;
 }) {
   const c = useColors();
   const len = x1 - x0;
@@ -239,7 +182,7 @@ function ArmTrack({
   const hqEnd = { x: x0 + COLLAR_H / 2, y };
   const scoopEnd = { x: x1 - COLLAR_H / 2, y };
   return (
-    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: shown }, drift ? { transform: [{ translateY: drift }] } : null]}>
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: shown }]}>
       <Pipe a={{ x: x0, y }} b={{ x: x1, y }} color={metal} />
       <Animated.View style={[styles.litWindow, { left: x0 - PIPE / 2, top: y - PIPE / 2, width: full, height: PIPE, opacity: lit, transform: [{ translateX: windowX }] }]}>
         <Animated.View style={[styles.litPipe, { width: full, height: PIPE, transform: [{ translateX: pipeX }] }]}>
