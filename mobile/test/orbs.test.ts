@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ORBS, orbBox, orbPose, orbTrack } from "../src/lib/orbs";
+import { FLOAT, ORBS, floatPose, floatTrack, orbBox, orbPose, orbTrack } from "../src/lib/orbs";
 
 describe("the three loading spheres", () => {
   it("are spread evenly round the ring", () => {
@@ -27,6 +27,48 @@ describe("the three loading spheres", () => {
     const box = orbBox();
     for (let i = 0; i < ORBS.count; i++) {
       const t = orbTrack(i);
+      t.x.forEach((x, k) => expect(Math.abs(x) + (ORBS.size * t.scale[k]!) / 2).toBeLessThanOrEqual(box.width / 2 + 0.01));
+      t.y.forEach((y, k) => expect(Math.abs(y) + (ORBS.size * t.scale[k]!) / 2).toBeLessThanOrEqual(box.height / 2 + 0.01));
+    }
+  });
+});
+
+describe("the spheres at rest, with no scoop in progress", () => {
+  it("don't circle: each stays near where the ring stopped, out of step with the others", () => {
+    for (let i = 0; i < ORBS.count; i++) {
+      const rest = floatPose(i, 0);
+      for (let k = 0; k <= 20; k++) {
+        const p = floatPose(i, k / 20);
+        expect(Math.abs(p.x - rest.x)).toBeLessThanOrEqual(2 * FLOAT.sway + 1e-9);
+        expect(Math.abs(p.y - rest.y)).toBeLessThanOrEqual(2 * FLOAT.rise + 1e-9);
+        // Its size and brightness stay as they were where it rests.
+        expect(p.scale).toBeCloseTo(rest.scale, 9);
+        expect(p.opacity).toBeCloseTo(rest.opacity, 9);
+      }
+    }
+    // One in front, in the middle; one behind on each side.
+    const [front, left, right] = [0, 1, 2].map((i) => orbPose(i, FLOAT.at));
+    expect(front!.depth).toBeCloseTo(1, 6);
+    expect(front!.x).toBeCloseTo(0, 6);
+    expect(left!.x).toBeCloseTo(-right!.x, 6);
+    // Out of step: at any moment each is at a different point of its rise and fall.
+    const lift = (i: number, t: number) => floatPose(i, t).y - orbPose(i, FLOAT.at).y;
+    expect(lift(0, 0)).not.toBeCloseTo(lift(1, 0), 3);
+    expect(lift(1, 0)).not.toBeCloseTo(lift(2, 0), 3);
+  });
+
+  it("float centered, come back to where they started, and fit their box", () => {
+    const box = orbBox();
+    // Where each rests, without its rise and fall: the three of them centered on the box's middle.
+    const restY = (i: number) => floatPose(i, 0).y - FLOAT.rise * Math.sin((2 * Math.PI * i) / ORBS.count);
+    const radius = (i: number) => (ORBS.size * orbPose(i, FLOAT.at).scale) / 2;
+    const top = Math.min(...[0, 1, 2].map((i) => restY(i) - radius(i)));
+    const bottom = Math.max(...[0, 1, 2].map((i) => restY(i) + radius(i)));
+    expect((top + bottom) / 2).toBeCloseTo(0, 6);
+    for (let i = 0; i < ORBS.count; i++) {
+      const t = floatTrack(i);
+      expect(t.x[0]).toBeCloseTo(t.x[t.x.length - 1]!, 6);
+      expect(t.y[0]).toBeCloseTo(t.y[t.y.length - 1]!, 6);
       t.x.forEach((x, k) => expect(Math.abs(x) + (ORBS.size * t.scale[k]!) / 2).toBeLessThanOrEqual(box.width / 2 + 0.01));
       t.y.forEach((y, k) => expect(Math.abs(y) + (ORBS.size * t.scale[k]!) / 2).toBeLessThanOrEqual(box.height / 2 + 0.01));
     }

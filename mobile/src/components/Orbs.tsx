@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
 import { mix, withAlpha } from "../lib/glass";
-import { ORBS, orbBox, orbPose, orbTrack } from "../lib/orbs";
+import { FLOAT, ORBS, floatPose, floatTrack, orbBox, orbPose, orbTrack } from "../lib/orbs";
 import { useColors } from "../lib/theme";
 
-/** The small spheres at the end of My HQ's in-progress line: the same ring, about a third the size. */
+/** The small spheres on My HQ's in-progress line: the same ring, about a third the size. */
 const SMALL = 0.32;
 
 /**
@@ -12,10 +12,11 @@ const SMALL = 0.32;
  * show the scoop is still loading (the owner asked for these, prominent, in December 2026). Each is
  * lit from the top left, glows in its own color (violet, blue, sky), and is bigger and brighter as it
  * comes round to the front (lib/orbs.ts). With Reduce Motion they stay still. `small`: about a third
- * the size, with no room around them, at the end of My HQ's in-progress line (the line says what
- * they mean, so they aren't read out on their own).
+ * the size, with no room around them, on My HQ's in-progress line (the line says what they mean, so
+ * they aren't read out on their own). `floating`: nothing is loading, so they don't circle: they
+ * rest where the ring stopped and slowly float there (`FLOAT`).
  */
-export function Orbs({ reduceMotion, small = false }: { reduceMotion: boolean; small?: boolean }) {
+export function Orbs({ reduceMotion, small = false, floating = false }: { reduceMotion: boolean; small?: boolean; floating?: boolean }) {
   const c = useColors();
   const t = useRef(new Animated.Value(0)).current;
   const k = small ? SMALL : 1;
@@ -26,10 +27,10 @@ export function Orbs({ reduceMotion, small = false }: { reduceMotion: boolean; s
   const tracks = useMemo(
     () =>
       Array.from({ length: ORBS.count }, (_, i) => {
-        const track = orbTrack(i);
+        const track = floating ? floatTrack(i) : orbTrack(i);
         return { ...track, x: track.x.map((v) => v * k), y: track.y.map((v) => v * k) };
       }),
-    [k],
+    [k, floating],
   );
   const size = ORBS.size * k;
   const colors = [c.hue.violet, c.hue.blue, c.hue.sky];
@@ -40,10 +41,10 @@ export function Orbs({ reduceMotion, small = false }: { reduceMotion: boolean; s
       return;
     }
     t.setValue(0);
-    const loop = Animated.loop(Animated.timing(t, { toValue: 1, duration: ORBS.turnMs, easing: Easing.linear, useNativeDriver: true }));
+    const loop = Animated.loop(Animated.timing(t, { toValue: 1, duration: floating ? FLOAT.ms : ORBS.turnMs, easing: Easing.linear, useNativeDriver: true }));
     loop.start();
     return () => loop.stop();
-  }, [reduceMotion, t]);
+  }, [reduceMotion, t, floating]);
 
   return (
     <View
@@ -56,7 +57,7 @@ export function Orbs({ reduceMotion, small = false }: { reduceMotion: boolean; s
       <View style={{ width: box.width, height: box.height }} pointerEvents="none">
         {tracks.map((track, i) => {
           const color = colors[i % colors.length]!;
-          const pose = reduceMotion ? orbPose(i, 0.1) : null;
+          const pose = reduceMotion ? (floating ? floatPose(i, 0) : orbPose(i, 0.1)) : null;
           const still = pose ? { ...pose, x: pose.x * k, y: pose.y * k } : null;
           const along = (out: number[]) => t.interpolate({ inputRange: track.at, outputRange: out });
           return (

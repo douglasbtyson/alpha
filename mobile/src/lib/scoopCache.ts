@@ -7,10 +7,22 @@
  * No React Native imports, so it is unit-tested.
  */
 import type { Client } from "./api";
+import { UNNAMED_TITLE } from "./title";
 import type { AnalysisRecord } from "./types";
 
 /** The most finished scoops kept. */
 const KEEP = 24;
+
+/**
+ * Whether what the server sent is a finished scoop. For a scoop still being written, it answers
+ * `{ "status": "running" }` instead (HTTP 202): kept as if it were the scoop, that made tapping My
+ * HQ's in-progress line crash the app (December 2026), as drawing the scoop found no report in it.
+ */
+export function isRecord(x: unknown): x is AnalysisRecord {
+  if (!x || typeof x !== "object") return false;
+  const r = x as { id?: unknown; report?: unknown };
+  return typeof r.id === "string" && Boolean(r.id) && typeof r.report === "object" && r.report !== null && typeof (r.report as { verdict?: unknown }).verdict === "object";
+}
 
 /** How a scoop's screen was laid out: its subject screen's height, and its title's and briefing's own heights. */
 export interface TreeLayout {
@@ -24,8 +36,9 @@ const heads = new Map<string, unknown>();
 const fetching = new Map<string, Promise<void>>();
 const listeners = new Set<() => void>();
 
-/** Keeps a finished scoop (under the id it was opened by, and its own). */
+/** Keeps a finished scoop (under the id it was opened by, and its own); anything else is left out. */
 export function keepRecord(id: string, record: AnalysisRecord): void {
+  if (!isRecord(record)) return;
   for (const key of new Set([id, record.id])) {
     records.delete(key);
     records.set(key, record);
@@ -90,6 +103,12 @@ export function keepHead<T>(id: string, head: T): void {
 
 export function keptHead<T>(id: string | null | undefined): T | null {
   return id ? ((heads.get(id) as T | undefined) ?? null) : null;
+}
+
+/** A running scoop's title as its own screen last drew it, once its report named what it's about (else null). */
+export function keptTitle(id: string | null | undefined): string | null {
+  const subject = keptHead<{ subject?: unknown }>(id)?.subject;
+  return typeof subject === "string" && subject.trim() && subject !== UNNAMED_TITLE ? subject : null;
 }
 
 /** Whether two copies of a scoop say the same thing (a scoop fetched again usually hasn't changed). */

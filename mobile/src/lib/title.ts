@@ -187,6 +187,9 @@ export function titleOf(subject: string, content: { type?: string; platform?: st
   return join("", topicOf(s, platform));
 }
 
+/** A scoop in progress's title until its report names what it's about (on its screen, and in My HQ's drawing of it while moving to it). */
+export const UNNAMED_TITLE = "Getting the scoop…";
+
 /**
  * The verdict's headline without its verdict words: "Recycled hoax: doctored shark photo" →
  * "doctored shark photo". A title never starts with how true or trustworthy something is; the

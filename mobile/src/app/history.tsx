@@ -236,10 +236,10 @@ export default function History() {
 
   /**
    * Opens a scoop: along its arm, out of its row (`view`; or the in-progress line, for a scoop in
-   * progress), unless Reduce Motion is on.
+   * progress: `running`), unless Reduce Motion is on.
    */
   const openScoop = useCallback(
-    async (id: string, view: HostInstance | null) => {
+    async (id: string, view: HostInstance | null, running = false) => {
       if (moving.current) return;
       // Its screen opens as the one on screen, so the status banner there never shows it (and moves
       // its page) before it's there.
@@ -247,8 +247,9 @@ export default function History() {
       if (reduceMotion) return router.push({ pathname: "/report/[id]", params: { id } });
       moving.current = true;
       if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
-      // Fetched on the way, so its screen usually opens with it, ready to unfold, once the view gets there.
-      prefetchRecord(client, id);
+      // Fetched on the way, so its screen usually opens with it, ready to unfold, once the view gets
+      // there. A scoop in progress has no report yet: its screen follows it as it's written.
+      if (!running) prefetchRecord(client, id);
       try {
         await leaveFor(id, true, view);
         router.push({ pathname: "/report/[id]", params: { id, via: "arm" } });
@@ -298,7 +299,7 @@ export default function History() {
       error={error}
       onToggle={toggle}
       onSearch={setSearch}
-      onProgress={(id, view) => void openScoop(id, view)}
+      onProgress={(id, view) => void openScoop(id, view, true)}
       onHeight={(h) => keepHqLook({ headerH: h })}
     />
   );

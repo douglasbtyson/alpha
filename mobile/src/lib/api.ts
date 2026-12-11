@@ -1,6 +1,7 @@
 import { File } from "expo-file-system";
 import { Platform } from "react-native";
-import type { ActiveJob, AnalysisRecord, AskAnswer, AskTurn, FindsAnswer, Health, JobLinks, JobState, PeopleInfo, RecordSummary, SetupInfo } from "./types";
+import { isRecord } from "./scoopCache";
+import type { ActiveJob, AskAnswer, AskTurn, FindsAnswer, Health, JobLinks, JobState, PeopleInfo, RecordSummary, SetupInfo } from "./types";
 import { filePart } from "./upload";
 
 export class ApiError extends Error {
@@ -72,7 +73,16 @@ export function makeClient(server: string, token: string | null) {
       request<{ reports: RecordSummary[] }>(`/api/reports?limit=${limit}&thumbs=url${search.trim() ? `&q=${encodeURIComponent(search.trim())}` : ""}`).then((r) => r.reports),
     /** An image source for a server path, with the API token when there is one. */
     image: (path: string) => ({ uri: `${server}${path}`, headers: token ? { Authorization: `Bearer ${token}` } : undefined }),
-    report: (id: string) => request<AnalysisRecord>(`/api/reports/${encodeURIComponent(id)}`),
+    /**
+     * A finished scoop. One still being written isn't a report yet: the server answers 202 with
+     * `{ "status": "running" }`, which comes back as an ApiError with code "running" (never as the scoop).
+     */
+    report: (id: string) =>
+      request<unknown>(`/api/reports/${encodeURIComponent(id)}`).then((body) => {
+        if (isRecord(body)) return body;
+        if ((body as { status?: unknown } | null)?.status === "running") throw new ApiError("This scoop is still being written.", 202, "running");
+        throw new ApiError("Your troonooz server sent something that isn't a scoop.", 200, "not_a_scoop");
+      }),
     job: (id: string) => request<JobState>(`/api/jobs/${encodeURIComponent(id)}`),
     /** Checks running now or just finished, for the status banner. */
     activeJobs: () => request<{ jobs: ActiveJob[] }>("/api/jobs", {}, 8_000).then((r) => r.jobs),

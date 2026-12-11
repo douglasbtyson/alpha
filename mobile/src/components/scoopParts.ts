@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
+import { runningTitle } from "../lib/banner";
 import { OVERALL, auditTime, label, scoreText, scoreTone } from "../lib/labels";
 import { stepsFrom } from "../lib/progress";
 import { scorePaint } from "../lib/scoreColor";
 import type { Colors } from "../lib/theme";
-import { auditTitle, titleOf } from "../lib/title";
+import { UNNAMED_TITLE, auditTitle, titleOf } from "../lib/title";
 import { draftBrief, verdictLine, type Brief, type LiveStep, type Tree } from "../lib/tree";
 import type { ActiveJob, AnalysisRecord, RecordSummary } from "../lib/types";
 import type { CheckState } from "../lib/useCheck";
@@ -50,7 +51,7 @@ export function runningParts(running: Running, now: number, c: Colors): { head: 
     value: paint && draft?.trust_score != null ? scoreText(draft.trust_score, draft.rating ?? undefined) : "…",
     color: paint ? paint.color : c.accent,
     soft: paint ? paint.soft : c.accentSoft,
-    subject: (draft?.subject && titleOf(draft.subject)) || "Getting the scoop…",
+    subject: (draft?.subject && titleOf(draft.subject)) || UNNAMED_TITLE,
     // The verdict in words as soon as it's written; until then, how long it has taken.
     sub: known ? draft?.tag || verdict : `Getting the scoop · ${elapsed}${reconnecting ? " · reconnecting…" : ""}`,
     subColor: paint ? paint.color : undefined,
@@ -109,7 +110,7 @@ export function summaryHead(summary: RecordSummary | null, image: { uri: string;
 /**
  * A running scoop's headline from the server's list of running scoops, for My HQ's drawing of it
  * while the view moves to it from the in-progress line, when its own screen hasn't drawn it yet: as
- * its screen shows it before the report names it (its verdict and score once they're written).
+ * its screen shows it (its title once the report names it, its verdict and score once they're written).
  */
 export function jobHead(job: ActiveJob, now: number, c: Colors): TreeHead {
   const v = job.verdict;
@@ -120,7 +121,7 @@ export function jobHead(job: ActiveJob, now: number, c: Colors): TreeHead {
     value: v ? scoreText(v.trust_score, v.rating) : "…",
     color: paint ? paint.color : c.accent,
     soft: paint ? paint.soft : c.accentSoft,
-    subject: "Getting the scoop…",
+    subject: runningTitle(job) ?? UNNAMED_TITLE,
     sub: v ? v.tag || verdict : `Getting the scoop · ${elapsed}`,
     subColor: paint ? paint.color : undefined,
     dateline: v ? `still writing · ${elapsed}` : "You can leave the app: troonooz will notify you.",
