@@ -1,11 +1,11 @@
 import * as Haptics from "expo-haptics";
-import { router, useFocusEffect, useNavigation } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Platform, RefreshControl, StyleSheet, View, useWindowDimensions, type HostInstance, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { HqHeader, LIST, ReportRow, rowImage, styles as hq } from "../components/HqList";
 import { ScoopHeadline } from "../components/ScoopHeadline";
 import { StarField } from "../components/StarField";
-import { TravelLayer, useTravel } from "../components/Travel";
+import { TravelLayer, slideOnceOpen, useTravel } from "../components/Travel";
 import { Body } from "../components/ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import { prefetchRecord } from "../lib/scoopCache";
@@ -14,14 +14,14 @@ import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
 import { TRAVEL, arrived, attachPoint, canLeave, hqLook, keepHqLook, onSetOff, rowEnd, rowTop, scoopLook, setOff, tripFor, type Box, type Leave, type Trip } from "../lib/travel";
 import type { RecordSummary } from "../lib/types";
-import { usePickCheck } from "../lib/usePickCheck";
 
 /** How long after the last letter typed My HQ asks your troonooz server to search (ms). */
 const SEARCH_WAIT_MS = 300;
 
 /**
  * My HQ (called Home until the owner renamed it in December 2026, and My Scoops before that): every
- * scoop on the server, newest first, under Upload Scoop, its filters and the search box. It floats
+ * scoop on the server, newest first, under its filters and the search box (Upload Scoop is on the
+ * left of its title bar: `TopBarUpload`). It floats
  * in the same starry sky as the scoops (the owner asked for this in December 2026): the rows are
  * glass slabs, and the stars drift behind them as the list scrolls. My HQ lives on the far left of
  * the 3D world, the scoops to its right, each joined to its row by a level arm (the owner asked for
@@ -33,7 +33,6 @@ export default function History() {
   const c = useColors();
   const { server, client, reduceMotion } = useSettings();
   const { jobs: activeJobs } = useActiveChecks();
-  const { pick, busy } = usePickCheck();
   // The list as it was last loaded, so My HQ opens with it at once (and a scoop's screen can draw it).
   const [reports, setReports] = useState<RecordSummary[] | null>(() => hqLook().reports);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +95,10 @@ export default function History() {
   shownNow.current = shown;
   const travel = useTravel("hq");
   const { start, play, end, p } = travel;
+  // Opened along the arm (`via`), My HQ opened with no slide of its own; it gets its slide back once open.
+  const { via } = useLocalSearchParams<{ via?: string }>();
+  const firstFocus = useRef(true);
+  const stopSlide = useRef<(() => void) | null>(null);
   // Back from a scoop along the arm: My HQ's stars, settled while the move came here (as a scoop's
   // sky has them), glide back to where its list has them.
   const [glide, setGlide] = useState<{ scroll: number } | null>(null);
@@ -154,6 +157,7 @@ export default function History() {
             };
             keepHqLook({ box, scroll: scrollY.current });
             // My HQ closes without a slide of its own when it goes to the main screen: the move is the animation.
+            stopSlide.current?.();
             navigation.setOptions({ animation: "none" });
             setGlide(null);
             start(trip, box, 0);
@@ -175,7 +179,7 @@ export default function History() {
 
   // Back on My HQ: from a scoop along the arm, if that's how it was reached (its stars glide back to
   // where its list has them), else as it was left. While it's on top, it can leave for a scoop along
-  // its arm (its Back, and the yellow forward arrow).
+  // its arm (the yellow arrows).
   useFocusEffect(
     useCallback(() => {
       if (restTimer.current) clearTimeout(restTimer.current);
@@ -190,10 +194,16 @@ export default function History() {
         end();
         setGlide(null);
       }
-      // It slides in from the left as usual from now on, even if it came in with no slide of its own.
-      navigation.setOptions({ animation: "slide_from_left" });
+      // It slides in from the left as usual from now on, even if it came in with no slide of its own:
+      // once it has finished opening, if it has only just been opened along the arm.
+      const opening = firstFocus.current && Boolean(via);
+      firstFocus.current = false;
+      if (opening) stopSlide.current = slideOnceOpen(navigation, "slide_from_left");
+      else navigation.setOptions({ animation: "slide_from_left" });
       const stop = reduceMotion ? undefined : canLeave("hq", instance, leave);
       return () => {
+        stopSlide.current?.();
+        stopSlide.current = null;
         stop?.();
         keepHqLook({ scroll: scrollY.current });
         // Gone to a scoop: back at rest once out of sight, for a swipe back to it.
@@ -201,7 +211,7 @@ export default function History() {
           if (!tripFor("hq", null)) end();
         }, 400);
       };
-    }, [end, play, instance, leave, navigation, reduceMotion]),
+    }, [end, play, instance, leave, navigation, reduceMotion, via]),
   );
   // A move back to My HQ set off while a scoop's screen is on top: My HQ gets ready out of sight, at
   // rest, with its stars where the scoop's sky has them, so they don't jump when it shows.
@@ -277,14 +287,9 @@ export default function History() {
   const header = (
     <HqHeader
       server={Boolean(server)}
-      busy={busy}
       filter={filter}
       search={search}
       error={error}
-      onUpload={async () => {
-        const id = await pick();
-        if (id) router.push({ pathname: "/report/[id]", params: { id } });
-      }}
       onToggle={toggle}
       onSearch={setSearch}
       onHeight={(h) => keepHqLook({ headerH: h })}

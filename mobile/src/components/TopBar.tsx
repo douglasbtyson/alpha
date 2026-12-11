@@ -1,10 +1,11 @@
 import { router, type NativeStackHeaderProps } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { openStack, placeBelow } from "../lib/backForward";
 import { useBarBack } from "../lib/barBack";
 import { leaverOf } from "../lib/travel";
 import { useColors } from "../lib/theme";
+import { usePickCheck } from "../lib/usePickCheck";
 
 /** The words in the bar are 20% larger than they first were (13 points). */
 const GROW = 1.2;
@@ -16,7 +17,7 @@ const LINE = 20;
 /** Buttons keep a full-size touch area even though the bar is short. */
 const HIT = { top: 12, bottom: 12, left: 16, right: 16 };
 
-/** While a move along My HQ's arm plays, the title bar's My HQ and Back wait for it. */
+/** While a move along My HQ's arm plays, the title bar's My HQ waits for it. */
 let moving = false;
 
 /**
@@ -40,29 +41,12 @@ export async function goToMyScoops(): Promise<void> {
 }
 
 /**
- * Back to the main screen: the scoop running now, else the most recent one. My HQ shows it as
- * Back on the left (the owner asked for this in December 2026); the view moves right along the arm
- * out of My HQ's first row. If the main screen is open underneath, it's returned to as it was left.
- */
-export async function goToMain(): Promise<void> {
-  if (moving) return;
-  moving = true;
-  try {
-    // The main screen is always open underneath, as it was left.
-    await leaverOf("hq")?.({ id: null, fresh: false });
-    router.dismissTo("/");
-  } finally {
-    moving = false;
-  }
-}
-
-/**
  * A compact title bar: the screen's title in the middle (or, where a screen gives `headerTitle` as a
  * function, what it draws there, such as the troonooz logo), and the screen's own buttons (headerLeft /
  * headerRight) at the sides, all on one horizontal line. The two sides are always the same width, so
  * the title sits exactly in the middle. The left side says My HQ, never Back (the owner asked for
- * this in December 2026), except on My HQ itself, where Back returns to the main screen; the
- * yellow arrows at the bottom go back.
+ * this in December 2026), except on My HQ itself, where it says Upload Scoop; the yellow arrows at
+ * the bottom go back.
  */
 export function TopBar({ options, back, route }: NativeStackHeaderProps) {
   const c = useColors();
@@ -102,6 +86,41 @@ export function TopBarButton({ label, onPress, accessibilityLabel }: { label: st
       <Text style={[styles.word, styles.button, { color: c.accent }]} numberOfLines={1}>
         {label}
       </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * Upload Scoop, on the left of My HQ's title bar in place of Back (the owner asked for this in
+ * December 2026, and for it to be just the words): picks a screenshot or photo to scoop, and opens
+ * the new scoop. While the picture is being sent, a spinner shows in place of the words.
+ */
+export function TopBarUpload() {
+  const c = useColors();
+  const { pick, busy, ready } = usePickCheck();
+  if (!ready) return null;
+  const upload = async () => {
+    const id = await pick();
+    if (id) router.push({ pathname: "/report/[id]", params: { id } });
+  };
+  return (
+    <Pressable
+      onPress={() => void upload()}
+      disabled={busy}
+      accessibilityRole="button"
+      accessibilityLabel="Upload Scoop"
+      accessibilityHint="Pick a screenshot or photo to scoop"
+      accessibilityState={{ busy, disabled: busy }}
+      hitSlop={HIT}
+      style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+    >
+      {busy ? (
+        <ActivityIndicator size="small" color={c.accent} />
+      ) : (
+        <Text style={[styles.word, styles.button, { color: c.accent }]} numberOfLines={1}>
+          Upload Scoop
+        </Text>
+      )}
     </Pressable>
   );
 }

@@ -14,6 +14,42 @@ import { TRAVEL, armOpacity, armReach, collarLit, courseOf, layerAt, litOpacity,
  * nothing else the phone is doing can hold it up.
  */
 
+/** How long a screen opened along the arm may take to finish opening before its usual slide comes back anyway (ms). */
+const OPENING_MS = 1200;
+
+/** What `slideOnceOpen` needs of a screen's navigation object: setting its options, and hearing when it has finished opening. */
+interface Opening {
+  setOptions(options: { animation: "default" | "slide_from_left" }): void;
+  addListener?(type: "transitionEnd", listener: () => void): () => void;
+}
+
+/**
+ * A screen opened along the arm opens with no slide of its own (the move is its animation). This
+ * gives it its usual slide back once it has finished opening, so a swipe back slides as usual. Set
+ * any sooner, while the phone is still opening the screen, the opening itself slides: My HQ slid in
+ * from the left over its own stand-in that way (the owner saw it in December 2026). Returns a
+ * function that cancels it (leaving before then, or leaving along the arm, which sets no slide).
+ */
+export function slideOnceOpen(navigation: unknown, animation: "default" | "slide_from_left"): () => void {
+  const nav = navigation as Opening;
+  let done = false;
+  let unsubscribe: (() => void) | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => {
+    done = true;
+    unsubscribe?.();
+    if (timer !== undefined) clearTimeout(timer);
+  };
+  const restore = () => {
+    if (done) return;
+    stop();
+    nav.setOptions({ animation });
+  };
+  unsubscribe = nav.addListener?.("transitionEnd", restore);
+  timer = setTimeout(restore, OPENING_MS);
+  return stop;
+}
+
 /** A move along the arm as one screen draws it: the move, and where this screen's page is in the window. */
 export interface Scene {
   trip: Trip;

@@ -7,7 +7,7 @@ import { BackForward } from "../components/BackForward";
 import { CheckBanner } from "../components/CheckBanner";
 import { Logo } from "../components/Logo";
 import { SetupReminder } from "../components/SetupReminder";
-import { TopBar, TopBarButton, TopBarCaret, TopBarMenuButton, goToMain, goToMyScoops } from "../components/TopBar";
+import { TopBar, TopBarButton, TopBarCaret, TopBarMenuButton, TopBarUpload, goToMyScoops } from "../components/TopBar";
 import { ActiveChecksProvider, useActiveChecks } from "../lib/activeChecks";
 import { auditToOpen, jumpFor } from "../lib/autoOpen";
 import { useKeepAwake } from "../lib/keepAwake";
@@ -56,13 +56,13 @@ export default function RootLayout() {
                 <Stack.Screen name="index" options={{ title: "troonooz", headerTitle: () => <Logo /> }} />
                 {/* Opened along the arm from My HQ (`via`), a scoop's screen has no slide of its own: the move along the arm is its animation (lib/travel.ts). */}
                 <Stack.Screen name="report/[id]" options={({ route }) => ({ title: "Scoop", headerTitle: () => <Logo />, animation: alongArm(route.params) ? "none" : "default" })} />
-                {/* Back to the main screen (the scoop running now, else the most recent one): the owner asked for it in December 2026. My HQ
+                {/* Upload Scoop on the left of My HQ's title bar, in place of Back (the owner asked for this in December 2026). My HQ
                     lives on the left of the scoops, so it slides in from the left, unless the view moves to it along a scoop's arm. */}
                 <Stack.Screen
                   name="history"
                   options={({ route }) => ({
                     title: "My HQ",
-                    headerLeft: () => <TopBarButton label="Back" accessibilityLabel="Back to the scoop" onPress={goToMain} />,
+                    headerLeft: () => <TopBarUpload />,
                     animation: alongArm(route.params) ? "none" : "slide_from_left",
                   })}
                 />
