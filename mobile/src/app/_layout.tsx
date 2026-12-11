@@ -74,8 +74,8 @@ export default function RootLayout() {
                   options={{ title: "Settings", presentation: "modal", header: undefined, headerLeft: () => <TopBarCaret accessibilityLabel="Back" onPress={() => router.back()} />, headerRight: () => null }}
                 />
                 <Stack.Screen name="backtap" options={{ title: "Double-tap scoop" }} />
-                <Stack.Screen name="scan" options={{ title: "Getting the scoop" }} />
-                <Stack.Screen name="share" options={{ title: "Getting the scoop" }} />
+                <Stack.Screen name="scan" options={{ title: "Starting the scoop" }} />
+                <Stack.Screen name="share" options={{ title: "Starting the scoop" }} />
               </Stack>
               {/* The yellow back and forward arrows at the bottom of the screen, over every screen. */}
               <BackForward />
@@ -99,30 +99,31 @@ function Notifications() {
 }
 
 /**
- * Goes straight to a scoop's screen as soon as it starts, however it was started (Back Tap, the
- * Share sheet, the computer), including when you come back to the app while one is running. Each
- * scoop is opened once: go back from it and it stays in the status banner instead.
+ * Goes to My HQ as soon as a scoop starts, however it was started (Back Tap, the Share sheet, the
+ * computer): scoops in progress show on its top line, with no screen of their own (the owner asked for
+ * this in December 2026, in place of the Getting the scoop screen). Also when the app opens on its
+ * main screen while one is running. Each scoop is shown once: leave My HQ and it stays on its line.
  */
 function AutoOpen() {
   const path = usePathname();
-  const { jobs, loaded, viewing } = useActiveChecks();
+  const { jobs, loaded } = useActiveChecks();
   const seen = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (!loaded) {
-      // Nothing heard yet, or a different server: what's running when the list arrives isn't new.
+      // Nothing heard yet, or a different server: start again with the next list.
       seen.current = undefined;
       return;
     }
-    const { open, seen: next } = auditToOpen(jobs, seen.current);
+    const { open, seen: next, first } = auditToOpen(jobs, seen.current);
     if (!open) {
       seen.current = next;
       return;
     }
-    const step = jumpFor(path, open, viewing);
+    const step = jumpFor(path, first);
     if (step === "wait") return;
     seen.current = next;
-    if (step === "open") router.push({ pathname: "/report/[id]", params: { id: open.id } });
-  }, [jobs, loaded, path, viewing]);
+    if (step === "open") void goToMyScoops();
+  }, [jobs, loaded, path]);
   return null;
 }
 
@@ -135,13 +136,14 @@ function KeepAwakeWhileAuditing() {
 }
 
 /**
- * Puts the scoop-status banner under the title bar of every screen (but not for the scoop already on
- * screen), except My HQ, whose in-progress line says what's running instead, so its list never jumps
- * as the banner comes and goes (the owner asked for this in December 2026).
+ * Puts the scoop-status banner under the title bar of the screens that aren't scoops or My HQ
+ * (Settings' pages): not My HQ, whose in-progress line says what's running instead, so its list never
+ * jumps as the banner comes and goes, and not a scoop's screen (the owner asked for both in December 2026).
  */
 function WithBanner({ route, children }: { route: { name: string }; children: ReactElement }) {
   const { viewing } = useActiveChecks();
-  if (route.name === "scan" || route.name === "share" || route.name === "history") return children;
+  // Not on a scoop's screen either (the main screen shows one too): the owner asked for no banners there in December 2026.
+  if (route.name === "scan" || route.name === "share" || route.name === "history" || route.name === "index" || route.name === "report/[id]") return children;
   return (
     <View style={{ flex: 1 }}>
       <CheckBanner viewing={viewing} />

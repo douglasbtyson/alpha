@@ -5,7 +5,7 @@ import { Animated, Easing, Image, PanResponder, Platform, Pressable, StyleSheet,
 import { GLASS, fanOf, glassLook, mix, panePose, withAlpha, type PanePose } from "../lib/glass";
 import { swayAt } from "../lib/sway";
 import type { TreeLayout } from "../lib/scoopCache";
-import { TRAVEL } from "../lib/travel";
+import { TRAVEL, type Side } from "../lib/travel";
 import { COLLAR_H, Collar, Joint, Pipe, Spark, pipeMetal } from "./Pipes";
 import { useColors } from "../lib/theme";
 import {
@@ -118,12 +118,13 @@ interface Props {
    */
   onTurn?(turn: number, tip: number): void;
   /**
-   * A scoop's screen joined to My HQ, which lives on its left (the owner asked for this in December
-   * 2026; lib/travel.ts): the scoop's id. A short piece of the arm to My HQ shows on the screen's
-   * left side, near the top of its title, always at the same height (`TRAVEL.attach`); the page
-   * around it carries the move to and from My HQ.
+   * A scoop's screen joined to My HQ (the owner asked for this in December 2026; lib/travel.ts): the
+   * scoop's id, and which side of My HQ it sits on (`side`: 1, a product scoop, to the right, with My
+   * HQ on its left; -1, a post scoop, to the left, with My HQ on its right). A short piece of the arm
+   * to My HQ shows on the screen's side facing My HQ, near the top of its title, always at the same
+   * height (`TRAVEL.attach`); the page around it carries the move to and from My HQ.
    */
-  hq?: { id: string } | null;
+  hq?: { id: string; side?: Side } | null;
   /**
    * Just the headline (the owner asked for this in December 2026, for moving to and from My HQ): the
    * briefing folds up into the title and the children fade away, as when a child's screen opens, and
@@ -1229,15 +1230,17 @@ export function Tree3D({
     );
   }
 
-  // The arm to My HQ, on the left (the owner asked for this in December 2026; lib/travel.ts): a short
-  // piece of it runs in from the phone's left edge to the subject's screen, meeting it near the top
-  // of its title, always at the same height (`TRAVEL.attach`). The page around the stage draws the
-  // rest of it while moving to or from My HQ.
+  // The arm to My HQ (the owner asked for this in December 2026; lib/travel.ts): a short piece of it
+  // runs in from the phone's edge on My HQ's side (the left for a product scoop, the right for a post
+  // scoop) to the subject's screen, meeting it near the top of its title, always at the same height
+  // (`TRAVEL.attach`). The page around the stage draws the rest of it while moving to or from My HQ.
   const hqId = hq?.id ?? null;
+  const hqSide: Side = hq?.side ?? 1;
   const headMid = TRAVEL.attach - padTop;
+  const reachX = -hqSide * (boxW / 2) * subjectPose.scaleX;
   const attach = {
-    x: root.x - (boxW / 2) * subjectPose.scaleX,
-    y: padTop + headMid * subjectPose.scaleY - (boxW / 2) * subjectPose.scaleX * Math.tan(subjectPose.skewY * DEG),
+    x: root.x + reachX,
+    y: padTop + headMid * subjectPose.scaleY + reachX * Math.tan(subjectPose.skewY * DEG),
   };
   // How the screen is laid out, once measured, so a drawing of it is right from its first frame.
   const tellLayout = useRef(onLayoutKnown);
@@ -1248,12 +1251,18 @@ export function Tree3D({
   let hqNode: ReactNode = null;
   if (hqId && flat) {
     const metal = pipeMetal(c);
-    hqNode = (
-      <>
-        <Pipe a={{ x: -PIPE, y: attach.y }} b={attach} color={metal} />
-        <Collar at={{ x: attach.x - COLLAR_H / 2, y: attach.y }} color={metal} upright />
-      </>
-    );
+    hqNode =
+      hqSide === 1 ? (
+        <>
+          <Pipe a={{ x: -PIPE, y: attach.y }} b={attach} color={metal} />
+          <Collar at={{ x: attach.x - COLLAR_H / 2, y: attach.y }} color={metal} upright />
+        </>
+      ) : (
+        <>
+          <Pipe a={attach} b={{ x: width + PIPE, y: attach.y }} color={metal} />
+          <Collar at={{ x: attach.x + COLLAR_H / 2, y: attach.y }} color={metal} upright />
+        </>
+      );
   }
 
   return (

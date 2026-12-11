@@ -86,6 +86,16 @@ export function mix(a: string, b: string, t: number): string {
   return `#${x.map((v, i) => Math.round(v + (y[i]! - v) * k).toString(16).padStart(2, "0")).join("")}`;
 }
 
+/**
+ * A color `k` times as bright (1.5: 50% brighter), each of red, green and blue scaled and kept within
+ * range, as "#rrggbb". Other kinds of color come back as they are.
+ */
+export function brighten(color: string, k: number): string {
+  const c = rgb(color);
+  if (!c) return color;
+  return `#${c.map((v) => Math.round(Math.max(0, Math.min(255, v * k))).toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** The parts of the app's theme that glass is made from (see theme.ts). */
 export interface GlassTheme {
   isDark: boolean;

@@ -70,6 +70,8 @@ export function finishedMessage(job: Job, summary: (id: string) => RecordSummary
   }
   if (job.status === "error") {
     const e = job.events.find((x) => x.type === "error");
+    // Cancelled in the app: the notification just says so, quietly, in place of "Analyzing…".
+    if (e && e.type === "error" && e.code === "cancelled") return { title: "Scoop cancelled", body: "You cancelled this scoop in troonooz.", data: { jobId: job.id }, quiet: true };
     return { title: "troonooz couldn't finish the scoop", body: e && e.type === "error" ? e.message : "Something went wrong.", data: { jobId: job.id } };
   }
   return null;
@@ -279,7 +281,8 @@ export class PushNotifier {
 
     const flush = () => {
       timer = null;
-      if (stopped || pending === null) return;
+      // Not once it has ended (cancelled, say): its own last notification stands.
+      if (stopped || pending === null || job.status !== "running") return;
       const text = pending;
       pending = null;
       lastText = text;

@@ -6,6 +6,7 @@ import { StarField } from "./StarField";
 import { Tree3D } from "./Tree3D";
 import { finishedHead, runningParts, useNow } from "./scoopParts";
 import { useActiveChecks } from "../lib/activeChecks";
+import { markViewed } from "../lib/marksStore";
 import type { Client } from "../lib/api";
 import { withAlpha } from "../lib/glass";
 import { openLink } from "../lib/links";
@@ -53,10 +54,16 @@ function StackedScoop({ id, client, state: given, onTurn }: { id: string; client
   // Its end seen here, the status banner doesn't announce it again on other screens.
   const { dismiss } = useActiveChecks();
   const ended = state.phase === "done" || state.phase === "matched" || state.phase === "error";
+  // Opened, a new scoop's row on My HQ stops glowing (lib/marks.ts).
+  const openedId = state.phase === "done" ? state.record.id : null;
   useFocusEffect(
     useCallback(() => {
       if (ended) dismiss(id);
-    }, [ended, id, dismiss]),
+      if (openedId) {
+        markViewed(openedId);
+        markViewed(id);
+      }
+    }, [ended, id, dismiss, openedId]),
   );
   const now = useNow(state.phase === "running");
   const record = state.phase === "done" ? state.record : null;

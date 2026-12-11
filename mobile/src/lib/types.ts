@@ -394,6 +394,8 @@ export interface ActiveJob {
   /** While it runs: what it's about, as soon as the report names it, for My HQ's in-progress line (servers from mid-December 2026 on). */
   subject?: string;
   error?: string;
+  /** Why it didn't finish ("cancelled": you cancelled it from My HQ; servers from mid-December 2026 on). */
+  error_code?: string;
 }
 
 /** The one-tap setup a troonooz server offers (GET /api/setup; servers from before it answer 404). */

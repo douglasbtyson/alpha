@@ -724,6 +724,11 @@ export function sellsSomething(r: Pick<Report, "vendor" | "product" | "content">
   return Boolean(r.vendor || r.product) || SELLING.has(r.content.type);
 }
 
+/** What kind of scoop a finished report is, as the server's list says (`summarize` in src/server/store.ts). */
+export function recordKind(r: { report: Pick<Report, "vendor" | "product" | "content" | "verdict"> }): "products" | "posts" | "nothing" {
+  return r.report.verdict.rating === "nothing_to_check" ? "nothing" : sellsSomething(r.report) ? "products" : "posts";
+}
+
 /**
  * What kind of scoop a My HQ row is, for its color: something sold or promoted (products),
  * a post, article, or claim (posts), or nothing to verify. Servers from December 2026 send it;

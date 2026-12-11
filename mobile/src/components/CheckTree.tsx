@@ -19,7 +19,7 @@ import { keepLayout, keptLayout } from "../lib/scoopCache";
 import { createSky } from "../lib/stars";
 import { useColors } from "../lib/theme";
 import { scorePaint } from "../lib/scoreColor";
-import { TRAVEL, arrived, attachPoint, canLeave, hqLook, keepScoopLook, onSetOff, pendingTrip, rowPoint, setOff, tripGoesTo, type Box, type Leave, type Trip } from "../lib/travel";
+import { TRAVEL, arrived, attachPoint, canLeave, hqLook, keepScoopLook, onSetOff, pendingTrip, rowPoint, setOff, tripGoesTo, type Box, type Leave, type Side, type Trip } from "../lib/travel";
 import type { Alternatives, Brief, BriefLink, BriefProduct, BriefSource, LiveStep, TreeKid } from "../lib/tree";
 
 export type TreeHead = Head3D;
@@ -59,8 +59,10 @@ interface Props {
    * Without it, the screen shows the report's own alternatives.
    */
   finds?: { reportId: string; client: Client | null } | null;
-  /** The scoop's id, so its screen is joined to My HQ on its left by an arm, and moves along it (lib/travel.ts). */
+  /** The scoop's id, so its screen is joined to My HQ by an arm, and moves along it (lib/travel.ts). */
   hqId?: string | null;
+  /** Which side of My HQ it sits on: 1, a product scoop, to the right; -1, a post scoop (or nothing to verify), to the left. */
+  hqSide?: Side;
   /**
    * False while the scoop is still loading, opened from My HQ: its headline (from My HQ's row) shows
    * folded, and unfolds into its briefing once the scoop is here.
@@ -81,7 +83,22 @@ const UNFOLD_AFTER_MS = 60;
  * leaving the title, while the child's screen grows out of it with what it holds. While a drag turns
  * the tree, the page doesn't scroll.
  */
-export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steerable = true, onHead, kids = [], alternatives = null, ask = null, finds = null, hqId = null, ready = true }: Props) {
+export function CheckTree({
+  head,
+  brief,
+  reduceMotion,
+  onOpenUrl,
+  footer,
+  steerable = true,
+  onHead,
+  kids = [],
+  alternatives = null,
+  ask = null,
+  finds = null,
+  hqId = null,
+  hqSide = 1,
+  ready = true,
+}: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -182,8 +199,8 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
   /** Notes how this screen looks, for a move to it from My HQ that finds it as it was left. */
   const keepLook = useCallback(() => {
     if (!hqId) return;
-    keepScoopLook(main ? "main" : hqId, { id: hqId, box: pageBox.current });
-  }, [hqId, main]);
+    keepScoopLook(main ? "main" : hqId, { id: hqId, box: pageBox.current, side: hqSide });
+  }, [hqId, main, hqSide]);
   /** Folded to its headline at once, at the top of its page, out of sight: how a move along the arm shows it. */
   const foldNow = useCallback(() => {
     if (unfoldTimer.current) clearTimeout(unfoldTimer.current);
@@ -221,10 +238,14 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
             const hqScroll = to.fresh ? 0 : look.scroll;
             const hqBox = look.box ?? box;
             const target = to.id ?? hqId;
+            // Its own row's end on its side of My HQ (a product scoop's right end, a post scoop's left end).
             const row =
-              rowPoint(look, target, hqScroll, width, hqBox) ??
-              rowPoint(look, look.rows[0]?.id ?? null, hqScroll, width, hqBox) ?? { x: width - TRAVEL.rowInset, y: hqBox.top + TRAVEL.firstRow };
-            const trip: Trip = { to: "hq", id: target, row, attach: attachPoint(box), hq: hqBox, scoop: box, hqScroll, at: Date.now() };
+              rowPoint(look, target, hqScroll, width, hqBox, hqSide) ??
+              rowPoint(look, look.rows[0]?.id ?? null, hqScroll, width, hqBox, hqSide) ?? {
+                x: hqSide === 1 ? width - TRAVEL.rowInset : TRAVEL.rowInset,
+                y: hqBox.top + TRAVEL.firstRow,
+              };
+            const trip: Trip = { to: "hq", id: target, side: hqSide, row, attach: attachPoint(box, width, hqSide), hq: hqBox, scoop: box, hqScroll, at: Date.now() };
             keepLook();
             // This screen closes without a slide of its own: the move is the animation.
             stopSlide.current?.();
@@ -238,7 +259,7 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
           });
         }, wait);
       }),
-    [measurePage, hqId, width, keepLook, navigation, start, play],
+    [measurePage, hqId, hqSide, width, keepLook, navigation, start, play],
   );
 
   // Coming back to this screen: from My HQ along the arm, if that's how it was reached (it unfolds),
@@ -382,7 +403,7 @@ export function CheckTree({ head, brief, reduceMotion, onOpenUrl, footer, steera
           onSteering={setSteering}
           steerable={steerable}
           onTurn={sky.set}
-          hq={hqId ? { id: hqId } : null}
+          hq={hqId ? { id: hqId, side: hqSide } : null}
           collapsed={collapsed}
           initialLayout={seenLayout}
           onLayoutKnown={(layout) => {

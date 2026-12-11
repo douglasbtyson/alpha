@@ -5,6 +5,7 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { Sending, type SendState } from "../components/Sending";
+import { showMyHq } from "../components/TopBar";
 import { modeParam } from "../lib/incoming";
 import { sendProblem, serverProblem } from "../lib/send";
 import { useActiveChecks } from "../lib/activeChecks";
@@ -73,9 +74,10 @@ export default function ScanScreen() {
           uri = temp.uri;
         }
         const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-        const job = await client.check({ images: [{ uri, name: `iphone-screenshot-${stamp}.jpg`, type: "image/jpeg" }] }, mode, "shortcut");
+        await client.check({ images: [{ uri, name: `iphone-screenshot-${stamp}.jpg`, type: "image/jpeg" }] }, mode, "shortcut");
         refreshChecks();
-        router.replace({ pathname: "/report/[id]", params: { id: job.id } });
+        // It shows in progress on My HQ's top line, which takes this screen's place (the owner asked for this in December 2026).
+        showMyHq();
       } catch (err) {
         setState(sendProblem(err, "screenshot"));
       } finally {
@@ -90,7 +92,7 @@ export default function ScanScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: "Getting the scoop" }} />
+      <Stack.Screen options={{ title: "Starting the scoop" }} />
       <Sending state={state} />
     </>
   );

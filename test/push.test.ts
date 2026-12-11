@@ -71,6 +71,12 @@ describe("the notification for a finished check", () => {
     failed.fail("input", "No screenshot received.");
     expect(finishedMessage(failed, () => null)).toEqual({ title: "troonooz couldn't finish the scoop", body: "No screenshot received.", data: { jobId: failed.id } });
   });
+
+  it("says quietly that a scoop was cancelled, in place of its progress", () => {
+    const cancelled = jobs.create();
+    expect(cancelled.cancel()).toBe(true);
+    expect(finishedMessage(cancelled, () => null)).toEqual({ title: "Scoop cancelled", body: "You cancelled this scoop in troonooz.", data: { jobId: cancelled.id }, quiet: true });
+  });
 });
 
 describe("notifications while a check runs", () => {

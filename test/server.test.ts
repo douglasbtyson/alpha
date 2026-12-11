@@ -301,6 +301,31 @@ describe("HTTP API", () => {
       job.fail("internal", "boom");
     });
 
+    it("cancels a scoop in progress: it ends at once as cancelled, its work stops, and it stays cancelled", async () => {
+      const { app } = await makeApp();
+      const job = jobs.create();
+      job.progress({ type: "writing" });
+      const stopper = new AbortController();
+      job.stopWith(stopper);
+      expect((await request(app).post(`/api/jobs/${job.id}/cancel`).expect(200)).body).toMatchObject({ id: job.id, status: "error" });
+      expect(stopper.signal.aborted).toBe(true);
+      const list = await request(app).get("/api/jobs").expect(200);
+      expect(list.body.jobs[0]).toMatchObject({ id: job.id, status: "error", error_code: "cancelled" });
+      // Its work finishing as it stops changes nothing.
+      job.done();
+      job.fail("internal", "boom");
+      expect(job.status).toBe("error");
+      expect(job.events.filter((e) => e.type === "error")).toHaveLength(1);
+      await request(app).post(`/api/jobs/${job.id}/cancel`).expect(409);
+      await request(app).post("/api/jobs/nope-nope-nope/cancel").expect(404);
+      // A scoop cancelled before its work starts is stopped as soon as the work is given its stopper.
+      const early = jobs.create();
+      early.cancel();
+      const later = new AbortController();
+      early.stopWith(later);
+      expect(later.signal.aborted).toBe(true);
+    });
+
     it("tells My HQ what a scoop in progress is about as soon as its report names it", async () => {
       const { app } = await makeApp();
       const job = jobs.create();

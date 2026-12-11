@@ -43,6 +43,17 @@ export async function goToMyScoops(): Promise<void> {
 }
 
 /**
+ * Shows My HQ in place of the screen on top: a scoop in progress's own page, or the Back Tap or Share
+ * screen once it has sent its scoop. Scoops in progress show on My HQ's in-progress line, with no
+ * screen of their own (the owner asked for this in December 2026, in place of the Getting the scoop
+ * screen). Back to My HQ when it's open just underneath, else My HQ in its place.
+ */
+export function showMyHq(): void {
+  if (placeBelow(openStack())?.name === "history") router.back();
+  else router.replace("/history");
+}
+
+/**
  * A compact title bar: the screen's title in the middle (or, where a screen gives `headerTitle` as a
  * function, what it draws there, such as the troonooz logo), and the screen's own buttons (headerLeft /
  * headerRight) at the sides, all on one horizontal line. The two sides are always the same width, so
@@ -97,16 +108,17 @@ export function TopBarButton({ label, onPress, accessibilityLabel }: { label: st
 
 /**
  * Upload, on the left of My HQ's title bar in place of Back (the owner asked for this in December
- * 2026, first as Upload Scoop, then just Upload): picks a screenshot or photo to scoop, and opens the
- * new scoop. While the picture is being sent, a spinner shows in place of the word.
+ * 2026, first as Upload Scoop, then just Upload): picks a screenshot or photo to scoop. The new scoop
+ * shows in progress on My HQ's top line, right there, and moves into the list when it's done (the
+ * owner asked for this in December 2026). While the picture is being sent, a spinner shows in place
+ * of the word.
  */
 export function TopBarUpload() {
   const c = useColors();
   const { pick, busy, ready } = usePickCheck();
   if (!ready) return null;
   const upload = async () => {
-    const id = await pick();
-    if (id) router.push({ pathname: "/report/[id]", params: { id } });
+    await pick();
   };
   return (
     <Pressable

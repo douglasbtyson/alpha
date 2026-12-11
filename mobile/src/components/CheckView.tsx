@@ -6,9 +6,11 @@ import { ImageViewer } from "./ImageViewer";
 import { MatchView } from "./Progress";
 import { useMovingHead } from "./ScoopHeadline";
 import { ScoopStack } from "./ScoopStack";
+import { goToMyScoops, showMyHq } from "./TopBar";
 import { finishedHead, runningParts, useNow, type Running } from "./scoopParts";
 import { Body, Button, Card } from "./ui";
 import { useActiveChecks } from "../lib/activeChecks";
+import { markViewed } from "../lib/marksStore";
 import type { Client } from "../lib/api";
 import { prefetchFinds } from "../lib/finds";
 import { keepHead } from "../lib/scoopCache";
@@ -16,43 +18,68 @@ import { openLink } from "../lib/links";
 import { useSettings } from "../lib/settings";
 import { sameStack, stackFor } from "../lib/stack";
 import { useColors } from "../lib/theme";
-import { buildTree, type Brief } from "../lib/tree";
+import { buildTree, recordKind, scoopKind, type Brief } from "../lib/tree";
 import { rerunProblem, tryAgainAction } from "../lib/tryAgain";
 import type { AnalysisRecord, MatchInfo } from "../lib/types";
-import { arrived, tripFor } from "../lib/travel";
+import { arrived, sideOf, summaryOf, tripFor, type Side } from "../lib/travel";
 import { useCheck, type CheckState } from "../lib/useCheck";
 
 const openReport = (rid: string) => router.push({ pathname: "/report/[id]", params: { id: rid } });
-/** A scoop's page, after Try again: the new try takes the failed scoop's place. */
-const openRetry = (rid: string) => router.replace({ pathname: "/report/[id]", params: { id: rid } });
+/** After Try again: the new try shows in progress on My HQ, which takes the failed scoop's place. */
+const openRetry = () => showMyHq();
 
 /**
  * One scoop, in 3D: what was scooped at the top, and its briefing on one glass screen under its
- * title. While it runs, that screen keeps growing as the report is written; once it's done, the
- * finished briefing takes its place, on the same screen, with Ask AI and the alternatives hanging
- * underneath. Used by the home screen and by each scoop's page.
+ * title, with Ask AI and the alternatives hanging underneath. Used by the home screen and by each
+ * scoop's page.
  *
- * When other scoops are running while this one is, they show together, each on its own 3D screen,
- * this one first (the owner asked for this in December 2026; `ScoopStack`, `stackFor`). They stay
- * together while you're on the page; once you leave it with all of them finished, it shows this
- * scoop alone again.
- *
- * `onRetry`: where the new try goes when Try again runs a failed scoop again (the home screen shows
- * it in place; a scoop's page, by default, opens it in place of the failed one).
+ * A scoop in progress has no screen of its own: it shows on My HQ's top line, and moves into My HQ's
+ * list when it's done (the owner asked for this in December 2026, in place of the Getting the scoop
+ * screen). Opened while it runs (from a notification, say), its page gives way to My HQ
+ * (`onInProgress`; by default My HQ takes its place). `onRetry`: where to go when Try again runs a
+ * failed scoop again (by default My HQ takes the failed scoop's place, and shows the new try in
+ * progress).
  */
-export function CheckView({ id, client, note, onRetry = openRetry }: { id: string; client: Client | null; note?: string; onRetry?: (newId: string) => void }) {
+export function CheckView({
+  id,
+  client,
+  note,
+  onRetry = openRetry,
+  onInProgress = showMyHq,
+}: {
+  id: string;
+  client: Client | null;
+  note?: string;
+  onRetry?: (newId: string) => void;
+  onInProgress?: () => void;
+}) {
   const { setViewing, jobs, setTogether, dismiss } = useActiveChecks();
   const { state, reload } = useCheck(client, id);
+  // Still running (as the server's list says, before this page has heard): on to My HQ.
+  const inProgress = state.phase === "running" || (state.phase === "loading" && jobs.some((j) => j.id === id && j.status === "running"));
+  const leaveNow = useRef(onInProgress);
+  leaveNow.current = onInProgress;
+  useFocusEffect(
+    useCallback(() => {
+      if (inProgress) leaveNow.current();
+    }, [inProgress]),
+  );
   const [stack, setStack] = useState<readonly string[]>([]);
   const running = state.phase === "running";
   // Its end seen here (finished, scooped before, or failed), the status banner doesn't announce it
   // again on other screens (the owner saw such banners out of place in December 2026). Marked as soon
   // as this page shows it, before the list of running scoops catches up.
   const ended = state.phase === "done" || state.phase === "matched" || state.phase === "error";
+  // Opened, a new scoop's row on My HQ stops glowing (lib/marks.ts).
+  const openedId = state.phase === "done" ? state.record.id : null;
   useFocusEffect(
     useCallback(() => {
       if (ended) dismiss(id);
-    }, [ended, id, dismiss]),
+      if (openedId) {
+        markViewed(openedId);
+        markViewed(id);
+      }
+    }, [ended, id, dismiss, openedId]),
   );
   useEffect(() => {
     setStack((prev) => {
@@ -85,6 +112,9 @@ export function CheckView({ id, client, note, onRetry = openRetry }: { id: strin
       return () => setTogether((t) => (t === stack ? [] : t));
     }, [stack, setTogether]),
   );
+
+  // Nothing of it shows while it runs: My HQ is on its way.
+  if (inProgress) return <View style={styles.flex} />;
 
   return (
     <>
@@ -239,6 +269,10 @@ function Scoop({ id, state, client, onChanged }: { id: string; state: Running | 
   const now = useNow(Boolean(running));
   // Opened along the arm while it loads: its headline as My HQ drew it arriving.
   const movingHead = useMovingHead(id, state.phase === "loading");
+  // Which side of My HQ it sits on: product scoops to the right, post scoops to the left (the owner
+  // asked for this in December 2026), from the scoop once it's here, else from My HQ's row or the move.
+  const listed = record ? null : summaryOf(id);
+  const hqSide: Side = record ? sideOf(recordKind(record)) : listed ? sideOf(scoopKind(listed)) : (tripFor("scoop", id)?.side ?? 1);
 
   // Both return the same shape, so the screen (and its 3D scene) stays the same one when the scoop finishes.
   if (tree && record) {
@@ -255,19 +289,20 @@ function Scoop({ id, state, client, onChanged }: { id: string; state: Running | 
             reportId: record.id,
             client,
             questions: tree.questions,
-            // Refocus starts a new scoop of the same screenshot: the status banner picks it up, and it opens.
+            // Refocus starts a new scoop of the same screenshot: it shows in progress on My HQ.
             refocus: tree.refocus
               ? {
                   foci: tree.refocus.foci,
-                  onStarted: (newId: string) => {
+                  onStarted: () => {
                     refresh();
-                    openReport(newId);
+                    void goToMyScoops();
                   },
                 }
               : null,
           }}
           finds={{ reportId: record.id, client }}
           hqId={id}
+          hqSide={hqSide}
           footer={<Dispute record={record} client={client} onDisputed={onChanged} />}
           reduceMotion={reduceMotion}
           onOpenUrl={openLink}
@@ -288,7 +323,7 @@ function Scoop({ id, state, client, onChanged }: { id: string; state: Running | 
     keepHead(id, head);
     return (
       <>
-        <CheckTree head={head} brief={brief} reduceMotion={reduceMotion} onOpenUrl={openLink} steerable={false} hqId={id} />
+        <CheckTree head={head} brief={brief} reduceMotion={reduceMotion} onOpenUrl={openLink} steerable={false} hqId={id} hqSide={hqSide} />
         {null}
       </>
     );
@@ -303,6 +338,7 @@ function Scoop({ id, state, client, onChanged }: { id: string; state: Running | 
         onOpenUrl={openLink}
         steerable={false}
         hqId={id}
+        hqSide={hqSide}
         ready={false}
       />
       {null}
@@ -351,6 +387,7 @@ function Dispute({ record, client, onDisputed }: { record: AnalysisRecord; clien
 
 function Matched({ id, match, client }: { id: string; match: MatchInfo; client: Client | null }) {
   const c = useColors();
+  const { refresh } = useActiveChecks();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -363,8 +400,10 @@ function Matched({ id, match, client }: { id: string; match: MatchInfo; client: 
           if (!client) return;
           setBusy(true);
           try {
-            const job = await client.rerun(id);
-            openReport(job.id);
+            await client.rerun(id);
+            // The fresh scoop shows in progress on My HQ.
+            refresh();
+            void goToMyScoops();
           } catch (err) {
             setError((err as Error).message);
           } finally {

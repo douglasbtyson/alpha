@@ -198,9 +198,10 @@ export function TravelLayer({ travel, width, other, spark = true, children }: { 
 type Anim = Animated.AnimatedInterpolation<number>;
 
 /**
- * The arm: a level 3D pipe from the right end of My HQ's row (`x0`) to the left side of the scoop's
- * screen (`x1`), with a collar at each end. It lights from the end the move starts at, violet to
- * blue (violet where you were, blue where you're going), a light running at its tip.
+ * The arm: a level 3D pipe from the end of My HQ's row (`x0`) to the facing side of the scoop's screen
+ * (`x1`): rightward to a product scoop, leftward to a post scoop (`Side` in lib/travel.ts), with a
+ * collar at each end. It lights from the end the move starts at, violet to blue (violet where you
+ * were, blue where you're going), a light running at its tip.
  */
 function ArmTrack({
   x0,
@@ -226,24 +227,29 @@ function ArmTrack({
   scoopCollar: Anim;
 }) {
   const c = useColors();
-  const len = x1 - x0;
+  // Rightward to a scoop on the right, leftward to one on the left.
+  const dir = x1 >= x0 ? 1 : -1;
+  const len = Math.abs(x1 - x0);
   if (len < 1) return null;
   const metal = pipeMetal(c);
+  const left = Math.min(x0, x1);
   const full = len + PIPE;
   const fromHq = to === "scoop";
+  // The end the move starts at (My HQ's going to a scoop, the scoop's coming back) is on the left?
+  const fromLeft = fromHq === (dir === 1);
   // The lit pipe shows through a window that slides along it from the starting end, while the pipe
   // in the window stays put.
-  const windowX = reach.interpolate({ inputRange: [0, 1], outputRange: [fromHq ? -full : full, 0] });
-  const pipeX = reach.interpolate({ inputRange: [0, 1], outputRange: [fromHq ? full : -full, 0] });
+  const windowX = reach.interpolate({ inputRange: [0, 1], outputRange: [fromLeft ? -full : full, 0] });
+  const pipeX = reach.interpolate({ inputRange: [0, 1], outputRange: [fromLeft ? full : -full, 0] });
   const tipX = reach.interpolate({ inputRange: [0, 1], outputRange: fromHq ? [x0, x1] : [x1, x0] });
-  const hqEnd = { x: x0 + COLLAR_H / 2, y };
-  const scoopEnd = { x: x1 - COLLAR_H / 2, y };
+  const hqEnd = { x: x0 + (dir * COLLAR_H) / 2, y };
+  const scoopEnd = { x: x1 - (dir * COLLAR_H) / 2, y };
   return (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: shown }]}>
-      <Pipe a={{ x: x0, y }} b={{ x: x1, y }} color={metal} />
-      <Animated.View style={[styles.litWindow, { left: x0 - PIPE / 2, top: y - PIPE / 2, width: full, height: PIPE, opacity: lit, transform: [{ translateX: windowX }] }]}>
+      <Pipe a={{ x: left, y }} b={{ x: left + len, y }} color={metal} />
+      <Animated.View style={[styles.litWindow, { left: left - PIPE / 2, top: y - PIPE / 2, width: full, height: PIPE, opacity: lit, transform: [{ translateX: windowX }] }]}>
         <Animated.View style={[styles.litPipe, { width: full, height: PIPE, transform: [{ translateX: pipeX }] }]}>
-          <Pipe a={{ x: PIPE / 2, y: PIPE / 2 }} b={{ x: full - PIPE / 2, y: PIPE / 2 }} color={c.hue.blue} along={fromHq ? [c.hue.violet, c.hue.blue] : [c.hue.blue, c.hue.violet]} />
+          <Pipe a={{ x: PIPE / 2, y: PIPE / 2 }} b={{ x: full - PIPE / 2, y: PIPE / 2 }} color={c.hue.blue} along={fromLeft ? [c.hue.violet, c.hue.blue] : [c.hue.blue, c.hue.violet]} />
         </Animated.View>
       </Animated.View>
       <Collar at={hqEnd} color={metal} upright />

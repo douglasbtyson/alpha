@@ -27,6 +27,7 @@ import {
   scoopLook,
   seenAt,
   setOff,
+  sideOf,
   skyAt,
   span,
   summaryOf,
@@ -48,6 +49,7 @@ const PAGE: Box = { top: 99, h: 753 };
 const tripFrom = (rowY: number, over: Partial<Trip> = {}): Trip => ({
   to: "scoop",
   id: "abc",
+  side: 1,
   row: { x: W - TRAVEL.rowInset, y: rowY },
   attach: { x: TRAVEL.edge, y: PAGE.top + 54 },
   hq: PAGE,
@@ -249,7 +251,67 @@ describe("the arm", () => {
     expect(rowEnd(300, W, 700).y).toBe(300);
     // Always the same place on a scoop's screen (it's at the top of its page while moving), so the
     // arm lines up with it before the screen has been seen.
-    expect(attachPoint(PAGE)).toEqual({ x: TRAVEL.edge, y: PAGE.top + TRAVEL.attach });
+    expect(attachPoint(PAGE, W)).toEqual({ x: TRAVEL.edge, y: PAGE.top + TRAVEL.attach });
+  });
+});
+
+describe("post scoops on the left of My HQ, product scoops on the right", () => {
+  /** A move to a post scoop: its screen on the left, the arm from its row's left end to its screen's right side. */
+  const leftFrom = (rowY: number, over: Partial<Trip> = {}): Trip =>
+    tripFrom(rowY, { side: -1, row: { x: TRAVEL.rowInset, y: rowY }, attach: attachPoint(PAGE, W, -1), ...over });
+
+  it("sends products right, and posts and scoops with nothing to verify left", () => {
+    expect(sideOf("products")).toBe(1);
+    expect(sideOf("posts")).toBe(-1);
+    expect(sideOf("nothing")).toBe(-1);
+  });
+  it("puts a post scoop's screen one screen and the gap to the left, the arm level from the row's left end to the screen's right side", () => {
+    const k = courseOf(leftFrom(640), W);
+    expect(k.off.x).toBeCloseTo(-span(W));
+    expect(k.off.y).toBeCloseTo(640 - (PAGE.top + 54));
+    expect(k.arm).toEqual({ x0: TRAVEL.rowInset, x1: -span(W) + W - TRAVEL.edge, y: 640 });
+    // The same length of arm as on the right.
+    const right = courseOf(tripFrom(640), W).arm;
+    expect(Math.abs(k.arm.x1 - k.arm.x0)).toBeCloseTo(Math.abs(right.x1 - right.x0), 9);
+    // Pulled back just as far as for a scoop on the right.
+    expect(k.small).toBeCloseTo(courseOf(tripFrom(640), W).small, 9);
+  });
+  it("starts on My HQ and ends on the scoop, traveling left on a slant, with both facing sides in view at the middle", () => {
+    for (const rowY of [140, 400, 800]) {
+      const trip = leftFrom(rowY);
+      const k = courseOf(trip, W);
+      expect(layerAt(0, k, PAGE, { x: 0, y: 0 })).toEqual({ x: 0, y: 0, scale: 1 });
+      const end = layerAt(1, k, PAGE, k.off);
+      expect(end.x).toBeCloseTo(0, 6);
+      expect(end.y).toBeCloseTo(0, 6);
+      let last = cameraAt(0, k);
+      for (let i = 1; i <= 20; i++) {
+        const now = cameraAt(i / 20, k);
+        expect(now.pan.x).toBeLessThan(last.pan.x);
+        last = now;
+      }
+      const hqSide = seenAt(0.5, k, { x: 0, y: k.arm.y });
+      const scoopSide = seenAt(0.5, k, { x: k.off.x + W, y: k.arm.y });
+      for (const s of [hqSide, scoopSide]) {
+        expect(s.x).toBeGreaterThan(0);
+        expect(s.x).toBeLessThan(W);
+      }
+      expect(hqSide.x - scoopSide.x).toBeGreaterThan(30);
+      // Both screens draw the same world, so nothing jumps where they change over.
+      for (const w of [{ x: k.arm.x0, y: k.arm.y }, { x: k.arm.x1, y: k.arm.y }]) {
+        const want = seenAt(0.4, k, w);
+        const onHq = drawnAt(0.4, trip, "hq", { x: w.x, y: w.y - PAGE.top });
+        const onScoop = drawnAt(0.4, trip, "scoop", { x: w.x - k.off.x, y: w.y - k.off.y - PAGE.top });
+        expect(onHq.x).toBeCloseTo(want.x, 6);
+        expect(onScoop.x).toBeCloseTo(want.x, 6);
+        expect(onScoop.y).toBeCloseTo(want.y, 6);
+      }
+    }
+  });
+  it("leaves a post scoop's row from its left end, and meets its screen's right side", () => {
+    expect(rowEnd(300, W, 700, -1)).toEqual({ x: TRAVEL.rowInset, y: 300 });
+    expect(rowEnd(300, W, 700, 1)).toEqual({ x: W - TRAVEL.rowInset, y: 300 });
+    expect(attachPoint(PAGE, W, -1)).toEqual({ x: W - TRAVEL.edge, y: PAGE.top + TRAVEL.attach });
   });
 });
 
@@ -285,6 +347,8 @@ describe("drawing My HQ on a scoop's screen", () => {
     const at = rowPoint(look, "c", 0, W, PAGE)!;
     expect(at.x).toBe(W - TRAVEL.rowInset);
     expect(at.y).toBeCloseTo(PAGE.top + rowTop(look, 2) + 19);
+    // A post scoop's arm leaves its row's left end.
+    expect(rowPoint(look, "c", 0, W, PAGE, -1)!.x).toBe(TRAVEL.rowInset);
     expect(rowPoint(look, "zzz", 0, W, PAGE)).toBeNull();
     expect(rowPoint(look, null, 0, W, PAGE)).toBeNull();
   });

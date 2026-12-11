@@ -14,18 +14,39 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
-import { ARRIVING, ArrivingLine, HqHeader, LIST, ReportRow, rowImage, styles as hq, type LineArrival, type RowArrival, type Spot } from "../components/HqList";
+import { ARRIVING, ArrivingLine, HqHeader, LIST, MoreLoading, ReportRow, rowImage, styles as hq, type LineArrival, type RowArrival, type Spot } from "../components/HqList";
 import { ScoopHeadline } from "../components/ScoopHeadline";
 import { StarField } from "../components/StarField";
 import { TravelLayer, slideOnceOpen, useTravel } from "../components/Travel";
 import { Body } from "../components/ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import { justFinished, progressLine, type ProgressLine } from "../lib/banner";
+import { useCancelledLines } from "../lib/marksStore";
 import { keptTitle, prefetchRecord } from "../lib/scoopCache";
 import { keepFilter, keepSearch, keptFilter, keptSearch, passes, searchResults, type ScoopFilter } from "../lib/scoopFilter";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
-import { TRAVEL, arrived, attachPoint, canLeave, hqLook, keepHqLook, onSetOff, rowEnd, rowTop, scoopLook, setOff, tripFor, type Box, type Leave, type Trip } from "../lib/travel";
+import {
+  TRAVEL,
+  arrived,
+  attachPoint,
+  canLeave,
+  hqLook,
+  keepHqLook,
+  onSetOff,
+  rowEnd,
+  rowTop,
+  scoopLook,
+  setOff,
+  sideOf,
+  summaryOf,
+  tripFor,
+  type Box,
+  type Leave,
+  type Side,
+  type Trip,
+} from "../lib/travel";
+import { scoopKind } from "../lib/tree";
 import type { RecordSummary } from "../lib/types";
 
 /** How long after the last letter typed My HQ asks your troonooz server to search (ms). */
@@ -46,6 +67,9 @@ const ARRIVE = {
   maxScroll: 40,
 };
 
+/** How many scoops My HQ lists at first, how many more each time you scroll to its bottom, and how long "More loading..." shows at least (ms). */
+const LIST_MORE = { first: 50, step: 20, showMs: 700 };
+
 /** A scoop that has just finished, on its way from the in-progress line into the list. */
 interface Arrival {
   id: string;
@@ -62,14 +86,15 @@ const measure = (view: HostInstance) => new Promise<Spot>((resolve) => view.meas
 
 /**
  * My HQ (called Home until the owner renamed it in December 2026, and My Scoops before that): every
- * scoop on the server, newest first, under its in-progress line, filters and search box (Upload is on the
- * left of its title bar: `TopBarUpload`). It floats
- * in the same starry sky as the scoops (the owner asked for this in December 2026): the rows are
- * glass slabs, and the stars drift behind them as the list scrolls. My HQ lives on the far left of
- * the 3D world, the scoops to its right, each joined to its row by a level arm (the owner asked for
- * these in December 2026): tap one and the view pulls back a little, travels on a slant along the
- * lit arm with My HQ and the scoop's headline both whole, and closes in on the scoop, which then
- * unfolds into its briefing (lib/travel.ts); going back to My HQ runs it backward.
+ * scoop on the server, newest first, 50 at first and 20 more each time the list is scrolled to its
+ * bottom, under its in-progress line (where scoops in progress process, with no screen of their own),
+ * filters and search box (Upload is on the left of its title bar: `TopBarUpload`). It floats in the
+ * same starry sky as the scoops (the owner asked for this in December 2026): the rows are glass slabs,
+ * and the stars drift behind them as the list scrolls. My HQ lives in the middle of the 3D world,
+ * product scoops to its right and post scoops to its left, each joined to its row by a level arm (the
+ * owner asked for these in December 2026): tap one and the view pulls back a little, travels on a
+ * slant along the lit arm with My HQ and the scoop's headline both whole, and closes in on the scoop,
+ * which then unfolds into its briefing (lib/travel.ts); going back to My HQ runs it backward.
  */
 export default function History() {
   const c = useColors();
@@ -180,18 +205,22 @@ export default function History() {
           const target = id ?? seen?.id ?? null;
           const list = shownNow.current;
           const i = target ? list.findIndex((r) => r.id === target) : -1;
+          // Product scoops sit to the right of My HQ, post scoops to its left (the owner asked for this in December 2026).
+          const listed = i >= 0 ? list[i]! : summaryOf(target);
+          const side: Side = listed ? sideOf(scoopKind(listed)) : (seen?.side ?? 1);
           const go = (middle: number | null, itsRow: boolean) => {
             const look = hqLook();
             // Where the rows really are, for the stand-in on the scoop's screen.
             if (itsRow && middle !== null && i >= 0) keepHqLook({ shift: middle - box.top + scrollY.current - look.rowH / 2 - rowTop(look, i, true) });
             const y = middle ?? (i >= 0 ? box.top + rowTop(hqLook(), i) - scrollY.current + look.rowH / 2 : box.top + TRAVEL.firstRow);
-            const rowAt = rowEnd(y - box.top, width, box.h || y - box.top + TRAVEL.margin);
+            const rowAt = rowEnd(y - box.top, width, box.h || y - box.top + TRAVEL.margin, side);
             const scoopBox = (!fresh && seen?.box) || box;
             const trip: Trip = {
               to: "scoop",
               id,
+              side,
               row: { x: rowAt.x, y: rowAt.y + box.top },
-              attach: attachPoint(scoopBox),
+              attach: attachPoint(scoopBox, width, side),
               hq: box,
               scoop: scoopBox,
               hqScroll: scrollY.current,
@@ -286,6 +315,9 @@ export default function History() {
   const reportsNow = useRef(reports);
   reportsNow.current = reports;
   const focusedNow = useRef(false);
+  const cancelled = useCancelledLines();
+  const cancelledNow = useRef(cancelled);
+  cancelledNow.current = cancelled;
   // Not while My HQ is moving to or from a scoop along an arm.
   const travelNow = useRef(travel);
   travelNow.current = travel;
@@ -297,6 +329,8 @@ export default function History() {
     const before = jobsBefore.current;
     jobsBefore.current = activeJobs;
     if (before === activeJobs || arrivalNow.current || reduceMotion || !focusedNow.current || moving.current || travelNow.current.scene || searching || scrollY.current > ARRIVE.maxScroll) return;
+    // The line says a scoop was cancelled, not that this one was in progress: nothing to move from it.
+    if (cancelledNow.current.length) return;
     const held = progressLine(before, keptTitle);
     const id = justFinished(held, activeJobs);
     // Already listed (a refresh brought it): it's there, and the line just catches up.
@@ -382,12 +416,9 @@ export default function History() {
     [arrivingT, startArrival],
   );
 
-  /**
-   * Opens a scoop: along its arm, out of its row (`view`; or the in-progress line, for a scoop in
-   * progress: `running`), unless Reduce Motion is on.
-   */
+  /** Opens a scoop: along its arm, out of its row (`view`), unless Reduce Motion is on. */
   const openScoop = useCallback(
-    async (id: string, view: HostInstance | null, running = false) => {
+    async (id: string, view: HostInstance | null) => {
       if (moving.current) return;
       endArrival();
       // Its screen opens as the one on screen, so the status banner there never shows it (and moves
@@ -396,9 +427,8 @@ export default function History() {
       if (reduceMotion) return router.push({ pathname: "/report/[id]", params: { id } });
       moving.current = true;
       if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
-      // Fetched on the way, so its screen usually opens with it, ready to unfold, once the view gets
-      // there. A scoop in progress has no report yet: its screen follows it as it's written.
-      if (!running) prefetchRecord(client, id);
+      // Fetched on the way, so its screen usually opens with it, ready to unfold, once the view gets there.
+      prefetchRecord(client, id);
       try {
         await leaveFor(id, true, view);
         router.push({ pathname: "/report/[id]", params: { id, via: "arm" } });
@@ -409,10 +439,23 @@ export default function History() {
     [client, leaveFor, reduceMotion, setViewing, endArrival],
   );
 
+  // ---- The list, 50 scoops at first and 20 more each time you scroll to its bottom ----
+  // (the owner asked for this in December 2026): while they come, circling spheres with "More
+  // loading..." under them show at the bottom of the list.
+  const [count, setCount] = useState<number>(LIST_MORE.first);
+  const countNow = useRef(count);
+  countNow.current = count;
+  // Whether your troonooz server may have more than are listed (it sent as many as were asked for).
+  const [more, setMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadingMoreNow = useRef(false);
+
   const load = useCallback(async () => {
     if (!client) return;
     try {
-      const list = await client.reports(50);
+      const want = countNow.current;
+      const list = await client.reports(want);
+      setMore(list.length >= want);
       // The scoop that has just finished arrives at the top: the rows under it slide down to make room.
       const coming = arrivalNow.current;
       if (coming && !coming.fly && list.some((r) => r.id === coming.id) && !reportsNow.current?.some((r) => r.id === coming.id)) {
@@ -430,6 +473,30 @@ export default function History() {
       void load();
     }, [load]),
   );
+
+  /** At the bottom of the list: 20 more, with the circling spheres and "More loading..." showing meanwhile. */
+  const loadMore = useCallback(async () => {
+    if (!client || !more || searching || loadingMoreNow.current) return;
+    loadingMoreNow.current = true;
+    setLoadingMore(true);
+    const shownAt = Date.now();
+    const want = countNow.current + LIST_MORE.step;
+    try {
+      const list = await client.reports(want);
+      // Long enough to be seen, rather than a flash.
+      const left = LIST_MORE.showMs - (Date.now() - shownAt);
+      if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
+      countNow.current = want;
+      setCount(want);
+      setReports(list);
+      setMore(list.length >= want);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      loadingMoreNow.current = false;
+      setLoadingMore(false);
+    }
+  }, [client, more, searching]);
 
   // When a scoop finishes (however it was started), show it here.
   const finished = activeJobs
@@ -454,9 +521,9 @@ export default function History() {
       error={error}
       onToggle={toggle}
       onSearch={setSearch}
-      onProgress={(id, view) => void openScoop(id, view, true)}
       onHeight={(h) => keepHqLook({ headerH: h })}
       line={lineArrival}
+      interactive
     />
   );
 
@@ -504,6 +571,9 @@ export default function History() {
           extraData={arrival}
           initialNumToRender={12}
           windowSize={7}
+          onEndReached={() => void loadMore()}
+          onEndReachedThreshold={0.3}
+          ListFooterComponent={loadingMore ? <MoreLoading reduceMotion={reduceMotion} /> : null}
         />
       </TravelLayer>
       {arrival?.fly ? <ArrivingLine t={arrival.t} from={arrival.fly.from} to={arrival.fly.to} held={arrival.held} row={arrival.fly.row} /> : null}
