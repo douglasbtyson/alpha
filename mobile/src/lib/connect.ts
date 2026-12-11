@@ -27,15 +27,21 @@ export function connectLink(server: string): string {
   return `troonooz://connect?server=${encodeURIComponent(shortAddress(server))}`;
 }
 
-/** What the owner sends someone they share troonooz with: each step in order, ending with the link that connects the app. */
+/**
+ * What the owner sends someone they share troonooz with: each step in order, ending with the link
+ * that connects the app. Step 3 has them open troonooz, close it and open it again before the link:
+ * a fresh install runs the last build's own screens the first time it opens and picks up quick
+ * updates on the next open, and until a build includes the connect screen, it arrives as a quick
+ * update (the owner asked for this line in December 2026). The 10 seconds give the update time to download.
+ */
 export function inviteText(server: string): string {
   return [
     "Join my troonooz:",
     `1. Get Tailscale on your iPhone and sign in: ${TAILSCALE_APP}`,
     "2. Open the Tailscale invite I sent you and accept it, signed in the same way. Leave Tailscale on.",
-    "3. Install troonooz from the TestFlight invite.",
+    "3. Install troonooz from the TestFlight invite. Open it, wait about 10 seconds, then swipe it closed and open it again, so it updates itself.",
     `4. Tap this link on your iPhone to connect troonooz: ${connectLink(server)}`,
-    `If the link doesn't open, open troonooz, tap Enter server address, and type ${shortAddress(server)}`,
+    `If the link doesn't connect it, open troonooz, tap Enter server address, and type ${shortAddress(server)}`,
   ].join("\n");
 }
 

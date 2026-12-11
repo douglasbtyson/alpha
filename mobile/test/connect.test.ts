@@ -23,6 +23,9 @@ describe("the connect link", () => {
     const lines = inviteText(SERVER).split("\n");
     expect(lines[0]).toBe("Join my troonooz:");
     expect(lines[1]).toContain(TAILSCALE_APP);
+    // A fresh install runs the last build's screens the first time it opens: they reopen it before the link, so the connect screen is there.
+    expect(lines[3]).toContain("swipe it closed and open it again");
+    expect(lines.findIndex((l) => l.includes("open it again"))).toBeLessThan(lines.findIndex((l) => l.includes("troonooz://")));
     expect(lines[4]!.endsWith(connectLink(SERVER))).toBe(true);
     expect(lines[5]!.endsWith("desktop-pk1.tail1.ts.net")).toBe(true);
     // The link ends its line, so a message app doesn't take what follows as part of it.
