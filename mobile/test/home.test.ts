@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { barWordFor, barWordOf, setBarWord } from "../src/lib/barWord";
-import { DEFAULT_FILTER, foldForSearch, matchesSearch, passes, searchResults } from "../src/lib/scoopFilter";
+import { foldForSearch, matchesSearch, searchResults } from "../src/lib/scoopFilter";
 import { SCORE_BANDS, scoreBand, scoreColor, scorePaint } from "../src/lib/scoreColor";
 
 describe("trust score colors", () => {
@@ -42,30 +42,6 @@ describe("trust score colors", () => {
     const c = { isDark: false, surface: "#ffffff", tone: { neutral: "#64748b" }, toneSoft: { neutral: "#eef1f5" } } as unknown as Parameters<typeof scorePaint>[2];
     expect(scorePaint(50, "unverifiable", c)).toEqual({ color: "#64748b", soft: "#eef1f5" });
     expect(scorePaint(10, "untrustworthy", c).soft).toMatch(/^#/);
-  });
-});
-
-describe("My HQ's filters", () => {
-  const product = { kind: "products" as const, content_type: "online_store", rating: "untrustworthy" as const, trust_score: 12 };
-  const post = { kind: "posts" as const, content_type: "news_article", rating: "mostly_trustworthy" as const, trust_score: 72 };
-  const nothing = { kind: "nothing" as const, content_type: "message", rating: "nothing_to_check" as const, trust_score: 50 };
-
-  it("starts with Products and Posts checked and Score 70+ unchecked, showing every scoop", () => {
-    expect(DEFAULT_FILTER).toEqual({ products: true, posts: true, high: false });
-    expect([product, post, nothing].filter((s) => passes(s, DEFAULT_FILTER))).toHaveLength(3);
-  });
-
-  it("hides product or post scoops when their box is unchecked", () => {
-    expect([product, post, nothing].filter((s) => passes(s, { ...DEFAULT_FILTER, products: false }))).toEqual([post]);
-    expect([product, post, nothing].filter((s) => passes(s, { ...DEFAULT_FILTER, posts: false }))).toEqual([product]);
-  });
-
-  it("keeps only scores of 70 or more as shown with Score 70+", () => {
-    // Claude's 72 shows as 86; its 12 as 18; Claude's 47 shows as 71 and its 46 as 69.
-    const high = { ...DEFAULT_FILTER, high: true };
-    expect([product, post, nothing].filter((s) => passes(s, high))).toEqual([post]);
-    expect(passes({ ...post, trust_score: 47 }, high)).toBe(true);
-    expect(passes({ ...post, trust_score: 46 }, high)).toBe(false);
   });
 });
 

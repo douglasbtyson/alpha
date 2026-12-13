@@ -1,59 +1,20 @@
 /**
- * The filters at the top of My HQ (the owner asked for these in December 2026): Products and
- * Posts, both checked to begin with, and Score 70+, unchecked. They're kept while the app is open,
- * and start that way again the next time it opens.
+ * My HQ's search box (the owner asked for it in December 2026). What's typed is kept while the app
+ * is open. Which scoops are listed is by section now, Posts, My HQ or Products (lib/sections.ts):
+ * the Posts, Products and Score 70+ checkboxes that were here went in December 2026, when the owner
+ * asked to remove them.
  */
-import { rowTime, shownScore } from "./labels";
+import { rowTime } from "./labels";
 import { auditTitle } from "./title";
-import { scoopKind } from "./tree";
 import type { RecordSummary } from "./types";
 
-export interface ScoopFilter {
-  /** Product scoops: something sold or promoted (light purple). */
-  products: boolean;
-  /** Post scoops: posts, articles, and claims (light blue). */
-  posts: boolean;
-  /** Only scoops whose score, as shown, is 70 or more. */
-  high: boolean;
-}
-
-export const DEFAULT_FILTER: ScoopFilter = { products: true, posts: true, high: false };
-
-/** The score shown that Score 70+ keeps (as people see it, weighted upward: `shownScore`). */
-export const HIGH_SCORE = 70;
-
-let kept: ScoopFilter = DEFAULT_FILTER;
 let keptText = "";
-/** The filters as last set while the app has been open. */
-export function keptFilter(): ScoopFilter {
-  return kept;
-}
-export function keepFilter(f: ScoopFilter): void {
-  kept = f;
-}
 /** What was last typed in My HQ's search box while the app has been open. */
 export function keptSearch(): string {
   return keptText;
 }
 export function keepSearch(text: string): void {
   keptText = text;
-}
-
-/**
- * Whether a scoop shows under these filters. Unchecking Products hides product scoops, and
- * unchecking Posts hides post scoops; a scoop with nothing to verify is neither, so it shows only
- * while both are checked. Score 70+ keeps only scoops with a score of 70 or more as shown.
- */
-export function passes(s: Pick<RecordSummary, "kind" | "content_type" | "rating" | "trust_score">, f: ScoopFilter): boolean {
-  const kind = scoopKind(s);
-  if (kind === "products" && !f.products) return false;
-  if (kind === "posts" && !f.posts) return false;
-  if (kind === "nothing" && !(f.products && f.posts)) return false;
-  if (f.high) {
-    if (s.rating === "nothing_to_check" || s.rating === "unverifiable") return false;
-    if (shownScore(s.trust_score) < HIGH_SCORE) return false;
-  }
-  return true;
 }
 
 /** Lowercase and without accents ("Café" → "cafe"), so a search matches however it's typed. */

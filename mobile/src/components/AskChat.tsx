@@ -7,6 +7,7 @@ import { askErrorText, chatKey, historyFor, KEPT_MESSAGES, readChat, type ChatMe
 import { withAlpha } from "../lib/glass";
 import { siteName } from "../lib/tree";
 import { useColors } from "../lib/theme";
+import { tap } from "../lib/tap";
 
 const MAX_QUESTION = 500;
 
@@ -60,7 +61,7 @@ export function AskChat({
   const ask = async (raw: string) => {
     const question = raw.trim().replace(/\s+/g, " ").slice(0, MAX_QUESTION);
     if (!question || busy || !client) return;
-    if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
+    tap();
     loaded.current = true;
     const before = messages;
     const asked = [...before, { role: "user" as const, text: question }];

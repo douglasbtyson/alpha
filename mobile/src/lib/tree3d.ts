@@ -151,7 +151,7 @@ export function edgePoint(from: { x: number; y: number }, to: { x: number; y: nu
 }
 
 /**
- * A finished scoop's child screens, Ask AI / Refocus and its alternatives (Similar Products or
+ * A finished scoop's child screens, Ask AI and its alternatives (Similar Products or
  * Trending Posts): small glass screens side by side under the scoop's screen, joined to the middle
  * of its bottom edge by 3D pipes that run only straight down and straight across, like the lines of
  * a family tree (the owner asked for this in December 2026, in place of diagonal arms): down from the

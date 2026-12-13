@@ -1,9 +1,9 @@
-import * as Haptics from "expo-haptics";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, Image, PanResponder, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Image, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { GLASS, fanOf, glassLook, mix, panePose, withAlpha, type PanePose } from "../lib/glass";
 import { swayAt } from "../lib/sway";
+import { tap } from "../lib/tap";
 import type { TreeLayout } from "../lib/scoopCache";
 import { TRAVEL, type Side } from "../lib/travel";
 import { COLLAR_H, Collar, Joint, Pipe, Spark, pipeMetal } from "./Pipes";
@@ -694,7 +694,7 @@ export function Tree3D({
 
   const choose = useCallback(
     (id: string | null) => {
-      if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
+      tap();
       onSelect(id);
     },
     [onSelect],
@@ -702,7 +702,7 @@ export function Tree3D({
   const chooseKid = useCallback(
     (id: string | null) => {
       if (!onKid) return;
-      if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
+      tap();
       onKid(id);
     },
     [onKid],
@@ -713,7 +713,7 @@ export function Tree3D({
   const [pulse, setPulse] = useState<string | null>(null);
   const pulseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tapOpenKid = useCallback((id: string) => {
-    if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
+    tap();
     // Held pressed in a moment, so even a quick tap shows it.
     setPulse(id);
     if (pulseTimer.current) clearTimeout(pulseTimer.current);
@@ -1303,7 +1303,7 @@ export function Tree3D({
           if (selected) return choose(null);
           if (kid) return chooseKid(null);
           if (!onHead) return;
-          if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
+          tap();
           onHead();
         }}
       />

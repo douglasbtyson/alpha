@@ -170,7 +170,7 @@ describe("child screens under a finished scoop", () => {
   it("hangs Ask AI and Similar Products under something sold or promoted", () => {
     const t = buildTree(record(SAMPLE_VENDOR_REPORT));
     expect(t.kids.map((k) => [k.id, k.title])).toEqual([
-      ["ask", "Ask AI / Refocus"],
+      ["ask", "Ask AI"],
       ["alternatives", "Similar Products"],
     ]);
     expect(t.alternatives!.kind).toBe("products");
@@ -179,7 +179,7 @@ describe("child screens under a finished scoop", () => {
 
   it("hangs Ask AI and Trending Posts under an article, post, or claim, each post with its site as a link", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
-    expect(t.kids.map((k) => k.title)).toEqual(["Ask AI / Refocus", "Trending Posts"]);
+    expect(t.kids.map((k) => k.title)).toEqual(["Ask AI", "Trending Posts"]);
     expect(t.alternatives!.kind).toBe("posts");
     expect(t.alternatives!.items[0]).toMatchObject({ name: SAMPLE_NEWS_REPORT.alternatives![0]!.name, link: { name: "example" } });
     // A feed of up to five, so the first screen fits on the phone.

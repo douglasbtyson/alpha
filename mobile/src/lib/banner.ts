@@ -71,16 +71,34 @@ export interface RunningFinding {
  * until then.
  */
 export function runningFinding(job: ActiveJob): RunningFinding | null {
+  return runningFindings(job)[0] ?? null;
+}
+
+/** The most key findings My HQ's in-progress line has room for: it gives them three of its five lines. */
+export const SHOWN_FINDINGS = 3;
+
+/**
+ * The key findings a scoop in progress has written so far, the newest first (at most
+ * `SHOWN_FINDINGS`), for the three lines My HQ's in-progress line gives them (the owner asked for
+ * five lines in place of three in December 2026): the newest in full, then the ones before it as
+ * far as there's room. Before any, just the verdict's headline once it's written.
+ */
+export function runningFindings(job: ActiveJob): RunningFinding[] {
   const found = (job.findings ?? []).filter((f) => f.text?.trim());
-  const newest = found[found.length - 1];
-  if (newest) return { label: newest.label?.trim() ?? "", text: newest.text.trim() };
+  if (found.length) {
+    return found
+      .slice(-SHOWN_FINDINGS)
+      .reverse()
+      .map((f) => ({ label: f.label?.trim() ?? "", text: f.text.trim() }));
+  }
   const headline = job.verdict?.headline?.trim();
-  return headline ? { label: "", text: headline } : null;
+  return headline ? [{ label: "", text: headline }] : [];
 }
 
 /**
- * What My HQ's in-progress line says while scoops are in progress, on three lines (the owner asked
- * for these in December 2026): what they're about, the newest one's key findings, and how far it has got.
+ * What My HQ's in-progress line says while scoops are in progress, on five lines (the owner asked
+ * for three in December 2026, and for five soon after): what they're about, the newest one's key
+ * findings on three lines, and how far it has got.
  */
 export interface ProgressLine {
   /** The scoop the ✕ cancels: the newest in progress. */
@@ -93,6 +111,8 @@ export interface ProgressLine {
   titles: string[];
   /** The newest one's latest key finding, once it has one (`runningFinding`). */
   finding: RunningFinding | null;
+  /** Its key findings so far, the newest first (`runningFindings`). */
+  findings: RunningFinding[];
   /** The newest one's latest step ("Searched: “shark flooded highway”"), once it has one. */
   step: string | null;
   /** When the newest one started (ISO time), for how long it has run. */
@@ -116,6 +136,7 @@ export function progressLine(jobs: ActiveJob[], keptTitle?: (id: string) => stri
     label: running.length === 1 ? "Scoop in progress" : `${running.length} scoops in progress`,
     titles: running.map((j) => runningTitle(j, keptTitle)).filter((t): t is string => Boolean(t)),
     finding: runningFinding(top),
+    findings: runningFindings(top),
     step: top.last_event ? (stepFor(top.last_event)?.text ?? null) : null,
     since: top.started_at,
   };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SHOW_FINISHED_MS, bannerFor, justFinished, keepLastLine, progressLine, progressStatus, runningFinding, runningTitle, seenFinished } from "../src/lib/banner";
+import { SHOW_FINISHED_MS, SHOWN_FINDINGS, bannerFor, justFinished, keepLastLine, progressLine, progressStatus, runningFinding, runningFindings, runningTitle, seenFinished } from "../src/lib/banner";
 import type { ActiveJob } from "../src/lib/types";
 
 const now = Date.parse("2026-12-03T12:00:00Z");
@@ -73,7 +73,7 @@ describe("My HQ's in-progress line", () => {
   });
 
   it("says a scoop is in progress, then its title as soon as its report names it", () => {
-    expect(progressLine([running("r", 10)])).toEqual({ id: "r", ids: ["r"], label: "Scoop in progress", titles: [], finding: null, step: null, since: at(10) });
+    expect(progressLine([running("r", 10)])).toEqual({ id: "r", ids: ["r"], label: "Scoop in progress", titles: [], finding: null, findings: [], step: null, since: at(10) });
     const named: ActiveJob = { ...running("r", 12), subject: "Instagram ad for 90%-off designer handbags" };
     expect(progressLine([named])).toMatchObject({ id: "r", ids: ["r"], label: "Scoop in progress", titles: ["90%-Off Designer Handbags"] });
   });
@@ -113,6 +113,25 @@ describe("the in-progress line's key findings and progress", () => {
     ];
     expect(runningFinding({ ...job, verdict, findings })).toEqual({ label: "Reviews", text: "None anywhere" });
     expect(progressLine([{ ...job, verdict, findings }])?.finding).toEqual({ label: "Reviews", text: "None anywhere" });
+  });
+
+  it("lists the key findings so far for its three lines, the newest first", () => {
+    const job = running("r", 30);
+    expect(runningFindings(job)).toEqual([]);
+    const verdict = { rating: "untrustworthy", trust_score: 12, headline: "Copycat store selling fake bags" };
+    // Before any key finding, just the verdict's headline.
+    expect(runningFindings({ ...job, verdict })).toEqual([{ label: "", text: "Copycat store selling fake bags" }]);
+    const findings = [
+      { label: "Domain & owner", text: "Registered three weeks ago" },
+      { label: "Reviews", text: "None anywhere" },
+      { label: "Prices", text: "90% off everything" },
+      { label: "Payment", text: "Bank transfer only" },
+      { label: "Photos", text: " " },
+    ];
+    const shown = runningFindings({ ...job, verdict, findings });
+    expect(shown).toHaveLength(SHOWN_FINDINGS);
+    expect(shown.map((f) => f.label)).toEqual(["Payment", "Prices", "Reviews"]);
+    expect(progressLine([{ ...job, verdict, findings }])?.findings).toEqual(shown);
   });
 
   it("says how long the newest has run and what it's doing", () => {

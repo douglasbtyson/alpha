@@ -1,7 +1,6 @@
 import { useFocusEffect, useNavigation, useRoute } from "expo-router";
-import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type HostInstance, type ScrollViewInstance } from "react-native";
+import { Animated, LayoutAnimation, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type HostInstance, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AskChat } from "./AskChat";
 import { Clamp } from "./Clamp";
@@ -19,6 +18,7 @@ import { createSky } from "../lib/stars";
 import { useColors } from "../lib/theme";
 import { scorePaint } from "../lib/scoreColor";
 import { TRAVEL, arrived, attachPoint, canLeave, hqLook, keepScoopLook, onSetOff, pendingTrip, rowPoint, setOff, tripGoesTo, type Box, type Leave, type Side, type Trip } from "../lib/travel";
+import { tap } from "../lib/tap";
 import type { Alternatives, Brief, BriefLink, BriefProduct, BriefSource, LiveStep, TreeKid } from "../lib/tree";
 
 export type TreeHead = Head3D;
@@ -562,7 +562,7 @@ export function BriefView({ brief, onOpenUrl, reduceMotion }: { brief: Brief; on
   const [sources, setSources] = useState(false);
   const animate = () => {
     if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(180, "easeInEaseOut", "opacity"));
-    if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
+    tap();
   };
   const toggle = (id: string) => {
     animate();

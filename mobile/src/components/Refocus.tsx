@@ -5,6 +5,7 @@ import type { Client } from "../lib/api";
 import { withAlpha } from "../lib/glass";
 import { chosenFocus, MAX_FOCUS, refocusProblem } from "../lib/refocus";
 import { useColors } from "../lib/theme";
+import { tap } from "../lib/tap";
 
 /**
  * Refocus, under Ask AI on a post or product scoop (the owner asked for it in December 2026): a
@@ -41,7 +42,7 @@ export function RefocusPanel({
 
   const animate = () => {
     if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(180, "easeInEaseOut", "opacity"));
-    if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
+    tap();
   };
 
   const send = async () => {
@@ -108,7 +109,7 @@ export function RefocusPanel({
               <Pressable
                 key={f}
                 onPress={() => {
-                  if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
+                  tap();
                   setChosen(f);
                   setWritten("");
                 }}

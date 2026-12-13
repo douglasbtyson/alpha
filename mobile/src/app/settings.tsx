@@ -1,6 +1,6 @@
 import Constants from "expo-constants";
 import { useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View, type ScrollViewInstance } from "react-native";
 import { DoubleTapCard } from "../components/DoubleTapCard";
 import { PeopleCard } from "../components/PeopleCard";
 import { UpdatesCard } from "../components/UpdatesCard";
@@ -10,6 +10,7 @@ import { normalizeServer } from "../lib/server";
 import type { CheckMode } from "../lib/api";
 import { openTailscale } from "../lib/setupActions";
 import { useSettings } from "../lib/settings";
+import { setSoundOn, useSoundOn } from "../lib/sound";
 import { useColors } from "../lib/theme";
 
 export default function SettingsScreen() {
@@ -20,6 +21,7 @@ export default function SettingsScreen() {
   const [tokenInput, setTokenInput] = useState("");
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [testing, setTesting] = useState(false);
+  const soundOn = useSoundOn();
   // The server's address is at the top of this page: the Double-tap scoop card's "Enter your server's address" link goes there.
   const page = useRef<ScrollViewInstance>(null);
 
@@ -122,6 +124,18 @@ export default function SettingsScreen() {
           </Body>
         </Card>
 
+        {/* The hum, pulse, boop and zap (the owner asked for them in December 2026), on unless turned off here. */}
+        <Card style={styles.gap}>
+          <View style={styles.switchRow}>
+            <Text style={[styles.title, styles.switchTitle, { color: c.text }]}>Sounds</Text>
+            <Switch value={soundOn} onValueChange={setSoundOn} trackColor={{ true: c.accent }} accessibilityLabel="Sounds" />
+          </View>
+          <Body muted style={styles.small}>
+            A soft hum in the background, a pulse while a scoop is in progress, a boop when it's done, and a zap when you tap a screen. They follow your iPhone's silent switch and volume buttons, and play
+            alongside your music.
+          </Body>
+        </Card>
+
         <PeopleCard style={styles.gap} />
 
         <DoubleTapCard style={styles.gap} onConnect={() => page.current?.scrollTo({ y: 0, animated: true })} />
@@ -141,6 +155,9 @@ const styles = StyleSheet.create({
   title: { fontSize: 18, fontWeight: "700", marginBottom: 6 },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, minHeight: 46, fontSize: 16 },
   small: { fontSize: 14, marginTop: 6 },
+  // The Sounds card's top line: its name, and its switch on the right.
+  switchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  switchTitle: { marginBottom: 0 },
   gap: { marginTop: 14 },
   status: { fontSize: 15, marginTop: 10 },
   footer: { marginTop: 18, alignItems: "center" },

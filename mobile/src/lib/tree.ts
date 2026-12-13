@@ -234,7 +234,7 @@ export interface Tree {
   alternatives: Alternatives | null;
   /** Ask AI's three suggested questions. */
   questions: string[];
-  /** Whether Ask AI / Refocus offers "Correct the focus of this scoop" (posts and products), and the other focuses it offers. */
+  /** Whether Ask AI offers "Correct the focus of this scoop" (posts and products), and the other focuses it offers. */
   refocus: { foci: string[] } | null;
   /** The child screens under the scoop's screen, in order: Ask AI, then the alternatives. */
   kids: TreeKid[];
@@ -606,7 +606,7 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
   const meta = [
     record.input?.mode === "quick" ? "Quick scoop" : record.input?.mode === "thorough" ? "Thorough scoop" : "",
     record.duration_ms ? `took ${Math.round(record.duration_ms / 1000)}s` : "",
-    // A scoop refocused from Ask AI / Refocus says so.
+    // A scoop refocused from Ask AI says so.
     record.input?.refocus ? "refocused" : "",
     record.demo ? "sample data" : "",
   ].filter(Boolean);
@@ -645,9 +645,10 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
   };
   const full = branches(topics);
   const alternatives = alternativesOf(r);
-  // Posts and products can be refocused, so their Ask AI says so (the owner asked for this in December 2026).
+  // Posts and products can be refocused, under Ask AI's chat. Its button says just Ask AI (the owner
+  // asked to drop " / Refocus" from it in December 2026).
   const refocus = canRefocus(r) ? { foci: fociOf(r) } : null;
-  const kids: TreeKid[] = [{ id: "ask", title: refocus ? "Ask AI / Refocus" : "Ask AI", icon: "\u2728" }];
+  const kids: TreeKid[] = [{ id: "ask", title: "Ask AI", icon: "\u2728" }];
   if (alternatives) kids.push({ id: "alternatives", title: alternatives.title, icon: alternatives.kind === "products" ? "\u{1F6CD}️" : "\u{1F4F0}" });
   return { root, brief, topics: full, alternatives, questions: questionsOf(r), refocus, kids };
 }

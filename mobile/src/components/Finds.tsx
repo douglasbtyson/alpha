@@ -1,11 +1,11 @@
-import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Image, LayoutAnimation, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native";
 import type { Client } from "../lib/api";
 import { AI_VALUE_NOTE, BATCH, loadFinds, loadMore, loadMorePosts, moreState, productRows, refreshPosts, remembered, rowTag, trendingItems, valueText, type ProductRow } from "../lib/finds";
 import { withAlpha } from "../lib/glass";
 import { Clamp } from "./Clamp";
 import { useColors } from "../lib/theme";
+import { tap } from "../lib/tap";
 import type { ProductFinds, TrendingFinds } from "../lib/types";
 
 const PAD = 13;
@@ -84,7 +84,7 @@ function useShowMore<T>(load: () => Promise<T | null>, set: (v: T) => void, coun
   const [lastAdded, setLastAdded] = useState<number | null>(null);
   const run = async () => {
     if (loading || !current) return;
-    if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
+    tap();
     setLoading(true);
     setError(null);
     try {
