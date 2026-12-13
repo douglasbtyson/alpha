@@ -118,6 +118,17 @@ After that, you don't need to run anything. To ship by hand (for example, to ret
 
 Each build uses one of your plan's iPhone builds (15 a month on Expo's Free plan); quick updates don't. If pushes to `mobile/` don't start the workflow, run it by hand as above and ask Claude to check the trigger.
 
+Expo's Free plan also gives workflows only 60 minutes a month. When they're used up, every run fails to start until the 1st of the next month, and nothing tells you: the merge just never reaches your iPhone. Until the minutes come back, ship from your PC, in PowerShell from the troonooz folder: quick updates with `.\scripts\windows\send-app-update.cmd "what changed"`, and a new build with:
+
+```
+.\scripts\windows\update.cmd
+cd mobile
+npm.cmd ci
+npx.cmd eas-cli@latest build --platform ios --profile production --non-interactive --auto-submit
+```
+
+The last command builds the app in Expo's cloud and sends it to TestFlight when it's done, asking nothing. If it stops with a message about Apple or credentials, run it again without `--non-interactive` and answer its questions.
+
 ## How it's put together
 
 | Path | What it is |
