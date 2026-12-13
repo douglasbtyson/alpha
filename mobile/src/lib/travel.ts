@@ -290,12 +290,12 @@ export function attachPoint(box: Box, width: number, side: Side = 1): Point {
 export interface HqLook {
   /** Every scoop on the server's list (for a My HQ that opens fresh). */
   reports: RecordSummary[] | null;
-  /** The scoops listed, after the filters and the search. */
+  /** The scoops listed, in the section shown and after the search. */
   rows: RecordSummary[];
   scroll: number;
   box: Box | null;
   padTop: number;
-  /** The header (the in-progress line, the filters and the search box) and the room under it. */
+  /** The header (the in-progress block, with the trio of spheres, and the search box) and the room under it. */
   headerH: number;
   rowH: number;
   gap: number;
@@ -306,7 +306,7 @@ export interface HqLook {
   open: boolean;
 }
 
-let hqSeen: HqLook = { reports: null, rows: [], scroll: 0, box: null, padTop: 10, headerH: 132, rowH: 38, gap: 9.6, shift: 0, error: null, open: false };
+let hqSeen: HqLook = { reports: null, rows: [], scroll: 0, box: null, padTop: 10, headerH: 161, rowH: 38, gap: 9.6, shift: 0, error: null, open: false };
 
 /** My HQ as it was last seen. */
 export function hqLook(): HqLook {

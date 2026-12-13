@@ -7,6 +7,7 @@ import { BackForward } from "../components/BackForward";
 import { CheckBanner } from "../components/CheckBanner";
 import { Logo } from "../components/Logo";
 import { SetupReminder } from "../components/SetupReminder";
+import { Sounds } from "../components/Sounds";
 import { BIG_TITLE, TopBar, TopBarButton, TopBarCaret, TopBarMenuButton, TopBarUpload, goToMyScoops } from "../components/TopBar";
 import { ActiveChecksProvider, useActiveChecks } from "../lib/activeChecks";
 import { auditToOpen, jumpFor } from "../lib/autoOpen";
@@ -31,6 +32,8 @@ export default function RootLayout() {
             <AutoOpen />
             <SetupReminder />
             <KeepAwakeWhileAuditing />
+            {/* The hum in the background, the pulse while a scoop runs, and the boop when one is done (the owner asked for these in December 2026). */}
+            <Sounds />
             <ThemeProvider value={theme}>
               <StatusBar style="auto" />
               <Stack

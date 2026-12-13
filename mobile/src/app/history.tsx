@@ -1,11 +1,9 @@
-import * as Haptics from "expo-haptics";
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
   LayoutAnimation,
-  Platform,
   RefreshControl,
   StyleSheet,
   View,
@@ -23,8 +21,10 @@ import { useActiveChecks } from "../lib/activeChecks";
 import { justFinished, progressLine, type ProgressLine } from "../lib/banner";
 import { useCancelledLines } from "../lib/marksStore";
 import { keptTitle, prefetchRecord } from "../lib/scoopCache";
-import { keepFilter, keepSearch, keptFilter, keptSearch, passes, searchResults, type ScoopFilter } from "../lib/scoopFilter";
+import { keepSearch, keptSearch, searchResults } from "../lib/scoopFilter";
+import { emptySection, inSection, keepSection, keptSection, sectionWay, type Section } from "../lib/sections";
 import { useSettings } from "../lib/settings";
+import { tap } from "../lib/tap";
 import { useColors } from "../lib/theme";
 import {
   TRAVEL,
@@ -70,6 +70,12 @@ const ARRIVE = {
 /** How many scoops My HQ lists at first, how many more each time you scroll to its bottom, and how long "More loading..." shows at least (ms). */
 const LIST_MORE = { first: 50, step: 20, showMs: 700 };
 
+/**
+ * Changing section (Posts, My HQ, Products): the rows leave toward the side the view moves away
+ * from, and the new section's rows come in from its own side (ms, and how far they slide, points).
+ */
+const SWAP = { outMs: 110, inMs: 210, slide: 46 };
+
 /** A scoop that has just finished, on its way from the in-progress line into the list. */
 interface Arrival {
   id: string;
@@ -87,8 +93,9 @@ const measure = (view: HostInstance) => new Promise<Spot>((resolve) => view.meas
 /**
  * My HQ (called Home until the owner renamed it in December 2026, and My Scoops before that): every
  * scoop on the server, newest first, 50 at first and 20 more each time the list is scrolled to its
- * bottom, under its in-progress line (where scoops in progress process, with no screen of their own),
- * filters and search box (Upload is on the left of its title bar: `TopBarUpload`). It floats in the
+ * bottom, under its in-progress block (where scoops in progress process, with no screen of their own),
+ * with the trio of spheres for its three sections (Posts, My HQ, Products: lib/sections.ts), and its
+ * search box (Upload is on the left of its title bar: `TopBarUpload`). It floats in the
  * same starry sky as the scoops (the owner asked for this in December 2026): the rows are glass slabs,
  * and the stars drift behind them as the list scrolls. My HQ lives in the middle of the 3D world,
  * product scoops to its right and post scoops to its left, each joined to its row by a level arm (the
@@ -104,12 +111,15 @@ export default function History() {
   const [reports, setReports] = useState<RecordSummary[] | null>(() => hqLook().reports);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [filter, setFilter] = useState<ScoopFilter>(keptFilter);
-  const toggle = (key: keyof ScoopFilter) => {
-    const next = { ...filter, [key]: !filter[key] };
-    keepFilter(next);
-    setFilter(next);
-  };
+  // The section you're on (the owner asked for sections in December 2026, in place of the
+  // checkboxes): My HQ lists every scoop, Posts only post scoops, Products only product scoops. The
+  // enlarged sphere changes at once; the rows change over partway through their slide (`listed`).
+  const [section, setSection] = useState<Section>(keptSection);
+  const [listed, setListed] = useState<Section>(keptSection);
+  const sectionNow = useRef(section);
+  sectionNow.current = section;
+  // The rows' slide while the section changes: 0 at rest, -1 gone off to the left, 1 off to the right.
+  const swap = useRef(new Animated.Value(0)).current;
   // The search box (the owner asked for it in December 2026): matched at once on the list here, and
   // by your troonooz server, which searches every scoop, a moment after the last letter typed.
   const [search, setSearch] = useState(keptSearch);
@@ -134,10 +144,10 @@ export default function History() {
     };
   }, [search, client]);
   const shown = useMemo(() => {
-    const listed = reports ?? [];
-    const all = searching ? searchResults(listed, found && found.search === search.trim() ? found.reports : null, search) : listed;
-    return all.filter((r) => passes(r, filter));
-  }, [reports, filter, search, searching, found]);
+    const every = reports ?? [];
+    const all = searching ? searchResults(every, found && found.search === search.trim() ? found.reports : null, search) : every;
+    return all.filter((r) => inSection(r, listed));
+  }, [reports, listed, search, searching, found]);
   // How far the list has scrolled, for the stars behind it (on the phone's animation thread), and here.
   const scrolled = useRef(new Animated.Value(0)).current;
   const scrollY = useRef(0);
@@ -416,6 +426,44 @@ export default function History() {
     [arrivingT, startArrival],
   );
 
+  /**
+   * Changes section, from a tap on its sphere or a swipe across them. Posts is to My HQ's left and
+   * Products to its right, as in the sky: going right, the rows slide away to the left and the new
+   * section's come in from the right, and the other way going left.
+   */
+  const choose = useCallback(
+    (next: Section) => {
+      const way = sectionWay(sectionNow.current, next);
+      if (!way) return;
+      tap();
+      sectionNow.current = next;
+      keepSection(next);
+      setSection(next);
+      endArrival();
+      if (reduceMotion) {
+        swap.setValue(0);
+        setListed(next);
+        return;
+      }
+      swap.stopAnimation();
+      Animated.timing(swap, { toValue: -way, duration: SWAP.outMs, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(({ finished }) => {
+        // Overtaken by another change of section: that one carries on from here.
+        if (!finished) return;
+        setListed(sectionNow.current);
+        swap.setValue(way);
+        Animated.timing(swap, { toValue: 0, duration: SWAP.inMs, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+      });
+    },
+    [endArrival, reduceMotion, swap],
+  );
+  const rowSlide = useMemo(
+    () => ({
+      opacity: swap.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] }),
+      transform: [{ translateX: swap.interpolate({ inputRange: [-1, 1], outputRange: [-SWAP.slide, SWAP.slide] }) }],
+    }),
+    [swap],
+  );
+
   /** Opens a scoop: along its arm, out of its row (`view`), unless Reduce Motion is on. */
   const openScoop = useCallback(
     async (id: string, view: HostInstance | null) => {
@@ -426,7 +474,7 @@ export default function History() {
       setViewing(id);
       if (reduceMotion) return router.push({ pathname: "/report/[id]", params: { id } });
       moving.current = true;
-      if (Platform.OS === "ios") void Haptics.selectionAsync().catch(() => {});
+      tap();
       // Fetched on the way, so its screen usually opens with it, ready to unfold, once the view gets there.
       prefetchRecord(client, id);
       try {
@@ -516,10 +564,10 @@ export default function History() {
   const header = (
     <HqHeader
       server={Boolean(server)}
-      filter={filter}
+      section={section}
       search={search}
       error={error}
-      onToggle={toggle}
+      onSection={choose}
       onSearch={setSearch}
       onHeight={(h) => keepHqLook({ headerH: h })}
       line={lineArrival}
@@ -554,19 +602,22 @@ export default function History() {
           ListEmptyComponent={
             server && reports ? (
               <Body muted style={hq.empty}>
-                {searching ? `No scoops match “${search.trim()}”.` : reports.length ? "No scoops match these filters." : "No scoops yet."}
+                {searching ? `No ${listed === "posts" ? "post scoops" : listed === "products" ? "product scoops" : "scoops"} match “${search.trim()}”.` : emptySection(listed, reports.length > 0)}
               </Body>
             ) : undefined
           }
           renderItem={({ item, index }) => (
-            <ReportRow
-              item={item}
-              image={rowImage(item, client)}
-              views={rowViews}
-              onOpen={openScoop}
-              onHeight={index === 0 ? (h) => keepHqLook({ rowH: h, gap: LIST.gap, padTop: LIST.padTop }) : undefined}
-              arrive={arrival && item.id === arrival.id ? rowArrival : null}
-            />
+            // The rows slide away and in together when the section changes.
+            <Animated.View style={rowSlide}>
+              <ReportRow
+                item={item}
+                image={rowImage(item, client)}
+                views={rowViews}
+                onOpen={openScoop}
+                onHeight={index === 0 ? (h) => keepHqLook({ rowH: h, gap: LIST.gap, padTop: LIST.padTop }) : undefined}
+                arrive={arrival && item.id === arrival.id ? rowArrival : null}
+              />
+            </Animated.View>
           )}
           extraData={arrival}
           initialNumToRender={12}

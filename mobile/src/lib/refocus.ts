@@ -1,5 +1,5 @@
 /**
- * Refocus (the owner asked for it in December 2026): on a post or product scoop, Ask AI / Refocus
+ * Refocus (the owner asked for it in December 2026): on a post or product scoop, Ask AI
  * has a "Correct the focus of this scoop" button. It offers 1–3 other things the material might
  * have been meant to be about (the report's `other_foci`, or for older reports a few built from the
  * rest of it), and a field to write the right focus; troonooz then scoops the same screenshot again
