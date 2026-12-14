@@ -6,7 +6,7 @@ import { TopBarButton, goToMyScoops } from "../components/TopBar";
 import { Body, Button, Card, LinkLine } from "../components/ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import { keptSearch, searchResults } from "../lib/scoopFilter";
-import { inSection, keptSection } from "../lib/sections";
+import { inSection, keptSection, showsFeed } from "../lib/sections";
 import { openTailscale } from "../lib/setupActions";
 import { hqLook, keepHqLook } from "../lib/travel";
 import { useSettings } from "../lib/settings";
@@ -42,7 +42,8 @@ export default function Home() {
       if (!hqLook().open) {
         const search = keptSearch();
         const listed = search.trim() ? searchResults(list, null, search) : list;
-        keepHqLook({ reports: list, rows: listed.filter((r) => inSection(r, keptSection())) });
+        // (My HQ's own section shows the Trending feed, not scoops, unless it's searching.)
+        keepHqLook({ reports: list, rows: showsFeed(keptSection(), search) ? [] : listed.filter((r) => inSection(r, keptSection())) });
       }
       setLatest(list[0]?.id ?? null);
       setError(null);

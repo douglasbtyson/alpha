@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SECTIONS, SECTION_NAME, TRIO, beatScale, beatTrack, emptySection, floatTrack, inSection, keepSection, keptSection, knockDir, nameMiddle, sectionAt, sectionWay, swipedTo, trioRoom, trioSpots, trioWidth } from "../src/lib/sections";
+import { SECTIONS, SECTION_NAME, TRIO, beatScale, beatTrack, emptySection, floatTrack, inSection, keepSection, keptSection, knockDir, onSection, sectionOf, showsFeed, nameMiddle, sectionAt, sectionWay, swipedTo, trioRoom, trioSpots, trioWidth } from "../src/lib/sections";
 
 const product = { kind: "products" as const, content_type: "online_store", rating: "untrustworthy" as const };
 const post = { kind: "posts" as const, content_type: "news_article", rating: "mostly_trustworthy" as const };
@@ -15,11 +15,27 @@ describe("My HQ's sections", () => {
     keepSection("hq");
   });
 
-  it("lists every scoop in My HQ, post scoops in Posts and product scoops in Products", () => {
+  it("lists post scoops (and those with nothing to verify) in Posts and product scoops in Products; My HQ shows the Trending feed unless it's searching", () => {
     const all = [product, post, nothing];
     expect(all.filter((s) => inSection(s, "hq"))).toEqual(all);
-    expect(all.filter((s) => inSection(s, "posts"))).toEqual([post]);
+    expect(all.filter((s) => inSection(s, "posts"))).toEqual([post, nothing]);
     expect(all.filter((s) => inSection(s, "products"))).toEqual([product]);
+    expect(all.map(sectionOf)).toEqual(["products", "posts", "posts"]);
+    expect(showsFeed("hq", "  ")).toBe(true);
+    expect(showsFeed("hq", "shark")).toBe(false);
+    expect(showsFeed("posts", "")).toBe(false);
+  });
+
+  it("tells whoever is listening when the section changes, from any page", () => {
+    const heard: string[] = [];
+    const stop = onSection(() => heard.push(keptSection()));
+    keepSection("products");
+    keepSection("products");
+    keepSection("hq");
+    stop();
+    keepSection("posts");
+    keepSection("hq");
+    expect(heard).toEqual(["products", "hq"]);
   });
 
   it("steps from section to section, stopping at the ends", () => {

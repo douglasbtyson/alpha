@@ -339,7 +339,7 @@ export async function findParams(
 }
 
 /** Runs a look-up: searches, then the tool call with what was found (asked for once more if Claude stops without it). */
-async function runFind(params: MessageParams, tool: string, streamer: Streamer, signal?: AbortSignal): Promise<{ input: unknown; ledger: UrlLedger }> {
+export async function runFind(params: MessageParams, tool: string, streamer: Streamer, signal?: AbortSignal): Promise<{ input: unknown; ledger: UrlLedger }> {
   const ledger = new UrlLedger();
   let p = params;
   let nudged = false;
@@ -361,7 +361,7 @@ async function runFind(params: MessageParams, tool: string, streamer: Streamer, 
   throw new Error("troonooz couldn't list what it found. Try again in a moment.");
 }
 
-const one = (s: string, max: number) => {
+export const one = (s: string, max: number) => {
   const t = s.replace(/\s+/g, " ").trim();
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 };

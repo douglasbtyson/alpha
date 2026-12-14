@@ -66,6 +66,13 @@ export interface AnalysisRecord {
   products?: ProductFinds | null;
   /** Trending Posts, found the same way. */
   trending?: TrendingFinds | null;
+  /**
+   * The scoop's portrait (the upright picture at the top left of its screen; the owner asked for
+   * it in December 2026): where it came from (the product's or post's own page, or the screenshot
+   * cropped to its subject), and its version, which goes up when a better one replaces it so the
+   * app loads it again. Absent on scoops from before then: theirs is made when first asked for.
+   */
+  portrait?: { source: "page" | "screenshot"; v: number; page?: string } | null;
 }
 
 export interface RecordSummary {
@@ -80,6 +87,8 @@ export interface RecordSummary {
   content_type: FinalReport["content"]["type"];
   platform: string;
   thumbnail: string | null;
+  /** The portrait's version, when the scoop has one (see `portrait` on the record). */
+  portrait_v?: number | null;
   disputed: boolean;
   /** Whose scoop it is: null for the owner's, else a person's id. */
   person: string | null;
@@ -123,6 +132,7 @@ function summarize(r: AnalysisRecord): RecordSummary {
     content_type: r.report.content.type,
     platform: r.report.content.platform,
     thumbnail: r.input.thumbnails.find((t) => t.dataUrl)?.dataUrl ?? null,
+    portrait_v: r.portrait?.v ?? null,
     disputed: Boolean(r.disputed),
     person: r.person ?? null,
     mode: r.input.mode ?? "thorough",
@@ -138,6 +148,8 @@ export class ReportStore {
   private readonly dir: string;
   /** The screenshot or photo each scoop was made from, full size, so the app can show it. */
   private readonly originals: string;
+  /** Each scoop's portrait: the upright picture of its subject. */
+  private readonly portraits: string;
   private readonly index = new Map<string, RecordSummary>();
   /** When each person's newest scoop from the Back Tap shortcut was made (for the app's setup checklist; "" is the owner). */
   private readonly shortcutAt = new Map<string, string>();
@@ -147,6 +159,7 @@ export class ReportStore {
   constructor(dataDir: string) {
     this.dir = join(dataDir, "reports");
     this.originals = join(dataDir, "originals");
+    this.portraits = join(dataDir, "portraits");
   }
 
   async init(): Promise<void> {
@@ -244,6 +257,26 @@ export class ReportStore {
     return true;
   }
 
+  /** Keeps a scoop's portrait (a JPEG; see analysis/portrait.ts). */
+  async savePortrait(id: string, jpeg: Buffer): Promise<boolean> {
+    if (!ID_RE.test(id)) return false;
+    await mkdir(this.portraits, { recursive: true });
+    const path = join(this.portraits, `${id}.jpg`);
+    await writeFile(`${path}.tmp`, jpeg);
+    await rename(`${path}.tmp`, path);
+    return true;
+  }
+
+  /** A scoop's portrait, or null when none has been made. */
+  async portrait(id: string): Promise<Buffer | null> {
+    if (!ID_RE.test(id)) return null;
+    try {
+      return await readFile(join(this.portraits, `${id}.jpg`));
+    } catch {
+      return null;
+    }
+  }
+
   /** The image a scoop was made from, or null when it wasn't kept (scoops before December 2026, links, videos). */
   async original(id: string): Promise<{ mimeType: string; buffer: Buffer } | null> {
     if (!ID_RE.test(id)) return null;
@@ -260,6 +293,7 @@ export class ReportStore {
   async delete(id: string): Promise<boolean> {
     if (!ID_RE.test(id) || !this.index.has(id)) return false;
     for (const ext of Object.values(ORIGINAL_EXT)) await rm(join(this.originals, `${id}.${ext}`), { force: true });
+    await rm(join(this.portraits, `${id}.jpg`), { force: true });
     await rm(join(this.dir, `${id}.json`), { force: true });
     this.index.delete(id);
     this.profiles.delete(id);

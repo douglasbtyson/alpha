@@ -295,7 +295,7 @@ export interface HqLook {
   scroll: number;
   box: Box | null;
   padTop: number;
-  /** The header (the in-progress block, with the trio of spheres, and the search box) and the room under it. */
+  /** The header (the in-progress block while a scoop runs, the search box, the line over the Trending feed) and the room under it. */
   headerH: number;
   rowH: number;
   gap: number;

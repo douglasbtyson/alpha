@@ -31,19 +31,21 @@ const measured: Record<string, number> = {};
 const guessWidth = (name: string) => name.length * 11.5;
 
 /**
- * My HQ's trio of spheres (the owner asked for this in December 2026): blue for **Posts** on the
- * left, green for **My HQ** in the middle, purple for **Products** on the right, lined up side by
- * side, the one for the section you're on enlarged, with its name above it in futuristic lettering.
- * Tap a sphere, or swipe across them, to change section: the enlarged sphere follows your finger.
- * With no scoop in progress they sit in the middle of the block, floating a little, and a tap on the
- * enlarged one jostles them; with one in progress (`away`) they're smaller, on the right of the
- * words, and (`pulsing`) grow and shrink one after another instead of circling. Everything moves on
- * the phone's animation thread; with Reduce Motion they stay still. Without `onSection` (a stand-in),
- * nothing can be tapped.
+ * The trio of spheres for My HQ's sections (the owner asked for it in December 2026, and later that
+ * month for it to be locked at the top of every page: `SectionBar` in TopBar.tsx): blue for
+ * **Posts** on the left, green for **My HQ** in the middle, purple for **Products** on the right,
+ * lined up side by side, the one for the section you're on enlarged, with its name above it in
+ * futuristic lettering. Tap a sphere, or swipe across them, to change section: the enlarged sphere
+ * follows your finger. They float a little, and on My HQ a tap on the enlarged one jostles them;
+ * while a scoop is in progress (`pulsing`) they grow and shrink one after another. (`away`, smaller
+ * and against the right edge, is how they sat beside the in-progress block's words; no longer
+ * used.) Everything moves on the phone's animation thread; with Reduce Motion they stay still.
+ * Without `onSection` (a stand-in), nothing can be tapped.
  */
 export function SectionOrbs({
   section,
   onSection,
+  onCurrent,
   away,
   pulsing,
   width,
@@ -52,6 +54,8 @@ export function SectionOrbs({
 }: {
   section: Section;
   onSection?(next: Section): void;
+  /** A tap on the enlarged sphere, in place of the jostle (on pages other than My HQ, it goes to My HQ). */
+  onCurrent?(): void;
   away: boolean;
   pulsing: boolean;
   /** The block the trio is in (points). */
@@ -262,8 +266,8 @@ export function SectionOrbs({
               accessibilityRole="tab"
               accessibilityState={{ selected: i === index }}
               accessibilityLabel={SECTION_SAID[s]}
-              accessibilityHint={i === index ? "The section you're on" : `Shows ${s === "hq" ? "every scoop" : s === "posts" ? "post scoops only" : "product scoops only"}`}
-              onPress={() => (i === index ? jostle() : onSection(s))}
+              accessibilityHint={i === index ? "The section you're on" : `Shows ${s === "hq" ? "the Trending feed" : s === "posts" ? "your post scoops" : "your product scoops"}`}
+              onPress={() => (i !== index ? onSection(s) : onCurrent ? onCurrent() : jostle())}
               style={i === 1 ? { width: step } : styles.end}
             />
           ))}

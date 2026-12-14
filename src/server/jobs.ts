@@ -52,6 +52,12 @@ export class Job extends EventEmitter {
   person: string | null = null;
   /** The person cancelled it (My HQ's orange ✕ in the app; the owner asked for this in December 2026). */
   cancelled = false;
+  /**
+   * The screenshot or photo being scooped, kept only while the scoop runs, for the portrait My HQ
+   * shows of it meanwhile (the owner asked for this in December 2026), and that portrait as last made.
+   */
+  shot: Buffer | null = null;
+  portraitMade: { key: string; jpeg: Buffer } | null = null;
   /** Stops the scoop's work while it runs (set by the code running it). */
   private stopper: AbortController | null = null;
 
@@ -116,11 +122,17 @@ export class Job extends EventEmitter {
     return true;
   }
 
+  private forgetShot(): void {
+    this.shot = null;
+    this.portraitMade = null;
+  }
+
   // A scoop ends once: one cancelled stays cancelled whatever its work does as it stops.
   done(): void {
     if (this.status !== "running") return;
     this.status = "done";
     this.finishedAt = Date.now();
+    this.forgetShot();
     this.push({ type: "done", at: new Date().toISOString(), id: this.id });
   }
 
@@ -128,6 +140,7 @@ export class Job extends EventEmitter {
     if (this.status !== "running") return;
     this.status = "matched";
     this.finishedAt = Date.now();
+    this.forgetShot();
     this.retained = retained;
     this.push({ type: "match", at: new Date().toISOString(), match });
   }
@@ -137,6 +150,7 @@ export class Job extends EventEmitter {
     if (this.status !== "running") return;
     this.status = "error";
     this.finishedAt = Date.now();
+    this.forgetShot();
     this.retained = retained;
     this.push({ type: "error", at: new Date().toISOString(), code, message });
   }

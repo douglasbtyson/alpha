@@ -73,7 +73,7 @@ describe("My HQ's in-progress line", () => {
   });
 
   it("says a scoop is in progress, then its title as soon as its report names it", () => {
-    expect(progressLine([running("r", 10)])).toEqual({ id: "r", ids: ["r"], label: "Scoop in progress", titles: [], finding: null, findings: [], step: null, since: at(10) });
+    expect(progressLine([running("r", 10)])).toEqual({ id: "r", ids: ["r"], label: "Scoop in progress", titles: [], finding: null, findings: [], step: null, since: at(10), portrait: null });
     const named: ActiveJob = { ...running("r", 12), subject: "Instagram ad for 90%-off designer handbags" };
     expect(progressLine([named])).toMatchObject({ id: "r", ids: ["r"], label: "Scoop in progress", titles: ["90%-Off Designer Handbags"] });
   });

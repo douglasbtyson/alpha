@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Image, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type HostInstance } from "react-native";
+import { Animated, Easing, Image, LayoutAnimation, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type HostInstance } from "react-native";
 import { CancelPopup, CancelX, useCancelScoop } from "./CancelScoop";
 import { useNow } from "./scoopParts";
-import { PulsingTrio, SectionOrbs } from "./SectionOrbs";
+import { PulsingTrio } from "./SectionOrbs";
 import { useActiveChecks } from "../lib/activeChecks";
 import { progressLine, progressStatus, runningTitle, type ProgressLine as LineState } from "../lib/banner";
 import { brighten, glassLook, withAlpha } from "../lib/glass";
@@ -11,18 +11,21 @@ import { dropCancelled, useCancelledLines, useUnviewed } from "../lib/marksStore
 import { keptTitle } from "../lib/scoopCache";
 import { keptSearch } from "../lib/scoopFilter";
 import { scorePaint } from "../lib/scoreColor";
-import { SECTION_SAID, keptSection, trioRoom, type Section } from "../lib/sections";
+import { feedNote, keptFeed, storyLine } from "../lib/feed";
+import { SECTION_SAID, keptSection, showsFeed, type Section } from "../lib/sections";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
 import { auditTitle } from "../lib/title";
 import { hqLook, rowsInView } from "../lib/travel";
 import { scoopKind } from "../lib/tree";
-import type { RecordSummary } from "../lib/types";
+import type { FeedStory, RecordSummary } from "../lib/types";
 
 /**
- * My HQ's parts (app/history.tsx): its header (the in-progress block with the trio of spheres for its
- * three sections, and the search box) and its one-line rows, each on a glass slab. A scoop's screen draws My HQ with these same parts while the
- * view moves between them (`HqStandIn`), so My HQ looks exactly as it is, whole, the whole way.
+ * My HQ's parts (app/history.tsx): its header (the block a scoop in progress shows in, a third of the
+ * page tall, and the search box), its one-line scoop rows and its Trending feed's stories, each on a
+ * glass slab. A scoop's screen draws My HQ with these same parts while the view moves between them
+ * (`HqStandIn`), so My HQ looks exactly as it is, whole, the whole way. The trio of spheres for its
+ * sections is no longer here: it's locked at the top of every page (`SectionBar` in TopBar.tsx).
  */
 
 /** How My HQ's glass rows look in 3D: each leans back a little, so its thickness shows along its bottom edge. */
@@ -31,49 +34,58 @@ export const SLAB_EDGE = SLAB.depth * Math.sin((SLAB.lean * Math.PI) / 180);
 /** The list's padding at the top and sides, the room between rows, and the room under the header. */
 export const LIST = { padTop: 10, padX: 12, gap: 5 + SLAB_EDGE, headGap: 6 };
 
-/** A row's picture: from the server (with its key), or sent with the list. */
+/**
+ * A row's picture: the scoop's portrait (the upright picture of its subject; the owner asked for
+ * portraits in December 2026) when the server has them, else its small picture of the whole
+ * screenshot, from the server (with its key) or sent with the list.
+ */
 export function rowImage(item: RecordSummary, client: { image(path: string): { uri: string; headers?: Record<string, string> } } | null) {
+  if (item.portrait_url && client) return client.image(item.portrait_url);
   return item.thumbnail_url && client ? client.image(item.thumbnail_url) : item.thumbnail ? { uri: item.thumbnail } : null;
 }
 
 /**
- * My HQ's header: the block saying whether any scoops are in progress (or that one was cancelled),
- * with the trio of spheres that stands for its three sections, Posts, My HQ and Products (the owner
- * asked for these in December 2026, in place of the Posts, Products and Score 70+ checkboxes), the
- * search box, and any problem reaching the server (Upload is on the left of the title bar:
- * `TopBarUpload`). Drawn as a stand-in (not `interactive`, without its handlers), nothing in it does
- * anything.
+ * My HQ's header: the block a scoop in progress shows in (or the line saying one was cancelled),
+ * the search box, the line over the Trending feed, and any problem reaching the server (Upload is on
+ * the left of the title bar: `TopBarUpload`; the trio of spheres is above, at the top of every page).
+ * Drawn as a stand-in (not `interactive`, without its handlers), nothing in it does anything.
  */
 export function HqHeader({
   server,
   section,
   search,
   error,
-  onSection,
   onSearch,
   onHeight,
   line,
+  note,
   interactive = false,
 }: {
   server: boolean;
-  /** The section listed: Posts, My HQ (every scoop) or Products. */
+  /** The section shown: Posts, My HQ (the Trending feed) or Products. */
   section: Section;
   search: string;
   error: string | null;
-  onSection?(next: Section): void;
   onSearch?(text: string): void;
   /** Told the header's height, with the room under it. */
   onHeight?(h: number): void;
-  /** While a scoop that has just finished moves from the in-progress line into the list (`LineArrival`). */
+  /** While a scoop that has just finished moves from the in-progress block into its list (`LineArrival`). */
   line?: LineArrival | null;
-  /** My HQ itself (not a stand-in): the orange ✕ cancels, and the floating spheres jostle when tapped. */
+  /** The line over the Trending feed ("Trending for you · updated 2 hr ago"), when the feed is showing. */
+  note?: string | null;
+  /** My HQ itself (not a stand-in): the orange ✕ cancels. */
   interactive?: boolean;
 }) {
   const c = useColors();
   return (
     <View style={styles.head} onLayout={onHeight ? (e) => onHeight(e.nativeEvent.layout.height + LIST.headGap) : undefined}>
-      {server ? <ProgressLine arrival={line ?? null} interactive={interactive} section={section} onSection={interactive ? onSection : undefined} /> : null}
+      {server ? <ProgressBlock arrival={line ?? null} interactive={interactive} /> : null}
       {server ? <SearchBox value={search} onChange={onSearch} section={section} /> : null}
+      {note ? (
+        <Text style={[styles.note, { color: c.text2 }]} numberOfLines={1} accessibilityRole="header">
+          {note}
+        </Text>
+      ) : null}
       {error ? (
         <Text style={[styles.error, { color: c.tone.bad }]} accessibilityRole="alert">
           {error}
@@ -83,54 +95,82 @@ export function HqHeader({
   );
 }
 
+/** How tall the in-progress block is: a third of My HQ's page (the owner asked for this in December 2026), within reason. */
+export function blockHeight(pageH: number): number {
+  return Math.round(Math.max(BLOCK.min, Math.min(BLOCK.max, pageH / 3)));
+}
+
 /**
- * The block at the top of My HQ saying whether any scoops are in progress (the owner asked for it in
- * December 2026, in place of the status banner there, whose coming and going made the list jump):
- * five lines tall (the owner asked for three in December 2026, and for five soon after). While one
- * runs: an orange ✕, then "Scoop in progress" (or how many) in teal and each one's title as soon as
- * its report names it ("Scoop in progress: Shark on Flooded I-95"); under that, on three lines, the
- * newest one's key findings as they're written, the newest first (before any, the verdict's
- * headline); and on the fifth, how long it has run and what it's doing ("24s · Searched: “shark
- * flooded highway”"). Scoops in progress have no screen of their own: they process here, and move
- * into the list when they're done (the owner asked for this in December 2026). The orange ✕ asks
- * "Cancel Scoop?" and cancels the newest one (`CancelScoop.tsx`); the block then says "Cancelled
- * scoop: …" until its ✕ is tapped again.
+ * The block at the top of My HQ a scoop in progress shows in (the owner asked in December 2026 for
+ * it to take a third of the page, under the spheres, in place of a block five lines tall that was
+ * always there): on its left, the **portrait of what's being scooped**, the screenshot cropped
+ * upright without the phone's bars, and to the scoop's subject as soon as the report has said where
+ * it is (the owner asked for this in December 2026; your troonooz server makes it, `portrait_url`);
+ * beside it, an orange ✕, then "Scoop in progress" (or how many) in teal and each one's title as
+ * soon as its report names it; under that, the newest one's key findings as they're written, the
+ * newest first, as many lines as there's room for (before any, the verdict's headline); and on the
+ * last line, how long it has run and what it's doing ("24s · Searched: “shark flooded highway”"),
+ * with three small spheres growing and shrinking in turn. Scoops in progress have no screen of
+ * their own: they process here. The orange ✕ asks "Cancel Scoop?" and cancels the newest one
+ * (`CancelScoop.tsx`); a line then says "Cancelled scoop: …" until its ✕ is tapped again.
  *
- * The trio of spheres lives here too (`SectionOrbs`; the owner asked for it in December 2026): blue
- * for Posts, green for My HQ, purple for Products, lined up side by side, the one for the section
- * you're on enlarged with its name above it; tap one or swipe across them to change section. With
- * no scoop in progress there are no words, just the trio in the middle, floating; with one in
- * progress the trio is smaller, on the right of the words, its spheres growing and shrinking one
- * after another. The block is always there, always five lines tall, so the list never moves when a
- * scoop starts, finishes or is cancelled. When one finishes while My HQ is on screen, the block holds
- * it until its row is ready, and the scoop then moves down into the list (`LineArrival`,
- * `ArrivingLine`).
+ * With no scoop in progress the block isn't there, and whatever is under it (the Trending feed, or
+ * a section's scoops) has the page; it opens and closes with a short slide. When a scoop finishes
+ * while My HQ is on screen, the block holds it until its row is ready, My HQ changes to the scoop's
+ * section (Posts or Products), and the scoop moves down into the list (`LineArrival`, `ArrivingLine`).
  */
-function ProgressLine({ arrival, interactive, section, onSection }: { arrival: LineArrival | null; interactive: boolean; section: Section; onSection?(next: Section): void }) {
+function ProgressBlock({ arrival, interactive }: { arrival: LineArrival | null; interactive: boolean }) {
   const c = useColors();
-  const { reduceMotion } = useSettings();
+  const { reduceMotion, client } = useSettings();
   const { jobs } = useActiveChecks();
   const cancelled = useCancelledLines();
   const cancel = useCancelScoop();
-  // The block is as wide as the list.
-  const { width: windowW } = useWindowDimensions();
-  const blockW = windowW - 2 * LIST.padX;
+  const { width: windowW, height: windowH } = useWindowDimensions();
   const [asking, setAsking] = useState<{ id: string; title: string | null } | null>(null);
-  // A scoop just cancelled leaves the line at once, before the server's list catches up.
+  // A scoop just cancelled leaves the block at once, before the server's list catches up.
   const live = useMemo(() => (cancelled.length ? jobs.filter((j) => !cancelled.some((x) => x.id === j.id)) : jobs), [jobs, cancelled]);
   // Held as it was while the scoop that has just finished waits for its row; then as it is now,
   // fading in as the scoop moves away.
   const line = arrival?.held ?? progressLine(live, keptTitle);
   // How long it has run ticks on every second.
   const now = useNow(Boolean(line) && !arrival?.held);
-  // A scoop you cancelled says so on the line, the newest first, until its ✕ is tapped again.
+  // A scoop you cancelled says so, the newest first, until its ✕ is tapped again.
   const notice = arrival?.held ? null : (cancelled[0] ?? null);
   const said = notice ? `Cancelled scoop${notice.title ? `: ${notice.title}` : ""}` : !line ? "No scoops in progress" : progressSaid(line, now);
   const newest = line ? live.find((j) => j.id === line.id) : undefined;
   const canCancel = Boolean(line && interactive && !arrival?.held);
-  return (
-    <View style={styles.progress}>
-      <Animated.View style={[styles.progressRow, arrival?.fade ? { opacity: arrival.fade } : null]}>
+  // The block is there while a scoop is in progress (or moving into its list), and a line while one
+  // says it was cancelled; it opens and closes with a short slide, moving what's under it.
+  const want: "block" | "line" | "none" = line || arrival ? "block" : notice ? "line" : "none";
+  const [open, setOpen] = useState(want);
+  useEffect(() => {
+    if (want === open) return;
+    if (interactive && !reduceMotion) LayoutAnimation.configureNext({ duration: BLOCK.openMs, update: { type: LayoutAnimation.Types.easeInEaseOut }, create: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity }, delete: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity } });
+    setOpen(want);
+  }, [want, open, interactive, reduceMotion]);
+  const blockH = blockHeight(hqLook().box?.h ?? windowH - 170);
+  const wordsH = blockH - 2 * BLOCK.pad;
+  shownWordsH = wordsH;
+  // The portrait is upright (3:4), but never more than about a third of the block's width, so the words keep their room.
+  const portraitW = Math.round(Math.min(wordsH * 0.75, (windowW - 2 * LIST.padX) * BLOCK.portrait));
+  // The portrait keeps showing once loaded, while the scoop moves into its list (its address stops answering when the scoop ends).
+  const portrait = line?.portrait && client ? client.image(line.portrait) : null;
+  const look = glassLook(c.accent, c.glass, "strong");
+  const popup = interactive ? (
+    <CancelPopup
+      visible={asking !== null}
+      onClose={() => setAsking(null)}
+      onYes={() => {
+        const which = asking;
+        setAsking(null);
+        if (which) void cancel(which.id, which.title);
+      }}
+    />
+  ) : null;
+  if (open === "none") return <View accessible accessibilityRole="text" accessibilityLabel={said} style={styles.progressQuiet} />;
+  if (open === "line" || (!line && !arrival)) {
+    return (
+      <View style={styles.cancelled}>
         {notice ? (
           <>
             <CancelX label={`Remove the line for the cancelled scoop${notice.title ? `, ${notice.title}` : ""}`} onPress={interactive ? () => dropCancelled(notice.id) : undefined} />
@@ -139,9 +179,21 @@ function ProgressLine({ arrival, interactive, section, onSection }: { arrival: L
               {notice.title ? <Text style={[styles.progressTitle, { color: c.text2 }]}>{notice.title}</Text> : null}
             </Text>
           </>
-        ) : line ? (
+        ) : null}
+        {popup}
+      </View>
+    );
+  }
+  return (
+    <View style={[styles.block, { height: blockH, backgroundColor: look.fill, backgroundImage: look.sheen, borderColor: look.border, boxShadow: look.shadow }]}>
+      <Animated.View style={[styles.blockRow, arrival?.fade ? { opacity: arrival.fade } : null]}>
+        {line ? (
           <>
-            {/* Beside the first line, the title's. */}
+            {/* The portrait of what's being scooped; until it has loaded (or for a scoop without a picture), the spheres. */}
+            <View style={[styles.blockPortrait, { width: portraitW, height: wordsH, backgroundColor: c.surface2, borderColor: look.border }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+              <PulsingTrio reduceMotion={reduceMotion} />
+              {portrait ? <Image source={portrait} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+            </View>
             <View style={styles.progressX}>
               <CancelX
                 label={line.ids.length > 1 ? "Cancel the newest scoop in progress" : "Cancel this scoop"}
@@ -149,35 +201,12 @@ function ProgressLine({ arrival, interactive, section, onSection }: { arrival: L
               />
             </View>
             <View style={styles.progressFill} accessible accessibilityRole="text" accessibilityLabel={said}>
-              <ProgressWords line={line} now={now} textRef={arrival?.textRef} />
+              <ProgressWords line={line} now={now} height={wordsH} textRef={arrival?.textRef} />
             </View>
           </>
-        ) : (
-          // Nothing in progress: no words, only the spheres (VoiceOver still says so).
-          <View accessible accessibilityRole="text" accessibilityLabel={said} style={styles.progressQuiet} />
-        )}
+        ) : null}
       </Animated.View>
-      {/* The trio of spheres for My HQ's three sections: in the middle at rest, on the right of the words while a scoop is in progress. */}
-      <SectionOrbs
-        section={section}
-        onSection={onSection}
-        away={Boolean(line || notice)}
-        pulsing={Boolean(line)}
-        width={blockW}
-        height={PROGRESS.height}
-        reduceMotion={reduceMotion}
-      />
-      {interactive ? (
-        <CancelPopup
-          visible={asking !== null}
-          onClose={() => setAsking(null)}
-          onYes={() => {
-            const which = asking;
-            setAsking(null);
-            if (which) void cancel(which.id, which.title);
-          }}
-        />
-      ) : null}
+      {popup}
     </View>
   );
 }
@@ -190,23 +219,24 @@ function progressSaid(line: LineState, now: number): string {
 }
 
 /**
- * The in-progress block's five lines of words (the owner asked for three in December 2026, and for
- * five soon after): what's being scooped ("Scoop in progress: Shark on Flooded I-95"), on two lines
- * when the title needs them; then the newest one's key findings, the newest first, each starting a
- * line of its own and running on as far as there's room (three lines, or two under a two-line
- * title: "Photo origin: First posted in 2011", or the verdict's headline before any key finding is
- * written); and on the last line, how far it has got ("24s · Writing the report"), each cut with "…"
- * when it doesn't fit. The first and last lines keep their places, so nothing jumps as findings come
- * in. `textRef`: the first line, where a finished scoop's move into the list starts.
+ * The in-progress block's words: what's being scooped ("Scoop in progress: Shark on Flooded I-95"),
+ * on two lines when the title needs them; then the newest one's key findings, the newest first, each
+ * starting a line of its own, on as many lines as the block's height leaves ("Photo origin: First
+ * posted in 2011", or the verdict's headline before any key finding is written); and on the last
+ * line, how far it has got ("24s · Writing the report"), each cut with "…" when it doesn't fit. The
+ * first and last lines keep their places, so nothing jumps as findings come in. `textRef`: the first
+ * line, where a finished scoop's move into its list starts.
  */
-function ProgressWords({ line, now, textRef }: { line: LineState; now: number; textRef?: (view: HostInstance | null) => void }) {
+function ProgressWords({ line, now, height, textRef }: { line: LineState; now: number; height: number; textRef?: (view: HostInstance | null) => void }) {
   const c = useColors();
+  const { reduceMotion } = useSettings();
   const titles = line.titles.join(", ");
   const found = line.findings;
   // How many lines the title takes (the iPhone says; a browser doesn't, and the findings are then cut where their room ends).
   const [titleLines, setTitleLines] = useState(1);
+  const foundLines = Math.max(1, Math.floor((height - titleLines * PROGRESS.title - PROGRESS.sub - 6) / PROGRESS.sub));
   return (
-    <View style={styles.progressWords}>
+    <View style={{ height }}>
       <Text
         ref={textRef}
         style={[styles.progressText, { color: c.accent }]}
@@ -217,7 +247,7 @@ function ProgressWords({ line, now, textRef }: { line: LineState; now: number; t
         {titles ? <Text style={[styles.progressTitle, { color: c.text }]}>{titles}</Text> : null}
       </Text>
       <View style={styles.progressFound}>
-        <Text style={[styles.progressSub, { color: found.length ? c.text2 : c.text3 }]} numberOfLines={PROGRESS.found - (titleLines - 1)}>
+        <Text style={[styles.progressSub, { color: found.length ? c.text2 : c.text3 }]} numberOfLines={foundLines}>
           {found.length
             ? found.map((f, i) => (
                 <Text key={i}>
@@ -229,9 +259,12 @@ function ProgressWords({ line, now, textRef }: { line: LineState; now: number; t
             : "Looking for key findings…"}
         </Text>
       </View>
-      <Text style={[styles.progressSub, styles.progressStatus, { color: c.text3 }]} numberOfLines={1}>
-        {progressStatus(line, now)}
-      </Text>
+      <View style={styles.progressLast}>
+        <Text style={[styles.progressSub, styles.progressStatus, styles.progressFill, { color: c.text3 }]} numberOfLines={1}>
+          {progressStatus(line, now)}
+        </Text>
+        <PulsingTrio reduceMotion={reduceMotion} size={7} />
+      </View>
     </View>
   );
 }
@@ -292,7 +325,7 @@ export function ArrivingLine({ t, from, to, held, row }: { t: Animated.Value; fr
     <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[styles.arriving, move.place]}>
       {/* All of the block's lines leave together, the first moving onto the row's line. */}
       <Animated.View style={[styles.arrivingText, { width: from.w }, move.leaving]}>
-        <ProgressWords line={held} now={now} />
+        <ProgressWords line={held} now={now} height={shownWordsH} />
       </Animated.View>
       <Animated.Text style={[styles.rowLine, styles.arrivingText, { width: to.w }, move.arriving]} numberOfLines={1}>
         <Text style={[styles.rowTime, { color: c.text3 }]}>{rowTime(row.created_at)}</Text>
@@ -457,6 +490,68 @@ export function ReportRow({
 }
 
 /**
+ * One story on My HQ's Trending feed (the owner asked for the feed in December 2026): its page's own
+ * picture (or its source's initial), its headline in bold on two lines at most, what it's about on
+ * one line, and under it, in light blue, the interest of yours it was chosen for, who published it
+ * and when ("Storm Hoaxes · AP News · 2 days ago"). It sits on a green glass slab, My HQ's color,
+ * leaning back like a scoop's row. Tap it to open its page. Without `onOpen` (a stand-in), tapping
+ * it does nothing.
+ */
+export function FeedRow({ story, onOpen }: { story: FeedStory; onOpen?(story: FeedStory): void }) {
+  const c = useColors();
+  const look = glassLook(c.hue.green, c.glass);
+  const [failed, setFailed] = useState(false);
+  const from = story.source || story.site;
+  return (
+    <View style={styles.slab}>
+      {Array.from({ length: SLAB.slices }, (_, i) => {
+        const f = (i + 1) / SLAB.slices;
+        return <View key={i} pointerEvents="none" style={[styles.edge, { top: SLAB_EDGE * f, bottom: -SLAB_EDGE * f, borderColor: look.edge, backgroundColor: i === SLAB.slices - 1 ? look.back : "transparent" }]} />;
+      })}
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`${story.title}. ${story.what} ${storyLine(story)}.`}
+        accessibilityHint="Opens the story"
+        onPress={onOpen ? () => onOpen(story) : undefined}
+        style={({ pressed }) => [styles.story, { backgroundColor: look.fill, backgroundImage: look.sheen, borderColor: look.border, boxShadow: look.shadow, opacity: pressed ? 0.8 : 1 }]}
+      >
+        {story.image && !failed ? (
+          <Image source={{ uri: story.image }} style={[styles.storyThumb, { backgroundColor: c.surface2 }]} onError={() => setFailed(true)} />
+        ) : (
+          <View style={[styles.storyThumb, styles.storyInitial, { backgroundColor: c.surface2 }]}>
+            <Text style={[styles.storyLetter, { color: c.text3 }]}>{(from.replace(/^[^A-Za-z0-9]+/, "")[0] ?? "•").toUpperCase()}</Text>
+          </View>
+        )}
+        <View style={styles.storyText}>
+          <Text style={[styles.storyTitle, { color: c.text }]} numberOfLines={2}>
+            {story.title}
+          </Text>
+          {story.what ? (
+            <Text style={[styles.storyWhat, { color: c.text2 }]} numberOfLines={1}>
+              {story.what}
+            </Text>
+          ) : null}
+          <Text style={[styles.storyLine, { color: c.link }]} numberOfLines={1}>
+            {storyLine(story)}
+          </Text>
+        </View>
+      </Pressable>
+    </View>
+  );
+}
+
+/** In place of the Trending feed's stories while they're being found, or when there are none: the three spheres (while finding) and what's happening. */
+export function FeedWaiting({ text, finding, reduceMotion }: { text: string; finding: boolean; reduceMotion: boolean }) {
+  const c = useColors();
+  return (
+    <View style={styles.more} accessible accessibilityRole={finding ? "progressbar" : "text"} accessibilityLabel={text}>
+      {finding ? <PulsingTrio reduceMotion={reduceMotion} /> : null}
+      <Text style={[styles.moreText, styles.waitingText, { color: c.text2 }]}>{text}</Text>
+    </View>
+  );
+}
+
+/**
  * At the bottom of My HQ's list while 20 more scoops come from your troonooz server (the owner asked
  * for this in December 2026): the three spheres in a row, growing and shrinking one after another
  * (in place of circling, as the owner asked in December 2026), with "More loading..." under them.
@@ -512,64 +607,81 @@ function Sparkle({ color, reduceMotion }: { color: string; reduceMotion: boolean
 
 /**
  * My HQ as it was last seen (lib/travel.ts: `hqLook`), for a scoop's screen to draw during the move:
- * its header and the rows in view, scrolled `scroll` points, each where it was, made of the same
- * parts as My HQ itself. Nothing in it can be tapped.
+ * its header and, under it, the rows in view (scrolled `scroll` points, each where it was) or the
+ * Trending feed's first stories, made of the same parts as My HQ itself. Nothing in it can be tapped.
  */
 export function HqStandIn({ scroll, height }: { scroll: number; height: number }) {
   const { server, client } = useSettings();
   const look = hqLook();
   const rows = rowsInView(look, scroll, height);
+  const section = keptSection();
+  const feed = showsFeed(section, keptSearch()) ? keptFeed() : null;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <View style={[styles.standIn, { top: look.padTop - scroll }]}>
-        <HqHeader server={Boolean(server)} section={keptSection()} search={keptSearch()} error={look.error} />
+      <View style={[styles.standIn, styles.standInHead, { top: look.padTop - scroll }]}>
+        <HqHeader server={Boolean(server)} section={section} search={keptSearch()} error={look.error} note={feed ? feedNote(feed, Date.now()) : null} />
+        {/* The feed's stories, as far as fill the page. */}
+        {feed?.stories.slice(0, STAND_IN_STORIES).map((story) => <FeedRow key={story.url} story={story} />)}
       </View>
-      {rows.map(({ row, top }) => (
-        <View key={row.id} style={[styles.standIn, { top }]}>
-          <ReportRow item={row} image={rowImage(row, client)} />
-        </View>
-      ))}
+      {feed
+        ? null
+        : rows.map(({ row, top }) => (
+            <View key={row.id} style={[styles.standIn, { top }]}>
+              <ReportRow item={row} image={rowImage(row, client)} />
+            </View>
+          ))}
     </View>
   );
 }
 
+/** How many of the feed's stories a stand-in draws: more than fill a phone's page. */
+const STAND_IN_STORIES = 10;
+
+/** The in-progress block's lines (points): the title's (one or two), the key findings', and the ✕'s box. */
+const PROGRESS = { title: 20, titleLines: 2, sub: 19, x: 24 };
 /**
- * The in-progress block's five lines (points; the owner asked for five in place of three in December
- * 2026): the title's (one or two), the key findings' (three, or two under a two-line title) and the
- * one for how far it has got, all five, the ✕'s box, and the block's height.
+ * The in-progress block: a third of My HQ's page (the owner asked for this in December 2026), no
+ * shorter or taller than these; its padding; how long it takes to open and close (ms); and the most
+ * of its width the portrait takes.
  */
-const PROGRESS = { title: 20, titleLines: 2, sub: 19, found: 3, words: 20 * 2 + 19 * 3, x: 24, height: 20 * 2 + 19 * 3 + 10 };
-/** The room the words leave on the right for the trio of spheres while a scoop is in progress. */
-const TRIO_ROOM = trioRoom() + 10;
+const BLOCK = { min: 170, max: 300, pad: 10, openMs: 260, portrait: 0.34 };
+/** The words' height as the block last drew them, for the words moving into the list (`ArrivingLine`). */
+let shownWordsH = BLOCK.min - 2 * BLOCK.pad;
 
 // One-line rows (the owner asked for these in December 2026): a small picture, when it ran, the
 // title, and the score, with small margins, each on a glass slab with room under it for its edge.
 export const styles = StyleSheet.create({
   list: { paddingHorizontal: LIST.padX, paddingTop: LIST.padTop, paddingBottom: 80, gap: LIST.gap },
   head: { gap: 8, marginBottom: LIST.headGap },
-  // The in-progress block: always five lines tall (the owner asked for five in December 2026), so the list under it never moves.
-  progress: { height: PROGRESS.height },
-  // Its words, leaving room on the right for the trio of spheres.
-  progressRow: { flexDirection: "row", alignItems: "center", gap: 8, height: PROGRESS.height, paddingLeft: 4, paddingRight: TRIO_ROOM },
-  // With no scoop in progress: no words, just the spheres.
-  progressQuiet: { width: 1, height: 1 },
-  // The ✕ beside the first line (the title's), with the five lines centered in the block's height.
-  progressX: { alignSelf: "flex-start", marginTop: (PROGRESS.height - PROGRESS.words) / 2 + (PROGRESS.title - PROGRESS.x) / 2 },
-  // Right after the ✕, taking the room up to the spheres.
+  // The in-progress block: a third of the page, on glass, the portrait on its left and the words beside it.
+  block: { borderRadius: 14, borderWidth: 1, padding: BLOCK.pad },
+  blockRow: { flex: 1, flexDirection: "row", gap: 8 },
+  // The portrait of what's being scooped: upright (3:4), as tall as the block's words.
+  blockPortrait: { borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  // With no scoop in progress: nothing (VoiceOver still says so).
+  progressQuiet: { width: 1, height: 1, marginBottom: -8 },
+  // A scoop you cancelled: one line, until its ✕ is tapped.
+  cancelled: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 30, paddingLeft: 4 },
+  // The ✕ beside the first line (the title's).
+  progressX: { alignSelf: "flex-start", marginTop: (PROGRESS.title - PROGRESS.x) / 2 },
+  // Right after the ✕, taking the room that's left.
   progressFill: { flex: 1 },
-  // The five lines: the title's one or two at the top, how far it has got at the bottom, and the key findings in the room between.
-  progressWords: { height: PROGRESS.words },
-  progressFound: { flex: 1, overflow: "hidden" },
+  progressFound: { flex: 1, overflow: "hidden", paddingTop: 3 },
   progressText: { fontSize: 16, lineHeight: PROGRESS.title, fontWeight: "600" },
   progressTitle: { fontWeight: "500" },
-  // The key finding, and how far it has got.
+  // The key findings, and how far it has got.
   progressSub: { fontSize: 14, lineHeight: PROGRESS.sub, fontWeight: "500" },
   progressLabel: { fontWeight: "700" },
   progressStatus: { fontVariant: ["tabular-nums"] },
+  // The last line: how far it has got, with three small spheres at its end.
+  progressLast: { flexDirection: "row", alignItems: "center", gap: 8 },
+  // The line over the Trending feed.
+  note: { fontSize: 13, fontWeight: "700", letterSpacing: 0.3, paddingLeft: 4, marginTop: 2 },
   // The words moving from the in-progress line into the list: placed by their move, one over the other.
   arriving: { position: "absolute", left: 0, top: 0 },
   arrivingText: { position: "absolute", left: 0, top: 0 },
   standIn: { position: "absolute", left: LIST.padX, right: LIST.padX },
+  standInHead: { gap: LIST.gap },
   search: { flexDirection: "row", alignItems: "center", gap: 8, height: 40, borderRadius: 20, borderWidth: 1, paddingLeft: 13, paddingRight: 10 },
   lens: { width: 16, height: 16 },
   lensRing: { position: "absolute", left: 0, top: 0, width: 11.5, height: 11.5, borderRadius: 6, borderWidth: 2 },
@@ -583,6 +695,16 @@ export const styles = StyleSheet.create({
   edge: { position: "absolute", left: 0, right: 0, borderRadius: 10, borderWidth: 1 },
   more: { alignItems: "center", gap: 6, paddingTop: 14, paddingBottom: 6 },
   moreText: { fontSize: 14, fontWeight: "600" },
+  waitingText: { textAlign: "center", paddingHorizontal: 24, lineHeight: 20 },
+  // A story on the Trending feed: its picture, then its headline, what it's about, and where it's from.
+  story: { flexDirection: "row", alignItems: "center", gap: 10, padding: 7, borderRadius: 10, borderWidth: 1 },
+  storyThumb: { width: 62, height: 62, borderRadius: 8 },
+  storyInitial: { alignItems: "center", justifyContent: "center" },
+  storyLetter: { fontSize: 24, fontWeight: "800" },
+  storyText: { flex: 1, gap: 1 },
+  storyTitle: { fontSize: 15, lineHeight: 19, fontWeight: "700" },
+  storyWhat: { fontSize: 13, lineHeight: 17 },
+  storyLine: { fontSize: 12.5, lineHeight: 16, fontWeight: "600" },
   // A new scoop's sparkle, over the row's top-left corner.
   sparkle: { position: "absolute", left: -8, top: -11, width: 30, height: 26 },
   sparkleBig: { position: "absolute", left: 0, top: 0, fontSize: 17, lineHeight: 20, color: "#ffffff" },

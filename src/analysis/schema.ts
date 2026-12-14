@@ -1,4 +1,5 @@
 import * as z from "zod/v4";
+import { boxFrom } from "./portrait.js";
 import { cleanPlatform, lessViral, onlyAboutBeingAnAd, titleWithoutViral, withoutDevice, withoutDeviceLead } from "./wording.js";
 
 /**
@@ -316,6 +317,18 @@ export const ReportSchema = z.object({
       .string()
       .describe('What evidence would move the score higher, in one short sentence. "" if nothing could, or for nothing_to_check.'),
   }),
+  portrait: z
+    .object({
+      x: z.number().describe("Its left edge, in percent of the picture's width (0-100)."),
+      y: z.number().describe("Its top edge, in percent of the picture's height (0-100)."),
+      w: z.number().describe("Its width, in percent of the picture's width."),
+      h: z.number().describe("Its height, in percent of the picture's height."),
+    })
+    // A box that's missing or malformed is just no box: never a reason to reject the report.
+    .catch({ x: 0, y: 0, w: 0, h: 0 })
+    .describe(
+      "Where, in the first picture you were given, the main subject of this scoop is shown: the post's own photo or video frame, or the product's picture, as a box. The app crops the picture to it for the scoop's portrait, so leave out the phone's status bar, the app's buttons and menus, comments, and other posts or ads around it. When the material has no photo of its own, the box around the post's or listing's main text. All four 0 when you were given no picture.",
+    ),
   synopsis: z
     .string()
     .describe(
@@ -505,6 +518,8 @@ export function normalizeReport(report: Report): Report {
       .slice(0, MAX_QUESTIONS),
     other_foci: otherFoci(report.other_foci, report.content.subject ?? ""),
     product_page: sellsSomething(report) ? httpUrl(report.product_page) : "",
+    // A box that can't be used (too small, or none given) is kept as no box.
+    portrait: boxFrom(report.portrait) ?? { x: 0, y: 0, w: 0, h: 0 },
     summary: lessViral(report.summary.trim()),
     content: {
       ...report.content,

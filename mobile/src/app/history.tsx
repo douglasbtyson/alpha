@@ -12,17 +12,19 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
-import { ARRIVING, ArrivingLine, HqHeader, LIST, MoreLoading, ReportRow, rowImage, styles as hq, type LineArrival, type RowArrival, type Spot } from "../components/HqList";
+import { ARRIVING, ArrivingLine, FeedRow, FeedWaiting, HqHeader, LIST, MoreLoading, ReportRow, rowImage, styles as hq, type LineArrival, type RowArrival, type Spot } from "../components/HqList";
 import { ScoopHeadline } from "../components/ScoopHeadline";
 import { StarField } from "../components/StarField";
 import { TravelLayer, slideOnceOpen, useTravel } from "../components/Travel";
 import { Body } from "../components/ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import { justFinished, progressLine, type ProgressLine } from "../lib/banner";
+import { FEED_POLL_MS, feedEmpty, feedNote, feedProblem, keepFeed, keptFeed } from "../lib/feed";
+import { openLink } from "../lib/links";
 import { useCancelledLines } from "../lib/marksStore";
 import { keptTitle, prefetchRecord } from "../lib/scoopCache";
 import { keepSearch, keptSearch, searchResults } from "../lib/scoopFilter";
-import { emptySection, inSection, keepSection, keptSection, sectionWay, type Section } from "../lib/sections";
+import { emptySection, inSection, keepSection, keptSection, onSection, sectionOf, sectionWay, showsFeed, type Section } from "../lib/sections";
 import { useSettings } from "../lib/settings";
 import { tap } from "../lib/tap";
 import { useColors } from "../lib/theme";
@@ -47,7 +49,7 @@ import {
   type Trip,
 } from "../lib/travel";
 import { scoopKind } from "../lib/tree";
-import type { RecordSummary } from "../lib/types";
+import type { FeedAnswer, FeedStory, RecordSummary } from "../lib/types";
 
 /** How long after the last letter typed My HQ asks your troonooz server to search (ms). */
 const SEARCH_WAIT_MS = 300;
@@ -76,6 +78,9 @@ const LIST_MORE = { first: 50, step: 20, showMs: 700 };
  */
 const SWAP = { outMs: 110, inMs: 210, slide: 46 };
 
+/** What My HQ lists: a scoop's row (Posts, Products, or a search), or a story on the Trending feed (My HQ). */
+type Item = { key: string; scoop: RecordSummary; story?: undefined } | { key: string; story: FeedStory; scoop?: undefined };
+
 /** A scoop that has just finished, on its way from the in-progress line into the list. */
 interface Arrival {
   id: string;
@@ -91,17 +96,21 @@ interface Arrival {
 const measure = (view: HostInstance) => new Promise<Spot>((resolve) => view.measureInWindow((x, y, w, h) => resolve({ x, y, w, h })));
 
 /**
- * My HQ (called Home until the owner renamed it in December 2026, and My Scoops before that): every
- * scoop on the server, newest first, 50 at first and 20 more each time the list is scrolled to its
- * bottom, under its in-progress block (where scoops in progress process, with no screen of their own),
- * with the trio of spheres for its three sections (Posts, My HQ, Products: lib/sections.ts), and its
- * search box (Upload is on the left of its title bar: `TopBarUpload`). It floats in the
- * same starry sky as the scoops (the owner asked for this in December 2026): the rows are glass slabs,
- * and the stars drift behind them as the list scrolls. My HQ lives in the middle of the 3D world,
- * product scoops to its right and post scoops to its left, each joined to its row by a level arm (the
- * owner asked for these in December 2026): tap one and the view pulls back a little, travels on a
- * slant along the lit arm with My HQ and the scoop's headline both whole, and closes in on the scoop,
- * which then unfolds into its briefing (lib/travel.ts); going back to My HQ runs it backward.
+ * My HQ (called Home until the owner renamed it in December 2026, and My Scoops before that). Since
+ * mid-December 2026 (the owner asked for all of this) it has three sections, chosen with the trio
+ * of spheres locked at the top of every page (lib/sections.ts, `SectionBar` in TopBar.tsx): **My
+ * HQ** itself shows the **Trending feed**, recent stories chosen by what you've scooped
+ * (lib/feed.ts), in place of the list of scoops; **Posts** and **Products** list your scoops, newest
+ * first, 50 at first and 20 more each time the list is scrolled to its bottom. A scoop in progress
+ * shows in a block a third of the page tall at the top, with the portrait of what's being scooped,
+ * and when it's done My HQ changes to its section and the scoop moves into the list there. The
+ * search box searches every scoop from My HQ, and the section's own from Posts or Products (Upload
+ * is on the left of the title bar: `TopBarUpload`). It floats in the same starry sky as the scoops:
+ * the rows are glass slabs, and the stars drift behind them as the list scrolls. My HQ lives in the
+ * middle of the 3D world, product scoops to its right and post scoops to its left, each joined to
+ * its row by a level arm: tap one and the view pulls back a little, travels on a slant along the
+ * lit arm with My HQ and the scoop's headline both whole, and closes in on the scoop, which then
+ * unfolds into its briefing (lib/travel.ts); going back to My HQ runs it backward.
  */
 export default function History() {
   const c = useColors();
@@ -143,11 +152,14 @@ export default function History() {
       clearTimeout(timer);
     };
   }, [search, client]);
+  // My HQ's own section shows the Trending feed, unless something is typed in its search box (which searches every scoop).
+  const feedOn = showsFeed(listed, search);
   const shown = useMemo(() => {
+    if (feedOn) return [];
     const every = reports ?? [];
     const all = searching ? searchResults(every, found && found.search === search.trim() ? found.reports : null, search) : every;
     return all.filter((r) => inSection(r, listed));
-  }, [reports, listed, search, searching, found]);
+  }, [reports, listed, search, searching, found, feedOn]);
   // How far the list has scrolled, for the stars behind it (on the phone's animation thread), and here.
   const scrolled = useRef(new Animated.Value(0)).current;
   const scrollY = useRef(0);
@@ -333,6 +345,8 @@ export default function History() {
   travelNow.current = travel;
   const lineText = useRef<HostInstance | null>(null);
   const arrivingLine = useRef<HostInstance | null>(null);
+  // The rows are sliding out and in for a change of section.
+  const swapping = useRef(false);
   const jobsBefore = useRef(activeJobs);
   // Before the line is drawn without it, so the line never shows it gone and back.
   useLayoutEffect(() => {
@@ -362,15 +376,19 @@ export default function History() {
     return () => clearTimeout(timer);
   }, [arrival, endArrival]);
   useEffect(() => {
-    if (arrival && !arrival.fly && reports?.some((r) => r.id === arrival.id) && !shown.some((r) => r.id === arrival.id)) endArrival();
-  }, [arrival, reports, shown, endArrival]);
+    // Its row came, in the section it belongs to, but isn't listed there: nothing to move onto. (While
+    // My HQ is still changing to its section, its row is on its way.)
+    const row = arrival && !arrival.fly ? reports?.find((r) => r.id === arrival.id) : undefined;
+    if (row && sectionOf(row) === listed && !shown.some((r) => r.id === row.id)) endArrival();
+  }, [arrival, reports, shown, listed, endArrival]);
   /** Its row is laid out: measures where the move starts (the line's words) and ends (the row's), and sets it off. */
   const startArrival = useCallback(() => {
     const a = arrivalNow.current;
     const from = lineText.current;
     const to = arrivingLine.current;
     const row = shownNow.current.find((r) => r.id === a?.id);
-    if (!a || a.fly || !from || !to || !row) return;
+    // Not while the rows are sliding in after a change of section: they're measured once they've settled.
+    if (!a || a.fly || !from || !to || !row || swapping.current) return;
     void Promise.all([measure(from), measure(to)]).then(([start, end]) => {
       if (arrivalNow.current !== a) return;
       if (!start.w || !end.w) return endArrival();
@@ -427,35 +445,65 @@ export default function History() {
   );
 
   /**
-   * Changes section, from a tap on its sphere or a swipe across them. Posts is to My HQ's left and
-   * Products to its right, as in the sky: going right, the rows slide away to the left and the new
-   * section's come in from the right, and the other way going left.
+   * Changes section, from a tap on its sphere or a swipe across them (at the top of every page), or
+   * because a scoop has just finished and My HQ goes to where it lives (`keep`: the scoop's move into
+   * its list carries on). Posts is to My HQ's left and Products to its right, as in the sky: going
+   * right, the rows slide away to the left and the new section's come in from the right, and the
+   * other way going left.
    */
   const choose = useCallback(
-    (next: Section) => {
+    (next: Section, keep = false) => {
       const way = sectionWay(sectionNow.current, next);
       if (!way) return;
-      tap();
+      if (!keep) tap();
       sectionNow.current = next;
       keepSection(next);
       setSection(next);
-      endArrival();
+      if (!keep) endArrival();
       if (reduceMotion) {
         swap.setValue(0);
         setListed(next);
         return;
       }
       swap.stopAnimation();
+      swapping.current = true;
       Animated.timing(swap, { toValue: -way, duration: SWAP.outMs, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(({ finished }) => {
         // Overtaken by another change of section: that one carries on from here.
         if (!finished) return;
         setListed(sectionNow.current);
         swap.setValue(way);
-        Animated.timing(swap, { toValue: 0, duration: SWAP.inMs, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+        Animated.timing(swap, { toValue: 0, duration: SWAP.inMs, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(({ finished: settled }) => {
+          if (!settled) return;
+          swapping.current = false;
+          // A scoop that has just finished moves onto its row now that the rows have settled.
+          startArrival();
+        });
       });
     },
-    [endArrival, reduceMotion, swap],
+    [endArrival, reduceMotion, swap, startArrival],
   );
+  // The spheres at the top of every page choose the section (lib/sections.ts): My HQ follows.
+  useEffect(() => onSection(() => choose(keptSection())), [choose]);
+
+  // ---- When a scoop is complete, My HQ goes to where it lives: Posts or Products ----
+  // (the owner asked for this in December 2026): once its row has come from your troonooz server,
+  // the section changes, and the scoop moves from the in-progress block onto its row there.
+  const ranBefore = useRef<Set<string>>(new Set());
+  const homeFor = useRef<string | null>(null);
+  useEffect(() => {
+    const was = ranBefore.current;
+    ranBefore.current = new Set(activeJobs.filter((j) => j.status === "running").map((j) => j.id));
+    if (!focusedNow.current || searching) return;
+    const done = activeJobs.find((j) => j.status === "done" && was.has(j.id));
+    if (done) homeFor.current = done.result?.report_id ?? done.id;
+  }, [activeJobs, searching]);
+  useEffect(() => {
+    const row = homeFor.current ? reports?.find((r) => r.id === homeFor.current) : undefined;
+    if (!row) return;
+    homeFor.current = null;
+    if (focusedNow.current) choose(sectionOf(row), true);
+  }, [reports, choose]);
+
   const rowSlide = useMemo(
     () => ({
       opacity: swap.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 1, 0] }),
@@ -506,7 +554,9 @@ export default function History() {
       setMore(list.length >= want);
       // The scoop that has just finished arrives at the top: the rows under it slide down to make room.
       const coming = arrivalNow.current;
-      if (coming && !coming.fly && list.some((r) => r.id === coming.id) && !reportsNow.current?.some((r) => r.id === coming.id)) {
+      const arriving = coming && !coming.fly ? list.find((r) => r.id === coming.id) : undefined;
+      // (Not when My HQ is about to change to the scoop's section: the whole list changes then.)
+      if (arriving && sectionOf(arriving) === sectionNow.current && !reportsNow.current?.some((r) => r.id === arriving.id)) {
         LayoutAnimation.configureNext({ duration: ARRIVE.slideMs, update: { type: LayoutAnimation.Types.easeInEaseOut } });
       }
       setReports(list);
@@ -522,9 +572,50 @@ export default function History() {
     }, [load]),
   );
 
+  // ---- My HQ's Trending feed: recent stories chosen by what you've scooped (lib/feed.ts) ----
+  // (the owner asked for it in December 2026, in place of the list of scoops on My HQ.) Loaded when
+  // My HQ's own section shows, and asked for again every few seconds while new stories are being found.
+  const [feed, setFeed] = useState<FeedAnswer | null>(keptFeed);
+  const [feedError, setFeedError] = useState<string | null>(null);
+  const loadFeed = useCallback(
+    async (fresh = false) => {
+      if (!client) return;
+      try {
+        const answer = await client.feed(fresh);
+        keepFeed(answer);
+        setFeed(answer);
+        setFeedError(null);
+      } catch (err) {
+        setFeedError(feedProblem(err as { message?: string; status?: number }));
+      }
+    },
+    [client],
+  );
+  const onFeed = section === "hq";
+  useFocusEffect(
+    useCallback(() => {
+      if (onFeed) void loadFeed();
+    }, [onFeed, loadFeed]),
+  );
+  useEffect(() => {
+    if (!onFeed || !feed?.finding) return;
+    const timer = setTimeout(() => {
+      if (navigation.isFocused()) void loadFeed();
+    }, FEED_POLL_MS);
+    return () => clearTimeout(timer);
+  }, [onFeed, feed, loadFeed, navigation]);
+  const openStory = useCallback((story: FeedStory) => {
+    tap();
+    openLink(story.url);
+  }, []);
+  const items = useMemo<Item[]>(
+    () => (feedOn ? (feed?.stories ?? []).map((story) => ({ key: `story-${story.url}`, story })) : shown.map((scoop) => ({ key: scoop.id, scoop }))),
+    [feedOn, feed, shown],
+  );
+
   /** At the bottom of the list: 20 more, with the circling spheres and "More loading..." showing meanwhile. */
   const loadMore = useCallback(async () => {
-    if (!client || !more || searching || loadingMoreNow.current) return;
+    if (!client || !more || searching || feedOn || loadingMoreNow.current) return;
     loadingMoreNow.current = true;
     setLoadingMore(true);
     const shownAt = Date.now();
@@ -544,7 +635,7 @@ export default function History() {
       loadingMoreNow.current = false;
       setLoadingMore(false);
     }
-  }, [client, more, searching]);
+  }, [client, more, searching, feedOn]);
 
   // When a scoop finishes (however it was started), show it here.
   const finished = activeJobs
@@ -557,7 +648,8 @@ export default function History() {
 
   const refresh = async () => {
     setRefreshing(true);
-    await load();
+    // Pulling the Trending feed down asks for new stories (your troonooz server finds them at most every ten minutes).
+    await Promise.all([load(), feedOn ? loadFeed(true) : null]);
     setRefreshing(false);
   };
 
@@ -567,7 +659,7 @@ export default function History() {
       section={section}
       search={search}
       error={error}
-      onSection={choose}
+      note={feedOn && server ? feedNote(feed, Date.now()) : null}
       onSearch={setSearch}
       onHeight={(h) => keepHqLook({ headerH: h })}
       line={lineArrival}
@@ -585,8 +677,8 @@ export default function History() {
       <TravelLayer travel={travel} width={width} spark={!reduceMotion} other={scene ? <ScoopHeadline id={standInId} width={width} /> : null}>
         <Animated.FlatList
           style={styles.flex}
-          data={shown}
-          keyExtractor={(r) => r.id}
+          data={items}
+          keyExtractor={(item) => item.key}
           ListHeaderComponent={header}
           contentContainerStyle={hq.list}
           keyboardShouldPersistTaps="handled"
@@ -600,7 +692,9 @@ export default function History() {
           scrollEventThrottle={16}
           refreshControl={server ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.text2} /> : undefined}
           ListEmptyComponent={
-            server && reports ? (
+            server && feedOn ? (
+              <FeedWaiting text={feedEmpty(feed, feedError)} finding={!feedError && (!feed || feed.finding)} reduceMotion={reduceMotion} />
+            ) : server && reports ? (
               <Body muted style={hq.empty}>
                 {searching ? `No ${listed === "posts" ? "post scoops" : listed === "products" ? "product scoops" : "scoops"} match “${search.trim()}”.` : emptySection(listed, reports.length > 0)}
               </Body>
@@ -609,14 +703,18 @@ export default function History() {
           renderItem={({ item, index }) => (
             // The rows slide away and in together when the section changes.
             <Animated.View style={rowSlide}>
-              <ReportRow
-                item={item}
-                image={rowImage(item, client)}
-                views={rowViews}
-                onOpen={openScoop}
-                onHeight={index === 0 ? (h) => keepHqLook({ rowH: h, gap: LIST.gap, padTop: LIST.padTop }) : undefined}
-                arrive={arrival && item.id === arrival.id ? rowArrival : null}
-              />
+              {item.story ? (
+                <FeedRow story={item.story} onOpen={openStory} />
+              ) : (
+                <ReportRow
+                  item={item.scoop}
+                  image={rowImage(item.scoop, client)}
+                  views={rowViews}
+                  onOpen={openScoop}
+                  onHeight={index === 0 ? (h) => keepHqLook({ rowH: h, gap: LIST.gap, padTop: LIST.padTop }) : undefined}
+                  arrive={arrival && item.scoop.id === arrival.id ? rowArrival : null}
+                />
+              )}
             </Animated.View>
           )}
           extraData={arrival}
@@ -627,6 +725,10 @@ export default function History() {
           ListFooterComponent={loadingMore ? <MoreLoading reduceMotion={reduceMotion} /> : undefined}
         />
       </TravelLayer>
+      {/* Always following the rows' slide: when a change of section replaces every row at once (the
+          Trending feed's stories for a section's scoops), the slide would otherwise have nothing
+          following it for a moment, which stops it, leaving the new rows invisible. */}
+      <Animated.View pointerEvents="none" style={[styles.follow, rowSlide]} />
       {arrival?.fly ? <ArrivingLine t={arrival.t} from={arrival.fly.from} to={arrival.fly.to} held={arrival.held} row={arrival.fly.row} /> : null}
     </View>
   );
@@ -634,4 +736,5 @@ export default function History() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  follow: { position: "absolute", left: 0, top: 0, width: 1, height: 1 },
 });

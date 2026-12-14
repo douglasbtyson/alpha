@@ -1,0 +1,145 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import sharp from "sharp";
+import { describe, expect, it } from "vitest";
+import { extractDraft } from "../src/analysis/draft.js";
+import { cleanFeed, feedInstruction, FEED_LIMITS } from "../src/analysis/feed.js";
+import { boxFrom, boxFromDraft, PORTRAIT, picturePortrait, screenshotPortrait, uprightRegion } from "../src/analysis/portrait.js";
+import { normalizeReport } from "../src/analysis/schema.js";
+import { SAMPLE_NEWS_REPORT } from "../src/analysis/demo.js";
+import { FeedKeeper, interestsOf } from "../src/server/feed.js";
+import { portraitPage } from "../src/server/portraits.js";
+import { ReportStore } from "../src/server/store.js";
+import { testConfig } from "./helpers.js";
+
+/** A phone-shaped screenshot: white, with a red photo in its middle. */
+async function screenshot(): Promise<Buffer> {
+  const photo = await sharp({ create: { width: 300, height: 400, channels: 3, background: "#d02020" } }).png().toBuffer();
+  return sharp({ create: { width: 400, height: 860, channels: 3, background: "#ffffff" } })
+    .composite([{ input: photo, left: 50, top: 230 }])
+    .png()
+    .toBuffer();
+}
+
+describe("a scoop's portrait", () => {
+  it("tidies the box the report gives, and leaves out one that can't be used", () => {
+    expect(boxFrom({ x: 10, y: 20, w: 50, h: 40 })).toEqual({ x: 10, y: 20, w: 50, h: 40 });
+    expect(boxFrom({ x: 80, y: -5, w: 50, h: 300 })).toEqual({ x: 80, y: 0, w: 20, h: 100 });
+    expect(boxFrom({ x: 0, y: 0, w: 0, h: 0 })).toBeNull();
+    expect(boxFrom({ x: "1", y: 2, w: 30, h: 30 })).toBeNull();
+    expect(boxFrom(null)).toBeNull();
+  });
+
+  it("reads the box from a report still being written, once it's whole", () => {
+    expect(boxFromDraft('{"verdict":{"rating":"mixed"},"portrait":{"x":12.5,"y":26,"w":75,"h":46},"synopsis":"A')).toEqual({ x: 12.5, y: 26, w: 75, h: 46 });
+    expect(boxFromDraft('{"verdict":{},"portrait":{"x":12.5,"y":2')).toBeNull();
+    const draft = extractDraft('{"verdict":{"true_story_wrong_date":false,"rating":"mixed","trust_score":50,"confidence":"low","tag":"Mixed","headline":"Mixed bag","points":[]},"portrait":{"x":10,"y":20,"w":60,"h":50},"synopsis":"So');
+    expect(draft?.portrait).toEqual({ x: 10, y: 20, w: 60, h: 50 });
+  });
+
+  it("keeps a report whose box is missing or malformed, as no box", () => {
+    expect(normalizeReport({ ...SAMPLE_NEWS_REPORT, portrait: { x: 5, y: 5, w: 2, h: 2 } }).portrait).toEqual({ x: 0, y: 0, w: 0, h: 0 });
+    expect(normalizeReport({ ...SAMPLE_NEWS_REPORT, portrait: { x: 10, y: 20, w: 60, h: 50 } }).portrait).toEqual({ x: 10, y: 20, w: 60, h: 50 });
+  });
+
+  it("makes the box upright around its middle, inside the picture", () => {
+    const r = uprightRegion(400, 860, { x: 12.5, y: 26.7, w: 75, h: 46.5 });
+    expect(r.width / r.height).toBeCloseTo(PORTRAIT.width / PORTRAIT.height, 1);
+    expect(r.left).toBeGreaterThanOrEqual(0);
+    expect(r.left + r.width).toBeLessThanOrEqual(400);
+    // A wide box near the top slides down instead of leaving the picture.
+    const top = uprightRegion(400, 860, { x: 0, y: 0, w: 100, h: 10 });
+    expect(top.top).toBe(0);
+    expect(top.width).toBe(400);
+  });
+
+  it("crops the screenshot to its subject, upright", async () => {
+    const shot = await screenshot();
+    const jpeg = await screenshotPortrait(shot, { x: 12.5, y: 26.7, w: 75, h: 46.5 });
+    const meta = await sharp(jpeg).metadata();
+    expect([meta.width, meta.height]).toEqual([PORTRAIT.width, PORTRAIT.height]);
+    // All photo: its middle and its corners are red, with none of the white screen around it.
+    const { data } = await sharp(jpeg).resize(3, 4, { fit: "fill" }).raw().toBuffer({ resolveWithObject: true });
+    expect(data[0]).toBeGreaterThan(150);
+    expect(data[1]).toBeLessThan(90);
+  });
+
+  it("without a box, still gives an upright picture without the phone's bars", async () => {
+    const meta = await sharp(await screenshotPortrait(await screenshot(), null)).metadata();
+    expect([meta.width, meta.height]).toEqual([PORTRAIT.width, PORTRAIT.height]);
+  });
+
+  it("crops a page's own picture upright, and turns away one too small to show", async () => {
+    const wide = await sharp({ create: { width: 1200, height: 630, channels: 3, background: "#2040d0" } }).jpeg().toBuffer();
+    const meta = await sharp((await picturePortrait(wide))!).metadata();
+    expect([meta.width, meta.height]).toEqual([PORTRAIT.width, PORTRAIT.height]);
+    const tiny = await sharp({ create: { width: 60, height: 60, channels: 3, background: "#2040d0" } }).png().toBuffer();
+    expect(await picturePortrait(tiny)).toBeNull();
+    expect(await picturePortrait(Buffer.from("not a picture"))).toBeNull();
+  });
+
+  it("asks the product's page for its picture, or the page the scoop was made from", () => {
+    const sold = { report: { ...SAMPLE_NEWS_REPORT, vendor: { name: "Shop" }, product_page: "https://shop.example/item" }, input: { page: null } } as never;
+    expect(portraitPage(sold)).toBe("https://shop.example/item");
+    expect(portraitPage({ report: SAMPLE_NEWS_REPORT, input: { page: { url: "https://news.example/story", title: "" } } } as never)).toBe("https://news.example/story");
+    expect(portraitPage({ report: SAMPLE_NEWS_REPORT, input: { page: null } } as never)).toBeNull();
+  });
+});
+
+describe("My HQ's Trending feed", () => {
+  const story = (n: number, source = `Outlet ${n}`) => ({ title: `Story ${n}`, source, what: "What it is", topic: "Storm Hoaxes", url: `https://site${source === "Same" ? "" : n}.example/${n}`, kind: "news", posted: "" });
+  const seen = { has: (url: string) => !url.includes("made-up") };
+
+  it("keeps only stories the searches surfaced, each once, at most two from any one source", () => {
+    const listed = [story(1), story(1), { ...story(2), url: "https://made-up.example/2" }, story(3, "Same"), story(4, "Same"), story(5, "Same"), { ...story(6), title: "A viral story" }];
+    const kept = cleanFeed({ stories: listed }, seen);
+    expect(kept.map((s) => s.url)).toEqual(["https://site1.example/1", "https://site.example/3", "https://site.example/4", "https://site6.example/6"]);
+    expect(kept.at(-1)!.title).not.toMatch(/viral/i);
+    expect(kept[0]).toMatchObject({ site: "site1.example", posted: null, image: null, topic: "Storm Hoaxes" });
+    expect(cleanFeed({ nope: true }, seen)).toEqual([]);
+  });
+
+  it("asks for stories about what the reader has scooped, or what people are checking when they've scooped nothing", () => {
+    const asked = feedInstruction([{ title: "Shark on Flooded I-95", kind: "posts", seen_on: "Facebook", scooped_at: "2026-12-10T10:00:00.000Z" }], "2026-12-14");
+    expect(asked).toContain("Shark on Flooded I-95");
+    expect(asked).toContain(`up to ${FEED_LIMITS.searches} searches`);
+    expect(feedInstruction([], "2026-12-14")).toContain("hasn't scooped anything yet");
+  });
+
+  it("finds a feed when My HQ first asks, keeps it, and finds it again only once it's stale", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "troonooz-feed-"));
+    try {
+      const store = new ReportStore(dir);
+      await store.init();
+      let now = Date.parse("2026-12-14T12:00:00Z");
+      const keeper = new FeedKeeper({ config: testConfig({ dataDir: dir, demo: true }), store, streamer: null, log: () => {}, now: () => now });
+      expect(interestsOf(store, null, true)).toEqual([]);
+      const first = await keeper.get(null);
+      expect(first).toMatchObject({ stories: [], finding: true, found_at: null });
+      await keeper.settled(null);
+      const kept = await keeper.get(null);
+      expect(kept.finding).toBe(false);
+      expect(kept.stories.length).toBeGreaterThanOrEqual(FEED_LIMITS.min);
+      // A pull to refresh too soon finds nothing new; after ten minutes it does; and so does six hours.
+      now += 60_000;
+      expect((await keeper.get(null, true)).finding).toBe(false);
+      now += 10 * 60_000;
+      expect((await keeper.get(null, true)).finding).toBe(true);
+      await keeper.settled(null);
+      now += 60_000;
+      expect((await keeper.get(null)).finding).toBe(false);
+      now += 6 * 3_600_000;
+      expect((await keeper.get(null)).finding).toBe(true);
+      await keeper.settled(null);
+      // Kept on disk: a troonooz that restarts still has it.
+      const again = new FeedKeeper({ config: testConfig({ dataDir: dir, demo: true }), store, streamer: null, log: () => {}, now: () => now });
+      expect((await again.get(null)).stories.length).toBe(kept.stories.length);
+      // Turned off: nothing is found.
+      const off = new FeedKeeper({ config: testConfig({ dataDir: join(dir, "off"), demo: true, feedHours: 0 }), store, streamer: null, log: () => {} });
+      expect(await off.get(null)).toMatchObject({ stories: [], finding: false });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

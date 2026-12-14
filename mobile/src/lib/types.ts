@@ -180,6 +180,8 @@ export interface StoryMember {
 }
 
 export interface AnalysisRecord {
+  /** Where to load the scoop's portrait from (servers from mid-December 2026 on). */
+  portrait_url?: string | null;
   id: string;
   created_at: string;
   duration_ms: number;
@@ -299,6 +301,8 @@ export interface RecordSummary {
   thumbnail: string | null;
   /** Where to load the preview image from, when the list was asked for small payloads. */
   thumbnail_url?: string | null;
+  /** Where to load the scoop's portrait from: the upright picture of its subject (servers from mid-December 2026 on). */
+  portrait_url?: string | null;
   disputed: boolean;
   /** Something sold or promoted, a post or story, or nothing to verify (servers before December 2026 leave it out: see `scoopKind`). */
   kind?: "products" | "posts" | "nothing";
@@ -395,6 +399,8 @@ export interface ActiveJob {
   subject?: string;
   /** While it runs: its key findings as they're written (the last perhaps still being written), for My HQ's in-progress line (servers from mid-December 2026 on). */
   findings?: { label: string; text: string }[];
+  /** While it runs: where to load the screenshot's portrait from; its address changes once it's cropped to the subject (servers from mid-December 2026 on). */
+  portrait_url?: string;
   error?: string;
   /** Why it didn't finish ("cancelled": you cancelled it from My HQ; servers from mid-December 2026 on). */
   error_code?: string;
@@ -445,4 +451,31 @@ export interface PeopleInfo {
   separating: boolean;
   /** Everyone the owner shares troonooz with (empty for anyone but the owner). */
   people: SharedPerson[];
+}
+
+/** One story on My HQ's Trending feed (GET /api/feed): a recent story chosen by what you've scooped. */
+export interface FeedStory {
+  title: string;
+  /** Who published or posted it: "AP News". */
+  source: string;
+  /** What it's about, in about 12 words. */
+  what: string;
+  /** The interest of yours it was chosen for, in a few words ("Storm Hoaxes"). */
+  topic: string;
+  url: string;
+  site: string;
+  kind: string;
+  /** When it was published, as found ("2 days ago"), when known. */
+  posted: string | null;
+  /** The picture its page names for itself, when it has one. */
+  image: string | null;
+}
+
+/** My HQ's Trending feed as your troonooz server keeps it. */
+export interface FeedAnswer {
+  stories: FeedStory[];
+  found_at: string | null;
+  /** New stories are being found now: ask again in a moment. */
+  finding: boolean;
+  problem: string | null;
 }

@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWi
 import { BriefView } from "./CheckTree";
 import { StarField } from "./StarField";
 import { Tree3D } from "./Tree3D";
-import { finishedHead, runningParts, useNow } from "./scoopParts";
+import { finishedHead, portraitOf, runningParts, useNow } from "./scoopParts";
 import { useActiveChecks } from "../lib/activeChecks";
 import { markViewed } from "../lib/marksStore";
 import type { Client } from "../lib/api";
@@ -70,7 +70,7 @@ function StackedScoop({ id, client, state: given, onTurn }: { id: string; client
   const tree = useMemo(() => (record ? buildTree(record) : null), [record]);
 
   if (state.phase === "running" || (record && tree)) {
-    const parts = state.phase === "running" ? runningParts(state, now, c) : { head: finishedHead(record!, tree!, c), brief: tree!.brief };
+    const parts = state.phase === "running" ? runningParts(state, now, c) : { head: finishedHead(record!, tree!, c, undefined, portraitOf(record, client)), brief: tree!.brief };
     return (
       <Tree3D
         head={parts.head}

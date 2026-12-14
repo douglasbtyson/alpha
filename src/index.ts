@@ -10,6 +10,7 @@ import { loadConfig } from "./config.js";
 import { KnowledgeBase } from "./knowledge/base.js";
 import { claudeTriage, demoTriage, type TriageRunner } from "./knowledge/triage.js";
 import { createApp } from "./server/app.js";
+import { livePictures } from "./server/portraits.js";
 import { People, tailscaleStatus } from "./server/people.js";
 import { PushNotifier } from "./server/push.js";
 import { JobStore } from "./server/jobs.js";
@@ -57,7 +58,7 @@ if (config.push) {
 }
 const people = new People(config.dataDir, { enabled: config.people, ownerLogins: config.ownerLogins, readTailnet: tailscaleStatus() });
 await people.init();
-const app = createApp({ config, streamer, claudeConfigured, store, jobs, knowledge, triage: config.storyTriage ? triage : null, push, people });
+const app = createApp({ config, streamer, claudeConfigured, store, jobs, knowledge, triage: config.storyTriage ? triage : null, push, people, pictures: livePictures });
 
 const server = app.listen(config.port, config.host, async (err?: Error) => {
   if (err) return; // Express 5 calls back on errors too; the "error" handler below explains them.
@@ -72,6 +73,9 @@ const server = app.listen(config.port, config.host, async (err?: Error) => {
         `Story check: ${config.knowledge && config.storyTriage ? `${config.triageModel}, alongside each scoop` : "off"}. ` +
         `Ask AI: ${config.askModel} (effort ${config.askEffort}${config.fastMode && supportsFast(config.askModel) ? ", fast mode" : ""}). ` +
         `Similar Products and Trending Posts: ${config.findModel}${config.fastMode && supportsFast(config.findModel) ? " in fast mode" : ""} (Similar Products at effort ${config.productsEffort}, ${config.findEarly ? "the first five found when a scoop is done and five more ahead of each Show More" : "found when tapped"}; Trending Posts at effort ${config.findEffort}, ${config.findEarly ? "found when a scoop is opened" : "found when tapped"}). Web search ${config.webSearchMaxUses > 0 ? "on" : "off"}.`,
+      );
+      console.log(
+        `My HQ's Trending feed: ${config.feedHours > 0 ? `${config.findModel} at effort ${config.findEffort}, found again when My HQ is opened and it is more than ${config.feedHours} hours old (TROONOOZ_FEED_HOURS)` : "off (TROONOOZ_FEED_HOURS=0)"}.`,
     );
   }
   if (!config.people) console.log("People: off (TROONOOZ_PEOPLE=off), so everyone who reaches troonooz shares one list of scoops (My HQ in the app).");

@@ -258,6 +258,31 @@ describe("HTTP API", () => {
       await request(app).get("/api/reports/nope/thumbnail").expect(404);
     });
 
+    it("gives each scoop an upright portrait, and My HQ a Trending feed", async () => {
+      const { app, store } = await makeApp();
+      const res = await request(app).post("/api/analyze").attach("files", await solidPng(390, 844), "post.png").expect(202);
+      await waitForJob(res.body.id);
+      const listed = (await request(app).get("/api/reports?thumbs=url").expect(200)).body.reports[0];
+      expect(listed.portrait_url).toBe(`/api/reports/${res.body.id}/portrait?v=1`);
+      const rec = (await request(app).get(`/api/reports/${res.body.id}`).expect(200)).body;
+      expect(rec.portrait_url).toBe(listed.portrait_url);
+      expect(rec.portrait).toMatchObject({ source: "screenshot", v: 1 });
+      const img = await request(app).get(listed.portrait_url).expect(200);
+      const meta = await sharp(img.body).metadata();
+      expect([meta.format, meta.width, meta.height]).toEqual(["jpeg", 480, 640]);
+      // Finished: the scoop in progress's own portrait is gone, and so is the kept one once the scoop is deleted.
+      await request(app).get(`/api/jobs/${res.body.id}/portrait`).expect(404);
+      await request(app).delete(`/api/reports/${res.body.id}`).expect(204);
+      expect(await store.portrait(res.body.id)).toBeNull();
+      // The feed answers at once, and has its stories a moment later.
+      const first = (await request(app).get("/api/feed").expect(200)).body;
+      expect(first).toMatchObject({ stories: [], finding: true });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const feed = (await request(app).get("/api/feed").expect(200)).body;
+      expect(feed.finding).toBe(false);
+      expect(feed.stories.length).toBeGreaterThan(3);
+    });
+
     it("keeps the original screenshot of each audit and serves it full size", async () => {
       const { app, store } = await makeApp();
       const png = await solidPng(390, 844);

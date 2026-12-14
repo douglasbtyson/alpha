@@ -7,7 +7,7 @@ import { MatchView } from "./Progress";
 import { useMovingHead } from "./ScoopHeadline";
 import { ScoopStack } from "./ScoopStack";
 import { goToMyScoops, showMyHq } from "./TopBar";
-import { finishedHead, runningParts, useNow, type Running } from "./scoopParts";
+import { finishedHead, portraitOf, runningParts, useNow, type Running } from "./scoopParts";
 import { Body, Button, Card } from "./ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import { barWordFor, useBarWord, type BarWord } from "../lib/barWord";
@@ -303,7 +303,7 @@ function Scoop({ id, state, client, onChanged }: { id: string; state: Running | 
       <>
         {/* One scene throughout, so opening a child screen stays in the same 3D scene and starry sky. */}
         <CheckTree
-          head={finishedHead(record, tree, c, root.thumbnail ? () => setViewing(true) : undefined)}
+          head={finishedHead(record, tree, c, root.thumbnail ? () => setViewing(true) : undefined, portraitOf(record, client))}
           brief={tree.brief}
           kids={tree.kids}
           alternatives={tree.alternatives}
