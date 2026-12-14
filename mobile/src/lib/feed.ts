@@ -41,7 +41,7 @@ export function storyLine(s: Pick<FeedStory, "topic" | "source" | "site" | "post
 export function feedEmpty(feed: FeedAnswer | null, error: string | null): string {
   if (error) return error;
   if (!feed || feed.finding) return "Finding stories for you…";
-  return feed.problem ?? "No stories yet. Pull down to look again.";
+  return feed.problem ?? "No stories yet. Swipe up or down and hold to look again.";
 }
 
 /** What to say when the feed can't be loaded: a server from before the feed doesn't know it. */

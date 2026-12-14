@@ -4,8 +4,9 @@ import {
   Animated,
   Easing,
   LayoutAnimation,
-  RefreshControl,
+  PanResponder,
   StyleSheet,
+  Text,
   View,
   useWindowDimensions,
   type HostInstance,
@@ -19,17 +20,19 @@ import { TravelLayer, slideOnceOpen, useTravel } from "../components/Travel";
 import { Body } from "../components/ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import { justFinished, progressLine, type ProgressLine } from "../lib/banner";
+import { HOLD, heldEnd, holdNote } from "../lib/hold";
 import { FEED_POLL_MS, feedEmpty, feedProblem, keepFeed, keptFeed } from "../lib/feed";
 import { openLink } from "../lib/links";
 import { useCancelledLines } from "../lib/marksStore";
 import { keptTitle, prefetchRecord } from "../lib/scoopCache";
 import { keepSearch, keptSearch, searchResults } from "../lib/scoopFilter";
-import { emptySection, inSection, keepSection, keptSection, onSection, sectionOf, sectionWay, showsFeed, type Section } from "../lib/sections";
+import { SECTIONS, emptySection, inSection, keepSection, keptSection, onSection, sectionOf, sectionWay, showsFeed, type Section } from "../lib/sections";
 import { useSettings } from "../lib/settings";
 import { tap } from "../lib/tap";
 import { useColors } from "../lib/theme";
 import {
   TRAVEL,
+  sectionSwipe,
   arrived,
   attachPoint,
   canLeave,
@@ -484,6 +487,26 @@ export default function History() {
   );
   // The spheres at the top of every page choose the section (lib/sections.ts): HQ follows.
   useEffect(() => onSection(() => choose(keptSection())), [choose]);
+  // A swipe across the list changes section too (the owner asked in December 2026 for swipes in
+  // every direction): leftward to the section on the right, rightward to the one on the left, the
+  // rows sliding as when a sphere is tapped. Up and down scroll the list (and, held past its end, refresh it).
+  const chooseNow = useRef(choose);
+  chooseNow.current = choose;
+  const [sectionPan] = useState(() =>
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => !moving.current && Math.abs(g.dx) > 14 && Math.abs(g.dx) > 2 * Math.abs(g.dy),
+      onPanResponderRelease: (_e, g) => {
+        const way = sectionSwipe(g.dx, g.dy);
+        const next = way ? SECTIONS[SECTIONS.indexOf(sectionNow.current) + way] : undefined;
+        if (next) chooseNow.current(next);
+      },
+    }),
+  );
+  // The iPhone's own swipe back slides one screen over another, so HQ doesn't use it (the owner
+  // asked in December 2026 that screens never overlap), except with Reduce Motion, which has no move through the sky.
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: reduceMotion });
+  }, [navigation, reduceMotion]);
 
   // ---- When a scoop is complete, HQ goes to where it lives: Posts or Products ----
   // (the owner asked for this in December 2026): once its row has come from your troonooz server,
@@ -646,12 +669,50 @@ export default function History() {
     if (finished) void load();
   }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const refresh = async () => {
+  // ---- A held swipe refreshes (the owner asked for this in December 2026; lib/hold.ts) ----
+  // Drag the list past its top or its bottom and keep holding: it looks again, new stories for the
+  // Trending feed (your troonooz server finds them at most once a minute) and the list of scoops.
+  const [held, setHeld] = useState<{ end: "top" | "bottom"; state: "holding" | "refreshing" } | null>(null);
+  const dragging = useRef(false);
+  const heldAt = useRef<"top" | "bottom" | null>(null);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refreshNow = useRef<(end: "top" | "bottom") => void>(() => {});
+  refreshNow.current = (end) => {
+    if (refreshing) return;
+    tap();
     setRefreshing(true);
-    // Pulling the Trending feed down asks for new stories (your troonooz server finds them at most every ten minutes).
-    await Promise.all([load(), feedOn ? loadFeed(true) : null]);
-    setRefreshing(false);
+    setHeld({ end, state: "refreshing" });
+    const shownAt = Date.now();
+    void Promise.all([load(), feedOn ? loadFeed(true) : null]).then(async () => {
+      // Long enough to be read, rather than a flash.
+      const left = LIST_MORE.showMs - (Date.now() - shownAt);
+      if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
+      setRefreshing(false);
+      setHeld(null);
+    });
   };
+  const dropHold = useCallback(() => {
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+    heldAt.current = null;
+    setHeld((h) => (h?.state === "holding" ? null : h));
+  }, []);
+  const watchHold = useCallback(
+    (e: NativeScrollEvent) => {
+      const end = dragging.current ? heldEnd(e.contentOffset.y, e.contentSize.height, e.layoutMeasurement.height) : null;
+      if (end === heldAt.current) return;
+      dropHold();
+      if (!end) return;
+      heldAt.current = end;
+      setHeld((h) => h ?? { end, state: "holding" });
+      holdTimer.current = setTimeout(() => {
+        holdTimer.current = null;
+        refreshNow.current(end);
+      }, HOLD.ms);
+    },
+    [dropHold],
+  );
+  useEffect(() => dropHold, [dropHold]);
 
   const header = (
     <HqHeader
@@ -671,7 +732,7 @@ export default function History() {
   // The scoop's screen the move goes to: the main screen's, when it names none.
   const standInId = scene ? (scene.trip.id ?? scoopLook("main")?.id ?? null) : null;
   return (
-    <View ref={page} style={styles.flex} onLayout={() => measurePage()}>
+    <View ref={page} style={styles.flex} onLayout={() => measurePage()} {...sectionPan.panHandlers}>
       <StarField reduceMotion={reduceMotion} drift={scrolled} settle={settle} />
       <TravelLayer travel={travel} width={width} spark={!reduceMotion} other={scene ? <ScoopHeadline id={standInId} width={width} /> : null}>
         <Animated.FlatList
@@ -686,10 +747,17 @@ export default function History() {
             useNativeDriver: true,
             listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
               scrollY.current = e.nativeEvent.contentOffset.y;
+              if (server) watchHold(e.nativeEvent);
             },
           })}
           scrollEventThrottle={16}
-          refreshControl={server ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.text2} /> : undefined}
+          onScrollBeginDrag={() => {
+            dragging.current = true;
+          }}
+          onScrollEndDrag={() => {
+            dragging.current = false;
+            dropHold();
+          }}
           ListEmptyComponent={
             server && feedOn ? (
               <FeedWaiting text={feedEmpty(feed, feedError)} finding={!feedError && (!feed || feed.finding)} reduceMotion={reduceMotion} />
@@ -728,6 +796,11 @@ export default function History() {
           Trending feed's stories for a section's scoops), the slide would otherwise have nothing
           following it for a moment, which stops it, leaving the new rows invisible. */}
       <Animated.View pointerEvents="none" style={[styles.follow, rowSlide]} />
+      {held && !scene ? (
+        <View pointerEvents="none" style={[styles.held, held.end === "top" ? styles.heldTop : styles.heldBottom]} accessible accessibilityLiveRegion="polite">
+          <Text style={[styles.heldText, { color: c.text, backgroundColor: c.surface, borderColor: c.border }]}>{holdNote(held.state, feedOn)}</Text>
+        </View>
+      ) : null}
       {arrival?.fly ? <ArrivingLine t={arrival.t} from={arrival.fly.from} to={arrival.fly.to} held={arrival.held} row={arrival.fly.row} /> : null}
     </View>
   );
@@ -736,4 +809,8 @@ export default function History() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   follow: { position: "absolute", left: 0, top: 0, width: 1, height: 1 },
+  held: { position: "absolute", left: 0, right: 0, alignItems: "center" },
+  heldTop: { top: 10 },
+  heldBottom: { bottom: 64 },
+  heldText: { fontSize: 14, fontWeight: "600", paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, borderWidth: 1, overflow: "hidden" },
 });

@@ -22,7 +22,7 @@ describe("HQ's Trending feed", () => {
   it("says what's happening when there are no stories", () => {
     expect(feedEmpty(null, null)).toBe("Finding stories for you…");
     expect(feedEmpty(feed({ finding: true }), null)).toBe("Finding stories for you…");
-    expect(feedEmpty(feed(), null)).toMatch(/Pull down/);
+    expect(feedEmpty(feed(), null)).toMatch(/hold to look again/);
     expect(feedEmpty(feed({ problem: "Couldn't find any." }), null)).toBe("Couldn't find any.");
     expect(feedProblem({ message: "Unknown API route", status: 404 })).toMatch(/updates itself/);
     expect(feedProblem({ message: "Network request failed" })).toBe("Network request failed");

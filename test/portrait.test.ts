@@ -128,15 +128,15 @@ describe("HQ's Trending feed", () => {
       const kept = await keeper.get(null);
       expect(kept.finding).toBe(false);
       expect(kept.stories.length).toBeGreaterThanOrEqual(FEED_LIMITS.min);
-      // A pull to refresh too soon finds nothing new; after ten minutes it does; and so does six hours.
-      now += 60_000;
+      // A held swipe too soon finds nothing new; after a minute it does; and so does eight hours.
+      now += 30_000;
       expect((await keeper.get(null, true)).finding).toBe(false);
-      now += 10 * 60_000;
+      now += 60_000;
       expect((await keeper.get(null, true)).finding).toBe(true);
       await keeper.settled(null);
-      now += 60_000;
+      now += 7 * 3_600_000;
       expect((await keeper.get(null)).finding).toBe(false);
-      now += 6 * 3_600_000;
+      now += 3_600_000;
       expect((await keeper.get(null)).finding).toBe(true);
       await keeper.settled(null);
       // Kept on disk: a troonooz that restarts still has it.
