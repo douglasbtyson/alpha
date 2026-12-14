@@ -14,8 +14,8 @@ What runs on the server, in Docker:
   127.0.0.1, which is the only place troonooz trusts that header from.
 
 Everything troonooz keeps is in `/opt/troonooz/data`, the same `data` folder as on the PC. The
-server updates itself at 4:00 AM New York time (`update.sh`) and backs up `data` at 3:30 AM
-(`backup.sh`). Running scoops finish before troonooz restarts.
+server checks for a newer version every 15 minutes (`update.sh`), so a merge on GitHub is live
+within about 20 minutes, and backs up `data` at 3:30 AM New York time (`backup.sh`). Running scoops finish before troonooz restarts.
 
 The commands below are for PowerShell on your Windows PC. Replace `SERVER_IP` with the IP address on
 your Droplet's page in DigitalOcean.
@@ -138,7 +138,7 @@ All of these run on the PC.
 | To | Run |
 | --- | --- |
 | See what troonooz is doing | `ssh root@SERVER_IP "cd /opt/troonooz && docker compose logs --tail 50 troonooz"` |
-| Update now instead of at 4:00 AM | `ssh root@SERVER_IP /opt/troonooz/update.sh` |
+| Update now instead of at the next 15-minute check | `ssh root@SERVER_IP /opt/troonooz/update.sh` |
 | Restart troonooz | `ssh root@SERVER_IP "cd /opt/troonooz && docker compose restart troonooz"` |
 | Change a setting | `ssh root@SERVER_IP` then `nano /opt/troonooz/troonooz.env` (Ctrl+O, Enter, Ctrl+X to save), then `cd /opt/troonooz && docker compose up -d` |
 | Back up now | `ssh root@SERVER_IP /opt/troonooz/backup.sh` |
