@@ -42,7 +42,7 @@ describe("report schema", () => {
   });
 
   it("puts the verdict and the one-screen briefing first, in the order it shows, so they are written (and shown) first", () => {
-    expect(Object.keys(schema.properties as object).slice(0, 6)).toEqual(["verdict", "synopsis", "key_issues", "reviews", "summary", "background"]);
+    expect(Object.keys(schema.properties as object).slice(0, 7)).toEqual(["verdict", "portrait", "synopsis", "key_issues", "reviews", "summary", "background"]);
   });
 
   it("asks for a briefing that fits on one phone screen: synopsis, key issues with their sources, reviews, bottom line", () => {

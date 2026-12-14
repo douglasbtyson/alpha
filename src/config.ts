@@ -41,6 +41,11 @@ export interface Config {
    * ready when tapped. Off: only when tapped (cheaper, but the reader waits).
    */
   findEarly: boolean;
+  /**
+   * How many hours My HQ's Trending feed is kept before it's found again the next time it's opened
+   * (each look-up costs a few cents, mostly its web searches). 0 turns the feed off.
+   */
+  feedHours: number;
   /** Run Opus 5.5 (thorough scoops, and a quick scoop's retry on Opus) in fast mode: faster writing, about twice the price. */
   fastMode: boolean;
   /** Max web searches Claude may run per analysis (0 disables web search). */
@@ -135,6 +140,7 @@ export function loadConfig(): Config {
     findEffort: effort("TROONOOZ_FIND_EFFORT", "low"),
     productsEffort: effort("TROONOOZ_PRODUCTS_EFFORT", "high"),
     findEarly: bool("TROONOOZ_FIND_EARLY", true),
+    feedHours: int("TROONOOZ_FEED_HOURS", 6),
     fastMode: bool("TROONOOZ_FAST_MODE", true),
     fallbacks: bool("TROONOOZ_FALLBACKS", true),
     webSearchMaxUses: int("TROONOOZ_WEB_SEARCH_MAX_USES", 8),

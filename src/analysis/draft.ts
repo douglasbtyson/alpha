@@ -5,6 +5,7 @@
  * is still being written, and never throws on malformed or partial input.
  */
 
+import { boxFromDraft, type PortraitBox } from "./portrait.js";
 import { withTrueStoryFloor } from "./schema.js";
 import { lessViral, onlyAboutBeingAnAd, titleWithoutViral, withoutDevice } from "./wording.js";
 
@@ -26,6 +27,8 @@ export interface ReportDraft {
   key_issues?: DraftIssue[];
   /** What people say, once its text has started. */
   reviews?: DraftReviews;
+  /** Where the scoop's subject is in the picture, once the report has said (for the portrait shown while it runs). */
+  portrait?: PortraitBox;
   /**
    * The verdict is written in full: its rating, score and headline won't change (unless the report
    * is rejected and written again). The iPhone gets the verdict notification at this point, before
@@ -208,6 +211,7 @@ export function extractDraft(buf: string): ReportDraft | null {
           source_url: done(stringField(buf, "source_url", at.from, at.to)),
         }
       : null;
+  const portrait = boxFromDraft(buf);
   if (rating === null && trust === null && !headline && !summary && !explanation && !synopsis && !subject?.complete) return null;
   // The verdict object has closed, so everything in it is final.
   const settled = vEnd !== -1 && rating !== null && trust !== null && headlineDone && headline.trim() !== "";
@@ -224,6 +228,7 @@ export function extractDraft(buf: string): ReportDraft | null {
     ...(tag ? { tag: lessViral(tag) } : {}),
     ...(issues.length ? { key_issues: issues.map((k) => ({ ...k, text: lessViral(k.text) })) } : {}),
     ...(reviews ? { reviews: { ...reviews, text: lessViral(reviews.text) } } : {}),
+    ...(portrait ? { portrait } : {}),
     settled,
   };
 }

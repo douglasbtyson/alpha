@@ -1,7 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { StyleSheet, View } from "react-native";
 import { rowImage } from "./HqList";
-import { finishedHead, jobHead, summaryHead } from "./scoopParts";
+import { finishedHead, jobHead, portraitOf, summaryHead } from "./scoopParts";
 import { Tree3D, headOnly, type Head3D } from "./Tree3D";
 import { useActiveChecks } from "../lib/activeChecks";
 import { runningTitle } from "../lib/banner";
@@ -53,7 +53,7 @@ export function useMovingHead(id: string | null, wanted = true): Head3D | null {
     if (!wanted) return null;
     // A drawing that can't be made from what's known falls back to the next one: it never stops the move.
     try {
-      if (record) return finishedHead(record, buildTree(record), c);
+      if (record) return finishedHead(record, buildTree(record), c, undefined, portraitOf(record, client));
     } catch {
       // A scoop that can't be drawn: its headline from what My HQ knows instead.
     }

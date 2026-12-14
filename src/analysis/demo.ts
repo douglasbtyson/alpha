@@ -116,6 +116,7 @@ export const SAMPLE_NEWS_REPORT: Report = {
   },
   site: { domain: "", well_known: false, score: 50, summary: "" },
   product_page: "",
+  portrait: { x: 0, y: 0, w: 0, h: 0 },
   red_flags: [
     { severity: "critical", category: "media", description: "The image is a known composite that has been debunked repeatedly.", short: "Known composite photo" },
     { severity: "high", category: "news", description: "A years-old image is presented as happening \"right now\".", short: "Old photo shown as new" },
@@ -236,6 +237,7 @@ export const SAMPLE_VENDOR_REPORT: Report = {
     summary: "Registered 23 days ago, no company details, and its design matches stores reported as scams.",
   },
   product_page: "https://luxebags-outlet.example/sale/designer-tote",
+  portrait: { x: 0, y: 0, w: 0, h: 0 },
   red_flags: [
     { severity: "critical", category: "vendor", description: "The store's domain is only weeks old while claiming to be a long-running boutique.", short: "Weeks-old store domain" },
     { severity: "high", category: "vendor", description: "Bank-transfer-only payment means no way to recover money.", short: "Bank transfer only" },
@@ -296,6 +298,7 @@ export const SAMPLE_NOTHING_REPORT: Report = {
   media: null,
   site: { domain: "", well_known: false, score: 50, summary: "" },
   product_page: "",
+  portrait: { x: 0, y: 0, w: 0, h: 0 },
   red_flags: [],
   green_flags: ["Ordinary conversation with nothing to verify"],
   recommendations: ["No action needed."],

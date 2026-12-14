@@ -117,6 +117,8 @@ export interface ProgressLine {
   step: string | null;
   /** When the newest one started (ISO time), for how long it has run. */
   since: string;
+  /** Where to load the newest one's portrait from (the screenshot, cropped upright to its subject), when your troonooz server sends it. */
+  portrait?: string | null;
 }
 
 /**
@@ -139,6 +141,7 @@ export function progressLine(jobs: ActiveJob[], keptTitle?: (id: string) => stri
     findings: runningFindings(top),
     step: top.last_event ? (stepFor(top.last_event)?.text ?? null) : null,
     since: top.started_at,
+    portrait: top.portrait_url ?? null,
   };
 }
 

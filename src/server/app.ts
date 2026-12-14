@@ -33,6 +33,9 @@ import { OWNER, People, visitorOf, type Person } from "./people.js";
 import { pickRecent, pickSimilar, RECENT, relatedAudit } from "./related.js";
 import { ID_RE, ReportStore, SetupStore, shortcutLink, type AnalysisRecord, type SetupInfo } from "./store.js";
 import { Finder, findKindOf } from "./finds.js";
+import { FeedKeeper } from "./feed.js";
+import { Portraits, type PagePictures } from "./portraits.js";
+import { boxFrom, screenshotPortrait } from "../analysis/portrait.js";
 import { cleanFocus, refocusInput } from "./refocus.js";
 
 /**
@@ -110,6 +113,11 @@ export interface AppDeps {
   push?: PushNotifier | null;
   /** Who is asking: you, or someone you share troonooz with through Tailscale. Without it, everyone is you. */
   people?: People | null;
+  /**
+   * Reads a page's own picture, for a scoop's portrait and the Trending feed's stories (index.ts
+   * passes the real reader). Without it, portraits come from the screenshot and stories have no picture.
+   */
+  pictures?: PagePictures | null;
   log?: (msg: string) => void;
 }
 
@@ -184,6 +192,10 @@ export function createApp(deps: AppDeps): express.Express {
   const version = uiVersion();
   const claudeConfigured = deps.claudeConfigured ?? deps.streamer !== null;
   const finder = new Finder({ config, store, streamer: deps.streamer, log });
+  const portraits = new Portraits(store, deps.pictures ?? null, log);
+  const feed = new FeedKeeper({ config, store, streamer: deps.streamer, log, pageImage: deps.pictures?.pageImage ?? null });
+  /** Where the app loads a scoop's portrait from: its version is in the address, so a better one is loaded when it arrives. */
+  const portraitUrl = (id: string, v: number | null | undefined) => `/api/reports/${id}/portrait?v=${v ?? 0}`;
   const app = express();
   app.disable("x-powered-by");
 
@@ -512,6 +524,8 @@ export function createApp(deps: AppDeps): express.Express {
   ) => {
     const started = Date.now();
     const status = (message: string) => job.progress({ type: "status", message });
+    // My HQ shows the screenshot's portrait while the scoop runs (the owner asked for this in December 2026).
+    job.shot = input.files.find((f) => f.mimeType.toLowerCase().startsWith("image/"))?.buffer ?? null;
     const mode = input.mode ?? "thorough";
     let prepareMs = 0;
     let reuseMs = 0;
@@ -789,6 +803,11 @@ export function createApp(deps: AppDeps): express.Express {
           .saveOriginal(job.id, shot, async (buf) => ({ mimeType: "image/jpeg", buffer: await sharp(buf).rotate().jpeg({ quality: 90 }).toBuffer() }))
           .catch((err) => console.error(`[troonooz] ${job.id} could not keep the original image:`, err));
       }
+      // Its portrait: the screenshot cropped to its subject now, and its own page's picture, if it has one, in the background.
+      if (shot) {
+        await portraits.fromScreenshot(record, shot.buffer);
+      }
+      void portraits.fromPage(record);
       try {
         kb?.indexReport(record);
         await kb?.linkStory(record);
@@ -865,13 +884,40 @@ export function createApp(deps: AppDeps): express.Express {
       .map((k) => ({ label: k.label.trim(), text: k.text.trim().replace(/\s+/g, " ") }))
       .filter((k) => k.text)
       .slice(0, 5);
-    const named = { ...(subject ? { subject } : {}), ...(findings.length ? { findings } : {}) };
+    // The screenshot's portrait, cropped to the subject once the report has said where it is.
+    const pictured = j.shot ? { portrait_url: `/api/jobs/${j.id}/portrait?v=${draft?.portrait ? "subject" : "screen"}` } : {};
+    const named = { ...(subject ? { subject } : {}), ...(findings.length ? { findings } : {}), ...pictured };
     // As soon as the verdict is written in full, the app's banner says so, while the rest is still being written.
     if (draft?.settled && draft.rating !== null && draft.trust_score !== null) {
       return { ...base, ...named, verdict: { rating: draft.rating, trust_score: draft.trust_score, headline: draft.headline.trim(), ...(draft.tag ? { tag: draft.tag } : {}) } };
     }
     return { ...base, ...named };
   };
+
+  /**
+   * A scoop in progress's portrait (the owner asked for this in December 2026): the screenshot
+   * cropped upright, without the phone's bars, and to the scoop's subject as soon as the report
+   * has said where it is. Gone once the scoop ends: the finished scoop has its own.
+   */
+  app.get("/api/jobs/:id/portrait", requireAuth, async (req, res) => {
+    const job = jobs.get(String(req.params.id));
+    const shot = job && theirs(res, job) ? job.shot : null;
+    if (!job || !shot) {
+      res.status(404).json({ error: "not_found", message: "This scoop has no picture to show." });
+      return;
+    }
+    const draft = job.latestDraft?.type === "progress" && job.latestDraft.event.type === "draft" ? job.latestDraft.event.draft : null;
+    const box = boxFrom(draft?.portrait);
+    const key = JSON.stringify(box);
+    try {
+      if (job.portraitMade?.key !== key) job.portraitMade = { key, jpeg: await screenshotPortrait(shot, box) };
+      res.setHeader("Content-Type", "image/jpeg");
+      res.setHeader("Cache-Control", "private, max-age=60");
+      res.send(job.portraitMade.jpeg);
+    } catch {
+      res.status(404).json({ error: "not_found", message: "This scoop's picture couldn't be read." });
+    }
+  });
 
   /**
    * Cancels a scoop in progress (My HQ's orange ✕ in the app; the owner asked for this in December
@@ -1107,7 +1153,13 @@ export function createApp(deps: AppDeps): express.Express {
     // ?thumbs=url keeps the list small: each preview image is fetched (and cached) on its own when shown.
     if (req.query.thumbs === "url") {
       res.json({
-        reports: reports.map((r) => ({ ...r, thumbnail: null, thumbnail_url: r.thumbnail ? `/api/reports/${r.id}/thumbnail` : null })),
+        reports: reports.map((r) => ({
+          ...r,
+          thumbnail: null,
+          thumbnail_url: r.thumbnail ? `/api/reports/${r.id}/thumbnail` : null,
+          // The scoop's portrait (made on first asking for scoops from before portraits, when the screenshot was kept).
+          portrait_url: r.thumbnail ? portraitUrl(r.id, r.portrait_v) : null,
+        })),
       });
       return;
     }
@@ -1165,6 +1217,31 @@ export function createApp(deps: AppDeps): express.Express {
     res.send(Buffer.from(m[2]!, "base64"));
   });
 
+  /**
+   * A scoop's portrait: the upright picture of its subject at the top left of its screen (the owner
+   * asked for it in December 2026). Its address carries its version, so each version can be kept.
+   */
+  app.get("/api/reports/:id/portrait", requireAuth, async (req, res) => {
+    const id = String(req.params.id);
+    const jpeg = ID_RE.test(id) && mine(res, id) ? await portraits.get(id).catch(() => null) : null;
+    if (!jpeg) {
+      res.status(404).json({ error: "not_found", message: "This scoop has no portrait." });
+      return;
+    }
+    res.setHeader("Content-Type", "image/jpeg");
+    res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
+    res.send(jpeg);
+  });
+
+  /**
+   * My HQ's Trending feed (the owner asked for it in December 2026): recent stories chosen by what
+   * the asker has scooped. Answers at once with the stories kept and whether new ones are being
+   * found (the app asks again while they are); ?refresh=1 asks for a fresh look-up.
+   */
+  app.get("/api/feed", requireAuth, async (req, res) => {
+    res.json(await feed.get(who(res).id, req.query.refresh === "1"));
+  });
+
   /** The screenshot or photo a report was made from, full size. It never changes. */
   app.get("/api/reports/:id/original", requireAuth, async (req, res) => {
     const id = String(req.params.id);
@@ -1195,6 +1272,7 @@ export function createApp(deps: AppDeps): express.Express {
     const members = story ? story.members.filter((m) => mine(res, m.id)) : [];
     res.json({
       ...rec,
+      portrait_url: rec.input.thumbnails.some((t) => t.dataUrl) ? portraitUrl(rec.id, rec.portrait?.v) : null,
       products: rec.products ? productView(rec.products) : rec.products,
       // Trending Posts found under older rules are left out: they're looked up again when wanted.
       trending: currentTrending(rec.trending) ? trendingView(rec.trending!) : null,

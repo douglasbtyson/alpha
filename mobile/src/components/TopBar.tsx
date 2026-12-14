@@ -1,9 +1,15 @@
 import { router, type NativeStackHeaderProps } from "expo-router";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { useSyncExternalStore } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BarWordTitle } from "./Logo";
+import { SectionOrbs } from "./SectionOrbs";
+import { useActiveChecks } from "../lib/activeChecks";
 import { openStack, placeBelow } from "../lib/backForward";
 import { useBarWordOf } from "../lib/barWord";
+import { keepSection, keptSection, onSection, type Section } from "../lib/sections";
+import { useSettings } from "../lib/settings";
+import { tap } from "../lib/tap";
 import { leaverOf } from "../lib/travel";
 import { useColors } from "../lib/theme";
 import { usePickCheck } from "../lib/usePickCheck";
@@ -17,6 +23,8 @@ const FONT = 13 * GROW;
 const LINE = 20;
 /** My HQ's title is 30% larger than the bar's other words (the owner asked for this in December 2026). */
 export const BIG_TITLE = Math.round(FONT * 1.3 * 10) / 10;
+/** The trio of spheres under the title row, at the top of every page (the owner asked for this in December 2026): its height. */
+export const SECTION_BAR_HEIGHT = 66;
 /** Buttons keep a full-size touch area even though the bar is short. */
 const HIT = { top: 12, bottom: 12, left: 16, right: 16 };
 
@@ -52,6 +60,52 @@ export async function goToMyScoops(): Promise<void> {
 export function showMyHq(): void {
   if (placeBelow(openStack())?.name === "history") router.back();
   else router.replace("/history");
+}
+
+/**
+ * The spheres menu, locked at the top of every page under the title row (the owner asked for this
+ * in December 2026; until then the trio was in My HQ's in-progress block): blue for Posts, green
+ * for My HQ and purple for Products, the one for the section you're on enlarged with its name above
+ * it (`SectionOrbs`). On My HQ, a tap or a swipe across them changes section there. On any other
+ * page, it chooses the section and goes to My HQ: back to it when it's open just underneath, else
+ * My HQ opens; a tap on the enlarged sphere goes to My HQ as the title bar's My HQ does, along the
+ * scoop's arm. While a scoop is in progress they grow and shrink one after another, on every page.
+ * Settings, a sheet with the iPhone's own title bar, has none.
+ */
+/** When a sphere last sent a page off to My HQ. */
+let leftAt = 0;
+
+function SectionBar({ routeName }: { routeName: string }) {
+  const { width } = useWindowDimensions();
+  const { reduceMotion } = useSettings();
+  const { jobs } = useActiveChecks();
+  const section = useSyncExternalStore(onSection, keptSection, keptSection);
+  const onHq = routeName === "history";
+  const choose = (next: Section) => {
+    if (next === keptSection()) return;
+    // My HQ listens, and changes section with its rows sliding (app/history.tsx).
+    keepSection(next);
+    // One trip to My HQ for a swipe across several spheres: the rest of the swipe just chooses.
+    if (onHq || Date.now() - leftAt < 800) return;
+    leftAt = Date.now();
+    tap();
+    if (placeBelow(openStack())?.name === "history") router.back();
+    else router.push("/history");
+  };
+  return (
+    <View style={styles.sections}>
+      <SectionOrbs
+        section={section}
+        onSection={choose}
+        onCurrent={onHq ? undefined : () => void goToMyScoops()}
+        away={false}
+        pulsing={jobs.some((j) => j.status === "running")}
+        width={width}
+        height={SECTION_BAR_HEIGHT}
+        reduceMotion={reduceMotion}
+      />
+    </View>
+  );
 }
 
 /**
@@ -92,6 +146,7 @@ export function TopBar({ options, back, route }: NativeStackHeaderProps) {
         )}
         <View style={[styles.side, styles.right]}>{right}</View>
       </View>
+      <SectionBar routeName={route?.name ?? ""} />
     </View>
   );
 }
@@ -175,6 +230,8 @@ export function TopBarMenuButton({ onPress, accessibilityLabel }: { onPress(): v
 
 const styles = StyleSheet.create({
   bar: { borderBottomWidth: StyleSheet.hairlineWidth },
+  // The spheres menu, under the title row.
+  sections: { height: SECTION_BAR_HEIGHT },
   row: { height: TOP_BAR_HEIGHT, flexDirection: "row", alignItems: "center", paddingHorizontal: 16 },
   // Both sides share the room left over by the title equally, which keeps the title centered.
   side: { flex: 1, flexDirection: "row", alignItems: "center", gap: 14 },

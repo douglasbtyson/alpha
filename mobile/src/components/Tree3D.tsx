@@ -63,6 +63,12 @@ export interface Head3D {
   thumbnail?: string;
   /** The picture from the server's list (with its key), for a headline drawn before the scoop has loaded. */
   thumbnailSource?: { uri: string; headers?: Record<string, string> };
+  /**
+   * The scoop's portrait, from your troonooz server: the upright picture of its subject (the
+   * product's or post's own picture, or the screenshot cropped to it; the owner asked for this in
+   * December 2026). Shown at the top left in place of the small picture of the whole screenshot.
+   */
+  portrait?: { uri: string; headers?: Record<string, string> };
   /** Tapping the picture opens what was scooped, full size. */
   onOpenImage?(): void;
   /** Read out for the score, e.g. "Trust score 72, Mostly trustworthy". */
@@ -1548,7 +1554,7 @@ function SubjectBox({
         ]}
       >
       <Pressable onPress={onPress} accessible={false} style={styles.boxRow} onLayout={(e) => measure("head", e.nativeEvent.layout.height)}>
-        {head.thumbnail || head.thumbnailSource ? (
+        {head.portrait || head.thumbnail || head.thumbnailSource ? (
           <Pressable
             onPress={head.onOpenImage}
             disabled={!head.onOpenImage}
@@ -1557,7 +1563,7 @@ function SubjectBox({
             accessibilityLabel="What was scooped"
             accessibilityHint={head.onOpenImage ? "Opens it full size" : undefined}
           >
-            <Image source={head.thumbnail ? { uri: head.thumbnail } : head.thumbnailSource!} style={[styles.thumb, { backgroundColor: c.surface2 }]} />
+            <Image source={head.portrait ?? (head.thumbnail ? { uri: head.thumbnail } : head.thumbnailSource!)} style={[styles.thumb, { backgroundColor: c.surface2 }]} resizeMode="cover" />
           </Pressable>
         ) : null}
         <View style={styles.boxText}>
@@ -1638,7 +1644,7 @@ const styles = StyleSheet.create({
   details: { position: "absolute", left: 0, top: 0 },
   sheetBorder: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0 },
   box: { position: "absolute", borderRadius: 16, borderWidth: 1.5 },
-  boxRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10 },
+  boxRow: { flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 10 },
   inside: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 2 },
   insideClip: { overflow: "hidden" },
   insideLoose: { position: "absolute", top: 0, left: 0, right: 0 },
@@ -1649,7 +1655,8 @@ const styles = StyleSheet.create({
   kidTitle: { fontSize: 14.5, fontWeight: "800", lineHeight: 19, textAlign: "center" },
   closedKid: { position: "absolute", left: 0, top: 0, justifyContent: "center", alignItems: "center", paddingHorizontal: 12 },
   flex: { flex: 1 },
-  thumb: { width: 44, height: 44, borderRadius: 8 },
+  // The scoop's portrait: upright (3:4), at the top left (the owner asked for this in December 2026).
+  thumb: { width: 57, height: 76, borderRadius: 9 },
   boxText: { flex: 1, gap: 2 },
   subject: { fontSize: 16, fontWeight: "800", lineHeight: 21 },
   sub: { fontSize: 12.5, lineHeight: 16 },

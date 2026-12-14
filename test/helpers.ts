@@ -23,6 +23,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     findEffort: "low",
     productsEffort: "high",
     findEarly: true,
+    feedHours: 6,
     fastMode: true,
     fallbacks: true,
     webSearchMaxUses: 8,

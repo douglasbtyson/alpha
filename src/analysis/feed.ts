@@ -1,0 +1,195 @@
+/**
+ * My HQ's Trending feed (the owner asked for it in December 2026, in place of the list of scoops
+ * there, which now live under Posts and Products): recent stories from around the web, chosen by
+ * what the reader has shown an interest in, which is what they've scooped. Claude (the quick
+ * model, as for Trending Posts) is given the titles of the reader's recent scoops, searches the
+ * web a few times, and lists stories from the last few days on those subjects with a tool. As
+ * everywhere, a story is kept only when the searches surfaced that very page, so nothing made up is
+ * shown, and at most two come from any one source. Each story's picture is the one its own page
+ * names (thumbs.ts). A reader with no scoops yet gets stories people are checking right now.
+ */
+import type Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import * as z from "zod/v4";
+import type { Config } from "../config.js";
+import { supportsFallbacks } from "../knowledge/triage.js";
+import { supportsFast, type Streamer } from "./analyzer.js";
+import { one, runFind, siteOf, sourceKeys } from "./finds.js";
+import type { UrlLedger } from "./grounding.js";
+import { lessViral, titleWithoutViral } from "./wording.js";
+
+type MessageParams = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
+
+export const FEED_LIMITS = {
+  /** Stories on the feed, and the fewest worth showing. */
+  stories: 10,
+  min: 4,
+  /** Web searches one look-up may make (about a cent each). */
+  searches: 5,
+  /** The most from any one source (an outlet, a site, or an account). */
+  perSource: 2,
+  /** How many of the reader's newest scoops say what they're interested in. */
+  interests: 30,
+  maxTokens: 8000,
+};
+
+export const FEED_TOOL = "list_trending_stories";
+
+/** One thing the reader scooped: what says what they're interested in. */
+export interface Interest {
+  title: string;
+  kind: "products" | "posts" | "nothing";
+  /** Where it was seen ("Facebook"), when known. */
+  seen_on: string;
+  scooped_at: string;
+}
+
+export interface FeedStory {
+  /** Its headline, short. */
+  title: string;
+  /** Who published or posted it: "AP News", "r/weather on Reddit". */
+  source: string;
+  /** What it's about, in about 12 words. */
+  what: string;
+  /** The interest it was chosen for, in 1-3 words ("Storm hoaxes", "Online shopping scams"). */
+  topic: string;
+  url: string;
+  site: string;
+  kind: "news" | "social" | "video" | "forum" | "blog" | "other";
+  /** When it was published, as found ("2 days ago", "Dec 5"), when known. */
+  posted: string | null;
+  /** The picture its page names for itself, when it has one. */
+  image: string | null;
+}
+
+export interface Feed {
+  stories: FeedStory[];
+  found_at: string;
+  /** How many scoops the reader had when it was found (a feed found for no scoops is found again once there are some). */
+  scoops: number;
+  searches: string[];
+  model: string;
+}
+
+const StoryInput = z.object({
+  title: z.string().describe("Its headline, shortened if needed (under 70 characters)."),
+  source: z.string().describe('Who published or posted it, short: "AP News", "Consumer Reports", "r/scams on Reddit", "@NWS on X".'),
+  what: z.string().describe("What it's about and why it matters, in about 12 words (under 90 characters)."),
+  topic: z.string().describe('The reader\'s interest it was chosen for, in 1-3 words in Title Case: "Storm Hoaxes", "Shopping Scams", "AI Photos".'),
+  url: z.string().describe("Its page, exactly as it appeared in your search results."),
+  kind: z.enum(["news", "social", "video", "forum", "blog", "other"]),
+  posted: z.string().describe('When it was published, as found ("2 days ago", "Dec 5"). "" if unknown.'),
+});
+
+const FeedInput = z.object({
+  stories: z.array(StoryInput).describe("The stories, the newest and most relevant to the reader first, each about a different story."),
+});
+
+export const FEED_SYSTEM = `You are troonooz's news researcher. troonooz checks whether things people see online (ads, stores, posts, articles, claims) can be trusted. Each reader has a Trending feed: recent stories chosen for what that reader has shown an interest in. Search the web, then list what you found with the tool you're given.
+
+Rules:
+- List only pages that appeared in your search results, with the exact URL from the results. Never make up a story or a link: list fewer rather than guess.
+- Recent means the last few days, a week or two at most. Say when each was published when the results show it.
+- Prefer reporting from established outlets, fact-checkers, consumer watchdogs, and official sources, with some widely discussed posts or threads when they add something.
+- Write in American English. Never use the word "viral": say "widely shared" or give the number.
+- When you're done searching, call the tool once with everything. Don't write anything else.`;
+
+/** What to find: stories for these interests, or, with none, stories people are checking now. */
+export function feedInstruction(interests: Interest[], today: string): string {
+  const want = `Find ${FEED_LIMITS.stories} recent stories (at least ${FEED_LIMITS.min}), each about a different story, at most ${FEED_LIMITS.perSource} from any one source (outlet, site, or account). Make up to ${FEED_LIMITS.searches} searches, then call ${FEED_TOOL}.`;
+  if (!interests.length) {
+    return (
+      `Today is ${today}. This reader hasn't scooped anything yet. Find the stories people are checking right now: widely shared claims and photos that fact-checkers have just looked into, scams and fake stores going around, and recalls or warnings about products sold online. A mix of those. ` +
+      want
+    );
+  }
+  const listed = interests.map((i) => ({ scooped: i.title, kind: i.kind === "products" ? "something sold or advertised" : "a post, article or claim", seen_on: i.seen_on || undefined, when: i.scooped_at.slice(0, 10) }));
+  return (
+    `Today is ${today}. Here is what this reader has scooped lately, newest first:\n\n<scoops>\n${JSON.stringify(listed, null, 1)}\n</scoops>\n\n` +
+    "Work out the handful of subjects this reader keeps coming back to (the kinds of stories, places, people, products, brands, and scams), weighing what they scooped most recently and most often. " +
+    "Then find recent stories on those subjects that this reader would want to see: new developments, similar stories elsewhere, new scams or recalls of the same kind, and what's being widely shared about them now. " +
+    "Not the very stories they already scooped, unless there is real news about one. Spread the stories across their interests rather than all on one. " +
+    want
+  );
+}
+
+/** The request for one look-up of the feed. */
+export function feedParams(interests: Interest[], config: Config, now = new Date()): MessageParams {
+  const model = config.findModel;
+  return {
+    model,
+    max_tokens: FEED_LIMITS.maxTokens,
+    thinking: { type: "adaptive" },
+    output_config: { effort: config.findEffort },
+    system: FEED_SYSTEM,
+    messages: [{ role: "user", content: feedInstruction(interests, now.toISOString().slice(0, 10)) }],
+    tools: [
+      { type: "web_search_20260209", name: "web_search", max_uses: FEED_LIMITS.searches, allowed_callers: ["direct"] },
+      {
+        name: FEED_TOOL,
+        description: "List the trending stories you found. Call once, at the end.",
+        input_schema: betaZodOutputFormat(FeedInput).schema as Anthropic.Beta.BetaTool.InputSchema,
+      },
+    ],
+    ...(config.fallbacks && supportsFallbacks(model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
+    ...(config.fastMode && supportsFast(model) ? { speed: "fast" as const } : {}),
+  } as MessageParams;
+}
+
+/** The stories Claude listed, checked: only pages the searches surfaced, no repeats, at most two from any one source. */
+export function cleanFeed(input: unknown, ledger: Pick<UrlLedger, "has">): FeedStory[] {
+  const parsed = FeedInput.safeParse(input);
+  if (!parsed.success) return [];
+  const out: FeedStory[] = [];
+  const titleKey = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const perSource = new Map<string, number>();
+  for (const s of parsed.data.stories) {
+    const url = (s.url ?? "").trim();
+    if (!/^https?:\/\//i.test(url) || !ledger.has(url) || out.some((o) => o.url === url)) continue;
+    const title = one(titleWithoutViral(lessViral(s.title)), 110);
+    if (!title || out.some((o) => titleKey(o.title) === titleKey(title))) continue;
+    const from = { source: one(s.source, 50), site: siteOf(url) };
+    const keys = sourceKeys(from);
+    if (keys.some((k) => (perSource.get(k) ?? 0) >= FEED_LIMITS.perSource)) continue;
+    for (const k of keys) perSource.set(k, (perSource.get(k) ?? 0) + 1);
+    out.push({ title, source: from.source, what: one(lessViral(s.what), 110), topic: one(lessViral(s.topic), 28), url, site: from.site, kind: s.kind, posted: one(s.posted, 30) || null, image: null });
+    if (out.length >= FEED_LIMITS.stories) break;
+  }
+  return out;
+}
+
+/** Finds the feed's stories for these interests (without their pictures: see server/feed.ts). */
+export async function findFeed(interests: Interest[], config: Config, streamer: Streamer, signal?: AbortSignal): Promise<Feed> {
+  const params = feedParams(interests, config);
+  const { input, ledger } = await runFind(params, FEED_TOOL, streamer, signal);
+  return { stories: cleanFeed(input, ledger), found_at: new Date().toISOString(), scoops: interests.length, searches: ledger.queries, model: params.model };
+}
+
+/** Sample stories for demo mode. */
+export function demoFeed(interests: Interest[]): Feed {
+  const about = interests[0]?.title || "what you scoop";
+  const story = (n: number, title: string, source: string, what: string, topic: string, kind: FeedStory["kind"], posted: string): FeedStory => ({
+    title,
+    source,
+    what,
+    topic,
+    url: `https://example.com/trending/${n}`,
+    site: "example.com",
+    kind,
+    posted,
+    image: null,
+  });
+  return {
+    stories: [
+      story(1, `More stories like ${about}`, "Example News", "Sample story: a roundup chosen from your scoops (demo mode).", "Your Scoops", "news", "Today"),
+      story(2, "Old storm photos are being shared as new again", "Example Fact Check", "Sample story: recycled disaster pictures, traced (demo mode).", "Storm Hoaxes", "news", "Yesterday"),
+      story(3, "Watchdog warns of look-alike designer outlet sites", "Example Consumer Watch", "Sample story: how the fake stores work (demo mode).", "Shopping Scams", "news", "2 days ago"),
+      story(4, "How to tell an AI-made photo from a real one", "r/example on Reddit", "Sample thread: tips people are passing around (demo mode).", "AI Photos", "forum", "3 days ago"),
+      story(5, "Recall: popular space heater sold online", "Example Safety Board", "Sample story: what to do if you bought one (demo mode).", "Recalls", "news", "4 days ago"),
+    ],
+    found_at: new Date().toISOString(),
+    scoops: interests.length,
+    searches: [],
+    model: "demo",
+  };
+}

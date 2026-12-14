@@ -64,8 +64,15 @@ export function runningParts(running: Running, now: number, c: Colors): { head: 
   return { head, brief: draftBrief(draft, steps, tone ?? "neutral") };
 }
 
+type Picture = { uri: string; headers?: Record<string, string> };
+
+/** Where a scoop's portrait is loaded from (the upright picture of its subject), when your troonooz server has portraits. */
+export function portraitOf(record: Pick<AnalysisRecord, "portrait_url"> | null | undefined, client: { image(path: string): Picture } | null): Picture | null {
+  return record?.portrait_url && client ? client.image(record.portrait_url) : null;
+}
+
 /** A finished scoop's header: its one score, its verdict in words, and how sure and when. */
-export function finishedHead(record: AnalysisRecord, tree: Tree, c: Colors, onOpenImage?: () => void): TreeHead {
+export function finishedHead(record: AnalysisRecord, tree: Tree, c: Colors, onOpenImage?: () => void, portrait?: Picture | null): TreeHead {
   const { root } = tree;
   // The score's color by the score as shown: red, orange, yellow or green, shaded within each.
   const paint = scorePaint(record.report.verdict.trust_score, record.report.verdict.rating, c);
@@ -79,6 +86,7 @@ export function finishedHead(record: AnalysisRecord, tree: Tree, c: Colors, onOp
     subColor: paint.color,
     dateline: root.dateline,
     thumbnail: root.thumbnail,
+    portrait: portrait ?? undefined,
     onOpenImage,
     label: root.value && root.value !== "–" ? `Trust score ${root.value}, ${root.verdict}` : root.verdict,
   };

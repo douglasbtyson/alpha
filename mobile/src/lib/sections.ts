@@ -2,11 +2,13 @@
  * My HQ's three sections and the trio of spheres that stands for them (the owner asked for these in
  * December 2026, in place of the Posts, Products and Score 70+ checkboxes): **Posts** on the left
  * (blue), **My HQ** in the middle (green) and **Products** on the right (purple), as they sit in the
- * 3D sky, where post scoops are to My HQ's left and product scoops to its right. My HQ lists every
- * scoop, Posts only post scoops, Products only product scoops. The spheres are lined up side by side
- * at the top of My HQ, the one for the section you're on enlarged with its name above it; tap one, or
- * swipe across them, to change section. While a scoop is in progress they grow and shrink one after
- * another, instead of circling. No React Native imports, so it is unit-tested.
+ * 3D sky, where post scoops are to My HQ's left and product scoops to its right. Since mid-December
+ * 2026 (the owner asked for both) My HQ shows the **Trending** feed, recent stories chosen by what
+ * you've scooped, and the scoops themselves are under Posts and Products; and the spheres are locked
+ * at the top of every page, under the title bar (`SectionBar` in components/TopBar.tsx): the one for
+ * the section you're on is enlarged with its name above it; tap one, or swipe across them, to change
+ * section, from any page. While a scoop is in progress they grow and shrink one after another. No
+ * React Native imports, so it is unit-tested.
  */
 import { scoopKind } from "./tree";
 import type { RecordSummary } from "./types";
@@ -21,21 +23,40 @@ export const SECTION_NAME: Record<Section, string> = { posts: "POSTS", hq: "MY H
 export const SECTION_SAID: Record<Section, string> = { posts: "Posts", hq: "My HQ", products: "Products" };
 
 let kept: Section = "hq";
+const listeners = new Set<() => void>();
 /** The section last chosen while the app has been open (My HQ to begin with). */
 export function keptSection(): Section {
   return kept;
 }
+/** Chooses a section, from any page: My HQ, and the spheres at the top of every page, follow it. */
 export function keepSection(s: Section): void {
+  if (s === kept) return;
   kept = s;
+  for (const tell of [...listeners]) tell();
+}
+/** Tells `listener` whenever the section changes; returns how to stop. */
+export function onSection(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** The section a scoop lives in: Products for something sold or promoted, Posts for everything else (a scoop with nothing to verify too). */
+export function sectionOf(s: Pick<RecordSummary, "kind" | "content_type" | "rating">): Exclude<Section, "hq"> {
+  return scoopKind(s) === "products" ? "products" : "posts";
 }
 
 /**
- * Whether a scoop is listed in a section: My HQ lists every scoop; Posts only post scoops (posts,
- * articles, claims); Products only product scoops (something sold or promoted). A scoop with nothing
- * to verify is neither, so it's only in My HQ.
+ * Whether a scoop is listed in a section: Posts lists post scoops (posts, articles, claims, and
+ * anything with nothing to verify), Products product scoops (something sold or promoted). My HQ
+ * shows the Trending feed instead of scoops (`showsFeed`), but its search box searches every scoop.
  */
 export function inSection(s: Pick<RecordSummary, "kind" | "content_type" | "rating">, section: Section): boolean {
-  return section === "hq" || scoopKind(s) === section;
+  return section === "hq" || sectionOf(s) === section;
+}
+
+/** Whether a section shows the Trending feed rather than scoops: My HQ, unless something is typed in its search box. */
+export function showsFeed(section: Section, search: string): boolean {
+  return section === "hq" && search.trim() === "";
 }
 
 /** The section `steps` to the right of `from` (to the left when negative), stopping at the ends. */
@@ -63,7 +84,7 @@ export const TRIO = {
   chosen: 1.7,
   /** From one sphere's middle to the next. */
   step: 44,
-  /** While a scoop is in progress the trio is this much smaller, on the right of the words. */
+  /** Drawn small (`busy` spots): this much smaller, against the right edge. No longer used at the top of the pages, where the trio stays in the middle. */
   busy: 0.6,
   /** The section's name above its sphere: its line's height, the room between it and the sphere, and how much smaller it is while a scoop is in progress. */
   nameLine: 16,
