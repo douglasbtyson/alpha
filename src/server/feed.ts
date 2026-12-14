@@ -1,8 +1,8 @@
 /**
  * Keeps each person's Trending feed for HQ (see analysis/feed.ts; the owner asked for it in
  * December 2026) and finds it again when it has gone stale: when it's older than
- * TROONOOZ_FEED_HOURS (6 by default), when the reader asks for a fresh one (pulling the feed down,
- * at most once every ten minutes), or when it was found before the reader had scooped anything and
+ * TROONOOZ_FEED_HOURS (8 by default; the owner asked for 8 in December 2026), when the reader asks
+ * for a fresh one (a swipe up or down on HQ, held; at most once a minute), or when it was found before the reader had scooped anything and
  * now they have. The feed is asked for when HQ is opened, so a troonooz nobody opens finds
  * nothing. A look-up costs a few cents, mostly its web searches (up to 5, about a cent each). While
  * a new one is being found, the last one keeps showing. Each person has their own, from their own
@@ -15,8 +15,11 @@ import { demoFeed, FEED_LIMITS, findFeed, type Feed, type FeedStory, type Intere
 import type { Config } from "../config.js";
 import type { ReportStore } from "./store.js";
 
-/** A pull to refresh finds a new feed only when the last is at least this old (ms). */
-export const FEED_REFRESH_MIN_MS = 10 * 60_000;
+/** A held swipe on HQ finds a new feed only when the last is at least this old (ms). */
+export const FEED_REFRESH_MIN_MS = 60_000;
+
+/** A feed found before the reader had scooped anything is found again, now there's something to go by, once it's this old (ms). */
+const FEED_FIRST_SCOOP_MS = 10 * 60_000;
 
 /** After a look-up fails, the next isn't started for this long unless the reader asks (ms). */
 const FEED_RETRY_MS = 2 * 60_000;
@@ -103,7 +106,7 @@ export class FeedKeeper {
     const age = this.now() - Date.parse(feed.found_at);
     if (refresh && age >= FEED_REFRESH_MIN_MS) return true;
     // Found before they'd scooped anything: now there's something to go by.
-    if (feed.scoops === 0 && scoops > 0 && age >= FEED_REFRESH_MIN_MS) return true;
+    if (feed.scoops === 0 && scoops > 0 && age >= FEED_FIRST_SCOOP_MS) return true;
     return age >= this.deps.config.feedHours * 3_600_000;
   }
 
@@ -151,7 +154,7 @@ export class FeedKeeper {
         await this.write();
       } catch (err) {
         this.failedAt.set(key, this.now());
-        this.problems.set(key, "troonooz couldn't find new stories just now. Pull down to try again.");
+        this.problems.set(key, "troonooz couldn't find new stories just now. Swipe up or down and hold to try again.");
         this.deps.log(`[troonooz] Trending feed${key ? ` for ${key}` : ""} failed: ${(err as Error).message}`);
       }
     })().finally(() => this.finding.delete(key));

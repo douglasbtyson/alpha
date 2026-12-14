@@ -31,8 +31,8 @@ let moving = false;
  * lives on the left of the scoops, so from a scoop's screen the view moves left along the arm
  * joining them (lib/travel.ts); if HQ is open just underneath, it's returned to as it was left.
  */
-export async function goToMyScoops(): Promise<void> {
-  if (moving) return;
+export async function goToMyScoops(): Promise<boolean> {
+  if (moving) return false;
   moving = true;
   try {
     // Open just underneath, HQ is returned to as it was left; otherwise it opens fresh.
@@ -40,6 +40,7 @@ export async function goToMyScoops(): Promise<void> {
     const trip = (await leaverOf("scoop")?.({ id: null, fresh: !below })) ?? null;
     if (below) router.back();
     else router.push(trip ? { pathname: "/history", params: { via: "arm" } } : "/history");
+    return true;
   } finally {
     moving = false;
   }

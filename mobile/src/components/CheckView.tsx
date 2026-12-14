@@ -55,6 +55,7 @@ export function CheckView({
   onInProgress?: () => void;
 }) {
   const { setViewing, jobs, setTogether, dismiss } = useActiveChecks();
+  const { reduceMotion } = useSettings();
   const { state, reload } = useCheck(client, id);
   // Still running (as the server's list says, before this page has heard): on to HQ.
   const inProgress = state.phase === "running" || (state.phase === "loading" && jobs.some((j) => j.id === id && j.status === "running"));
@@ -125,8 +126,11 @@ export function CheckView({
 
   return (
     <>
-      {/* A new scoop's screen ignores sideways swipes while it runs: it doesn't swipe back, and the tree doesn't turn. */}
-      <Stack.Screen options={{ gestureEnabled: !running }} />
+      {/* The iPhone's own swipe back is off: it slid this screen away over the one underneath, the two
+          overlapping on the way (the owner asked in December 2026 that screens never overlap). A swipe
+          moves the view through the 3D sky instead (`SWIPE` in lib/travel.ts, CheckTree.tsx). With Reduce
+          Motion, which has no such move, the iPhone's swipe stays, except while a new scoop runs. */}
+      <Stack.Screen options={{ gestureEnabled: reduceMotion && !running }} />
       {stack.length > 1 ? (
         <ScoopStack ids={stack} client={client} own={{ id, state }} />
       ) : (

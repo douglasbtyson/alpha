@@ -140,7 +140,7 @@ export function loadConfig(): Config {
     findEffort: effort("TROONOOZ_FIND_EFFORT", "low"),
     productsEffort: effort("TROONOOZ_PRODUCTS_EFFORT", "high"),
     findEarly: bool("TROONOOZ_FIND_EARLY", true),
-    feedHours: int("TROONOOZ_FEED_HOURS", 6),
+    feedHours: int("TROONOOZ_FEED_HOURS", 8),
     fastMode: bool("TROONOOZ_FAST_MODE", true),
     fallbacks: bool("TROONOOZ_FALLBACKS", true),
     webSearchMaxUses: int("TROONOOZ_WEB_SEARCH_MAX_USES", 8),

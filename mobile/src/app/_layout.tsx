@@ -50,11 +50,13 @@ export default function RootLayout() {
                   contentStyle: { backgroundColor: c.bg },
                 }}
               >
-                <Stack.Screen name="index" options={{ title: "troonooz" }} />
+                {/* Scoops and HQ don't use the iPhone's own swipe back, which slides one screen over another: a swipe moves the
+                    view through the 3D sky instead (the owner asked in December 2026 that screens never overlap; lib/travel.ts). */}
+                <Stack.Screen name="index" options={{ title: "troonooz", gestureEnabled: false }} />
                 {/* Opened along the arm from HQ (`via`), a scoop's screen has no slide of its own: the move along the arm is its animation (lib/travel.ts). */}
-                <Stack.Screen name="report/[id]" options={({ route }) => ({ title: "Scoop", animation: alongArm(route.params) ? "none" : "default" })} />
+                <Stack.Screen name="report/[id]" options={({ route }) => ({ title: "Scoop", gestureEnabled: false, animation: alongArm(route.params) ? "none" : "default" })} />
                 {/* HQ lives on the left of the scoops, so it slides in from the left, unless the view moves to it along a scoop's arm. */}
-                <Stack.Screen name="history" options={({ route }) => ({ title: "HQ", animation: alongArm(route.params) ? "none" : "slide_from_left" })} />
+                <Stack.Screen name="history" options={({ route }) => ({ title: "HQ", gestureEnabled: false, animation: alongArm(route.params) ? "none" : "slide_from_left" })} />
                 {/* A yellow back arrow on the left closes Settings (the owner asked for it in December 2026). */}
                 <Stack.Screen
                   name="settings"

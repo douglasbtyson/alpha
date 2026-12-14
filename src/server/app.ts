@@ -804,9 +804,11 @@ export function createApp(deps: AppDeps): express.Express {
           .catch((err) => console.error(`[troonooz] ${job.id} could not keep the original image:`, err));
       }
       // Its portrait: the screenshot cropped to its subject now, and its own page's picture, if it has one, in the background.
+      const croppingFrom = Date.now();
       if (shot) {
         await portraits.fromScreenshot(record, shot.buffer);
       }
+      const croppingMs = Date.now() - croppingFrom;
       void portraits.fromPage(record);
       try {
         kb?.indexReport(record);
@@ -825,7 +827,7 @@ export function createApp(deps: AppDeps): express.Express {
       job.done();
       const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
       log(
-        `[troonooz] ${job.id} done in ${sec(Date.now() - started)} (${mode}: prepare ${sec(prepareMs)}, earlier scoops ${sec(reuseMs)}, research ${sec(result.timing.research_ms)}, writing ${sec(result.timing.writing_ms)}; ${result.turns} turns, ${result.research.queries.length} searches${triageTask ? `; story check ${sec(side.ms)} alongside` : ""})`,
+        `[troonooz] ${job.id} done in ${sec(Date.now() - started)} (${mode}: prepare ${sec(prepareMs)}, earlier scoops ${sec(reuseMs)}, research ${sec(result.timing.research_ms)}, writing ${sec(result.timing.writing_ms)}${shot ? `, cropping its picture ${sec(croppingMs)}` : ""}; ${result.turns} turns, ${result.research.queries.length} searches${triageTask ? `; story check ${sec(side.ms)} alongside` : ""})`,
       );
       log(`[troonooz] ${job.id} turns: ${describeTurns(result.timing.turns)}`);
     } catch (err) {

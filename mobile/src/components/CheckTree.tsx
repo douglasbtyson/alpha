@@ -1,6 +1,6 @@
 import { useFocusEffect, useNavigation, useRoute } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, LayoutAnimation, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type HostInstance, type ScrollViewInstance } from "react-native";
+import { Animated, LayoutAnimation, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type HostInstance, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AskChat } from "./AskChat";
 import { Clamp } from "./Clamp";
@@ -9,15 +9,18 @@ import { Orbs } from "./Orbs";
 import { ProductsScreen, TrendingScreen } from "./Finds";
 import { RefocusPanel } from "./Refocus";
 import { StarField } from "./StarField";
+import { goToMyScoops } from "./TopBar";
 import { TravelLayer, slideOnceOpen, useTravel } from "./Travel";
 import { FOLD_MS, KID_CLOSE_MS, Tree3D, type Head3D, type Kid3D } from "./Tree3D";
 import type { Client } from "../lib/api";
+import { openStack, placeBelow } from "../lib/backForward";
 import { withAlpha } from "../lib/glass";
+import { heldEnd } from "../lib/hold";
 import { keepLayout, keptLayout } from "../lib/scoopCache";
 import { createSky } from "../lib/stars";
 import { useColors } from "../lib/theme";
 import { scorePaint } from "../lib/scoreColor";
-import { TRAVEL, arrived, attachPoint, canLeave, hqLook, keepScoopLook, onSetOff, pendingTrip, rowPoint, setOff, tripGoesTo, type Box, type Leave, type Side, type Trip } from "../lib/travel";
+import { SWIPE, TRAVEL, arrived, attachPoint, canLeave, fromEdge, hqLook, keepScoopLook, onSetOff, pendingTrip, rowPoint, setOff, swipeCommits, swipeMs, swipeProgress, swipeStarts, tripGoesTo, type Box, type Leave, type Side, type Trip } from "../lib/travel";
 import { tap } from "../lib/tap";
 import type { Alternatives, Brief, BriefLink, BriefProduct, BriefSource, LiveStep, TreeKid } from "../lib/tree";
 
@@ -100,6 +103,8 @@ export function CheckTree({
 }: Props) {
   const c = useColors();
   const { width } = useWindowDimensions();
+  const widthNow = useRef(width);
+  widthNow.current = width;
   const insets = useSafeAreaInsets();
   const [steering, setSteering] = useState(false);
   // The open child screen (Ask AI or the alternatives), or null for the briefing.
@@ -139,7 +144,7 @@ export function CheckTree({
   const main = route.name === "index";
   const motion = Boolean(hqId) && !reduceMotion;
   const travel = useTravel("scoop");
-  const { start, play, end } = travel;
+  const { start, play, end, p: travelP } = travel;
   // Opened along the arm (`via`), it opened with no slide of its own; it gets its slide back once open.
   const viaArm = typeof (route.params as { via?: unknown } | undefined)?.via === "string";
   const firstFocus = useRef(true);
@@ -204,6 +209,26 @@ export function CheckTree({
     setCollapsed("now");
   }, []);
 
+  /** The move from this screen to HQ: to its own row there (or the row of `id`), with its page in `box`. */
+  const tripToHq = useCallback(
+    (id: string | null, fresh: boolean, box: Box): Trip => {
+      const look = hqLook();
+      // HQ opens fresh (scrolled to the top), or is returned to as it was left.
+      const hqScroll = fresh ? 0 : look.scroll;
+      const hqBox = look.box ?? box;
+      const target = id ?? hqId ?? null;
+      // Its own row's end on its side of HQ (a product scoop's right end, a post scoop's left end).
+      const row =
+        rowPoint(look, target, hqScroll, width, hqBox, hqSide) ??
+        rowPoint(look, look.rows[0]?.id ?? null, hqScroll, width, hqBox, hqSide) ?? {
+          x: hqSide === 1 ? width - TRAVEL.rowInset : TRAVEL.rowInset,
+          y: hqBox.top + TRAVEL.firstRow,
+        };
+      return { to: "hq", id: target, side: hqSide, row, attach: attachPoint(box, width, hqSide), hq: hqBox, scoop: box, hqScroll, at: Date.now() };
+    },
+    [hqId, hqSide, width],
+  );
+
   /**
    * Leaving for HQ: the scoop's screen folds up into its headline (closing any child's screen, the
    * page scrolling back up to its top), then the view travels all the way to HQ's stand-in. Resolves
@@ -212,6 +237,18 @@ export function CheckTree({
   const leave = useCallback<Leave>(
     (to) =>
       new Promise<Trip | null>((resolve) => {
+        // Dragged partway there by hand: the move is already drawn, and carries on from where the finger left it.
+        const g = drag.current;
+        if (g?.trip) {
+          const trip = { ...g.trip, at: Date.now() };
+          drag.current = null;
+          setOff(trip);
+          void play(0, swipeMs(1 - g.d)).then(() => {
+            leaving.current = false;
+            resolve(trip);
+          });
+          return;
+        }
         leaving.current = true;
         if (unfoldTimer.current) clearTimeout(unfoldTimer.current);
         unfoldTimer.current = null;
@@ -226,19 +263,7 @@ export function CheckTree({
           if (up) scroll.current?.scrollTo({ y: 0, animated: false });
           measurePage((measured) => {
             const box = measured ?? { top: 0, h: 0 };
-            const look = hqLook();
-            // HQ opens fresh (scrolled to the top), or is returned to as it was left.
-            const hqScroll = to.fresh ? 0 : look.scroll;
-            const hqBox = look.box ?? box;
-            const target = to.id ?? hqId;
-            // Its own row's end on its side of HQ (a product scoop's right end, a post scoop's left end).
-            const row =
-              rowPoint(look, target, hqScroll, width, hqBox, hqSide) ??
-              rowPoint(look, look.rows[0]?.id ?? null, hqScroll, width, hqBox, hqSide) ?? {
-                x: hqSide === 1 ? width - TRAVEL.rowInset : TRAVEL.rowInset,
-                y: hqBox.top + TRAVEL.firstRow,
-              };
-            const trip: Trip = { to: "hq", id: target, side: hqSide, row, attach: attachPoint(box, width, hqSide), hq: hqBox, scoop: box, hqScroll, at: Date.now() };
+            const trip = tripToHq(to.id, Boolean(to.fresh), box);
             keepLook();
             // This screen closes without a slide of its own: the move is the animation.
             stopSlide.current?.();
@@ -252,7 +277,100 @@ export function CheckTree({
           });
         }, wait);
       }),
-    [measurePage, hqId, hqSide, width, keepLook, navigation, start, play],
+    [measurePage, tripToHq, keepLook, navigation, start, play],
+  );
+
+  // ---- Swiping away to HQ, by hand (the owner asked for this in December 2026; `SWIPE` in lib/travel.ts) ----
+  // The iPhone's own swipe back slid this screen off over HQ, the two overlapping on the way, so
+  // it's off (CheckView.tsx, _layout.tsx). Instead, a drag across from either side edge of the page
+  // moves the view along the arm in step with the finger: the scoop folds to its headline as the
+  // drag begins, and the view pulls back and travels toward HQ as far as the finger has gone. Let go
+  // far enough along (or with a flick) and it carries on to HQ; otherwise it comes back and the
+  // scoop unfolds. A drag that starts in the middle of the page still turns the tree.
+  const drag = useRef<{ dir: 1 | -1; trip: Trip | null; d: number } | null>(null);
+  const motionNow = useRef(motion);
+  motionNow.current = motion;
+  const swipe = useRef({ begin: (_dir: 1 | -1) => {}, move: (_dx: number) => {}, end: (_vx: number) => {} });
+  swipe.current = {
+    begin: (dir) => {
+      const g: { dir: 1 | -1; trip: Trip | null; d: number } = { dir, trip: null, d: 0 };
+      drag.current = g;
+      leaving.current = true;
+      if (unfoldTimer.current) clearTimeout(unfoldTimer.current);
+      unfoldTimer.current = null;
+      setSteering(true);
+      if (scrolled.current > 1) scroll.current?.scrollTo({ y: 0, animated: false });
+      setKid(null);
+      setCollapsed(true);
+      measurePage((measured) => {
+        if (drag.current !== g) return;
+        const box = measured ?? { top: 0, h: 0 };
+        // HQ is returned to as it was left when it's open just underneath; otherwise it opens fresh.
+        const below = placeBelow(openStack())?.name === "history";
+        g.trip = tripToHq(null, !below, box);
+        keepLook();
+        stopSlide.current?.();
+        navigation.setOptions({ animation: "none" });
+        start(g.trip, box, 1 - g.d);
+      });
+    },
+    move: (dx) => {
+      const g = drag.current;
+      if (!g) return;
+      g.d = swipeProgress(dx, g.dir, width);
+      if (g.trip) travelP.setValue(1 - g.d);
+    },
+    end: (vx) => {
+      const g = drag.current;
+      if (!g) return;
+      setSteering(false);
+      // Back on the scoop, which unfolds.
+      const back = () => {
+        if (drag.current === g) drag.current = null;
+        const rest = () => {
+          leaving.current = false;
+          navigation.setOptions({ animation: "default" });
+          setCollapsed(false);
+        };
+        if (!g.trip) return rest();
+        void play(1, swipeMs(g.d)).then((done) => {
+          if (!done) return;
+          end();
+          rest();
+        });
+      };
+      if (!g.trip || !swipeCommits(g.d, vx, g.dir)) return back();
+      tap();
+      // The rest of the move plays by itself (`leave` carries on from where the finger left it).
+      void goToMyScoops().then((went) => {
+        if (!went && drag.current === g) back();
+      });
+    },
+  };
+  const swipeDir = useRef<1 | -1>(1);
+  // Somewhere in the middle until a finger comes down.
+  const touchedAt = useRef(Number.NaN);
+  const [swipePan] = useState(() =>
+    PanResponder.create({
+      // Taken before the tree (which turns on a sideways drag) and the page (which scrolls) see it.
+      // Where the finger came down is noted as it does (a drag's own starting point isn't known until the drag is taken).
+      onStartShouldSetPanResponderCapture: (e) => {
+        touchedAt.current = e.nativeEvent.pageX;
+        return false;
+      },
+      onMoveShouldSetPanResponderCapture: (_e, g) => {
+        if (!motionNow.current || drag.current || leaving.current) return false;
+        const dir = fromEdge(touchedAt.current, widthNow.current);
+        if (dir === null || !swipeStarts(g.dx, g.dy, dir)) return false;
+        swipeDir.current = dir;
+        return true;
+      },
+      onPanResponderGrant: () => swipe.current.begin(swipeDir.current),
+      onPanResponderMove: (_e, g) => swipe.current.move(g.dx),
+      onPanResponderRelease: (_e, g) => swipe.current.end(g.vx),
+      onPanResponderTerminate: () => swipe.current.end(0),
+      onPanResponderTerminationRequest: () => false,
+    }),
   );
 
   // Coming back to this screen: from HQ along the arm, if that's how it was reached (it unfolds),
@@ -318,7 +436,7 @@ export function CheckTree({
 
   const scene = travel.scene;
   return (
-    <View ref={page} style={styles.flex} onLayout={() => measurePage()}>
+    <View ref={page} style={styles.flex} onLayout={() => measurePage()} {...swipePan.panHandlers}>
       <StarField reduceMotion={reduceMotion} sky={sky} />
       <TravelLayer travel={travel} width={width} spark={!reduceMotion} other={scene ? <HqStandIn scroll={scene.trip.hqScroll} height={scene.trip.hq.h} /> : null}>
       <ScrollView
@@ -331,6 +449,11 @@ export function CheckTree({
         automaticallyAdjustKeyboardInsets
         onScroll={(e) => {
           scrolled.current = e.nativeEvent.contentOffset.y;
+        }}
+        // Pulled well past its top or its bottom and let go: back to HQ, along the arm (a swipe in any direction leaves).
+        onScrollEndDrag={(e) => {
+          const n = e.nativeEvent;
+          if (motion && !leaving.current && heldEnd(n.contentOffset.y, n.contentSize.height, n.layoutMeasurement.height, SWIPE.pull)) void goToMyScoops();
         }}
         scrollEventThrottle={16}
       >

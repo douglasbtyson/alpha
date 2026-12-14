@@ -280,6 +280,72 @@ export function attachPoint(box: Box, width: number, side: Side = 1): Point {
   return { x: side === 1 ? TRAVEL.edge : width - TRAVEL.edge, y: box.top + TRAVEL.attach };
 }
 
+// ---- Dragging away from a scoop, by hand ----
+
+/**
+ * Swiping between screens moves the view through the 3D sky, along the arm, in step with the finger
+ * (the owner asked for this in December 2026: screens must never slide over one another, as the
+ * iPhone's own swipe back made them). A drag that starts at either side edge of a scoop's page and
+ * goes across sets the view off toward HQ: the scoop folds to its headline as the drag begins, and
+ * the view pulls back and travels as far as the finger has gone. Let go far enough along, or with
+ * a flick, and it carries on to HQ; otherwise it comes back and the scoop unfolds. A drag that
+ * starts in the middle of the page still turns the tree. Pulling the page well past its top or its
+ * bottom and letting go goes to HQ too, so a swipe in any direction does.
+ */
+export const SWIPE = {
+  /** A drag has to start this near a side edge of the page (points). */
+  edge: 36,
+  /** ...and go this far across before it counts (points). */
+  grab: 10,
+  /** The whole move takes a drag this far across (screen widths). */
+  across: 0.7,
+  /** Let go at least this far through, and the move carries on to HQ. */
+  commit: 0.3,
+  /** ...or with a flick this fast, the way the drag was going (points per ms). */
+  flick: 0.45,
+  /** The rest of the move, after letting go, takes at least this long (ms). */
+  minMs: 180,
+  /** How far past its top or bottom the page has to be pulled, and let go, to leave for HQ (points). */
+  pull: 80,
+  /** On HQ, a swipe across this far changes section (points). */
+  section: 56,
+};
+
+/** Which way a drag that starts at `x0` goes across the page: rightward from the left edge (1), leftward from the right edge (-1); null in the middle. */
+export function fromEdge(x0: number, width: number): 1 | -1 | null {
+  if (!Number.isFinite(x0)) return null;
+  if (x0 <= SWIPE.edge) return 1;
+  if (x0 >= width - SWIPE.edge) return -1;
+  return null;
+}
+
+/** Whether a drag from an edge has gone across far enough, and level enough, to be a swipe away. */
+export function swipeStarts(dx: number, dy: number, dir: 1 | -1): boolean {
+  return dx * dir > SWIPE.grab && Math.abs(dx) > Math.abs(dy);
+}
+
+/** How far through the move a drag `dx` points across has taken the view (0: still on the scoop; never quite 1). */
+export function swipeProgress(dx: number, dir: 1 | -1, width: number): number {
+  return clamp((dx * dir) / Math.max(1, width * SWIPE.across), 0, 0.97);
+}
+
+/** Whether a drag let go `progress` through, moving at `vx` points per ms, carries on to HQ. */
+export function swipeCommits(progress: number, vx: number, dir: 1 | -1): boolean {
+  if (vx * dir < -SWIPE.flick / 2) return false;
+  return progress >= SWIPE.commit || vx * dir >= SWIPE.flick;
+}
+
+/** How long the rest of the move takes once the drag is let go, with `left` (0–1) of it to go. */
+export function swipeMs(left: number): number {
+  return Math.round(Math.max(SWIPE.minMs, TRAVEL.ms * clamp01(left)));
+}
+
+/** Which way a swipe across HQ's list changes section: to the one on the right (1) for a swipe leftward, on the left (-1) for one rightward; 0 for none. */
+export function sectionSwipe(dx: number, dy: number): -1 | 0 | 1 {
+  if (Math.abs(dx) < SWIPE.section || Math.abs(dx) < 2 * Math.abs(dy)) return 0;
+  return dx < 0 ? 1 : -1;
+}
+
 // ---- How HQ looks, for its stand-in on a scoop's screen ----
 
 /**
