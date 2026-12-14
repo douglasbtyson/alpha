@@ -9,6 +9,7 @@ import { boxFrom, boxFromDraft, PORTRAIT, picturePortrait, screenshotPortrait, u
 import { normalizeReport } from "../src/analysis/schema.js";
 import { SAMPLE_NEWS_REPORT } from "../src/analysis/demo.js";
 import { FeedKeeper, interestsOf } from "../src/server/feed.js";
+import { cleanStory, storyInstruction, STORY_LIMITS } from "../src/analysis/story.js";
 import { portraitPage } from "../src/server/portraits.js";
 import { ReportStore } from "../src/server/store.js";
 import { testConfig } from "./helpers.js";
@@ -98,6 +99,34 @@ describe("HQ's Trending feed", () => {
     expect(kept.at(-1)!.title).not.toMatch(/viral/i);
     expect(kept[0]).toMatchObject({ site: "site1.example", posted: null, image: null, topic: "Subject 1" });
     expect(cleanFeed({ nope: true }, seen)).toEqual([]);
+  });
+
+  it("opens a story: a few bullets, and other sources' headlines only when the searches surfaced them, one for each source", () => {
+    const opened = { url: "https://ap.example/shark", source: "AP News", site: "ap.example" };
+    const head = (source: string, url: string, title = `${source} headline`) => ({ title, source, url, angle: "Frames it its own way" });
+    const brief = cleanStory(
+      {
+        bullets: ["• First point", "First point", "Second point", "Third", "Fourth", "Fifth"],
+        headlines: [
+          head("AP News", "https://ap.example/other"),
+          head("Fox", "https://fox.example/a"),
+          head("Fox", "https://fox.example/b"),
+          head("Made Up", "https://made-up.example/c"),
+          head("Self", "https://ap.example/shark"),
+          head("BBC", "https://bbc.example/d", "Shark photo goes viral"),
+        ],
+      },
+      opened,
+      seen,
+    );
+    expect(brief.bullets).toEqual(["First point", "Second point", "Third", "Fourth"]);
+    expect(brief.headlines.map((h) => h.url)).toEqual(["https://fox.example/a", "https://bbc.example/d"]);
+    expect(brief.headlines[0]).toMatchObject({ source: "Fox", site: "fox.example", angle: "Frames it its own way" });
+    expect(brief.headlines[1]!.title).not.toMatch(/viral/i);
+    expect(cleanStory({ nope: 1 }, opened, seen)).toEqual({ bullets: [], headlines: [] });
+    const asked = storyInstruction({ title: "Shark on I-95", source: "AP News", url: opened.url, what: "", posted: null }, "2026-12-14");
+    expect(asked).toContain("Shark on I-95");
+    expect(asked).toContain(`up to ${STORY_LIMITS.searches} searches`);
   });
 
   it("keeps one story for each subject", () => {

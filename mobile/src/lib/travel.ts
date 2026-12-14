@@ -309,6 +309,14 @@ export const SWIPE = {
   pull: 80,
   /** On HQ, a swipe across this far changes section (points). */
   section: 56,
+  /**
+   * A level drag that starts in the middle of a scoop's page turns the tree; once it has gone this
+   * far across (points), the view sets off for HQ, so a swipe anywhere on the page leaves it.
+   */
+  takeover: 90,
+  /** ...or at once, when it's a quick swipe: this fast (points per ms), having gone at least this far (points). */
+  quick: 0.9,
+  quickGrab: 24,
 };
 
 /** Which way a drag that starts at `x0` goes across the page: rightward from the left edge (1), leftward from the right edge (-1); null in the middle. */
@@ -322,6 +330,24 @@ export function fromEdge(x0: number, width: number): 1 | -1 | null {
 /** Whether a drag from an edge has gone across far enough, and level enough, to be a swipe away. */
 export function swipeStarts(dx: number, dy: number, dir: 1 | -1): boolean {
   return dx * dir > SWIPE.grab && Math.abs(dx) > Math.abs(dy);
+}
+
+/**
+ * Whether a drag on a scoop's page has become a swipe away to HQ, and which way it goes across (1
+ * rightward, -1 leftward); null while it hasn't (it turns the tree, or scrolls the page). From a
+ * side edge it's a swipe as soon as it goes across; from the middle of the page, once it has turned
+ * the tree as far as `SWIPE.takeover`, or straight away when it's quick (the owner asked in December 2026
+ * that swiping keeps moving between screens on a scoop's page). `x0`: where the finger came down;
+ * `vx`: how fast it's going across (points per ms).
+ */
+export function swipeTakes(x0: number, dx: number, dy: number, vx: number, width: number): 1 | -1 | null {
+  const edge = fromEdge(x0, width);
+  if (edge !== null && swipeStarts(dx, dy, edge)) return edge;
+  const across = Math.abs(dx);
+  if (!across) return null;
+  const far = across >= SWIPE.takeover && across > 1.5 * Math.abs(dy);
+  const quick = Math.abs(vx) >= SWIPE.quick && across >= SWIPE.quickGrab && across > 2 * Math.abs(dy);
+  return far || quick ? (dx > 0 ? 1 : -1) : null;
 }
 
 /** How far through the move a drag `dx` points across has taken the view (0: still on the scoop; never quite 1). */

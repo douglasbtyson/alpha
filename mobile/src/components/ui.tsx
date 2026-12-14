@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
+import { withAlpha } from "../lib/glass";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import type { Tone } from "../lib/labels";
 import { useColors } from "../lib/theme";
@@ -99,9 +100,17 @@ export function LinkLine({ label, then, onPress, style }: { label: string; then?
   );
 }
 
+/**
+ * On the Settings screen, a glass screen in the 3D sky, the cards are glass too: see-through enough
+ * for the page pulled back behind them to show (the owner asked in December 2026 for Settings to fade in
+ * in front of what was being viewed). 1, everywhere else: solid.
+ */
+export const CardGlass = createContext(1);
+
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const c = useColors();
-  return <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }, style]}>{children}</View>;
+  const solid = useContext(CardGlass);
+  return <View style={[styles.card, { backgroundColor: solid < 1 ? withAlpha(c.surface, solid) : c.surface, borderColor: c.border }, style]}>{children}</View>;
 }
 
 /** A two-or-more option switch, e.g. Quick | Thorough. */

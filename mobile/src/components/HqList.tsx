@@ -12,6 +12,7 @@ import { keptTitle } from "../lib/scoopCache";
 import { keptSearch } from "../lib/scoopFilter";
 import { scorePaint } from "../lib/scoreColor";
 import { keptFeed, storyLine } from "../lib/feed";
+import { landingNow } from "../lib/landing";
 import { SECTION_SAID, keptSection, showsFeed, type Section } from "../lib/sections";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
@@ -486,25 +487,26 @@ export function ReportRow({
  * picture (or its source's initial), its headline in bold on two lines at most, what it's about on
  * one line, and under it, in light blue, the interest of yours it was chosen for, who published it
  * and when ("Storm Hoaxes · AP News · 2 days ago"). It sits on a green glass slab, HQ's color,
- * leaning back like a scoop's row. Tap it to open its page. Without `onOpen` (a stand-in), tapping
- * it does nothing.
+ * leaning back like a scoop's row. Tap it and its screen grows across the page, with what it says
+ * and how other sources headlined it (`StoryScreen`). Without `onOpen` (a stand-in), tapping it does nothing.
  */
-export function FeedRow({ story, onOpen }: { story: FeedStory; onOpen?(story: FeedStory): void }) {
+export function FeedRow({ story, onOpen }: { story: FeedStory; onOpen?(story: FeedStory, view: HostInstance | null): void }) {
+  const slab = useRef<HostInstance>(null);
   const c = useColors();
   const look = glassLook(c.hue.green, c.glass);
   const [failed, setFailed] = useState(false);
   const from = story.source || story.site;
   return (
-    <View style={styles.slab}>
+    <View style={styles.slab} ref={slab}>
       {Array.from({ length: SLAB.slices }, (_, i) => {
         const f = (i + 1) / SLAB.slices;
         return <View key={i} pointerEvents="none" style={[styles.edge, { top: SLAB_EDGE * f, bottom: -SLAB_EDGE * f, borderColor: look.edge, backgroundColor: i === SLAB.slices - 1 ? look.back : "transparent" }]} />;
       })}
       <Pressable
-        accessibilityRole="link"
+        accessibilityRole="button"
         accessibilityLabel={`${story.title}. ${story.what} ${storyLine(story)}.`}
-        accessibilityHint="Opens the story"
-        onPress={onOpen ? () => onOpen(story) : undefined}
+        accessibilityHint="Opens the story: what it says, and how others headlined it"
+        onPress={onOpen ? () => onOpen(story, slab.current) : undefined}
         style={({ pressed }) => [styles.story, { backgroundColor: look.fill, backgroundImage: look.sheen, borderColor: look.border, boxShadow: look.shadow, opacity: pressed ? 0.8 : 1 }]}
       >
         {story.image && !failed ? (
@@ -605,20 +607,26 @@ function Sparkle({ color, reduceMotion }: { color: string; reduceMotion: boolean
 export function HqStandIn({ scroll, height }: { scroll: number; height: number }) {
   const { server, client } = useSettings();
   const look = hqLook();
-  const rows = rowsInView(look, scroll, height);
   const section = keptSection();
   const feed = showsFeed(section, keptSearch()) ? keptFeed() : null;
+  // The view is coming because a scoop has just finished: the block still holds it, as HQ will show it (lib/landing.ts).
+  const landing = landingNow(Date.now());
+  // Its rows sit under the block, however tall HQ's header was when it was last measured; and its
+  // own row isn't drawn yet: it moves down onto it once the view is there.
+  const [headH, setHeadH] = useState<number | null>(null);
+  const lower = landing && headH !== null ? headH - look.headerH : 0;
+  const rows = rowsInView(look, scroll, height).filter(({ row }) => row.id !== landing?.reportId);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       <View style={[styles.standIn, styles.standInHead, { top: look.padTop - scroll }]}>
-        <HqHeader server={Boolean(server)} section={section} search={keptSearch()} error={look.error} />
+        <HqHeader server={Boolean(server)} section={section} search={keptSearch()} error={look.error} line={landing ? { held: landing.held, fade: null } : null} onHeight={landing ? setHeadH : undefined} />
         {/* The feed's stories, as far as fill the page. */}
         {feed?.stories.slice(0, STAND_IN_STORIES).map((story) => <FeedRow key={story.url} story={story} />)}
       </View>
       {feed
         ? null
         : rows.map(({ row, top }) => (
-            <View key={row.id} style={[styles.standIn, { top }]}>
+            <View key={row.id} style={[styles.standIn, { top: top + lower }]}>
               <ReportRow item={row} image={rowImage(row, client)} />
             </View>
           ))}

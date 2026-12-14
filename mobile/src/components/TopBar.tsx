@@ -1,6 +1,6 @@
 import { router, type NativeStackHeaderProps } from "expo-router";
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
-import { Animated, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { useSyncExternalStore, type ReactNode } from "react";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MenuBars } from "./MenuBars";
 import { SectionOrbs } from "./SectionOrbs";
@@ -9,7 +9,8 @@ import { useActiveChecks } from "../lib/activeChecks";
 import { openStack, placeBelow } from "../lib/backForward";
 import { keepSection, keptSection, onSection, type Section } from "../lib/sections";
 import { useSettings } from "../lib/settings";
-import { floatShift, worldSky } from "../lib/stars";
+import { openSettings } from "../lib/settingsPanel";
+import { worldSky } from "../lib/stars";
 import { tap } from "../lib/tap";
 import { leaverOf } from "../lib/travel";
 import { useColors } from "../lib/theme";
@@ -84,11 +85,11 @@ function SectionBar({ routeName }: { routeName: string }) {
     if (onHq || Date.now() - leftAt < 800) return;
     leftAt = Date.now();
     tap();
-    if (placeBelow(openStack())?.name === "history") router.back();
-    else router.push("/history");
+    // From a scoop's page, the view moves to HQ along the arm, like every other way there: screens never slide over one another.
+    void goToMyScoops();
   };
   return (
-    <Floating style={styles.sections} reduceMotion={reduceMotion}>
+    <Floating style={styles.sections}>
       <SectionOrbs
         section={section}
         onSection={choose}
@@ -104,23 +105,17 @@ function SectionBar({ routeName }: { routeName: string }) {
 }
 
 /**
- * Something floating in the sky at the top of the page: when the tree is dragged round or tipped, it
- * moves a little with the front of the tree while the stars behind it sweep the other way, so it
- * sits in the same 3D sky as the tree (`worldSky`, `floatShift` in lib/stars.ts). Still with Reduce Motion.
+ * Something floating in the sky at the top of the page: the spheres, and the menu's bars. They hold
+ * still while the tree under them is dragged round or tipped (the stars behind them still sweep with
+ * it). Until December 2026 they moved a little with the front of the tree, which showed as a shake
+ * of the spheres and the bars each time a swipe turned the tree and it turned back: the owner
+ * reported that as a bug, so they stay put.
  */
-function Floating({ style, reduceMotion, children }: { style?: object; reduceMotion: boolean; children: ReactNode }) {
-  const at = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
-  useEffect(() => {
-    if (reduceMotion) {
-      at.setValue({ x: 0, y: 0 });
-      return;
-    }
-    return worldSky.subscribe((turn, tip) => at.setValue(floatShift(turn, tip)));
-  }, [reduceMotion, at]);
+function Floating({ style, children }: { style?: object; children: ReactNode }) {
   return (
-    <Animated.View pointerEvents="box-none" style={[style, { transform: at.getTranslateTransform() }]}>
+    <View pointerEvents="box-none" style={style}>
       {children}
-    </Animated.View>
+    </View>
   );
 }
 
@@ -129,7 +124,7 @@ function Floating({ style, reduceMotion, children }: { style?: object; reduceMot
  * and for the navigation spheres to exist within the 3D environment): no bar, no title and no line
  * under it, just a strip of the starry sky, its stars turning with the tree's, with the spheres
  * floating in its middle and, at the top right, the menu button, three thick gray bars that open
- * Settings (`MenuBars`). Nothing is at the top left (the owner asked to remove Upload in December 2026): the spheres go to HQ, and the pages outside the sky (Double-tap scoop, Connect) have
+ * Settings, a glass screen in the same sky (`MenuBars`, `SettingsPanel`). Nothing is at the top left (the owner asked to remove Upload in December 2026): the spheres go to HQ, and the pages outside the sky (Double-tap scoop, Connect) have
  * their own headings. The troonooz logo, and Media and Market on a scoop's page, went with the bar. The yellow
  * arrows at the bottom go back.
  */
@@ -144,8 +139,8 @@ export function TopBar({ route }: NativeStackHeaderProps) {
       <StarField reduceMotion={reduceMotion} sky={worldSky} flat={sky ? true : c.bg} />
       <View style={styles.strip}>
         <SectionBar routeName={name} />
-        <Floating style={[styles.corner, styles.right]} reduceMotion={reduceMotion}>
-          <MenuBars accessibilityLabel="Settings" onPress={() => router.push("/settings")} />
+        <Floating style={[styles.corner, styles.right]}>
+          <MenuBars accessibilityLabel="Settings" onPress={() => { tap(); openSettings(); }} />
         </Floating>
       </View>
     </View>

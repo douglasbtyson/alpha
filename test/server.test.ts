@@ -281,6 +281,15 @@ describe("HTTP API", () => {
       const feed = (await request(app).get("/api/feed").expect(200)).body;
       expect(feed.finding).toBe(false);
       expect(feed.stories.length).toBeGreaterThan(3);
+      // Opening a story: looked up the first time, then kept; a page that isn't on the feed is refused.
+      const page = encodeURIComponent(feed.stories[1].url);
+      expect((await request(app).get(`/api/feed/story?url=${page}`).expect(200)).body).toMatchObject({ brief: null, finding: true });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const opened = (await request(app).get(`/api/feed/story?url=${page}`).expect(200)).body;
+      expect(opened.finding).toBe(false);
+      expect(opened.brief.bullets.length).toBeGreaterThanOrEqual(2);
+      expect(opened.brief.headlines[0]).toMatchObject({ source: expect.any(String), url: expect.stringMatching(/^https:/) });
+      await request(app).get(`/api/feed/story?url=${encodeURIComponent("https://elsewhere.example/x")}`).expect(404);
     });
 
     it("keeps the original screenshot of each audit and serves it full size", async () => {

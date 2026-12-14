@@ -6,6 +6,7 @@ import { Body, Button, Card } from "../../components/ui";
 import { hostOf } from "../../lib/labels";
 import { incomingServer, normalizeServer } from "../../lib/server";
 import { useSettings } from "../../lib/settings";
+import { openSettings } from "../../lib/settingsPanel";
 import { useColors } from "../../lib/theme";
 
 export default function ReportScreen() {
@@ -61,7 +62,7 @@ export default function ReportScreen() {
       <View style={styles.page}>
         <Card>
           <Text style={[styles.title, { color: c.text }]}>Connect to your troonooz server first</Text>
-          <Button title="Open Settings" style={{ marginTop: 14 }} onPress={() => router.push("/settings")} />
+          <Button title="Open Settings" style={{ marginTop: 14 }} onPress={openSettings} />
         </Card>
       </View>
     );

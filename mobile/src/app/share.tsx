@@ -48,7 +48,7 @@ export default function ShareScreen() {
         phase: "problem",
         title: "Connect to your troonooz server first",
         message: "Enter your server's address in Settings, then share again.",
-        action: { title: "Open Settings", onPress: () => router.replace("/settings") },
+        action: { title: "Open Settings", onPress: () => router.replace("/settings") /* opens the Settings screen over the page underneath */ },
       });
       return;
     }

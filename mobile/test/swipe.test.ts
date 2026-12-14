@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SWIPE, TRAVEL, fromEdge, sectionSwipe, swipeCommits, swipeMs, swipeProgress, swipeStarts } from "../src/lib/travel";
+import { SWIPE, TRAVEL, fromEdge, sectionSwipe, swipeCommits, swipeMs, swipeProgress, swipeStarts, swipeTakes } from "../src/lib/travel";
 
 describe("swiping away from a scoop", () => {
   it("starts at either side edge, not in the middle (where a drag turns the tree)", () => {
@@ -13,6 +13,20 @@ describe("swiping away from a scoop", () => {
     expect(swipeStarts(-20, 3, 1)).toBe(false);
     expect(swipeStarts(-20, 3, -1)).toBe(true);
     expect(swipeStarts(12, 30, 1)).toBe(false);
+  });
+  it("is taken from the middle of the page too, once the drag has turned the tree a way or when it's quick", () => {
+    // From an edge: as soon as it goes across.
+    expect(swipeTakes(5, 20, 3, 0.1, 390)).toBe(1);
+    expect(swipeTakes(385, -20, 3, -0.1, 390)).toBe(-1);
+    // In the middle: a short, slow drag turns the tree; a long one, or a quick one, leaves, either way across.
+    expect(swipeTakes(195, 40, 3, 0.1, 390)).toBeNull();
+    expect(swipeTakes(195, SWIPE.takeover + 5, 10, 0.1, 390)).toBe(1);
+    expect(swipeTakes(195, -(SWIPE.takeover + 5), 10, -0.1, 390)).toBe(-1);
+    expect(swipeTakes(195, -30, 4, -1.2, 390)).toBe(-1);
+    // Mostly up or down: the page scrolls.
+    expect(swipeTakes(195, 95, 120, 0.2, 390)).toBeNull();
+    expect(swipeTakes(195, 30, 40, 1.2, 390)).toBeNull();
+    expect(swipeTakes(Number.NaN, 0, 0, 0, 390)).toBeNull();
   });
   it("follows the finger, whichever edge it came from", () => {
     expect(swipeProgress(0, 1, 390)).toBe(0);

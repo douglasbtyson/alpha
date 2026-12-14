@@ -8,6 +8,7 @@ import { hostOf } from "../lib/labels";
 import { normalizeServer } from "../lib/server";
 import { openTailscale } from "../lib/setupActions";
 import { useSettings } from "../lib/settings";
+import { openSettings } from "../lib/settingsPanel";
 import { useColors } from "../lib/theme";
 
 /** Back to the screen the link was tapped over, or the main screen when the link opened troonooz. */
@@ -51,7 +52,7 @@ export default function ConnectScreen() {
         <Card>
           <Text style={[styles.title, { color: c.text }]}>This connect link isn't complete</Text>
           <Body muted>It doesn't name a troonooz server. Ask whoever sent it for the server's address, and enter it yourself.</Body>
-          <Button title="Enter server address" onPress={() => router.push("/settings")} style={styles.gap} />
+          <Button title="Enter server address" onPress={openSettings} style={styles.gap} />
           <Button title="Not now" kind="plain" onPress={leave} />
         </Card>
       </View>
@@ -98,7 +99,7 @@ export default function ConnectScreen() {
               <Button title="Set up double-tap scoops" onPress={() => router.replace("/backtap")} style={styles.gap} />
             </>
           ) : kept ? (
-            <Button title="Open Settings" onPress={() => router.push("/settings")} style={styles.gap} />
+            <Button title="Open Settings" onPress={openSettings} style={styles.gap} />
           ) : (
             <Button title="Try again" onPress={() => setVerdict(null)} style={styles.gap} />
           )}

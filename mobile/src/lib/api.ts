@@ -1,7 +1,7 @@
 import { File } from "expo-file-system";
 import { Platform } from "react-native";
 import { isRecord } from "./scoopCache";
-import type { ActiveJob, AskAnswer, AskTurn, FeedAnswer, FindsAnswer, Health, JobLinks, JobState, PeopleInfo, RecordSummary, SetupInfo } from "./types";
+import type { ActiveJob, AskAnswer, AskTurn, FeedAnswer, FindsAnswer, StoryAnswer, Health, JobLinks, JobState, PeopleInfo, RecordSummary, SetupInfo } from "./types";
 import { filePart } from "./upload";
 
 export class ApiError extends Error {
@@ -135,6 +135,8 @@ export function makeClient(server: string, token: string | null) {
     moreTrending: (id: string) => request<FindsAnswer>(`/api/reports/${encodeURIComponent(id)}/trending/more`, { method: "POST" }, 120_000),
     /** HQ's Trending feed: recent stories chosen by what you've scooped. `refresh`: ask for new ones. Servers from before it answer 404. */
     feed: (refresh = false) => request<FeedAnswer>(`/api/feed${refresh ? "?refresh=1" : ""}`),
+    /** A story on the Trending feed, opened: a few bullets on what it says, and the headlines other sources used. Asked again while `finding`. */
+    story: (url: string) => request<StoryAnswer>(`/api/feed/story?url=${encodeURIComponent(url)}`),
     /** Start a check of screenshots or photos (and any link or text that came with them). */
     async check(input: { images: PickedImage[]; urls?: string[]; text?: string }, mode: CheckMode, source: "app" | "shortcut" = "app"): Promise<JobLinks> {
       const form = new FormData();

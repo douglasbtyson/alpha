@@ -30,7 +30,7 @@ export default function ScanScreen() {
         phase: "problem",
         title: "Connect to your troonooz server first",
         message: "Enter your server's address in Settings, then double-tap again.",
-        action: { title: "Open Settings", onPress: () => router.replace("/settings") },
+        action: { title: "Open Settings", onPress: () => router.replace("/settings") /* opens the Settings screen over the page underneath */ },
       });
       return;
     }

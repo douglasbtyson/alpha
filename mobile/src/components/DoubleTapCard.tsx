@@ -5,6 +5,7 @@ import { SetupChecklist } from "./SetupChecklist";
 import { Body, Button, Card, LinkLine } from "./ui";
 import { notificationsAvailable } from "../lib/notifications";
 import { useSettings } from "../lib/settings";
+import { openSettings } from "../lib/settingsPanel";
 import { addsBuiltIn } from "../lib/setup";
 import { openAppSettings, runStepLink } from "../lib/setupActions";
 import { useSetupStatus } from "../lib/setupStatus";
@@ -71,7 +72,7 @@ export function DoubleTapCard({ style, onConnect }: { style?: object; onConnect?
       <SetupChecklist
         steps={status.steps}
         direct
-        onGo={(step) => runStepLink(step, { shortcutUrl: saved, refresh: status.refresh, connect: onConnect ?? (() => router.push("/settings")) })}
+        onGo={(step) => runStepLink(step, { shortcutUrl: saved, refresh: status.refresh, connect: onConnect ?? (openSettings) })}
       />
       {/* The shortcut that comes with troonooz pastes the screenshot, which iOS asks about every time until this is set. Its row in Settings appears after the first double-tap. */}
       {shortcutWorks && addsBuiltIn(saved) ? (

@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { router, usePathname } from "expo-router";
+import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SetupChecklist } from "./SetupChecklist";
@@ -10,6 +10,8 @@ import { needsSetup, remindOn, remindStep, reopened, setupSteps } from "../lib/s
 import { runStepLink } from "../lib/setupActions";
 import { checkSetup, useSetupStatus, type SetupCheck } from "../lib/setupStatus";
 import { useSettings } from "../lib/settings";
+import { openSettings } from "../lib/settingsPanel";
+import { usePagePath } from "./SettingsPanel";
 import { useColors } from "../lib/theme";
 
 /** What's kept on this iPhone: whether troonooz has asked for notifications, and "Don't remind me". */
@@ -24,7 +26,7 @@ const KEYS = { asked: "troonooz.setup.askedNotifications", dontRemind: "troonooz
  * running or being sent, nor over Settings, the Double-tap scoop page or a connect link's screen.
  */
 export function SetupReminder() {
-  const path = usePathname();
+  const path = usePagePath();
   const { ready, client } = useSettings();
   const { jobs, loaded } = useActiveChecks();
   const busy = jobs.some((j) => j.status === "running");
@@ -143,7 +145,7 @@ function SetupPopup({ initial, onClose, onDontRemind }: { initial: SetupCheck; o
   };
   const connect = () => {
     onClose();
-    router.push("/settings");
+    openSettings();
   };
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
