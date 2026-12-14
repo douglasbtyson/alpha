@@ -3,6 +3,7 @@ import { Animated, Easing, Image, LayoutAnimation, Pressable, StyleSheet, Text, 
 import { CancelPopup, CancelX, useCancelScoop } from "./CancelScoop";
 import { useNow } from "./scoopParts";
 import { PulsingTrio } from "./SectionOrbs";
+import { storyIcon } from "../lib/story";
 import { Orbs } from "./Orbs";
 import { useActiveChecks } from "../lib/activeChecks";
 import { progressLine, progressStatus, runningTitle, type ProgressLine as LineState } from "../lib/banner";
@@ -79,7 +80,8 @@ export function HqHeader({
   return (
     <View style={styles.head} onLayout={onHeight ? (e) => onHeight(e.nativeEvent.layout.height + LIST.headGap) : undefined}>
       {server ? <ProgressBlock arrival={line ?? null} interactive={interactive} /> : null}
-      {server ? <SearchBox value={search} onChange={onSearch} section={section} /> : null}
+      {/* HQ's own section has no search box (the owner asked to remove it in December 2026): Posts and Products search their scoops. */}
+      {server && section !== "hq" ? <SearchBox value={search} onChange={onSearch} section={section} /> : <View style={styles.noSearch} />}
       {error ? (
         <Text style={[styles.error, { color: c.tone.bad }]} accessibilityRole="alert">
           {error}
@@ -496,26 +498,24 @@ export function FeedRow({ story, onOpen }: { story: FeedStory; onOpen?(story: Fe
   const c = useColors();
   const look = glassLook(c.hue.green, c.glass);
   const [failed, setFailed] = useState(false);
-  const from = story.source || story.site;
   return (
     <View style={styles.slab} ref={slab}>
       {Array.from({ length: SLAB.slices }, (_, i) => {
         const f = (i + 1) / SLAB.slices;
-        return <View key={i} pointerEvents="none" style={[styles.edge, { top: SLAB_EDGE * f, bottom: -SLAB_EDGE * f, borderColor: look.edge, backgroundColor: i === SLAB.slices - 1 ? look.back : "transparent" }]} />;
+        return <View key={i} pointerEvents="none" style={[styles.edge, { top: SLAB_EDGE * f, bottom: -SLAB_EDGE * f, borderColor: withAlpha(c.hq.border, 0.55), backgroundColor: i === SLAB.slices - 1 ? look.back : "transparent" }]} />;
       })}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${story.title}. ${story.what} ${storyLine(story)}.`}
-        accessibilityHint="Opens the story: what it says, and how others headlined it"
+        accessibilityHint="Opens the story: what it says"
         onPress={onOpen ? () => onOpen(story, slab.current) : undefined}
-        style={({ pressed }) => [styles.story, { backgroundColor: look.fill, backgroundImage: look.sheen, borderColor: look.border, boxShadow: look.shadow, opacity: pressed ? 0.8 : 1 }]}
+        // HQ's green, as a scoop's row has its kind's color (the owner asked to make HQ green in December 2026).
+        style={({ pressed }) => [styles.story, { backgroundColor: withAlpha(c.hq.bg, c.glass.fill), backgroundImage: look.sheen, borderColor: c.hq.border, boxShadow: look.shadow, opacity: pressed ? 0.8 : 1 }]}
       >
         {story.image && !failed ? (
           <Image source={{ uri: story.image }} style={[styles.storyThumb, { backgroundColor: c.surface2 }]} onError={() => setFailed(true)} />
         ) : (
-          <View style={[styles.storyThumb, styles.storyInitial, { backgroundColor: c.surface2 }]}>
-            <Text style={[styles.storyLetter, { color: c.text3 }]}>{(from.replace(/^[^A-Za-z0-9]+/, "")[0] ?? "•").toUpperCase()}</Text>
-          </View>
+          <StoryArt story={story} size={62} radius={8} />
         )}
         <View style={styles.storyText}>
           <Text style={[styles.storyTitle, { color: c.text }]} numberOfLines={2}>
@@ -531,6 +531,30 @@ export function FeedRow({ story, onOpen }: { story: FeedStory; onOpen?(story: Fe
           </Text>
         </View>
       </Pressable>
+    </View>
+  );
+}
+
+/**
+ * In place of a story's picture when its page names none, or it won't load (the owner asked in
+ * December 2026 never to show just a letter there): a small piece of art for the story, a green
+ * tile lit from the top left with the emoji your troonooz server's Claude chose for what the story
+ * is about ("🌀" for a hurricane hoax), or one for its kind on stories from before that
+ * (`storyIcon`). troonooz doesn't generate pictures: that would take another service.
+ */
+export function StoryArt({ story, size, radius }: { story: Pick<FeedStory, "icon" | "kind">; size: number; radius: number }) {
+  const c = useColors();
+  return (
+    <View
+      accessible={false}
+      style={[
+        styles.art,
+        { width: size, height: size, borderRadius: radius, borderColor: withAlpha(c.hq.border, 0.7), backgroundColor: c.hq.bg, backgroundImage: `linear-gradient(135deg, ${withAlpha(c.hue.green, c.isDark ? 0.5 : 0.35)}, ${withAlpha(c.hq.bg, 1)} 70%)` },
+      ]}
+    >
+      <Text style={{ fontSize: Math.round(size * 0.5), lineHeight: Math.round(size * 0.62) }} allowFontScaling={false}>
+        {storyIcon(story)}
+      </Text>
     </View>
   );
 }
@@ -629,7 +653,7 @@ export function HqStandIn({ scroll, height }: { scroll: number; height: number }
   const { server, client } = useSettings();
   const look = hqLook();
   const section = keptSection();
-  const feed = showsFeed(section, keptSearch()) ? keptFeed() : null;
+  const feed = showsFeed(section) ? keptFeed() : null;
   // The view is coming because a scoop has just finished: the block still holds it, as HQ will show it (lib/landing.ts).
   const landing = landingNow(Date.now());
   // Its rows sit under the block, however tall HQ's header was when it was last measured; and its
@@ -702,6 +726,7 @@ export const styles = StyleSheet.create({
   arrivingText: { position: "absolute", left: 0, top: 0 },
   standIn: { position: "absolute", left: LIST.padX, right: LIST.padX },
   standInHead: { gap: LIST.gap },
+  noSearch: { height: 4 },
   search: { flexDirection: "row", alignItems: "center", gap: 8, height: 40, borderRadius: 20, borderWidth: 1, paddingLeft: 13, paddingRight: 10 },
   lens: { width: 16, height: 16 },
   lensRing: { position: "absolute", left: 0, top: 0, width: 11.5, height: 11.5, borderRadius: 6, borderWidth: 2 },
@@ -720,8 +745,7 @@ export const styles = StyleSheet.create({
   // A story on the Trending feed: its picture, then its headline, what it's about, and where it's from.
   story: { flexDirection: "row", alignItems: "center", gap: 10, padding: 7, borderRadius: 10, borderWidth: 1 },
   storyThumb: { width: 62, height: 62, borderRadius: 8 },
-  storyInitial: { alignItems: "center", justifyContent: "center" },
-  storyLetter: { fontSize: 24, fontWeight: "800" },
+  art: { alignItems: "center", justifyContent: "center", borderWidth: 1, overflow: "hidden" },
   storyText: { flex: 1, gap: 1 },
   storyTitle: { fontSize: 15, lineHeight: 19, fontWeight: "700" },
   storyWhat: { fontSize: 13, lineHeight: 17 },

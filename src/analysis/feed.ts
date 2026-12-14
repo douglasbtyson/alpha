@@ -66,6 +66,8 @@ export interface FeedStory {
   posted: string | null;
   /** The picture its page names for itself, when it has one. */
   image: string | null;
+  /** One emoji that pictures what it's about, which the app draws in place of a missing picture (stories from before this have none). */
+  icon?: string | null;
 }
 
 export interface Feed {
@@ -81,6 +83,7 @@ const StoryInput = z.object({
   title: z.string().describe("Its headline, shortened if needed (under 70 characters)."),
   source: z.string().describe('Who published or posted it, short: "AP News", "Consumer Reports", "r/scams on Reddit", "@NWS on X".'),
   what: z.string().describe("What it's about and why it matters, in about 12 words (under 90 characters)."),
+  icon: z.string().optional().describe('One emoji that pictures what this story is about, for when its page has no picture: "🌀" for a hurricane hoax, "🛍️" for a fake store, "💊" for a supplement claim, "🤖" for an AI-made photo. Just the emoji.'),
   topic: z.string().describe('Its subject, in 1-3 words in Title Case: "Storm Hoaxes", "Shopping Scams", "AI Photos". Every story has a different one: no two stories share a subject.'),
   url: z.string().describe("Its page, exactly as it appeared in your search results."),
   kind: z.enum(["news", "social", "video", "forum", "blog", "other"]),
@@ -159,6 +162,12 @@ export function subjectKey(topic: string): string {
     .join(" ");
 }
 
+/** The emoji Claude chose for a story, if that's what it is: short, and no letters or digits. */
+export function iconOf(raw: string | undefined): string | null {
+  const icon = (raw ?? "").trim();
+  return icon && [...icon].length <= 6 && !/[\p{L}\p{N}\s]/u.test(icon) ? icon : null;
+}
+
 /** `have`: the stories on the feed already, which the new ones are checked against too; at most `limit` are kept. */
 export function cleanFeed(input: unknown, ledger: Pick<UrlLedger, "has">, have: FeedStory[] = [], limit = FEED_LIMITS.stories): FeedStory[] {
   const parsed = FeedInput.safeParse(input);
@@ -187,7 +196,7 @@ export function cleanFeed(input: unknown, ledger: Pick<UrlLedger, "has">, have: 
     if (keys.some((k) => (perSource.get(k) ?? 0) >= FEED_LIMITS.perSource)) continue;
     for (const k of keys) perSource.set(k, (perSource.get(k) ?? 0) + 1);
     if (subject) subjects.add(subject);
-    out.push({ title, source: from.source, what: one(lessViral(s.what), 110), topic, url, site: from.site, kind: s.kind, posted: one(s.posted, 30) || null, image: null });
+    out.push({ title, source: from.source, what: one(lessViral(s.what), 110), topic, url, site: from.site, kind: s.kind, posted: one(s.posted, 30) || null, image: null, icon: iconOf(s.icon) });
   }
   return out;
 }
@@ -210,7 +219,9 @@ export async function findMoreFeed(interests: Interest[], have: FeedStory[], cou
 /** Sample stories for demo mode. */
 export function demoFeed(interests: Interest[]): Feed {
   const about = interests[0]?.title || "what you scoop";
+  const icons = ["📰", "🌀", "🛍️", "🤖", "🔥", "📦", "🎁", "💊", "🗞️", "⭐"];
   const story = (n: number, title: string, source: string, what: string, topic: string, kind: FeedStory["kind"], posted: string): FeedStory => ({
+    icon: icons[n - 1] ?? "📰",
     title,
     source,
     what,
@@ -255,6 +266,7 @@ export function demoMoreFeed(have: FeedStory[], count: number): FeedStory[] {
       kind: "news" as const,
       posted: "Today",
       image: null,
+      icon: "📰",
     };
   });
 }

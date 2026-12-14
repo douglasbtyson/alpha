@@ -144,7 +144,8 @@ export default function History() {
   // by your troonooz server, which searches every scoop, a moment after the last letter typed.
   const [search, setSearch] = useState(keptSearch);
   const [found, setFound] = useState<{ search: string; reports: RecordSummary[] } | null>(null);
-  const searching = search.trim().length > 0;
+  // (HQ's own section has no search box: what was typed on Posts or Products doesn't apply there.)
+  const searching = sectionNow.current !== "hq" && search.trim().length > 0;
   useEffect(() => {
     keepSearch(search);
     const wanted = search.trim();
@@ -163,8 +164,8 @@ export default function History() {
       clearTimeout(timer);
     };
   }, [search, client]);
-  // HQ's own section shows the Trending feed, unless something is typed in its search box (which searches every scoop).
-  const feedOn = showsFeed(listed, search);
+  // HQ's own section shows the Trending feed.
+  const feedOn = showsFeed(listed);
   const shown = useMemo(() => {
     if (feedOn) return [];
     const every = reports ?? [];

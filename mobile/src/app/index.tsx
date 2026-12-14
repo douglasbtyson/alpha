@@ -43,8 +43,8 @@ export default function Home() {
       if (!hqLook().open) {
         const search = keptSearch();
         const listed = search.trim() ? searchResults(list, null, search) : list;
-        // (HQ's own section shows the Trending feed, not scoops, unless it's searching.)
-        keepHqLook({ reports: list, rows: showsFeed(keptSection(), search) ? [] : listed.filter((r) => inSection(r, keptSection())) });
+        // (HQ's own section shows the Trending feed, not scoops.)
+        keepHqLook({ reports: list, rows: showsFeed(keptSection()) ? [] : listed.filter((r) => inSection(r, keptSection())) });
       }
       setLatest(list[0]?.id ?? null);
       setError(null);
