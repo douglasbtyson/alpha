@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOLD, heldEnd, holdNote } from "../src/lib/hold";
+import { HOLD, heldEnd } from "../src/lib/hold";
 
 describe("a held swipe on HQ", () => {
   it("counts past the top or the bottom, far enough", () => {
@@ -12,10 +12,5 @@ describe("a held swipe on HQ", () => {
   it("works for a list shorter than the page", () => {
     expect(heldEnd(HOLD.pull, 300, 700)).toBe("bottom");
     expect(heldEnd(10, 300, 700)).toBeNull();
-  });
-  it("says what's happening", () => {
-    expect(holdNote("holding", true)).toBe("Keep holding to refresh");
-    expect(holdNote("refreshing", true)).toBe("Finding new stories…");
-    expect(holdNote("refreshing", false)).toBe("Refreshing…");
   });
 });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { PANEL, closeSettings, onSettings, openSettings, pageWith, panelOpacity, settingsOpen, zoomAt } from "../src/lib/settingsPanel";
+import { PANEL, behindOpacity, closeSettings, onSettings, openSettings, pageWith, panelOpacity, settingsOpen, zoomAt } from "../src/lib/settingsPanel";
 
 describe("Settings in the 3D sky", () => {
   afterEach(closeSettings);
@@ -21,6 +21,8 @@ describe("Settings in the 3D sky", () => {
     expect(zoomAt(1)).toBe(PANEL.zoom);
     expect(PANEL.zoom).toBe(0.5);
     expect(zoomAt(0.5)).toBeCloseTo(0.75);
+    expect(behindOpacity(0)).toBe(1);
+    expect(behindOpacity(1)).toBe(0.5);
     expect(panelOpacity(0)).toBe(0);
     expect(panelOpacity(PANEL.fadeFrom)).toBe(0);
     expect(panelOpacity(1)).toBe(1);

@@ -115,11 +115,6 @@ interface Props {
   onSteering?(steering: boolean): void;
   /** False: sideways drags don't turn the tree (a new scoop's screen). It still sways. */
   steerable?: boolean;
-  /**
-   * Set true by the page when a drag that was turning the tree becomes a swipe away to HQ: the tree
-   * lets go of the drag then (otherwise it keeps it, even when the page would like to scroll).
-   */
-  yieldDrag?: { current: boolean };
   /** Tapping the subject's screen with no branch or child open. */
   onHead?(): void;
   /**
@@ -388,7 +383,6 @@ export function Tree3D({
   kidDetail,
   onSteering,
   steerable = true,
-  yieldDrag,
   onTurn,
   onHead,
   hq = null,
@@ -480,8 +474,6 @@ export function Tree3D({
   steering.current = onSteering;
   const canSteer = useRef(steerable);
   canSteer.current = steerable;
-  const yields = useRef(yieldDrag);
-  yields.current = yieldDrag;
 
   const settle = useCallback((dt: number) => {
     const still = !motion.current;
@@ -674,8 +666,8 @@ export function Tree3D({
       },
       onPanResponderRelease: release,
       onPanResponderTerminate: release,
-      // Keep turning the tree even if the page would like to scroll; let go when the drag has become a swipe away to HQ.
-      onPanResponderTerminationRequest: () => yields.current?.current === true,
+      // Keep turning the tree even if the page would like to scroll.
+      onPanResponderTerminationRequest: () => false,
     });
   });
 

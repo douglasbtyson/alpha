@@ -10,6 +10,14 @@ import type { FeedAnswer, FeedStory } from "./types";
 /** How often HQ asks again while new stories are being found (ms). */
 export const FEED_POLL_MS = 3000;
 
+/** The longest the spheres wait for stories being added to the feed (ms). */
+export const FEED_ADD_WAIT_MS = 90_000;
+
+/** Whether scrolling past the bottom of the feed adds stories now: there's a feed, it isn't being found, and it isn't full. */
+export function canAddStories(feed: FeedAnswer | null): boolean {
+  return Boolean(feed && feed.stories.length > 0 && !feed.finding && feed.more !== false);
+}
+
 let kept: FeedAnswer | null = null;
 /** The feed as last loaded while the app has been open. */
 export function keptFeed(): FeedAnswer | null {
@@ -41,7 +49,7 @@ export function storyLine(s: Pick<FeedStory, "topic" | "source" | "site" | "post
 export function feedEmpty(feed: FeedAnswer | null, error: string | null): string {
   if (error) return error;
   if (!feed || feed.finding) return "Finding stories for you…";
-  return feed.problem ?? "No stories yet. Swipe up or down and hold to look again.";
+  return feed.problem ?? "No stories yet. troonooz looks again in a little while.";
 }
 
 /** What to say when the feed can't be loaded: a server from before the feed doesn't know it. */

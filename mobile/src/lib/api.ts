@@ -135,6 +135,8 @@ export function makeClient(server: string, token: string | null) {
     moreTrending: (id: string) => request<FindsAnswer>(`/api/reports/${encodeURIComponent(id)}/trending/more`, { method: "POST" }, 120_000),
     /** HQ's Trending feed: recent stories chosen by what you've scooped. `refresh`: ask for new ones. Servers from before it answer 404. */
     feed: (refresh = false) => request<FeedAnswer>(`/api/feed${refresh ? "?refresh=1" : ""}`),
+    /** Adds more stories to the end of the Trending feed (scrolling past its bottom); `adding` while they're found. Servers from before it answer 404. */
+    moreFeed: () => request<FeedAnswer>("/api/feed/more", { method: "POST" }),
     /** A story on the Trending feed, opened: a few bullets on what it says, and the headlines other sources used. Asked again while `finding`. */
     story: (url: string) => request<StoryAnswer>(`/api/feed/story?url=${encodeURIComponent(url)}`),
     /** Start a check of screenshots or photos (and any link or text that came with them). */

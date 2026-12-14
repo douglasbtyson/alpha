@@ -10,6 +10,8 @@
 export const PANEL = {
   /** How small everything behind the Settings screen gets: half (the owner asked for 50%). */
   zoom: 0.5,
+  /** How much of the page behind still shows through once Settings is open: it fades out by half (the owner asked for 50% in December 2026). */
+  dim: 0.5,
   /** Zooming out and fading the Settings screen in, and back (ms). */
   openMs: 340,
   closeMs: 260,
@@ -59,6 +61,12 @@ export function pageWith(path: string, settings: boolean): string {
 export function zoomAt(t: number): number {
   const k = Math.max(0, Math.min(1, t));
   return 1 - (1 - PANEL.zoom) * k;
+}
+
+/** How visible the page behind is `t` of the way through opening: fully at first, half once Settings is open. */
+export function behindOpacity(t: number): number {
+  const k = Math.max(0, Math.min(1, t));
+  return 1 - (1 - PANEL.dim) * k;
 }
 
 /** How visible the Settings screen is `t` of the way through opening: nothing at first, then fading in. */

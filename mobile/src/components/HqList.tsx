@@ -3,6 +3,7 @@ import { Animated, Easing, Image, LayoutAnimation, Pressable, StyleSheet, Text, 
 import { CancelPopup, CancelX, useCancelScoop } from "./CancelScoop";
 import { useNow } from "./scoopParts";
 import { PulsingTrio } from "./SectionOrbs";
+import { Orbs } from "./Orbs";
 import { useActiveChecks } from "../lib/activeChecks";
 import { progressLine, progressStatus, runningTitle, type ProgressLine as LineState } from "../lib/banner";
 import { brighten, glassLook, withAlpha } from "../lib/glass";
@@ -546,6 +547,26 @@ export function FeedWaiting({ text, finding, reduceMotion }: { text: string; fin
 }
 
 /**
+ * At the bottom of the Trending feed while more stories are added to it (the owner asked for this in
+ * December 2026: scroll past the bottom and rotating spheres fade in as posts are added, with no
+ * words): the three spheres circling their tilted ring (`Orbs`), fading in. VoiceOver says what's happening.
+ */
+export function FeedAdding({ reduceMotion }: { reduceMotion: boolean }) {
+  const shown = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduceMotion) return;
+    const fade = Animated.timing(shown, { toValue: 1, duration: 450, useNativeDriver: true });
+    fade.start();
+    return () => fade.stop();
+  }, [shown, reduceMotion]);
+  return (
+    <Animated.View style={[styles.adding, { opacity: shown }]} accessible accessibilityRole="progressbar" accessibilityLabel="Adding more stories">
+      <Orbs reduceMotion={reduceMotion} small />
+    </Animated.View>
+  );
+}
+
+/**
  * At the bottom of HQ's list while 20 more scoops come from your troonooz server (the owner asked
  * for this in December 2026): the three spheres in a row, growing and shrinking one after another
  * (in place of circling, as the owner asked in December 2026), with "More loading..." under them.
@@ -693,6 +714,7 @@ export const styles = StyleSheet.create({
   slab: { position: "relative" },
   edge: { position: "absolute", left: 0, right: 0, borderRadius: 10, borderWidth: 1 },
   more: { alignItems: "center", gap: 6, paddingTop: 14, paddingBottom: 6 },
+  adding: { alignItems: "center", paddingTop: 18, paddingBottom: 10 },
   moreText: { fontSize: 14, fontWeight: "600" },
   waitingText: { textAlign: "center", paddingHorizontal: 24, lineHeight: 20 },
   // A story on the Trending feed: its picture, then its headline, what it's about, and where it's from.
