@@ -1244,6 +1244,21 @@ export function createApp(deps: AppDeps): express.Express {
     res.json(await feed.get(who(res).id, req.query.refresh === "1"));
   });
 
+  /**
+   * A story on the asker's Trending feed, opened (the owner asked for this in December 2026):
+   * 2-4 bullets on what it says and the headlines contrasting sources used for it, each with its
+   * link. Looked up the first time (the app asks again while `finding`), then kept.
+   */
+  app.get("/api/feed/story", requireAuth, async (req, res) => {
+    const url = typeof req.query.url === "string" ? req.query.url : "";
+    const view = url ? await feed.story(who(res).id, url) : null;
+    if (!view) {
+      res.status(404).json({ error: "not_found", message: "That story isn't on your Trending feed anymore." });
+      return;
+    }
+    res.json(view);
+  });
+
   /** The screenshot or photo a report was made from, full size. It never changes. */
   app.get("/api/reports/:id/original", requireAuth, async (req, res) => {
     const id = String(req.params.id);

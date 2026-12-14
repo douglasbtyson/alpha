@@ -20,7 +20,7 @@ import { keepLayout, keptLayout } from "../lib/scoopCache";
 import { createSky } from "../lib/stars";
 import { useColors } from "../lib/theme";
 import { scorePaint } from "../lib/scoreColor";
-import { SWIPE, TRAVEL, arrived, attachPoint, canLeave, fromEdge, hqLook, keepScoopLook, onSetOff, pendingTrip, rowPoint, setOff, swipeCommits, swipeMs, swipeProgress, swipeStarts, tripGoesTo, type Box, type Leave, type Side, type Trip } from "../lib/travel";
+import { SWIPE, TRAVEL, arrived, attachPoint, canLeave, hqLook, keepScoopLook, onSetOff, pendingTrip, rowPoint, setOff, swipeCommits, swipeMs, swipeProgress, swipeTakes, tripGoesTo, type Box, type Leave, type Side, type Trip } from "../lib/travel";
 import { tap } from "../lib/tap";
 import type { Alternatives, Brief, BriefLink, BriefProduct, BriefSource, LiveStep, TreeKid } from "../lib/tree";
 
@@ -286,7 +286,9 @@ export function CheckTree({
   // moves the view along the arm in step with the finger: the scoop folds to its headline as the
   // drag begins, and the view pulls back and travels toward HQ as far as the finger has gone. Let go
   // far enough along (or with a flick) and it carries on to HQ; otherwise it comes back and the
-  // scoop unfolds. A drag that starts in the middle of the page still turns the tree.
+  // scoop unfolds. A drag that starts in the middle of the page turns the tree first, and becomes the
+  // same swipe away once it has gone a way across, or at once when it's quick (the owner asked in
+  // December 2026 that swiping keeps moving between screens here; `swipeTakes`).
   const drag = useRef<{ dir: 1 | -1; trip: Trip | null; d: number } | null>(null);
   const motionNow = useRef(motion);
   motionNow.current = motion;
@@ -348,6 +350,8 @@ export function CheckTree({
     },
   };
   const swipeDir = useRef<1 | -1>(1);
+  // True while a drag that was turning the tree is being taken over as a swipe away: the tree lets go of it.
+  const yieldDrag = useRef(false);
   // Somewhere in the middle until a finger comes down.
   const touchedAt = useRef(Number.NaN);
   const [swipePan] = useState(() =>
@@ -360,12 +364,21 @@ export function CheckTree({
       },
       onMoveShouldSetPanResponderCapture: (_e, g) => {
         if (!motionNow.current || drag.current || leaving.current) return false;
-        const dir = fromEdge(touchedAt.current, widthNow.current);
-        if (dir === null || !swipeStarts(g.dx, g.dy, dir)) return false;
+        // From a side edge, at once; from the middle of the page, once the drag has turned the tree a
+        // way, or straight away when it's a quick swipe (`swipeTakes`): a swipe anywhere leaves for HQ.
+        const dir = swipeTakes(touchedAt.current, g.dx, g.dy, g.vx, widthNow.current);
+        if (dir === null) return false;
         swipeDir.current = dir;
+        yieldDrag.current = true;
         return true;
       },
-      onPanResponderGrant: () => swipe.current.begin(swipeDir.current),
+      onPanResponderGrant: () => {
+        yieldDrag.current = false;
+        swipe.current.begin(swipeDir.current);
+      },
+      onPanResponderReject: () => {
+        yieldDrag.current = false;
+      },
       onPanResponderMove: (_e, g) => swipe.current.move(g.dx),
       onPanResponderRelease: (_e, g) => swipe.current.end(g.vx),
       onPanResponderTerminate: () => swipe.current.end(0),
@@ -516,7 +529,9 @@ export function CheckTree({
               </KidScreen>
             ) : undefined
           }
-          onSteering={setSteering}
+          // (A drag taken over as a swipe away keeps the page from scrolling until it's let go.)
+          onSteering={(on) => setSteering(on || drag.current !== null)}
+          yieldDrag={yieldDrag}
           steerable={steerable}
           onTurn={sky.set}
           hq={hqId ? { id: hqId, side: hqSide } : null}

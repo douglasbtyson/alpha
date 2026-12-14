@@ -12,6 +12,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Streamer } from "../analysis/analyzer.js";
 import { demoFeed, FEED_LIMITS, findFeed, type Feed, type FeedStory, type Interest } from "../analysis/feed.js";
+import { demoStory, findStory, type StoryBrief } from "../analysis/story.js";
 import type { Config } from "../config.js";
 import type { ReportStore } from "./store.js";
 
@@ -35,6 +36,19 @@ export interface FeedDeps {
 }
 
 /** What the app gets: the stories kept, when they were found, and whether new ones are being found now. */
+/** How many opened stories are kept (the newest). */
+const STORIES_KEPT = 300;
+
+/**
+ * A story on the feed, opened (analysis/story.ts): what it says in a few bullets and how other
+ * sources headlined it, once looked up; `finding` while it is (the app asks again in a moment).
+ */
+export interface StoryView {
+  brief: StoryBrief | null;
+  finding: boolean;
+  problem: string | null;
+}
+
 export interface FeedView {
   stories: FeedStory[];
   found_at: string | null;
@@ -61,9 +75,15 @@ export class FeedKeeper {
   private problems = new Map<string, string>();
   /** When each person's last look-up failed: it isn't tried again for a couple of minutes unless asked for. */
   private failedAt = new Map<string, number>();
+  /** Opened stories, by their page: looked up once, the first time one is opened, and kept (data/feed-stories.json). */
+  private readonly storiesFile: string;
+  private briefs: Record<string, StoryBrief> = {};
+  private readingStory = new Map<string, Promise<void>>();
+  private storyProblems = new Map<string, { at: number; text: string }>();
 
   constructor(private deps: FeedDeps) {
     this.file = join(deps.config.dataDir, "feeds.json");
+    this.storiesFile = join(deps.config.dataDir, "feed-stories.json");
   }
 
   private now(): number {
@@ -79,6 +99,14 @@ export class FeedKeeper {
         }
       } catch {
         // Nothing kept yet.
+      }
+      try {
+        const saved = JSON.parse(await readFile(this.storiesFile, "utf8")) as Record<string, StoryBrief> | null;
+        if (saved && typeof saved === "object") {
+          for (const [url, brief] of Object.entries(saved)) if (brief && Array.isArray(brief.bullets) && Array.isArray(brief.headlines)) this.briefs[url] = brief;
+        }
+      } catch {
+        // No story opened yet.
       }
     })();
     return this.loaded;
@@ -125,6 +153,61 @@ export class FeedKeeper {
       if (!resting && this.stale(feed, interests.length, refresh)) this.find(key, interests);
     }
     return { stories: feed?.stories ?? [], found_at: feed?.found_at ?? null, finding: this.finding.has(key), problem: this.finding.has(key) ? null : (this.problems.get(key) ?? null) };
+  }
+
+  /**
+   * A story on this person's feed, opened (the owner asked for this in December 2026): what it says
+   * in 2-4 bullets and the headlines contrasting sources used for it. Looked up the first time it's
+   * opened (a few cents, mostly its web searches) and kept, so opening it again costs nothing.
+   * Only stories on the asker's own feed are looked up; null for any other page.
+   */
+  async story(person: string | null, url: string): Promise<StoryView | null> {
+    await this.load();
+    const story = this.feeds[person ?? ""]?.stories.find((s) => s.url === url);
+    if (!story) return null;
+    const brief = this.briefs[url] ?? null;
+    if (brief) return { brief, finding: false, problem: null };
+    const failed = this.storyProblems.get(url);
+    // Just failed: say so, and try again the next time it's opened after a moment.
+    if (failed && this.now() - failed.at < 20_000 && !this.readingStory.has(url)) return { brief: null, finding: false, problem: failed.text };
+    if (!this.readingStory.has(url)) {
+      if (!this.deps.streamer && !this.deps.config.demo) return { brief: null, finding: false, problem: "troonooz has no Claude API key yet, so it can't read stories." };
+      this.readStory(story);
+    }
+    return { brief: null, finding: true, problem: null };
+  }
+
+  /** Waits for a story's look-up, if one is running (for tests). */
+  async storySettled(url: string): Promise<void> {
+    await this.readingStory.get(url);
+    await this.writing;
+  }
+
+  private readStory(story: FeedStory): void {
+    const started = this.now();
+    const work = (async () => {
+      try {
+        const brief = this.deps.config.demo || !this.deps.streamer ? demoStory(story) : await findStory(story, this.deps.config, this.deps.streamer);
+        if (!this.deps.config.demo) this.deps.log(`[troonooz] Opened story "${story.title}": ${brief.bullets.length} bullets, ${brief.headlines.length} other headlines in ${((this.now() - started) / 1000).toFixed(1)}s`);
+        this.briefs[story.url] = brief;
+        this.storyProblems.delete(story.url);
+        // Only the newest are kept.
+        const urls = Object.keys(this.briefs);
+        for (const old of urls.slice(0, Math.max(0, urls.length - STORIES_KEPT))) delete this.briefs[old];
+        this.writing = this.writing
+          .then(async () => {
+            await mkdir(dirname(this.storiesFile), { recursive: true });
+            await writeFile(`${this.storiesFile}.tmp`, JSON.stringify(this.briefs));
+            await rename(`${this.storiesFile}.tmp`, this.storiesFile);
+          })
+          .catch((err) => this.deps.log(`[troonooz] an opened story could not be kept: ${(err as Error).message}`));
+        await this.writing;
+      } catch (err) {
+        this.storyProblems.set(story.url, { at: this.now(), text: "troonooz couldn't read this story just now. Close it and open it again in a moment." });
+        this.deps.log(`[troonooz] Opening story "${story.title}" failed: ${(err as Error).message}`);
+      }
+    })().finally(() => this.readingStory.delete(story.url));
+    this.readingStory.set(story.url, work);
   }
 
   /** Waits for the look-up running for this person, if one is (for tests). */

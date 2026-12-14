@@ -10,6 +10,7 @@ import { inSection, keptSection, showsFeed } from "../lib/sections";
 import { openTailscale } from "../lib/setupActions";
 import { hqLook, keepHqLook } from "../lib/travel";
 import { useSettings } from "../lib/settings";
+import { openSettings } from "../lib/settingsPanel";
 import { useColors } from "../lib/theme";
 import type { ActiveJob } from "../lib/types";
 import { usePickCheck } from "../lib/usePickCheck";
@@ -97,7 +98,7 @@ export default function Home() {
           <Body muted style={styles.small}>
             Tap the connect link you were sent: it fills in the server's address for you. Or enter the address yourself (your own server's is on troonooz's Phone page).
           </Body>
-          <Button title="Enter server address" onPress={() => router.push("/settings")} style={styles.gap} />
+          <Button title="Enter server address" onPress={openSettings} style={styles.gap} />
         </Card>
       </View>
     );

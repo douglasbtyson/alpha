@@ -479,3 +479,27 @@ export interface FeedAnswer {
   finding: boolean;
   problem: string | null;
 }
+
+/** The headline another source used for a story on the Trending feed. */
+export interface StoryHeadline {
+  title: string;
+  source: string;
+  url: string;
+  site: string;
+  /** How its headline frames the story differently, in a few words. */
+  angle: string;
+}
+
+/** A story on the Trending feed, opened (GET /api/feed/story): what it says, and how other sources headlined it. */
+export interface StoryBrief {
+  url: string;
+  bullets: string[];
+  headlines: StoryHeadline[];
+}
+
+export interface StoryAnswer {
+  brief: StoryBrief | null;
+  /** It's being looked up now: ask again in a moment. */
+  finding: boolean;
+  problem: string | null;
+}
