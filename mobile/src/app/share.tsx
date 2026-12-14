@@ -67,7 +67,7 @@ export default function ShareScreen() {
         await client.check({ ...input, images: copies.images }, mode);
         share.reset();
         refreshChecks();
-        // It shows in progress on My HQ's top line, which takes this screen's place (the owner asked for this in December 2026).
+        // It shows in progress on HQ's top line, which takes this screen's place (the owner asked for this in December 2026).
         showMyHq();
       } catch (err) {
         started.current = false;

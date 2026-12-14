@@ -1,9 +1,9 @@
 /**
- * Keeps each person's Trending feed for My HQ (see analysis/feed.ts; the owner asked for it in
+ * Keeps each person's Trending feed for HQ (see analysis/feed.ts; the owner asked for it in
  * December 2026) and finds it again when it has gone stale: when it's older than
  * TROONOOZ_FEED_HOURS (6 by default), when the reader asks for a fresh one (pulling the feed down,
  * at most once every ten minutes), or when it was found before the reader had scooped anything and
- * now they have. The feed is asked for when My HQ is opened, so a troonooz nobody opens finds
+ * now they have. The feed is asked for when HQ is opened, so a troonooz nobody opens finds
  * nothing. A look-up costs a few cents, mostly its web searches (up to 5, about a cent each). While
  * a new one is being found, the last one keeps showing. Each person has their own, from their own
  * scoops.

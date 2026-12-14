@@ -5,17 +5,17 @@ const product = { kind: "products" as const, content_type: "online_store", ratin
 const post = { kind: "posts" as const, content_type: "news_article", rating: "mostly_trustworthy" as const };
 const nothing = { kind: "nothing" as const, content_type: "message", rating: "nothing_to_check" as const };
 
-describe("My HQ's sections", () => {
-  it("lines them up Posts, My HQ, Products, and starts on My HQ", () => {
+describe("HQ's sections", () => {
+  it("lines them up Posts, HQ, Products, and starts on HQ", () => {
     expect(SECTIONS).toEqual(["posts", "hq", "products"]);
-    expect(SECTIONS.map((s) => SECTION_NAME[s])).toEqual(["POSTS", "MY HQ", "PRODUCTS"]);
+    expect(SECTIONS.map((s) => SECTION_NAME[s])).toEqual(["POSTS", "HQ", "PRODUCTS"]);
     expect(keptSection()).toBe("hq");
     keepSection("posts");
     expect(keptSection()).toBe("posts");
     keepSection("hq");
   });
 
-  it("lists post scoops (and those with nothing to verify) in Posts and product scoops in Products; My HQ shows the Trending feed unless it's searching", () => {
+  it("lists post scoops (and those with nothing to verify) in Posts and product scoops in Products; HQ shows the Trending feed unless it's searching", () => {
     const all = [product, post, nothing];
     expect(all.filter((s) => inSection(s, "hq"))).toEqual(all);
     expect(all.filter((s) => inSection(s, "posts"))).toEqual([post, nothing]);

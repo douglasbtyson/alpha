@@ -1,6 +1,6 @@
 /**
  * Finished scoops already fetched while the app is open, so a scoop's screen opens at once when it
- * has been seen before (and checks the server for changes behind it), and so My HQ can draw a
+ * has been seen before (and checks the server for changes behind it), and so HQ can draw a
  * scoop's screen, whole, during the move to it (lib/travel.ts). Tapping a row starts fetching its
  * scoop, so it is usually here before the screens change over. Also how each scoop's screen was laid
  * out (its title's and briefing's measured heights), so a drawing of it is right from its first frame.
@@ -90,7 +90,7 @@ export function keptLayout(id: string | null | undefined): TreeLayout | null {
 
 /**
  * Notes a running scoop's headline as its own screen last drew it (its title, once the report names
- * it), so My HQ can draw it the same way while the view moves to it from the in-progress line.
+ * it), so HQ can draw it the same way while the view moves to it from the in-progress line.
  */
 export function keepHead<T>(id: string, head: T): void {
   heads.delete(id);

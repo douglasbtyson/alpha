@@ -1,12 +1,12 @@
 /**
- * What My HQ keeps on the iPhone about its scoops (the owner asked for both in December 2026): the
- * scoops you cancelled, whose "Scoop cancelled" lines stay at the top of My HQ until you remove them
+ * What HQ keeps on the iPhone about its scoops (the owner asked for both in December 2026): the
+ * scoops you cancelled, whose "Scoop cancelled" lines stay at the top of HQ until you remove them
  * with their orange ✕, and which new scoops you haven't opened yet, whose rows glow 50% brighter with a
  * sparkle until you do. The pure parts, so they are unit-tested; lib/marksStore.ts keeps them.
  */
 import type { RecordSummary } from "./types";
 
-/** A cancelled scoop's line at the top of My HQ: which scoop, and its title if it had one. */
+/** A cancelled scoop's line at the top of HQ: which scoop, and its title if it had one. */
 export interface CancelledLine {
   id: string;
   title: string | null;
@@ -67,7 +67,7 @@ export function readViewed(raw: string | null, now: number): Viewed {
   return { since: now, seen: [] };
 }
 
-/** Whether a scoop on My HQ is new and not yet opened. */
+/** Whether a scoop on HQ is new and not yet opened. */
 export function isUnviewed(v: Viewed, scoop: Pick<RecordSummary, "id" | "created_at">): boolean {
   const made = Date.parse(scoop.created_at);
   return Number.isFinite(made) && made > v.since && !v.seen.includes(scoop.id);

@@ -83,7 +83,7 @@ export function pathOf(name: string): string {
 
 /**
  * A route's params as plain text (the only kind a place keeps), without `via`, which only says how
- * it was opened (along the arm from My HQ or a scoop, with no slide of its own: lib/travel.ts).
+ * it was opened (along the arm from HQ or a scoop, with no slide of its own: lib/travel.ts).
  */
 export function placeParams(params: unknown): Record<string, string> {
   const out: Record<string, string> = {};

@@ -68,7 +68,7 @@ export function makeClient(server: string, token: string | null) {
     server,
     health: () => request<Health>("/api/health", {}, 8_000),
     // Preview images come separately (thumbs=url), so the list stays a few kilobytes.
-    /** The newest scoops; with `search`, only those it finds (servers before December 2026 ignore it: My HQ also matches on the iPhone). */
+    /** The newest scoops; with `search`, only those it finds (servers before December 2026 ignore it: HQ also matches on the iPhone). */
     reports: (limit = 25, search = "") =>
       request<{ reports: RecordSummary[] }>(`/api/reports?limit=${limit}&thumbs=url${search.trim() ? `&q=${encodeURIComponent(search.trim())}` : ""}`).then((r) => r.reports),
     /** An image source for a server path, with the API token when there is one. */
@@ -100,7 +100,7 @@ export function makeClient(server: string, token: string | null) {
     setBlocked: (id: string, blocked: boolean) =>
       request<void>(`/api/people/${encodeURIComponent(id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ blocked }) }),
     rerun: (id: string) => request<JobLinks>(`/api/jobs/${encodeURIComponent(id)}/rerun`, { method: "POST" }),
-    /** Cancels a scoop in progress (My HQ's orange ✕): 409 when it has already finished; servers from before mid-December 2026 answer 404. */
+    /** Cancels a scoop in progress (HQ's orange ✕): 409 when it has already finished; servers from before mid-December 2026 answer 404. */
     cancel: (id: string) => request<{ id: string; status: string }>(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
     dispute: (id: string, note: string) =>
       request<void>(`/api/reports/${encodeURIComponent(id)}/dispute`, {
@@ -133,7 +133,7 @@ export function makeClient(server: string, token: string | null) {
     moreProducts: (id: string) => request<FindsAnswer>(`/api/reports/${encodeURIComponent(id)}/products/more`, { method: "POST" }, 120_000),
     /** Show More on Trending Posts: five more posts, answered with the whole list. */
     moreTrending: (id: string) => request<FindsAnswer>(`/api/reports/${encodeURIComponent(id)}/trending/more`, { method: "POST" }, 120_000),
-    /** My HQ's Trending feed: recent stories chosen by what you've scooped. `refresh`: ask for new ones. Servers from before it answer 404. */
+    /** HQ's Trending feed: recent stories chosen by what you've scooped. `refresh`: ask for new ones. Servers from before it answer 404. */
     feed: (refresh = false) => request<FeedAnswer>(`/api/feed${refresh ? "?refresh=1" : ""}`),
     /** Start a check of screenshots or photos (and any link or text that came with them). */
     async check(input: { images: PickedImage[]; urls?: string[]; text?: string }, mode: CheckMode, source: "app" | "shortcut" = "app"): Promise<JobLinks> {

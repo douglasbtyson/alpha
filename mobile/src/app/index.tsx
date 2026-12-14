@@ -21,8 +21,8 @@ function checkOf(job: ActiveJob): string {
 
 /**
  * troonooz opens straight into a scoop in 3D: the most recent one that has ended. A scoop in progress
- * shows on My HQ's top line instead, with no screen of its own (the owner asked for this in December
- * 2026), and the app goes there when one starts (`AutoOpen` in _layout.tsx). My HQ (the list of
+ * shows on HQ's top line instead, with no screen of its own (the owner asked for this in December
+ * 2026), and the app goes there when one starts (`AutoOpen` in _layout.tsx). HQ (the list of
  * scoops) and Settings are in the title bar.
  */
 export default function Home() {
@@ -36,13 +36,13 @@ export default function Home() {
   const load = useCallback(async () => {
     if (!client) return;
     try {
-      // The whole list (a few kilobytes), so My HQ opens with it at once, and can be drawn, whole,
+      // The whole list (a few kilobytes), so HQ opens with it at once, and can be drawn, whole,
       // during the move to it before it has ever been opened (lib/travel.ts).
       const list = await client.reports(50);
       if (!hqLook().open) {
         const search = keptSearch();
         const listed = search.trim() ? searchResults(list, null, search) : list;
-        // (My HQ's own section shows the Trending feed, not scoops, unless it's searching.)
+        // (HQ's own section shows the Trending feed, not scoops, unless it's searching.)
         keepHqLook({ reports: list, rows: showsFeed(keptSection(), search) ? [] : listed.filter((r) => inSection(r, keptSection())) });
       }
       setLatest(list[0]?.id ?? null);
@@ -68,13 +68,13 @@ export default function Home() {
     if (finished) void load();
   }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The newest scoop that has ended, not one in progress (it shows on My HQ) or one you cancelled.
+  // The newest scoop that has ended, not one in progress (it shows on HQ) or one you cancelled.
   const newest = jobs
     .filter((j) => j.status !== "running" && !(j.status === "error" && j.error_code === "cancelled"))
     .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))[0];
   const id = newest ? checkOf(newest) : (latest ?? null);
 
-  // A scoop started here shows in progress on My HQ.
+  // A scoop started here shows in progress on HQ.
   const startCheck = async () => {
     const started = await pick();
     if (started) void goToMyScoops();
@@ -106,7 +106,7 @@ export default function Home() {
   if (id) {
     return (
       <>
-        {/* Try again on a failed scoop: its new try shows in progress on My HQ. */}
+        {/* Try again on a failed scoop: its new try shows in progress on HQ. */}
         <CheckView key={id} id={id} client={client} onRetry={() => void goToMyScoops()} onInProgress={() => void goToMyScoops()} />
       </>
     );

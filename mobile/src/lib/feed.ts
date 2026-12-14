@@ -1,13 +1,13 @@
 /**
- * My HQ's Trending feed (the owner asked for it in December 2026, in place of the list of scoops
- * on My HQ, which now live under Posts and Products): recent stories from around the web, chosen
+ * HQ's Trending feed (the owner asked for it in December 2026, in place of the list of scoops
+ * on HQ, which now live under Posts and Products): recent stories from around the web, chosen
  * by your troonooz server from what you've scooped (GET /api/feed; src/analysis/feed.ts). The feed
- * last loaded is kept while the app is open, so My HQ opens with it at once and a scoop's screen
- * can draw it during the move to My HQ. No React Native imports, so it is unit-tested.
+ * last loaded is kept while the app is open, so HQ opens with it at once and a scoop's screen
+ * can draw it during the move to HQ. No React Native imports, so it is unit-tested.
  */
 import type { FeedAnswer, FeedStory } from "./types";
 
-/** How often My HQ asks again while new stories are being found (ms). */
+/** How often HQ asks again while new stories are being found (ms). */
 export const FEED_POLL_MS = 3000;
 
 let kept: FeedAnswer | null = null;
@@ -37,7 +37,7 @@ export function storyLine(s: Pick<FeedStory, "topic" | "source" | "site" | "post
   return [s.topic, s.source || s.site, s.posted ?? ""].map((part) => part.trim()).filter(Boolean).join(" · ");
 }
 
-/** What My HQ says in place of stories when it has none to show. */
+/** What HQ says in place of stories when it has none to show. */
 export function feedEmpty(feed: FeedAnswer | null, error: string | null): string {
   if (error) return error;
   if (!feed || feed.finding) return "Finding stories for you…";

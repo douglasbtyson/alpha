@@ -1,6 +1,6 @@
 /**
- * My HQ's search box (the owner asked for it in December 2026). What's typed is kept while the app
- * is open. Which scoops are listed is by section now, Posts, My HQ or Products (lib/sections.ts):
+ * HQ's search box (the owner asked for it in December 2026). What's typed is kept while the app
+ * is open. Which scoops are listed is by section now, Posts, HQ or Products (lib/sections.ts):
  * the Posts, Products and Score 70+ checkboxes that were here went in December 2026, when the owner
  * asked to remove them.
  */
@@ -9,7 +9,7 @@ import { auditTitle } from "./title";
 import type { RecordSummary } from "./types";
 
 let keptText = "";
-/** What was last typed in My HQ's search box while the app has been open. */
+/** What was last typed in HQ's search box while the app has been open. */
 export function keptSearch(): string {
   return keptText;
 }
@@ -23,9 +23,9 @@ export function foldForSearch(text: string): string {
 }
 
 /**
- * Whether a scoop matches what was typed in My HQ's search box (the owner asked for it in December
+ * Whether a scoop matches what was typed in HQ's search box (the owner asked for it in December
  * 2026): every word of it is somewhere in the scoop's title, its verdict's headline, the site or app
- * it was seen on, or when it ran as My HQ shows it ("shark", "facebook handbags", "12/09"). Your
+ * it was seen on, or when it ran as HQ shows it ("shark", "facebook handbags", "12/09"). Your
  * troonooz server searches the same way (`matchesSearch` in src/server/store.ts), but for the date.
  */
 export function matchesSearch(s: Pick<RecordSummary, "subject" | "headline" | "platform" | "created_at" | "content_type">, search: string): boolean {

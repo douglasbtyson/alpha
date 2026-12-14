@@ -75,17 +75,17 @@ const server = app.listen(config.port, config.host, async (err?: Error) => {
         `Similar Products and Trending Posts: ${config.findModel}${config.fastMode && supportsFast(config.findModel) ? " in fast mode" : ""} (Similar Products at effort ${config.productsEffort}, ${config.findEarly ? "the first five found when a scoop is done and five more ahead of each Show More" : "found when tapped"}; Trending Posts at effort ${config.findEffort}, ${config.findEarly ? "found when a scoop is opened" : "found when tapped"}). Web search ${config.webSearchMaxUses > 0 ? "on" : "off"}.`,
       );
       console.log(
-        `My HQ's Trending feed: ${config.feedHours > 0 ? `${config.findModel} at effort ${config.findEffort}, found again when My HQ is opened and it is more than ${config.feedHours} hours old (TROONOOZ_FEED_HOURS)` : "off (TROONOOZ_FEED_HOURS=0)"}.`,
+        `HQ's Trending feed: ${config.feedHours > 0 ? `${config.findModel} at effort ${config.findEffort}, found again when HQ is opened and it is more than ${config.feedHours} hours old (TROONOOZ_FEED_HOURS)` : "off (TROONOOZ_FEED_HOURS=0)"}.`,
     );
   }
-  if (!config.people) console.log("People: off (TROONOOZ_PEOPLE=off), so everyone who reaches troonooz shares one list of scoops (My HQ in the app).");
+  if (!config.people) console.log("People: off (TROONOOZ_PEOPLE=off), so everyone who reaches troonooz shares one list of scoops (HQ in the app).");
   else if (people.separating) {
     const others = people.list().length;
     console.log(
       `People: you are ${people.ownerLogin ?? "the owner"} in Tailscale. People you share this computer with get their own scoops${others ? ` (${others} so far)` : ""}.`,
     );
   } else {
-    console.log("People: Tailscale couldn't be read, so troonooz can't tell people apart yet: everyone who reaches it shares one list of scoops (My HQ in the app). Set TROONOOZ_OWNER_LOGIN to your Tailscale account to fix it.");
+    console.log("People: Tailscale couldn't be read, so troonooz can't tell people apart yet: everyone who reaches it shares one list of scoops (HQ in the app). Set TROONOOZ_OWNER_LOGIN to your Tailscale account to fix it.");
   }
   if (!(await hasFfmpeg())) console.log("ffmpeg not found: raw video uploads need browser-side frame extraction.");
   if (config.apiToken) console.log("API token required for /api requests.");

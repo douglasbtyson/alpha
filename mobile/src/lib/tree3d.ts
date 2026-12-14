@@ -214,7 +214,7 @@ export function elbowPath(from: Point, to: Point, midY = (from.y + to.y) / 2): P
 /**
  * A pipe's route from `from` across to `to` that only runs straight across and straight up or down:
  * straight across when they line up, else across to `midX`, up or down, and across. The arm from
- * My HQ to a scoop runs this way.
+ * HQ to a scoop runs this way.
  */
 export function sidePath(from: Point, to: Point, midX = (from.x + to.x) / 2): Point[] {
   if (Math.abs(to.y - from.y) < 0.5) return [from, { x: to.x, y: from.y }];

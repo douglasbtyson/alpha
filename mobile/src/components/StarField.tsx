@@ -15,7 +15,7 @@ const SKY_TOP = { dark: "#070b18", light: "#e8ecf8" };
  * A starry sky behind the 3D tree: it fills the screen and stays put while the page scrolls. Stars
  * twinkle gently in three groups. With `sky`, the stars turn with the tree, as if the whole universe
  * turned around it: when a branch swings to the front or the tree is dragged, the stars behind it
- * sweep the other way, the near (bright) ones faster than the far ones. With `drift` (how far My HQ's
+ * sweep the other way, the near (bright) ones faster than the far ones. With `drift` (how far HQ's
  * list has scrolled), the stars drift up as it scrolls, far slower than the list, the near ones a
  * little faster, and wrap round (`scrollShift`). Not with Reduce Motion, when the sky stays still
  * and doesn't twinkle. In light mode the stars are faint and slate blue, like a sky at dawn.
@@ -33,9 +33,9 @@ export function StarField({
   sky?: Sky;
   drift?: Animated.Value;
   /**
-   * On My HQ, moving to a scoop or arriving from one (lib/travel.ts): how far through the move it is
+   * On HQ, moving to a scoop or arriving from one (lib/travel.ts): how far through the move it is
    * (`p`) and how far the list is scrolled. The drifted stars glide to where a scoop's sky has them by
-   * the middle of the move (and back once My HQ shows again), so the sky doesn't jump when the
+   * the middle of the move (and back once HQ shows again), so the sky doesn't jump when the
    * screens change over.
    */
   settle?: { p: Animated.Value; scroll: number } | null;
@@ -66,7 +66,7 @@ export function StarField({
     return () => loops.forEach((l) => l.stop());
   }, [reduceMotion, twinkle]);
 
-  // Moving between My HQ and a scoop: each drifted layer glides, the shorter way round, back to no drift.
+  // Moving between HQ and a scoop: each drifted layer glides, the shorter way round, back to no drift.
   const settles = useMemo(() => {
     if (!settle || !drift || tileH <= 0 || reduceMotion) return null;
     return SKY.scroll.map((_speed, layer) => {
@@ -87,7 +87,7 @@ export function StarField({
     });
   }, [sky, size, reduceMotion, shift]);
 
-  // My HQ's stars drift as its list scrolls, on the UI thread (the same sum as `scrollShift`).
+  // HQ's stars drift as its list scrolls, on the UI thread (the same sum as `scrollShift`).
   const drifts = useMemo(
     () =>
       drift && tileH > 0 && !reduceMotion
@@ -116,7 +116,7 @@ export function StarField({
     >
       {size
         ? shift.map((xy, layer) => (
-            // A layer of stars, drawn twice side by side so the sky wraps round as it turns (on My HQ, one above the other, as it drifts).
+            // A layer of stars, drawn twice side by side so the sky wraps round as it turns (on HQ, one above the other, as it drifts).
             <Animated.View
               key={layer}
               style={[

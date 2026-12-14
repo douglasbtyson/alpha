@@ -89,7 +89,7 @@ describe("routing a pipe across, then up or down, then across", () => {
   });
 });
 
-describe("where My HQ and a scoop sit in the world", () => {
+describe("where HQ and a scoop sit in the world", () => {
   it("puts the scoop's screen one screen and the gap to the right, as far down as its row is below its title, so the arm runs level", () => {
     const trip = tripFrom(640);
     const k = courseOf(trip, W);
@@ -98,16 +98,16 @@ describe("where My HQ and a scoop sit in the world", () => {
     expect(k.off.y).toBeCloseTo(640 - (PAGE.top + 54));
     // Level: one height from the row's right end to the scoop screen's left side.
     expect(k.arm).toEqual({ x0: W - TRAVEL.rowInset, x1: span(W) + TRAVEL.edge, y: 640 });
-    // A row above the title puts the scoop's screen higher than My HQ.
+    // A row above the title puts the scoop's screen higher than HQ.
     expect(courseOf(tripFrom(120), W).off.y).toBeLessThan(0);
   });
 });
 
-describe("the view moving from My HQ to a scoop", () => {
+describe("the view moving from HQ to a scoop", () => {
   for (const rowY of [140, 400, 640, 800]) {
     const trip = tripFrom(rowY);
     const k = courseOf(trip, W);
-    it(`starts on My HQ and ends on the scoop's screen, each just as it is at rest (row at ${rowY})`, () => {
+    it(`starts on HQ and ends on the scoop's screen, each just as it is at rest (row at ${rowY})`, () => {
       expect(layerAt(0, k, PAGE, { x: 0, y: 0 })).toEqual({ x: 0, y: 0, scale: 1 });
       const end = layerAt(1, k, PAGE, k.off);
       expect(end.x).toBeCloseTo(0, 6);
@@ -165,7 +165,7 @@ describe("the view moving from My HQ to a scoop", () => {
     expect(zoomAt(1, k)).toBe(0);
     expect(litOpacity(1, "scoop")).toBe(0);
     expect(collarLit(1, "scoop", "scoop")).toBe(0);
-    // On My HQ: no arm at all, as My HQ has none at rest.
+    // On HQ: no arm at all, as HQ has none at rest.
     expect(cameraAt(0, k)).toEqual({ pan: { x: 0, y: 0 }, scale: 1 });
     expect(zoomAt(0, k)).toBe(0);
     expect(armOpacity(0)).toBe(0);
@@ -234,12 +234,12 @@ describe("the arm", () => {
     expect(collarLit(0.5, "scoop", "scoop")).toBe(1);
     expect(collarLit(0.9, "hq", "scoop")).toBeGreaterThan(0);
   });
-  it("comes out of the row as the move leaves My HQ, and goes back into it there", () => {
+  it("comes out of the row as the move leaves HQ, and goes back into it there", () => {
     expect(armOpacity(0)).toBe(0);
     expect(armOpacity(0.1)).toBe(1);
     expect(armOpacity(1)).toBe(1);
   });
-  it("glides My HQ's drifted stars into place by the middle of the move, where a scoop's sky has them", () => {
+  it("glides HQ's drifted stars into place by the middle of the move, where a scoop's sky has them", () => {
     expect(skyAt(0)).toBe(0);
     expect(skyAt(0.5)).toBe(1);
     expect(skyAt(1)).toBe(1);
@@ -255,7 +255,7 @@ describe("the arm", () => {
   });
 });
 
-describe("post scoops on the left of My HQ, product scoops on the right", () => {
+describe("post scoops on the left of HQ, product scoops on the right", () => {
   /** A move to a post scoop: its screen on the left, the arm from its row's left end to its screen's right side. */
   const leftFrom = (rowY: number, over: Partial<Trip> = {}): Trip =>
     tripFrom(rowY, { side: -1, row: { x: TRAVEL.rowInset, y: rowY }, attach: attachPoint(PAGE, W, -1), ...over });
@@ -276,7 +276,7 @@ describe("post scoops on the left of My HQ, product scoops on the right", () => 
     // Pulled back just as far as for a scoop on the right.
     expect(k.small).toBeCloseTo(courseOf(tripFrom(640), W).small, 9);
   });
-  it("starts on My HQ and ends on the scoop, traveling left on a slant, with both facing sides in view at the middle", () => {
+  it("starts on HQ and ends on the scoop, traveling left on a slant, with both facing sides in view at the middle", () => {
     for (const rowY of [140, 400, 800]) {
       const trip = leftFrom(rowY);
       const k = courseOf(trip, W);
@@ -315,7 +315,7 @@ describe("post scoops on the left of My HQ, product scoops on the right", () => 
   });
 });
 
-describe("drawing My HQ on a scoop's screen", () => {
+describe("drawing HQ on a scoop's screen", () => {
   const row = (id: string): RecordSummary => ({
     id,
     created_at: "2026-12-09T22:34:00Z",
@@ -352,7 +352,7 @@ describe("drawing My HQ on a scoop's screen", () => {
     expect(rowPoint(look, "zzz", 0, W, PAGE)).toBeNull();
     expect(rowPoint(look, null, 0, W, PAGE)).toBeNull();
   });
-  it("keeps how My HQ looks, and each scoop's row", () => {
+  it("keeps how HQ looks, and each scoop's row", () => {
     const before = hqLook();
     keepHqLook({ rows: look.rows, scroll: 42 });
     expect(hqLook().scroll).toBe(42);

@@ -54,7 +54,7 @@ function StackedScoop({ id, client, state: given, onTurn }: { id: string; client
   // Its end seen here, the status banner doesn't announce it again on other screens.
   const { dismiss } = useActiveChecks();
   const ended = state.phase === "done" || state.phase === "matched" || state.phase === "error";
-  // Opened, a new scoop's row on My HQ stops glowing (lib/marks.ts).
+  // Opened, a new scoop's row on HQ stops glowing (lib/marks.ts).
   const openedId = state.phase === "done" ? state.record.id : null;
   useFocusEffect(
     useCallback(() => {

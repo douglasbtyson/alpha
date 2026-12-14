@@ -43,7 +43,7 @@ export function BackForward() {
   const [visits, setVisits] = useState(NO_VISITS);
   // The arrow just tapped, so the next screen is known to be a step back or forward.
   const move = useRef<Move>(null);
-  // While a move along My HQ's arm plays, the arrows wait for it.
+  // While a move along HQ's arm plays, the arrows wait for it.
   const busy = useRef(false);
 
   useEffect(() => {
@@ -65,7 +65,7 @@ export function BackForward() {
     try {
       // Still open underneath: close the screens above it, so it's just as you left it.
       const close = stack ? closeCount(stack.places, stack.top, to) : 0;
-      // Between a scoop and My HQ (on its left), the view moves along the arm joining them (lib/travel.ts).
+      // Between a scoop and HQ (on its left), the view moves along the arm joining them (lib/travel.ts).
       let trip: Trip | null = null;
       if (isScoopScreen(here.name) && to.name === "history") trip = (await leaverOf("scoop")?.({ id: null, fresh: close === 0 })) ?? null;
       else if (here.name === "history" && isScoopScreen(to.name)) trip = (await leaverOf("hq")?.({ id: to.params.id ?? null, fresh: close === 0 })) ?? null;

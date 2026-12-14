@@ -7,7 +7,7 @@ import { zap } from "../lib/sound";
 import { SECTIONS, SECTION_NAME, SECTION_SAID, TRIO, beatTrack, floatTrack, knockDir, nameMiddle, sectionAt, swipedTo, trioSpots, type Section } from "../lib/sections";
 import { useColors } from "../lib/theme";
 
-/** The spheres' colors, left to right: blue for Posts, green for My HQ, purple for Products (the owner asked for these in December 2026). */
+/** The spheres' colors, left to right: blue for Posts, green for HQ, purple for Products (the owner asked for these in December 2026). */
 export function useSectionColors(): string[] {
   const c = useColors();
   return [c.hue.blue, c.hue.green, c.hue.violet];
@@ -31,12 +31,12 @@ const measured: Record<string, number> = {};
 const guessWidth = (name: string) => name.length * 11.5;
 
 /**
- * The trio of spheres for My HQ's sections (the owner asked for it in December 2026, and later that
+ * The trio of spheres for HQ's sections (the owner asked for it in December 2026, and later that
  * month for it to be locked at the top of every page: `SectionBar` in TopBar.tsx): blue for
- * **Posts** on the left, green for **My HQ** in the middle, purple for **Products** on the right,
+ * **Posts** on the left, green for **HQ** in the middle, purple for **Products** on the right,
  * lined up side by side, the one for the section you're on enlarged, with its name above it in
  * futuristic lettering. Tap a sphere, or swipe across them, to change section: the enlarged sphere
- * follows your finger. They float a little, and on My HQ a tap on the enlarged one jostles them;
+ * follows your finger. They float a little, and on HQ a tap on the enlarged one jostles them;
  * while a scoop is in progress (`pulsing`) they grow and shrink one after another. (`away`, smaller
  * and against the right edge, is how they sat beside the in-progress block's words; no longer
  * used.) Everything moves on the phone's animation thread; with Reduce Motion they stay still.
@@ -54,7 +54,7 @@ export function SectionOrbs({
 }: {
   section: Section;
   onSection?(next: Section): void;
-  /** A tap on the enlarged sphere, in place of the jostle (on pages other than My HQ, it goes to My HQ). */
+  /** A tap on the enlarged sphere, in place of the jostle (on pages other than HQ, it goes to HQ). */
   onCurrent?(): void;
   away: boolean;
   pulsing: boolean;

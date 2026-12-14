@@ -50,10 +50,10 @@ export class Job extends EventEmitter {
   rerunAs: string | null = null;
   /** Whose scoop this is: null for the owner, else a person's id (see people.ts). */
   person: string | null = null;
-  /** The person cancelled it (My HQ's orange ✕ in the app; the owner asked for this in December 2026). */
+  /** The person cancelled it (HQ's orange ✕ in the app; the owner asked for this in December 2026). */
   cancelled = false;
   /**
-   * The screenshot or photo being scooped, kept only while the scoop runs, for the portrait My HQ
+   * The screenshot or photo being scooped, kept only while the scoop runs, for the portrait HQ
    * shows of it meanwhile (the owner asked for this in December 2026), and that portrait as last made.
    */
   shot: Buffer | null = null;

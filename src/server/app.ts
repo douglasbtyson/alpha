@@ -524,7 +524,7 @@ export function createApp(deps: AppDeps): express.Express {
   ) => {
     const started = Date.now();
     const status = (message: string) => job.progress({ type: "status", message });
-    // My HQ shows the screenshot's portrait while the scoop runs (the owner asked for this in December 2026).
+    // HQ shows the screenshot's portrait while the scoop runs (the owner asked for this in December 2026).
     job.shot = input.files.find((f) => f.mimeType.toLowerCase().startsWith("image/"))?.buffer ?? null;
     const mode = input.mode ?? "thorough";
     let prepareMs = 0;
@@ -588,7 +588,7 @@ export function createApp(deps: AppDeps): express.Express {
       let linkTo: string | null = opts.linkTo ?? null;
       let signature: StorySignature | null = opts.signature ?? null;
       const stopper = new AbortController();
-      // Cancelling the scoop (My HQ's orange ✕) stops Claude too.
+      // Cancelling the scoop (HQ's orange ✕) stops Claude too.
       job.stopWith(stopper);
       const side: { story: StoryOutcome | null; stoppedFor: MatchInfo | null; writing: boolean; ms: number; leadSent: boolean } = {
         story: null,
@@ -876,7 +876,7 @@ export function createApp(deps: AppDeps): express.Express {
       return { ...base, error: e && e.type === "error" ? e.message : "The scoop failed.", ...(e && e.type === "error" ? { error_code: e.code } : {}) };
     }
     const draft = j.latestDraft?.type === "progress" && j.latestDraft.event.type === "draft" ? j.latestDraft.event.draft : null;
-    // As soon as the report names what it's about, My HQ's in-progress line shows its title (the owner asked for this in December 2026).
+    // As soon as the report names what it's about, HQ's in-progress line shows its title (the owner asked for this in December 2026).
     const subject = draft?.subject?.trim();
     // And the key findings as they're written, under the title (the owner asked for this in December 2026): each its label and what
     // was found, the last perhaps still being written.
@@ -920,7 +920,7 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   /**
-   * Cancels a scoop in progress (My HQ's orange ✕ in the app; the owner asked for this in December
+   * Cancels a scoop in progress (HQ's orange ✕ in the app; the owner asked for this in December
    * 2026): it ends at once as cancelled, Claude stops, and nothing is kept. 409 when it has already
    * finished.
    */
@@ -1145,9 +1145,9 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   app.get("/api/reports", requireAuth, (req, res) => {
-    // Up to 1000: My HQ asks for 20 more each time it's scrolled to the bottom (the owner asked for this in December 2026).
+    // Up to 1000: HQ asks for 20 more each time it's scrolled to the bottom (the owner asked for this in December 2026).
     const limit = Math.min(1000, Math.max(1, Number.parseInt(String(req.query.limit ?? "50"), 10) || 50));
-    // ?q= is what was typed in My HQ's search box: only the scoops it finds (every word in the title, headline or site).
+    // ?q= is what was typed in HQ's search box: only the scoops it finds (every word in the title, headline or site).
     const search = typeof req.query.q === "string" ? req.query.q.slice(0, 100) : "";
     const reports = store.list(limit, who(res).id, search);
     // ?thumbs=url keeps the list small: each preview image is fetched (and cached) on its own when shown.
@@ -1234,7 +1234,7 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   /**
-   * My HQ's Trending feed (the owner asked for it in December 2026): recent stories chosen by what
+   * HQ's Trending feed (the owner asked for it in December 2026): recent stories chosen by what
    * the asker has scooped. Answers at once with the stories kept and whether new ones are being
    * found (the app asks again while they are); ?refresh=1 asks for a fresh look-up.
    */
@@ -1371,7 +1371,7 @@ export function createApp(deps: AppDeps): express.Express {
     }
     const input = refocusInput(rec, await store.original(id), focus);
     if (!input) {
-      res.status(409).json({ error: "not_kept", message: "troonooz didn't keep what this scoop was made from, so it can't scoop it again. Scoop it again with Upload on My HQ." });
+      res.status(409).json({ error: "not_kept", message: "troonooz didn't keep what this scoop was made from, so it can't scoop it again. Double-tap it again, or share it to troonooz." });
       return;
     }
     if (refuseIfBusy(res)) return;

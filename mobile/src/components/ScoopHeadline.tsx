@@ -15,11 +15,11 @@ import { buildTree } from "../lib/tree";
 const nothing = () => {};
 
 /**
- * A scoop's screen as My HQ draws it while the view moves to it (lib/travel.ts): just its headline,
+ * A scoop's screen as HQ draws it while the view moves to it (lib/travel.ts): just its headline,
  * its briefing, children and Feedback / Input folded away, exactly as the scoop's own screen shows it
  * while moving (its picture, title, verdict and score on its glass screen, with nothing around it).
  * From the scoop itself once it has been fetched (tapping its row starts fetching it); a scoop still
- * running as its own screen last drew it, or from the list of running scoops; else from what My HQ's
+ * running as its own screen last drew it, or from the list of running scoops; else from what HQ's
  * row knows. The arm draws its own end, where it joins.
  */
 export function ScoopHeadline({ id, width }: { id: string | null; width: number }) {
@@ -38,7 +38,7 @@ export function ScoopHeadline({ id, width }: { id: string | null; width: number 
 /**
  * A scoop's headline as it shows while moving to it, before its screen has its own: from the scoop
  * once fetched; a scoop still running as its own screen last drew it, or from the list of running
- * scoops (with its title as soon as its report names it); else from what My HQ's row knows. Its
+ * scoops (with its title as soon as its report names it); else from what HQ's row knows. Its
  * screen shows the same while it loads, so nothing changes when the screens change over. Not
  * `wanted`: null, with nothing worked out.
  */
@@ -55,7 +55,7 @@ export function useMovingHead(id: string | null, wanted = true): Head3D | null {
     try {
       if (record) return finishedHead(record, buildTree(record), c, undefined, portraitOf(record, client));
     } catch {
-      // A scoop that can't be drawn: its headline from what My HQ knows instead.
+      // A scoop that can't be drawn: its headline from what HQ knows instead.
     }
     if (job) {
       const head = keptHead<Head3D>(job.id) ?? jobHead(job, Date.now(), c);

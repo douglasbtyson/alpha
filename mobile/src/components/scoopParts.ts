@@ -93,8 +93,8 @@ export function finishedHead(record: AnalysisRecord, tree: Tree, c: Colors, onOp
 }
 
 /**
- * A scoop's headline from what My HQ's list knows of it, until the scoop itself has loaded (it moves
- * in from My HQ as just its headline): its picture, title, verdict and score, and when it ran.
+ * A scoop's headline from what HQ's list knows of it, until the scoop itself has loaded (it moves
+ * in from HQ as just its headline): its picture, title, verdict and score, and when it ran.
  * Without a row (`summary` null), a screen waiting for its title.
  */
 export function summaryHead(summary: RecordSummary | null, image: { uri: string; headers?: Record<string, string> } | null, c: Colors): TreeHead {
@@ -116,7 +116,7 @@ export function summaryHead(summary: RecordSummary | null, image: { uri: string;
 }
 
 /**
- * A running scoop's headline from the server's list of running scoops, for My HQ's drawing of it
+ * A running scoop's headline from the server's list of running scoops, for HQ's drawing of it
  * while the view moves to it from the in-progress line, when its own screen hasn't drawn it yet: as
  * its screen shows it (its title once the report names it, its verdict and score once they're written).
  */

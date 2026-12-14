@@ -2,7 +2,7 @@ import { Orbitron_700Bold } from "@expo-google-fonts/orbitron/700Bold";
 import { useFonts } from "expo-font";
 
 /**
- * The futuristic lettering for the section names above My HQ's spheres (the owner asked for
+ * The futuristic lettering for the section names above HQ's spheres (the owner asked for
  * "futuristic sci-fi text" in December 2026): Orbitron Bold, an open font (SIL Open Font License)
  * that ships inside the app, so nothing is fetched.
  */

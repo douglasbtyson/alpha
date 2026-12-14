@@ -395,14 +395,14 @@ export interface ActiveJob {
   result?: { report_id: string; rating?: string; trust_score?: number; headline?: string; matched?: boolean } | null;
   /** While it runs: the verdict, once it's written in full and the rest of the report is still being written (servers from December 2026 on). */
   verdict?: { rating: string; trust_score: number; headline: string; tag?: string };
-  /** While it runs: what it's about, as soon as the report names it, for My HQ's in-progress line (servers from mid-December 2026 on). */
+  /** While it runs: what it's about, as soon as the report names it, for HQ's in-progress line (servers from mid-December 2026 on). */
   subject?: string;
-  /** While it runs: its key findings as they're written (the last perhaps still being written), for My HQ's in-progress line (servers from mid-December 2026 on). */
+  /** While it runs: its key findings as they're written (the last perhaps still being written), for HQ's in-progress line (servers from mid-December 2026 on). */
   findings?: { label: string; text: string }[];
   /** While it runs: where to load the screenshot's portrait from; its address changes once it's cropped to the subject (servers from mid-December 2026 on). */
   portrait_url?: string;
   error?: string;
-  /** Why it didn't finish ("cancelled": you cancelled it from My HQ; servers from mid-December 2026 on). */
+  /** Why it didn't finish ("cancelled": you cancelled it from HQ; servers from mid-December 2026 on). */
   error_code?: string;
 }
 
@@ -453,7 +453,7 @@ export interface PeopleInfo {
   people: SharedPerson[];
 }
 
-/** One story on My HQ's Trending feed (GET /api/feed): a recent story chosen by what you've scooped. */
+/** One story on HQ's Trending feed (GET /api/feed): a recent story chosen by what you've scooped. */
 export interface FeedStory {
   title: string;
   /** Who published or posted it: "AP News". */
@@ -471,7 +471,7 @@ export interface FeedStory {
   image: string | null;
 }
 
-/** My HQ's Trending feed as your troonooz server keeps it. */
+/** HQ's Trending feed as your troonooz server keeps it. */
 export interface FeedAnswer {
   stories: FeedStory[];
   found_at: string | null;

@@ -8,7 +8,7 @@ import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
 
 /**
- * Cancelling a scoop in progress from My HQ (the owner asked for this in December 2026): an orange ✕
+ * Cancelling a scoop in progress from HQ (the owner asked for this in December 2026): an orange ✕
  * at the left of the in-progress line asks "Cancel Scoop?" with one button, Yes (tap outside to keep
  * it). Cancelled, the scoop stops on your troonooz server and the same line says "Cancelled scoop"
  * until its ✕ is tapped again (lib/marksStore.ts keeps it on the iPhone). The ✕ and the popup are
@@ -21,7 +21,7 @@ import { useColors } from "../lib/theme";
  */
 const YES_ORANGE = "#ea580c";
 
-/** The orange ✕ at the left of My HQ's in-progress line, while a scoop is in progress or cancelled. Without `onPress`, it's only drawn (a stand-in). */
+/** The orange ✕ at the left of HQ's in-progress line, while a scoop is in progress or cancelled. Without `onPress`, it's only drawn (a stand-in). */
 export function CancelX({ label, onPress }: { label: string; onPress?(): void }) {
   const c = useColors();
   return (

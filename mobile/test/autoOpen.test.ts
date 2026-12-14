@@ -10,7 +10,7 @@ const job = (id: string, startedAt: string, status: ActiveJob["status"] = "runni
   last_event: null,
 });
 
-describe("showing a scoop in progress on My HQ by itself", () => {
+describe("showing a scoop in progress on HQ by itself", () => {
   it("offers a scoop already running when the list first arrives once, as the first", () => {
     const first = auditToOpen([job("a", "2026-12-03T10:00:00Z")], undefined);
     expect(first.open?.id).toBe("a");
@@ -36,13 +36,13 @@ describe("showing a scoop in progress on My HQ by itself", () => {
     expect(auditToOpen(jobs, r.seen).open).toBeNull();
   });
 
-  it("goes to My HQ, where it shows in progress, unless you're there or a screen is busy", () => {
+  it("goes to HQ, where it shows in progress, unless you're there or a screen is busy", () => {
     expect(jumpFor("/")).toBe("open");
     expect(jumpFor("/report/older")).toBe("open");
     expect(jumpFor("/backtap")).toBe("open");
     expect(jumpFor("/history")).toBe("stay");
     for (const busy of ["/scan", "/share", "/settings"]) expect(jumpFor(busy)).toBe("wait");
-    // One already running when the app opens: My HQ only from the main screen, not over a scoop opened from a notification.
+    // One already running when the app opens: HQ only from the main screen, not over a scoop opened from a notification.
     expect(jumpFor("/", true)).toBe("open");
     expect(jumpFor("/report/older", true)).toBe("stay");
     expect(jumpFor("/history", true)).toBe("stay");

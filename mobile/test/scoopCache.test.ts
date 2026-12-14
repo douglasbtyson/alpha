@@ -49,7 +49,7 @@ describe("finished scoops kept while the app is open", () => {
   });
   it("are only ever finished scoops: what the server sends for one still being written is left out", async () => {
     // The server answers a scoop still being written with { status: "running" } (HTTP 202). Kept as if
-    // it were the scoop, drawing it crashed the app when My HQ's in-progress line was tapped (December 2026).
+    // it were the scoop, drawing it crashed the app when HQ's in-progress line was tapped (December 2026).
     expect(isRecord({ status: "running" })).toBe(false);
     expect(isRecord(null)).toBe(false);
     expect(isRecord({ id: "x", report: null })).toBe(false);

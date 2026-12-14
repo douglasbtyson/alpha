@@ -5,7 +5,7 @@ const now = Date.parse("2026-12-14T12:00:00Z");
 const feed = (over = {}) => ({ stories: [], found_at: "2026-12-14T10:00:00Z", finding: false, problem: null, ...over });
 const story = { title: "Old storm photos shared as new", source: "AP News", what: "", topic: "Storm Hoaxes", url: "https://apnews.com/x", site: "apnews.com", kind: "news", posted: "2 days ago", image: null };
 
-describe("My HQ's Trending feed", () => {
+describe("HQ's Trending feed", () => {
   it("says how fresh it is", () => {
     expect(feedAge("2026-12-14T11:59:50Z", now)).toBe("just now");
     expect(feedAge("2026-12-14T11:15:00Z", now)).toBe("45 min ago");

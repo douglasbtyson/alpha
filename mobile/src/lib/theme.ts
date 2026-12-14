@@ -24,13 +24,13 @@ const light = {
   /** Extra branch colors for the evidence tree's information branches (sources, related checks). */
   // blue and violet also color the path just traveled on the tree: violet where you were, blue where you are.
   // yellow is the back and forward arrows at the bottom of the screen.
-  // orange is the ✕ that cancels a scoop in progress on My HQ, and its "Cancel Scoop?" popup (the owner asked for orange in December 2026).
-  // green is My HQ's own sphere, between the blue one for Posts and the purple one for Products (the owner asked for these in December 2026).
+  // orange is the ✕ that cancels a scoop in progress on HQ, and its "Cancel Scoop?" popup (the owner asked for orange in December 2026).
+  // green is HQ's own sphere, between the blue one for Posts and the purple one for Products (the owner asked for these in December 2026).
   hue: { sky: "#0369a1", violet: "#6d28d9", rose: "#be185d", blue: "#2563eb", yellow: "#eab308", orange: "#ea580c", green: "#16a34a" },
   tone: { good: "#15803d", ok: "#4d7c0f", caution: "#b45309", warn: "#c2410c", bad: "#b91c1c", neutral: "#64748b" } as Record<Tone, string>,
   toneSoft: { good: "#e6f4ea", ok: "#eef6e1", caution: "#fdf3e2", warn: "#fdece3", bad: "#fde8e8", neutral: "#eef1f5" } as Record<Tone, string>,
   /**
-   * My HQ's rows by kind (the owner asked for this in December 2026): product scoops light purple,
+   * HQ's rows by kind (the owner asked for this in December 2026): product scoops light purple,
    * post scoops light blue, at twice the opacity they first had (the owner asked for this in
    * December 2026; once over white, #f4f0ff and #ebf6fd). A scoop with nothing to verify keeps the
    * plain surface.
