@@ -12,7 +12,7 @@ import { tap } from "../lib/tap";
  * "Correct the focus of this scoop" button. Tapped, it offers 1–3 other things the scoop might have
  * been meant to be about, to pick one, and a field to write the right focus instead; Refocus then
  * scoops the same screenshot again about that, as a new scoop, which opens (`onStarted`). This
- * scoop stays on My HQ as it is.
+ * scoop stays on HQ as it is.
  */
 export function RefocusPanel({
   reportId,
@@ -157,7 +157,7 @@ export function RefocusPanel({
         {busy ? <ActivityIndicator size="small" color="#ffffff" /> : null}
         <Text style={styles.sendText}>{busy ? "Starting…" : "Refocus the scoop"}</Text>
       </Pressable>
-      <Text style={[styles.note, { color: c.text3 }]}>troonooz scoops it again with this focus, as a new scoop. This one stays on My HQ.</Text>
+      <Text style={[styles.note, { color: c.text3 }]}>troonooz scoops it again with this focus, as a new scoop. This one stays on HQ.</Text>
       {problem ? <Text style={[styles.problem, { color: c.tone.warn }]}>{problem}</Text> : null}
     </View>
   );

@@ -1,5 +1,5 @@
 /**
- * My HQ's Trending feed (the owner asked for it in December 2026, in place of the list of scoops
+ * HQ's Trending feed (the owner asked for it in December 2026, in place of the list of scoops
  * there, which now live under Posts and Products): recent stories from around the web, chosen by
  * what the reader has shown an interest in, which is what they've scooped. Claude (the quick
  * model, as for Trending Posts) is given the titles of the reader's recent scoops, searches the
@@ -75,7 +75,7 @@ const StoryInput = z.object({
   title: z.string().describe("Its headline, shortened if needed (under 70 characters)."),
   source: z.string().describe('Who published or posted it, short: "AP News", "Consumer Reports", "r/scams on Reddit", "@NWS on X".'),
   what: z.string().describe("What it's about and why it matters, in about 12 words (under 90 characters)."),
-  topic: z.string().describe('The reader\'s interest it was chosen for, in 1-3 words in Title Case: "Storm Hoaxes", "Shopping Scams", "AI Photos".'),
+  topic: z.string().describe('Its subject, in 1-3 words in Title Case: "Storm Hoaxes", "Shopping Scams", "AI Photos". Every story has a different one: no two stories share a subject.'),
   url: z.string().describe("Its page, exactly as it appeared in your search results."),
   kind: z.enum(["news", "social", "video", "forum", "blog", "other"]),
   posted: z.string().describe('When it was published, as found ("2 days ago", "Dec 5"). "" if unknown.'),
@@ -96,7 +96,7 @@ Rules:
 
 /** What to find: stories for these interests, or, with none, stories people are checking now. */
 export function feedInstruction(interests: Interest[], today: string): string {
-  const want = `Find ${FEED_LIMITS.stories} recent stories (at least ${FEED_LIMITS.min}), each about a different story, at most ${FEED_LIMITS.perSource} from any one source (outlet, site, or account). Make up to ${FEED_LIMITS.searches} searches, then call ${FEED_TOOL}.`;
+  const want = `Find ${FEED_LIMITS.stories} recent stories (at least ${FEED_LIMITS.min}), each about a different subject, at most ${FEED_LIMITS.perSource} from any one source (outlet, site, or account). Make up to ${FEED_LIMITS.searches} searches, then call ${FEED_TOOL}.`;
   if (!interests.length) {
     return (
       `Today is ${today}. This reader hasn't scooped anything yet. Find the stories people are checking right now: widely shared claims and photos that fact-checkers have just looked into, scams and fake stores going around, and recalls or warnings about products sold online. A mix of those. ` +
@@ -108,7 +108,7 @@ export function feedInstruction(interests: Interest[], today: string): string {
     `Today is ${today}. Here is what this reader has scooped lately, newest first:\n\n<scoops>\n${JSON.stringify(listed, null, 1)}\n</scoops>\n\n` +
     "Work out the handful of subjects this reader keeps coming back to (the kinds of stories, places, people, products, brands, and scams), weighing what they scooped most recently and most often. " +
     "Then find recent stories on those subjects that this reader would want to see: new developments, similar stories elsewhere, new scams or recalls of the same kind, and what's being widely shared about them now. " +
-    "Not the very stories they already scooped, unless there is real news about one. Spread the stories across their interests rather than all on one. " +
+    "Not the very stories they already scooped, unless there is real news about one. Every story must be about a different subject: never two on the same subject (two warnings about fake stores, two old storm photos), even from different sources. Spread them across this reader's interests, one story for each subject. " +
     "Choose what is trending now, articles and widely shared posts alike, and list them with the most relevant to this reader first. " +
     want
   );
@@ -138,22 +138,38 @@ export function feedParams(interests: Interest[], config: Config, now = new Date
 }
 
 /** The stories Claude listed, checked: only pages the searches surfaced, no repeats, at most two from any one source. */
+/** A subject as it's compared: its words in lower case without their plural "s", in order, so "Storm Hoaxes" and "storm hoax" are one subject. */
+export function subjectKey(topic: string): string {
+  return topic
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map((w) => (w.length > 3 ? w.replace(/(es|s)$/, "") : w))
+    .join(" ");
+}
+
 export function cleanFeed(input: unknown, ledger: Pick<UrlLedger, "has">): FeedStory[] {
   const parsed = FeedInput.safeParse(input);
   if (!parsed.success) return [];
   const out: FeedStory[] = [];
   const titleKey = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
   const perSource = new Map<string, number>();
+  // Each story is about a different subject (the owner asked for this in December 2026): a second one on a subject is left out.
+  const subjects = new Set<string>();
   for (const s of parsed.data.stories) {
     const url = (s.url ?? "").trim();
     if (!/^https?:\/\//i.test(url) || !ledger.has(url) || out.some((o) => o.url === url)) continue;
     const title = one(titleWithoutViral(lessViral(s.title)), 110);
     if (!title || out.some((o) => titleKey(o.title) === titleKey(title))) continue;
+    const topic = one(lessViral(s.topic), 28);
+    const subject = subjectKey(topic);
+    if (subject && subjects.has(subject)) continue;
     const from = { source: one(s.source, 50), site: siteOf(url) };
     const keys = sourceKeys(from);
     if (keys.some((k) => (perSource.get(k) ?? 0) >= FEED_LIMITS.perSource)) continue;
     for (const k of keys) perSource.set(k, (perSource.get(k) ?? 0) + 1);
-    out.push({ title, source: from.source, what: one(lessViral(s.what), 110), topic: one(lessViral(s.topic), 28), url, site: from.site, kind: s.kind, posted: one(s.posted, 30) || null, image: null });
+    if (subject) subjects.add(subject);
+    out.push({ title, source: from.source, what: one(lessViral(s.what), 110), topic, url, site: from.site, kind: s.kind, posted: one(s.posted, 30) || null, image: null });
     if (out.length >= FEED_LIMITS.stories) break;
   }
   return out;

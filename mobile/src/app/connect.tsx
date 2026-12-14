@@ -32,7 +32,7 @@ export default function ConnectScreen() {
   const [verdict, setVerdict] = useState<ConnectVerdict | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
 
-  // No My HQ on the left: there may be no server to list scoops from yet.
+  // No HQ on the left: there may be no server to list scoops from yet.
   const header = <Stack.Screen options={{ title: "Connect", headerLeft: () => null }} />;
 
   if (!settings.ready) {

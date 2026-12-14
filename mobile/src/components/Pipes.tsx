@@ -5,7 +5,7 @@ import { PIPE, type Point } from "../lib/tree3d";
 
 /**
  * The 3D pipes that join the screens: the family-tree pipes from a scoop's screen to its children,
- * the stem to an open child's screen, and the arm from My HQ to each scoop (drawn by Travel.tsx). All the same width
+ * the stem to an open child's screen, and the arm from HQ to each scoop (drawn by Travel.tsx). All the same width
  * (`PIPE`), running only straight across or straight up and down, shaded round, with ball joints at
  * the corners and collars where they meet a screen.
  */

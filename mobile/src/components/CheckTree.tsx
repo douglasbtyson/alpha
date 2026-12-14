@@ -58,18 +58,18 @@ interface Props {
    * Without it, the screen shows the report's own alternatives.
    */
   finds?: { reportId: string; client: Client | null } | null;
-  /** The scoop's id, so its screen is joined to My HQ by an arm, and moves along it (lib/travel.ts). */
+  /** The scoop's id, so its screen is joined to HQ by an arm, and moves along it (lib/travel.ts). */
   hqId?: string | null;
-  /** Which side of My HQ it sits on: 1, a product scoop, to the right; -1, a post scoop (or nothing to verify), to the left. */
+  /** Which side of HQ it sits on: 1, a product scoop, to the right; -1, a post scoop (or nothing to verify), to the left. */
   hqSide?: Side;
   /**
-   * False while the scoop is still loading, opened from My HQ: its headline (from My HQ's row) shows
+   * False while the scoop is still loading, opened from HQ: its headline (from HQ's row) shows
    * folded, and unfolds into its briefing once the scoop is here.
    */
   ready?: boolean;
 }
 
-/** How long the page takes to scroll back up to its top (ms), before folding to its headline and setting off for My HQ. */
+/** How long the page takes to scroll back up to its top (ms), before folding to its headline and setting off for HQ. */
 const SCROLL_UP_MS = 320;
 /** Opened along the arm, how long its headline shows before unfolding, so it's really on screen first (ms). */
 const UNFOLD_AFTER_MS = 60;
@@ -115,9 +115,9 @@ export function CheckTree({
   // Closing a child screen (its ✕, or a tap on the scoop's own screen) goes back up to the scoop,
   // the page scrolling up while the child's screen shrinks away and the briefing unfolds (the owner
   // asked for this in December 2026).
-  // While Trending Posts or Similar Products is open, the title bar's left still says My HQ (the owner
+  // While Trending Posts or Similar Products is open, the title bar's left still says HQ (the owner
   // asked for this in December 2026, in place of a yellow back arrow there): it folds the scoop up,
-  // closing that screen, on the way to My HQ (`leave`).
+  // closing that screen, on the way to HQ (`leave`).
   const lastKid = useRef<string | null>(kid);
   useEffect(() => {
     if (lastKid.current && !kid) scroll.current?.scrollTo({ y: 0, animated: !reduceMotion });
@@ -128,11 +128,11 @@ export function CheckTree({
     setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 350);
   }, []);
 
-  // ---- Moving to and from My HQ, which lives on the left, along the arm (lib/travel.ts) ----
-  // Leaving for My HQ, this page plays the whole move: the scoop's screen folds up into its headline,
+  // ---- Moving to and from HQ, which lives on the left, along the arm (lib/travel.ts) ----
+  // Leaving for HQ, this page plays the whole move: the scoop's screen folds up into its headline,
   // the way it folds for Similar Products or Trending Posts, then the view travels on a slant along
-  // the level arm to My HQ's stand-in, both screens whole, without stopping. Coming from My HQ, it
-  // opens as just its headline, as My HQ drew it arriving, and then unfolds.
+  // the level arm to HQ's stand-in, both screens whole, without stopping. Coming from HQ, it
+  // opens as just its headline, as HQ drew it arriving, and then unfolds.
   const route = useRoute();
   const navigation = useNavigation();
   // The main screen (which shows the running or most recent scoop) is where a move that names no scoop goes.
@@ -189,7 +189,7 @@ export function CheckTree({
       then?.(pageBox.current);
     });
   }, []);
-  /** Notes how this screen looks, for a move to it from My HQ that finds it as it was left. */
+  /** Notes how this screen looks, for a move to it from HQ that finds it as it was left. */
   const keepLook = useCallback(() => {
     if (!hqId) return;
     keepScoopLook(main ? "main" : hqId, { id: hqId, box: pageBox.current, side: hqSide });
@@ -205,8 +205,8 @@ export function CheckTree({
   }, []);
 
   /**
-   * Leaving for My HQ: the scoop's screen folds up into its headline (closing any child's screen, the
-   * page scrolling back up to its top), then the view travels all the way to My HQ's stand-in. Resolves
+   * Leaving for HQ: the scoop's screen folds up into its headline (closing any child's screen, the
+   * page scrolling back up to its top), then the view travels all the way to HQ's stand-in. Resolves
    * once it's there, for the caller to change screens.
    */
   const leave = useCallback<Leave>(
@@ -227,11 +227,11 @@ export function CheckTree({
           measurePage((measured) => {
             const box = measured ?? { top: 0, h: 0 };
             const look = hqLook();
-            // My HQ opens fresh (scrolled to the top), or is returned to as it was left.
+            // HQ opens fresh (scrolled to the top), or is returned to as it was left.
             const hqScroll = to.fresh ? 0 : look.scroll;
             const hqBox = look.box ?? box;
             const target = to.id ?? hqId;
-            // Its own row's end on its side of My HQ (a product scoop's right end, a post scoop's left end).
+            // Its own row's end on its side of HQ (a product scoop's right end, a post scoop's left end).
             const row =
               rowPoint(look, target, hqScroll, width, hqBox, hqSide) ??
               rowPoint(look, look.rows[0]?.id ?? null, hqScroll, width, hqBox, hqSide) ?? {
@@ -255,8 +255,8 @@ export function CheckTree({
     [measurePage, hqId, hqSide, width, keepLook, navigation, start, play],
   );
 
-  // Coming back to this screen: from My HQ along the arm, if that's how it was reached (it unfolds),
-  // else as it was left. While it's on top, it can leave for My HQ along the arm (the title bar's My
+  // Coming back to this screen: from HQ along the arm, if that's how it was reached (it unfolds),
+  // else as it was left. While it's on top, it can leave for HQ along the arm (the title bar's My
   // HQ and the yellow back arrow ask it to).
   useFocusEffect(
     useCallback(() => {
@@ -267,14 +267,14 @@ export function CheckTree({
       end();
       const t = motion ? pendingTrip() : null;
       if (t && tripGoesTo(t, hqId, main)) {
-        // Here: its headline, as My HQ drew it arriving, unfolds into its briefing.
+        // Here: its headline, as HQ drew it arriving, unfolds into its briefing.
         arrived(t);
         unfoldTimer.current = setTimeout(() => {
           unfoldTimer.current = null;
           unfold();
         }, UNFOLD_AFTER_MS);
       } else setCollapsed(false);
-      // It slides as usual from now on (a swipe back to My HQ), even if it came in with no slide of its
+      // It slides as usual from now on (a swipe back to HQ), even if it came in with no slide of its
       // own: once it has finished opening, if it has only just been opened along the arm.
       const opening = firstFocus.current && viaArm;
       firstFocus.current = false;
@@ -288,7 +288,7 @@ export function CheckTree({
         if (unfoldTimer.current) clearTimeout(unfoldTimer.current);
         unfoldTimer.current = null;
         keepLook();
-        // Gone to My HQ along the arm, or anywhere: back at rest once out of sight, for a swipe back
+        // Gone to HQ along the arm, or anywhere: back at rest once out of sight, for a swipe back
         // to it (folded to its headline, it unfolds when it's back).
         restTimer.current = setTimeout(() => {
           if (!leaving.current) end();
@@ -296,8 +296,8 @@ export function CheckTree({
       };
     }, [hqId, motion, main, end, navigation, instance, leave, keepLook, unfold, viaArm]),
   );
-  // A move to this screen set off while it's underneath (from My HQ, by the yellow arrows): it gets
-  // ready out of sight, folded to its headline at the top of its page, as My HQ draws it arriving.
+  // A move to this screen set off while it's underneath (from HQ, by the yellow arrows): it gets
+  // ready out of sight, folded to its headline at the top of its page, as HQ draws it arriving.
   useEffect(() => {
     if (!motion) return;
     return onSetOff((t) => {

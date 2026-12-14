@@ -124,15 +124,15 @@ interface Props {
    */
   onTurn?(turn: number, tip: number): void;
   /**
-   * A scoop's screen joined to My HQ (the owner asked for this in December 2026; lib/travel.ts): the
-   * scoop's id, and which side of My HQ it sits on (`side`: 1, a product scoop, to the right, with My
-   * HQ on its left; -1, a post scoop, to the left, with My HQ on its right). A short piece of the arm
-   * to My HQ shows on the screen's side facing My HQ, near the top of its title, always at the same
-   * height (`TRAVEL.attach`); the page around it carries the move to and from My HQ.
+   * A scoop's screen joined to HQ (the owner asked for this in December 2026; lib/travel.ts): the
+   * scoop's id, and which side of HQ it sits on (`side`: 1, a product scoop, to the right, with My
+   * HQ on its left; -1, a post scoop, to the left, with HQ on its right). A short piece of the arm
+   * to HQ shows on the screen's side facing HQ, near the top of its title, always at the same
+   * height (`TRAVEL.attach`); the page around it carries the move to and from HQ.
    */
   hq?: { id: string; side?: Side } | null;
   /**
-   * Just the headline (the owner asked for this in December 2026, for moving to and from My HQ): the
+   * Just the headline (the owner asked for this in December 2026, for moving to and from HQ): the
    * briefing folds up into the title and the children fade away, as when a child's screen opens, and
    * unfold again when it's false. "now": folded at once, with no animation (out of sight).
    */
@@ -204,7 +204,7 @@ const BOX_BORDER = 1.5;
 
 /**
  * How a scoop's screen is laid out with just its headline, its briefing folded away (as it moves to
- * and from My HQ), from how it was laid out whole; null until its title has been measured.
+ * and from HQ), from how it was laid out whole; null until its title has been measured.
  */
 export function headOnly(layout: TreeLayout | null): TreeLayout | null {
   const head = layout?.parts?.head;
@@ -1236,10 +1236,10 @@ export function Tree3D({
     );
   }
 
-  // The arm to My HQ (the owner asked for this in December 2026; lib/travel.ts): a short piece of it
-  // runs in from the phone's edge on My HQ's side (the left for a product scoop, the right for a post
+  // The arm to HQ (the owner asked for this in December 2026; lib/travel.ts): a short piece of it
+  // runs in from the phone's edge on HQ's side (the left for a product scoop, the right for a post
   // scoop) to the subject's screen, meeting it near the top of its title, always at the same height
-  // (`TRAVEL.attach`). The page around the stage draws the rest of it while moving to or from My HQ.
+  // (`TRAVEL.attach`). The page around the stage draws the rest of it while moving to or from HQ.
   const hqId = hq?.id ?? null;
   const hqSide: Side = hq?.side ?? 1;
   const headMid = TRAVEL.attach - padTop;

@@ -1,9 +1,9 @@
 /**
- * My HQ's three sections and the trio of spheres that stands for them (the owner asked for these in
+ * HQ's three sections and the trio of spheres that stands for them (the owner asked for these in
  * December 2026, in place of the Posts, Products and Score 70+ checkboxes): **Posts** on the left
- * (blue), **My HQ** in the middle (green) and **Products** on the right (purple), as they sit in the
- * 3D sky, where post scoops are to My HQ's left and product scoops to its right. Since mid-December
- * 2026 (the owner asked for both) My HQ shows the **Trending** feed, recent stories chosen by what
+ * (blue), **HQ** in the middle (green) and **Products** on the right (purple), as they sit in the
+ * 3D sky, where post scoops are to HQ's left and product scoops to its right. Since mid-December
+ * 2026 (the owner asked for both) HQ shows the **Trending** feed, recent stories chosen by what
  * you've scooped, and the scoops themselves are under Posts and Products; and the spheres are locked
  * at the top of every page, under the title bar (`SectionBar` in components/TopBar.tsx): the one for
  * the section you're on is enlarged with its name above it; tap one, or swipe across them, to change
@@ -19,16 +19,16 @@ export type Section = "posts" | "hq" | "products";
 export const SECTIONS: readonly Section[] = ["posts", "hq", "products"];
 
 /** Each section's name as shown above its sphere, and as VoiceOver says it. */
-export const SECTION_NAME: Record<Section, string> = { posts: "POSTS", hq: "MY HQ", products: "PRODUCTS" };
-export const SECTION_SAID: Record<Section, string> = { posts: "Posts", hq: "My HQ", products: "Products" };
+export const SECTION_NAME: Record<Section, string> = { posts: "POSTS", hq: "HQ", products: "PRODUCTS" };
+export const SECTION_SAID: Record<Section, string> = { posts: "Posts", hq: "HQ", products: "Products" };
 
 let kept: Section = "hq";
 const listeners = new Set<() => void>();
-/** The section last chosen while the app has been open (My HQ to begin with). */
+/** The section last chosen while the app has been open (HQ to begin with). */
 export function keptSection(): Section {
   return kept;
 }
-/** Chooses a section, from any page: My HQ, and the spheres at the top of every page, follow it. */
+/** Chooses a section, from any page: HQ, and the spheres at the top of every page, follow it. */
 export function keepSection(s: Section): void {
   if (s === kept) return;
   kept = s;
@@ -47,14 +47,14 @@ export function sectionOf(s: Pick<RecordSummary, "kind" | "content_type" | "rati
 
 /**
  * Whether a scoop is listed in a section: Posts lists post scoops (posts, articles, claims, and
- * anything with nothing to verify), Products product scoops (something sold or promoted). My HQ
+ * anything with nothing to verify), Products product scoops (something sold or promoted). HQ
  * shows the Trending feed instead of scoops (`showsFeed`), but its search box searches every scoop.
  */
 export function inSection(s: Pick<RecordSummary, "kind" | "content_type" | "rating">, section: Section): boolean {
   return section === "hq" || sectionOf(s) === section;
 }
 
-/** Whether a section shows the Trending feed rather than scoops: My HQ, unless something is typed in its search box. */
+/** Whether a section shows the Trending feed rather than scoops: HQ, unless something is typed in its search box. */
 export function showsFeed(section: Section, search: string): boolean {
   return section === "hq" && search.trim() === "";
 }

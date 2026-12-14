@@ -1,4 +1,4 @@
-/** What the scoop-status banner and My HQ's in-progress line show (pure, so it is unit-tested). */
+/** What the scoop-status banner and HQ's in-progress line show (pure, so it is unit-tested). */
 import { OVERALL, label, scoreText, scoreTone, type Tone } from "./labels";
 import { stepFor } from "./progress";
 import { titleOf } from "./title";
@@ -66,7 +66,7 @@ export interface RunningFinding {
 
 /**
  * The newest key finding a scoop in progress has written so far (servers from mid-December 2026 on
- * send them), so My HQ's in-progress line changes as each is found; before any, the verdict's
+ * send them), so HQ's in-progress line changes as each is found; before any, the verdict's
  * headline once it's written (the report writes it first; older servers send only that). Null
  * until then.
  */
@@ -74,12 +74,12 @@ export function runningFinding(job: ActiveJob): RunningFinding | null {
   return runningFindings(job)[0] ?? null;
 }
 
-/** The most key findings My HQ's in-progress line has room for: it gives them three of its five lines. */
+/** The most key findings HQ's in-progress line has room for: it gives them three of its five lines. */
 export const SHOWN_FINDINGS = 3;
 
 /**
  * The key findings a scoop in progress has written so far, the newest first (at most
- * `SHOWN_FINDINGS`), for the three lines My HQ's in-progress line gives them (the owner asked for
+ * `SHOWN_FINDINGS`), for the three lines HQ's in-progress line gives them (the owner asked for
  * five lines in place of three in December 2026): the newest in full, then the ones before it as
  * far as there's room. Before any, just the verdict's headline once it's written.
  */
@@ -96,7 +96,7 @@ export function runningFindings(job: ActiveJob): RunningFinding[] {
 }
 
 /**
- * What My HQ's in-progress line says while scoops are in progress, on five lines (the owner asked
+ * What HQ's in-progress line says while scoops are in progress, on five lines (the owner asked
  * for three in December 2026, and for five soon after): what they're about, the newest one's key
  * findings on three lines, and how far it has got.
  */
@@ -122,7 +122,7 @@ export interface ProgressLine {
 }
 
 /**
- * My HQ's in-progress line (the owner asked for it in December 2026): "Scoop in progress" (or how
+ * HQ's in-progress line (the owner asked for it in December 2026): "Scoop in progress" (or how
  * many), then the titles of the scoops in progress as soon as their reports name them (the owner
  * asked for these in December 2026), newest first; under that, the newest one's key findings as
  * they're written, and how far it has got (the owner asked for these in December 2026). Null when no
@@ -151,7 +151,7 @@ export function progressStatus(line: Pick<ProgressLine, "step" | "since">, now: 
 }
 
 /**
- * The scoop on My HQ's in-progress line (`before`) that has just finished with a report of its own,
+ * The scoop on HQ's in-progress line (`before`) that has just finished with a report of its own,
  * to move down into the list as its new row (the owner asked for this in December 2026): not one
  * scooped before (it has no new row) or one that failed. The newest, if several finished at once.
  */

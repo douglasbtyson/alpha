@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isUnviewed, readCancelled, readViewed, withCancelled, withViewed, withoutCancelled } from "../src/lib/marks";
 
-describe("cancelled scoops' lines on My HQ", () => {
+describe("cancelled scoops' lines on HQ", () => {
   it("are kept newest first, once each, until removed", () => {
     let list = withCancelled([], { id: "a", title: "Shark on Flooded I-95" });
     list = withCancelled(list, { id: "b", title: null });

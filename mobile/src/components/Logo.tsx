@@ -63,7 +63,7 @@ export function Logo({ size = 22 }: { size?: number }) {
 
 /**
  * The word a scoop's title bar shows in place of the logo (the owner asked for this in December 2026):
- * **Media** on a post scoop, light blue like post scoops on My HQ, and **Market** on a product scoop,
+ * **Media** on a post scoop, light blue like post scoops on HQ, and **Market** on a product scoop,
  * light purple like product scoops there (lib/barWord.ts). The same size and weight as the logo's name.
  */
 export function BarWordTitle({ word, size = 22 }: { word: BarWord; size?: number }) {

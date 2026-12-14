@@ -18,7 +18,7 @@ const POLL_MS = 1200;
 
 /**
  * Follows a check from "running" to its report, polling the server (React Native has no EventSource).
- * A finished scoop fetched earlier (or just now, by tapping its row on My HQ) shows at once, and is
+ * A finished scoop fetched earlier (or just now, by tapping its row on HQ) shows at once, and is
  * checked with the server behind it (lib/scoopCache.ts).
  */
 export function useCheck(client: Client | null, id: string | undefined) {

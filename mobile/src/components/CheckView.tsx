@@ -26,7 +26,7 @@ import { arrived, sideOf, summaryOf, tripFor, type Side } from "../lib/travel";
 import { useCheck, type CheckState } from "../lib/useCheck";
 
 const openReport = (rid: string) => router.push({ pathname: "/report/[id]", params: { id: rid } });
-/** After Try again: the new try shows in progress on My HQ, which takes the failed scoop's place. */
+/** After Try again: the new try shows in progress on HQ, which takes the failed scoop's place. */
 const openRetry = () => showMyHq();
 
 /**
@@ -34,11 +34,11 @@ const openRetry = () => showMyHq();
  * title, with Ask AI and the alternatives hanging underneath. Used by the home screen and by each
  * scoop's page.
  *
- * A scoop in progress has no screen of its own: it shows on My HQ's top line, and moves into My HQ's
+ * A scoop in progress has no screen of its own: it shows on HQ's top line, and moves into HQ's
  * list when it's done (the owner asked for this in December 2026, in place of the Getting the scoop
- * screen). Opened while it runs (from a notification, say), its page gives way to My HQ
- * (`onInProgress`; by default My HQ takes its place). `onRetry`: where to go when Try again runs a
- * failed scoop again (by default My HQ takes the failed scoop's place, and shows the new try in
+ * screen). Opened while it runs (from a notification, say), its page gives way to HQ
+ * (`onInProgress`; by default HQ takes its place). `onRetry`: where to go when Try again runs a
+ * failed scoop again (by default HQ takes the failed scoop's place, and shows the new try in
  * progress).
  */
 export function CheckView({
@@ -56,7 +56,7 @@ export function CheckView({
 }) {
   const { setViewing, jobs, setTogether, dismiss } = useActiveChecks();
   const { state, reload } = useCheck(client, id);
-  // Still running (as the server's list says, before this page has heard): on to My HQ.
+  // Still running (as the server's list says, before this page has heard): on to HQ.
   const inProgress = state.phase === "running" || (state.phase === "loading" && jobs.some((j) => j.id === id && j.status === "running"));
   const leaveNow = useRef(onInProgress);
   leaveNow.current = onInProgress;
@@ -71,7 +71,7 @@ export function CheckView({
   // again on other screens (the owner saw such banners out of place in December 2026). Marked as soon
   // as this page shows it, before the list of running scoops catches up.
   const ended = state.phase === "done" || state.phase === "matched" || state.phase === "error";
-  // Opened, a new scoop's row on My HQ stops glowing (lib/marks.ts).
+  // Opened, a new scoop's row on HQ stops glowing (lib/marks.ts).
   const openedId = state.phase === "done" ? state.record.id : null;
   useFocusEffect(
     useCallback(() => {
@@ -90,7 +90,7 @@ export function CheckView({
   }, [id, running, jobs]);
   const jobsNow = useRef(jobs);
   jobsNow.current = jobs;
-  // Several scoops together have no arm to My HQ: a move from My HQ just shows them.
+  // Several scoops together have no arm to HQ: a move from HQ just shows them.
   const together = stack.length > 1;
   useEffect(() => {
     if (together) arrived(tripFor("scoop", id));
@@ -115,12 +115,12 @@ export function CheckView({
   );
 
   // Its title bar says Media for a post scoop and Market for a product scoop, in place of the logo
-  // (the owner asked for this in December 2026), from the scoop once it's here, else from My HQ's row.
+  // (the owner asked for this in December 2026), from the scoop once it's here, else from HQ's row.
   const routeKey = useRoute().key;
   const word = useScoopWord(id, state, together);
   useBarWord(routeKey, word);
 
-  // Nothing of it shows while it runs: My HQ is on its way.
+  // Nothing of it shows while it runs: HQ is on its way.
   if (inProgress) return <View style={styles.flex} />;
 
   return (
@@ -138,7 +138,7 @@ export function CheckView({
 
 /**
  * The word for a scoop's title bar (lib/barWord.ts): Media or Market by the scoop's kind, from the
- * scoop once it's here, else from My HQ's row while it loads (and, loading again, the word it had).
+ * scoop once it's here, else from HQ's row while it loads (and, loading again, the word it had).
  * None (the logo) for one with nothing to verify, one scooped before, one that failed, or several
  * scoops shown together.
  */
@@ -168,13 +168,13 @@ function Phase({
 }) {
   const c = useColors();
   const { reduceMotion } = useSettings();
-  // A scoop that won't show in 3D has no arm to My HQ: a move from My HQ just shows it.
+  // A scoop that won't show in 3D has no arm to HQ: a move from HQ just shows it.
   const flatPhase = state.phase === "matched" || state.phase === "error";
   useEffect(() => {
     if (flatPhase) arrived(tripFor("scoop", id));
   }, [flatPhase, id]);
-  // Opened along the arm from My HQ while it loads: its headline (from My HQ's row) shows folded, as
-  // My HQ drew it arriving, on the same screen that unfolds into the briefing once the scoop is here.
+  // Opened along the arm from HQ while it loads: its headline (from HQ's row) shows folded, as
+  // HQ drew it arriving, on the same screen that unfolds into the briefing once the scoop is here.
   const alongArm = useRef(false);
   if (state.phase === "loading" && !reduceMotion && tripFor("scoop", id)) alongArm.current = true;
   switch (state.phase) {
@@ -274,7 +274,7 @@ const NO_BRIEF: Brief = { headline: "", synopsis: "", issuesTitle: "", issues: [
  * suggested questions) and Similar Products or Trending Posts. Tap one and, with this scoop staying
  * where it is, its briefing folds away and the child's screen grows out of it; tap its ✕, or the
  * scoop's own screen, to go back up to the scoop (tapping the child again leaves its screen open).
- * Opened along the arm from My HQ before it has loaded, just its headline, from My HQ's row, until it's here.
+ * Opened along the arm from HQ before it has loaded, just its headline, from HQ's row, until it's here.
  */
 function Scoop({ id, state, client, onChanged }: { id: string; state: Running | Finished | Loading; client: Client | null; onChanged(): void }) {
   const c = useColors();
@@ -289,10 +289,10 @@ function Scoop({ id, state, client, onChanged }: { id: string; state: Running | 
     if (record) prefetchFinds(client, record);
   }, [record, client]);
   const now = useNow(Boolean(running));
-  // Opened along the arm while it loads: its headline as My HQ drew it arriving.
+  // Opened along the arm while it loads: its headline as HQ drew it arriving.
   const movingHead = useMovingHead(id, state.phase === "loading");
-  // Which side of My HQ it sits on: product scoops to the right, post scoops to the left (the owner
-  // asked for this in December 2026), from the scoop once it's here, else from My HQ's row or the move.
+  // Which side of HQ it sits on: product scoops to the right, post scoops to the left (the owner
+  // asked for this in December 2026), from the scoop once it's here, else from HQ's row or the move.
   const listed = record ? null : summaryOf(id);
   const hqSide: Side = record ? sideOf(recordKind(record)) : listed ? sideOf(scoopKind(listed)) : (tripFor("scoop", id)?.side ?? 1);
 
@@ -311,7 +311,7 @@ function Scoop({ id, state, client, onChanged }: { id: string; state: Running | 
             reportId: record.id,
             client,
             questions: tree.questions,
-            // Refocus starts a new scoop of the same screenshot: it shows in progress on My HQ.
+            // Refocus starts a new scoop of the same screenshot: it shows in progress on HQ.
             refocus: tree.refocus
               ? {
                   foci: tree.refocus.foci,
@@ -341,7 +341,7 @@ function Scoop({ id, state, client, onChanged }: { id: string; state: Running | 
 
   if (running) {
     const { head, brief } = runningParts(running, now, c);
-    // For My HQ's drawing of it, while the view moves to it from the in-progress line.
+    // For HQ's drawing of it, while the view moves to it from the in-progress line.
     keepHead(id, head);
     return (
       <>
@@ -423,7 +423,7 @@ function Matched({ id, match, client }: { id: string; match: MatchInfo; client: 
           setBusy(true);
           try {
             await client.rerun(id);
-            // The fresh scoop shows in progress on My HQ.
+            // The fresh scoop shows in progress on HQ.
             refresh();
             void goToMyScoops();
           } catch (err) {

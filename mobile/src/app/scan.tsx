@@ -76,7 +76,7 @@ export default function ScanScreen() {
         const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
         await client.check({ images: [{ uri, name: `iphone-screenshot-${stamp}.jpg`, type: "image/jpeg" }] }, mode, "shortcut");
         refreshChecks();
-        // It shows in progress on My HQ's top line, which takes this screen's place (the owner asked for this in December 2026).
+        // It shows in progress on HQ's top line, which takes this screen's place (the owner asked for this in December 2026).
         showMyHq();
       } catch (err) {
         setState(sendProblem(err, "screenshot"));

@@ -11,7 +11,7 @@ import type { PeopleInfo, SharedPerson } from "../lib/types";
 
 /**
  * Settings' People card. For the owner: everyone they share their computer with through Tailscale
- * (each has their own My HQ list of scoops and notifications), how many scoops each has made, and a button to
+ * (each has their own HQ list of scoops and notifications), how many scoops each has made, and a button to
  * turn someone's access off; and, under Invite someone, a link for each step of letting someone in:
  * Tailscale's Machines page (to share the server), App Store Connect (to add them to TestFlight),
  * and the Share sheet with an invite that ends in a connect link, so they have no address to type
@@ -96,7 +96,7 @@ export function PeopleCard({ style }: { style?: object }) {
       </Text>
       {info.separating ? (
         <Body muted style={styles.small}>
-          Share your computer with someone in Tailscale and they get their own My HQ, with their own scoops: they don't see yours, and you don't see theirs. Their scoops are paid from your Claude
+          Share your computer with someone in Tailscale and they get their own HQ, with their own scoops: they don't see yours, and you don't see theirs. Their scoops are paid from your Claude
           account.
         </Body>
       ) : (

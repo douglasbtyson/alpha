@@ -31,7 +31,7 @@ export function CheckBanner({ viewing }: { viewing: string | null }) {
   if (state.kind === "none") return null;
 
   const open = () => {
-    // A scoop in progress shows on My HQ (the owner asked for this in December 2026).
+    // A scoop in progress shows on HQ (the owner asked for this in December 2026).
     if (state.kind === "running") return void goToMyScoops();
     const id = state.kind === "done" ? state.reportId : state.jobId;
     dismiss(state.jobId);

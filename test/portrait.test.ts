@@ -4,7 +4,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { extractDraft } from "../src/analysis/draft.js";
-import { cleanFeed, feedInstruction, FEED_LIMITS } from "../src/analysis/feed.js";
+import { cleanFeed, feedInstruction, FEED_LIMITS, subjectKey } from "../src/analysis/feed.js";
 import { boxFrom, boxFromDraft, PORTRAIT, picturePortrait, screenshotPortrait, uprightRegion } from "../src/analysis/portrait.js";
 import { normalizeReport } from "../src/analysis/schema.js";
 import { SAMPLE_NEWS_REPORT } from "../src/analysis/demo.js";
@@ -87,8 +87,8 @@ describe("a scoop's portrait", () => {
   });
 });
 
-describe("My HQ's Trending feed", () => {
-  const story = (n: number, source = `Outlet ${n}`) => ({ title: `Story ${n}`, source, what: "What it is", topic: "Storm Hoaxes", url: `https://site${source === "Same" ? "" : n}.example/${n}`, kind: "news", posted: "" });
+describe("HQ's Trending feed", () => {
+  const story = (n: number, source = `Outlet ${n}`) => ({ title: `Story ${n}`, source, what: "What it is", topic: `Subject ${n}`, url: `https://site${source === "Same" ? "" : n}.example/${n}`, kind: "news", posted: "" });
   const seen = { has: (url: string) => !url.includes("made-up") };
 
   it("keeps only stories the searches surfaced, each once, at most two from any one source", () => {
@@ -96,8 +96,15 @@ describe("My HQ's Trending feed", () => {
     const kept = cleanFeed({ stories: listed }, seen);
     expect(kept.map((s) => s.url)).toEqual(["https://site1.example/1", "https://site.example/3", "https://site.example/4", "https://site6.example/6"]);
     expect(kept.at(-1)!.title).not.toMatch(/viral/i);
-    expect(kept[0]).toMatchObject({ site: "site1.example", posted: null, image: null, topic: "Storm Hoaxes" });
+    expect(kept[0]).toMatchObject({ site: "site1.example", posted: null, image: null, topic: "Subject 1" });
     expect(cleanFeed({ nope: true }, seen)).toEqual([]);
+  });
+
+  it("keeps one story for each subject", () => {
+    const listed = [{ ...story(1), topic: "Storm Hoaxes" }, { ...story(2), topic: "storm hoax" }, { ...story(3), topic: "Shopping Scams" }, { ...story(4), topic: "" }, { ...story(5), topic: "" }];
+    expect(cleanFeed({ stories: listed }, seen).map((s) => s.title)).toEqual(["Story 1", "Story 3", "Story 4", "Story 5"]);
+    expect(subjectKey("Storm Hoaxes")).toBe(subjectKey("storm hoax"));
+    expect(feedInstruction([], "2026-12-14")).toContain("each about a different subject");
   });
 
   it("asks for stories about what the reader has scooped, or what people are checking when they've scooped nothing", () => {
@@ -107,7 +114,7 @@ describe("My HQ's Trending feed", () => {
     expect(feedInstruction([], "2026-12-14")).toContain("hasn't scooped anything yet");
   });
 
-  it("finds a feed when My HQ first asks, keeps it, and finds it again only once it's stale", async () => {
+  it("finds a feed when HQ first asks, keeps it, and finds it again only once it's stale", async () => {
     const dir = await mkdtemp(join(tmpdir(), "troonooz-feed-"));
     try {
       const store = new ReportStore(dir);

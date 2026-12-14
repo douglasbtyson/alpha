@@ -21,14 +21,14 @@ import { scoopKind } from "../lib/tree";
 import type { FeedStory, RecordSummary } from "../lib/types";
 
 /**
- * My HQ's parts (app/history.tsx): its header (the block a scoop in progress shows in, a third of the
+ * HQ's parts (app/history.tsx): its header (the block a scoop in progress shows in, a third of the
  * page tall, and the search box), its one-line scoop rows and its Trending feed's stories, each on a
- * glass slab. A scoop's screen draws My HQ with these same parts while the view moves between them
- * (`HqStandIn`), so My HQ looks exactly as it is, whole, the whole way. The trio of spheres for its
+ * glass slab. A scoop's screen draws HQ with these same parts while the view moves between them
+ * (`HqStandIn`), so HQ looks exactly as it is, whole, the whole way. The trio of spheres for its
  * sections is no longer here: it's locked at the top of every page (`SectionBar` in TopBar.tsx).
  */
 
-/** How My HQ's glass rows look in 3D: each leans back a little, so its thickness shows along its bottom edge. */
+/** How HQ's glass rows look in 3D: each leans back a little, so its thickness shows along its bottom edge. */
 export const SLAB = { lean: 12, depth: 22, slices: 3 };
 export const SLAB_EDGE = SLAB.depth * Math.sin((SLAB.lean * Math.PI) / 180);
 /** The list's padding at the top and sides, the room between rows, and the room under the header. */
@@ -45,7 +45,7 @@ export function rowImage(item: RecordSummary, client: { image(path: string): { u
 }
 
 /**
- * My HQ's header: the block a scoop in progress shows in (or the line saying one was cancelled),
+ * HQ's header: the block a scoop in progress shows in (or the line saying one was cancelled),
  * the search box, the line over the Trending feed, and any problem reaching the server (Upload is on
  * the left of the title bar: `TopBarUpload`; the trio of spheres is above, at the top of every page).
  * Drawn as a stand-in (not `interactive`, without its handlers), nothing in it does anything.
@@ -61,7 +61,7 @@ export function HqHeader({
   interactive = false,
 }: {
   server: boolean;
-  /** The section shown: Posts, My HQ (the Trending feed) or Products. */
+  /** The section shown: Posts, HQ (the Trending feed) or Products. */
   section: Section;
   search: string;
   error: string | null;
@@ -70,7 +70,7 @@ export function HqHeader({
   onHeight?(h: number): void;
   /** While a scoop that has just finished moves from the in-progress block into its list (`LineArrival`). */
   line?: LineArrival | null;
-  /** My HQ itself (not a stand-in): the orange ✕ cancels. */
+  /** HQ itself (not a stand-in): the orange ✕ cancels. */
   interactive?: boolean;
 }) {
   const c = useColors();
@@ -87,13 +87,13 @@ export function HqHeader({
   );
 }
 
-/** How tall the in-progress block is: a third of My HQ's page (the owner asked for this in December 2026), within reason. */
+/** How tall the in-progress block is: a third of HQ's page (the owner asked for this in December 2026), within reason. */
 export function blockHeight(pageH: number): number {
   return Math.round(Math.max(BLOCK.min, Math.min(BLOCK.max, pageH / 3)));
 }
 
 /**
- * The block at the top of My HQ a scoop in progress shows in (the owner asked in December 2026 for
+ * The block at the top of HQ a scoop in progress shows in (the owner asked in December 2026 for
  * it to take a third of the page, under the spheres, in place of a block five lines tall that was
  * always there): on its left, the **portrait of what's being scooped**, the screenshot cropped
  * upright without the phone's bars, and to the scoop's subject as soon as the report has said where
@@ -108,7 +108,7 @@ export function blockHeight(pageH: number): number {
  *
  * With no scoop in progress the block isn't there, and whatever is under it (the Trending feed, or
  * a section's scoops) has the page; it opens and closes with a short slide. When a scoop finishes
- * while My HQ is on screen, the block holds it until its row is ready, My HQ changes to the scoop's
+ * while HQ is on screen, the block holds it until its row is ready, HQ changes to the scoop's
  * section (Posts or Products), and the scoop moves down into the list (`LineArrival`, `ArrivingLine`).
  */
 function ProgressBlock({ arrival, interactive }: { arrival: LineArrival | null; interactive: boolean }) {
@@ -262,7 +262,7 @@ function ProgressWords({ line, now, height, textRef }: { line: LineState; now: n
 }
 
 /**
- * A scoop in progress that has just finished, on its way from My HQ's in-progress line into the list
+ * A scoop in progress that has just finished, on its way from HQ's in-progress line into the list
  * as its new row (the owner asked for this in December 2026): first the line holds it as it was
  * (`held`) until its row is ready; then, while it moves, the line shows how things are now, fading
  * in (`fade`). `textRef`: the line's words, where the move starts.
@@ -294,7 +294,7 @@ export interface Spot {
 }
 
 /**
- * The words moving from My HQ's in-progress line down into the list (the owner asked for this in
+ * The words moving from HQ's in-progress line down into the list (the owner asked for this in
  * December 2026): they leave the line as it said ("Scoop in progress: Shark on Flooded I-95", with its
  * key finding and progress under it), and arrive as the new row's own line ("12/10 10:13pm  Shark on
  * Flooded I-95"), crossing over on the way, while the row's glass fades in behind them. `t` runs from 0 to 1 on the phone's animation thread.
@@ -482,10 +482,10 @@ export function ReportRow({
 }
 
 /**
- * One story on My HQ's Trending feed (the owner asked for the feed in December 2026): its page's own
+ * One story on HQ's Trending feed (the owner asked for the feed in December 2026): its page's own
  * picture (or its source's initial), its headline in bold on two lines at most, what it's about on
  * one line, and under it, in light blue, the interest of yours it was chosen for, who published it
- * and when ("Storm Hoaxes · AP News · 2 days ago"). It sits on a green glass slab, My HQ's color,
+ * and when ("Storm Hoaxes · AP News · 2 days ago"). It sits on a green glass slab, HQ's color,
  * leaning back like a scoop's row. Tap it to open its page. Without `onOpen` (a stand-in), tapping
  * it does nothing.
  */
@@ -544,7 +544,7 @@ export function FeedWaiting({ text, finding, reduceMotion }: { text: string; fin
 }
 
 /**
- * At the bottom of My HQ's list while 20 more scoops come from your troonooz server (the owner asked
+ * At the bottom of HQ's list while 20 more scoops come from your troonooz server (the owner asked
  * for this in December 2026): the three spheres in a row, growing and shrinking one after another
  * (in place of circling, as the owner asked in December 2026), with "More loading..." under them.
  */
@@ -598,9 +598,9 @@ function Sparkle({ color, reduceMotion }: { color: string; reduceMotion: boolean
 }
 
 /**
- * My HQ as it was last seen (lib/travel.ts: `hqLook`), for a scoop's screen to draw during the move:
+ * HQ as it was last seen (lib/travel.ts: `hqLook`), for a scoop's screen to draw during the move:
  * its header and, under it, the rows in view (scrolled `scroll` points, each where it was) or the
- * Trending feed's first stories, made of the same parts as My HQ itself. Nothing in it can be tapped.
+ * Trending feed's first stories, made of the same parts as HQ itself. Nothing in it can be tapped.
  */
 export function HqStandIn({ scroll, height }: { scroll: number; height: number }) {
   const { server, client } = useSettings();
@@ -632,7 +632,7 @@ const STAND_IN_STORIES = 10;
 /** The in-progress block's lines (points): the title's (one or two), the key findings', and the ✕'s box. */
 const PROGRESS = { title: 20, titleLines: 2, sub: 19, x: 24 };
 /**
- * The in-progress block: a third of My HQ's page (the owner asked for this in December 2026), no
+ * The in-progress block: a third of HQ's page (the owner asked for this in December 2026), no
  * shorter or taller than these; its padding; how long it takes to open and close (ms); and the most
  * of its width the portrait takes.
  */

@@ -42,7 +42,7 @@ export interface Config {
    */
   findEarly: boolean;
   /**
-   * How many hours My HQ's Trending feed is kept before it's found again the next time it's opened
+   * How many hours HQ's Trending feed is kept before it's found again the next time it's opened
    * (each look-up costs a few cents, mostly its web searches). 0 turns the feed off.
    */
   feedHours: number;

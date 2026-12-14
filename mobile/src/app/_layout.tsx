@@ -51,11 +51,10 @@ export default function RootLayout() {
                 }}
               >
                 <Stack.Screen name="index" options={{ title: "troonooz" }} />
-                {/* Opened along the arm from My HQ (`via`), a scoop's screen has no slide of its own: the move along the arm is its animation (lib/travel.ts). */}
+                {/* Opened along the arm from HQ (`via`), a scoop's screen has no slide of its own: the move along the arm is its animation (lib/travel.ts). */}
                 <Stack.Screen name="report/[id]" options={({ route }) => ({ title: "Scoop", animation: alongArm(route.params) ? "none" : "default" })} />
-                {/* My HQ lives on the left of the scoops, so it slides in from the left, unless the view moves to it along a scoop's arm.
-                    Upload is at its top left (TopBar.tsx). */}
-                <Stack.Screen name="history" options={({ route }) => ({ title: "My HQ", animation: alongArm(route.params) ? "none" : "slide_from_left" })} />
+                {/* HQ lives on the left of the scoops, so it slides in from the left, unless the view moves to it along a scoop's arm. */}
+                <Stack.Screen name="history" options={({ route }) => ({ title: "HQ", animation: alongArm(route.params) ? "none" : "slide_from_left" })} />
                 {/* A yellow back arrow on the left closes Settings (the owner asked for it in December 2026). */}
                 <Stack.Screen
                   name="settings"
@@ -77,7 +76,7 @@ export default function RootLayout() {
   );
 }
 
-/** Whether a screen was opened along the arm between My HQ and a scoop (lib/travel.ts). */
+/** Whether a screen was opened along the arm between HQ and a scoop (lib/travel.ts). */
 function alongArm(params: unknown): boolean {
   return Boolean(params && typeof params === "object" && typeof (params as { via?: unknown }).via === "string");
 }
@@ -89,10 +88,10 @@ function Notifications() {
 }
 
 /**
- * Goes to My HQ as soon as a scoop starts, however it was started (Back Tap, the Share sheet, the
+ * Goes to HQ as soon as a scoop starts, however it was started (Back Tap, the Share sheet, the
  * computer): scoops in progress show on its top line, with no screen of their own (the owner asked for
  * this in December 2026, in place of the Getting the scoop screen). Also when the app opens on its
- * main screen while one is running. Each scoop is shown once: leave My HQ and it stays on its line.
+ * main screen while one is running. Each scoop is shown once: leave HQ and it stays on its line.
  */
 function AutoOpen() {
   const path = usePathname();
@@ -126,8 +125,8 @@ function KeepAwakeWhileAuditing() {
 }
 
 /**
- * Puts the scoop-status banner under the title bar of the screens that aren't scoops or My HQ
- * (Settings' pages): not My HQ, whose in-progress line says what's running instead, so its list never
+ * Puts the scoop-status banner under the title bar of the screens that aren't scoops or HQ
+ * (Settings' pages): not HQ, whose in-progress line says what's running instead, so its list never
  * jumps as the banner comes and goes, and not a scoop's screen (the owner asked for both in December 2026).
  */
 function WithBanner({ route, children }: { route: { name: string }; children: ReactElement }) {

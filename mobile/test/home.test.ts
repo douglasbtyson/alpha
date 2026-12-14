@@ -64,8 +64,8 @@ describe("the title bar's Media or Market", () => {
   });
 });
 
-describe("My HQ's search box", () => {
-  // Local time, as My HQ shows it: "12/09 5:34pm".
+describe("HQ's search box", () => {
+  // Local time, as HQ shows it: "12/09 5:34pm".
   const at = (d: number, h: number) => new Date(2026, 11, d, h, 34).toISOString();
   const scoop = (id: string, subject: string, created_at: string, extra: Record<string, unknown> = {}) => ({
     id,

@@ -5,9 +5,9 @@ import { mix, withAlpha } from "../lib/glass";
 import { FLOAT, JOSTLE, ORBS, floatPose, floatTrack, jostleDir, orbBox, orbPose, orbTrack } from "../lib/orbs";
 import { useColors } from "../lib/theme";
 
-/** The small spheres on My HQ's in-progress line: the same ring, about a third the size. */
+/** The small spheres on HQ's in-progress line: the same ring, about a third the size. */
 export const SMALL = 0.32;
-/** The spheres floating at rest in the middle of My HQ's top line: 50% larger than the circling ones (the owner asked for this in December 2026). */
+/** The spheres floating at rest in the middle of HQ's top line: 50% larger than the circling ones (the owner asked for this in December 2026). */
 export const FLOAT_SCALE = SMALL * 1.5;
 
 /**
@@ -15,7 +15,7 @@ export const FLOAT_SCALE = SMALL * 1.5;
  * show the scoop is still loading (the owner asked for these, prominent, in December 2026). Each is
  * lit from the top left, glows in its own color (violet, blue, sky), and is bigger and brighter as it
  * comes round to the front (lib/orbs.ts). With Reduce Motion they stay still. `small`: about a third
- * the size, with no room around them, on My HQ's in-progress line (the line says what they mean, so
+ * the size, with no room around them, on HQ's in-progress line (the line says what they mean, so
  * they aren't read out on their own); `scale` sets the size outright. `floating`: nothing is loading,
  * so they don't circle: they rest where the ring stopped and slowly float there (`FLOAT`); with
  * `turnable`, a tap jostles them, knocking them apart to bounce back (`JOSTLE`), and sends them

@@ -1,6 +1,6 @@
 /**
- * Keeps My HQ's marks on the iPhone (lib/marks.ts): the scoops you cancelled, whose lines stay at the
- * top of My HQ until you remove them, and the new scoops you haven't opened yet, which glow with a
+ * Keeps HQ's marks on the iPhone (lib/marks.ts): the scoops you cancelled, whose lines stay at the
+ * top of HQ until you remove them, and the new scoops you haven't opened yet, which glow with a
  * sparkle until you do. Read once, kept in step on every screen, and written back as they change.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -43,7 +43,7 @@ export function useCancelledLines(): CancelledLine[] {
   return useSyncExternalStore(subscribe, () => cancelled);
 }
 
-/** Leaves a "Scoop cancelled" line at the top of My HQ for this scoop. */
+/** Leaves a "Scoop cancelled" line at the top of HQ for this scoop. */
 export function keepCancelled(line: CancelledLine): void {
   void ready().then(() => {
     cancelled = withCancelled(cancelled, line);
@@ -61,7 +61,7 @@ export function dropCancelled(id: string): void {
   });
 }
 
-/** Whether a scoop on My HQ is new and not yet opened (its row glows, with a sparkle). */
+/** Whether a scoop on HQ is new and not yet opened (its row glows, with a sparkle). */
 export function useUnviewed(scoop: Pick<RecordSummary, "id" | "created_at">): boolean {
   const v = useSyncExternalStore(subscribe, () => viewed);
   return v ? isUnviewed(v, scoop) : false;

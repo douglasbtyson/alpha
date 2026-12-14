@@ -86,7 +86,7 @@ describe("HTTP API", () => {
     await request(app).get(`/api/reports/${res.body.id}`).expect(404);
   });
 
-  it("searches the list of scoops for My HQ's search box (?q=)", async () => {
+  it("searches the list of scoops for HQ's search box (?q=)", async () => {
     const { app } = await makeApp();
     const res = await request(app).post("/api/analyze").field("text", "Shark on the highway").expect(202);
     await waitForJob(res.body.id);
@@ -258,7 +258,7 @@ describe("HTTP API", () => {
       await request(app).get("/api/reports/nope/thumbnail").expect(404);
     });
 
-    it("gives each scoop an upright portrait, and My HQ a Trending feed", async () => {
+    it("gives each scoop an upright portrait, and HQ a Trending feed", async () => {
       const { app, store } = await makeApp();
       const res = await request(app).post("/api/analyze").attach("files", await solidPng(390, 844), "post.png").expect(202);
       await waitForJob(res.body.id);
@@ -351,7 +351,7 @@ describe("HTTP API", () => {
       expect(later.signal.aborted).toBe(true);
     });
 
-    it("tells My HQ what a scoop in progress is about as soon as its report names it", async () => {
+    it("tells HQ what a scoop in progress is about as soon as its report names it", async () => {
       const { app } = await makeApp();
       const job = jobs.create();
       job.progress({ type: "writing" });
@@ -367,7 +367,7 @@ describe("HTTP API", () => {
       job.fail("internal", "boom");
     });
 
-    it("tells My HQ a scoop in progress's key findings as they're written", async () => {
+    it("tells HQ a scoop in progress's key findings as they're written", async () => {
       const { app } = await makeApp();
       const job = jobs.create();
       job.progress({ type: "writing" });
@@ -422,7 +422,7 @@ describe("HTTP API", () => {
       const rec = (await store.get(first.body.id))!;
       await store.save({ ...rec, input: { ...rec.input, text_excerpt: "", urls: [] } });
       const res = await request(app).post(`/api/reports/${first.body.id}/refocus`).send({ focus: "The account" }).expect(409);
-      expect(res.body.message).toMatch(/Upload on My HQ/);
+      expect(res.body.message).toMatch(/Double-tap it again, or share it to troonooz/);
     });
 
     it("finds Similar Products and Trending Posts five at a time, five ahead for Show More, and keeps them with the scoop", async () => {

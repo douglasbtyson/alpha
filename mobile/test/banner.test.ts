@@ -66,7 +66,7 @@ describe("check status banner", () => {
   });
 });
 
-describe("My HQ's in-progress line", () => {
+describe("HQ's in-progress line", () => {
   it("says nothing with no scoop in progress (the spheres float there instead)", () => {
     expect(progressLine([])).toBeNull();
     expect(progressLine([done("d", 5, { report_id: "d", rating: "mixed", trust_score: 55 })])).toBeNull();
@@ -143,7 +143,7 @@ describe("the in-progress line's key findings and progress", () => {
   });
 });
 
-describe("a scoop on My HQ's in-progress line finishing", () => {
+describe("a scoop on HQ's in-progress line finishing", () => {
   it("moves into the list only when it finished with a report of its own", () => {
     const before = progressLine([running("a", 30), running("b", 10)]);
     expect(justFinished(before, [running("a", 31), running("b", 11)])).toBeNull();
