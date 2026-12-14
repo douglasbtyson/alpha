@@ -48,15 +48,23 @@ export function sectionOf(s: Pick<RecordSummary, "kind" | "content_type" | "rati
 /**
  * Whether a scoop is listed in a section: Posts lists post scoops (posts, articles, claims, and
  * anything with nothing to verify), Products product scoops (something sold or promoted). HQ
- * shows the Trending feed instead of scoops (`showsFeed`), but its search box searches every scoop.
+ * shows the Trending feed instead of scoops (`showsFeed`), and has no search box.
  */
 export function inSection(s: Pick<RecordSummary, "kind" | "content_type" | "rating">, section: Section): boolean {
   return section === "hq" || sectionOf(s) === section;
 }
 
-/** Whether a section shows the Trending feed rather than scoops: HQ, unless something is typed in its search box. */
-export function showsFeed(section: Section, search: string): boolean {
-  return section === "hq" && search.trim() === "";
+/**
+ * Whether a section shows the Trending feed rather than scoops: HQ, always. HQ has no search box
+ * (the owner asked to remove it in December 2026): scoops are searched from Posts and Products.
+ */
+export function showsFeed(section: Section): boolean {
+  return section === "hq";
+}
+
+/** The section a scoop's page belongs to, from the word its kind gives it (lib/barWord.ts): Posts for a post scoop, Products for a product scoop; null when it isn't known. */
+export function sectionForWord(word: string | null): Exclude<Section, "hq"> | null {
+  return word === "Media" ? "posts" : word === "Market" ? "products" : null;
 }
 
 /** The section `steps` to the right of `from` (to the left when negative), stopping at the ends. */

@@ -7,7 +7,8 @@ import { SectionOrbs } from "./SectionOrbs";
 import { StarField } from "./StarField";
 import { useActiveChecks } from "../lib/activeChecks";
 import { openStack, placeBelow } from "../lib/backForward";
-import { keepSection, keptSection, onSection, type Section } from "../lib/sections";
+import { keepSection, keptSection, onSection, sectionForWord, type Section } from "../lib/sections";
+import { useBarWordOf } from "../lib/barWord";
 import { useSettings } from "../lib/settings";
 import { openSettings } from "../lib/settingsPanel";
 import { worldSky } from "../lib/stars";
@@ -76,14 +77,19 @@ export function showMyHq(): void {
 /** When a sphere last sent a page off to HQ. */
 let leftAt = 0;
 
-function SectionBar({ routeName }: { routeName: string }) {
+function SectionBar({ routeName, routeKey }: { routeName: string; routeKey?: string }) {
   const { width } = useWindowDimensions();
   const { reduceMotion } = useSettings();
   const { jobs } = useActiveChecks();
-  const section = useSyncExternalStore(onSection, keptSection, keptSection);
+  const kept = useSyncExternalStore(onSection, keptSection, keptSection);
   const onHq = routeName === "history";
+  // On a scoop's page the enlarged sphere is the scoop's own section, Posts or Products (the owner
+  // asked for this in December 2026: troonooz opened on the newest scoop with HQ's sphere enlarged).
+  const own = sectionForWord(useBarWordOf(onHq ? undefined : routeKey));
+  const section = own ?? kept;
   const choose = (next: Section) => {
-    if (next === keptSection()) return;
+    if (next === section && !onHq) return;
+    if (onHq && next === keptSection()) return;
     // HQ listens, and changes section with its rows sliding (app/history.tsx).
     keepSection(next);
     // One trip to HQ for a swipe across several spheres: the rest of the swipe just chooses.
@@ -98,7 +104,15 @@ function SectionBar({ routeName }: { routeName: string }) {
       <SectionOrbs
         section={section}
         onSection={choose}
-        onCurrent={onHq ? undefined : () => void goToMyScoops()}
+        onCurrent={
+          onHq
+            ? undefined
+            : () => {
+                // To HQ, on the scoop's own section, where its row is.
+                if (own) keepSection(own);
+                void goToMyScoops();
+              }
+        }
         away={false}
         pulsing={jobs.some((j) => j.status === "running")}
         width={width}
@@ -143,7 +157,7 @@ export function TopBar({ route }: NativeStackHeaderProps) {
     <View style={{ paddingTop: insets.top }}>
       <StarField reduceMotion={reduceMotion} sky={worldSky} flat={sky ? true : c.bg} />
       <View style={styles.strip}>
-        <SectionBar routeName={name} />
+        <SectionBar routeName={name} routeKey={route?.key} />
         <Floating style={[styles.corner, styles.right]}>
           <MenuBars accessibilityLabel="Settings" onPress={() => { tap(); openSettings(); }} />
         </Floating>

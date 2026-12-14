@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SECTIONS, SECTION_NAME, TRIO, beatScale, beatTrack, emptySection, floatTrack, inSection, keepSection, keptSection, knockDir, onSection, sectionOf, showsFeed, nameMiddle, sectionAt, sectionWay, swipedTo, trioRoom, trioSpots, trioWidth } from "../src/lib/sections";
+import { SECTIONS, SECTION_NAME, TRIO, beatScale, beatTrack, emptySection, floatTrack, inSection, keepSection, keptSection, knockDir, onSection, sectionForWord, sectionOf, showsFeed, nameMiddle, sectionAt, sectionWay, swipedTo, trioRoom, trioSpots, trioWidth } from "../src/lib/sections";
 
 const product = { kind: "products" as const, content_type: "online_store", rating: "untrustworthy" as const };
 const post = { kind: "posts" as const, content_type: "news_article", rating: "mostly_trustworthy" as const };
@@ -21,9 +21,11 @@ describe("HQ's sections", () => {
     expect(all.filter((s) => inSection(s, "posts"))).toEqual([post, nothing]);
     expect(all.filter((s) => inSection(s, "products"))).toEqual([product]);
     expect(all.map(sectionOf)).toEqual(["products", "posts", "posts"]);
-    expect(showsFeed("hq", "  ")).toBe(true);
-    expect(showsFeed("hq", "shark")).toBe(false);
-    expect(showsFeed("posts", "")).toBe(false);
+    expect(showsFeed("hq")).toBe(true);
+    expect(showsFeed("posts")).toBe(false);
+    expect(sectionForWord("Media")).toBe("posts");
+    expect(sectionForWord("Market")).toBe("products");
+    expect(sectionForWord(null)).toBeNull();
   });
 
   it("tells whoever is listening when the section changes, from any page", () => {

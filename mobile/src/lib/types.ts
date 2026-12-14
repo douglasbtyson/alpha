@@ -469,6 +469,8 @@ export interface FeedStory {
   posted: string | null;
   /** The picture its page names for itself, when it has one. */
   image: string | null;
+  /** One emoji that pictures what it's about, drawn in place of a missing picture (newer servers). */
+  icon?: string | null;
 }
 
 /** HQ's Trending feed as your troonooz server keeps it. */
@@ -498,6 +500,8 @@ export interface StoryHeadline {
 export interface StoryBrief {
   url: string;
   bullets: string[];
+  /** Whether sources take opposing sides on it: only then are its headlines shown (newer servers). */
+  contested?: boolean;
   headlines: StoryHeadline[];
 }
 

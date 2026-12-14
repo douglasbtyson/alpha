@@ -4,7 +4,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { extractDraft } from "../src/analysis/draft.js";
-import { cleanFeed, feedInstruction, FEED_LIMITS, subjectKey } from "../src/analysis/feed.js";
+import { cleanFeed, feedInstruction, FEED_LIMITS, subjectKey, iconOf } from "../src/analysis/feed.js";
 import { boxFrom, boxFromDraft, PORTRAIT, picturePortrait, screenshotPortrait, uprightRegion } from "../src/analysis/portrait.js";
 import { normalizeReport } from "../src/analysis/schema.js";
 import { SAMPLE_NEWS_REPORT } from "../src/analysis/demo.js";
@@ -106,6 +106,7 @@ describe("HQ's Trending feed", () => {
     const head = (source: string, url: string, title = `${source} headline`) => ({ title, source, url, angle: "Frames it its own way" });
     const brief = cleanStory(
       {
+        contested: true,
         bullets: ["• First point", "First point", "Second point", "Third", "Fourth", "Fifth"],
         headlines: [
           head("AP News", "https://ap.example/other"),
@@ -123,7 +124,16 @@ describe("HQ's Trending feed", () => {
     expect(brief.headlines.map((h) => h.url)).toEqual(["https://fox.example/a", "https://bbc.example/d"]);
     expect(brief.headlines[0]).toMatchObject({ source: "Fox", site: "fox.example", angle: "Frames it its own way" });
     expect(brief.headlines[1]!.title).not.toMatch(/viral/i);
-    expect(cleanStory({ nope: 1 }, opened, seen)).toEqual({ bullets: [], headlines: [] });
+    expect(brief.contested).toBe(true);
+    expect(cleanStory({ nope: 1 }, opened, seen)).toEqual({ bullets: [], contested: false, headlines: [] });
+    // Headlines only for a story with polarized viewpoints, and only when two or more are left.
+    const calm = cleanStory({ contested: false, bullets: ["A recall"], headlines: [head("Fox", "https://fox.example/a"), head("BBC", "https://bbc.example/d")] }, opened, seen);
+    expect(calm).toEqual({ bullets: ["A recall"], contested: false, headlines: [] });
+    expect(cleanStory({ contested: true, bullets: ["One"], headlines: [head("Fox", "https://fox.example/a")] }, opened, seen)).toMatchObject({ contested: false, headlines: [] });
+    expect(iconOf("🌀")).toBe("🌀");
+    expect(iconOf("🛍️ ")).toBe("🛍️");
+    expect(iconOf("news")).toBeNull();
+    expect(iconOf(undefined)).toBeNull();
     const asked = storyInstruction({ title: "Shark on I-95", source: "AP News", url: opened.url, what: "", posted: null }, "2026-12-14");
     expect(asked).toContain("Shark on I-95");
     expect(asked).toContain(`up to ${STORY_LIMITS.searches} searches`);

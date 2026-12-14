@@ -1,7 +1,9 @@
 /**
  * A story on HQ's Trending feed, opened (the owner asked for this in December 2026): tapping a
- * story expands its screen, which gives 2-4 bullets on what the post or article says, and then
- * compares the headlines contrasting sources used for the same story, each with a link to its page.
+ * story expands its screen, which gives 2-4 bullets on what the post or article says, and then,
+ * only when the story has polarized viewpoints (sources taking opposing sides on it), its
+ * **Contested headlines**: the headlines those opposing sources used, each with a link to its page
+ * (the owner asked for this in December 2026, in place of always comparing headlines).
  * Claude (the quick model, as for the feed) searches the web a few times for the story and lists
  * both with a tool. As everywhere, a headline is kept only when the searches surfaced that very
  * page, so no headline or link is made up, and each source is listed once.
@@ -49,6 +51,8 @@ export interface StoryHeadline {
 export interface StoryBrief {
   url: string;
   bullets: string[];
+  /** Whether sources take opposing sides on this story. Only then are there headlines. (Briefs from before this have none.) */
+  contested?: boolean;
   headlines: StoryHeadline[];
   found_at: string;
   model: string;
@@ -63,14 +67,16 @@ const HeadlineInput = z.object({
 
 const BriefInput = z.object({
   bullets: z.array(z.string()).describe("2 to 4 bullets on what the post or article says: its main points, each one plain sentence of about 14 words (under 110 characters), the most important first."),
-  headlines: z.array(HeadlineInput).describe("3 to 5 headlines other sources used for this same story, from sources that contrast with one another, each from a different source."),
+  contested: z.boolean().describe("true only when this story has polarized viewpoints: sources take opposing sides on it (what happened, who is to blame, whether it is true, or what it means), and their headlines show it. false for a story reported much the same way everywhere, such as a recall, a weather event, or an uncontested fact-check."),
+  headlines: z.array(HeadlineInput).describe("Only when contested is true: 3 to 5 headlines other sources used for this same story, from sources on opposing sides, each from a different source. Empty when contested is false."),
 });
 
-export const STORY_SYSTEM = `You are troonooz's news researcher. troonooz checks whether things people see online can be trusted. A reader has opened one story on their Trending feed. Search the web for that story, then, with the tool you're given, say briefly what it says and show how differently other sources headlined the same story.
+export const STORY_SYSTEM = `You are troonooz's news researcher. troonooz checks whether things people see online can be trusted. A reader has opened one story on their Trending feed. Search the web for that story, then, with the tool you're given, say briefly what it says and, only if the story has polarized viewpoints, show the contested headlines: how sources on opposing sides headlined the same story.
 
 Rules:
 - The bullets say what the post or article itself says, from what your searches show of it. Plain and neutral, no opinions of your own. If you can't tell what it says beyond its headline, give fewer bullets rather than guess.
-- The headlines are for the same story (the same event, claim or announcement), from other sources than the one the reader opened. Choose sources that contrast: outlets with different leanings, a fact-checker, a wire service, a local or trade outlet, one from another country. One headline for each source.
+- Decide first whether the story is contested: do sources take opposing sides on it? Most stories aren't: a recall, a scam warning, a storm, a plain fact-check are reported much the same way everywhere. For those, set contested to false and list no headlines. Don't stretch small differences of emphasis into a dispute.
+- When it is contested, the headlines are for the same story (the same event, claim or announcement), from other sources than the one the reader opened, chosen so the opposing sides both show: outlets with different leanings, a fact-checker, a wire service. One headline for each source.
 - Give each headline exactly as that source wrote it, and its exact URL from your search results. Never make up a headline or a link: list fewer rather than guess, and none if no other source covered it.
 - Write in American English. Never use the word "viral" in your own words: say "widely shared" or give the number.
 - When you're done searching, call the tool once with everything. Don't write anything else.`;
@@ -80,7 +86,7 @@ export function storyInstruction(story: Pick<FeedStory, "title" | "source" | "ur
   const opened = { headline: story.title, source: story.source, page: story.url, about: story.what || undefined, published: story.posted ?? undefined };
   return (
     `Today is ${today}. The reader opened this story:\n\n<story>\n${JSON.stringify(opened, null, 1)}\n</story>\n\n` +
-    `Make up to ${STORY_LIMITS.searches} searches for it and for how others reported it. Then call ${STORY_TOOL} with ${STORY_LIMITS.minBullets} to ${STORY_LIMITS.bullets} bullets on what it says, and ${STORY_LIMITS.minHeadlines} to ${STORY_LIMITS.headlines} headlines contrasting sources used for the same story.`
+    `Make up to ${STORY_LIMITS.searches} searches for it and for how others reported it. Then call ${STORY_TOOL} with ${STORY_LIMITS.minBullets} to ${STORY_LIMITS.bullets} bullets on what it says, whether the story is contested (sources take opposing sides on it), and, only if it is, ${STORY_LIMITS.minHeadlines} to ${STORY_LIMITS.headlines} headlines that sources on opposing sides used for the same story.`
   );
 }
 
@@ -109,11 +115,12 @@ export function storyParams(story: FeedStory, config: Config, now = new Date()):
 
 /**
  * What Claude listed, checked: at most 4 bullets; and only headlines whose pages the searches
- * surfaced, from other sources than the story's own, one for each source, at most 5.
+ * surfaced, from other sources than the story's own, one for each source, at most 5, and none
+ * unless Claude found the story contested and at least two are left.
  */
-export function cleanStory(input: unknown, story: Pick<FeedStory, "url" | "source" | "site">, ledger: Pick<UrlLedger, "has">): Pick<StoryBrief, "bullets" | "headlines"> {
+export function cleanStory(input: unknown, story: Pick<FeedStory, "url" | "source" | "site">, ledger: Pick<UrlLedger, "has">): Pick<StoryBrief, "bullets" | "headlines" | "contested"> {
   const parsed = BriefInput.safeParse(input);
-  if (!parsed.success) return { bullets: [], headlines: [] };
+  if (!parsed.success) return { bullets: [], contested: false, headlines: [] };
   const bullets: string[] = [];
   for (const b of parsed.data.bullets) {
     const text = one(lessViral(b).replace(/^[\s•\-–—*]+/, ""), 150);
@@ -122,7 +129,8 @@ export function cleanStory(input: unknown, story: Pick<FeedStory, "url" | "sourc
   }
   const headlines: StoryHeadline[] = [];
   const taken = new Set(sourceKeys(story));
-  for (const h of parsed.data.headlines) {
+  // Headlines only for a story with polarized viewpoints (the owner asked for this in December 2026).
+  for (const h of parsed.data.contested ? parsed.data.headlines : []) {
     const url = (h.url ?? "").trim();
     if (!/^https?:\/\//i.test(url) || url === story.url || !ledger.has(url)) continue;
     // A source's own headline, kept as written (only "viral" is reworded, as everywhere).
@@ -135,7 +143,9 @@ export function cleanStory(input: unknown, story: Pick<FeedStory, "url" | "sourc
     headlines.push({ title, source: from.source || from.site, url, site: from.site, angle: one(lessViral(h.angle ?? ""), 70) });
     if (headlines.length >= STORY_LIMITS.headlines) break;
   }
-  return { bullets, headlines };
+  // Opposing sides take at least two headlines to show.
+  const contested = headlines.length >= 2;
+  return { bullets, contested, headlines: contested ? headlines : [] };
 }
 
 /** Looks one story up: what it says, and how other sources headlined it. */
@@ -157,6 +167,7 @@ export function demoStory(story: FeedStory): StoryBrief {
       "Sample point: who is involved, and when it happened.",
       "Sample point: what is confirmed and what is still unclear.",
     ],
+    contested: true,
     headlines: [
       other(1, "Officials confirm the report, urge calm", "Example Wire", "Sticks to the official account"),
       other(2, "What they aren't telling you about this story", "Example Opinion", "Suggests something is hidden"),

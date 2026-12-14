@@ -39,6 +39,12 @@ const light = {
     products: { bg: "#e9e1ff", border: "#b399f7" },
     posts: { bg: "#d7edfb", border: "#73c1ef" },
   },
+  /**
+   * HQ's green (the owner asked in December 2026 to make HQ green, and every screen that opens from
+   * it a softer shade of green): `bg` and `border` tint the Trending feed's slabs, as `kind` tints
+   * the scoops' rows; `soft` and `softBorder` are for a story's screen, opened from one.
+   */
+  hq: { bg: "#c9f0d6", border: "#58c283", soft: "#e9f7ee", softBorder: "#a3d9b8" },
   /** The see-through panes the 3D tree's text sits on (see glass.ts). */
   glass: {
     isDark: false,
@@ -72,6 +78,7 @@ const dark: typeof light = {
     products: { bg: "#291943", border: "#6143a3" },
     posts: { bg: "#0b293b", border: "#29698d" },
   },
+  hq: { bg: "#0c3a22", border: "#2f9a5c", soft: "#1c3529", softBorder: "#5c9c7b" },
   glass: {
     isDark: true,
     tint: "#121a25",

@@ -1,13 +1,13 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Image, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { PulsingTrio } from "./SectionOrbs";
-import { SLAB } from "./HqList";
+import { SLAB, StoryArt } from "./HqList";
 import type { makeClient } from "../lib/api";
 import { storyLine } from "../lib/feed";
 import { SCI_FI, useSciFi } from "../lib/fonts";
 import { glassLook, withAlpha } from "../lib/glass";
 import { openLink } from "../lib/links";
-import { STORY, closesStory, growFrom, headlineLine, keepStory, keptStory, openRect, storyProblem, type Rect } from "../lib/story";
+import { STORY, closesStory, growFrom, headlineLine, keepStory, keptStory, openRect, showsContested, storyProblem, type Rect } from "../lib/story";
 import { tap } from "../lib/tap";
 import { useColors } from "../lib/theme";
 import type { FeedStory, StoryBrief } from "../lib/types";
@@ -22,14 +22,15 @@ export interface StoryHandle {
 
 /**
  * A story on HQ's Trending feed, opened (the owner asked for this in December 2026): its glass
- * screen grows out of its row across the page, green like HQ, while the list behind it pulls back
+ * screen grows out of its row over half the page (the owner asked for 50% in December 2026), a softer
+ * shade of HQ's green, while the list behind it pulls back a little
  * and dims (`t`, which the page follows). On it: the story's picture, who published it and when, its
  * headline, and a light-blue link to read it; **Key points**, 2-4 bullets on what the post or
- * article says; and, at the bottom of the screen, **How others headlined it**: the headlines
- * contrasting sources used for the same story, each a link to its page, with who it's from in light
- * blue and how it frames the story. Your troonooz server looks these up the first time a story is
- * opened (a few seconds; the three spheres show meanwhile) and keeps them. The ✕, a swipe across, or
- * a tap on a sphere at the top closes it: it shrinks back into its row. Flat moves and scales only,
+ * article says; and, only for a story with polarized viewpoints, **Contested headlines**: the
+ * headlines sources on opposing sides used for the same story, each a link to its page, with who
+ * it's from in light blue and how it frames the story (it scrolls inside the screen when it's long). Your troonooz server looks these up the first time a story is
+ * opened (a few seconds; the three spheres show meanwhile) and keeps them. The ✕, a swipe across, a tap
+ * on the page around it, or a tap on a sphere at the top closes it: it shrinks back into its row. Flat moves and scales only,
  * on the phone's animation thread; with Reduce Motion it just shows and goes.
  */
 export const StoryScreen = forwardRef<StoryHandle, { story: FeedStory; from: Rect; page: { w: number; h: number }; t: Animated.Value; client: Client | null; reduceMotion: boolean; onClosed(): void }>(
@@ -95,7 +96,7 @@ export const StoryScreen = forwardRef<StoryHandle, { story: FeedStory; from: Rec
       };
     }, [brief, client, story.url]);
 
-    const to = useMemo(() => openRect(page.w, page.h), [page.w, page.h]);
+    const to = useMemo(() => openRect(page.w, page.h, from), [page.w, page.h, from]);
     const move = useMemo(() => {
       const g = growFrom(from, to);
       const along = (a: number, b: number) => t.interpolate({ inputRange: [0, 1], outputRange: [a, b] });
@@ -119,7 +120,9 @@ export const StoryScreen = forwardRef<StoryHandle, { story: FeedStory; from: Rec
       }),
     );
 
-    const look = glassLook(c.hue.green, c.glass, "strong");
+    // A softer shade of HQ's green (the owner asked for this in December 2026: HQ green, and the screens that open from it softer).
+    const look = glassLook(c.hq.softBorder, c.glass, "strong");
+    const contested = showsContested(brief);
     const published = storyLine(story);
     const source = story.source || story.site;
     const open = (url: string) => {
@@ -130,13 +133,15 @@ export const StoryScreen = forwardRef<StoryHandle, { story: FeedStory; from: Rec
     const box = { left: to.x, top: to.y, width: to.w, height: to.h };
     return (
       <View style={StyleSheet.absoluteFill} pointerEvents="box-none" {...pan.panHandlers}>
+        {/* A tap on the page around it closes it. */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} accessibilityRole="button" accessibilityLabel="Close this story" />
         {/* The glass screen itself, growing out of the row. */}
         <Animated.View pointerEvents="none" style={[styles.at, box, move.frame]}>
           {Array.from({ length: SLAB.slices }, (_, i) => {
             const f = ((i + 1) / SLAB.slices) * 7;
             return <View key={i} style={[styles.edge, { top: f, bottom: -f, borderColor: look.edge, backgroundColor: i === SLAB.slices - 1 ? look.back : "transparent" }]} />;
           })}
-          <View style={[StyleSheet.absoluteFill, styles.glass, { backgroundColor: withAlpha(c.isDark ? "#0b1512" : "#f2f8f4", c.isDark ? 0.9 : 0.93), backgroundImage: look.sheen, borderColor: look.border }]} />
+          <View style={[StyleSheet.absoluteFill, styles.glass, { backgroundColor: withAlpha(c.hq.soft, c.isDark ? 0.95 : 0.96), backgroundImage: look.sheen, borderColor: c.hq.softBorder }]} />
           <Animated.View style={[StyleSheet.absoluteFill, styles.glass, { boxShadow: look.shadow }, move.glow]} />
         </Animated.View>
         {/* What it holds, fading in once the screen has grown most of the way. */}
@@ -146,9 +151,7 @@ export const StoryScreen = forwardRef<StoryHandle, { story: FeedStory; from: Rec
               {story.image && !failed ? (
                 <Image source={{ uri: story.image }} style={[styles.picture, { backgroundColor: c.surface2 }]} onError={() => setFailed(true)} />
               ) : (
-                <View style={[styles.picture, styles.initial, { backgroundColor: c.surface2 }]}>
-                  <Text style={[styles.letter, { color: c.text3 }]}>{(source.replace(/^[^A-Za-z0-9]+/, "")[0] ?? "•").toUpperCase()}</Text>
-                </View>
+                <StoryArt story={story} size={76} radius={10} />
               )}
               <View style={styles.topText}>
                 <Text style={[styles.published, { color: c.link }]} numberOfLines={2}>
@@ -192,13 +195,12 @@ export const StoryScreen = forwardRef<StoryHandle, { story: FeedStory; from: Rec
               </>
             )}
 
-            {/* The room between, so the headlines sit at the bottom of the screen. */}
-            <View style={styles.spring} />
-
-            <Text style={label}>HOW OTHERS HEADLINED IT</Text>
-            {brief ? (
-              brief.headlines.length ? (
-                brief.headlines.map((h) => {
+            {/* Only for a story with polarized viewpoints (the owner asked for this in December 2026, in
+                place of always comparing headlines): how sources on opposing sides headlined it. */}
+            {contested && brief ? (
+              <>
+                <Text style={label}>CONTESTED HEADLINES</Text>
+                {brief.headlines.map((h) => {
                   const line = headlineLine(h);
                   return (
                     <Pressable
@@ -207,7 +209,7 @@ export const StoryScreen = forwardRef<StoryHandle, { story: FeedStory; from: Rec
                       accessibilityRole="link"
                       accessibilityLabel={`${line.source}: ${h.title}.${line.angle ? ` ${line.angle}.` : ""}`}
                       accessibilityHint="Opens that page"
-                      style={({ pressed }) => [styles.other, { borderColor: withAlpha(c.hue.green, 0.4), backgroundColor: withAlpha(c.surface, c.isDark ? 0.55 : 0.7), opacity: pressed ? 0.7 : 1 }]}
+                      style={({ pressed }) => [styles.other, { borderColor: withAlpha(c.hq.softBorder, 0.6), backgroundColor: withAlpha(c.surface, c.isDark ? 0.55 : 0.7), opacity: pressed ? 0.7 : 1 }]}
                     >
                       <Text style={[styles.otherTitle, { color: c.text }]}>“{h.title}”</Text>
                       <Text style={[styles.otherLine, { color: c.text3 }]} numberOfLines={2}>
@@ -216,16 +218,9 @@ export const StoryScreen = forwardRef<StoryHandle, { story: FeedStory; from: Rec
                       </Text>
                     </Pressable>
                   );
-                })
-              ) : (
-                <Text style={[styles.note, { color: c.text2 }]}>No other source's headline for this story turned up.</Text>
-              )
-            ) : problem ? null : (
-              <View style={styles.waiting}>
-                <PulsingTrio reduceMotion={reduceMotion} size={9} />
-                <Text style={[styles.note, { color: c.text2 }]}>Comparing headlines…</Text>
-              </View>
-            )}
+                })}
+              </>
+            ) : null}
           </ScrollView>
         </Animated.View>
       </View>
@@ -237,11 +232,9 @@ const styles = StyleSheet.create({
   at: { position: "absolute" },
   glass: { borderRadius: 16, borderWidth: 1.5 },
   edge: { position: "absolute", left: 0, right: 0, borderRadius: 16, borderWidth: 1 },
-  content: { flexGrow: 1, padding: 14, paddingBottom: 70, gap: 8 },
+  content: { flexGrow: 1, padding: 14, paddingBottom: 18, gap: 8 },
   top: { flexDirection: "row", alignItems: "center", gap: 10 },
   picture: { width: 76, height: 76, borderRadius: 10 },
-  initial: { alignItems: "center", justifyContent: "center" },
-  letter: { fontSize: 30, fontWeight: "800" },
   topText: { flex: 1 },
   published: { fontSize: 13.5, lineHeight: 18, fontWeight: "600" },
   x: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: "center", justifyContent: "center", alignSelf: "flex-start" },
@@ -258,7 +251,6 @@ const styles = StyleSheet.create({
   what: { fontSize: 16, lineHeight: 22 },
   note: { fontSize: 14.5, lineHeight: 20 },
   waiting: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 28 },
-  spring: { flexGrow: 1, minHeight: 6 },
   other: { borderWidth: 1, borderRadius: 11, paddingVertical: 8, paddingHorizontal: 10, gap: 3 },
   otherTitle: { fontSize: 15.5, lineHeight: 20, fontWeight: "700" },
   otherLine: { fontSize: 13, lineHeight: 17 },
