@@ -49,7 +49,7 @@ describe("check status banner", () => {
     const nothing = bannerFor([done("j2", 5, { report_id: "j2", rating: "nothing_to_check", trust_score: 50, headline: "A chat" })], opts);
     expect(nothing).toMatchObject({ title: "Nothing to verify", tone: "neutral" });
     const matched = bannerFor([{ ...done("j3", 5, { report_id: "earlier", rating: "untrustworthy", trust_score: 8, headline: "Recycled hoax", matched: true }), status: "matched" }], opts);
-    expect(matched).toMatchObject({ kind: "done", reportId: "earlier", title: "Scooped before: Untrustworthy · 12" });
+    expect(matched).toMatchObject({ kind: "done", reportId: "earlier", title: "Reviewed before: Untrustworthy · 12" });
     const failed = bannerFor([{ ...done("j4", 5, null), status: "error", error: "No screenshot received." }], opts);
     expect(failed).toEqual({ kind: "failed", jobId: "j4", message: "No screenshot received." });
   });
@@ -67,15 +67,15 @@ describe("check status banner", () => {
 });
 
 describe("HQ's in-progress line", () => {
-  it("says nothing with no scoop in progress (the spheres float there instead)", () => {
+  it("says nothing with no review in progress (the spheres float there instead)", () => {
     expect(progressLine([])).toBeNull();
     expect(progressLine([done("d", 5, { report_id: "d", rating: "mixed", trust_score: 55 })])).toBeNull();
   });
 
-  it("says a scoop is in progress, then its title as soon as its report names it", () => {
-    expect(progressLine([running("r", 10)])).toEqual({ id: "r", ids: ["r"], label: "Scoop in progress", titles: [], finding: null, findings: [], step: null, since: at(10), portrait: null });
+  it("says a review is in progress, then its title as soon as its report names it", () => {
+    expect(progressLine([running("r", 10)])).toEqual({ id: "r", ids: ["r"], label: "Review in progress", titles: [], finding: null, findings: [], step: null, since: at(10), portrait: null });
     const named: ActiveJob = { ...running("r", 12), subject: "Instagram ad for 90%-off designer handbags" };
-    expect(progressLine([named])).toMatchObject({ id: "r", ids: ["r"], label: "Scoop in progress", titles: ["90%-Off Designer Handbags"] });
+    expect(progressLine([named])).toMatchObject({ id: "r", ids: ["r"], label: "Review in progress", titles: ["90%-Off Designer Handbags"] });
   });
 
   it("names the newest first, and its ✕ cancels the newest", () => {
@@ -84,7 +84,7 @@ describe("HQ's in-progress line", () => {
     expect(progressLine([older, newer, done("d", 5, null)])).toMatchObject({
       id: "new",
       ids: ["new", "old"],
-      label: "2 scoops in progress",
+      label: "2 reviews in progress",
       titles: ["Dallas Airport iPad Theft", "Shark on a Flooded I-95"],
       since: at(20),
     });
@@ -92,7 +92,7 @@ describe("HQ's in-progress line", () => {
     expect(progressLine([older, running("new", 20)])).toMatchObject({ id: "new", titles: ["Shark on a Flooded I-95"] });
   });
 
-  it("uses the title the scoop's own screen drew when the server doesn't send one (servers from before it)", () => {
+  it("uses the title the review's own screen drew when the server doesn't send one (servers from before it)", () => {
     const kept = (id: string) => (id === "r" ? "Shark on Flooded I-95" : null);
     expect(progressLine([running("r", 10)], kept)).toMatchObject({ titles: ["Shark on Flooded I-95"] });
     expect(runningTitle(running("q", 10), kept)).toBeNull();
@@ -139,16 +139,16 @@ describe("the in-progress line's key findings and progress", () => {
     const line = progressLine([running("old", 200), running("new", 24, search)])!;
     expect(line.step).toBe("Searched: “shark flooded highway”");
     expect(progressStatus(line, now)).toBe("24s · Searched: “shark flooded highway”");
-    expect(progressStatus(progressLine([running("r", 65)])!, now)).toBe("1:05 · Getting the scoop");
+    expect(progressStatus(progressLine([running("r", 65)])!, now)).toBe("1:05 · Getting the review");
   });
 });
 
-describe("a scoop on HQ's in-progress line finishing", () => {
+describe("a review on HQ's in-progress line finishing", () => {
   it("moves into the list only when it finished with a report of its own", () => {
     const before = progressLine([running("a", 30), running("b", 10)]);
     expect(justFinished(before, [running("a", 31), running("b", 11)])).toBeNull();
     expect(justFinished(before, [running("a", 31), done("b", 0, { report_id: "b", rating: "mixed", trust_score: 55 })])).toBe("b");
-    // Scooped before (no new row) or failed: nothing moves.
+    // Reviewed before (no new row) or failed: nothing moves.
     expect(justFinished(before, [{ ...done("a", 0, { report_id: "old", matched: true }), status: "matched" }, running("b", 11)])).toBeNull();
     expect(justFinished(before, [{ ...done("a", 0, null), status: "error" }, running("b", 11)])).toBeNull();
     // Not on the line before: nothing to move.
@@ -157,13 +157,13 @@ describe("a scoop on HQ's in-progress line finishing", () => {
   });
 });
 
-describe("scoops whose end was on screen", () => {
+describe("reviews whose end was on screen", () => {
   const finished = done("f", 5, { report_id: "f", rating: "mixed", trust_score: 55 });
   const matched: ActiveJob = { ...done("m", 5, { report_id: "earlier", matched: true }), status: "matched" };
 
   it("are dismissed, so the banner doesn't announce them again on other screens", () => {
     expect(seenFinished([finished, matched, running("r", 5)], new Set(["f", "r"]), new Set())).toEqual(["f"]);
-    // A scoop scooped before shows the earlier scoop's page.
+    // A review reviewed before shows the earlier review's page.
     expect(seenFinished([matched], new Set(["earlier"]), new Set())).toEqual(["m"]);
     expect(seenFinished([finished], new Set(), new Set())).toEqual([]);
     expect(seenFinished([finished], new Set(["f"]), new Set(["f"]))).toEqual([]);

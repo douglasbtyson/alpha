@@ -33,7 +33,7 @@ describe("the three loading spheres", () => {
   });
 });
 
-describe("the spheres at rest, with no scoop in progress", () => {
+describe("the spheres at rest, with no review in progress", () => {
   it("don't circle: each stays near where the ring stopped, out of step with the others", () => {
     for (let i = 0; i < ORBS.count; i++) {
       const rest = floatPose(i, 0);

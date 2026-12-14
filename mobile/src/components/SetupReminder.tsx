@@ -18,12 +18,12 @@ import { useColors } from "../lib/theme";
 const KEYS = { asked: "troonooz.setup.askedNotifications", dontRemind: "troonooz.setup.dontRemind" };
 
 /**
- * Each time troonooz opens (or comes back after a while away), checks whether double-tap scoops
+ * Each time troonooz opens (or comes back after a while away), checks whether double-tap reviews
  * are set up, and if a step still needs doing, pops up a reminder with the same checklist as
- * Settings' Double-tap scoop card: what's done (✓) and what still needs doing, each with its own
+ * Settings' Double-tap review card: what's done (✓) and what still needs doing, each with its own
  * link that does the step (the owner asked for the reminder, and then for a link for each step, in
- * December 2026). The very first time, it asks to send notifications first. Never while a scoop is
- * running or being sent, nor over Settings, the Double-tap scoop page or a connect link's screen.
+ * December 2026). The very first time, it asks to send notifications first. Never while a review is
+ * running or being sent, nor over Settings, the Double-tap review page or a connect link's screen.
  */
 export function SetupReminder() {
   const path = usePagePath();
@@ -85,7 +85,7 @@ export function SetupReminder() {
   useEffect(() => {
     if (!notificationsAvailable || !ready || working.current || due.current === null) return;
     const step = remindStep({ connected: client !== null, loaded, busy, path, waited: Date.now() - due.current });
-    // Opened by a scoop (or onto Settings): no reminder this time, even once the scoop is done.
+    // Opened by a review (or onto Settings): no reminder this time, even once the review is done.
     if (step === "skip") {
       due.current = null;
       return;
@@ -110,7 +110,7 @@ export function SetupReminder() {
     })();
   }, [ready, client, loaded, path, busy, tick]);
 
-  // A scoop starting takes over the screen.
+  // A review starting takes over the screen.
   useEffect(() => {
     if (busy) setShown(null);
   }, [busy]);
@@ -130,7 +130,7 @@ export function SetupReminder() {
 
 /**
  * The reminder itself, on a screen with a glowing glass edge over the starry sky: what double-tap
- * scoops do, how many steps are done, and the checklist, which turns ✓ as steps are done (for
+ * reviews do, how many steps are done, and the checklist, which turns ✓ as steps are done (for
  * example after changing the banner style in the iPhone's Settings and coming back). Tapping a step
  * does it, or as much of it as iOS lets an app do, and the reminder stays open behind.
  */
@@ -167,7 +167,7 @@ function SetupPopup({ initial, onClose, onDontRemind }: { initial: SetupCheck; o
               Get the most from troonooz
             </Text>
             <Text style={[styles.text, { color: c.text2 }]}>
-              Double-tap the back of your iPhone in any app and troonooz gets the scoop on what's on screen. {allSet ? "Everything is set up." : "A few things still need setting up:"}
+              Double-tap the back of your iPhone in any app and troonooz reviews what's on screen. {allSet ? "Everything is set up." : "A few things still need setting up:"}
             </Text>
             <Text style={[styles.summary, { color: allSet ? c.tone.good : c.tone.warn }]} accessibilityLiveRegion="polite">
               {status.summary.text}
@@ -195,7 +195,7 @@ function SetupPopup({ initial, onClose, onDontRemind }: { initial: SetupCheck; o
                 <Pressable
                   onPress={onDontRemind}
                   accessibilityRole="button"
-                  accessibilityHint="Settings' Double-tap scoop card still shows what's left"
+                  accessibilityHint="Settings' Double-tap review card still shows what's left"
                   hitSlop={8}
                   style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
                 >

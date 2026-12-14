@@ -17,7 +17,7 @@ import { shareAvailable } from "../lib/share";
 import { useColors } from "../lib/theme";
 
 /**
- * Setting up a double-tap on the back of the iPhone to scoop what's on screen, as close to one tap
+ * Setting up a double-tap on the back of the iPhone to review what's on screen, as close to one tap
  * per step as iOS allows. Apps can't change their own banner style, turn on Back Tap, or add a
  * shortcut by themselves, so each step has a link that does what an app can (ask for notifications,
  * open troonooz's notification settings, open the shared shortcut so Shortcuts offers Add Shortcut,
@@ -66,19 +66,19 @@ export default function BackTapSetup() {
   return (
     <ScrollView ref={scroll} contentContainerStyle={styles.page}>
       <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
-        Double-tap to scoop
+        Double-tap to review
       </Text>
       {notificationsAvailable ? (
         <>
           {builtIn ? (
             <Body muted>
-              Double-tap the back of your iPhone in any app: troonooz opens and gets the scoop on what's on screen. Once it has started you can go back to what you were doing: a notification shows
+              Double-tap the back of your iPhone in any app: troonooz opens and reviews what's on screen. Once it has started you can go back to what you were doing: a notification shows
               each step, then the verdict. Four steps, most of them one tap.
             </Body>
           ) : (
             <Body muted>
-              Double-tap the back of your iPhone in any app and keep scrolling. troonooz gets the scoop on what's on screen: a notification says "Tap for troonooz review" at once, shows each step, then
-              the verdict. Tap it any time to watch the scoop in troonooz. Four steps, most of them one tap.
+              Double-tap the back of your iPhone in any app and keep scrolling. troonooz reviews what's on screen: a notification says "Tap for troonooz review" at once, shows each step, then
+              the verdict. Tap it any time to watch the review in troonooz. Four steps, most of them one tap.
             </Body>
           )}
 
@@ -105,7 +105,7 @@ export default function BackTapSetup() {
               <Body muted>Turn on notifications first (step 1). Then this step is one button and two taps.</Body>
             ) : (
               <>
-                <Body>So each step of a scoop stays at the top of the screen until the next one replaces it.</Body>
+                <Body>So each step of a review stays at the top of the screen until the next one replaces it.</Body>
                 <Button title="Open notification settings" kind="secondary" onPress={openNotificationSettings} style={styles.gap} />
                 <Body muted style={styles.small}>
                   Then tap Banner Style → Persistent{banners === "off" ? " (turn on Banners first)" : ""}, and come back here. If Settings opens on troonooz's main page instead, tap Notifications first.
@@ -122,8 +122,8 @@ export default function BackTapSetup() {
                 <Body>Tap the button, then tap Add Shortcut in the Shortcuts app. There's nothing to make by hand.</Body>
                 <Button title="Add the troonooz shortcut" onPress={() => openShortcut(link)} style={styles.gap} />
                 <Body muted style={styles.small}>
-                  {builtIn ? "It takes a screenshot and opens troonooz, which gets the scoop. " : ""}Already added it? Go on to step 4, then double-tap to try it: this step turns green once the shortcut sends a
-                  scoop.
+                  {builtIn ? "It takes a screenshot and opens troonooz, which reviews it. " : ""}Already added it? Go on to step 4, then double-tap to try it: this step turns green once the shortcut sends a
+                  review.
                 </Body>
               </>
             )}
@@ -138,7 +138,7 @@ export default function BackTapSetup() {
         </>
       ) : (
         <>
-          <Body muted>Double-tap the back of your iPhone in any app and troonooz gets the scoop on what's on screen. Setup takes about two minutes.</Body>
+          <Body muted>Double-tap the back of your iPhone in any app and troonooz reviews what's on screen. Setup takes about two minutes.</Body>
           <Step n={1} title="Add the shortcut">
             <Body>Tap the button, then tap Add Shortcut in the Shortcuts app.</Body>
             <Button title="Add the troonooz shortcut" onPress={() => openShortcut(link)} style={styles.gap} />
@@ -150,7 +150,7 @@ export default function BackTapSetup() {
       )}
 
       <Card style={styles.card}>
-        <SectionLabel>Other ways to scoop</SectionLabel>
+        <SectionLabel>Other ways to review</SectionLabel>
         {shareAvailable ? (
           <Bullet>Take a screenshot (side button + volume up), tap the preview, then Share → Audit with troonooz. This also works for links in Safari and photos.</Bullet>
         ) : null}
@@ -164,7 +164,7 @@ export default function BackTapSetup() {
         <SectionLabel>The one that opens troonooz</SectionLabel>
         <OpenAppShortcut />
         <Body muted style={styles.small}>
-          Stay in troonooz until the scoop has started: leaving while it's still sending the screenshot can stop it.
+          Stay in troonooz until the review has started: leaving while it's still sending the screenshot can stop it.
         </Body>
       </Card>
       {notificationsAvailable ? (
@@ -230,7 +230,7 @@ function ShortcutSteps({ server }: { server: string | null }) {
     <>
       <Body>
         This one sends the screenshot straight to your troonooz server, so troonooz doesn't open: a notification says "Tap for troonooz review" at once, shows each step, then the verdict. In the
-        Shortcuts app, make a shortcut named Scoop with troonooz with these two actions, in order:
+        Shortcuts app, make a shortcut named Review with troonooz with these two actions, in order:
       </Body>
       <View style={styles.gap}>
         <Bullet mark="1.">Take Screenshot</Bullet>
@@ -238,7 +238,7 @@ function ShortcutSteps({ server }: { server: string | null }) {
       </View>
       {server ? <CopyRow value={`${server}/api/scan?mode=quick`} /> : <Body muted>Connect to your troonooz server in Settings first; its address appears here.</Body>}
       <Body muted style={styles.gap}>
-        Don't add a Show Notification action: troonooz sends its own "Tap for troonooz review" notification as soon as the screenshot starts uploading, and tapping that opens the scoop here (a Shortcut's notification opens the Shortcuts app instead).
+        Don't add a Show Notification action: troonooz sends its own "Tap for troonooz review" notification as soon as the screenshot starts uploading, and tapping that opens the review here (a Shortcut's notification opens the Shortcuts app instead).
       </Body>
       <Button title="Open Shortcuts" kind="secondary" onPress={() => void Linking.openURL("shortcuts://create-shortcut").catch(() => {})} style={styles.gap} />
     </>
@@ -322,7 +322,7 @@ function OpenAppShortcut() {
       </View>
       <CopyRow value={SCAN_URL} />
       <Body muted style={styles.small}>
-        For thorough scoops instead of quick ones, use {SCAN_URL}?mode=thorough
+        For thorough reviews instead of quick ones, use {SCAN_URL}?mode=thorough
       </Body>
       <Body muted style={styles.small}>
         The first time, iOS asks whether troonooz may paste from Shortcuts: tap Allow Paste. To stop it asking, set Paste from Other Apps to Allow in troonooz's settings.

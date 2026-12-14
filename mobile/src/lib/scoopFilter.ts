@@ -1,6 +1,6 @@
 /**
  * HQ's search box (the owner asked for it in December 2026). What's typed is kept while the app
- * is open. Which scoops are listed is by section now, Posts, HQ or Products (lib/sections.ts):
+ * is open. Which reviews are listed is by section now, Posts, HQ or Products (lib/sections.ts):
  * the Posts, Products and Score 70+ checkboxes that were here went in December 2026, when the owner
  * asked to remove them.
  */
@@ -23,8 +23,8 @@ export function foldForSearch(text: string): string {
 }
 
 /**
- * Whether a scoop matches what was typed in HQ's search box (the owner asked for it in December
- * 2026): every word of it is somewhere in the scoop's title, its verdict's headline, the site or app
+ * Whether a review matches what was typed in HQ's search box (the owner asked for it in December
+ * 2026): every word of it is somewhere in the review's title, its verdict's headline, the site or app
  * it was seen on, or when it ran as HQ shows it ("shark", "facebook handbags", "12/09"). Your
  * troonooz server searches the same way (`matchesSearch` in src/server/store.ts), but for the date.
  */
@@ -36,9 +36,9 @@ export function matchesSearch(s: Pick<RecordSummary, "subject" | "headline" | "p
 }
 
 /**
- * The scoops to list while searching: what your troonooz server found (it searches them all) and
+ * The reviews to list while searching: what your troonooz server found (it searches them all) and
  * what's already on the list, newest first, each once, and only those that match here too (a server
- * from before search sends its newest scoops whatever was typed).
+ * from before search sends its newest reviews whatever was typed).
  */
 export function searchResults<T extends Pick<RecordSummary, "id" | "subject" | "headline" | "platform" | "created_at" | "content_type">>(listed: readonly T[], found: readonly T[] | null, search: string): T[] {
   const byId = new Map<string, T>();

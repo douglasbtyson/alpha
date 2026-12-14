@@ -1,5 +1,5 @@
 /**
- * Turns a report into what a scoop's screen shows: what was scooped at the top, with its one score,
+ * Turns a report into what a review's screen shows: what was reviewed at the top, with its one score,
  * its verdict in words, and how sure and when (the dateline), then a short briefing made to fit on
  * one phone screen (the brief):
  *
@@ -9,19 +9,19 @@
  * - the bottom line,
  * - and, folded away until Sources is tapped, the sources.
  *
- * Under the scoop's screen hang its two child screens (`kids`): Ask AI, a chat about the scoop with
+ * Under the review's screen hang its two child screens (`kids`): Ask AI, a chat about the review with
  * three suggested questions (`questions`), and the alternatives: Similar Products for something sold
  * or promoted, Trending Posts (a short feed of pages and social posts about similar stories) for an
- * article, post, or claim. The owner asked for these in December 2026, in place of the Full Scoop.
+ * article, post, or claim. The owner asked for these in December 2026, in place of the Full Review.
  *
  * The rest of the report (`topics`) is still gathered into three sections with no scores of their
- * own, as the website's Full Scoop shows it; the app no longer shows them.
+ * own, as the website's Full Review shows it; the app no longer shows them.
  *
- * - Insight: the claims, and related scoops.
+ * - Insight: the claims, and related reviews.
  * - Authenticity: images and video, the seller, the product, and the websites.
  * - Signals: red flags and green flags.
  *
- * Reports made before the briefing existed get one built from the rest of the report. While a scoop
+ * Reports made before the briefing existed get one built from the rest of the report. While a review
  * runs, the same briefing grows as the report is written (`draftBrief`).
  */
 import { CLAIM, CONTENT_TYPES, LIKELIHOOD, MEDIA, NEWS, OVERALL, PRODUCT, SEVERITY, VENDOR, auditTime, hostOf, label, scoreText, scoreTone, shownScore, type Tone } from "./labels";
@@ -43,7 +43,7 @@ export interface TreeLeaf {
   tone: Tone;
   detail: string;
   url?: string;
-  /** Another scoop to open (related scoops). */
+  /** Another review to open (related reviews). */
   reportId?: string;
   /** Sources that back this finding (a claim's citations). */
   links?: TreeLink[];
@@ -87,20 +87,20 @@ export interface TreeTopic extends TreeGroup {
 }
 
 export interface TreeRoot {
-  /** What was scooped, as its title, e.g. "Dallas Airport iPad Theft" (see title.ts). */
+  /** What was reviewed, as its title, e.g. "Dallas Airport iPad Theft" (see title.ts). */
   subject: string;
   verdict: string;
   /** The verdict in a few plain words, under the title: "True story • wrong date" ("" for older reports). */
   tag: string;
-  /** The trust score ("–" when there was nothing to score): the one score a scoop shows. */
+  /** The trust score ("–" when there was nothing to score): the one score a review shows. */
   value: string;
   tone: Tone;
   headline: string;
   /** "High confidence" etc. */
   confidence: string;
-  /** When the scoop ran, in the phone's time zone: "Dec 5, 3:42 PM". */
+  /** When the review ran, in the phone's time zone: "Dec 5, 3:42 PM". */
   when: string;
-  /** At the top, under the verdict: how sure, and when the scoop ran ("High confidence · Dec 5, 3:42 PM"). */
+  /** At the top, under the verdict: how sure, and when the review ran ("High confidence · Dec 5, 3:42 PM"). */
   dateline: string;
   /** Why the score is what it is. */
   why: string;
@@ -152,8 +152,8 @@ export interface BriefSource {
 }
 
 /**
- * Under a product scoop's briefing, a link to the product's page (the owner asked for it in
- * December 2026), with a warning when the scoop scored below 86 as shown (anything but green).
+ * Under a product review's briefing, a link to the product's page (the owner asked for it in
+ * December 2026), with a warning when the review scored below 86 as shown (anything but green).
  */
 export interface BriefProduct {
   /** "Product page" (the page it's sold on), or "Store website" when only the store's site is known. */
@@ -168,7 +168,7 @@ export interface BriefProduct {
   rating: string;
 }
 
-/** A step of a running scoop, shown under its briefing while the report is written. */
+/** A step of a running review, shown under its briefing while the report is written. */
 export interface LiveStep {
   id: string;
   icon: string;
@@ -177,7 +177,7 @@ export interface LiveStep {
   now: boolean;
 }
 
-/** The scoop as a short briefing that fits on one phone screen, under its title and its one score. */
+/** The review as a short briefing that fits on one phone screen, under its title and its one score. */
 export interface Brief {
   headline: string;
   synopsis: string;
@@ -186,14 +186,14 @@ export interface Brief {
   issues: BriefIssue[];
   reviews: BriefReviews | null;
   bottomLine: string;
-  /** How it was scooped: "Quick scoop · took 20s" (how sure and when are at the top, in the dateline). */
+  /** How it was reviewed: "Quick review · took 20s" (how sure and when are at the top, in the dateline). */
   note: string;
   warning?: string;
   /** The sources, folded under the briefing until Sources is tapped (none: no Sources link). */
   sources: BriefSource[];
-  /** A product scoop: a link to the product's page, with a warning below 86 (absent otherwise). */
+  /** A product review: a link to the product's page, with a warning below 86 (absent otherwise). */
   product?: BriefProduct;
-  /** While the scoop runs: its latest steps, under what's been written so far (absent once it's done). */
+  /** While the review runs: its latest steps, under what's been written so far (absent once it's done). */
   live?: LiveStep[];
 }
 
@@ -215,8 +215,8 @@ export interface Alternatives {
 }
 
 /**
- * A child screen hanging under the scoop's screen. Tapping it opens the next screen, with what it
- * holds: Ask AI (a chat about the scoop), or the alternatives.
+ * A child screen hanging under the review's screen. Tapping it opens the next screen, with what it
+ * holds: Ask AI (a chat about the review), or the alternatives.
  */
 export interface TreeKid {
   id: "ask" | "alternatives";
@@ -228,20 +228,20 @@ export interface Tree {
   root: TreeRoot;
   /** The one-screen briefing. */
   brief: Brief;
-  /** The rest of the report, as the website's Full Scoop shows it: Insight, Authenticity, and Signals, in that order (not shown in the app). */
+  /** The rest of the report, as the website's Full Review shows it: Insight, Authenticity, and Signals, in that order (not shown in the app). */
   topics: TreeTopic[];
-  /** The alternatives, on their own child screen (null when the scoop has no such screen). */
+  /** The alternatives, on their own child screen (null when the review has no such screen). */
   alternatives: Alternatives | null;
   /** Ask AI's three suggested questions. */
   questions: string[];
-  /** Whether Ask AI offers "Correct the focus of this scoop" (posts and products), and the other focuses it offers. */
+  /** Whether Ask AI offers "Correct the focus of this review" (posts and products), and the other focuses it offers. */
   refocus: { foci: string[] } | null;
-  /** The child screens under the scoop's screen, in order: Ask AI, then the alternatives. */
+  /** The child screens under the review's screen, in order: Ask AI, then the alternatives. */
   kids: TreeKid[];
 }
 
 /**
- * How much shows. Every finding in the Full Scoop is a bullet that fits on one line of a phone
+ * How much shows. Every finding in the Full Review is a bullet that fits on one line of a phone
  * (about 38 characters), two only when it must (`bullet`); a cut one shows in full when tapped.
  * `line` is for names, such as a source's title. The briefing shows at most three key issues.
  */
@@ -300,7 +300,7 @@ export function clipWords(s: string, n: number): string {
 }
 
 /**
- * What was scooped, as its title: a short name for what it's about, in Title Case, never the kind of
+ * What was reviewed, as its title: a short name for what it's about, in Title Case, never the kind of
  * thing or the site it was on ("Dallas Airport iPad Theft"; see title.ts). From the report's own subject, or (for reports
  * made before it existed) the start of its description, or else the kind of content.
  */
@@ -336,7 +336,7 @@ function rank(severity: string): number {
 /**
  * The verdict in a few plain words, under the title and next to the score: "True story • wrong
  * date". Older reports have no such words, so it is their verdict ("Untrustworthy"). How sure it is
- * shows on the line under it, with when the scoop ran (`dateline`).
+ * shows on the line under it, with when the review ran (`dateline`).
  */
 export function verdictLine(root: Pick<TreeRoot, "verdict" | "tag">): string {
   return root.tag || root.verdict;
@@ -450,7 +450,7 @@ type TreeRecord = Pick<AnalysisRecord, "id" | "report"> & Partial<Pick<AnalysisR
 
 export function buildTree(record: TreeRecord, now = Date.now()): Tree {
   const r = record.report;
-  // Every section of the Full Scoop, gathered into three branches at the end. None shows a score.
+  // Every section of the Full Review, gathered into three branches at the end. None shows a score.
   const topics: TreeGroup[] = [];
   const sources = r.sources.slice(0, LIMITS.sources);
 
@@ -590,11 +590,11 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
   if (related.length) {
     topics.push({
       id: "related",
-      title: "Related scoops",
+      title: "Related reviews",
       badge: `${related.length} more`,
       tone: "neutral",
       icon: "\u{1F9E9}",
-      detail: record.story?.title ? `Other scoops of the same story: ${record.story.title}` : "Other scoops of the same story.",
+      detail: record.story?.title ? `Other reviews of the same story: ${record.story.title}` : "Other reviews of the same story.",
       leaves: related.map((m) => ({
         ...bullet(`related-${m.id}`, m.headline, scoreTone(m.trust_score, m.rating), "", label(OVERALL, m.rating)[0]),
         reportId: m.id,
@@ -604,9 +604,9 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
 
   const [verdict] = label(OVERALL, r.verdict.rating);
   const meta = [
-    record.input?.mode === "quick" ? "Quick scoop" : record.input?.mode === "thorough" ? "Thorough scoop" : "",
+    record.input?.mode === "quick" ? "Quick review" : record.input?.mode === "thorough" ? "Thorough review" : "",
     record.duration_ms ? `took ${Math.round(record.duration_ms / 1000)}s` : "",
-    // A scoop refocused from Ask AI says so.
+    // A review refocused from Ask AI says so.
     record.input?.refocus ? "refocused" : "",
     record.demo ? "sample data" : "",
   ].filter(Boolean);
@@ -653,10 +653,10 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
   return { root, brief, topics: full, alternatives, questions: questionsOf(r), refocus, kids };
 }
 
-/** Shown scores below this get a warning by a product scoop's link (the owner asked for this in December 2026): anything but green. */
+/** Shown scores below this get a warning by a product review's link (the owner asked for this in December 2026): anything but green. */
 export const PRODUCT_WARN_BELOW = 86;
 
-/** The warning by a product scoop's link, by the score as shown: "" at 86 and over. */
+/** The warning by a product review's link, by the score as shown: "" at 86 and over. */
 export function productWarning(score: number, rating: string): string {
   if (rating === "nothing_to_check") return "";
   const shown = shownScore(score);
@@ -680,7 +680,7 @@ function storeUrl(site: string | undefined): string {
 }
 
 /**
- * A product scoop's link to the product's page: the page the report found it sold on, or else the
+ * A product review's link to the product's page: the page the report found it sold on, or else the
  * seller's or store's website. Null for anything that isn't sold, or when there's no such page.
  */
 export function productLinkOf(r: Report): BriefProduct | null {
@@ -699,11 +699,11 @@ export function productLinkOf(r: Report): BriefProduct | null {
   };
 }
 
-/** Questions to suggest when a report has none of its own (reports made before December 2026), by what was scooped. */
+/** Questions to suggest when a report has none of its own (reports made before December 2026), by what was reviewed. */
 const ASK_FALLBACK = {
   products: ["Is this seller safe to buy from?", "What should I watch out for?", "Where can I buy this safely?"],
   posts: ["Is this story true?", "Where did this come from?", "What should I watch out for?"],
-  nothing: ["Is there anything here I should check?", "What does troonooz look for?", "How do I scoop something else?"],
+  nothing: ["Is there anything here I should check?", "What does troonooz look for?", "How do I review something else?"],
 };
 
 /** Ask AI's three suggested questions: the report's own, topped up by kind when it has fewer. */
@@ -725,13 +725,13 @@ export function sellsSomething(r: Pick<Report, "vendor" | "product" | "content">
   return Boolean(r.vendor || r.product) || SELLING.has(r.content.type);
 }
 
-/** What kind of scoop a finished report is, as the server's list says (`summarize` in src/server/store.ts). */
+/** What kind of review a finished report is, as the server's list says (`summarize` in src/server/store.ts). */
 export function recordKind(r: { report: Pick<Report, "vendor" | "product" | "content" | "verdict"> }): "products" | "posts" | "nothing" {
   return r.report.verdict.rating === "nothing_to_check" ? "nothing" : sellsSomething(r.report) ? "products" : "posts";
 }
 
 /**
- * What kind of scoop a HQ row is, for its color: something sold or promoted (products),
+ * What kind of review a HQ row is, for its color: something sold or promoted (products),
  * a post, article, or claim (posts), or nothing to verify. Servers from December 2026 send it;
  * older ones are judged by the kind of material.
  */
@@ -742,7 +742,7 @@ export function scoopKind(s: Pick<RecordSummary, "kind" | "content_type" | "rati
 }
 
 /**
- * The alternatives' screen, by what was scooped: Similar Products (the product on its maker's site,
+ * The alternatives' screen, by what was reviewed: Similar Products (the product on its maker's site,
  * then similar products from other brands) for something sold or promoted, Trending Posts (a short
  * feed of pages and social posts people are sharing about similar stories) for an article, post, or
  * claim. None for something with nothing to verify, or nothing sold and no claims made, unless the
@@ -762,8 +762,8 @@ export function alternativesOf(r: Report): Alternatives | null {
     why: (a.why ?? "").trim().replace(/\s+/g, " "),
     link: linkOf(a.url),
   }));
-  const none = kind === "products" ? "No trustworthy similar products turned up in this scoop's research." : "No trending posts about this turned up in this scoop's research.";
-  const older = kind === "products" ? "Scoops made before December 2026 don't list similar products. New scoops do." : "Scoops made before December 2026 don't list trending posts. New scoops do.";
+  const none = kind === "products" ? "No trustworthy similar products turned up in this review's research." : "No trending posts about this turned up in this review's research.";
+  const older = kind === "products" ? "Reviews made before December 2026 don't list similar products. New reviews do." : "Reviews made before December 2026 don't list trending posts. New reviews do.";
   return {
     kind,
     title: kind === "products" ? "Similar Products" : "Trending Posts",
@@ -776,9 +776,9 @@ export function alternativesOf(r: Report): Alternatives | null {
 const SIGNAL_TONE = (signal: string, verdict: Tone): Tone => (signal === "concern" ? concernTone(verdict) : signal === "reassuring" ? "good" : "neutral");
 
 /**
- * A running scoop's briefing, as far as the report has been written: the verdict's headline, the
+ * A running review's briefing, as far as the report has been written: the verdict's headline, the
  * synopsis, the key issues, what people say, and the bottom line, each appearing as Claude writes
- * it, with the latest steps under them. The screen keeps growing until the scoop is done, when the
+ * it, with the latest steps under them. The screen keeps growing until the review is done, when the
  * finished briefing takes its place on the same screen.
  */
 export function draftBrief(draft: ReportDraft | null, steps: LiveStep[], verdict: Tone): Brief {
@@ -833,7 +833,7 @@ function siteOf(r: Report): Site | null {
   return r.site && domain ? { ...r.site, domain } : null;
 }
 
-/** What kind of website it is, in words (its score isn't shown: a scoop shows one score). */
+/** What kind of website it is, in words (its score isn't shown: a review shows one score). */
 const siteKind = (site: Site) => (site.well_known ? "Well-known site" : "Little-known site");
 
 /** The main website: whether it's well known and why it's trusted or not, with its age when known. */
@@ -867,7 +867,7 @@ const SHORT: Record<string, string> = { media: "Images", seller: "Seller", produ
 const WORRY: Tone[] = ["bad", "warn", "caution", "ok", "good"];
 
 /**
- * Gathers the sections into the Full Scoop's three branches, in the order they show on its screen:
+ * Gathers the sections into the Full Review's three branches, in the order they show on its screen:
  * Insight, Authenticity, Signals. Their badges say what's in them, with no scores.
  */
 function branches(parts: TreeGroup[]): TreeTopic[] {

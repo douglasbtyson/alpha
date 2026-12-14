@@ -2,7 +2,7 @@
  * Dragging a list past its end. On HQ's Trending feed, scrolling past the bottom adds more stories
  * to the feed, with the circling spheres fading in under it meanwhile; scrolling past the top does
  * nothing (the owner asked for both in December 2026, in place of a held swipe at either end that
- * looked for new stories, with its "Keep holding to refresh" note). On a scoop's page, pulling well
+ * looked for new stories, with its "Keep holding to refresh" note). On a review's page, pulling well
  * past either end goes to HQ. No React Native imports, so it is unit-tested.
  */
 export const HOLD = {

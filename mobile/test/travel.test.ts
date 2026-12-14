@@ -45,7 +45,7 @@ const W = 393;
 /** Both pages under the same title bar, on a phone 852 points tall. */
 const PAGE: Box = { top: 99, h: 753 };
 
-/** A move from a row `rowY` points down the window to a scoop whose title's middle is 54 points below the top of its page. */
+/** A move from a row `rowY` points down the window to a review whose title's middle is 54 points below the top of its page. */
 const tripFrom = (rowY: number, over: Partial<Trip> = {}): Trip => ({
   to: "scoop",
   id: "abc",
@@ -89,25 +89,25 @@ describe("routing a pipe across, then up or down, then across", () => {
   });
 });
 
-describe("where HQ and a scoop sit in the world", () => {
-  it("puts the scoop's screen one screen and the gap to the right, as far down as its row is below its title, so the arm runs level", () => {
+describe("where HQ and a review sit in the world", () => {
+  it("puts the review's screen one screen and the gap to the right, as far down as its row is below its title, so the arm runs level", () => {
     const trip = tripFrom(640);
     const k = courseOf(trip, W);
     expect(span(W)).toBeCloseTo(W * (1 + TRAVEL.gap));
     expect(k.off.x).toBeCloseTo(span(W));
     expect(k.off.y).toBeCloseTo(640 - (PAGE.top + 54));
-    // Level: one height from the row's right end to the scoop screen's left side.
+    // Level: one height from the row's right end to the review screen's left side.
     expect(k.arm).toEqual({ x0: W - TRAVEL.rowInset, x1: span(W) + TRAVEL.edge, y: 640 });
-    // A row above the title puts the scoop's screen higher than HQ.
+    // A row above the title puts the review's screen higher than HQ.
     expect(courseOf(tripFrom(120), W).off.y).toBeLessThan(0);
   });
 });
 
-describe("the view moving from HQ to a scoop", () => {
+describe("the view moving from HQ to a review", () => {
   for (const rowY of [140, 400, 640, 800]) {
     const trip = tripFrom(rowY);
     const k = courseOf(trip, W);
-    it(`starts on HQ and ends on the scoop's screen, each just as it is at rest (row at ${rowY})`, () => {
+    it(`starts on HQ and ends on the review's screen, each just as it is at rest (row at ${rowY})`, () => {
       expect(layerAt(0, k, PAGE, { x: 0, y: 0 })).toEqual({ x: 0, y: 0, scale: 1 });
       const end = layerAt(1, k, PAGE, k.off);
       expect(end.x).toBeCloseTo(0, 6);
@@ -160,7 +160,7 @@ describe("the view moving from HQ to a scoop", () => {
 
   it("changes screens where nothing of the move shows: each end is just as the screen is at rest", () => {
     const k = courseOf(tripFrom(500), W);
-    // On the scoop: no pull back, no frame, and the arm plain metal, as the scoop's own stub is.
+    // On the review: no pull back, no frame, and the arm plain metal, as the review's own stub is.
     expect(cameraAt(1, k)).toEqual({ pan: k.off, scale: 1 });
     expect(zoomAt(1, k)).toBe(0);
     expect(litOpacity(1, "scoop")).toBe(0);
@@ -239,33 +239,33 @@ describe("the arm", () => {
     expect(armOpacity(0.1)).toBe(1);
     expect(armOpacity(1)).toBe(1);
   });
-  it("glides HQ's drifted stars into place by the middle of the move, where a scoop's sky has them", () => {
+  it("glides HQ's drifted stars into place by the middle of the move, where a review's sky has them", () => {
     expect(skyAt(0)).toBe(0);
     expect(skyAt(0.5)).toBe(1);
     expect(skyAt(1)).toBe(1);
     expect(skyAt(0.25)).toBeCloseTo(0.5);
   });
-  it("keeps the row's end and the scoop's title on screen", () => {
+  it("keeps the row's end and the review's title on screen", () => {
     expect(rowEnd(5, W, 700)).toEqual({ x: W - TRAVEL.rowInset, y: TRAVEL.margin });
     expect(rowEnd(900, W, 700)).toEqual({ x: W - TRAVEL.rowInset, y: 700 - TRAVEL.margin });
     expect(rowEnd(300, W, 700).y).toBe(300);
-    // Always the same place on a scoop's screen (it's at the top of its page while moving), so the
+    // Always the same place on a review's screen (it's at the top of its page while moving), so the
     // arm lines up with it before the screen has been seen.
     expect(attachPoint(PAGE, W)).toEqual({ x: TRAVEL.edge, y: PAGE.top + TRAVEL.attach });
   });
 });
 
-describe("post scoops on the left of HQ, product scoops on the right", () => {
-  /** A move to a post scoop: its screen on the left, the arm from its row's left end to its screen's right side. */
+describe("post reviews on the left of HQ, product reviews on the right", () => {
+  /** A move to a post review: its screen on the left, the arm from its row's left end to its screen's right side. */
   const leftFrom = (rowY: number, over: Partial<Trip> = {}): Trip =>
     tripFrom(rowY, { side: -1, row: { x: TRAVEL.rowInset, y: rowY }, attach: attachPoint(PAGE, W, -1), ...over });
 
-  it("sends products right, and posts and scoops with nothing to verify left", () => {
+  it("sends products right, and posts and reviews with nothing to verify left", () => {
     expect(sideOf("products")).toBe(1);
     expect(sideOf("posts")).toBe(-1);
     expect(sideOf("nothing")).toBe(-1);
   });
-  it("puts a post scoop's screen one screen and the gap to the left, the arm level from the row's left end to the screen's right side", () => {
+  it("puts a post review's screen one screen and the gap to the left, the arm level from the row's left end to the screen's right side", () => {
     const k = courseOf(leftFrom(640), W);
     expect(k.off.x).toBeCloseTo(-span(W));
     expect(k.off.y).toBeCloseTo(640 - (PAGE.top + 54));
@@ -273,10 +273,10 @@ describe("post scoops on the left of HQ, product scoops on the right", () => {
     // The same length of arm as on the right.
     const right = courseOf(tripFrom(640), W).arm;
     expect(Math.abs(k.arm.x1 - k.arm.x0)).toBeCloseTo(Math.abs(right.x1 - right.x0), 9);
-    // Pulled back just as far as for a scoop on the right.
+    // Pulled back just as far as for a review on the right.
     expect(k.small).toBeCloseTo(courseOf(tripFrom(640), W).small, 9);
   });
-  it("starts on HQ and ends on the scoop, traveling left on a slant, with both facing sides in view at the middle", () => {
+  it("starts on HQ and ends on the review, traveling left on a slant, with both facing sides in view at the middle", () => {
     for (const rowY of [140, 400, 800]) {
       const trip = leftFrom(rowY);
       const k = courseOf(trip, W);
@@ -308,19 +308,19 @@ describe("post scoops on the left of HQ, product scoops on the right", () => {
       }
     }
   });
-  it("leaves a post scoop's row from its left end, and meets its screen's right side", () => {
+  it("leaves a post review's row from its left end, and meets its screen's right side", () => {
     expect(rowEnd(300, W, 700, -1)).toEqual({ x: TRAVEL.rowInset, y: 300 });
     expect(rowEnd(300, W, 700, 1)).toEqual({ x: W - TRAVEL.rowInset, y: 300 });
     expect(attachPoint(PAGE, W, -1)).toEqual({ x: W - TRAVEL.edge, y: PAGE.top + TRAVEL.attach });
   });
 });
 
-describe("drawing HQ on a scoop's screen", () => {
+describe("drawing HQ on a review's screen", () => {
   const row = (id: string): RecordSummary => ({
     id,
     created_at: "2026-12-09T22:34:00Z",
     demo: false,
-    subject: `Scoop ${id}`,
+    subject: `Review ${id}`,
     headline: "",
     rating: "mostly_trustworthy",
     trust_score: 70,
@@ -343,26 +343,26 @@ describe("drawing HQ on a scoop's screen", () => {
     expect(scrolled.map((r) => r.row.id)).toEqual(["b", "c", "d", "e"]);
     expect(scrolled[0]!.top).toBeCloseTo(rowTop(look, 1) - 200);
   });
-  it("finds where a scoop's arm leaves its row, in the window", () => {
+  it("finds where a review's arm leaves its row, in the window", () => {
     const at = rowPoint(look, "c", 0, W, PAGE)!;
     expect(at.x).toBe(W - TRAVEL.rowInset);
     expect(at.y).toBeCloseTo(PAGE.top + rowTop(look, 2) + 19);
-    // A post scoop's arm leaves its row's left end.
+    // A post review's arm leaves its row's left end.
     expect(rowPoint(look, "c", 0, W, PAGE, -1)!.x).toBe(TRAVEL.rowInset);
     expect(rowPoint(look, "zzz", 0, W, PAGE)).toBeNull();
     expect(rowPoint(look, null, 0, W, PAGE)).toBeNull();
   });
-  it("keeps how HQ looks, and each scoop's row", () => {
+  it("keeps how HQ looks, and each review's row", () => {
     const before = hqLook();
     keepHqLook({ rows: look.rows, scroll: 42 });
     expect(hqLook().scroll).toBe(42);
-    expect(summaryOf("d")?.subject).toBe("Scoop d");
+    expect(summaryOf("d")?.subject).toBe("Review d");
     expect(summaryOf("nope")).toBeNull();
     keepHqLook(before);
   });
 });
 
-describe("how each scoop's screen looks", () => {
+describe("how each review's screen looks", () => {
   it("is kept by its id, or as the main screen", () => {
     keepScoopLook("main", { id: "m1", box: PAGE });
     expect(scoopLook("main")).toEqual({ id: "m1", box: PAGE });
@@ -384,7 +384,7 @@ describe("a move set off for the screen it goes to", () => {
     arrived(t);
     expect(tripFor("scoop", "abc", 1100)).toBeNull();
   });
-  it("goes to the main screen when it names no scoop, and to that scoop's own screen when it does", () => {
+  it("goes to the main screen when it names no review, and to that review's own screen when it does", () => {
     expect(tripGoesTo(trip({ id: null }), "x", true, 1100)).toBe(true);
     expect(tripGoesTo(trip({ id: null }), "x", false, 1100)).toBe(false);
     expect(tripGoesTo(trip({ id: "x" }), "x", false, 1100)).toBe(true);
@@ -435,7 +435,7 @@ describe("leaving a screen along the arm", () => {
     expect(leaverOf("scoop")).toBeNull();
     expect(leaverOf("hq")).toBeNull();
   });
-  it("knows a scoop's screens", () => {
+  it("knows a review's screens", () => {
     expect(isScoopScreen("index")).toBe(true);
     expect(isScoopScreen("report/[id]")).toBe(true);
     expect(isScoopScreen("history")).toBe(false);

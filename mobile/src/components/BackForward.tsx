@@ -65,7 +65,7 @@ export function BackForward() {
     try {
       // Still open underneath: close the screens above it, so it's just as you left it.
       const close = stack ? closeCount(stack.places, stack.top, to) : 0;
-      // Between a scoop and HQ (on its left), the view moves along the arm joining them (lib/travel.ts).
+      // Between a review and HQ (on its left), the view moves along the arm joining them (lib/travel.ts).
       let trip: Trip | null = null;
       if (isScoopScreen(here.name) && to.name === "history") trip = (await leaverOf("scoop")?.({ id: null, fresh: close === 0 })) ?? null;
       else if (here.name === "history" && isScoopScreen(to.name)) trip = (await leaverOf("hq")?.({ id: to.params.id ?? null, fresh: close === 0 })) ?? null;

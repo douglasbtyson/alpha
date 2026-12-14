@@ -6,7 +6,7 @@ import { finishedSince } from "../lib/soundPlan";
 
 /**
  * troonooz's sounds, for the whole app (the owner asked for them in December 2026): the low hum in
- * the background while troonooz is on screen, the pulse while a scoop is in progress, and the boop
+ * the background while troonooz is on screen, the pulse while a review is in progress, and the boop
  * when one finishes (lib/sound.ts; the zap is played where a screen is tapped). Draws nothing.
  */
 export function Sounds() {

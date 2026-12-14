@@ -7,7 +7,7 @@ import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
 
 /**
- * Turn on "scoop finished" notifications, and show whether they work. `bare` drops the card and
+ * Turn on "review finished" notifications, and show whether they work. `bare` drops the card and
  * title (for use inside another card); `onChange` is told after you turn them on or try again.
  */
 export function NotificationsCard({ style, bare, onChange }: { style?: object; bare?: boolean; onChange?(): void }) {
@@ -54,7 +54,7 @@ export function NotificationsCard({ style, bare, onChange }: { style?: object; b
       ? registered === false
         ? { ok: false, text: client ? "Allowed, but your troonooz server didn't answer. Check that it's running and up to date, then try again." : "Allowed. Connect to your troonooz server above to finish." }
         : registered
-          ? { ok: true, text: "On. Scoops you start on this iPhone show their progress and verdict as a notification." }
+          ? { ok: true, text: "On. Reviews you start on this iPhone show their progress and verdict as a notification." }
           : null
       : permission === "denied"
         ? { ok: false, text: "Notifications are off for troonooz. Tap the button, then turn on Allow Notifications." }
@@ -63,8 +63,8 @@ export function NotificationsCard({ style, bare, onChange }: { style?: object; b
   const Wrap = bare ? View : Card;
   return (
     <Wrap style={style}>
-      {bare ? null : <Text style={[styles.title, { color: c.text }]}>Notify me when a scoop finishes</Text>}
-      <Body muted>A notification shows each step of a scoop, then the verdict, usually within a minute or two, so you don't have to wait in troonooz. Tap it to see the whole scoop.</Body>
+      {bare ? null : <Text style={[styles.title, { color: c.text }]}>Notify me when a review finishes</Text>}
+      <Body muted>A notification shows each step of a review, then the verdict, usually within a minute or two, so you don't have to wait in troonooz. Tap it to see the whole review.</Body>
       {status ? (
         <Text style={[styles.status, { color: status.ok ? c.tone.good : c.tone.warn }]} accessibilityLiveRegion="polite">
           {status.text}

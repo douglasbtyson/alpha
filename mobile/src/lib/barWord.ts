@@ -1,7 +1,7 @@
 /**
- * The word a scoop's title bar shows in place of the troonooz logo (the owner asked for this in
- * December 2026): **Media** on a post scoop (with its Trending Posts screen open too) and **Market**
- * on a product scoop (with its Similar Products screen open too). A scoop with nothing to verify, and
+ * The word a review's title bar shows in place of the troonooz logo (the owner asked for this in
+ * December 2026): **Media** on a post review (with its Trending Posts screen open too) and **Market**
+ * on a product review (with its Similar Products screen open too). A review with nothing to verify, and
  * every other screen, keeps the logo. Kept by the screen's route key, which `TopBar` reads, and set
  * by `CheckView` (`useBarWord`).
  */
@@ -9,7 +9,7 @@ import { useLayoutEffect, useSyncExternalStore } from "react";
 
 export type BarWord = "Media" | "Market";
 
-/** The title bar's word for a scoop of this kind (`recordKind`, `scoopKind`): none when there's nothing to verify, or no kind yet. */
+/** The title bar's word for a review of this kind (`recordKind`, `scoopKind`): none when there's nothing to verify, or no kind yet. */
 export function barWordFor(kind: "products" | "posts" | "nothing" | null): BarWord | null {
   return kind === "products" ? "Market" : kind === "posts" ? "Media" : null;
 }

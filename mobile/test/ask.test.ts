@@ -25,7 +25,7 @@ describe("Ask AI conversation", () => {
     expect(historyFor(many).at(-1)!.text).toBe(`m${KEPT_MESSAGES + 5}`);
   });
 
-  it("keeps each scoop's conversation under its own key and reads it back safely", () => {
+  it("keeps each review's conversation under its own key and reads it back safely", () => {
     expect(chatKey("abc")).toBe("troonooz.ask.abc");
     expect(readChat(null)).toEqual([]);
     expect(readChat("not json")).toEqual([]);

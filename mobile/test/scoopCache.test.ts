@@ -7,7 +7,7 @@ import type { AnalysisRecord } from "../src/lib/types";
 const record = (id: string, extra: Record<string, unknown> = {}) =>
   ({ id, created_at: "2026-12-10T22:00:00Z", report: { verdict: { rating: "mixed", trust_score: 55 } }, ...extra }) as unknown as AnalysisRecord;
 
-describe("finished scoops kept while the app is open", () => {
+describe("finished reviews kept while the app is open", () => {
   it("are found by the id they were opened by and their own", () => {
     const r = record("rep-1");
     keepRecord("job-1", r);
@@ -29,7 +29,7 @@ describe("finished scoops kept while the app is open", () => {
     expect(keptRecord("many-0")).toBeNull();
     expect(keptRecord("many-39")).not.toBeNull();
   });
-  it("know when a scoop fetched again hasn't changed", () => {
+  it("know when a review fetched again hasn't changed", () => {
     expect(sameRecord(record("a", { n: 1 }), record("a", { n: 1 }))).toBe(true);
     expect(sameRecord(record("a", { n: 1 }), record("a", { n: 2 }))).toBe(false);
     expect(sameRecord(record("a"), record("b"))).toBe(false);
@@ -47,9 +47,9 @@ describe("finished scoops kept while the app is open", () => {
     prefetchRecord(null, "other");
     expect(keptRecord("other")).toBeNull();
   });
-  it("are only ever finished scoops: what the server sends for one still being written is left out", async () => {
-    // The server answers a scoop still being written with { status: "running" } (HTTP 202). Kept as if
-    // it were the scoop, drawing it crashed the app when HQ's in-progress line was tapped (December 2026).
+  it("are only ever finished reviews: what the server sends for one still being written is left out", async () => {
+    // The server answers a review still being written with { status: "running" } (HTTP 202). Kept as if
+    // it were the review, drawing it crashed the app when HQ's in-progress line was tapped (December 2026).
     expect(isRecord({ status: "running" })).toBe(false);
     expect(isRecord(null)).toBe(false);
     expect(isRecord({ id: "x", report: null })).toBe(false);
@@ -57,7 +57,7 @@ describe("finished scoops kept while the app is open", () => {
     keepRecord("still-running", { status: "running" } as unknown as AnalysisRecord);
     expect(keptRecord("still-running")).toBeNull();
     expect(keptRecord(undefined)).toBeNull();
-    // Fetched ahead (tapping the line, or a row): kept only once it's a finished scoop.
+    // Fetched ahead (tapping the line, or a row): kept only once it's a finished review.
     const answers = { report: async () => ({ status: "running" }) } as unknown as Client;
     const refuses = { report: async () => Promise.reject(new Error("still being written")) } as unknown as Client;
     prefetchRecord(answers, "early-1");
@@ -66,22 +66,22 @@ describe("finished scoops kept while the app is open", () => {
     expect(keptRecord("early-1")).toBeNull();
     expect(keptRecord("early-2")).toBeNull();
   });
-  it("keep how each scoop's screen was laid out", () => {
+  it("keep how each review's screen was laid out", () => {
     keepLayout("lay", { boxH: 420, parts: { head: 77, inside: 340 } });
     expect(keptLayout("lay")).toEqual({ boxH: 420, parts: { head: 77, inside: 340 } });
     expect(keptLayout("nope")).toBeNull();
   });
 });
 
-describe("running scoops' headlines, as their screens last drew them", () => {
-  it("are found by the scoop's id, the latest one kept", () => {
-    keepHead("job-9", { subject: "Getting the scoop…" });
+describe("running reviews' headlines, as their screens last drew them", () => {
+  it("are found by the review's id, the latest one kept", () => {
+    keepHead("job-9", { subject: "Getting the review…" });
     keepHead("job-9", { subject: "Coofandy Knit Shirt Ad" });
     expect(keptHead<{ subject: string }>("job-9")?.subject).toBe("Coofandy Knit Shirt Ad");
     expect(keptHead("nope")).toBeNull();
     expect(keptHead(null)).toBeNull();
   });
-  it("give a running scoop's title once its report has named it", () => {
+  it("give a running review's title once its report has named it", () => {
     keepHead("job-t", { subject: UNNAMED_TITLE });
     expect(keptTitle("job-t")).toBeNull();
     keepHead("job-t", { subject: "Shark on Flooded I-95" });

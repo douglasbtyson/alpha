@@ -38,7 +38,7 @@ export interface Branch3D {
   icon: string;
   /** The color of the branch and its screen's edge. */
   color: string;
-  /** Draw attention to this branch (the step a running scoop is on). */
+  /** Draw attention to this branch (the step a running review is on). */
   glow?: boolean;
   /**
    * Shown on the card under its name instead of the badge: a few scores side by side, or a few short
@@ -48,37 +48,37 @@ export interface Branch3D {
 }
 
 export interface Head3D {
-  /** Next to the title, with no circle: the score, or "…" while scooping. */
+  /** Next to the title, with no circle: the score, or "…" while reviewing. */
   value: string;
   color: string;
   soft: string;
-  /** What was scooped. */
+  /** What was reviewed. */
   subject: string;
-  /** A small line under the subject (while scooping: how long it has taken; once done: the verdict in words). */
+  /** A small line under the subject (while reviewing: how long it has taken; once done: the verdict in words). */
   sub?: string;
   /** The small line's color, when it isn't gray (the verdict's color). */
   subColor?: string;
-  /** A gray line under that, once done: how sure, and when the scoop ran ("High confidence · Dec 5, 3:42 PM"). */
+  /** A gray line under that, once done: how sure, and when the review ran ("High confidence · Dec 5, 3:42 PM"). */
   dateline?: string;
   thumbnail?: string;
-  /** The picture from the server's list (with its key), for a headline drawn before the scoop has loaded. */
+  /** The picture from the server's list (with its key), for a headline drawn before the review has loaded. */
   thumbnailSource?: { uri: string; headers?: Record<string, string> };
   /**
-   * The scoop's portrait, from your troonooz server: the upright picture of its subject (the
+   * The review's portrait, from your troonooz server: the upright picture of its subject (the
    * product's or post's own picture, or the screenshot cropped to it; the owner asked for this in
    * December 2026). Shown at the top left in place of the small picture of the whole screenshot.
    */
   portrait?: { uri: string; headers?: Record<string, string> };
-  /** Tapping the picture opens what was scooped, full size. */
+  /** Tapping the picture opens what was reviewed, full size. */
   onOpenImage?(): void;
   /** Read out for the score, e.g. "Trust score 72, Mostly trustworthy". */
   label: string;
-  /** A scoop still running: the score pulses. */
+  /** A review still running: the score pulses. */
   working?: boolean;
 }
 
 /**
- * A child screen under a finished scoop's screen: Ask AI, or its alternatives (Similar Products,
+ * A child screen under a finished review's screen: Ask AI, or its alternatives (Similar Products,
  * Trending Posts). Tap it and the next screen grows out of it, underneath, with
  * what it holds.
  */
@@ -99,7 +99,7 @@ interface Props {
   /** The open branch's details: shown on that branch's own screen, under its title, once it has turned to the front. */
   detail?: ReactNode;
   /**
-   * Everything about the scoop, on the subject's own screen under its title (a finished scoop: its
+   * Everything about the review, on the subject's own screen under its title (a finished review: its
    * briefing). Given at all (even null, while a child's screen is open), there is no trunk or ring:
    * the subject's screen is as wide as the phone allows and hangs from its top edge.
    */
@@ -113,7 +113,7 @@ interface Props {
   kidDetail?: ReactNode;
   /** Told when a drag starts turning the tree and when it ends, so the page doesn't scroll meanwhile. */
   onSteering?(steering: boolean): void;
-  /** False: sideways drags don't turn the tree (a new scoop's screen). It still sways. */
+  /** False: sideways drags don't turn the tree (a new review's screen). It still sways. */
   steerable?: boolean;
   /** Tapping the subject's screen with no branch or child open. */
   onHead?(): void;
@@ -124,9 +124,9 @@ interface Props {
    */
   onTurn?(turn: number, tip: number): void;
   /**
-   * A scoop's screen joined to HQ (the owner asked for this in December 2026; lib/travel.ts): the
-   * scoop's id, and which side of HQ it sits on (`side`: 1, a product scoop, to the right, with My
-   * HQ on its left; -1, a post scoop, to the left, with HQ on its right). A short piece of the arm
+   * A review's screen joined to HQ (the owner asked for this in December 2026; lib/travel.ts): the
+   * review's id, and which side of HQ it sits on (`side`: 1, a product review, to the right, with My
+   * HQ on its left; -1, a post review, to the left, with HQ on its right). A short piece of the arm
    * to HQ shows on the screen's side facing HQ, near the top of its title, always at the same
    * height (`TRAVEL.attach`); the page around it carries the move to and from HQ.
    */
@@ -137,7 +137,7 @@ interface Props {
    * unfold again when it's false. "now": folded at once, with no animation (out of sight).
    */
   collapsed?: boolean | "now";
-  /** How this scoop's screen was laid out before, so it's right from its first frame (a drawing of it during a move). */
+  /** How this review's screen was laid out before, so it's right from its first frame (a drawing of it during a move). */
   initialLayout?: TreeLayout | null;
   /** Told how the screen is laid out, once measured. */
   onLayoutKnown?(layout: TreeLayout): void;
@@ -185,7 +185,7 @@ const KID_MS = 250;
  * folds up into the title in FOLD_MS, a light running down the arm as it goes, and the child's own
  * screen grows out of the child in KID_OPEN_MS, starting once the fold is KID_AFTER of the way
  * (0.6 × 250 + 350 = 500 ms), a scan line riding each moving edge. The arms and children hang from
- * the scoop screen's bottom edge the whole way. Closing runs it backward in the same time: the
+ * the review screen's bottom edge the whole way. Closing runs it backward in the same time: the
  * child's screen shrinks away (KID_CLOSE_MS), then the briefing unfolds (FOLD_MS).
  */
 export const FOLD_MS = 250;
@@ -203,7 +203,7 @@ const SLIDE_MS = 110;
 const BOX_BORDER = 1.5;
 
 /**
- * How a scoop's screen is laid out with just its headline, its briefing folded away (as it moves to
+ * How a review's screen is laid out with just its headline, its briefing folded away (as it moves to
  * and from HQ), from how it was laid out whole; null until its title has been measured.
  */
 export function headOnly(layout: TreeLayout | null): TreeLayout | null {
@@ -349,7 +349,7 @@ interface Spin {
 }
 
 /**
- * The scoop in 3D: what was scooped on a glass screen at the top of a trunk, and every branch on a
+ * The review in 3D: what was reviewed on a glass screen at the top of a trunk, and every branch on a
  * glass screen of its own, spreading out in a ring at the same height underneath it. The screens
  * are see-through and have a little thickness, and they turn in 3D with the tree. On its own the
  * tree sways very slightly and slowly (never more than 5°). Drag it sideways to turn it and up or
@@ -361,7 +361,7 @@ interface Spin {
  * still while the tree sways behind it, and turns a little when the tree is dragged. Tap its title
  * (or the subject) to close it. New branches grow out from the trunk.
  *
- * A finished scoop has no trunk or ring (`inside`): its briefing is on the subject's own screen,
+ * A finished review has no trunk or ring (`inside`): its briefing is on the subject's own screen,
  * under its title, and that screen hangs from its top edge. Under it hang its child screens (`kids`),
  * joined to the middle of its bottom edge by 3D pipes that run only straight down and straight
  * across, like a family tree's lines. Tap one and it lights up, the other
@@ -434,7 +434,7 @@ export function Tree3D({
   goalH.current = openH;
   const fit = useRef(openH);
 
-  // ---- A finished scoop's children ----
+  // ---- A finished review's children ----
   // Which child's screen is open (or opening, or closing), and how far open it is (0–1).
   const kidWant = useRef(kid);
   kidWant.current = kid;
@@ -446,7 +446,7 @@ export function Tree3D({
   kidGoals.current = kids.map((k) => ({ id: k.id, o: collapsed ? 0 : kid && kid !== k.id ? DIM : 1, on: kid === k.id ? 1 : 0 }));
   const collapsedNow = useRef(collapsed);
   collapsedNow.current = collapsed;
-  // Children there from the start show at once; ones that arrive later (when a running scoop
+  // Children there from the start show at once; ones that arrive later (when a running review
   // finishes, on the same screen) fade in.
   const born = useRef(false);
   for (const g of kidGoals.current) if (!kidAnim.current.has(g.id)) kidAnim.current.set(g.id, { o: born.current && !reduceMotion ? 0 : g.o, on: g.on });
@@ -715,7 +715,7 @@ export function Tree3D({
   );
   // Tapping the child whose screen is open only shows the tap (it presses in, with the same tick),
   // and its screen stays as it is (the owner asked for this in December 2026): its ✕, or the
-  // scoop's own screen, closes it.
+  // review's own screen, closes it.
   const [pulse, setPulse] = useState<string | null>(null);
   const pulseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tapOpenKid = useCallback((id: string) => {
@@ -783,7 +783,7 @@ export function Tree3D({
   });
 
   // The subject's screen turns and leans a little less than the rest, about its top edge when it
-  // hangs (a finished scoop) and its bottom edge when it stands on the trunk.
+  // hangs (a finished review) and its bottom edge when it stands on the trunk.
   const subjectYaw = GLASS.subjectFollow * yawDeg;
   const subjectPitch = GLASS.subjectFollow * pitchDeg - GLASS.leanBack;
   const subjectPose = panePose(subjectYaw, subjectPitch);
@@ -1068,7 +1068,7 @@ export function Tree3D({
     );
   }
 
-  // The children, joined to the scoop's screen by 3D pipes that run straight down and straight
+  // The children, joined to the review's screen by 3D pipes that run straight down and straight
   // across, like a family tree's lines: down from the middle of its bottom edge, across, and down to
   // the middle of each child's top edge. The open one lights up, and its pipe is the way you just
   // came: violet at the subject, blue at the child; the other one and its pipe fade.
@@ -1083,13 +1083,13 @@ export function Tree3D({
     const litJoints: ReactNode[] = [];
     const tops: ReactNode[] = [];
     let footColor = metal;
-    // The pipe across runs this far down, between the scoop's screen and the children.
+    // The pipe across runs this far down, between the review's screen and the children.
     const barY = foot.y + (kidTop - foot.y) * CHILDREN.bar;
     const tee = { x: foot.x, y: barY };
     const routes = kidAt.map((q) => elbowPath(foot, q.end, barY));
-    // The pipe down from the scoop's screen is shared, so it's drawn once, at full strength.
+    // The pipe down from the review's screen is shared, so it's drawn once, at full strength.
     const shared = kidAt.some((q) => Math.abs(q.end.x - foot.x) >= 0.5);
-    // The pipe down from the scoop's screen and its collar fade with the children (folded to its headline).
+    // The pipe down from the review's screen and its collar fade with the children (folded to its headline).
     const kidsO = Math.max(0, ...kidAt.map((q) => kidAnim.current.get(q.k.id)?.o ?? 1));
     if (shared) {
       pipes.push(<Pipe key="trunk" a={foot} b={tee} color={metal} opacity={kidsO} />);
@@ -1147,7 +1147,7 @@ export function Tree3D({
       );
       if (on > 0.5) footColor = c.hue.violet;
     });
-    // Where the pipe leaves the scoop's screen: a collar on its bottom edge.
+    // Where the pipe leaves the review's screen: a collar on its bottom edge.
     tops.push(<Collar key="foot" at={{ x: foot.x, y: foot.y + COLLAR_H / 2 }} color={footColor} opacity={kidsO} />);
     armNodes.push(...pipes, ...joints, ...litPipes, ...litJoints, ...tops);
   }
@@ -1237,8 +1237,8 @@ export function Tree3D({
   }
 
   // The arm to HQ (the owner asked for this in December 2026; lib/travel.ts): a short piece of it
-  // runs in from the phone's edge on HQ's side (the left for a product scoop, the right for a post
-  // scoop) to the subject's screen, meeting it near the top of its title, always at the same height
+  // runs in from the phone's edge on HQ's side (the left for a product review, the right for a post
+  // review) to the subject's screen, meeting it near the top of its title, always at the same height
   // (`TRAVEL.attach`). The page around the stage draws the rest of it while moving to or from HQ.
   const hqId = hq?.id ?? null;
   const hqSide: Side = hq?.side ?? 1;
@@ -1379,7 +1379,7 @@ function CardText({ branch: b, k }: { branch: Branch3D; k: number }) {
 }
 
 /**
- * A child of a finished scoop (Ask AI, Similar Products, Trending Posts) on a small glass
+ * A child of a finished review (Ask AI, Similar Products, Trending Posts) on a small glass
  * screen under it, with just its name. It hangs on its arm, so it turns and leans about its top edge,
  * like the subject's screen. Open (`on`, 0–1), it lights up: brighter glass and a thicker edge.
  */
@@ -1417,7 +1417,7 @@ function ChildBox({
       <Edge left={left} top={top} width={width} height={height} radius={KID_RADIUS} line={1.5} pose={pose} color={look.edge} back={look.back} origin={origin} opacity={opacity} />
       <Pressable
         onPress={onPress}
-        // Faded away (its scoop folded to just its headline), it can't be tapped or read out.
+        // Faded away (its review folded to just its headline), it can't be tapped or read out.
         disabled={opacity < 0.05}
         importantForAccessibility={opacity < 0.05 ? "no-hide-descendants" : "auto"}
         accessibilityElementsHidden={opacity < 0.05}
@@ -1452,7 +1452,7 @@ function ChildBox({
   );
 }
 
-/** The top of the tree: what was scooped, with its score, on a glass screen that stays put. */
+/** The top of the tree: what was reviewed, with its score, on a glass screen that stays put. */
 function SubjectBox({
   head,
   x,
@@ -1479,7 +1479,7 @@ function SubjectBox({
   pose: PanePose;
   /** A full screen (everything on it) hangs from its top edge; otherwise it stands on the trunk. */
   hangs: boolean;
-  /** Everything about the scoop, under its title. */
+  /** Everything about the review, under its title. */
   inside?: ReactNode;
   insideOpacity: number;
   /** How much of the briefing shows, as it folds away into the title (all of it when missing). */
@@ -1560,7 +1560,7 @@ function SubjectBox({
             disabled={!head.onOpenImage}
             hitSlop={6}
             accessibilityRole="imagebutton"
-            accessibilityLabel="What was scooped"
+            accessibilityLabel="What was reviewed"
             accessibilityHint={head.onOpenImage ? "Opens it full size" : undefined}
           >
             <Image source={head.portrait ?? (head.thumbnail ? { uri: head.thumbnail } : head.thumbnailSource!)} style={[styles.thumb, { backgroundColor: c.surface2 }]} resizeMode="cover" />
@@ -1581,7 +1581,7 @@ function SubjectBox({
             </Text>
           ) : null}
         </View>
-        {/* The score on its own, in the verdict's color, with no circle around it (the owner asked for this in December 2026). It pulses while scooping. */}
+        {/* The score on its own, in the verdict's color, with no circle around it (the owner asked for this in December 2026). It pulses while reviewing. */}
         <Animated.View
           style={[styles.scoreBox, head.working && !reduceMotion ? { opacity: pulse.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.4, 1] }) } : null]}
           accessible
@@ -1597,7 +1597,7 @@ function SubjectBox({
           </Text>
         </Animated.View>
       </Pressable>
-      {/* Everything about the scoop, under its title on this same screen. It folds away into the title
+      {/* Everything about the review, under its title on this same screen. It folds away into the title
           while a child's screen is open, a scan line riding its edge. */}
       {inside ? (
         <View
@@ -1655,7 +1655,7 @@ const styles = StyleSheet.create({
   kidTitle: { fontSize: 14.5, fontWeight: "800", lineHeight: 19, textAlign: "center" },
   closedKid: { position: "absolute", left: 0, top: 0, justifyContent: "center", alignItems: "center", paddingHorizontal: 12 },
   flex: { flex: 1 },
-  // The scoop's portrait: upright (3:4), at the top left (the owner asked for this in December 2026).
+  // The review's portrait: upright (3:4), at the top left (the owner asked for this in December 2026).
   thumb: { width: 57, height: 76, borderRadius: 9 },
   boxText: { flex: 1, gap: 2 },
   subject: { fontSize: 16, fontWeight: "800", lineHeight: 21 },

@@ -46,7 +46,7 @@ describe("trust score colors", () => {
 });
 
 describe("the title bar's Media or Market", () => {
-  it("says Media on a post scoop and Market on a product scoop, and keeps the logo otherwise", () => {
+  it("says Media on a post review and Market on a product review, and keeps the logo otherwise", () => {
     expect(barWordFor("posts")).toBe("Media");
     expect(barWordFor("products")).toBe("Market");
     expect(barWordFor("nothing")).toBeNull();
@@ -88,7 +88,7 @@ describe("HQ's search box", () => {
     expect(matchesSearch(s, "   ")).toBe(true);
     expect(matchesSearch(scoop("b", "Crème Brûlée Recall", at(9, 8)), "creme brulee")).toBe(true);
     expect(foldForSearch("Café")).toBe("cafe");
-    // An older scoop with no title is found by the title made from its headline.
+    // An older review with no title is found by the title made from its headline.
     expect(matchesSearch(scoop("c", "", at(1, 9), { headline: "Mostly accurate: Dallas airport iPad theft" }), "dallas ipad")).toBe(true);
   });
 
@@ -98,7 +98,7 @@ describe("HQ's search box", () => {
     const other = scoop("x", "90%-Off Designer Handbags", at(8, 12));
     expect(searchResults([recent, other], null, "shark").map((r) => r.id)).toEqual(["new"]);
     expect(searchResults([recent, other], [old, recent], "shark").map((r) => r.id)).toEqual(["new", "old"]);
-    // A server from before search sends its newest scoops whatever was typed: they're still matched here.
+    // A server from before search sends its newest reviews whatever was typed: they're still matched here.
     expect(searchResults([recent], [other, recent], "shark").map((r) => r.id)).toEqual(["new"]);
   });
 });

@@ -3,11 +3,11 @@ import type { SetupStep } from "../lib/setup";
 import { useColors } from "../lib/theme";
 
 /**
- * Each step of the double-tap scoop setup with a mark (✓ done, ! needs doing, ? can't tell) and
+ * Each step of the double-tap review setup with a mark (✓ done, ! needs doing, ? can't tell) and
  * what it's doing. With `direct` (Settings' card and the reminder as troonooz opens), every step
  * that isn't done shows its own link under it ("Add the troonooz shortcut ›") and what's left to
  * tap after: one tap on the row does the step, or as much of it as iOS lets an app do (the owner
- * asked for a link for each step in December 2026). Without it (the top of the Double-tap scoop
+ * asked for a link for each step in December 2026). Without it (the top of the Double-tap review
  * page), each step that isn't done has a "Go to step" link to its card further down that page.
  */
 export function SetupChecklist({ steps, onGo, direct }: { steps: SetupStep[]; onGo(step: SetupStep): void; direct?: boolean }) {

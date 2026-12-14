@@ -1,9 +1,9 @@
 /**
- * Refocus (the owner asked for it in December 2026): on a post or product scoop, Ask AI
- * has a "Correct the focus of this scoop" button. It offers 1–3 other things the material might
+ * Refocus (the owner asked for it in December 2026): on a post or product review, Ask AI
+ * has a "Correct the focus of this review" button. It offers 1–3 other things the material might
  * have been meant to be about (the report's `other_foci`, or for older reports a few built from the
- * rest of it), and a field to write the right focus; troonooz then scoops the same screenshot again
- * about that, as a new scoop (`POST /api/reports/:id/refocus`), and the new scoop opens. No React
+ * rest of it), and a field to write the right focus; troonooz then reviews the same screenshot again
+ * about that, as a new review (`POST /api/reports/:id/refocus`), and the new review opens. No React
  * Native imports, so it is unit-tested.
  */
 import type { Report } from "./types";
@@ -19,7 +19,7 @@ const sellsSomething = (r: Report) => Boolean(r.vendor || r.product) || SELLING.
 const one = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
 const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-/** Whether a scoop can be refocused: posts and products, not one with nothing to verify. */
+/** Whether a review can be refocused: posts and products, not one with nothing to verify. */
 export function canRefocus(r: Pick<Report, "verdict">): boolean {
   return r.verdict.rating !== "nothing_to_check";
 }
@@ -27,7 +27,7 @@ export function canRefocus(r: Pick<Report, "verdict">): boolean {
 /**
  * The other focuses Refocus offers: the report's own, or (for reports made before them) a few
  * built from the rest of it: the product, the seller, or the picture for something sold; another
- * claim, the picture, or the account for a post. Never what the scoop is already about.
+ * claim, the picture, or the account for a post. Never what the review is already about.
  */
 export function fociOf(r: Report): string[] {
   const own = (r.other_foci ?? []).map(one).filter(Boolean);
@@ -61,7 +61,7 @@ export function chosenFocus(chosen: string | null, written: string): string {
   return one(written).slice(0, MAX_FOCUS) || one(chosen);
 }
 
-/** What to say when the scoop couldn't be refocused. */
+/** What to say when the review couldn't be refocused. */
 export function refocusProblem(err: unknown): string {
   const status = (err as { status?: unknown } | null)?.status;
   const message = err instanceof Error ? err.message.trim() : "";
@@ -69,5 +69,5 @@ export function refocusProblem(err: unknown): string {
   if (status === 404 && /unknown api route/i.test(message)) {
     return "Refocus needs the latest troonooz on your server. It updates itself, usually within 20 minutes; try again soon.";
   }
-  return message || "Couldn't refocus the scoop just now. Try again in a minute.";
+  return message || "Couldn't refocus the review just now. Try again in a minute.";
 }

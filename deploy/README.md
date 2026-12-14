@@ -8,14 +8,14 @@ What runs on the server, in Docker:
 
 - **tailscale** joins your tailnet and serves troonooz over HTTPS (`serve.json`), as
   `tailscale serve` does on the PC. It adds the Tailscale-User-Login header that keeps each person's
-  scoops apart.
+  reviews apart.
 - **troonooz**, built by GitHub (`.github/workflows/server-image.yml`) as the private image
   `ghcr.io/douglasbtyson/troonooz`. It shares Tailscale's network, so Tailscale reaches it on
   127.0.0.1, which is the only place troonooz trusts that header from.
 
 Everything troonooz keeps is in `/opt/troonooz/data`, the same `data` folder as on the PC. The
 server checks for a newer version every 15 minutes (`update.sh`), so a merge on GitHub is live
-within about 20 minutes, and backs up `data` at 3:30 AM New York time (`backup.sh`). Running scoops finish before troonooz restarts.
+within about 20 minutes, and backs up `data` at 3:30 AM New York time (`backup.sh`). Running reviews finish before troonooz restarts.
 
 The commands below are for PowerShell on your Windows PC. Replace `SERVER_IP` with the IP address on
 your Droplet's page in DigitalOcean.
@@ -63,7 +63,7 @@ A Tailscale auth key is optional: without one, the server is signed in to Tailsc
    `ssh root@SERVER_IP "cd /opt/troonooz && docker compose exec -T tailscale tailscale status"`.
 5. **Keep it signed in**: login.tailscale.com → Machines → **troonooz-cloud** → **…** → **Disable key
    expiry**. Otherwise Tailscale signs it out after a few months.
-6. Open `https://troonooz-cloud.<your tailnet>.ts.net` on the PC and run a scoop. The first load
+6. Open `https://troonooz-cloud.<your tailnet>.ts.net` on the PC and run a review. The first load
    takes about 20 seconds while it gets its certificate.
 
 If Tailscale on the server keeps restarting with "invalid key" in
@@ -83,13 +83,13 @@ ssh root@SERVER_IP "/opt/troonooz/import-data.sh /opt/troonooz/troonooz-data.tgz
 ```
 
 Then, in the iPhone app, menu button → Settings → server address → the troonooz-cloud address.
-Check that HQ lists your scoops, open one, and try Ask AI and Similar Products or Trending Posts.
-Run a scoop from the app with Upload Scoop and check the notification arrives. Then set the
+Check that HQ lists your reviews, open one, and try Ask AI and Similar Products or Trending Posts.
+Run a review from the app with Upload Review and check the notification arrives. Then set the
 server address back to the PC's.
 
 ## 4. Switch over (about 20 minutes)
 
-Pick a time you're not scooping.
+Pick a time you're not reviewing.
 
 1. **Snapshot the server**: DigitalOcean → your Droplet → Snapshots → Take live snapshot.
 2. **Stop troonooz on the PC**: close the troonooz window, then in the troonooz folder:
@@ -108,7 +108,7 @@ Pick a time you're not scooping.
    ```
    ssh root@SERVER_IP "cd /opt/troonooz && docker compose up -d --force-recreate"
    ```
-6. **Check**: double-tap the back of the iPhone. The scoop should run and notify as before; nothing
+6. **Check**: double-tap the back of the iPhone. The review should run and notify as before; nothing
    on the phone changes, because its address now leads to the server.
 7. **Friends**: in Machines, the new **desktop-pk918rb** → … → Share… and send them the invite.
    Shares belong to a machine, so the PC's old share doesn't carry over. Their app's address stays
@@ -118,7 +118,7 @@ Pick a time you're not scooping.
 
 Any time while the PC still has troonooz:
 
-1. Pack the server's data (it includes scoops made since the switch) and bring it to the PC. In the
+1. Pack the server's data (it includes reviews made since the switch) and bring it to the PC. In the
    troonooz folder on the PC:
    ```
    ssh root@SERVER_IP "/opt/troonooz/export-data.sh"
@@ -143,7 +143,7 @@ All of these run on the PC.
 | Change a setting | `ssh root@SERVER_IP` then `nano /opt/troonooz/troonooz.env` (Ctrl+O, Enter, Ctrl+X to save), then `cd /opt/troonooz && docker compose up -d` |
 | Back up now | `ssh root@SERVER_IP /opt/troonooz/backup.sh` |
 | Get a backup | `scp root@SERVER_IP:/opt/troonooz/backups/troonooz-data-2026-12-20.tgz .` (with the date you want) |
-| See the newest scoops' timings | `ssh root@SERVER_IP "ls -t /opt/troonooz/data/reports/*.json \| head"` |
+| See the newest reviews' timings | `ssh root@SERVER_IP "ls -t /opt/troonooz/data/reports/*.json \| head"` |
 
 Settings in `troonooz.env` are the same as in the PC's `.env` (see the main README's
 Configuration). `HOST`, `PORT` and `TROONOOZ_DATA_DIR` are set by `docker-compose.yml`.

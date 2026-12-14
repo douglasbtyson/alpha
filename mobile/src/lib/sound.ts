@@ -8,7 +8,7 @@ import { SOUND, fadeSteps, loopsFor, type Loop } from "./soundPlan";
 
 /**
  * Plays troonooz's sounds (the owner asked for them in December 2026; what plays when is in
- * lib/soundPlan.ts): the background hum, the pulse while a scoop is in progress, the boop when one
+ * lib/soundPlan.ts): the background hum, the pulse while a review is in progress, the boop when one
  * is done, and the zap when a screen is tapped. All four were made for troonooz
  * (scripts/make-sounds.py), so nothing is borrowed from anywhere.
  *
@@ -29,7 +29,7 @@ let lib: AudioLib | null | undefined;
 // True once the iPhone has been told these are ambient sounds: nothing plays before that.
 let ready = false;
 const players: Partial<Record<Name, Player>> = {};
-// Sounds are on unless turned off in Settings; `active`: troonooz is open and on screen; `running`: a scoop is in progress.
+// Sounds are on unless turned off in Settings; `active`: troonooz is open and on screen; `running`: a review is in progress.
 const state = { on: true, active: false, running: false };
 // True once the setting kept on the iPhone has been read: nothing plays before that, so sounds turned off stay off.
 let settled = false;
@@ -163,13 +163,13 @@ export function setSoundActive(active: boolean): void {
   sync();
 }
 
-/** A scoop is in progress, or none is any more: the pulse fades in or out. */
+/** A review is in progress, or none is any more: the pulse fades in or out. */
 export function setSoundRunning(running: boolean): void {
   state.running = running;
   sync();
 }
 
-/** The boop: a scoop in progress has just finished. */
+/** The boop: a review in progress has just finished. */
 export function boop(): void {
   once("boop");
 }

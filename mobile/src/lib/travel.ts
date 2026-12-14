@@ -1,25 +1,25 @@
 /**
- * Moving between HQ and a scoop, in 3D (the owner asked for this in December 2026, then for both
+ * Moving between HQ and a review, in 3D (the owner asked for this in December 2026, then for both
  * screens to stay in view, joined by an arm that runs only straight across, and then for the view to
- * pull back only half as far and never pause on the way). HQ lives in the middle, product scoops
- * to its right and post scoops (and those with nothing to verify) to its left (the owner asked for
+ * pull back only half as far and never pause on the way). HQ lives in the middle, product reviews
+ * to its right and post reviews (and those with nothing to verify) to its left (the owner asked for
  * this in December 2026: `Side`, `sideOf`), each joined to HQ by a 3D pipe: an arm that runs
- * level, straight across, from the end of the scoop's row on its side into the facing side of the
- * scoop's screen, near the top of its title. The row and the title are at different heights on their
- * own screens, so the scoop's screen sits higher or lower than HQ (as far as it takes for the arm
+ * level, straight across, from the end of the review's row on its side into the facing side of the
+ * review's screen, near the top of its title. The row and the title are at different heights on their
+ * own screens, so the review's screen sits higher or lower than HQ (as far as it takes for the arm
  * to run level), and the view travels to it on a slant.
  *
- * Tapping a scoop on HQ sets the view off along the arm in one unbroken move: it pulls back a
- * little and travels across and down (or up), then closes in on the scoop's screen until it fills
- * the phone, without ever stopping on the way. The scoop's screen travels as just its headline,
+ * Tapping a review on HQ sets the view off along the arm in one unbroken move: it pulls back a
+ * little and travels across and down (or up), then closes in on the review's screen until it fills
+ * the phone, without ever stopping on the way. The review's screen travels as just its headline,
  * folded up the way it folds when Similar Products or Trending Posts opens, and unfolds once it's
  * there; going back to HQ, it folds up first, and the same move runs backward. Neither screen
  * fades: both are drawn whole the whole way, HQ inside a glass frame that shows while the view is
- * pulled back, and the scoop as just its glass headline, with no empty screen around it.
+ * pulled back, and the review as just its glass headline, with no empty screen around it.
  *
- * HQ and the scoop are separate screens, so each draws the other as it looks (a stand-in) where it
+ * HQ and the review are separate screens, so each draws the other as it looks (a stand-in) where it
  * sits in the world. The screen the move starts on plays all of it, so nothing it waits for (a
- * screen opening, a scoop loading) can hold it up; once the view is there, the screens change over,
+ * screen opening, a review loading) can hold it up; once the view is there, the screens change over,
  * the other one opening with no animation of its own, looking just as its stand-in did. The move is
  * set off for the other screen as it starts, so one already open underneath can get ready out of
  * sight. No React Native imports, so it is unit-tested.
@@ -28,7 +28,7 @@ import type { Point } from "./tree3d";
 import type { RecordSummary } from "./types";
 
 export const TRAVEL = {
-  /** The gap between HQ and the scoops, in screen widths: the arm crosses it. */
+  /** The gap between HQ and the reviews, in screen widths: the arm crosses it. */
   gap: 0.25,
   /** The whole move, from one screen to the other (ms). */
   ms: 820,
@@ -42,7 +42,7 @@ export const TRAVEL = {
   /** The furthest the view pulls back: the screens never get smaller than this. */
   minScale: 0.3,
   /**
-   * Going back to HQ, the scoop's screen folds up into its headline first; the move sets off this
+   * Going back to HQ, the review's screen folds up into its headline first; the move sets off this
    * share of the way through the fold, as a child's screen grows from part of the way through it.
    */
   foldLead: 0.6,
@@ -50,31 +50,31 @@ export const TRAVEL = {
   settleMs: 420,
   /** The corners of HQ's glass frame while the view is pulled back (points, at full size). */
   corner: 26,
-  /** A scoop's screen's left side is this far from the phone's left edge (Tree3D's FLAT_X). */
+  /** A review's screen's left side is this far from the phone's left edge (Tree3D's FLAT_X). */
   edge: 14,
   /**
-   * How far below the top of a scoop's page its arm meets its screen: the middle of its headline
+   * How far below the top of a review's page its arm meets its screen: the middle of its headline
    * when its title is one line long, and near the top of a longer one. Always the same, so the arm
    * lines up with it before the screen has been seen.
    */
   attach: 54,
   /** A row's right end is this far from the phone's right edge (HQ's list padding). */
   rowInset: 12,
-  /** The middle of HQ's first row, below the top of its page: where the arm goes for a scoop whose row isn't known. */
+  /** The middle of HQ's first row, below the top of its page: where the arm goes for a review whose row isn't known. */
   firstRow: 160,
-  /** Rows (and a scoop's title) nearer than this to the top or bottom of the page have the arm drawn this far in, so it stays on screen. */
+  /** Rows (and a review's title) nearer than this to the top or bottom of the page have the arm drawn this far in, so it stays on screen. */
   margin: 40,
   /** A move set off longer ago than this is forgotten (ms). */
   stale: 5000,
 };
 
 /**
- * Which side of HQ a scoop's screen sits on: product scoops on the right (1), post scoops and
+ * Which side of HQ a review's screen sits on: product reviews on the right (1), post reviews and
  * those with nothing to verify on the left (-1) (the owner asked for this in December 2026).
  */
 export type Side = 1 | -1;
 
-/** The side a scoop's screen sits on, by its kind (`scoopKind` in lib/tree.ts). */
+/** The side a review's screen sits on, by its kind (`scoopKind` in lib/tree.ts). */
 export function sideOf(kind: "products" | "posts" | "nothing"): Side {
   return kind === "products" ? 1 : -1;
 }
@@ -100,27 +100,27 @@ const smooth = (t: number) => {
   return k * k * (3 - 2 * k);
 };
 
-/** How far apart HQ and a scoop's screen are, left edge to left edge (points). */
+/** How far apart HQ and a review's screen are, left edge to left edge (points). */
 export function span(width: number): number {
   return width * (1 + TRAVEL.gap);
 }
 
-/** A move between HQ and a scoop, set off by one screen for the next one to finish. All in the window's points. */
+/** A move between HQ and a review, set off by one screen for the next one to finish. All in the window's points. */
 export interface Trip {
   /** Where it's going. */
   to: "scoop" | "hq";
-  /** The scoop opened (going to it) or left (going to HQ); null: whichever scoop the main screen shows. */
+  /** The review opened (going to it) or left (going to HQ); null: whichever review the main screen shows. */
   id: string | null;
-  /** Which side of HQ the scoop's screen sits on. */
+  /** Which side of HQ the review's screen sits on. */
   side: Side;
-  /** Where the arm leaves HQ: the end of the scoop's row on its side, with HQ as it is (or will be) at rest. */
+  /** Where the arm leaves HQ: the end of the review's row on its side, with HQ as it is (or will be) at rest. */
   row: Point;
-  /** Where the arm meets the scoop's screen, with its page at rest: the side facing HQ, near the top of its headline (`attachPoint`). */
+  /** Where the arm meets the review's screen, with its page at rest: the side facing HQ, near the top of its headline (`attachPoint`). */
   attach: Point;
-  /** HQ's page and the scoop's page. */
+  /** HQ's page and the review's page. */
   hq: Box;
   scoop: Box;
-  /** How far HQ's list is scrolled, as it is (or will be) at rest. A scoop's page is always at its top while moving. */
+  /** How far HQ's list is scrolled, as it is (or will be) at rest. A review's page is always at its top while moving. */
   hqScroll: number;
   /** When the move was set off (ms since 1970). */
   at: number;
@@ -128,19 +128,19 @@ export interface Trip {
 
 /**
  * Where everything is in the world for a move: HQ's page where it is at rest in the window, the
- * scoop's page `off` to the right (or left) and down (up when negative) from where it is at rest, so
- * the arm runs level; and the view, traveling from HQ to the scoop, pulled back most at the middle
+ * review's page `off` to the right (or left) and down (up when negative) from where it is at rest, so
+ * the arm runs level; and the view, traveling from HQ to the review, pulled back most at the middle
  * (the screens `small` there).
  */
 export interface Course {
   width: number;
-  /** Where the scoop's page sits, from its place at rest: one screen and the gap to the right (or left), and down by how far the row is below its title. */
+  /** Where the review's page sits, from its place at rest: one screen and the gap to the right (or left), and down by how far the row is below its title. */
   off: Point;
   /** The middle of the view, which the view pulls back toward. */
   mid: Point;
   /** How small the screens are at the middle of the move. */
   small: number;
-  /** The arm, level: from HQ's row (`x0`) to the scoop's screen (`x1`, left of `x0` for a scoop on the left), at `y`, in the world. */
+  /** The arm, level: from HQ's row (`x0`) to the review's screen (`x1`, left of `x0` for a review on the left), at `y`, in the world. */
   arm: { x0: number; x1: number; y: number };
 }
 
@@ -170,7 +170,7 @@ export function courseOf(trip: Trip, width: number): Course {
 }
 
 /**
- * Where the view is at `p` through the move (0: on HQ, 1: on the scoop): how far it has moved
+ * Where the view is at `p` through the move (0: on HQ, 1: on the review): how far it has moved
  * across and down from HQ (`pan`), and how big the screens are (`scale`). One unbroken move, easing
  * away from one screen and into the other, pulling back as it goes and closing in again, with no
  * pause at the middle.
@@ -189,7 +189,7 @@ export function zoomAt(p: number, k: Course): number {
  * How to draw a screen's page (and whatever it holds of the world) at `p`, as React Native's
  * transform about the middle of the page (translate, then scale): `box` is the page in the window,
  * and `at` where the page's own things sit in the world, from where they are at rest (HQ: none;
- * the scoop's page: `off`). At rest on its own screen, it's no move at all.
+ * the review's page: `off`). At rest on its own screen, it's no move at all.
  */
 export function layerAt(p: number, k: Course, box: Box, at: Point): { x: number; y: number; scale: number } {
   const { pan, scale } = cameraAt(p, k);
@@ -208,7 +208,7 @@ export function seenAt(p: number, k: Course, world: Point): Point {
 }
 
 /**
- * How far HQ's stars, drifted as its list scrolled, have glided back to where a scoop's sky has
+ * How far HQ's stars, drifted as its list scrolled, have glided back to where a review's sky has
  * them (0: as drifted, on HQ at rest; 1: by the middle of the move, and from then on), so the sky
  * doesn't jump when the screens change over.
  */
@@ -221,7 +221,7 @@ const along = (p: number, to: "scoop" | "hq") => clamp01(to === "scoop" ? p : 1 
 
 /**
  * How much of the arm is lit (0–1 of its length), from the end the move starts at: a light runs
- * along it ahead of the view, from the row to the scoop (or back), and gets there just before the
+ * along it ahead of the view, from the row to the review (or back), and gets there just before the
  * middle of the move, where both screens are in view.
  */
 export function armReach(p: number, to: "scoop" | "hq"): number {
@@ -264,7 +264,7 @@ export function sampled(f: (p: number) => number, n = 64): { inputRange: number[
   return { inputRange, outputRange: inputRange.map((p) => f(p)) };
 }
 
-/** Where a row's arm leaves it on a page `height` points tall: its end on the scoop's side (right, or left), kept on screen. */
+/** Where a row's arm leaves it on a page `height` points tall: its end on the review's side (right, or left), kept on screen. */
 export function rowEnd(y: number, width: number, height: number, side: Side = 1): Point {
   const lo = TRAVEL.margin;
   const hi = Math.max(lo, height - TRAVEL.margin);
@@ -272,23 +272,23 @@ export function rowEnd(y: number, width: number, height: number, side: Side = 1)
 }
 
 /**
- * Where the arm meets a scoop's screen, in the window: the side facing HQ (its left side for a
- * scoop on the right, its right side for one on the left), near the top of its title, with its page in
+ * Where the arm meets a review's screen, in the window: the side facing HQ (its left side for a
+ * review on the right, its right side for one on the left), near the top of its title, with its page in
  * `box` (it's always scrolled to the top while moving).
  */
 export function attachPoint(box: Box, width: number, side: Side = 1): Point {
   return { x: side === 1 ? TRAVEL.edge : width - TRAVEL.edge, y: box.top + TRAVEL.attach };
 }
 
-// ---- Dragging away from a scoop, by hand ----
+// ---- Dragging away from a review, by hand ----
 
 /**
  * Swiping between screens moves the view through the 3D sky, along the arm, in step with the finger
  * (the owner asked for this in December 2026: screens must never slide over one another, as the
- * iPhone's own swipe back made them). A drag that starts at either side edge of a scoop's page and
- * goes across sets the view off toward HQ: the scoop folds to its headline as the drag begins, and
+ * iPhone's own swipe back made them). A drag that starts at either side edge of a review's page and
+ * goes across sets the view off toward HQ: the review folds to its headline as the drag begins, and
  * the view pulls back and travels as far as the finger has gone. Let go far enough along, or with
- * a flick, and it carries on to HQ; otherwise it comes back and the scoop unfolds. A drag that
+ * a flick, and it carries on to HQ; otherwise it comes back and the review unfolds. A drag that
  * starts in the middle of the page still turns the tree. Pulling the page well past its top or its
  * bottom and letting go goes to HQ too, so a swipe in any direction does.
  */
@@ -310,7 +310,7 @@ export const SWIPE = {
   /** On HQ, a swipe across this far changes section (points). */
   section: 56,
   /**
-   * A level drag that starts in the middle of a scoop's page turns the tree; once it has gone this
+   * A level drag that starts in the middle of a review's page turns the tree; once it has gone this
    * far across (points), the view sets off for HQ, so a swipe anywhere on the page leaves it.
    */
   takeover: 90,
@@ -333,11 +333,11 @@ export function swipeStarts(dx: number, dy: number, dir: 1 | -1): boolean {
 }
 
 /**
- * Whether a drag on a scoop's page has become a swipe away to HQ, and which way it goes across (1
+ * Whether a drag on a review's page has become a swipe away to HQ, and which way it goes across (1
  * rightward, -1 leftward); null while it hasn't (it turns the tree, or scrolls the page). From a
  * side edge it's a swipe as soon as it goes across; from the middle of the page, once it has turned
  * the tree as far as `SWIPE.takeover`, or straight away when it's quick (the owner asked in December 2026
- * that swiping keeps moving between screens on a scoop's page). `x0`: where the finger came down;
+ * that swiping keeps moving between screens on a review's page). `x0`: where the finger came down;
  * `vx`: how fast it's going across (points per ms).
  */
 export function swipeTakes(x0: number, dx: number, dy: number, vx: number, width: number): 1 | -1 | null {
@@ -350,7 +350,7 @@ export function swipeTakes(x0: number, dx: number, dy: number, vx: number, width
   return far || quick ? (dx > 0 ? 1 : -1) : null;
 }
 
-/** How far through the move a drag `dx` points across has taken the view (0: still on the scoop; never quite 1). */
+/** How far through the move a drag `dx` points across has taken the view (0: still on the review; never quite 1). */
 export function swipeProgress(dx: number, dir: 1 | -1, width: number): number {
   return clamp((dx * dir) / Math.max(1, width * SWIPE.across), 0, 0.97);
 }
@@ -372,22 +372,22 @@ export function sectionSwipe(dx: number, dy: number): -1 | 0 | 1 {
   return dx < 0 ? 1 : -1;
 }
 
-// ---- How HQ looks, for its stand-in on a scoop's screen ----
+// ---- How HQ looks, for its stand-in on a review's screen ----
 
 /**
- * HQ as it was last seen, so a scoop's screen can draw it, whole, during the move: its list, how
+ * HQ as it was last seen, so a review's screen can draw it, whole, during the move: its list, how
  * far it was scrolled, where it was in the window, and how its list is laid out (the room above its
  * header, the header's height, each row's height, the room between rows, all measured).
  */
 export interface HqLook {
-  /** Every scoop on the server's list (for a HQ that opens fresh). */
+  /** Every review on the server's list (for a HQ that opens fresh). */
   reports: RecordSummary[] | null;
-  /** The scoops listed, in the section shown and after the search. */
+  /** The reviews listed, in the section shown and after the search. */
   rows: RecordSummary[];
   scroll: number;
   box: Box | null;
   padTop: number;
-  /** The header (the in-progress block while a scoop runs, the search box, the line over the Trending feed) and the room under it. */
+  /** The header (the in-progress block while a review runs, the search box, the line over the Trending feed) and the room under it. */
   headerH: number;
   rowH: number;
   gap: number;
@@ -426,7 +426,7 @@ export function rowsInView(look: HqLook, scroll: number, h: number): { row: Reco
 }
 
 /**
- * Where the arm leaves HQ for scoop `id`: its row's end on `side` in the window (kept on screen),
+ * Where the arm leaves HQ for review `id`: its row's end on `side` in the window (kept on screen),
  * with the list scrolled `scroll` points and the page in `box`; null when it isn't listed.
  */
 export function rowPoint(look: HqLook, id: string | null, scroll: number, width: number, box: Box, side: Side = 1): Point | null {
@@ -436,15 +436,15 @@ export function rowPoint(look: HqLook, id: string | null, scroll: number, width:
   return { x: end.x, y: end.y + box.top };
 }
 
-/** A scoop's summary as HQ lists it, if it does. */
+/** A review's summary as HQ lists it, if it does. */
 export function summaryOf(id: string | null): RecordSummary | null {
   if (!id) return null;
   return hqSeen.rows.find((r) => r.id === id) ?? hqSeen.reports?.find((r) => r.id === id) ?? null;
 }
 
-// ---- How each scoop's screen looks, for the move to it from HQ ----
+// ---- How each review's screen looks, for the move to it from HQ ----
 
-/** A scoop's screen as it was last seen: which scoop, where its page is, and which side of HQ it sits on. */
+/** A review's screen as it was last seen: which review, where its page is, and which side of HQ it sits on. */
 export interface ScoopLook {
   id: string;
   box: Box | null;
@@ -453,7 +453,7 @@ export interface ScoopLook {
 
 const scoopsSeen = new Map<string, ScoopLook>();
 
-/** Notes how a scoop's screen looks: by its id, or "main" for the main screen (which shows the running or most recent scoop). */
+/** Notes how a review's screen looks: by its id, or "main" for the main screen (which shows the running or most recent review). */
 export function keepScoopLook(key: string, look: ScoopLook): void {
   scoopsSeen.set(key, look);
 }
@@ -485,7 +485,7 @@ export function onSetOff(listener: (trip: Trip) => void): () => void {
   };
 }
 
-/** The move coming to this screen, if there is one: to HQ, or to the scoop `id` (or any scoop, when the move names none). */
+/** The move coming to this screen, if there is one: to HQ, or to the review `id` (or any review, when the move names none). */
 export function tripFor(to: "scoop" | "hq", id: string | null, now = Date.now()): Trip | null {
   const t = pending;
   if (!t || t.to !== to || now - t.at > TRAVEL.stale) return null;
@@ -494,8 +494,8 @@ export function tripFor(to: "scoop" | "hq", id: string | null, now = Date.now())
 }
 
 /**
- * Whether a move goes to this scoop's screen: one that names no scoop goes to the main screen, one
- * that names a scoop to that scoop's own screen.
+ * Whether a move goes to this review's screen: one that names no review goes to the main screen, one
+ * that names a review to that review's own screen.
  */
 export function tripGoesTo(trip: Trip | null, id: string | null, main: boolean, now = Date.now()): boolean {
   if (!trip || trip.to !== "scoop" || now - trip.at > TRAVEL.stale) return false;
@@ -522,7 +522,7 @@ export type Leave = (to: { id: string | null; fresh?: boolean }) => Promise<Trip
 const leavers: { hq: { key: string; leave: Leave } | null; scoop: { key: string; leave: Leave } | null } = { hq: null, scoop: null };
 
 /**
- * The screen on top says how it leaves (HQ, or a scoop's screen); returns a function that stops
+ * The screen on top says how it leaves (HQ, or a review's screen); returns a function that stops
  * it, when that screen is no longer on top.
  */
 export function canLeave(side: "hq" | "scoop", key: string, leave: Leave): () => void {
@@ -532,12 +532,12 @@ export function canLeave(side: "hq" | "scoop", key: string, leave: Leave): () =>
   };
 }
 
-/** How the screen on top leaves, if it's HQ (`hq`) or a scoop's screen (`scoop`) and can. */
+/** How the screen on top leaves, if it's HQ (`hq`) or a review's screen (`scoop`) and can. */
 export function leaverOf(side: "hq" | "scoop"): Leave | null {
   return leavers[side]?.leave ?? null;
 }
 
-/** Whether a route is a scoop's screen (the main screen shows one too). */
+/** Whether a route is a review's screen (the main screen shows one too). */
 export function isScoopScreen(name: string): boolean {
   return name === "index" || name === "report/[id]";
 }

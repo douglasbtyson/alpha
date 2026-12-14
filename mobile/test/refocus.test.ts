@@ -12,7 +12,7 @@ describe("Refocus", () => {
     expect(canRefocus(report(SAMPLE_NOTHING_REPORT))).toBe(false);
   });
 
-  it("offers the report's other focuses, never the scoop's own subject, at most three", () => {
+  it("offers the report's other focuses, never the review's own subject, at most three", () => {
     expect(fociOf(report(SAMPLE_VENDOR_REPORT))).toEqual(SAMPLE_VENDOR_REPORT.other_foci);
     const r = report({ ...SAMPLE_NEWS_REPORT, other_foci: ["Shark on Flooded I-95", "A", "B", "C", "D"] });
     expect(fociOf(r)).toEqual(["A", "B", "C"]);
@@ -36,8 +36,8 @@ describe("Refocus", () => {
   it("says why a refocus couldn't start", () => {
     const old = Object.assign(new Error("Unknown API route."), { status: 404 });
     expect(refocusProblem(old)).toMatch(/latest troonooz/);
-    const kept = Object.assign(new Error("troonooz didn't keep what this scoop was made from."), { status: 409 });
-    expect(refocusProblem(kept)).toBe("troonooz didn't keep what this scoop was made from.");
+    const kept = Object.assign(new Error("troonooz didn't keep what this review was made from."), { status: 409 });
+    expect(refocusProblem(kept)).toBe("troonooz didn't keep what this review was made from.");
     expect(refocusProblem(null)).toMatch(/Try again/);
   });
 });

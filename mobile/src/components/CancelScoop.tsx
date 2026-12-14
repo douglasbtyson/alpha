@@ -8,9 +8,9 @@ import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
 
 /**
- * Cancelling a scoop in progress from HQ (the owner asked for this in December 2026): an orange ✕
- * at the left of the in-progress line asks "Cancel Scoop?" with one button, Yes (tap outside to keep
- * it). Cancelled, the scoop stops on your troonooz server and the same line says "Cancelled scoop"
+ * Cancelling a review in progress from HQ (the owner asked for this in December 2026): an orange ✕
+ * at the left of the in-progress line asks "Cancel Review?" with one button, Yes (tap outside to keep
+ * it). Cancelled, the review stops on your troonooz server and the same line says "Cancelled review"
  * until its ✕ is tapped again (lib/marksStore.ts keeps it on the iPhone). The ✕ and the popup are
  * orange (`c.hue.orange`; the owner asked for orange in place of red in December 2026).
  */
@@ -21,7 +21,7 @@ import { useColors } from "../lib/theme";
  */
 const YES_ORANGE = "#ea580c";
 
-/** The orange ✕ at the left of HQ's in-progress line, while a scoop is in progress or cancelled. Without `onPress`, it's only drawn (a stand-in). */
+/** The orange ✕ at the left of HQ's in-progress line, while a review is in progress or cancelled. Without `onPress`, it's only drawn (a stand-in). */
 export function CancelX({ label, onPress }: { label: string; onPress?(): void }) {
   const c = useColors();
   return (
@@ -38,7 +38,7 @@ export function CancelX({ label, onPress }: { label: string; onPress?(): void })
   );
 }
 
-/** "Cancel Scoop?" with one button, Yes (the owner asked for exactly this), in orange; tapping outside it closes it, keeping the scoop. */
+/** "Cancel Review?" with one button, Yes (the owner asked for exactly this), in orange; tapping outside it closes it, keeping the review. */
 export function CancelPopup({ visible, onYes, onClose }: { visible: boolean; onYes(): void; onClose(): void }) {
   const c = useColors();
   const look = glassLook(c.hue.orange, c.glass, "strong");
@@ -48,7 +48,7 @@ export function CancelPopup({ visible, onYes, onClose }: { visible: boolean; onY
         style={[styles.backdrop, { backgroundColor: c.isDark ? "rgba(2, 4, 12, 0.72)" : "rgba(15, 23, 42, 0.45)" }]}
         onPress={onClose}
         accessibilityRole="button"
-        accessibilityLabel="Keep the scoop"
+        accessibilityLabel="Keep the review"
       >
         <View
           style={[styles.pane, { backgroundColor: c.surface, backgroundImage: look.sheen, borderColor: look.border, boxShadow: look.shadow }]}
@@ -57,7 +57,7 @@ export function CancelPopup({ visible, onYes, onClose }: { visible: boolean; onY
           onAccessibilityEscape={onClose}
         >
           <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
-            Cancel Scoop?
+            Cancel Review?
           </Text>
           <Pressable onPress={onYes} accessibilityRole="button" style={({ pressed }) => [styles.yes, { backgroundColor: YES_ORANGE, opacity: pressed ? 0.8 : 1 }]}>
             <Text style={styles.yesText}>Yes</Text>
@@ -69,7 +69,7 @@ export function CancelPopup({ visible, onYes, onClose }: { visible: boolean; onY
 }
 
 /**
- * Cancels a scoop in progress: the line says "Cancelled scoop" at once, and your troonooz server stops
+ * Cancels a review in progress: the line says "Cancelled review" at once, and your troonooz server stops
  * it. One that finished first just moves into the list instead.
  */
 export function useCancelScoop(): (id: string, title: string | null) => Promise<void> {
@@ -81,7 +81,7 @@ export function useCancelScoop(): (id: string, title: string | null) => Promise<
       keepCancelled({ id, title });
       try {
         await client.cancel(id);
-        // The status banner on other screens doesn't announce it as a scoop that didn't finish.
+        // The status banner on other screens doesn't announce it as a review that didn't finish.
         dismiss(id);
       } catch (err) {
         dropCancelled(id);
@@ -90,8 +90,8 @@ export function useCancelScoop(): (id: string, title: string | null) => Promise<
         if (api?.status === 409) return;
         const old = api?.status === 404 && /unknown api route/i.test(api.message);
         Alert.alert(
-          "Couldn't cancel the scoop",
-          old ? "Your troonooz server learns to cancel scoops with its next update, usually within 20 minutes. Try again soon." : (api?.message ?? "Try again."),
+          "Couldn't cancel the review",
+          old ? "Your troonooz server learns to cancel reviews with its next update, usually within 20 minutes. Try again soon." : (api?.message ?? "Try again."),
         );
       } finally {
         refresh();

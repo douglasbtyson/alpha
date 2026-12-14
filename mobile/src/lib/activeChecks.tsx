@@ -15,7 +15,7 @@ interface ActiveChecks {
   /** The check on screen now (the status banner doesn't repeat it). */
   viewing: string | null;
   setViewing: Dispatch<SetStateAction<string | null>>;
-  /** Other scoops on screen with it, when several run at once (the banner doesn't repeat them either). */
+  /** Other reviews on screen with it, when several run at once (the banner doesn't repeat them either). */
   together: readonly string[];
   setTogether: Dispatch<SetStateAction<readonly string[]>>;
 }
@@ -90,7 +90,7 @@ export function ActiveChecksProvider({ children }: { children: ReactNode }) {
     };
   }, [client, active, tick]);
 
-  // A scoop whose end was on screen (its own page, or with others on one page) isn't announced again
+  // A review whose end was on screen (its own page, or with others on one page) isn't announced again
   // on other screens: seen there, it's dismissed.
   useEffect(() => {
     const seen = seenFinished(jobs, new Set([...(viewing ? [viewing] : []), ...together]), dismissed);

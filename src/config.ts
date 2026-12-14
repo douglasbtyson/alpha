@@ -15,7 +15,7 @@ export interface Config {
   fallbacks: boolean;
   /** Model for quick checks (thorough checks use `model`). */
   quickModel: string;
-  /** Effort for quick checks. Low: quick scoops are about speed, and thinking was most of their wait. */
+  /** Effort for quick checks. Low: quick reviews are about speed, and thinking was most of their wait. */
   quickEffort: Effort;
   /** Max web searches for quick checks. */
   quickSearches: number;
@@ -25,18 +25,18 @@ export interface Config {
    * and it uploads in about a third of the time.
    */
   quickImagePixels: number;
-  /** Model that answers Ask AI questions about a finished scoop. */
+  /** Model that answers Ask AI questions about a finished review. */
   askModel: string;
   /** Effort for Ask AI answers. Low: they are short chat replies, mostly from the report. */
   askEffort: Effort;
-  /** Model that finds Similar Products (with prices and AI Value) and Trending Posts for a finished scoop. */
+  /** Model that finds Similar Products (with prices and AI Value) and Trending Posts for a finished review. */
   findModel: string;
   /** Effort for Trending Posts. Low: they are a few searches and a list. */
   findEffort: Effort;
   /** Effort for Similar Products. High: picking good matches from other brands takes more thought (the owner asked for more in December 2026). */
   productsEffort: Effort;
   /**
-   * Find them ahead of time: the first five Similar Products as soon as a scoop is done, Trending
+   * Find them ahead of time: the first five Similar Products as soon as a review is done, Trending
    * Posts as soon as it's opened, and five more similar products ahead of each Show More, so each is
    * ready when tapped. Off: only when tapped (cheaper, but the reader waits).
    */
@@ -46,7 +46,7 @@ export interface Config {
    * (each look-up costs a few cents, mostly its web searches). 0 turns the feed off.
    */
   feedHours: number;
-  /** Run Opus 5.5 (thorough scoops, and a quick scoop's retry on Opus) in fast mode: faster writing, about twice the price. */
+  /** Run Opus 5.5 (thorough reviews, and a quick review's retry on Opus) in fast mode: faster writing, about twice the price. */
   fastMode: boolean;
   /** Max web searches Claude may run per analysis (0 disables web search). */
   webSearchMaxUses: number;
@@ -58,19 +58,19 @@ export interface Config {
   rdap: boolean;
   /** Shared knowledge base: instant matches and findings from earlier checks. */
   knowledge: boolean;
-  /** Short story check, alongside each scoop, that recognizes a story already scooped from a different screenshot. */
+  /** Short story check, alongside each review, that recognizes a story already reviewed from a different screenshot. */
   storyTriage: boolean;
   /** Notify the troonooz iPhone app when checks started from it finish (Expo push service). */
   push: boolean;
   /** While such a check runs, update its notification at each new stage, at most this often (0: only the verdict). */
   pushStageSeconds: number;
-  /** Model for story triage (low effort). It runs alongside the scoop, so a fast model lets a match cut in early. */
+  /** Model for story triage (low effort). It runs alongside the review, so a fast model lets a match cut in early. */
   triageModel: string;
   /** Where finished reports are persisted as JSON. */
   dataDir: string;
   /** Optional bearer token required on /api requests. */
   apiToken: string | null;
-  /** Keep the scoops of people you share this computer with (through Tailscale) apart from yours and each other's. */
+  /** Keep the reviews of people you share this computer with (through Tailscale) apart from yours and each other's. */
   people: boolean;
   /** Your Tailscale account(s), when troonooz can't read them from Tailscale itself. */
   ownerLogins: string[];
@@ -84,9 +84,9 @@ export interface Config {
   maxImages: number;
   /** Frames sampled from each uploaded video when the server extracts them. */
   videoFrames: number;
-  /** Scoops allowed to run at once; further requests get HTTP 429. */
+  /** Reviews allowed to run at once; further requests get HTTP 429. */
   maxConcurrent: number;
-  /** On a stop or restart, how long running scoops may take to finish before troonooz exits anyway. */
+  /** On a stop or restart, how long running reviews may take to finish before troonooz exits anyway. */
   shutdownSeconds: number;
 }
 

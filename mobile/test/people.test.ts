@@ -16,10 +16,10 @@ const sam: SharedPerson = {
 
 describe("the People card", () => {
   it("says how much someone has used troonooz", () => {
-    expect(usageText(sam)).toBe("Last 30 days: 3 quick scoops, 1 thorough scoop");
-    expect(usageText({ scoops: 1, last_30_days: { quick: 1, thorough: 0 } })).toBe("Last 30 days: 1 quick scoop");
-    expect(usageText({ scoops: 4, last_30_days: { quick: 0, thorough: 2 } })).toBe("Last 30 days: 2 thorough scoops");
-    expect(usageText({ scoops: 9, last_30_days: { quick: 0, thorough: 0 } })).toBe("No scoops in the last 30 days");
+    expect(usageText(sam)).toBe("Last 30 days: 3 quick reviews, 1 thorough review");
+    expect(usageText({ scoops: 1, last_30_days: { quick: 1, thorough: 0 } })).toBe("Last 30 days: 1 quick review");
+    expect(usageText({ scoops: 4, last_30_days: { quick: 0, thorough: 2 } })).toBe("Last 30 days: 2 thorough reviews");
+    expect(usageText({ scoops: 9, last_30_days: { quick: 0, thorough: 0 } })).toBe("No reviews in the last 30 days");
   });
 
   it("names them, with their account and when they last used it", () => {

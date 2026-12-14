@@ -33,7 +33,7 @@ services:
       TROONOOZ_DATA_DIR: /data
     volumes:
       - ./data:/data
-    # Running scoops get up to TROONOOZ_SHUTDOWN_SECONDS (120) to finish before a restart.
+    # Running reviews get up to TROONOOZ_SHUTDOWN_SECONDS (120) to finish before a restart.
     stop_grace_period: 150s
     restart: unless-stopped
     logging:

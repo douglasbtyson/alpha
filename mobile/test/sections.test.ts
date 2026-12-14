@@ -15,7 +15,7 @@ describe("HQ's sections", () => {
     keepSection("hq");
   });
 
-  it("lists post scoops (and those with nothing to verify) in Posts and product scoops in Products; HQ shows the Trending feed unless it's searching", () => {
+  it("lists post reviews (and those with nothing to verify) in Posts and product reviews in Products; HQ shows the Trending feed unless it's searching", () => {
     const all = [product, post, nothing];
     expect(all.filter((s) => inSection(s, "hq"))).toEqual(all);
     expect(all.filter((s) => inSection(s, "posts"))).toEqual([post, nothing]);
@@ -50,10 +50,10 @@ describe("HQ's sections", () => {
     expect(sectionWay("hq", "hq")).toBe(0);
   });
 
-  it("says when a section has no scoops", () => {
-    expect(emptySection("hq", false)).toBe("No scoops yet.");
-    expect(emptySection("posts", true)).toBe("No post scoops yet.");
-    expect(emptySection("products", true)).toBe("No product scoops yet.");
+  it("says when a section has no reviews", () => {
+    expect(emptySection("hq", false)).toBe("No reviews yet.");
+    expect(emptySection("posts", true)).toBe("No post reviews yet.");
+    expect(emptySection("products", true)).toBe("No product reviews yet.");
   });
 });
 
@@ -70,7 +70,7 @@ describe("the trio of spheres", () => {
     expect(s.nameY + TRIO.nameLine / 2).toBeLessThan(s.y - big / 2);
   });
 
-  it("is smaller and against the right edge while a scoop is in progress, inside the room the words leave", () => {
+  it("is smaller and against the right edge while a review is in progress, inside the room the words leave", () => {
     const s = trioSpots(366, 107, true);
     expect(s.k).toBe(TRIO.busy);
     const big = TRIO.size * TRIO.chosen * TRIO.busy;
@@ -89,7 +89,7 @@ describe("the trio of spheres", () => {
     expect(nameMiddle(0, 20, busy, 366)).toBe(busy.xs[0]);
   });
 
-  it("grows and shrinks one sphere after another while a scoop is in progress", () => {
+  it("grows and shrinks one sphere after another while a review is in progress", () => {
     // Each in its own third of the round, and back to its size between turns.
     expect(beatScale(0, 1 / 6)).toBeCloseTo(1 + TRIO.swell, 5);
     expect(beatScale(1, 1 / 6)).toBe(1);

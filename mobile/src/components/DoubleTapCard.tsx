@@ -12,11 +12,11 @@ import { useSetupStatus } from "../lib/setupStatus";
 import { useColors } from "../lib/theme";
 
 /**
- * Settings' Double-tap scoop card: whether each step (notifications, banners, the shortcut, Back
+ * Settings' Double-tap review card: whether each step (notifications, banners, the shortcut, Back
  * Tap) is set up, and under every step that isn't, its own link: one tap asks for notifications,
  * opens troonooz's notification settings, adds the shortcut, or opens the iPhone's Settings for
  * Back Tap (the owner asked for a link for each step in December 2026). A button opens the
- * Double-tap scoop page, which explains each step. `onConnect` goes to where the server's address
+ * Double-tap review page, which explains each step. `onConnect` goes to where the server's address
  * is entered (on this same screen).
  *
  * Once every step is done, the card folds down to one line, "Shortcut setup complete!", with an
@@ -36,7 +36,7 @@ export function DoubleTapCard({ style, onConnect }: { style?: object; onConnect?
   };
 
   if (!notificationsAvailable) {
-    return <Button title="Set up double-tap scoop" kind="secondary" onPress={() => router.push("/backtap")} style={style} />;
+    return <Button title="Set up double-tap review" kind="secondary" onPress={() => router.push("/backtap")} style={style} />;
   }
   if (allSet && !editing) {
     return (
@@ -48,7 +48,7 @@ export function DoubleTapCard({ style, onConnect }: { style?: object; onConnect?
           <Text style={[styles.doneTitle, { color: c.text }]} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
             Shortcut setup complete!
           </Text>
-          <SmallButton title="Edit" hint="Opens the double-tap scoop setup again" onPress={() => fold(true)} />
+          <SmallButton title="Edit" hint="Opens the double-tap review setup again" onPress={() => fold(true)} />
         </View>
       </Card>
     );
@@ -59,15 +59,15 @@ export function DoubleTapCard({ style, onConnect }: { style?: object; onConnect?
     <Card style={style}>
       <View style={styles.head}>
         <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
-          Double-tap scoop
+          Double-tap review
         </Text>
         <Text style={[styles.summary, { color: allSet ? c.tone.good : c.text2 }]} accessibilityLiveRegion="polite">
           {status.summary.text}
         </Text>
-        {allSet ? <SmallButton title="Close" hint="Folds the double-tap scoop setup away" onPress={() => fold(false)} /> : null}
+        {allSet ? <SmallButton title="Close" hint="Folds the double-tap review setup away" onPress={() => fold(false)} /> : null}
       </View>
       <Body muted style={styles.small}>
-        Double-tap the back of your iPhone to get the scoop on what's on screen.{allSet ? "" : " Tap a step's link to do it."}
+        Double-tap the back of your iPhone to review what's on screen.{allSet ? "" : " Tap a step's link to do it."}
       </Body>
       <SetupChecklist
         steps={status.steps}
@@ -83,7 +83,7 @@ export function DoubleTapCard({ style, onConnect }: { style?: object; onConnect?
           style={[styles.extra, { borderTopColor: c.border }]}
         />
       ) : null}
-      <Button title={allSet ? "Open Double-tap scoop" : "Finish setting up"} kind="secondary" onPress={() => router.push("/backtap")} style={styles.gap} />
+      <Button title={allSet ? "Open Double-tap review" : "Finish setting up"} kind="secondary" onPress={() => router.push("/backtap")} style={styles.gap} />
     </Card>
   );
 }

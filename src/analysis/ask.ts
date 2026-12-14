@@ -1,8 +1,8 @@
 /**
- * Ask AI: answers the reader's follow-up questions about a finished scoop, like a chat. Claude gets
- * the scoop's report (everything it found, including what the briefing leaves out), the picture
- * that was scooped when the server kept it, and the conversation so far, and may search the web a
- * couple of times for something the scoop didn't cover. The report and picture come first and are
+ * Ask AI: answers the reader's follow-up questions about a finished review, like a chat. Claude gets
+ * the review's report (everything it found, including what the briefing leaves out), the picture
+ * that was reviewed when the server kept it, and the conversation so far, and may search the web a
+ * couple of times for something the review didn't cover. The report and picture come first and are
  * cached, so each follow-up only pays for what's new.
  */
 import type Anthropic from "@anthropic-ai/sdk";
@@ -31,7 +31,7 @@ export interface AskAnswer {
 /** What the reader can send: a question and the conversation before it, kept short. */
 export const ASK_LIMITS = { question: 500, turns: 12, turnText: 4000, searches: 2, maxTokens: 2000, links: 3 };
 
-/** The part of a stored scoop that Ask AI reads. */
+/** The part of a stored review that Ask AI reads. */
 export interface AskRecord {
   id: string;
   created_at: string;
@@ -42,18 +42,18 @@ export interface AskRecord {
   research?: { queries?: string[] } | unknown;
 }
 
-export const ASK_SYSTEM = `You are troonooz, an assistant that helps people tell whether something they saw online (a post, an article, an ad, a store, a photo, a claim) is trustworthy. The reader has just read troonooz's scoop of it and is asking follow-up questions in a chat on their phone.
+export const ASK_SYSTEM = `You are troonooz, an assistant that helps people tell whether something they saw online (a post, an article, an ad, a store, a photo, a claim) is trustworthy. The reader has just read troonooz's review of it and is asking follow-up questions in a chat on their phone.
 
-The scoop's full report is below, with the picture that was scooped when there is one. Answer from the report first: it holds everything the research found, including details the reader's one-screen briefing leaves out (claims, seller, product, images, website, red and green flags, sources). Use web search only when the question needs something the report doesn't cover, such as newer news, and say what you found and where.
+The review's full report is below, with the picture that was reviewed when there is one. Answer from the report first: it holds everything the research found, including details the reader's one-screen briefing leaves out (claims, seller, product, images, website, red and green flags, sources). Use web search only when the question needs something the report doesn't cover, such as newer news, and say what you found and where.
 
 How to answer:
 - Be brief and direct, like a helpful text message: usually 1-4 short sentences, or a few short bullets when listing steps. Lead with the answer.
 - Plain words, American English (color, analyze, center, gray). No jargon, no headings, no tables, no bold.
-- Be honest about uncertainty: if the scoop couldn't confirm something, say so, and say what would settle it.
+- Be honest about uncertainty: if the review couldn't confirm something, say so, and say what would settle it.
 - Practical help is welcome (how to get a refund, how to report a scam store, how to check a photo), with concrete steps.
 - Don't call the material a screenshot and don't name the device it was captured on; say what it shows.
 - Avoid the word "viral": say how widely it was shared, if known, or "widely shared".
-- If the question has nothing to do with the scoop or with staying safe online, answer briefly if it's harmless, then steer back to the scoop.
+- If the question has nothing to do with the review or with staying safe online, answer briefly if it's harmless, then steer back to the review.
 - The reader sees the trust score as trust_score_the_reader_sees, on troonooz's own scale (a middling 50 in the report shows as 75): quote that number, never report.verdict.trust_score or the section scores.
 - Never make up facts, quotes, numbers, or links.`;
 
@@ -72,7 +72,7 @@ export function askContext(record: AskRecord): string {
     trust_score_the_reader_sees: record.report.verdict.rating === "nothing_to_check" ? undefined : shownScore(record.report.verdict.trust_score),
     report: record.report,
   };
-  return `Here is troonooz's scoop of what the reader saw. The reader's questions follow.\n\n<scoop>\n${JSON.stringify(context, null, 1)}\n</scoop>`;
+  return `Here is troonooz's review of what the reader saw. The reader's questions follow.\n\n<review>\n${JSON.stringify(context, null, 1)}\n</review>`;
 }
 
 /** The conversation so far, cleaned: alternating turns that start with the reader, the newest last. */
@@ -112,7 +112,7 @@ export async function askParams(
       // Without the picture, the report still answers most questions.
     }
   }
-  // The report and picture are the same for every question about this scoop: cache them.
+  // The report and picture are the same for every question about this review: cache them.
   lead.push({ type: "text", text: askContext(record), cache_control: { type: "ephemeral" } });
   const turns = [...history, { role: "user" as const, text: question }];
   const messages: Anthropic.Beta.BetaMessageParam[] = turns.map((t, i) =>
@@ -173,7 +173,7 @@ export function demoAnswer(record: AskRecord, question: string): AskAnswer {
   const lines = [
     `(Sample answer: troonooz is running in demo mode.) You asked: "${question.trim()}".`,
     `The short version: ${r.verdict.headline}.`,
-    issue ? `The main thing the scoop found: ${issue.label ? `${issue.label}: ` : ""}${issue.text}.` : "",
+    issue ? `The main thing the review found: ${issue.label ? `${issue.label}: ` : ""}${issue.text}.` : "",
     r.recommendations[0] ? `What to do: ${r.recommendations[0]}` : "",
   ];
   const source = r.sources[0];

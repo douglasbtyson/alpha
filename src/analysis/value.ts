@@ -1,6 +1,6 @@
 /**
  * AI Value: a 1-10 score for how much a product gives you for its price, compared with the other
- * products in the same list (the scooped product and its similar products). The owner asked for it
+ * products in the same list (the reviewed product and its similar products). The owner asked for it
  * in December 2026, for the Similar Products table.
  *
  * It weighs what the product is worth against what it costs:

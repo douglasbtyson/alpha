@@ -1,16 +1,16 @@
 /**
- * Runs the look-ups for a finished scoop's Similar Products and Trending Posts (see
- * analysis/finds.ts) and keeps what they found with the scoop, so each is found once. A look-up
+ * Runs the look-ups for a finished review's Similar Products and Trending Posts (see
+ * analysis/finds.ts) and keeps what they found with the review, so each is found once. A look-up
  * already running is shared: a tap on the child screen while one runs waits for that same one
  * instead of starting another.
  *
  * Similar Products are found five at a time, always one batch ahead of the reader (the owner asked
- * for this in December 2026): the first five as soon as the scoop is done (`find`, started by the
- * scoop itself), the next five when the scoop is opened or Similar Products is tapped (`ahead`),
+ * for this in December 2026): the first five as soon as the review is done (`find`, started by the
+ * review itself), the next five when the review is opened or Similar Products is tapped (`ahead`),
  * and each Show More shows the five found ahead and starts finding the five after them (`more`).
  * Trending Posts work the same way once the reader opens them (the owner asked for Show More there
- * too in December 2026): the first 3-5 are found when the scoop is opened, and five more ahead of
- * each Show More from when Trending Posts is tapped, not before, so a scoop nobody reads further
+ * too in December 2026): the first 3-5 are found when the review is opened, and five more ahead of
+ * each Show More from when Trending Posts is tapped, not before, so a review nobody reads further
  * costs no more. With TROONOOZ_FIND_EARLY off, nothing is found ahead: each is found when tapped.
  */
 import type { Config } from "../config.js";
@@ -50,7 +50,7 @@ export interface FinderDeps {
   images?: AddImages;
 }
 
-/** Which one a finished scoop's second child screen shows; none for a scoop with nothing to verify. */
+/** Which one a finished review's second child screen shows; none for a review with nothing to verify. */
 export function findKindOf(rec: Pick<AnalysisRecord, "report">): FindKind | null {
   if (rec.report.verdict.rating === "nothing_to_check") return null;
   return sellsSomething(rec.report) ? "products" : "trending";
@@ -78,12 +78,12 @@ export class Finder {
     return (kind === "products" ? rec.products : currentTrending(rec.trending)) ?? null;
   }
 
-  /** Whether this server can find them for this scoop (Claude is set up, or it's demo mode). */
+  /** Whether this server can find them for this review (Claude is set up, or it's demo mode). */
   canFind(rec: AnalysisRecord): boolean {
     return Boolean(this.deps.streamer || this.deps.config.demo || rec.demo);
   }
 
-  /** Finds Similar Products (the scooped product and the first five) or Trending Posts for a scoop, or returns them if found before, and keeps them. */
+  /** Finds Similar Products (the reviewed product and the first five) or Trending Posts for a review, or returns them if found before, and keeps them. */
   async find(rec: AnalysisRecord, kind: FindKind, signal?: AbortSignal): Promise<AnalysisRecord> {
     if (this.stored(rec, kind)) return rec;
     return this.once(`${rec.id}:${kind}`, async () => {

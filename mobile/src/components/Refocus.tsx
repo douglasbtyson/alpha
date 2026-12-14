@@ -8,11 +8,11 @@ import { useColors } from "../lib/theme";
 import { tap } from "../lib/tap";
 
 /**
- * Refocus, under Ask AI on a post or product scoop (the owner asked for it in December 2026): a
- * "Correct the focus of this scoop" button. Tapped, it offers 1–3 other things the scoop might have
+ * Refocus, under Ask AI on a post or product review (the owner asked for it in December 2026): a
+ * "Correct the focus of this review" button. Tapped, it offers 1–3 other things the review might have
  * been meant to be about, to pick one, and a field to write the right focus instead; Refocus then
- * scoops the same screenshot again about that, as a new scoop, which opens (`onStarted`). This
- * scoop stays on HQ as it is.
+ * reviews the same screenshot again about that, as a new review, which opens (`onStarted`). This
+ * review stays on HQ as it is.
  */
 export function RefocusPanel({
   reportId,
@@ -26,7 +26,7 @@ export function RefocusPanel({
   client: Client | null;
   foci: string[];
   reduceMotion: boolean;
-  /** The new scoop was started: open it. */
+  /** The new review was started: open it. */
   onStarted(newId: string): void;
   /** The field was tapped: the page scrolls it into view above the keyboard. */
   onFocusInput?(): void;
@@ -72,11 +72,11 @@ export function RefocusPanel({
             setOpen(true);
           }}
           accessibilityRole="button"
-          accessibilityHint="Offers other things this scoop could be about, or lets you write the right one"
+          accessibilityHint="Offers other things this review could be about, or lets you write the right one"
           style={({ pressed }) => [styles.button, { borderColor: withAlpha(c.hue.violet, 0.6), backgroundColor: withAlpha(c.hue.violet, pressed ? 0.22 : c.isDark ? 0.14 : 0.08) }]}
         >
           <Text style={styles.buttonIcon}>{"\u{1F3AF}"}</Text>
-          <Text style={[styles.buttonText, { color: c.text }]}>Correct the focus of this scoop</Text>
+          <Text style={[styles.buttonText, { color: c.text }]}>Correct the focus of this review</Text>
         </Pressable>
       </View>
     );
@@ -86,7 +86,7 @@ export function RefocusPanel({
     <View style={[styles.wrap, styles.panel, { borderColor: withAlpha(c.hue.violet, 0.5), backgroundColor: withAlpha(c.hue.violet, c.isDark ? 0.1 : 0.05) }]}>
       <View style={styles.headRow}>
         <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
-          {"\u{1F3AF}"} What should this scoop be about?
+          {"\u{1F3AF}"} What should this review be about?
         </Text>
         <Pressable
           onPress={() => {
@@ -144,20 +144,20 @@ export function RefocusPanel({
         submitBehavior="blurAndSubmit"
         returnKeyType="done"
         onFocus={onFocusInput}
-        accessibilityLabel="The correct focus of this scoop"
+        accessibilityLabel="The correct focus of this review"
       />
       <Pressable
         onPress={() => void send()}
         disabled={!canSend}
         accessibilityRole="button"
         accessibilityState={{ disabled: !canSend, busy }}
-        accessibilityHint="Scoops it again with this focus, as a new scoop"
+        accessibilityHint="Reviews it again with this focus, as a new review"
         style={({ pressed }) => [styles.send, { backgroundColor: canSend ? c.hue.violet : withAlpha(c.text3, 0.35), opacity: pressed ? 0.8 : 1 }]}
       >
         {busy ? <ActivityIndicator size="small" color="#ffffff" /> : null}
-        <Text style={styles.sendText}>{busy ? "Starting…" : "Refocus the scoop"}</Text>
+        <Text style={styles.sendText}>{busy ? "Starting…" : "Refocus the review"}</Text>
       </Pressable>
-      <Text style={[styles.note, { color: c.text3 }]}>troonooz scoops it again with this focus, as a new scoop. This one stays on HQ.</Text>
+      <Text style={[styles.note, { color: c.text3 }]}>troonooz reviews it again with this focus, as a new review. This one stays on HQ.</Text>
       {problem ? <Text style={[styles.problem, { color: c.tone.warn }]}>{problem}</Text> : null}
     </View>
   );

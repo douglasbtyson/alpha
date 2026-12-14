@@ -1,8 +1,8 @@
 /**
- * HQ's Trending feed (the owner asked for it in December 2026, in place of the list of scoops
+ * HQ's Trending feed (the owner asked for it in December 2026, in place of the list of reviews
  * on HQ, which now live under Posts and Products): recent stories from around the web, chosen
- * by your troonooz server from what you've scooped (GET /api/feed; src/analysis/feed.ts). The feed
- * last loaded is kept while the app is open, so HQ opens with it at once and a scoop's screen
+ * by your troonooz server from what you've reviewed (GET /api/feed; src/analysis/feed.ts). The feed
+ * last loaded is kept while the app is open, so HQ opens with it at once and a review's screen
  * can draw it during the move to HQ. No React Native imports, so it is unit-tested.
  */
 import type { FeedAnswer, FeedStory } from "./types";
@@ -54,6 +54,6 @@ export function feedEmpty(feed: FeedAnswer | null, error: string | null): string
 
 /** What to say when the feed can't be loaded: a server from before the feed doesn't know it. */
 export function feedProblem(err: { message?: string; status?: number; code?: string }): string {
-  if (err.status === 404 || /unknown api route/i.test(err.message ?? "")) return "Trending needs the newest troonooz server, which updates itself, usually within 20 minutes. Your scoops are under Posts and Products.";
+  if (err.status === 404 || /unknown api route/i.test(err.message ?? "")) return "Trending needs the newest troonooz server, which updates itself, usually within 20 minutes. Your reviews are under Posts and Products.";
   return err.message || "troonooz couldn't load Trending.";
 }

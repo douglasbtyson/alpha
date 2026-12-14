@@ -1,4 +1,4 @@
-/** What the scoop-status banner and HQ's in-progress line show (pure, so it is unit-tested). */
+/** What the review-status banner and HQ's in-progress line show (pure, so it is unit-tested). */
 import { OVERALL, label, scoreText, scoreTone, type Tone } from "./labels";
 import { stepFor } from "./progress";
 import { titleOf } from "./title";
@@ -10,7 +10,7 @@ export type BannerState =
   | { kind: "done"; jobId: string; reportId: string; title: string; headline: string; tone: Tone; score: number; rating: string }
   | { kind: "failed"; jobId: string; message: string };
 
-/** The verdict of a scoop that's still being written: it shows as soon as its headline is settled. */
+/** The verdict of a review that's still being written: it shows as soon as its headline is settled. */
 export interface RunningVerdict {
   /** "Likely scam store · 18": the verdict in a few words (or its rating) and the score as shown. */
   title: string;
@@ -23,7 +23,7 @@ export interface RunningVerdict {
 
 /** "Likely scam store · 18", or the rating's word ("Untrustworthy · 18") when there's no tag; the score as shown. */
 function verdictTitle(rating: string, score: number, tag?: string): string {
-  const words = tag?.trim() || (rating ? label(OVERALL, rating)[0] : "Scoop finished");
+  const words = tag?.trim() || (rating ? label(OVERALL, rating)[0] : "Review finished");
   return rating && rating !== "nothing_to_check" ? `${words} · ${scoreText(score, rating)}` : words;
 }
 
@@ -49,8 +49,8 @@ export function keepLastLine(previous: ActiveJob[], latest: ActiveJob[]): Active
 }
 
 /**
- * A scoop in progress's title, as soon as its report names what it's about: from the server's list of
- * running scoops (servers from mid-December 2026 on), or as the scoop's own screen last drew it
+ * A review in progress's title, as soon as its report names what it's about: from the server's list of
+ * running reviews (servers from mid-December 2026 on), or as the review's own screen last drew it
  * (`keptTitle`). Null until then.
  */
 export function runningTitle(job: ActiveJob, keptTitle: (id: string) => string | null = () => null): string | null {
@@ -58,14 +58,14 @@ export function runningTitle(job: ActiveJob, keptTitle: (id: string) => string |
   return named || keptTitle(job.id) || null;
 }
 
-/** A key finding of a scoop in progress: its label ("Domain & owner"; "" for the verdict's headline) and what was found. */
+/** A key finding of a review in progress: its label ("Domain & owner"; "" for the verdict's headline) and what was found. */
 export interface RunningFinding {
   label: string;
   text: string;
 }
 
 /**
- * The newest key finding a scoop in progress has written so far (servers from mid-December 2026 on
+ * The newest key finding a review in progress has written so far (servers from mid-December 2026 on
  * send them), so HQ's in-progress line changes as each is found; before any, the verdict's
  * headline once it's written (the report writes it first; older servers send only that). Null
  * until then.
@@ -78,7 +78,7 @@ export function runningFinding(job: ActiveJob): RunningFinding | null {
 export const SHOWN_FINDINGS = 3;
 
 /**
- * The key findings a scoop in progress has written so far, the newest first (at most
+ * The key findings a review in progress has written so far, the newest first (at most
  * `SHOWN_FINDINGS`), for the three lines HQ's in-progress line gives them (the owner asked for
  * five lines in place of three in December 2026): the newest in full, then the ones before it as
  * far as there's room. Before any, just the verdict's headline once it's written.
@@ -96,16 +96,16 @@ export function runningFindings(job: ActiveJob): RunningFinding[] {
 }
 
 /**
- * What HQ's in-progress line says while scoops are in progress, on five lines (the owner asked
+ * What HQ's in-progress line says while reviews are in progress, on five lines (the owner asked
  * for three in December 2026, and for five soon after): what they're about, the newest one's key
  * findings on three lines, and how far it has got.
  */
 export interface ProgressLine {
-  /** The scoop the ✕ cancels: the newest in progress. */
+  /** The review the ✕ cancels: the newest in progress. */
   id: string;
-  /** Every scoop in progress, newest first. */
+  /** Every review in progress, newest first. */
   ids: string[];
-  /** "Scoop in progress", or how many. */
+  /** "Review in progress", or how many. */
   label: string;
   /** Their titles, newest first, once their reports name them ("Shark on Flooded I-95"). */
   titles: string[];
@@ -122,11 +122,11 @@ export interface ProgressLine {
 }
 
 /**
- * HQ's in-progress line (the owner asked for it in December 2026): "Scoop in progress" (or how
- * many), then the titles of the scoops in progress as soon as their reports name them (the owner
+ * HQ's in-progress line (the owner asked for it in December 2026): "Review in progress" (or how
+ * many), then the titles of the reviews in progress as soon as their reports name them (the owner
  * asked for these in December 2026), newest first; under that, the newest one's key findings as
  * they're written, and how far it has got (the owner asked for these in December 2026). Null when no
- * scoop is in progress.
+ * review is in progress.
  */
 export function progressLine(jobs: ActiveJob[], keptTitle?: (id: string) => string | null): ProgressLine | null {
   const running = jobs.filter((j) => j.status === "running").sort((a, b) => b.started_at.localeCompare(a.started_at));
@@ -135,7 +135,7 @@ export function progressLine(jobs: ActiveJob[], keptTitle?: (id: string) => stri
   return {
     id: top.id,
     ids: running.map((j) => j.id),
-    label: running.length === 1 ? "Scoop in progress" : `${running.length} scoops in progress`,
+    label: running.length === 1 ? "Review in progress" : `${running.length} reviews in progress`,
     titles: running.map((j) => runningTitle(j, keptTitle)).filter((t): t is string => Boolean(t)),
     finding: runningFinding(top),
     findings: runningFindings(top),
@@ -145,15 +145,15 @@ export function progressLine(jobs: ActiveJob[], keptTitle?: (id: string) => stri
   };
 }
 
-/** The in-progress line's last line: how long the newest scoop has run, then its latest step ("24s · Writing the report"). */
+/** The in-progress line's last line: how long the newest review has run, then its latest step ("24s · Writing the report"). */
 export function progressStatus(line: Pick<ProgressLine, "step" | "since">, now: number): string {
-  return `${elapsed(line.since, now)} · ${line.step ?? "Getting the scoop"}`;
+  return `${elapsed(line.since, now)} · ${line.step ?? "Getting the review"}`;
 }
 
 /**
- * The scoop on HQ's in-progress line (`before`) that has just finished with a report of its own,
+ * The review on HQ's in-progress line (`before`) that has just finished with a report of its own,
  * to move down into the list as its new row (the owner asked for this in December 2026): not one
- * scooped before (it has no new row) or one that failed. The newest, if several finished at once.
+ * reviewed before (it has no new row) or one that failed. The newest, if several finished at once.
  */
 export function justFinished(before: ProgressLine | null, jobs: ActiveJob[]): string | null {
   if (!before) return null;
@@ -162,10 +162,10 @@ export function justFinished(before: ProgressLine | null, jobs: ActiveJob[]): st
 }
 
 /**
- * Finished scoops whose end has been on screen (`onScreen`: the scoop's own page, or the scoops shown
+ * Finished reviews whose end has been on screen (`onScreen`: the review's own page, or the reviews shown
  * together with it) and aren't dismissed yet. Seen there, they aren't announced again on other
- * screens: the owner saw banners for scoops they had just watched finish, out of place on other
- * scoops' pages (December 2026).
+ * screens: the owner saw banners for reviews they had just watched finish, out of place on other
+ * reviews' pages (December 2026).
  */
 export function seenFinished(jobs: ActiveJob[], onScreen: ReadonlySet<string>, dismissed: ReadonlySet<string>): string[] {
   return jobs
@@ -175,7 +175,7 @@ export function seenFinished(jobs: ActiveJob[], onScreen: ReadonlySet<string>, d
 
 /**
  * The newest running check wins; otherwise the newest check that finished in the last minute.
- * Checks you're already looking at (`viewing`, a job or report id, and `together`, the scoops on
+ * Checks you're already looking at (`viewing`, a job or report id, and `together`, the reviews on
  * screen with it when several run at once) or dismissed don't show.
  */
 export function bannerFor(
@@ -205,7 +205,7 @@ export function bannerFor(
     .sort((a, b) => (b.finished_at ?? "").localeCompare(a.finished_at ?? ""));
   const last = finished[0];
   if (!last) return { kind: "none" };
-  if (last.status === "error") return { kind: "failed", jobId: last.id, message: last.error ?? "The scoop didn't finish." };
+  if (last.status === "error") return { kind: "failed", jobId: last.id, message: last.error ?? "The review didn't finish." };
   const r = last.result;
   const rating = r?.rating ?? "";
   const score = r?.trust_score ?? 0;
@@ -214,7 +214,7 @@ export function bannerFor(
     kind: "done",
     jobId: last.id,
     reportId: r?.report_id ?? last.id,
-    title: last.status === "matched" ? `Scooped before: ${title}` : title,
+    title: last.status === "matched" ? `Reviewed before: ${title}` : title,
     headline: r?.headline ?? "Tap to see the result.",
     tone: rating ? scoreTone(score, rating) : "neutral",
     score,

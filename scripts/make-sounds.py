@@ -65,7 +65,7 @@ dip[:k] = 0.45 + 0.55 * ramp
 dip[-k:] = 0.45 + 0.55 * ramp[::-1]
 save("hum", hum * dip, 0.5)
 
-# ---- The pulse while a scoop runs: a soft throb, six to a 4-second loop ----
+# ---- The pulse while a review runs: a soft throb, six to a 4-second loop ----
 L = 4.0
 n = int(SR * L)
 t = np.arange(n) / SR
@@ -79,7 +79,7 @@ alt = (np.floor(t / beat) % 2 == 1)
 pulse += alt * env * 0.3 * np.sin(2 * np.pi * 493.88 * t)
 save("pulse", pulse, 0.5)
 
-# ---- The boop when a scoop is done: two soft rising notes ----
+# ---- The boop when a review is done: two soft rising notes ----
 n = int(SR * 0.62)
 t = np.arange(n) / SR
 def note(f, start, decay):

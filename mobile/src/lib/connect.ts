@@ -48,7 +48,7 @@ export function inviteText(server: string): string {
 export interface ConnectVerdict {
   /** Whether to keep this as the app's server. */
   keep: boolean;
-  /** Whether it's ready to scoop. */
+  /** Whether it's ready to review. */
   ok: boolean;
   text: string;
 }
@@ -58,7 +58,7 @@ export function connectVerdict(h: Pick<Health, "app" | "demo" | "claude_configur
   if (h.app !== "troonooz") return { keep: false, ok: false, text: "That address answered, but it isn't a troonooz server." };
   if (h.you?.blocked) return { keep: true, ok: false, text: "Connected, but the owner of this troonooz has turned off your access." };
   if (h.auth_required) return { keep: true, ok: false, text: "Connected, but this server needs its API token. Add it in Settings." };
-  if (!h.claude_configured && !h.demo) return { keep: true, ok: false, text: "Connected, but this server has no Claude API key yet, so it can't scoop. Whoever runs it needs to add one." };
+  if (!h.claude_configured && !h.demo) return { keep: true, ok: false, text: "Connected, but this server has no Claude API key yet, so it can't review. Whoever runs it needs to add one." };
   return { keep: true, ok: true, text: "Connected." };
 }
 

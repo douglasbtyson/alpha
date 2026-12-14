@@ -1,6 +1,6 @@
 /**
- * The 3D evidence tree's geometry: what was scooped sits in a box at the top of a trunk, and every
- * branch of the scoop spreads out from the bottom of the trunk at the same height, in a ring, like
+ * The 3D evidence tree's geometry: what was reviewed sits in a box at the top of a trunk, and every
+ * branch of the review spreads out from the bottom of the trunk at the same height, in a ring, like
  * the spokes of an umbrella. We look down on the ring a little, so the front branches are lower and
  * larger and the back ones higher and smaller, and every branch stays in view. On its own the tree
  * only sways a few degrees (see sway.ts); dragging it turns and tips it, within strict limits (STEER),
@@ -151,25 +151,25 @@ export function edgePoint(from: { x: number; y: number }, to: { x: number; y: nu
 }
 
 /**
- * A finished scoop's child screens, Ask AI and its alternatives (Similar Products or
- * Trending Posts): small glass screens side by side under the scoop's screen, joined to the middle
+ * A finished review's child screens, Ask AI and its alternatives (Similar Products or
+ * Trending Posts): small glass screens side by side under the review's screen, joined to the middle
  * of its bottom edge by 3D pipes that run only straight down and straight across, like the lines of
  * a family tree (the owner asked for this in December 2026, in place of diagonal arms): down from the
- * scoop's screen, across, and down to the middle of each child's top edge. They sit a little in
- * front of the scoop's screen, so when the tree turns they shift a little with it, and the pipes
+ * review's screen, across, and down to the middle of each child's top edge. They sit a little in
+ * front of the review's screen, so when the tree turns they shift a little with it, and the pipes
  * across stretch and shrink. Tapping one opens the next screen under them, grown out of it.
  */
 export const CHILDREN = {
-  /** A child screen's height, and the room above it for the arms, up to the scoop's screen. */
+  /** A child screen's height, and the room above it for the arms, up to the review's screen. */
   h: 46,
   arm: 40,
   /** The widest a child screen gets, the room between two, and their distance from the sides of the phone. */
   maxW: 172,
   gap: 14,
   edge: 14,
-  /** How far in front of the scoop's screen they sit (points). */
+  /** How far in front of the review's screen they sit (points). */
   front: 50,
-  /** Where the pipe across runs: this share of the way down from the scoop's screen to the children. */
+  /** Where the pipe across runs: this share of the way down from the review's screen to the children. */
   bar: 0.5,
   /** The room between the children and the screen one of them opens. */
   open: 22,
@@ -214,7 +214,7 @@ export function elbowPath(from: Point, to: Point, midY = (from.y + to.y) / 2): P
 /**
  * A pipe's route from `from` across to `to` that only runs straight across and straight up or down:
  * straight across when they line up, else across to `midX`, up or down, and across. The arm from
- * HQ to a scoop runs this way.
+ * HQ to a review runs this way.
  */
 export function sidePath(from: Point, to: Point, midX = (from.x + to.x) / 2): Point[] {
   if (Math.abs(to.y - from.y) < 0.5) return [from, { x: to.x, y: from.y }];

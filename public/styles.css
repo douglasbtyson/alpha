@@ -1021,7 +1021,7 @@ input:focus {
   color: var(--text-3);
 }
 
-/* A product scoop's link to the product's page, and the warning under it below 86. */
+/* A product review's link to the product's page, and the warning under it below 86. */
 .product-link {
   color: var(--link);
   text-decoration: none;

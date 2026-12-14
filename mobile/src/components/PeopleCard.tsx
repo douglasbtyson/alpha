@@ -11,11 +11,11 @@ import type { PeopleInfo, SharedPerson } from "../lib/types";
 
 /**
  * Settings' People card. For the owner: everyone they share their computer with through Tailscale
- * (each has their own HQ list of scoops and notifications), how many scoops each has made, and a button to
+ * (each has their own HQ list of reviews and notifications), how many reviews each has made, and a button to
  * turn someone's access off; and, under Invite someone, a link for each step of letting someone in:
  * Tailscale's Machines page (to share the server), App Store Connect (to add them to TestFlight),
  * and the Share sheet with an invite that ends in a connect link, so they have no address to type
- * (the owner asked for a link for each step in December 2026). For anyone else: that their scoops
+ * (the owner asked for a link for each step in December 2026). For anyone else: that their reviews
  * are their own. Hidden when the server is from before people were kept apart, or can't be reached.
  */
 export function PeopleCard({ style }: { style?: object }) {
@@ -54,7 +54,7 @@ export function PeopleCard({ style }: { style?: object }) {
   };
 
   const askToBlock = (p: SharedPerson) =>
-    Alert.alert(`Turn off ${personTitle(p)}'s access?`, "They won't be able to use your troonooz until you turn it back on. Their scoops stay saved on your computer.", [
+    Alert.alert(`Turn off ${personTitle(p)}'s access?`, "They won't be able to use your troonooz until you turn it back on. Their reviews stay saved on your computer.", [
       { text: "Cancel", style: "cancel" },
       { text: "Turn off", style: "destructive", onPress: () => void setBlocked(p, true) },
     ]);
@@ -79,10 +79,10 @@ export function PeopleCard({ style }: { style?: object }) {
     return (
       <Card style={style}>
         <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
-          Your scoops
+          Your reviews
         </Text>
         <Body muted style={styles.small}>
-          This troonooz was shared with you. Only you see your scoops here, and only your iPhone is notified about them.
+          This troonooz was shared with you. Only you see your reviews here, and only your iPhone is notified about them.
         </Body>
         <Text style={[styles.detail, { color: c.text2 }]}>{usageText(info.you)}</Text>
       </Card>
@@ -96,12 +96,12 @@ export function PeopleCard({ style }: { style?: object }) {
       </Text>
       {info.separating ? (
         <Body muted style={styles.small}>
-          Share your computer with someone in Tailscale and they get their own HQ, with their own scoops: they don't see yours, and you don't see theirs. Their scoops are paid from your Claude
+          Share your computer with someone in Tailscale and they get their own HQ, with their own reviews: they don't see yours, and you don't see theirs. Their reviews are paid from your Claude
           account.
         </Body>
       ) : (
         <Body style={[styles.small, { color: c.tone.bad }]}>
-          troonooz can't tell people apart on your computer right now, so anyone you share it with sees your scoops. Check that Tailscale is running on your computer, then restart
+          troonooz can't tell people apart on your computer right now, so anyone you share it with sees your reviews. Check that Tailscale is running on your computer, then restart
           troonooz.
         </Body>
       )}

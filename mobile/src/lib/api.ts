@@ -68,20 +68,20 @@ export function makeClient(server: string, token: string | null) {
     server,
     health: () => request<Health>("/api/health", {}, 8_000),
     // Preview images come separately (thumbs=url), so the list stays a few kilobytes.
-    /** The newest scoops; with `search`, only those it finds (servers before December 2026 ignore it: HQ also matches on the iPhone). */
+    /** The newest reviews; with `search`, only those it finds (servers before December 2026 ignore it: HQ also matches on the iPhone). */
     reports: (limit = 25, search = "") =>
       request<{ reports: RecordSummary[] }>(`/api/reports?limit=${limit}&thumbs=url${search.trim() ? `&q=${encodeURIComponent(search.trim())}` : ""}`).then((r) => r.reports),
     /** An image source for a server path, with the API token when there is one. */
     image: (path: string) => ({ uri: `${server}${path}`, headers: token ? { Authorization: `Bearer ${token}` } : undefined }),
     /**
-     * A finished scoop. One still being written isn't a report yet: the server answers 202 with
-     * `{ "status": "running" }`, which comes back as an ApiError with code "running" (never as the scoop).
+     * A finished review. One still being written isn't a report yet: the server answers 202 with
+     * `{ "status": "running" }`, which comes back as an ApiError with code "running" (never as the review).
      */
     report: (id: string) =>
       request<unknown>(`/api/reports/${encodeURIComponent(id)}`).then((body) => {
         if (isRecord(body)) return body;
-        if ((body as { status?: unknown } | null)?.status === "running") throw new ApiError("This scoop is still being written.", 202, "running");
-        throw new ApiError("Your troonooz server sent something that isn't a scoop.", 200, "not_a_scoop");
+        if ((body as { status?: unknown } | null)?.status === "running") throw new ApiError("This review is still being written.", 202, "running");
+        throw new ApiError("Your troonooz server sent something that isn't a review.", 200, "not_a_scoop");
       }),
     job: (id: string) => request<JobState>(`/api/jobs/${encodeURIComponent(id)}`),
     /** Checks running now or just finished, for the status banner. */
@@ -100,7 +100,7 @@ export function makeClient(server: string, token: string | null) {
     setBlocked: (id: string, blocked: boolean) =>
       request<void>(`/api/people/${encodeURIComponent(id)}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ blocked }) }),
     rerun: (id: string) => request<JobLinks>(`/api/jobs/${encodeURIComponent(id)}/rerun`, { method: "POST" }),
-    /** Cancels a scoop in progress (HQ's orange ✕): 409 when it has already finished; servers from before mid-December 2026 answer 404. */
+    /** Cancels a review in progress (HQ's orange ✕): 409 when it has already finished; servers from before mid-December 2026 answer 404. */
     cancel: (id: string) => request<{ id: string; status: string }>(`/api/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
     dispute: (id: string, note: string) =>
       request<void>(`/api/reports/${encodeURIComponent(id)}/dispute`, {
@@ -108,14 +108,14 @@ export function makeClient(server: string, token: string | null) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ note }),
       }),
-    /** Ask AI: a question about a finished scoop, with the conversation before it. Answers can take a while when troonooz searches. */
+    /** Ask AI: a question about a finished review, with the conversation before it. Answers can take a while when troonooz searches. */
     ask: (id: string, question: string, history: AskTurn[]) =>
       request<AskAnswer>(
         `/api/reports/${encodeURIComponent(id)}/ask`,
         { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, history }) },
         90_000,
       ),
-    /** Refocus: scoop the same material again about what the reader chose or wrote, as a new scoop. */
+    /** Refocus: review the same material again about what the reader chose or wrote, as a new review. */
     refocus: (id: string, focus: string) =>
       request<JobLinks>(
         `/api/reports/${encodeURIComponent(id)}/refocus`,
@@ -123,7 +123,7 @@ export function makeClient(server: string, token: string | null) {
         30_000,
       ),
     /**
-     * Similar Products or Trending Posts for a finished scoop. "view" (opening the scoop) only starts
+     * Similar Products or Trending Posts for a finished review. "view" (opening the review) only starts
      * the look-up and answers at once; "preload" (loading them in the background) and "tap" wait for
      * what's found (it can take half a minute), and only "tap" has more Trending Posts found ahead.
      */
@@ -133,7 +133,7 @@ export function makeClient(server: string, token: string | null) {
     moreProducts: (id: string) => request<FindsAnswer>(`/api/reports/${encodeURIComponent(id)}/products/more`, { method: "POST" }, 120_000),
     /** Show More on Trending Posts: five more posts, answered with the whole list. */
     moreTrending: (id: string) => request<FindsAnswer>(`/api/reports/${encodeURIComponent(id)}/trending/more`, { method: "POST" }, 120_000),
-    /** HQ's Trending feed: recent stories chosen by what you've scooped. `refresh`: ask for new ones. Servers from before it answer 404. */
+    /** HQ's Trending feed: recent stories chosen by what you've reviewed. `refresh`: ask for new ones. Servers from before it answer 404. */
     feed: (refresh = false) => request<FeedAnswer>(`/api/feed${refresh ? "?refresh=1" : ""}`),
     /** Adds more stories to the end of the Trending feed (scrolling past its bottom); `adding` while they're found. Servers from before it answer 404. */
     moreFeed: () => request<FeedAnswer>("/api/feed/more", { method: "POST" }),

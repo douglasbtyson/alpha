@@ -68,24 +68,24 @@ const server = app.listen(config.port, config.host, async (err?: Error) => {
     console.log("DEMO MODE: every analysis returns a fixed sample report. Unset TROONOOZ_DEMO to use Claude.");
   } else {
     console.log(
-      `Thorough scoops: ${config.model} (effort ${config.effort}${config.fastMode && supportsFast(config.model) ? ", fast mode" : ""}). ` +
-        `Quick scoops: ${config.quickModel} (effort ${config.quickEffort}, up to ${Math.min(config.quickSearches, config.webSearchMaxUses)} searches, pictures up to ${(config.quickImagePixels / 1_000_000).toFixed(1)} MP). ` +
-        `Story check: ${config.knowledge && config.storyTriage ? `${config.triageModel}, alongside each scoop` : "off"}. ` +
+      `Thorough reviews: ${config.model} (effort ${config.effort}${config.fastMode && supportsFast(config.model) ? ", fast mode" : ""}). ` +
+        `Quick reviews: ${config.quickModel} (effort ${config.quickEffort}, up to ${Math.min(config.quickSearches, config.webSearchMaxUses)} searches, pictures up to ${(config.quickImagePixels / 1_000_000).toFixed(1)} MP). ` +
+        `Story check: ${config.knowledge && config.storyTriage ? `${config.triageModel}, alongside each review` : "off"}. ` +
         `Ask AI: ${config.askModel} (effort ${config.askEffort}${config.fastMode && supportsFast(config.askModel) ? ", fast mode" : ""}). ` +
-        `Similar Products and Trending Posts: ${config.findModel}${config.fastMode && supportsFast(config.findModel) ? " in fast mode" : ""} (Similar Products at effort ${config.productsEffort}, ${config.findEarly ? "the first five found when a scoop is done and five more ahead of each Show More" : "found when tapped"}; Trending Posts at effort ${config.findEffort}, ${config.findEarly ? "found when a scoop is opened" : "found when tapped"}). Web search ${config.webSearchMaxUses > 0 ? "on" : "off"}.`,
+        `Similar Products and Trending Posts: ${config.findModel}${config.fastMode && supportsFast(config.findModel) ? " in fast mode" : ""} (Similar Products at effort ${config.productsEffort}, ${config.findEarly ? "the first five found when a review is done and five more ahead of each Show More" : "found when tapped"}; Trending Posts at effort ${config.findEffort}, ${config.findEarly ? "found when a review is opened" : "found when tapped"}). Web search ${config.webSearchMaxUses > 0 ? "on" : "off"}.`,
       );
       console.log(
         `HQ's Trending feed: ${config.feedHours > 0 ? `${config.findModel} at effort ${config.findEffort}, found again when HQ is opened and it is more than ${config.feedHours} hours old (TROONOOZ_FEED_HOURS)` : "off (TROONOOZ_FEED_HOURS=0)"}.`,
     );
   }
-  if (!config.people) console.log("People: off (TROONOOZ_PEOPLE=off), so everyone who reaches troonooz shares one list of scoops (HQ in the app).");
+  if (!config.people) console.log("People: off (TROONOOZ_PEOPLE=off), so everyone who reaches troonooz shares one list of reviews (HQ in the app).");
   else if (people.separating) {
     const others = people.list().length;
     console.log(
-      `People: you are ${people.ownerLogin ?? "the owner"} in Tailscale. People you share this computer with get their own scoops${others ? ` (${others} so far)` : ""}.`,
+      `People: you are ${people.ownerLogin ?? "the owner"} in Tailscale. People you share this computer with get their own reviews${others ? ` (${others} so far)` : ""}.`,
     );
   } else {
-    console.log("People: Tailscale couldn't be read, so troonooz can't tell people apart yet: everyone who reaches it shares one list of scoops (HQ in the app). Set TROONOOZ_OWNER_LOGIN to your Tailscale account to fix it.");
+    console.log("People: Tailscale couldn't be read, so troonooz can't tell people apart yet: everyone who reaches it shares one list of reviews (HQ in the app). Set TROONOOZ_OWNER_LOGIN to your Tailscale account to fix it.");
   }
   if (!(await hasFfmpeg())) console.log("ffmpeg not found: raw video uploads need browser-side frame extraction.");
   if (config.apiToken) console.log("API token required for /api requests.");
@@ -108,7 +108,7 @@ server.on("error", (err: NodeJS.ErrnoException) => {
 
 /**
  * A clean stop (Docker sends SIGTERM on every deploy and restart; Ctrl+C sends SIGINT): stop taking
- * new scoops, let the running ones finish for up to TROONOOZ_SHUTDOWN_SECONDS, then close the
+ * new reviews, let the running ones finish for up to TROONOOZ_SHUTDOWN_SECONDS, then close the
  * knowledge base and exit. A second signal stops at once.
  */
 let stopping = false;
@@ -116,9 +116,9 @@ const shutdown = async (signal: string) => {
   if (stopping) process.exit(1);
   stopping = true;
   const running = jobs.runningCount();
-  console.log(`${signal}: stopping troonooz${running ? ` after ${running} running scoop${running === 1 ? "" : "s"} finish (up to ${config.shutdownSeconds}s)` : ""}.`);
+  console.log(`${signal}: stopping troonooz${running ? ` after ${running} running review${running === 1 ? "" : "s"} finish (up to ${config.shutdownSeconds}s)` : ""}.`);
   const left = await jobs.drain(config.shutdownSeconds * 1000);
-  if (left) console.warn(`Stopping with ${left} scoop${left === 1 ? "" : "s"} still running.`);
+  if (left) console.warn(`Stopping with ${left} review${left === 1 ? "" : "s"} still running.`);
   server.close();
   server.closeAllConnections();
   knowledge?.close();

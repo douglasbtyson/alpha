@@ -15,16 +15,16 @@ import { useColors } from "../lib/theme";
 import type { ActiveJob } from "../lib/types";
 import { usePickCheck } from "../lib/usePickCheck";
 
-/** The scoop to show for a job from the server's list: its report once done, else the job itself. */
+/** The review to show for a job from the server's list: its report once done, else the job itself. */
 function checkOf(job: ActiveJob): string {
   return job.status === "done" ? (job.result?.report_id ?? job.id) : job.id;
 }
 
 /**
- * troonooz opens straight into a scoop in 3D: the most recent one that has ended. A scoop in progress
+ * troonooz opens straight into a review in 3D: the most recent one that has ended. A review in progress
  * shows on HQ's top line instead, with no screen of its own (the owner asked for this in December
  * 2026), and the app goes there when one starts (`AutoOpen` in _layout.tsx). HQ (the list of
- * scoops) and Settings are in the title bar.
+ * reviews) and Settings are in the title bar.
  */
 export default function Home() {
   const c = useColors();
@@ -43,7 +43,7 @@ export default function Home() {
       if (!hqLook().open) {
         const search = keptSearch();
         const listed = search.trim() ? searchResults(list, null, search) : list;
-        // (HQ's own section shows the Trending feed, not scoops.)
+        // (HQ's own section shows the Trending feed, not reviews.)
         keepHqLook({ reports: list, rows: showsFeed(keptSection()) ? [] : listed.filter((r) => inSection(r, keptSection())) });
       }
       setLatest(list[0]?.id ?? null);
@@ -60,7 +60,7 @@ export default function Home() {
     }, [load]),
   );
 
-  // When a scoop finishes, it becomes the most recent one.
+  // When a review finishes, it becomes the most recent one.
   const finished = jobs
     .filter((j) => j.status !== "running")
     .map((j) => j.id)
@@ -69,13 +69,13 @@ export default function Home() {
     if (finished) void load();
   }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The newest scoop that has ended, not one in progress (it shows on HQ) or one you cancelled.
+  // The newest review that has ended, not one in progress (it shows on HQ) or one you cancelled.
   const newest = jobs
     .filter((j) => j.status !== "running" && !(j.status === "error" && j.error_code === "cancelled"))
     .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))[0];
   const id = newest ? checkOf(newest) : (latest ?? null);
 
-  // A scoop started here shows in progress on HQ.
+  // A review started here shows in progress on HQ.
   const startCheck = async () => {
     const started = await pick();
     if (started) void goToMyScoops();
@@ -87,7 +87,7 @@ export default function Home() {
         {/* A link for each step of getting connected (the owner asked for a link for each setup step in December 2026). */}
         <Card>
           <Text style={[styles.title, { color: c.text }]}>Connect to a troonooz server</Text>
-          <Body muted>troonooz gets its scoops from a private server that your iPhone reaches through Tailscale. Two steps:</Body>
+          <Body muted>troonooz gets its reviews from a private server that your iPhone reaches through Tailscale. Two steps:</Body>
           <LinkLine
             label="1. Get Tailscale"
             then="Sign in and leave it on. If someone shared their troonooz with you, open their Tailscale invite and accept it, signed in the same way."
@@ -107,7 +107,7 @@ export default function Home() {
   if (id) {
     return (
       <>
-        {/* Try again on a failed scoop: its new try shows in progress on HQ. */}
+        {/* Try again on a failed review: its new try shows in progress on HQ. */}
         <CheckView key={id} id={id} client={client} onRetry={() => void goToMyScoops()} onInProgress={() => void goToMyScoops()} />
       </>
     );
@@ -124,11 +124,11 @@ export default function Home() {
   return (
     <View style={styles.page}>
       <Card>
-        <Text style={[styles.title, { color: c.text }]}>{error ? "Can't reach your troonooz server" : "No scoops yet"}</Text>
+        <Text style={[styles.title, { color: c.text }]}>{error ? "Can't reach your troonooz server" : "No reviews yet"}</Text>
         <Body muted>
-          {error ?? "Double-tap the back of your iPhone in any app to get the scoop on what's on screen, or pick a screenshot or photo. Each scoop opens here as a 3D tree."}
+          {error ?? "Double-tap the back of your iPhone in any app to review what's on screen, or pick a screenshot or photo. Each review opens here as a 3D tree."}
         </Body>
-        {error ? <Button title="Try again" onPress={() => void load()} style={styles.gap} /> : <Button title="Scoop a screenshot or photo" busy={busy} onPress={startCheck} style={styles.gap} />}
+        {error ? <Button title="Try again" onPress={() => void load()} style={styles.gap} /> : <Button title="Review a screenshot or photo" busy={busy} onPress={startCheck} style={styles.gap} />}
         <Button title="Set up Back Tap" kind="secondary" onPress={() => router.push("/backtap")} style={styles.gapSmall} />
       </Card>
     </View>

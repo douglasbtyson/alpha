@@ -111,15 +111,15 @@ describe("AI Value", () => {
 });
 
 describe("Similar Products and Trending Posts", () => {
-  it("shows a finished scoop's products for something sold, trending posts otherwise, and neither with nothing to verify", () => {
+  it("shows a finished review's products for something sold, trending posts otherwise, and neither with nothing to verify", () => {
     expect(findKindOf({ report: VENDOR })).toBe("products");
     expect(findKindOf({ report: NEWS })).toBe("trending");
     expect(findKindOf({ report: { ...NEWS, verdict: { ...NEWS.verdict, rating: "nothing_to_check" } } })).toBeNull();
   });
 
-  it("tells Claude what was scooped and what to find", () => {
+  it("tells Claude what was reviewed and what to find", () => {
     const text = findContext(record);
-    expect(text).toContain("<scoop>");
+    expect(text).toContain("<review>");
     expect(text).toContain(SAMPLE_VENDOR_REPORT.verdict.headline);
     expect(findInstruction("products")).toMatch(/maker's own website/);
     expect(findInstruction("products")).toMatch(/never the same brand/);

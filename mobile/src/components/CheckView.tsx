@@ -26,19 +26,19 @@ import { arrived, sideOf, summaryOf, tripFor, type Side } from "../lib/travel";
 import { useCheck, type CheckState } from "../lib/useCheck";
 
 const openReport = (rid: string) => router.push({ pathname: "/report/[id]", params: { id: rid } });
-/** After Try again: the new try shows in progress on HQ, which takes the failed scoop's place. */
+/** After Try again: the new try shows in progress on HQ, which takes the failed review's place. */
 const openRetry = () => showMyHq();
 
 /**
- * One scoop, in 3D: what was scooped at the top, and its briefing on one glass screen under its
+ * One review, in 3D: what was reviewed at the top, and its briefing on one glass screen under its
  * title, with Ask AI and the alternatives hanging underneath. Used by the home screen and by each
- * scoop's page.
+ * review's page.
  *
- * A scoop in progress has no screen of its own: it shows on HQ's top line, and moves into HQ's
- * list when it's done (the owner asked for this in December 2026, in place of the Getting the scoop
+ * A review in progress has no screen of its own: it shows on HQ's top line, and moves into HQ's
+ * list when it's done (the owner asked for this in December 2026, in place of the Getting the review
  * screen). Opened while it runs (from a notification, say), its page gives way to HQ
  * (`onInProgress`; by default HQ takes its place). `onRetry`: where to go when Try again runs a
- * failed scoop again (by default HQ takes the failed scoop's place, and shows the new try in
+ * failed review again (by default HQ takes the failed review's place, and shows the new try in
  * progress).
  */
 export function CheckView({
@@ -68,11 +68,11 @@ export function CheckView({
   );
   const [stack, setStack] = useState<readonly string[]>([]);
   const running = state.phase === "running";
-  // Its end seen here (finished, scooped before, or failed), the status banner doesn't announce it
+  // Its end seen here (finished, reviewed before, or failed), the status banner doesn't announce it
   // again on other screens (the owner saw such banners out of place in December 2026). Marked as soon
-  // as this page shows it, before the list of running scoops catches up.
+  // as this page shows it, before the list of running reviews catches up.
   const ended = state.phase === "done" || state.phase === "matched" || state.phase === "error";
-  // Opened, a new scoop's row on HQ stops glowing (lib/marks.ts).
+  // Opened, a new review's row on HQ stops glowing (lib/marks.ts).
   const openedId = state.phase === "done" ? state.record.id : null;
   useFocusEffect(
     useCallback(() => {
@@ -91,19 +91,19 @@ export function CheckView({
   }, [id, running, jobs]);
   const jobsNow = useRef(jobs);
   jobsNow.current = jobs;
-  // Several scoops together have no arm to HQ: a move from HQ just shows them.
+  // Several reviews together have no arm to HQ: a move from HQ just shows them.
   const together = stack.length > 1;
   useEffect(() => {
     if (together) arrived(tripFor("scoop", id));
   }, [together, id]);
 
-  // The status banner doesn't repeat the scoops that are on screen.
+  // The status banner doesn't repeat the reviews that are on screen.
   useFocusEffect(
     useCallback(() => {
       setViewing(id);
       return () => {
         setViewing((v) => (v === id ? null : v));
-        // Left with all of them finished: next time, this scoop shows alone.
+        // Left with all of them finished: next time, this review shows alone.
         setStack((prev) => (prev.some((x) => jobsNow.current.some((j) => j.id === x && j.status === "running")) ? prev : []));
       };
     }, [id, setViewing]),
@@ -115,8 +115,8 @@ export function CheckView({
     }, [stack, setTogether]),
   );
 
-  // Its title bar says Media for a post scoop and Market for a product scoop, in place of the logo
-  // (the owner asked for this in December 2026), from the scoop once it's here, else from HQ's row.
+  // Its title bar says Media for a post review and Market for a product review, in place of the logo
+  // (the owner asked for this in December 2026), from the review once it's here, else from HQ's row.
   const routeKey = useRoute().key;
   const word = useScoopWord(id, state, together);
   useBarWord(routeKey, word);
@@ -129,7 +129,7 @@ export function CheckView({
       {/* The iPhone's own swipe back is off: it slid this screen away over the one underneath, the two
           overlapping on the way (the owner asked in December 2026 that screens never overlap). A swipe
           moves the view through the 3D sky instead (`SWIPE` in lib/travel.ts, CheckTree.tsx). With Reduce
-          Motion, which has no such move, the iPhone's swipe stays, except while a new scoop runs. */}
+          Motion, which has no such move, the iPhone's swipe stays, except while a new review runs. */}
       <Stack.Screen options={{ gestureEnabled: reduceMotion && !running }} />
       {stack.length > 1 ? (
         <ScoopStack ids={stack} client={client} own={{ id, state }} />
@@ -141,10 +141,10 @@ export function CheckView({
 }
 
 /**
- * The word for a scoop's title bar (lib/barWord.ts): Media or Market by the scoop's kind, from the
- * scoop once it's here, else from HQ's row while it loads (and, loading again, the word it had).
- * None (the logo) for one with nothing to verify, one scooped before, one that failed, or several
- * scoops shown together.
+ * The word for a review's title bar (lib/barWord.ts): Media or Market by the review's kind, from the
+ * review once it's here, else from HQ's row while it loads (and, loading again, the word it had).
+ * None (the logo) for one with nothing to verify, one reviewed before, one that failed, or several
+ * reviews shown together.
  */
 function useScoopWord(id: string, state: CheckState, together: boolean): BarWord | null {
   const last = useRef<{ id: string; word: BarWord | null }>({ id, word: null });
@@ -172,13 +172,13 @@ function Phase({
 }) {
   const c = useColors();
   const { reduceMotion } = useSettings();
-  // A scoop that won't show in 3D has no arm to HQ: a move from HQ just shows it.
+  // A review that won't show in 3D has no arm to HQ: a move from HQ just shows it.
   const flatPhase = state.phase === "matched" || state.phase === "error";
   useEffect(() => {
     if (flatPhase) arrived(tripFor("scoop", id));
   }, [flatPhase, id]);
   // Opened along the arm from HQ while it loads: its headline (from HQ's row) shows folded, as
-  // HQ drew it arriving, on the same screen that unfolds into the briefing once the scoop is here.
+  // HQ drew it arriving, on the same screen that unfolds into the briefing once the review is here.
   const alongArm = useRef(false);
   if (state.phase === "loading" && !reduceMotion && tripFor("scoop", id)) alongArm.current = true;
   switch (state.phase) {
@@ -201,7 +201,7 @@ function Phase({
 }
 
 /**
- * A scoop that didn't finish, and Try again. When the scoop itself failed on the server (a report
+ * A review that didn't finish, and Try again. When the review itself failed on the server (a report
  * that came back garbled, say), Try again runs it again from the screenshot the server kept and
  * opens the new try; when the app only lost touch with the server, it looks again (`tryAgainAction`).
  */
@@ -246,7 +246,7 @@ function Failed({
     <View style={styles.page}>
       <Card>
         <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
-          {state.code === "not_found" ? "Scoop not found" : "The scoop didn't finish"}
+          {state.code === "not_found" ? "Review not found" : "The review didn't finish"}
         </Text>
         <Body muted style={{ marginTop: 6 }}>
           {note ? `${note} ` : ""}
@@ -266,18 +266,18 @@ function Failed({
 type Finished = Extract<CheckState, { phase: "done" }>;
 type Loading = Extract<CheckState, { phase: "loading" }>;
 
-/** A loading scoop's briefing: nothing yet (it shows folded, as just its headline). */
+/** A loading review's briefing: nothing yet (it shows folded, as just its headline). */
 const NO_BRIEF: Brief = { headline: "", synopsis: "", issuesTitle: "", issues: [], reviews: null, bottomLine: "", note: "", sources: [] };
 
 /**
- * A scoop on one glass screen. While it runs: what's being scooped at the top (its title, then its
+ * A review on one glass screen. While it runs: what's being reviewed at the top (its title, then its
  * verdict and score as soon as they're written), and under it the briefing as far as it's written
  * (headline, synopsis, key issues, reviews, bottom line), with the latest steps under that. Once it's
  * done: its one score, its verdict in words, how sure and when, and the finished briefing, with the
  * sources folded under it and its child screens hanging under it: Ask AI (a chat with three
- * suggested questions) and Similar Products or Trending Posts. Tap one and, with this scoop staying
+ * suggested questions) and Similar Products or Trending Posts. Tap one and, with this review staying
  * where it is, its briefing folds away and the child's screen grows out of it; tap its ✕, or the
- * scoop's own screen, to go back up to the scoop (tapping the child again leaves its screen open).
+ * review's own screen, to go back up to the review (tapping the child again leaves its screen open).
  * Opened along the arm from HQ before it has loaded, just its headline, from HQ's row, until it's here.
  */
 function Scoop({ id, state, client, onChanged }: { id: string; state: Running | Finished | Loading; client: Client | null; onChanged(): void }) {
@@ -295,12 +295,12 @@ function Scoop({ id, state, client, onChanged }: { id: string; state: Running | 
   const now = useNow(Boolean(running));
   // Opened along the arm while it loads: its headline as HQ drew it arriving.
   const movingHead = useMovingHead(id, state.phase === "loading");
-  // Which side of HQ it sits on: product scoops to the right, post scoops to the left (the owner
-  // asked for this in December 2026), from the scoop once it's here, else from HQ's row or the move.
+  // Which side of HQ it sits on: product reviews to the right, post reviews to the left (the owner
+  // asked for this in December 2026), from the review once it's here, else from HQ's row or the move.
   const listed = record ? null : summaryOf(id);
   const hqSide: Side = record ? sideOf(recordKind(record)) : listed ? sideOf(scoopKind(listed)) : (tripFor("scoop", id)?.side ?? 1);
 
-  // Both return the same shape, so the screen (and its 3D scene) stays the same one when the scoop finishes.
+  // Both return the same shape, so the screen (and its 3D scene) stays the same one when the review finishes.
   if (tree && record) {
     const { root } = tree;
     return (
@@ -315,7 +315,7 @@ function Scoop({ id, state, client, onChanged }: { id: string; state: Running | 
             reportId: record.id,
             client,
             questions: tree.questions,
-            // Refocus starts a new scoop of the same screenshot: it shows in progress on HQ.
+            // Refocus starts a new review of the same screenshot: it shows in progress on HQ.
             refocus: tree.refocus
               ? {
                   foci: tree.refocus.foci,
@@ -391,7 +391,7 @@ function Dispute({ record, client, onDisputed }: { record: AnalysisRecord; clien
   };
   const ask = () => {
     const title = "Feedback / Input";
-    const message = "What looks wrong, or what did troonooz miss? It won't reuse this result for other scoops, and will warn when its findings come up again.";
+    const message = "What looks wrong, or what did troonooz miss? It won't reuse this result for other reviews, and will warn when its findings come up again.";
     if (Platform.OS === "ios") Alert.prompt(title, message, [{ text: "Cancel", style: "cancel" }, { text: "Send", onPress: (note?: string) => void send(note ?? "") }], "plain-text");
     else if (Platform.OS === "web") {
       const note = globalThis.prompt?.(`${title}\n${message}`);
@@ -427,7 +427,7 @@ function Matched({ id, match, client }: { id: string; match: MatchInfo; client: 
           setBusy(true);
           try {
             await client.rerun(id);
-            // The fresh scoop shows in progress on HQ.
+            // The fresh review shows in progress on HQ.
             refresh();
             void goToMyScoops();
           } catch (err) {

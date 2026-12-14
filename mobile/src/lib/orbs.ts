@@ -1,5 +1,5 @@
 /**
- * Three spheres circling at the bottom of a running scoop's glass screen, to show it's still
+ * Three spheres circling at the bottom of a running review's glass screen, to show it's still
  * loading (the owner asked for these, prominent, in December 2026). They orbit a tilted ring drawn
  * with our own 3D math, never native 3D transforms (on iOS those stop nearby text being drawn):
  * each sphere's place, size and brightness come from its depth on the ring, so the one in front is
@@ -54,7 +54,7 @@ export function orbTrack(i: number): { at: number[]; x: number[]; y: number[]; s
 }
 
 /**
- * With no scoop in progress (the owner asked for this in December 2026), the spheres don't circle:
+ * With no review in progress (the owner asked for this in December 2026), the spheres don't circle:
  * circling means something is loading. They rest where the ring stopped, one in front in the middle
  * and one behind on each side, and float there, each slowly rising and sinking and swaying a little,
  * out of step with the others.

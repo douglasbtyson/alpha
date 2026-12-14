@@ -8,11 +8,11 @@ import { scorePaint } from "../lib/scoreColor";
 import { useColors } from "../lib/theme";
 
 /**
- * A slim bar under the title bar while a scoop runs: "Getting the scoop · 0:45" over the stage it's on, the
+ * A slim bar under the title bar while a review runs: "Getting the review · 0:45" over the stage it's on, the
  * latest line of its progress (up to two lines of it, like "Searched: “shark on the highway”").
  * As soon as the verdict's headline is written, it says so ("Likely scam store · 18" over the
- * headline) while the rest of the report is finished. Then the verdict for a minute once it's done. Tap to open the scoop. Screens that already show
- * the scoop's progress pass `viewing` so the bar doesn't repeat it.
+ * headline) while the rest of the report is finished. Then the verdict for a minute once it's done. Tap to open the review. Screens that already show
+ * the review's progress pass `viewing` so the bar doesn't repeat it.
  */
 export function CheckBanner({ viewing }: { viewing: string | null }) {
   const c = useColors();
@@ -20,7 +20,7 @@ export function CheckBanner({ viewing }: { viewing: string | null }) {
   const [, setTick] = useState(0);
   const running = jobs.some((j) => j.status === "running");
 
-  // Re-render every second while a scoop runs, so the timer counts up.
+  // Re-render every second while a review runs, so the timer counts up.
   useEffect(() => {
     if (!jobs.length) return;
     const t = setInterval(() => setTick((n) => n + 1), running ? 1000 : 5000);
@@ -31,7 +31,7 @@ export function CheckBanner({ viewing }: { viewing: string | null }) {
   if (state.kind === "none") return null;
 
   const open = () => {
-    // A scoop in progress shows on HQ (the owner asked for this in December 2026).
+    // A review in progress shows on HQ (the owner asked for this in December 2026).
     if (state.kind === "running") return void goToMyScoops();
     const id = state.kind === "done" ? state.reportId : state.jobId;
     dismiss(state.jobId);
@@ -53,20 +53,20 @@ export function CheckBanner({ viewing }: { viewing: string | null }) {
     state.kind === "running"
       ? early
         ? early.title
-        : `Getting the scoop · ${state.elapsed}${state.others ? ` · ${state.others + 1} scoops running` : ""}`
+        : `Getting the review · ${state.elapsed}${state.others ? ` · ${state.others + 1} reviews running` : ""}`
       : state.kind === "done"
         ? state.title
-        : "The scoop didn't finish";
+        : "The review didn't finish";
   const detail = state.kind === "running" ? (early ? early.headline : (state.step ?? "Starting…")) : state.kind === "done" ? state.headline : state.message;
   // With the verdict out, the rest is still being written.
-  const finishing = state.kind === "running" && early ? `Finishing the scoop · ${state.elapsed}${state.others ? ` · ${state.others + 1} scoops running` : ""}` : "";
+  const finishing = state.kind === "running" && early ? `Finishing the review · ${state.elapsed}${state.others ? ` · ${state.others + 1} reviews running` : ""}` : "";
 
   return (
     <View style={[styles.wrap, { backgroundColor: c.bg }]}>
       <Pressable
         onPress={open}
         accessibilityRole="button"
-        accessibilityLabel={`${title}. ${detail}.${finishing ? ` ${finishing}.` : ""} Open the scoop.`}
+        accessibilityLabel={`${title}. ${detail}.${finishing ? ` ${finishing}.` : ""} Open the review.`}
         accessibilityLiveRegion="polite"
         style={({ pressed }) => [styles.bar, { backgroundColor: c.surface, borderColor: c.border, borderLeftColor: tone, opacity: pressed ? 0.85 : 1 }]}
       >

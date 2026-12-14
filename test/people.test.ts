@@ -129,7 +129,7 @@ async function waitForJob(id: string) {
   return job;
 }
 
-describe("separate scoops for each person", () => {
+describe("separate reviews for each person", () => {
   async function makeApp() {
     const config = testConfig({ dataDir: dir, demo: true, push: true, findEarly: false });
     const store = new ReportStore(dir);
@@ -159,7 +159,7 @@ describe("separate scoops for each person", () => {
     return waitForJob(res.body.id);
   }
 
-  it("keeps My Scoops, running scoops, notifications and Ask AI apart", async () => {
+  it("keeps My Scoops, running reviews, notifications and Ask AI apart", async () => {
     const { as, expo } = await makeApp();
     const me = as(ME);
     const friend = as(FRIEND);
@@ -174,12 +174,12 @@ describe("separate scoops for each person", () => {
     expect(expo.sent.every((m) => m.to === myPhone)).toBe(true);
     expo.sent.length = 0;
 
-    // The same picture from the friend: a scoop of their own, not an instant match to yours.
+    // The same picture from the friend: a review of their own, not an instant match to yours.
     const theirs = await scoop(friend, await photo(21));
     expect(theirs.status).toBe("done");
     expect(expo.sent.length).toBeGreaterThan(0);
     expect(expo.sent.every((m) => m.to === theirPhone)).toBe(true);
-    // Yours still matches your own earlier scoop.
+    // Yours still matches your own earlier review.
     expect((await scoop(me, await photo(21))).status).toBe("matched");
 
     const myList = (await me.get("/api/reports").expect(200)).body.reports.map((r: { id: string }) => r.id);
@@ -198,7 +198,7 @@ describe("separate scoops for each person", () => {
     await me.get(`/api/reports/${theirs.id}`).expect(404);
     await friend.post(`/api/reports/${theirs.id}/ask`).send({ question: "Is it real?" }).expect(200);
 
-    // Your story's other scoops are yours only.
+    // Your story's other reviews are yours only.
     const report = (await friend.get(`/api/reports/${theirs.id}`).expect(200)).body;
     expect((report.story?.members ?? []).every((m: { id: string }) => m.id !== mine.id)).toBe(true);
 

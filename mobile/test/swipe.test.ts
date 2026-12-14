@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SWIPE, TRAVEL, fromEdge, sectionSwipe, swipeCommits, swipeMs, swipeProgress, swipeStarts, swipeTakes } from "../src/lib/travel";
 
-describe("swiping away from a scoop", () => {
+describe("swiping away from a review", () => {
   it("starts at either side edge, not in the middle (where a drag turns the tree)", () => {
     expect(fromEdge(5, 390)).toBe(1);
     expect(fromEdge(385, 390)).toBe(-1);

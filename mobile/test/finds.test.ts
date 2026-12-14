@@ -79,7 +79,7 @@ function fakeClient(answers: Record<string, unknown>, calls: string[] = []): Cli
 beforeEach(forgetFinds);
 
 describe("Similar Products", () => {
-  it("lists the scooped product first, then similar ones, as Brand: type with pictures, prices, links, and the best value marked", () => {
+  it("lists the reviewed product first, then similar ones, as Brand: type with pictures, prices, links, and the best value marked", () => {
     const rows = productRows(finds);
     expect(rows.map((r) => [r.label, r.scooped, r.price, r.value, r.best])).toEqual([
       ["Acme: crew sweater", true, "$30.00", 5, false],
@@ -96,8 +96,8 @@ describe("Similar Products", () => {
       ["https://cdn.bestknit.com/crew.jpg", "B"],
       [null, "W"],
     ]);
-    expect(rows.map(rowTag)).toEqual(["Scooped · acme.com", "Best value", ""]);
-    expect(rowTag({ scooped: true, where: "", best: true })).toBe("Scooped · Best value");
+    expect(rows.map(rowTag)).toEqual(["Reviewed · acme.com", "Best value", ""]);
+    expect(rowTag({ scooped: true, where: "", best: true })).toBe("Reviewed · Best value");
     expect(productLabel({ name: "Thing", brand: "", type: "jacket" })).toBe("Thing");
     expect(productRows(null)).toEqual([]);
     expect(valueText(7)).toBe("7/10");
@@ -177,7 +177,7 @@ describe("finding them", () => {
     expect(findKindOf(record({ ...SAMPLE_NEWS_REPORT, verdict: { ...SAMPLE_NEWS_REPORT.verdict, rating: "nothing_to_check" } }))).toBeNull();
   });
 
-  it("starts the look-up when a finished scoop is opened, unless it's already found", async () => {
+  it("starts the look-up when a finished review is opened, unless it's already found", async () => {
     const calls: string[] = [];
     prefetchFinds(fakeClient({ "trending:view": { status: "done", trending } }, calls), record(SAMPLE_NEWS_REPORT));
     expect(calls).toEqual(["trending:view"]);

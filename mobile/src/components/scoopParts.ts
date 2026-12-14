@@ -10,7 +10,7 @@ import type { ActiveJob, AnalysisRecord, RecordSummary } from "../lib/types";
 import type { CheckState } from "../lib/useCheck";
 import type { TreeHead } from "./CheckTree";
 
-/** A running scoop's latest steps, shown under its briefing as it grows. */
+/** A running review's latest steps, shown under its briefing as it grows. */
 const STEPS_SHOWN = 3;
 
 export type Running = Extract<CheckState, { phase: "running" }>;
@@ -32,7 +32,7 @@ function clock(seconds: number): string {
 }
 
 /**
- * A running scoop's screen: what's being scooped at the top (its title, then its verdict and score as
+ * A running review's screen: what's being reviewed at the top (its title, then its verdict and score as
  * soon as they're written), and under it the briefing as far as it's written, with the latest steps.
  */
 export function runningParts(running: Running, now: number, c: Colors): { head: TreeHead; brief: Brief } {
@@ -53,12 +53,12 @@ export function runningParts(running: Running, now: number, c: Colors): { head: 
     soft: paint ? paint.soft : c.accentSoft,
     subject: (draft?.subject && titleOf(draft.subject)) || UNNAMED_TITLE,
     // The verdict in words as soon as it's written; until then, how long it has taken.
-    sub: known ? draft?.tag || verdict : `Getting the scoop · ${elapsed}${reconnecting ? " · reconnecting…" : ""}`,
+    sub: known ? draft?.tag || verdict : `Getting the review · ${elapsed}${reconnecting ? " · reconnecting…" : ""}`,
     subColor: paint ? paint.color : undefined,
     dateline: known
       ? [confidence, `still writing · ${elapsed}`, reconnecting ? "reconnecting…" : ""].filter(Boolean).join(" · ")
       : "You can leave the app: troonooz will notify you.",
-    label: verdict ? `Getting the scoop, ${verdict} so far` : "Getting the scoop",
+    label: verdict ? `Getting the review, ${verdict} so far` : "Getting the review",
     working: true,
   };
   return { head, brief: draftBrief(draft, steps, tone ?? "neutral") };
@@ -66,12 +66,12 @@ export function runningParts(running: Running, now: number, c: Colors): { head: 
 
 type Picture = { uri: string; headers?: Record<string, string> };
 
-/** Where a scoop's portrait is loaded from (the upright picture of its subject), when your troonooz server has portraits. */
+/** Where a review's portrait is loaded from (the upright picture of its subject), when your troonooz server has portraits. */
 export function portraitOf(record: Pick<AnalysisRecord, "portrait_url"> | null | undefined, client: { image(path: string): Picture } | null): Picture | null {
   return record?.portrait_url && client ? client.image(record.portrait_url) : null;
 }
 
-/** A finished scoop's header: its one score, its verdict in words, and how sure and when. */
+/** A finished review's header: its one score, its verdict in words, and how sure and when. */
 export function finishedHead(record: AnalysisRecord, tree: Tree, c: Colors, onOpenImage?: () => void, portrait?: Picture | null): TreeHead {
   const { root } = tree;
   // The score's color by the score as shown: red, orange, yellow or green, shaded within each.
@@ -81,7 +81,7 @@ export function finishedHead(record: AnalysisRecord, tree: Tree, c: Colors, onOp
     color: paint.color,
     soft: paint.soft,
     subject: root.subject,
-    // The verdict in words, next to the score (the only score the scoop shows), then how sure and when.
+    // The verdict in words, next to the score (the only score the review shows), then how sure and when.
     sub: verdictLine(root),
     subColor: paint.color,
     dateline: root.dateline,
@@ -93,12 +93,12 @@ export function finishedHead(record: AnalysisRecord, tree: Tree, c: Colors, onOp
 }
 
 /**
- * A scoop's headline from what HQ's list knows of it, until the scoop itself has loaded (it moves
+ * A review's headline from what HQ's list knows of it, until the review itself has loaded (it moves
  * in from HQ as just its headline): its picture, title, verdict and score, and when it ran.
  * Without a row (`summary` null), a screen waiting for its title.
  */
 export function summaryHead(summary: RecordSummary | null, image: { uri: string; headers?: Record<string, string> } | null, c: Colors): TreeHead {
-  if (!summary) return { value: "", color: c.tone.neutral, soft: c.toneSoft.neutral, subject: "Opening the scoop…", label: "Opening the scoop" };
+  if (!summary) return { value: "", color: c.tone.neutral, soft: c.toneSoft.neutral, subject: "Opening the review…", label: "Opening the review" };
   const paint = scorePaint(summary.trust_score, summary.rating, c);
   const value = scoreText(summary.trust_score, summary.rating);
   const verdict = label(OVERALL, summary.rating)[0];
@@ -116,7 +116,7 @@ export function summaryHead(summary: RecordSummary | null, image: { uri: string;
 }
 
 /**
- * A running scoop's headline from the server's list of running scoops, for HQ's drawing of it
+ * A running review's headline from the server's list of running reviews, for HQ's drawing of it
  * while the view moves to it from the in-progress line, when its own screen hasn't drawn it yet: as
  * its screen shows it (its title once the report names it, its verdict and score once they're written).
  */
@@ -130,10 +130,10 @@ export function jobHead(job: ActiveJob, now: number, c: Colors): TreeHead {
     color: paint ? paint.color : c.accent,
     soft: paint ? paint.soft : c.accentSoft,
     subject: runningTitle(job) ?? UNNAMED_TITLE,
-    sub: v ? v.tag || verdict : `Getting the scoop · ${elapsed}`,
+    sub: v ? v.tag || verdict : `Getting the review · ${elapsed}`,
     subColor: paint ? paint.color : undefined,
     dateline: v ? `still writing · ${elapsed}` : "You can leave the app: troonooz will notify you.",
-    label: verdict ? `Getting the scoop, ${verdict} so far` : "Getting the scoop",
+    label: verdict ? `Getting the review, ${verdict} so far` : "Getting the review",
     working: true,
   };
 }

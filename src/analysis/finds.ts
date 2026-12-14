@@ -1,10 +1,10 @@
 /**
- * Finds for a finished scoop's second child screen, looked up on their own, after the scoop (the
+ * Finds for a finished review's second child screen, looked up on their own, after the review (the
  * owner asked for both in December 2026):
  *
- *  - Similar Products, for something sold or promoted: first the scooped product itself on its
+ *  - Similar Products, for something sold or promoted: first the reviewed product itself on its
  *    maker's own website, then similar products from other brands, five at a time (the first five
- *    as soon as the scoop is done, and five more ahead of each Show More: see server/finds.ts),
+ *    as soon as the review is done, and five more ahead of each Show More: see server/finds.ts),
  *    each with its brand, what kind of product it is, its price, its page and the picture its
  *    page names (thumbs.ts), and what the table needs for its AI Value (see value.ts).
  *  - Trending Posts, for a post, article, or claim: 3-5 pages and social posts people are sharing
@@ -15,8 +15,8 @@
  * Claude searches the web a few times and lists what it found with a tool. A link is kept only when
  * the searches surfaced that very page, so nothing made up is shown: a product whose page didn't
  * come up links to a shopping search for it instead, and a post whose page didn't come up is left
- * out. A quick scoop has no time to search for these, so they're found separately, and kept with
- * the scoop once found.
+ * out. A quick review has no time to search for these, so they're found separately, and kept with
+ * the review once found.
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
@@ -88,7 +88,7 @@ export interface FoundProduct {
 }
 
 export interface ProductFinds {
-  /** The scooped product on its maker's own site (or where it's sold), when it could be found. */
+  /** The reviewed product on its maker's own site (or where it's sold), when it could be found. */
   original: FoundProduct | null;
   /** Every similar product found so far, in order: the first `shown` are on the list, the rest are found ahead for Show More. */
   products: FoundProduct[];
@@ -150,7 +150,7 @@ export interface TrendingFinds {
  */
 export const TRENDING_VERSION = 3;
 
-/** A scoop's Trending Posts, if they were found under the current rules. */
+/** A review's Trending Posts, if they were found under the current rules. */
 export function currentTrending(f: TrendingFinds | null | undefined): TrendingFinds | null {
   return f && (f.version ?? 1) >= TRENDING_VERSION ? f : null;
 }
@@ -184,7 +184,7 @@ const ProductInput = z.object({
 
 const ProductsInput = z.object({
   original: ProductInput.nullable().describe(
-    "The scooped product itself on its maker's (its brand's) own website, if the brand has one and your searches found the product there; else where it's sold. null if you couldn't identify it.",
+    "The reviewed product itself on its maker's (its brand's) own website, if the brand has one and your searches found the product there; else where it's sold. null if you couldn't identify it.",
   ),
   similar: z.array(ProductInput).describe("Similar products from other brands (never the original's brand), best matches first."),
 });
@@ -216,7 +216,7 @@ const TrendingRead = z.object({ posts: z.array(PostInput.extend({ about: About.o
 export const PRODUCTS_TOOL = "list_products";
 export const TRENDING_TOOL = "list_trending_posts";
 
-export const FINDS_SYSTEM = `You are troonooz's shopping and news researcher. troonooz checks whether things people see online (ads, stores, posts, articles, claims) can be trusted. A reader has just read troonooz's scoop of something and wants to see what else is out there. Search the web, then list what you found with the tool you're given.
+export const FINDS_SYSTEM = `You are troonooz's shopping and news researcher. troonooz checks whether things people see online (ads, stores, posts, articles, claims) can be trusted. A reader has just read troonooz's review of something and wants to see what else is out there. Search the web, then list what you found with the tool you're given.
 
 Rules:
 - Only list pages your searches actually surfaced, with their exact URLs. Never make up a page, a URL, a price, a rating, or a number. List fewer rather than guess.
@@ -225,7 +225,7 @@ Rules:
 - Don't call the material a screenshot and don't name the device it was captured on.
 - When you're done searching, call the tool once with everything. Don't write anything else.`;
 
-/** The part of a stored scoop the look-ups read. */
+/** The part of a stored review the look-ups read. */
 export interface FindRecord {
   id: string;
   created_at: string;
@@ -235,7 +235,7 @@ export interface FindRecord {
   trending?: TrendingFinds | null;
 }
 
-/** What was scooped, for Claude: the title, what it shows, and what the scoop said about the product and seller. */
+/** What was reviewed, for Claude: the title, what it shows, and what the review said about the product and seller. */
 export function findContext(record: FindRecord): string {
   const r = record.report;
   const context = {
@@ -254,7 +254,7 @@ export function findContext(record: FindRecord): string {
     claims: r.news?.claims.map((c) => c.claim).slice(0, 5),
     scooped_at: record.created_at,
   };
-  return `Here is what the reader scooped, and what troonooz found.\n\n<scoop>\n${JSON.stringify(context, null, 1)}\n</scoop>`;
+  return `Here is what the reader reviewed, and what troonooz found.\n\n<review>\n${JSON.stringify(context, null, 1)}\n</review>`;
 }
 
 /** What to look for. `already` lists what's been found so far (for Show More): products, or posts. */
@@ -306,7 +306,7 @@ export async function findParams(
       const { blocks } = await prepareImage(original.buffer, { maxPixels: config.quickImagePixels });
       for (const b of blocks) content.push({ type: "image", source: { type: "base64", media_type: b.mediaType, data: b.data.toString("base64") } });
     } catch {
-      // The scoop's words are enough to go on.
+      // The review's words are enough to go on.
     }
   }
   content.push({ type: "text", text: findContext(record) }, { type: "text", text: findInstruction(kind, already) });
@@ -522,7 +522,7 @@ interface FindOptions {
   images?: AddImages;
 }
 
-/** Finds the scooped product on its maker's site and the first five similar products, each with its picture. */
+/** Finds the reviewed product on its maker's site and the first five similar products, each with its picture. */
 export async function findProducts(params: MessageParams, streamer: Streamer, opts: FindOptions = {}): Promise<ProductFinds> {
   const { input, ledger } = await runFind(params, PRODUCTS_TOOL, streamer, opts.signal);
   const { original, products } = cleanProducts(input, ledger);
@@ -639,11 +639,11 @@ function demoSimilar(name: string, from: number, count: number): FoundProduct[] 
 
 const demoName = (record: FindRecord) => record.report.product?.name || record.report.content.subject || "Crew Neck Sweater";
 
-/** Sample finds in demo mode, so the screens can be tried without Claude: the scooped product and the first five. */
+/** Sample finds in demo mode, so the screens can be tried without Claude: the reviewed product and the first five. */
 export function demoProducts(record: FindRecord): ProductFinds {
   const name = demoName(record);
   const products = demoSimilar(name, 0, FIND_LIMITS.batch);
-  return { original: demoProduct(0, name, "Original Brand", 39.99, 4.2, 310, 3, "The scooped product (demo mode)"), products, shown: products.length, found_at: new Date().toISOString(), searches: [], model: "demo" };
+  return { original: demoProduct(0, name, "Original Brand", 39.99, 4.2, 310, 3, "The reviewed product (demo mode)"), products, shown: products.length, found_at: new Date().toISOString(), searches: [], model: "demo" };
 }
 
 /** The next five sample products in demo mode, after the ones found so far. */

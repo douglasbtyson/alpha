@@ -2,11 +2,11 @@
  * Keeps each person's Trending feed for HQ (see analysis/feed.ts; the owner asked for it in
  * December 2026) and finds it again when it has gone stale: when it's older than
  * TROONOOZ_FEED_HOURS (8 by default; the owner asked for 8 in December 2026), when an older app asks
- * for a fresh one (at most once a minute), or when it was found before the reader had scooped anything and
+ * for a fresh one (at most once a minute), or when it was found before the reader had reviewed anything and
  * now they have. The feed is asked for when HQ is opened, so a troonooz nobody opens finds
  * nothing. A look-up costs a few cents, mostly its web searches (up to 5, about a cent each). While
  * a new one is being found, the last one keeps showing. Each person has their own, from their own
- * scoops. The feed starts with 10 stories, and scrolling past its bottom adds five more at a time,
+ * reviews. The feed starts with 10 stories, and scrolling past its bottom adds five more at a time,
  * up to 40 (`more`; the owner asked for both in December 2026).
  */
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
@@ -20,7 +20,7 @@ import type { ReportStore } from "./store.js";
 /** A held swipe on HQ finds a new feed only when the last is at least this old (ms). */
 export const FEED_REFRESH_MIN_MS = 60_000;
 
-/** A feed found before the reader had scooped anything is found again, now there's something to go by, once it's this old (ms). */
+/** A feed found before the reader had reviewed anything is found again, now there's something to go by, once it's this old (ms). */
 const FEED_FIRST_SCOOP_MS = 10 * 60_000;
 
 /** After a look-up fails, the next isn't started for this long unless the reader asks (ms). */
@@ -62,7 +62,7 @@ export interface FeedView {
   problem: string | null;
 }
 
-/** What a person has shown an interest in: their newest scoops, by title (demo scoops only in demo mode). */
+/** What a person has shown an interest in: their newest reviews, by title (demo reviews only in demo mode). */
 export function interestsOf(store: ReportStore, person: string | null, demo: boolean): Interest[] {
   return store
     .list(200, person)
@@ -140,7 +140,7 @@ export class FeedKeeper {
     if (!feed) return true;
     const age = this.now() - Date.parse(feed.found_at);
     if (refresh && age >= FEED_REFRESH_MIN_MS) return true;
-    // Found before they'd scooped anything: now there's something to go by.
+    // Found before they'd reviewed anything: now there's something to go by.
     if (feed.scoops === 0 && scoops > 0 && age >= FEED_FIRST_SCOOP_MS) return true;
     return age >= this.deps.config.feedHours * 3_600_000;
   }
@@ -293,7 +293,7 @@ export class FeedKeeper {
           feed = await findFeed(interests, this.deps.config, this.deps.streamer);
           const picture = this.deps.pageImage;
           if (picture) feed.stories = await Promise.all(feed.stories.map(async (s) => ({ ...s, image: await picture(s.url).catch(() => null) })));
-          this.deps.log(`[troonooz] Trending feed${key ? ` for ${key}` : ""}: ${feed.stories.length} stories in ${((this.now() - started) / 1000).toFixed(1)}s (${feed.searches.length} searches, from ${interests.length} scoops)`);
+          this.deps.log(`[troonooz] Trending feed${key ? ` for ${key}` : ""}: ${feed.stories.length} stories in ${((this.now() - started) / 1000).toFixed(1)}s (${feed.searches.length} searches, from ${interests.length} reviews)`);
         }
         feed.found_at = new Date(this.now()).toISOString();
         // A look-up that found too little leaves the last feed showing, but isn't tried again at once.

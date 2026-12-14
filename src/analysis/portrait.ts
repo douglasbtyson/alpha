@@ -1,5 +1,5 @@
 /**
- * A scoop's portrait: the upright picture at the top left of its screen (the owner asked for it in
+ * A review's portrait: the upright picture at the top left of its screen (the owner asked for it in
  * December 2026), showing the main subject of the post or product rather than the whole phone
  * screen. In order of preference:
  *
@@ -10,14 +10,14 @@
  *     buttons and anything else around it;
  *  3. the screenshot with its top and bottom bars trimmed, cropped upright around its busiest part.
  *
- * While a scoop is in progress, HQ shows the screenshot's portrait: 3 at first, 2 as soon as the
+ * While a review is in progress, HQ shows the screenshot's portrait: 3 at first, 2 as soon as the
  * report has said where the subject is. troonooz makes no pictures of its own: Claude doesn't draw
  * them, so an AI-generated portrait would need another service.
  */
 import sharp, { type Sharp } from "sharp";
 import { publicHttps, type FetchLike } from "./thumbs.js";
 
-/** The portrait's size (3:4, upright), sharp enough for the top of a scoop's screen and a third of HQ. */
+/** The portrait's size (3:4, upright), sharp enough for the top of a review's screen and a third of HQ. */
 export const PORTRAIT = { width: 480, height: 640, quality: 80 };
 /** Of a phone screenshot with no box to go by: how much of its top (status bar, the app's title bar) and bottom (tab bar, home bar) is left out. */
 const TRIM = { top: 0.09, bottom: 0.1 };

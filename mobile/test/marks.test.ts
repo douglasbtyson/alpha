@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isUnviewed, readCancelled, readViewed, withCancelled, withViewed, withoutCancelled } from "../src/lib/marks";
 
-describe("cancelled scoops' lines on HQ", () => {
+describe("cancelled reviews' lines on HQ", () => {
   it("are kept newest first, once each, until removed", () => {
     let list = withCancelled([], { id: "a", title: "Shark on Flooded I-95" });
     list = withCancelled(list, { id: "b", title: null });
@@ -24,12 +24,12 @@ describe("cancelled scoops' lines on HQ", () => {
   });
 });
 
-describe("new scoops not yet opened", () => {
+describe("new reviews not yet opened", () => {
   const now = Date.parse("2026-12-10T23:00:00Z");
   const scoop = (id: string, minutesAgo: number) => ({ id, created_at: new Date(now - minutesAgo * 60_000).toISOString() });
 
   it("are the ones made since the app first kept this, until they're opened", () => {
-    // Nothing kept yet: every scoop until now counts as opened, so the ones you had don't all light up.
+    // Nothing kept yet: every review until now counts as opened, so the ones you had don't all light up.
     const v = readViewed(null, now - 10 * 60_000);
     expect(isUnviewed(v, scoop("old", 60))).toBe(false);
     expect(isUnviewed(v, scoop("new", 2))).toBe(true);

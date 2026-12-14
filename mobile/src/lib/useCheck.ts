@@ -8,7 +8,7 @@ export type CheckState =
   | { phase: "running"; events: JobEvent[]; draft: ReportDraft | null; startedAt: number; reconnecting: boolean }
   | { phase: "matched"; match: MatchInfo }
   /**
-   * `scoopFailed`: the scoop itself failed on the server, so Try again runs it again; otherwise the
+   * `scoopFailed`: the review itself failed on the server, so Try again runs it again; otherwise the
    * app couldn't follow it (lost touch with the server, or it isn't there), so Try again looks again.
    */
   | { phase: "error"; message: string; code: string; scoopFailed?: boolean }
@@ -18,7 +18,7 @@ const POLL_MS = 1200;
 
 /**
  * Follows a check from "running" to its report, polling the server (React Native has no EventSource).
- * A finished scoop fetched earlier (or just now, by tapping its row on HQ) shows at once, and is
+ * A finished review fetched earlier (or just now, by tapping its row on HQ) shows at once, and is
  * checked with the server behind it (lib/scoopCache.ts).
  */
 export function useCheck(client: Client | null, id: string | undefined) {
@@ -69,7 +69,7 @@ export function useCheck(client: Client | null, id: string | undefined) {
         }
         if (job.status === "error") {
           const e = job.events.find((x) => x.type === "error");
-          setState({ phase: "error", message: e && e.type === "error" ? e.message : "The scoop failed.", code: e && e.type === "error" ? e.code : "error", scoopFailed: true });
+          setState({ phase: "error", message: e && e.type === "error" ? e.message : "The review failed.", code: e && e.type === "error" ? e.code : "error", scoopFailed: true });
           return;
         }
         const record = await client!.report(id!);
@@ -86,7 +86,7 @@ export function useCheck(client: Client | null, id: string | undefined) {
           return;
         }
         if (api?.status === 404) {
-          setState({ phase: "error", message: "This scoop isn't on your troonooz server. It may have been deleted, or it ran on a different server.", code: "not_found" });
+          setState({ phase: "error", message: "This review isn't on your troonooz server. It may have been deleted, or it ran on a different server.", code: "not_found" });
           return;
         }
         if (api && api.status !== 0 && api.code !== "timeout") {
