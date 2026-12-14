@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { feedAge, feedEmpty, feedNote, feedProblem, keepFeed, keptFeed, storyLine } from "../src/lib/feed";
+import { feedAge, feedEmpty, feedProblem, keepFeed, keptFeed, storyLine } from "../src/lib/feed";
 
 const now = Date.parse("2026-12-14T12:00:00Z");
 const feed = (over = {}) => ({ stories: [], found_at: "2026-12-14T10:00:00Z", finding: false, problem: null, ...over });
@@ -12,9 +12,6 @@ describe("My HQ's Trending feed", () => {
     expect(feedAge("2026-12-14T10:00:00Z", now)).toBe("2 hr ago");
     expect(feedAge("2026-12-11T12:00:00Z", now)).toBe("3 days ago");
     expect(feedAge(null, now)).toBe("");
-    expect(feedNote(feed(), now)).toBe("Trending for you · updated 2 hr ago");
-    expect(feedNote(feed({ finding: true, stories: [story] }), now)).toBe("Trending for you · finding new stories…");
-    expect(feedNote(null, now)).toBe("Trending for you");
   });
 
   it("puts why a story was chosen, who published it and when under its headline", () => {

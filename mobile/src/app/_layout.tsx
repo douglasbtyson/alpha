@@ -5,10 +5,9 @@ import { View, useColorScheme } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { BackForward } from "../components/BackForward";
 import { CheckBanner } from "../components/CheckBanner";
-import { Logo } from "../components/Logo";
 import { SetupReminder } from "../components/SetupReminder";
 import { Sounds } from "../components/Sounds";
-import { BIG_TITLE, TopBar, TopBarButton, TopBarCaret, TopBarMenuButton, TopBarUpload, goToMyScoops } from "../components/TopBar";
+import { TopBar, TopBarCaret, goToMyScoops } from "../components/TopBar";
 import { ActiveChecksProvider, useActiveChecks } from "../lib/activeChecks";
 import { auditToOpen, jumpFor } from "../lib/autoOpen";
 import { useKeepAwake } from "../lib/keepAwake";
@@ -39,14 +38,10 @@ export default function RootLayout() {
               <Stack
                 screenLayout={({ children, route }) => <WithBanner route={route}>{children}</WithBanner>}
                 screenOptions={{
-                  // A compact title bar, a little shorter than the usual one (the Settings sheet keeps the standard one).
+                  // No title bar (the owner asked to remove it in December 2026): a strip of the starry sky with the spheres floating in
+                  // it and, at the top right, the menu button, a cube of small gray spheres (TopBar.tsx). The Settings sheet keeps the
+                  // iPhone's own title bar.
                   header: (props) => <TopBar {...props} />,
-                  // My HQ (the list of past scoops; called Home until the owner renamed it in December 2026) on the left of every screen,
-                  // never Back (the owner asked for this in December 2026), but My HQ itself, where Back returns to the main screen; the
-                  // yellow arrows go back.
-                  headerLeft: () => <TopBarButton label="My HQ" accessibilityLabel="My HQ, your scoops" onPress={goToMyScoops} />,
-                  // The menu (three bars, for Settings) is on the right of every screen's title bar.
-                  headerRight: () => <TopBarMenuButton accessibilityLabel="Settings" onPress={() => router.push("/settings")} />,
                   // iOS 26 makes the title bar see-through by default, which lets screens slide under it.
                   headerTransparent: false,
                   headerStyle: { backgroundColor: c.surface },
@@ -55,23 +50,12 @@ export default function RootLayout() {
                   contentStyle: { backgroundColor: c.bg },
                 }}
               >
-                {/* A scoop's screens show the troonooz logo in the title bar (the owner asked for it in December 2026), or, once
-                    the scoop is known, Media for a post scoop and Market for a product scoop (lib/barWord.ts, set by CheckView). */}
-                <Stack.Screen name="index" options={{ title: "troonooz", headerTitle: () => <Logo /> }} />
+                <Stack.Screen name="index" options={{ title: "troonooz" }} />
                 {/* Opened along the arm from My HQ (`via`), a scoop's screen has no slide of its own: the move along the arm is its animation (lib/travel.ts). */}
-                <Stack.Screen name="report/[id]" options={({ route }) => ({ title: "Scoop", headerTitle: () => <Logo />, animation: alongArm(route.params) ? "none" : "default" })} />
-                {/* Upload on the left of My HQ's title bar, in place of Back, and its title 30% larger (the owner asked for both in
-                    December 2026). My HQ lives on the left of the scoops, so it slides in from the left, unless the view moves to it
-                    along a scoop's arm. */}
-                <Stack.Screen
-                  name="history"
-                  options={({ route }) => ({
-                    title: "My HQ",
-                    headerTitleStyle: { color: c.text, fontSize: BIG_TITLE },
-                    headerLeft: () => <TopBarUpload />,
-                    animation: alongArm(route.params) ? "none" : "slide_from_left",
-                  })}
-                />
+                <Stack.Screen name="report/[id]" options={({ route }) => ({ title: "Scoop", animation: alongArm(route.params) ? "none" : "default" })} />
+                {/* My HQ lives on the left of the scoops, so it slides in from the left, unless the view moves to it along a scoop's arm.
+                    Upload is at its top left (TopBar.tsx). */}
+                <Stack.Screen name="history" options={({ route }) => ({ title: "My HQ", animation: alongArm(route.params) ? "none" : "slide_from_left" })} />
                 {/* A yellow back arrow on the left closes Settings (the owner asked for it in December 2026). */}
                 <Stack.Screen
                   name="settings"

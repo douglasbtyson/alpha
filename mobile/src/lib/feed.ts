@@ -32,14 +32,6 @@ export function feedAge(foundAt: string | null, now: number): string {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
-/** The line over the feed: what it is, and how fresh ("Trending for you · updated 2 hr ago"), or that it's being found. */
-export function feedNote(feed: FeedAnswer | null, now: number): string {
-  if (!feed) return "Trending for you";
-  if (feed.finding) return feed.stories.length ? "Trending for you · finding new stories…" : "Trending for you";
-  const age = feedAge(feed.found_at, now);
-  return age ? `Trending for you · updated ${age}` : "Trending for you";
-}
-
 /** The gray line under a story's headline: the interest it was chosen for, who published it, and when ("Storm Hoaxes · AP News · 2 days ago"). */
 export function storyLine(s: Pick<FeedStory, "topic" | "source" | "site" | "posted">): string {
   return [s.topic, s.source || s.site, s.posted ?? ""].map((part) => part.trim()).filter(Boolean).join(" · ");

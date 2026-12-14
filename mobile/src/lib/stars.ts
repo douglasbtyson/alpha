@@ -107,7 +107,7 @@ export interface Sky {
   subscribe(listener: (turn: number, tip: number) => void): () => void;
 }
 
-export function createSky(): Sky {
+function makeSky(pass?: Sky): Sky {
   let turn = 0;
   let tip = 0;
   const listeners = new Set<(turn: number, tip: number) => void>();
@@ -117,6 +117,7 @@ export function createSky(): Sky {
       turn = t;
       tip = p;
       for (const l of listeners) l(turn, tip);
+      pass?.set(t, p);
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -124,6 +125,28 @@ export function createSky(): Sky {
       return () => listeners.delete(listener);
     },
   };
+}
+
+/**
+ * How the tree on screen is turned, whichever screen it's on: the spheres and the cube at the top of
+ * every page, and the stars behind them, follow it, so they turn with the same sky as the tree
+ * (the owner asked in December 2026 for the navigation spheres to exist within the 3D environment).
+ */
+export const worldSky: Sky = makeSky();
+
+/** A screen's own sky. What it's told is passed on to `worldSky`. */
+export function createSky(): Sky {
+  return makeSky(worldSky);
+}
+
+/**
+ * How far the things floating at the top of the page (the spheres, the cube) move, in points, with
+ * the tree turned `turn` and tipped `tip`: a little, with the front of the tree, as near things do,
+ * while the stars behind sweep the other way.
+ */
+export function floatShift(turn: number, tip: number): { x: number; y: number } {
+  const hold = (v: number, most: number) => Math.max(-most, Math.min(most, v)) || 0;
+  return { x: hold(turn * 22, 14), y: hold(tip * 14, 6) };
 }
 
 /**

@@ -1,31 +1,28 @@
 import { router, type NativeStackHeaderProps } from "expo-router";
-import { useSyncExternalStore } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BarWordTitle } from "./Logo";
+import { MenuCube } from "./MenuCube";
 import { SectionOrbs } from "./SectionOrbs";
+import { StarField } from "./StarField";
 import { useActiveChecks } from "../lib/activeChecks";
 import { openStack, placeBelow } from "../lib/backForward";
-import { useBarWordOf } from "../lib/barWord";
 import { keepSection, keptSection, onSection, type Section } from "../lib/sections";
 import { useSettings } from "../lib/settings";
+import { floatShift, worldSky } from "../lib/stars";
 import { tap } from "../lib/tap";
 import { leaverOf } from "../lib/travel";
 import { useColors } from "../lib/theme";
 import { usePickCheck } from "../lib/usePickCheck";
 
-/** The words in the bar are 20% larger than they first were (13 points). */
-const GROW = 1.2;
-/** The bar is 50% taller than the compact 26-point bar it replaced: about 40 points (the standard iOS bar is 44). */
-export const TOP_BAR_HEIGHT = Math.round(22 * GROW * 1.5);
-/** Every word in the bar (the title and the buttons) is the same size and line height, so they all sit on one line. */
-const FONT = 13 * GROW;
+/** The words at the top of the page (Upload, a page's name) are this size. */
+const FONT = 15.6;
 const LINE = 20;
-/** My HQ's title is 30% larger than the bar's other words (the owner asked for this in December 2026). */
-export const BIG_TITLE = Math.round(FONT * 1.3 * 10) / 10;
-/** The trio of spheres under the title row, at the top of every page (the owner asked for this in December 2026): its height. */
+/** The strip of sky at the top of every page, with the spheres in its middle and the cube at its right: its height under the status bar. */
 export const SECTION_BAR_HEIGHT = 66;
-/** Buttons keep a full-size touch area even though the bar is short. */
+/** The pages that float in the starry sky: the strip at their top is that sky's color, so it joins it. */
+const IN_THE_SKY = new Set(["index", "report/[id]", "history"]);
+/** Buttons keep a full-size touch area. */
 const HIT = { top: 12, bottom: 12, left: 16, right: 16 };
 
 /** While a move along My HQ's arm plays, the title bar's My HQ waits for it. */
@@ -93,7 +90,7 @@ function SectionBar({ routeName }: { routeName: string }) {
     else router.push("/history");
   };
   return (
-    <View style={styles.sections}>
+    <Floating style={styles.sections} reduceMotion={reduceMotion}>
       <SectionOrbs
         section={section}
         onSection={choose}
@@ -104,68 +101,67 @@ function SectionBar({ routeName }: { routeName: string }) {
         height={SECTION_BAR_HEIGHT}
         reduceMotion={reduceMotion}
       />
-    </View>
+    </Floating>
   );
 }
 
 /**
- * A compact title bar: the screen's title in the middle (or, where a screen gives `headerTitle` as a
- * function, what it draws there, such as the troonooz logo), and the screen's own buttons (headerLeft /
- * headerRight) at the sides, all on one horizontal line. The two sides are always the same width, so
- * the title sits exactly in the middle. The left side says My HQ, never Back (the owner asked for
- * this in December 2026), even while a scoop's Trending Posts or Similar Products screen is open (the
- * owner asked for My HQ there in December 2026, in place of a yellow back arrow), except on My HQ
- * itself, where it says Upload; the yellow arrows at the bottom go back. A scoop's screen shows Media
- * or Market in place of the logo (lib/barWord.ts).
+ * Something floating in the sky at the top of the page: when the tree is dragged round or tipped, it
+ * moves a little with the front of the tree while the stars behind it sweep the other way, so it
+ * sits in the same 3D sky as the tree (`worldSky`, `floatShift` in lib/stars.ts). Still with Reduce Motion.
  */
-export function TopBar({ options, back, route }: NativeStackHeaderProps) {
-  const c = useColors();
-  // A post scoop's title bar says Media, a product scoop's Market, in place of the logo (the owner asked for this in December 2026).
-  const word = useBarWordOf(route?.key);
-  const insets = useSafeAreaInsets();
-  const title = typeof options.headerTitle === "string" ? options.headerTitle : (options.title ?? "");
-  // A screen can make its title larger (My HQ's is): its line grows with it, and stays centered on the bar's line.
-  const size = (options.headerTitleStyle as { fontSize?: number } | undefined)?.fontSize;
-  const titleSize = size ? { fontSize: size, lineHeight: Math.round((size * LINE) / FONT) } : null;
-  const drawn = word ? <BarWordTitle word={word} /> : typeof options.headerTitle === "function" ? options.headerTitle({ children: title, tintColor: c.accent }) : null;
-  const item = { tintColor: c.accent, canGoBack: Boolean(back), backgroundColor: c.surface };
-  const left = options.headerLeft?.(item);
-  const right = options.headerRight?.(item);
+function Floating({ style, reduceMotion, children }: { style?: object; reduceMotion: boolean; children: ReactNode }) {
+  const at = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  useEffect(() => {
+    if (reduceMotion) {
+      at.setValue({ x: 0, y: 0 });
+      return;
+    }
+    return worldSky.subscribe((turn, tip) => at.setValue(floatShift(turn, tip)));
+  }, [reduceMotion, at]);
   return (
-    <View style={[styles.bar, { paddingTop: insets.top, backgroundColor: c.surface, borderBottomColor: c.border }]}>
-      <View style={styles.row}>
-        <View style={[styles.side, styles.left]}>
-          {left}
-        </View>
-        {drawn ? (
-          <View style={styles.drawn}>{drawn}</View>
-        ) : (
-          <Text style={[styles.title, titleSize, { color: c.text }]} numberOfLines={1} accessibilityRole="header">
-            {title}
-          </Text>
-        )}
-        <View style={[styles.side, styles.right]}>{right}</View>
-      </View>
-      <SectionBar routeName={route?.name ?? ""} />
-    </View>
-  );
-}
-
-/** A word in the title bar that does something (My HQ), the same size as the title and on its line. */
-export function TopBarButton({ label, onPress, accessibilityLabel }: { label: string; onPress(): void; accessibilityLabel?: string }) {
-  const c = useColors();
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} hitSlop={HIT}>
-      <Text style={[styles.word, styles.button, { color: c.accent }]} numberOfLines={1}>
-        {label}
-      </Text>
-    </Pressable>
+    <Animated.View pointerEvents="box-none" style={[style, { transform: at.getTranslateTransform() }]}>
+      {children}
+    </Animated.View>
   );
 }
 
 /**
- * Upload, on the left of My HQ's title bar in place of Back (the owner asked for this in December
- * 2026, first as Upload Scoop, then just Upload): picks a screenshot or photo to scoop. The new scoop
+ * The top of every page (the owner asked in December 2026 to remove the title bar, the "hero bar",
+ * and for the navigation spheres to exist within the 3D environment): no bar, no title and no line
+ * under it, just a strip of the starry sky, its stars turning with the tree's, with the spheres
+ * floating in its middle and, at the top right, the menu button, a cube of small gray spheres that
+ * opens Settings (`MenuCube`). At the top left, My HQ has **Upload**; every other page has nothing
+ * there: the spheres go to My HQ, and the pages outside the sky (Double-tap scoop, Connect) have
+ * their own headings. The troonooz logo, and Media and Market on a scoop's page, went with the bar. The yellow
+ * arrows at the bottom go back.
+ */
+export function TopBar({ route }: NativeStackHeaderProps) {
+  const c = useColors();
+  const insets = useSafeAreaInsets();
+  const { reduceMotion } = useSettings();
+  const name = route?.name ?? "";
+  const sky = IN_THE_SKY.has(name);
+  return (
+    <View style={{ paddingTop: insets.top }}>
+      <StarField reduceMotion={reduceMotion} sky={worldSky} flat={sky ? true : c.bg} />
+      <View style={styles.strip}>
+        <SectionBar routeName={name} />
+        <View style={[styles.corner, styles.left]}>
+          {name === "history" ? <TopBarUpload /> : null}
+        </View>
+        <Floating style={[styles.corner, styles.right]} reduceMotion={reduceMotion}>
+          <MenuCube accessibilityLabel="Settings" onPress={() => router.push("/settings")} reduceMotion={reduceMotion} />
+        </Floating>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Upload, at the top left of My HQ (the owner asked for it on the left of My HQ's title bar in
+ * December 2026, first as Upload Scoop, then just Upload; it kept its place when the bar went):
+ * picks a screenshot or photo to scoop. The new scoop
  * shows in progress on My HQ's top line, right there, and moves into the list when it's done (the
  * owner asked for this in December 2026). While the picture is being sent, a spinner shows in place
  * of the word.
@@ -213,37 +209,16 @@ export function TopBarCaret({ onPress, accessibilityLabel }: { onPress(): void; 
   );
 }
 
-/**
- * The menu button: three bars, drawn as lines so they sit on the title's line at the same color as
- * the buttons. It opens Settings, and VoiceOver reads it by `accessibilityLabel`.
- */
-export function TopBarMenuButton({ onPress, accessibilityLabel }: { onPress(): void; accessibilityLabel: string }) {
-  const c = useColors();
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} hitSlop={HIT} style={styles.menu}>
-      {[0, 1, 2].map((i) => (
-        <View key={i} style={[styles.menuBar, { backgroundColor: c.accent }]} />
-      ))}
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  bar: { borderBottomWidth: StyleSheet.hairlineWidth },
-  // The spheres menu, under the title row.
+  strip: { height: SECTION_BAR_HEIGHT },
+  // The spheres menu, in the middle of the strip.
   sections: { height: SECTION_BAR_HEIGHT },
-  row: { height: TOP_BAR_HEIGHT, flexDirection: "row", alignItems: "center", paddingHorizontal: 16 },
-  // Both sides share the room left over by the title equally, which keeps the title centered.
-  side: { flex: 1, flexDirection: "row", alignItems: "center", gap: 14 },
-  left: { justifyContent: "flex-start" },
-  right: { justifyContent: "flex-end" },
-  title: { flexShrink: 1, maxWidth: "50%", paddingHorizontal: 8, textAlign: "center", fontSize: FONT, lineHeight: LINE, fontWeight: "700" },
-  drawn: { flexShrink: 1, maxWidth: "50%", paddingHorizontal: 8, alignItems: "center" },
+  // Upload (or a page's name) at the left and the cube at the right, level with the spheres.
+  corner: { position: "absolute", top: 0, bottom: 0, justifyContent: "center" },
+  left: { left: 16, maxWidth: "30%" },
+  right: { right: 14 },
   word: { fontSize: FONT, lineHeight: LINE },
   button: { fontWeight: "600" },
-  // As tall as a capital letter in the bar's words, on the same line.
-  menu: { width: 21, height: LINE, paddingVertical: 4, justifyContent: "space-between" },
-  menuBar: { height: 2.2, borderRadius: 1.1 },
   caretHit: { width: 28, height: LINE + 4, justifyContent: "center" },
   caret: {
     width: 13,
