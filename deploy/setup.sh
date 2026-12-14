@@ -65,7 +65,7 @@ umask 022
 echo "== Signing in to GitHub's image registry =="
 echo "$GHCR_TOKEN" | docker login ghcr.io -u douglasbtyson --password-stdin >/dev/null
 
-echo "== Nightly update (4:00 AM) and backup (3:30 AM), New York time =="
+echo "== Update check every 15 minutes, and a nightly backup (3:30 AM New York time) =="
 cat > /etc/systemd/system/troonooz-update.service <<UNIT
 [Unit]
 Description=Update troonooz to the newest image
@@ -75,10 +75,9 @@ ExecStart=$APP/update.sh
 UNIT
 cat > /etc/systemd/system/troonooz-update.timer <<UNIT
 [Unit]
-Description=Update troonooz nightly
+Description=Check for a newer troonooz every 15 minutes
 [Timer]
-OnCalendar=*-*-* 04:00 America/New_York
-Persistent=true
+OnCalendar=*:0/15
 [Install]
 WantedBy=timers.target
 UNIT

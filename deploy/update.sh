@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Gets the newest troonooz (and Tailscale) image and restarts with it, if there is one. Runs nightly
-# (troonooz-update.timer); run it by hand to update right away: /opt/troonooz/update.sh
+# Gets the newest troonooz (and Tailscale) image and restarts with it, if there is one. Runs every
+# 15 minutes (troonooz-update.timer), so a merge is live within about 20 minutes; run it by hand to
+# update right away: /opt/troonooz/update.sh
 # Running scoops finish before troonooz restarts (up to 2 minutes).
 set -euo pipefail
 cd /opt/troonooz
