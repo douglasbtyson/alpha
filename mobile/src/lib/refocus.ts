@@ -67,7 +67,7 @@ export function refocusProblem(err: unknown): string {
   const message = err instanceof Error ? err.message.trim() : "";
   // A troonooz server from before Refocus doesn't know the route.
   if (status === 404 && /unknown api route/i.test(message)) {
-    return "Refocus needs the latest troonooz on your server. It updates itself overnight; try again tomorrow.";
+    return "Refocus needs the latest troonooz on your server. It updates itself, usually within 20 minutes; try again soon.";
   }
   return message || "Couldn't refocus the scoop just now. Try again in a minute.";
 }

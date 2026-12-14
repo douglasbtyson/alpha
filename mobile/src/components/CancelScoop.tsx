@@ -91,7 +91,7 @@ export function useCancelScoop(): (id: string, title: string | null) => Promise<
         const old = api?.status === 404 && /unknown api route/i.test(api.message);
         Alert.alert(
           "Couldn't cancel the scoop",
-          old ? "Your troonooz server learns to cancel scoops with its next update, overnight (or update it now)." : (api?.message ?? "Try again."),
+          old ? "Your troonooz server learns to cancel scoops with its next update, usually within 20 minutes. Try again soon." : (api?.message ?? "Try again."),
         );
       } finally {
         refresh();
