@@ -19,7 +19,7 @@ import { TravelLayer, slideOnceOpen, useTravel } from "../components/Travel";
 import { Body } from "../components/ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import { justFinished, progressLine, type ProgressLine } from "../lib/banner";
-import { FEED_POLL_MS, feedEmpty, feedNote, feedProblem, keepFeed, keptFeed } from "../lib/feed";
+import { FEED_POLL_MS, feedEmpty, feedProblem, keepFeed, keptFeed } from "../lib/feed";
 import { openLink } from "../lib/links";
 import { useCancelledLines } from "../lib/marksStore";
 import { keptTitle, prefetchRecord } from "../lib/scoopCache";
@@ -659,7 +659,6 @@ export default function History() {
       section={section}
       search={search}
       error={error}
-      note={feedOn && server ? feedNote(feed, Date.now()) : null}
       onSearch={setSearch}
       onHeight={(h) => keepHqLook({ headerH: h })}
       line={lineArrival}

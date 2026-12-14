@@ -1,8 +1,8 @@
-import { Stack, router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { CheckView } from "../components/CheckView";
-import { TopBarButton, goToMyScoops } from "../components/TopBar";
+import { goToMyScoops } from "../components/TopBar";
 import { Body, Button, Card, LinkLine } from "../components/ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import { keptSearch, searchResults } from "../lib/scoopFilter";
@@ -80,19 +80,9 @@ export default function Home() {
     if (started) void goToMyScoops();
   };
 
-  // My HQ on the left (the menu, three bars for Settings, is on the right of every screen). Scoops start from Back Tap, the Share sheet, or My HQ's Upload.
-  const header = (
-    <Stack.Screen
-      options={{
-        headerLeft: () => (server ? <TopBarButton label="My HQ" accessibilityLabel="My HQ, your scoops" onPress={goToMyScoops} /> : null),
-      }}
-    />
-  );
-
   if (ready && !server) {
     return (
       <View style={styles.page}>
-        {header}
         {/* A link for each step of getting connected (the owner asked for a link for each setup step in December 2026). */}
         <Card>
           <Text style={[styles.title, { color: c.text }]}>Connect to a troonooz server</Text>
@@ -116,7 +106,6 @@ export default function Home() {
   if (id) {
     return (
       <>
-        {header}
         {/* Try again on a failed scoop: its new try shows in progress on My HQ. */}
         <CheckView key={id} id={id} client={client} onRetry={() => void goToMyScoops()} onInProgress={() => void goToMyScoops()} />
       </>
@@ -126,7 +115,6 @@ export default function Home() {
   if (!ready || latest === undefined) {
     return (
       <View style={[styles.page, styles.center]}>
-        {header}
         <ActivityIndicator color={c.accent} size="large" />
       </View>
     );
@@ -134,7 +122,6 @@ export default function Home() {
 
   return (
     <View style={styles.page}>
-      {header}
       <Card>
         <Text style={[styles.title, { color: c.text }]}>{error ? "Can't reach your troonooz server" : "No scoops yet"}</Text>
         <Body muted>

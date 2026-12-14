@@ -11,7 +11,7 @@ import { dropCancelled, useCancelledLines, useUnviewed } from "../lib/marksStore
 import { keptTitle } from "../lib/scoopCache";
 import { keptSearch } from "../lib/scoopFilter";
 import { scorePaint } from "../lib/scoreColor";
-import { feedNote, keptFeed, storyLine } from "../lib/feed";
+import { keptFeed, storyLine } from "../lib/feed";
 import { SECTION_SAID, keptSection, showsFeed, type Section } from "../lib/sections";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
@@ -58,7 +58,6 @@ export function HqHeader({
   onSearch,
   onHeight,
   line,
-  note,
   interactive = false,
 }: {
   server: boolean;
@@ -71,8 +70,6 @@ export function HqHeader({
   onHeight?(h: number): void;
   /** While a scoop that has just finished moves from the in-progress block into its list (`LineArrival`). */
   line?: LineArrival | null;
-  /** The line over the Trending feed ("Trending for you · updated 2 hr ago"), when the feed is showing. */
-  note?: string | null;
   /** My HQ itself (not a stand-in): the orange ✕ cancels. */
   interactive?: boolean;
 }) {
@@ -81,11 +78,6 @@ export function HqHeader({
     <View style={styles.head} onLayout={onHeight ? (e) => onHeight(e.nativeEvent.layout.height + LIST.headGap) : undefined}>
       {server ? <ProgressBlock arrival={line ?? null} interactive={interactive} /> : null}
       {server ? <SearchBox value={search} onChange={onSearch} section={section} /> : null}
-      {note ? (
-        <Text style={[styles.note, { color: c.text2 }]} numberOfLines={1} accessibilityRole="header">
-          {note}
-        </Text>
-      ) : null}
       {error ? (
         <Text style={[styles.error, { color: c.tone.bad }]} accessibilityRole="alert">
           {error}
@@ -619,7 +611,7 @@ export function HqStandIn({ scroll, height }: { scroll: number; height: number }
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       <View style={[styles.standIn, styles.standInHead, { top: look.padTop - scroll }]}>
-        <HqHeader server={Boolean(server)} section={section} search={keptSearch()} error={look.error} note={feed ? feedNote(feed, Date.now()) : null} />
+        <HqHeader server={Boolean(server)} section={section} search={keptSearch()} error={look.error} />
         {/* The feed's stories, as far as fill the page. */}
         {feed?.stories.slice(0, STAND_IN_STORIES).map((story) => <FeedRow key={story.url} story={story} />)}
       </View>
@@ -676,7 +668,6 @@ export const styles = StyleSheet.create({
   // The last line: how far it has got, with three small spheres at its end.
   progressLast: { flexDirection: "row", alignItems: "center", gap: 8 },
   // The line over the Trending feed.
-  note: { fontSize: 13, fontWeight: "700", letterSpacing: 0.3, paddingLeft: 4, marginTop: 2 },
   // The words moving from the in-progress line into the list: placed by their move, one over the other.
   arriving: { position: "absolute", left: 0, top: 0 },
   arrivingText: { position: "absolute", left: 0, top: 0 },

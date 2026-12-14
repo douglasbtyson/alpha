@@ -8,6 +8,8 @@ import { useColors } from "../lib/theme";
 /** How long each group of stars takes to fade a little and come back (ms): different, so the sky never pulses as one. */
 const TWINKLE_MS = [3400, 4700, 6100];
 const LAYERS = SKY.layerSpeed.length;
+/** The sky's color at its top. */
+const SKY_TOP = { dark: "#070b18", light: "#e8ecf8" };
 
 /**
  * A starry sky behind the 3D tree: it fills the screen and stays put while the page scrolls. Stars
@@ -23,8 +25,11 @@ export function StarField({
   sky,
   drift,
   settle,
+  flat,
 }: {
   reduceMotion: boolean;
+  /** The strip of sky at the top of every page (TopBar.tsx): one color, the sky's own at its top, so it joins the sky under it. Or a color of its own. */
+  flat?: boolean | string;
   sky?: Sky;
   drift?: Animated.Value;
   /**
@@ -100,7 +105,9 @@ export function StarField({
       style={[
         StyleSheet.absoluteFill,
         styles.clip,
-        { backgroundImage: c.isDark ? `linear-gradient(180deg, #070b18 0%, ${c.bg} 80%)` : `linear-gradient(180deg, #e8ecf8 0%, ${c.bg} 80%)` },
+        flat
+          ? { backgroundColor: typeof flat === "string" ? flat : c.isDark ? SKY_TOP.dark : SKY_TOP.light }
+          : { backgroundImage: `linear-gradient(180deg, ${c.isDark ? SKY_TOP.dark : SKY_TOP.light} 0%, ${c.bg} 80%)` },
       ]}
       onLayout={(e) => {
         const { width: w, height: h } = e.nativeEvent.layout;
