@@ -54,6 +54,6 @@ export function feedEmpty(feed: FeedAnswer | null, error: string | null): string
 
 /** What to say when the feed can't be loaded: a server from before the feed doesn't know it. */
 export function feedProblem(err: { message?: string; status?: number; code?: string }): string {
-  if (err.status === 404 || /unknown api route/i.test(err.message ?? "")) return "Trending needs the newest troonooz server, which updates overnight. Your scoops are under Posts and Products.";
+  if (err.status === 404 || /unknown api route/i.test(err.message ?? "")) return "Trending needs the newest troonooz server, which updates itself, usually within 20 minutes. Your scoops are under Posts and Products.";
   return err.message || "troonooz couldn't load Trending.";
 }

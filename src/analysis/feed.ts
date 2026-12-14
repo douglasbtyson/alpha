@@ -109,6 +109,7 @@ export function feedInstruction(interests: Interest[], today: string): string {
     "Work out the handful of subjects this reader keeps coming back to (the kinds of stories, places, people, products, brands, and scams), weighing what they scooped most recently and most often. " +
     "Then find recent stories on those subjects that this reader would want to see: new developments, similar stories elsewhere, new scams or recalls of the same kind, and what's being widely shared about them now. " +
     "Not the very stories they already scooped, unless there is real news about one. Spread the stories across their interests rather than all on one. " +
+    "Choose what is trending now, articles and widely shared posts alike, and list them with the most relevant to this reader first. " +
     want
   );
 }

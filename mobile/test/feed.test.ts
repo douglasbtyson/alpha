@@ -27,7 +27,7 @@ describe("My HQ's Trending feed", () => {
     expect(feedEmpty(feed({ finding: true }), null)).toBe("Finding stories for you…");
     expect(feedEmpty(feed(), null)).toMatch(/Pull down/);
     expect(feedEmpty(feed({ problem: "Couldn't find any." }), null)).toBe("Couldn't find any.");
-    expect(feedProblem({ message: "Unknown API route", status: 404 })).toMatch(/updates overnight/);
+    expect(feedProblem({ message: "Unknown API route", status: 404 })).toMatch(/updates itself/);
     expect(feedProblem({ message: "Network request failed" })).toBe("Network request failed");
   });
 
