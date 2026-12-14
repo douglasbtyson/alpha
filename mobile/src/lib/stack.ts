@@ -1,5 +1,5 @@
 /**
- * Several scoops running at once show together, each on its own 3D glass screen, one under another
+ * Several reviews running at once show together, each on its own 3D glass screen, one under another
  * on the same page (the owner asked for this in December 2026). No React Native imports, so it is
  * unit-tested.
  */
@@ -8,12 +8,12 @@ import type { ActiveJob } from "./types";
 const startedAt = (j: ActiveJob) => Date.parse(j.started_at) || 0;
 
 /**
- * The scoops a scoop's page shows together, its own first, then the others, newest first; or []
+ * The reviews a review's page shows together, its own first, then the others, newest first; or []
  * for its own alone.
  *
- * They come together once another scoop is running while this one is (`ownRunning`), and stay
+ * They come together once another review is running while this one is (`ownRunning`), and stay
  * together while you're on the page, as each finishes (`shown`: the ones already together), so
- * nothing jumps away under you; scoops that start meanwhile join them.
+ * nothing jumps away under you; reviews that start meanwhile join them.
  */
 export function stackFor(own: string, ownRunning: boolean, jobs: ActiveJob[], shown: readonly string[]): string[] {
   const running = jobs.filter((j) => j.status === "running" && j.id !== own);
@@ -21,7 +21,7 @@ export function stackFor(own: string, ownRunning: boolean, jobs: ActiveJob[], sh
   if (!kept.length && !(ownRunning && running.length)) return [];
   const others = new Set([...kept, ...running.map((j) => j.id)]);
   const when = new Map(jobs.map((j) => [j.id, startedAt(j)]));
-  // Newest first; a scoop the server no longer lists keeps its place after the ones it does.
+  // Newest first; a review the server no longer lists keeps its place after the ones it does.
   const order = [...others].sort((a, b) => {
     const ta = when.get(a);
     const tb = when.get(b);

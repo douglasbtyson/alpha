@@ -3,9 +3,9 @@ import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Tex
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 /**
- * What was scooped, full size, over everything else: pinch to zoom, tap ✕ (or anywhere when not
+ * What was reviewed, full size, over everything else: pinch to zoom, tap ✕ (or anywhere when not
  * zoomed) to close. Shows the small preview instead when the server didn't keep the original
- * (scoops from before December 2026).
+ * (reviews from before December 2026).
  */
 export function ImageViewer({
   visible,
@@ -50,7 +50,7 @@ export function ImageViewer({
                 source={shown}
                 style={{ width, height: boxH }}
                 resizeMode="contain"
-                accessibilityLabel="What was scooped, full size"
+                accessibilityLabel="What was reviewed, full size"
                 onLoad={() => setLoading(false)}
                 onError={() => {
                   setLoading(false);
@@ -59,7 +59,7 @@ export function ImageViewer({
               />
             ) : (
               <View style={[styles.empty, { width, height: boxH }]}>
-                <Text style={styles.note}>This scoop's image wasn't kept.</Text>
+                <Text style={styles.note}>This review's image wasn't kept.</Text>
               </View>
             )}
           </Pressable>
@@ -67,7 +67,7 @@ export function ImageViewer({
         {loading && shown ? <ActivityIndicator style={StyleSheet.absoluteFill} color="#ffffff" pointerEvents="none" /> : null}
         {failed && fallback ? (
           <Text style={[styles.note, styles.banner, { bottom: insets.bottom + 16 }]} pointerEvents="none">
-            Only a small preview was kept for this scoop.
+            Only a small preview was kept for this review.
           </Text>
         ) : null}
         <Pressable

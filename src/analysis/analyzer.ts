@@ -51,7 +51,7 @@ export interface StreamHooks {
 /**
  * Sends one streaming request and resolves with the complete message. The
  * indirection lets tests substitute a scripted model. `signal` stops the request
- * (a scoop made unnecessary by a match found while it ran).
+ * (a review made unnecessary by a match found while it ran).
  */
 export type Streamer = (params: MessageParams, hooks: StreamHooks, signal?: AbortSignal) => Promise<BetaMessage>;
 
@@ -164,7 +164,7 @@ function fastPauseMs(err: unknown): number {
 }
 
 export function anthropicStreamer(client: Anthropic, log: (line: string) => void = () => {}): Streamer {
-  // When fast mode is busy, every scoop runs at standard speed until this time.
+  // When fast mode is busy, every review runs at standard speed until this time.
   let fastPausedUntil = 0;
   const standard = (params: MessageParams): MessageParams => {
     const { speed: _speed, ...rest } = params;
@@ -259,7 +259,7 @@ export interface AnalysisResult {
   usage: UsageTotals;
 }
 
-/** One model turn of a scoop: where its time went, for the server log and the report. */
+/** One model turn of a review: where its time went, for the server log and the report. */
 export interface TurnTiming {
   /** The whole turn, from sending the request to the complete reply. */
   ms: number;
@@ -310,14 +310,14 @@ export interface AnalyzeOptions {
   mode?: CheckMode;
   /** Use this model instead of the mode's (e.g. to retry a declined quick check on the thorough model). */
   model?: string;
-  /** What the reader says this scoop should be about, when it corrects an earlier scoop's focus (Refocus). */
+  /** What the reader says this review should be about, when it corrects an earlier review's focus (Refocus). */
   refocus?: { focus: string; previous: string } | null;
-  /** Stops the scoop (a match found while it ran made it unnecessary). */
+  /** Stops the review (a match found while it ran made it unnecessary). */
   signal?: AbortSignal;
   /** A line for the server log (a report's format slips, for example). */
   note?: (line: string) => void;
   /**
-   * Context that arrived after the scoop started (a story recognized alongside it). Asked before
+   * Context that arrived after the review started (a story recognized alongside it). Asked before
    * each further turn; text it returns is added once, after that turn's tool results.
    */
   lateContext?: () => string | null;
@@ -334,7 +334,7 @@ interface Limits {
   lookups: boolean;
   /**
    * Whether Claude may sift search and fetch results with code before reading them (dynamic
-   * filtering). It runs in a code sandbox Anthropic starts for the request; quick scoops search
+   * filtering). It runs in a code sandbox Anthropic starts for the request; quick reviews search
    * directly instead, because with two searches there is little to sift.
    */
   filtering: boolean;
@@ -348,7 +348,7 @@ function limitsFor(config: Config, mode: CheckMode): Limits {
       searches: Math.min(config.webSearchMaxUses, config.quickSearches),
       fetches: Math.min(config.webFetchMaxUses, 1),
       zooms: 0,
-      // Related findings are already in the evidence; a lookup would add a whole turn to every quick scoop.
+      // Related findings are already in the evidence; a lookup would add a whole turn to every quick review.
       lookups: false,
       filtering: false,
     };
@@ -681,7 +681,7 @@ export async function analyze(
 
   let badJson = 0;
   for (let turn = 1; turn <= MAX_TURNS; turn++) {
-    if (options.signal?.aborted) throw new AnalysisError("cancelled", "The scoop was stopped.");
+    if (options.signal?.aborted) throw new AnalysisError("cancelled", "The review was stopped.");
     let msg: BetaMessage;
     const request = { ...baseParams, tools, messages };
     const sentKb = Math.round(Buffer.byteLength(JSON.stringify(request)) / 1024);
@@ -693,7 +693,7 @@ export async function analyze(
     try {
       msg = await streamer(request, hooks, options.signal);
     } catch (err) {
-      if (options.signal?.aborted) throw new AnalysisError("cancelled", "The scoop was stopped.");
+      if (options.signal?.aborted) throw new AnalysisError("cancelled", "The review was stopped.");
       if (!(err instanceof ToolInputError)) throw err;
       // Garbled tool input there was no repairing. The turn still took its time, and the log says
       // what was wrong, so the next one can be fixed here too.
@@ -710,7 +710,7 @@ export async function analyze(
         ...(err.detail ? { report_issues: err.detail.slice(0, 600) } : {}),
       });
       options.note?.(`report came back as JSON that couldn't be read${err.detail ? `: ${err.detail}` : ""}`);
-      if (++badJson > MAX_BAD_JSON) throw new AnalysisError("invalid_output", "The model's report came back garbled twice. Try the scoop again.");
+      if (++badJson > MAX_BAD_JSON) throw new AnalysisError("invalid_output", "The model's report came back garbled twice. Try the review again.");
       // Ask again once (there is no tool_use to answer). The same request again tends to come back
       // garbled the same way, so this time the API checks the report's JSON before sending it on:
       // the briefing fills in a part at a time instead of word by word.
@@ -720,7 +720,7 @@ export async function analyze(
     }
 
     // A model that doesn't watch the signal (the demo) still stops here.
-    if (options.signal?.aborted) throw new AnalysisError("cancelled", "The scoop was stopped.");
+    if (options.signal?.aborted) throw new AnalysisError("cancelled", "The review was stopped.");
     const jsonSlip = takeJsonFixed();
     usage.input_tokens += msg.usage.input_tokens;
     usage.output_tokens += msg.usage.output_tokens;

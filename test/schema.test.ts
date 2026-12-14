@@ -121,7 +121,7 @@ describe("report schema", () => {
     expect(normalizeReport({ ...SAMPLE_NEWS_REPORT, questions: undefined } as never).questions).toEqual([]);
   });
 
-  it("asks for other focuses for Refocus, and tidies them: none twice, none the scoop's own subject", () => {
+  it("asks for other focuses for Refocus, and tidies them: none twice, none the review's own subject", () => {
     const props = Object.keys((schema as { properties: Record<string, unknown> }).properties);
     expect(props).toContain("other_foci");
     expect(SYSTEM_PROMPT).toContain("other_foci");

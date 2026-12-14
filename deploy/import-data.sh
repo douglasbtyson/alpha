@@ -15,4 +15,4 @@ tar -czf "backups/before-import-$(date +%Y-%m-%d-%H%M).tgz" -C /opt/troonooz dat
 rm -rf data && mv "$from" data && rm -rf "$work"
 chown -R 1000:1000 data
 docker compose up -d troonooz
-echo "Imported $(ls data/reports | grep -c '\.json$') scoops. troonooz is starting; check: docker compose logs -f troonooz"
+echo "Imported $(ls data/reports | grep -c '\.json$') reviews. troonooz is starting; check: docker compose logs -f troonooz"

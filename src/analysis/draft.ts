@@ -27,7 +27,7 @@ export interface ReportDraft {
   key_issues?: DraftIssue[];
   /** What people say, once its text has started. */
   reviews?: DraftReviews;
-  /** Where the scoop's subject is in the picture, once the report has said (for the portrait shown while it runs). */
+  /** Where the review's subject is in the picture, once the report has said (for the portrait shown while it runs). */
   portrait?: PortraitBox;
   /**
    * The verdict is written in full: its rating, score and headline won't change (unless the report

@@ -121,9 +121,9 @@ function Failed({ text, onRetry, children }: { text: string; onRetry(): void; ch
 
 /**
  * Similar Products (the owner asked for this in December 2026, in place of a list with Show More
- * and Compare Products screens): straight away a table of the scooped product on its maker's own
+ * and Compare Products screens): straight away a table of the reviewed product on its maker's own
  * site, then similar products from other brands, each its picture, "Brand: type", price, and AI
- * Value (see AI_VALUE_NOTE), the scooped product first and marked, the best value marked. Tap a row
+ * Value (see AI_VALUE_NOTE), the reviewed product first and marked, the best value marked. Tap a row
  * to open its page. Under it, a Show More button adds the next five, which the server has usually
  * found ahead already.
  */
@@ -140,7 +140,7 @@ export function ProductsScreen({
   client: Client | null;
   color: string;
   reduceMotion: boolean;
-  /** The scoop's own picture, for the scooped product when its page names none. */
+  /** The review's own picture, for the reviewed product when its page names none. */
   scoopedPicture?: string;
   onOpenUrl(url: string): void;
   fallback: ReactNode;
@@ -184,7 +184,7 @@ export function ProductsScreen({
   );
 }
 
-/** One product: its picture, "Brand: type" (with Scooped or Best value under it), price, and AI Value. Tap to open its page. */
+/** One product: its picture, "Brand: type" (with Reviewed or Best value under it), price, and AI Value. Tap to open its page. */
 function ProductRowView({ row: r, color, picture, last, onOpenUrl }: { row: ProductRow; color: string; picture: string | null; last: boolean; onOpenUrl(url: string): void }) {
   const c = useColors();
   const tag = rowTag(r);
@@ -195,7 +195,7 @@ function ProductRowView({ row: r, color, picture, last, onOpenUrl }: { row: Prod
       disabled={!r.link}
       style={({ pressed }) => [styles.tr, { borderColor: c.border, backgroundColor: r.scooped ? withAlpha(c.text3, 0.1) : "transparent" }, last ? styles.last : null, pressed ? styles.pressed : null]}
       accessibilityRole={r.link ? "link" : undefined}
-      accessibilityLabel={`${r.scooped ? "The scooped product, " : ""}${r.name}: ${r.price === "–" ? "price not found" : r.price}, AI Value ${valueText(r.value)}${r.best ? ", best value" : ""}`}
+      accessibilityLabel={`${r.scooped ? "The reviewed product, " : ""}${r.name}: ${r.price === "–" ? "price not found" : r.price}, AI Value ${valueText(r.value)}${r.best ? ", best value" : ""}`}
       accessibilityHint={r.link ? `Opens ${r.link.name}` : undefined}
     >
       <Thumb uri={picture} initial={r.initial} color={r.scooped ? c.text3 : color} cover={r.scooped && !r.image} />
@@ -246,7 +246,7 @@ export function TrendingScreen({ reportId, client, reduceMotion, onOpenUrl, fall
   const c = useColors();
   const finds = useFind<TrendingFinds>(() => (client ? loadFinds(client, reportId, "trending") : Promise.reject(new Error("Connect to your troonooz computer first."))), remembered(reportId, "trending"));
   const showMore = useShowMore(() => (client ? loadMorePosts(client, reportId) : Promise.resolve(null)), finds.set, (f) => f.posts.length, finds.value, reduceMotion);
-  // Posts already here (found when the scoop was opened): ask again, so the next five are found ahead.
+  // Posts already here (found when the review was opened): ask again, so the next five are found ahead.
   useEffect(() => {
     if (!client || !remembered(reportId, "trending")) return;
     let alive = true;

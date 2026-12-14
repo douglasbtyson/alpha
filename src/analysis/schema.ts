@@ -95,13 +95,13 @@ export const ISSUE_SIGNALS = ["concern", "reassuring", "neutral"] as const;
 export const REVIEW_KINDS = ["customer_reviews", "coverage"] as const;
 export const REVIEW_TONES = ["positive", "mixed", "negative", "none"] as const;
 
-/** The most key issues a scoop's one-screen briefing shows. */
+/** The most key issues a review's one-screen briefing shows. */
 export const MAX_KEY_ISSUES = 3;
 
 /**
- * The most alternatives a scoop's report lists: Similar Products for something sold or promoted,
+ * The most alternatives a review's report lists: Similar Products for something sold or promoted,
  * Trending Posts otherwise (the owner renamed Similar Posts in December 2026). The app's screens
- * look up more of each after the scoop (see finds.ts); these are what they fall back on.
+ * look up more of each after the review (see finds.ts); these are what they fall back on.
  */
 export const MAX_SIMILAR_PRODUCTS = 3;
 export const MAX_TRENDING_POSTS = 5;
@@ -113,7 +113,7 @@ export const MAX_QUESTIONS = 3;
 
 /**
  * The other focuses Refocus offers, under Ask AI (the owner asked for it in December 2026): other
- * things in the material the reader may have meant the scoop to be about.
+ * things in the material the reader may have meant the review to be about.
  */
 export const MAX_OTHER_FOCI = 3;
 /** The longest focus a reader can write for Refocus (characters). */
@@ -327,7 +327,7 @@ export const ReportSchema = z.object({
     // A box that's missing or malformed is just no box: never a reason to reject the report.
     .catch({ x: 0, y: 0, w: 0, h: 0 })
     .describe(
-      "Where, in the first picture you were given, the main subject of this scoop is shown: the post's own photo or video frame, or the product's picture, as a box. The app crops the picture to it for the scoop's portrait, so leave out the phone's status bar, the app's buttons and menus, comments, and other posts or ads around it. When the material has no photo of its own, the box around the post's or listing's main text. All four 0 when you were given no picture.",
+      "Where, in the first picture you were given, the main subject of this review is shown: the post's own photo or video frame, or the product's picture, as a box. The app crops the picture to it for the review's portrait, so leave out the phone's status bar, the app's buttons and menus, comments, and other posts or ads around it. When the material has no photo of its own, the box around the post's or listing's main text. All four 0 when you were given no picture.",
     ),
   synopsis: z
     .string()
@@ -393,7 +393,7 @@ export const ReportSchema = z.object({
   other_foci: z
     .array(z.string())
     .describe(
-      `1-${MAX_OTHER_FOCI} other things in this material the reader might have meant the scoop to be about instead of what you chose, offered under Ask AI when the reader says the scoop got the focus wrong: another post, ad, or product in the picture; a different claim; the seller rather than the product; the photo rather than its caption. Each a short name in Title Case, like the title (under 40 characters), e.g. "The Shoe Ad Below the Post", "Seller ShoeDealsHub", "Where the Flood Photo Came From". Never what this scoop is already about. [] when the material holds nothing else.`,
+      `1-${MAX_OTHER_FOCI} other things in this material the reader might have meant the review to be about instead of what you chose, offered under Ask AI when the reader says the review got the focus wrong: another post, ad, or product in the picture; a different claim; the seller rather than the product; the photo rather than its caption. Each a short name in Title Case, like the title (under 40 characters), e.g. "The Shoe Ad Below the Post", "Seller ShoeDealsHub", "Where the Flood Photo Came From". Never what this review is already about. [] when the material holds nothing else.`,
     ),
   limitations: z.array(z.string()).describe("What you could not check, briefly (1-3 short items)."),
 });
@@ -467,7 +467,7 @@ function httpUrl(url: string | undefined): string {
 /** Lowercase letters and digits only, to tell whether two focuses are the same. */
 const focusKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-/** The other focuses Refocus offers: tidied, none twice, none the same as what the scoop is about. */
+/** The other focuses Refocus offers: tidied, none twice, none the same as what the review is about. */
 export function otherFoci(foci: string[] | undefined, subject: string): string[] {
   const seen = new Set<string>([focusKey(subject)]);
   const out: string[] = [];

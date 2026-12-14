@@ -37,7 +37,7 @@ const guessWidth = (name: string) => name.length * 11.5;
  * lined up side by side, the one for the section you're on enlarged, with its name above it in
  * futuristic lettering. Tap a sphere, or swipe across them, to change section: the enlarged sphere
  * follows your finger. They float a little, and on HQ a tap on the enlarged one jostles them;
- * while a scoop is in progress (`pulsing`) they grow and shrink one after another. (`away`, smaller
+ * while a review is in progress (`pulsing`) they grow and shrink one after another. (`away`, smaller
  * and against the right edge, is how they sat beside the in-progress block's words; no longer
  * used.) Everything moves on the phone's animation thread; with Reduce Motion they stay still.
  * Without `onSection` (a stand-in), nothing can be tapped.
@@ -67,7 +67,7 @@ export function SectionOrbs({
   const colors = useSectionColors();
   const sciFi = useSciFi();
   const index = SECTIONS.indexOf(section);
-  // 0 at rest, in the middle; 1 with a scoop in progress, smaller and on the right.
+  // 0 at rest, in the middle; 1 with a review in progress, smaller and on the right.
   const mode = useRef(new Animated.Value(away ? 1 : 0)).current;
   // Each sphere: 1 when its section is the one you're on.
   const chosen = useRef(SECTIONS.map((_, i) => new Animated.Value(i === index ? 1 : 0))).current;
@@ -99,7 +99,7 @@ export function SectionOrbs({
     return () => move.stop();
   }, [index, reduceMotion, chosen]);
 
-  // A scoop in progress: each grows and shrinks in turn, round and round. When it ends, the round finishes.
+  // A review in progress: each grows and shrinks in turn, round and round. When it ends, the round finishes.
   useEffect(() => {
     if (!pulsing || reduceMotion) return;
     beat.setValue(0);
@@ -266,7 +266,7 @@ export function SectionOrbs({
               accessibilityRole="tab"
               accessibilityState={{ selected: i === index }}
               accessibilityLabel={SECTION_SAID[s]}
-              accessibilityHint={i === index ? "The section you're on" : `Shows ${s === "hq" ? "the Trending feed" : s === "posts" ? "your post scoops" : "your product scoops"}`}
+              accessibilityHint={i === index ? "The section you're on" : `Shows ${s === "hq" ? "the Trending feed" : s === "posts" ? "your post reviews" : "your product reviews"}`}
               onPress={() => (i !== index ? onSection(s) : onCurrent ? onCurrent() : jostle())}
               style={i === 1 ? { width: step } : styles.end}
             />

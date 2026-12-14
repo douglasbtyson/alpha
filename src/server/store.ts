@@ -34,7 +34,7 @@ export interface AnalysisRecord {
     fingerprints?: Fingerprint[];
     /** Triage's description of the content, used to recognize the same story later. */
     story_signature?: StorySignature | null;
-    /** A refocused scoop: what the reader said it should be about, and the scoop it corrects (see Refocus). */
+    /** A refocused review: what the reader said it should be about, and the review it corrects (see Refocus). */
     refocus?: { focus: string; from: string };
   };
   signals: SignalEntry[];
@@ -48,7 +48,7 @@ export interface AnalysisRecord {
   timing?: {
     prepare_ms: number;
     reuse_ms: number;
-    /** The story check, which runs alongside the scoop (absent when it didn't run, or on reports before December 2026). */
+    /** The story check, which runs alongside the review (absent when it didn't run, or on reports before December 2026). */
     triage_ms?: number;
     research_ms: number;
     writing_ms: number;
@@ -60,17 +60,17 @@ export interface AnalysisRecord {
   disputed?: { at: string; note: string } | null;
   /** An earlier report this one was judged to be the same story as (kept so stories survive a rebuild). */
   linked_to?: string | null;
-  /** Whose scoop this is: absent for the owner's, else the id of someone they share troonooz with (see people.ts). */
+  /** Whose review this is: absent for the owner's, else the id of someone they share troonooz with (see people.ts). */
   person?: string;
-  /** Similar Products, found after the scoop the first time they were wanted (see finds.ts). */
+  /** Similar Products, found after the review the first time they were wanted (see finds.ts). */
   products?: ProductFinds | null;
   /** Trending Posts, found the same way. */
   trending?: TrendingFinds | null;
   /**
-   * The scoop's portrait (the upright picture at the top left of its screen; the owner asked for
+   * The review's portrait (the upright picture at the top left of its screen; the owner asked for
    * it in December 2026): where it came from (the product's or post's own page, or the screenshot
    * cropped to its subject), and its version, which goes up when a better one replaces it so the
-   * app loads it again. Absent on scoops from before then: theirs is made when first asked for.
+   * app loads it again. Absent on reviews from before then: theirs is made when first asked for.
    */
   portrait?: { source: "page" | "screenshot"; v: number; page?: string } | null;
 }
@@ -79,7 +79,7 @@ export interface RecordSummary {
   id: string;
   created_at: string;
   demo: boolean;
-  /** What was scooped, as its title ("Dallas Airport iPad Theft"), when the report has one. */
+  /** What was reviewed, as its title ("Dallas Airport iPad Theft"), when the report has one. */
   subject: string;
   headline: string;
   rating: FinalReport["verdict"]["rating"];
@@ -87,14 +87,14 @@ export interface RecordSummary {
   content_type: FinalReport["content"]["type"];
   platform: string;
   thumbnail: string | null;
-  /** The portrait's version, when the scoop has one (see `portrait` on the record). */
+  /** The portrait's version, when the review has one (see `portrait` on the record). */
   portrait_v?: number | null;
   disputed: boolean;
-  /** Whose scoop it is: null for the owner's, else a person's id. */
+  /** Whose review it is: null for the owner's, else a person's id. */
   person: string | null;
   mode: "quick" | "thorough";
   /**
-   * What kind of scoop it is, as the app colors it on HQ (the owner asked for this in
+   * What kind of review it is, as the app colors it on HQ (the owner asked for this in
    * December 2026): something sold or promoted ("products", light purple), a post, article, or
    * claim ("posts", light blue), or nothing to verify ("nothing").
    */
@@ -109,8 +109,8 @@ export function foldForSearch(text: string): string {
 }
 
 /**
- * Whether a scoop matches what was typed in HQ's search box: every word of it is somewhere in
- * the scoop's title, its verdict's headline, or the site or app it was seen on ("shark", "Facebook
+ * Whether a review matches what was typed in HQ's search box: every word of it is somewhere in
+ * the review's title, its verdict's headline, or the site or app it was seen on ("shark", "Facebook
  * handbags"). The app also matches the date and time it shows ("12/09").
  */
 export function matchesSearch(s: Pick<RecordSummary, "subject" | "headline" | "platform">, search: string): boolean {
@@ -146,14 +146,14 @@ const ORIGINAL_EXT: Record<string, string> = { "image/png": "png", "image/jpeg":
 /** Reports as JSON files on disk, with an in-memory index for the history list. */
 export class ReportStore {
   private readonly dir: string;
-  /** The screenshot or photo each scoop was made from, full size, so the app can show it. */
+  /** The screenshot or photo each review was made from, full size, so the app can show it. */
   private readonly originals: string;
-  /** Each scoop's portrait: the upright picture of its subject. */
+  /** Each review's portrait: the upright picture of its subject. */
   private readonly portraits: string;
   private readonly index = new Map<string, RecordSummary>();
-  /** When each person's newest scoop from the Back Tap shortcut was made (for the app's setup checklist; "" is the owner). */
+  /** When each person's newest review from the Back Tap shortcut was made (for the app's setup checklist; "" is the owner). */
   private readonly shortcutAt = new Map<string, string>();
-  /** What's compared between scoops for the app's Similar Scoops tree, for every report. */
+  /** What's compared between reviews for the app's Similar Reviews tree, for every report. */
   private readonly profiles = new Map<string, AuditProfile>();
 
   constructor(dataDir: string) {
@@ -199,7 +199,7 @@ export class ReportStore {
     }
   }
 
-  /** What's compared between scoops (see related.ts). */
+  /** What's compared between reviews (see related.ts). */
   profile(id: string): AuditProfile | undefined {
     return this.profiles.get(id);
   }
@@ -215,7 +215,7 @@ export class ReportStore {
     if (!at || rec.created_at > at) this.shortcutAt.set(key, rec.created_at);
   }
 
-  /** When this person's newest saved scoop sent by the Back Tap shortcut was made (null: the owner), or null if there is none. */
+  /** When this person's newest saved review sent by the Back Tap shortcut was made (null: the owner), or null if there is none. */
   lastShortcutAudit(person: string | null = null): string | null {
     return this.shortcutAt.get(person ?? "") ?? null;
   }
@@ -234,7 +234,7 @@ export class ReportStore {
   }
 
   /**
-   * Keeps the image a scoop was made from. PNG, JPEG, WebP and GIF are kept exactly as sent; other
+   * Keeps the image a review was made from. PNG, JPEG, WebP and GIF are kept exactly as sent; other
    * types (HEIC photos) are only kept when `convert` can turn them into one of those.
    */
   async saveOriginal(id: string, file: { mimeType: string; buffer: Buffer }, convert?: (buf: Buffer) => Promise<{ mimeType: string; buffer: Buffer }>): Promise<boolean> {
@@ -257,7 +257,7 @@ export class ReportStore {
     return true;
   }
 
-  /** Keeps a scoop's portrait (a JPEG; see analysis/portrait.ts). */
+  /** Keeps a review's portrait (a JPEG; see analysis/portrait.ts). */
   async savePortrait(id: string, jpeg: Buffer): Promise<boolean> {
     if (!ID_RE.test(id)) return false;
     await mkdir(this.portraits, { recursive: true });
@@ -267,7 +267,7 @@ export class ReportStore {
     return true;
   }
 
-  /** A scoop's portrait, or null when none has been made. */
+  /** A review's portrait, or null when none has been made. */
   async portrait(id: string): Promise<Buffer | null> {
     if (!ID_RE.test(id)) return null;
     try {
@@ -277,7 +277,7 @@ export class ReportStore {
     }
   }
 
-  /** The image a scoop was made from, or null when it wasn't kept (scoops before December 2026, links, videos). */
+  /** The image a review was made from, or null when it wasn't kept (reviews before December 2026, links, videos). */
   async original(id: string): Promise<{ mimeType: string; buffer: Buffer } | null> {
     if (!ID_RE.test(id)) return null;
     for (const [mimeType, ext] of Object.entries(ORIGINAL_EXT)) {
@@ -339,8 +339,8 @@ export class ReportStore {
   }
 
   /**
-   * The newest scoops: everyone's, or only this person's (null: the owner's). With `search`, only
-   * those it finds (`matchesSearch`), so HQ's search box reaches every scoop, not just the newest.
+   * The newest reviews: everyone's, or only this person's (null: the owner's). With `search`, only
+   * those it finds (`matchesSearch`), so HQ's search box reaches every review, not just the newest.
    */
   list(limit = 50, person?: string | null, search = ""): RecordSummary[] {
     const all = [...this.index.values()];
@@ -349,18 +349,18 @@ export class ReportStore {
     return found.sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, limit);
   }
 
-  /** Whether this scoop is this person's (null: the owner's). */
+  /** Whether this review is this person's (null: the owner's). */
   owns(id: string, person: string | null): boolean {
     const s = this.index.get(id);
     return s !== undefined && s.person === person;
   }
 }
 
-/** What the iPhone app's Double-tap scoop page gets from this server, for one-tap setup and its checklist. */
+/** What the iPhone app's Double-tap review page gets from this server, for one-tap setup and its checklist. */
 export interface SetupInfo {
   /** iCloud link to the Back Tap shortcut made for this server's address, or null until one is saved. */
   shortcut_url: string | null;
-  /** When the shortcut last sent something to scoop (ISO time), or null if it never has: proof the shortcut works. */
+  /** When the shortcut last sent something to review (ISO time), or null if it never has: proof the shortcut works. */
   last_shortcut_at: string | null;
 }
 
@@ -375,13 +375,13 @@ export function shortcutLink(value: unknown): string | null {
 
 /**
  * The Set up page's details, kept in data/setup.json so every iPhone connected to this server gets
- * them. The shortcut's link is shared (it works for everyone: Tailscale says whose scoop it sent);
- * when the shortcut last sent a scoop is kept for each person.
+ * them. The shortcut's link is shared (it works for everyone: Tailscale says whose review it sent);
+ * when the shortcut last sent a review is kept for each person.
  */
 export class SetupStore {
   private readonly file: string;
   private info: SetupInfo = { shortcut_url: null, last_shortcut_at: null };
-  /** When the shortcut last sent a scoop for each person you share troonooz with. */
+  /** When the shortcut last sent a review for each person you share troonooz with. */
   private others: Record<string, string> = {};
   private writing: Promise<void> = Promise.resolve();
   private loaded: Promise<void> | null = null;
@@ -421,7 +421,7 @@ export class SetupStore {
     return { ...this.info };
   }
 
-  /** Notes that the shortcut just sent something to scoop for this person (null: the owner). */
+  /** Notes that the shortcut just sent something to review for this person (null: the owner). */
   async noteShortcut(at = new Date(), person: string | null = null): Promise<void> {
     await this.load();
     if (person) this.others = { ...this.others, [person]: at.toISOString() };
@@ -429,7 +429,7 @@ export class SetupStore {
     await this.write();
   }
 
-  /** Writes one at a time: two scoops from the shortcut at once would otherwise trip over the same temporary file. */
+  /** Writes one at a time: two reviews from the shortcut at once would otherwise trip over the same temporary file. */
   private write(): Promise<void> {
     const next = this.writing.then(async () => {
       await mkdir(join(this.file, ".."), { recursive: true });

@@ -59,7 +59,7 @@ describe("the double-tap audit checklist", () => {
     const steps = setupSteps(all);
     expect(steps.map((s) => s.id)).toEqual(["notifications", "banners", "shortcut", "backtap"]);
     expect(steps.every((s) => s.state === "done")).toBe(true);
-    expect(steps[2]!.detail).toBe("Working: it last sent a scoop 5 min ago.");
+    expect(steps[2]!.detail).toBe("Working: it last sent a review 5 min ago.");
     expect(setupSummary(steps).text).toBe("All set");
   });
 
@@ -169,7 +169,7 @@ describe("the setup reminder as troonooz opens", () => {
     expect(reopened(1_000_000, 1_000_000 + REMIND.awayMs)).toBe(true);
   });
 
-  it("waits for the server, and skips while a scoop runs, over Settings, the setup page and a connect link's screen, or when the server is too slow", () => {
+  it("waits for the server, and skips while a review runs, over Settings, the setup page and a connect link's screen, or when the server is too slow", () => {
     const at = { connected: true, loaded: true, busy: false, path: "/", waited: 0 };
     expect(remindStep(at)).toBe("check");
     expect(remindStep({ ...at, path: "/history" })).toBe("check");

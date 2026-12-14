@@ -86,7 +86,7 @@ describe("HTTP API", () => {
     await request(app).get(`/api/reports/${res.body.id}`).expect(404);
   });
 
-  it("searches the list of scoops for HQ's search box (?q=)", async () => {
+  it("searches the list of reviews for HQ's search box (?q=)", async () => {
     const { app } = await makeApp();
     const res = await request(app).post("/api/analyze").field("text", "Shark on the highway").expect(202);
     await waitForJob(res.body.id);
@@ -191,7 +191,7 @@ describe("HTTP API", () => {
     expect(models).toEqual(["claude-haiku-5-5", "claude-haiku-5-5", "claude-opus-5-5"]);
   });
 
-  it("runs a failed scoop again on Try again, from the screenshot it kept, and opens that try if tapped twice", async () => {
+  it("runs a failed review again on Try again, from the screenshot it kept, and opens that try if tapped twice", async () => {
     const config = testConfig({ dataDir: dir, demo: true, findEarly: false });
     const store = new ReportStore(dir);
     await store.init();
@@ -216,13 +216,13 @@ describe("HTTP API", () => {
     await request(app).get(`/api/reports/${retried.id}/original`).expect(200);
     expect(calls).toBe(2);
 
-    // Tapped again (or again after coming back): the same try, not another scoop.
+    // Tapped again (or again after coming back): the same try, not another review.
     const twice = await request(app).post(`/api/jobs/${failed.id}/rerun`).expect(200);
     expect(twice.body.id).toBe(retried.id);
     expect(calls).toBe(2);
   });
 
-  it("can't run a scoop again when its material never arrived", async () => {
+  it("can't run a review again when its material never arrived", async () => {
     const { app } = await makeApp();
     const res = await request(app).post("/api/analyze").field("source", "web").expect(202);
     const job = await waitForJob(res.body.id);
@@ -258,7 +258,7 @@ describe("HTTP API", () => {
       await request(app).get("/api/reports/nope/thumbnail").expect(404);
     });
 
-    it("gives each scoop an upright portrait, and HQ a Trending feed", async () => {
+    it("gives each review an upright portrait, and HQ a Trending feed", async () => {
       const { app, store } = await makeApp();
       const res = await request(app).post("/api/analyze").attach("files", await solidPng(390, 844), "post.png").expect(202);
       await waitForJob(res.body.id);
@@ -270,7 +270,7 @@ describe("HTTP API", () => {
       const img = await request(app).get(listed.portrait_url).expect(200);
       const meta = await sharp(img.body).metadata();
       expect([meta.format, meta.width, meta.height]).toEqual(["jpeg", 480, 640]);
-      // Finished: the scoop in progress's own portrait is gone, and so is the kept one once the scoop is deleted.
+      // Finished: the review in progress's own portrait is gone, and so is the kept one once the review is deleted.
       await request(app).get(`/api/jobs/${res.body.id}/portrait`).expect(404);
       await request(app).delete(`/api/reports/${res.body.id}`).expect(204);
       expect(await store.portrait(res.body.id)).toBeNull();
@@ -306,7 +306,7 @@ describe("HTTP API", () => {
       expect(img.headers["content-type"]).toBe("image/png");
       expect(img.headers["cache-control"]).toContain("immutable");
       expect(Buffer.compare(img.body as Buffer, png)).toBe(0);
-      // Scoops from links or text have no original; deleting a scoop deletes its original.
+      // Reviews from links or text have no original; deleting a review deletes its original.
       await request(app).get("/api/reports/nope-nope-nope/original").expect(404);
       await request(app).delete(`/api/reports/${res.body.id}`).expect(204);
       expect(await store.original(res.body.id)).toBeNull();
@@ -340,7 +340,7 @@ describe("HTTP API", () => {
       job.fail("internal", "boom");
     });
 
-    it("cancels a scoop in progress: it ends at once as cancelled, its work stops, and it stays cancelled", async () => {
+    it("cancels a review in progress: it ends at once as cancelled, its work stops, and it stays cancelled", async () => {
       const { app } = await makeApp();
       const job = jobs.create();
       job.progress({ type: "writing" });
@@ -357,7 +357,7 @@ describe("HTTP API", () => {
       expect(job.events.filter((e) => e.type === "error")).toHaveLength(1);
       await request(app).post(`/api/jobs/${job.id}/cancel`).expect(409);
       await request(app).post("/api/jobs/nope-nope-nope/cancel").expect(404);
-      // A scoop cancelled before its work starts is stopped as soon as the work is given its stopper.
+      // A review cancelled before its work starts is stopped as soon as the work is given its stopper.
       const early = jobs.create();
       early.cancel();
       const later = new AbortController();
@@ -365,7 +365,7 @@ describe("HTTP API", () => {
       expect(later.signal.aborted).toBe(true);
     });
 
-    it("tells HQ what a scoop in progress is about as soon as its report names it", async () => {
+    it("tells HQ what a review in progress is about as soon as its report names it", async () => {
       const { app } = await makeApp();
       const job = jobs.create();
       job.progress({ type: "writing" });
@@ -381,7 +381,7 @@ describe("HTTP API", () => {
       job.fail("internal", "boom");
     });
 
-    it("tells HQ a scoop in progress's key findings as they're written", async () => {
+    it("tells HQ a review in progress's key findings as they're written", async () => {
       const { app } = await makeApp();
       const job = jobs.create();
       job.progress({ type: "writing" });
@@ -401,7 +401,7 @@ describe("HTTP API", () => {
       job.fail("internal", "boom");
     });
 
-    it("answers Ask AI questions about a finished scoop (a sample answer in demo mode)", async () => {
+    it("answers Ask AI questions about a finished review (a sample answer in demo mode)", async () => {
       const { app } = await makeApp();
       const res = await request(app).post("/api/analyze").field("text", "Shark on the highway").expect(202);
       await waitForJob(res.body.id);
@@ -416,7 +416,7 @@ describe("HTTP API", () => {
       await request(app).post("/api/reports/nope-nope-nope/ask").send({ question: "Hi?" }).expect(404);
     });
 
-    it("refocuses a finished scoop: scoops the kept screenshot again about what the reader chose, as a new scoop", async () => {
+    it("refocuses a finished review: reviews the kept screenshot again about what the reader chose, as a new review", async () => {
       const { app, store } = await makeApp();
       const first = await request(app).post("/api/analyze").attach("files", await solidPng(200, 300), "photo.png").field("source", "app").field("mode", "quick").expect(202);
       await waitForJob(first.body.id);
@@ -429,7 +429,7 @@ describe("HTTP API", () => {
       await request(app).post("/api/reports/nope-nope-nope/refocus").send({ focus: "The ad" }).expect(404);
     });
 
-    it("can't refocus a scoop when nothing it was made from was kept", async () => {
+    it("can't refocus a review when nothing it was made from was kept", async () => {
       const { app, store } = await makeApp();
       const first = await request(app).post("/api/analyze").field("text", "Shark on the highway").expect(202);
       await waitForJob(first.body.id);
@@ -439,7 +439,7 @@ describe("HTTP API", () => {
       expect(res.body.message).toMatch(/Double-tap it again, or share it to troonooz/);
     });
 
-    it("finds Similar Products and Trending Posts five at a time, five ahead for Show More, and keeps them with the scoop", async () => {
+    it("finds Similar Products and Trending Posts five at a time, five ahead for Show More, and keeps them with the review", async () => {
       const { app } = await makeApp({ findEarly: true });
       const shop = await request(app).post("/api/analyze").field("text", "Designer bag store, 90% off, buy now").expect(202);
       await waitForJob(shop.body.id);
@@ -449,7 +449,7 @@ describe("HTTP API", () => {
         expect(await check()).toBe(true);
       };
       const ready = async () => (await request(app).get(`/api/reports/${id}`)).body.products?.ready;
-      // The scoop starts finding its first five itself; opening it (or the list) has the next five found ahead.
+      // The review starts finding its first five itself; opening it (or the list) has the next five found ahead.
       const view = await request(app).get(`/api/reports/${id}/products?start=view`);
       expect([200, 202]).toContain(view.status);
       // The other kind isn't started.
@@ -466,7 +466,7 @@ describe("HTTP API", () => {
       expect(more.body.products.products).toHaveLength(10);
       expect(more.body.products).toMatchObject({ shown: 10, more: true });
       await until(async () => (await ready()) === 5);
-      // Kept with the scoop.
+      // Kept with the review.
       const rec = await request(app).get(`/api/reports/${id}`).expect(200);
       expect(rec.body.products.products).toHaveLength(10);
       expect(rec.body.products.products[9].ai_value).toBeGreaterThanOrEqual(1);
@@ -474,11 +474,11 @@ describe("HTTP API", () => {
       const story = await request(app).post("/api/analyze").field("text", "Shark on the highway").expect(202);
       await waitForJob(story.body.id);
       const sid = story.body.id as string;
-      // The scoop finds its first posts itself when it's done, but nothing ahead until Trending Posts is tapped.
+      // The review finds its first posts itself when it's done, but nothing ahead until Trending Posts is tapped.
       const posted = async () => (await request(app).get(`/api/reports/${sid}`)).body.trending;
       await until(async () => (await posted())?.shown === 4);
       expect((await posted()).ready).toBe(0);
-      // Opening the scoop, and the app loading them in the background, don't find more ahead either.
+      // Opening the review, and the app loading them in the background, don't find more ahead either.
       expect((await request(app).get(`/api/reports/${sid}/trending?start=view`).expect(200)).body.status).toBe("done");
       const preloaded = await request(app).get(`/api/reports/${sid}/trending?start=preload`).expect(200);
       expect(preloaded.body.trending).toMatchObject({ shown: 4, ready: 0 });
@@ -497,7 +497,7 @@ describe("HTTP API", () => {
       await request(app).post("/api/reports/nope-nope-nope/trending/more").expect(404);
     });
 
-    it("looks up Trending Posts found under older rules again, and says what kind each scoop is", async () => {
+    it("looks up Trending Posts found under older rules again, and says what kind each review is", async () => {
       const { app, store } = await makeApp();
       const res = await request(app).post("/api/analyze").field("text", "Shark on the highway").expect(202);
       await waitForJob(res.body.id);
@@ -516,11 +516,11 @@ describe("HTTP API", () => {
       expect(list.body.reports.find((r: { id: string }) => r.id === id).kind).toBe("posts");
     });
 
-    it("asks Claude with the scoop's report, the conversation so far, and the new question", async () => {
+    it("asks Claude with the review's report, the conversation so far, and the new question", async () => {
       const { app, store } = await makeApp();
       const res = await request(app).post("/api/analyze").attach("files", await solidPng(300, 500), "post.png").field("text", "Shark on the highway").expect(202);
       await waitForJob(res.body.id);
-      // The same scoop as if Claude had made it, on a server with Claude.
+      // The same review as if Claude had made it, on a server with Claude.
       await store.save({ ...(await store.get(res.body.id))!, demo: false });
       const calls: unknown[] = [];
       const claude: Streamer = async (params) => {
@@ -542,7 +542,7 @@ describe("HTTP API", () => {
       expect(p.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
       const first = p.messages[0]!.content as { type: string; text?: string; cache_control?: unknown }[];
       expect(first.map((b) => b.type)).toEqual(["image", "text", "text"]);
-      expect(first[1]!.text).toContain("<scoop>");
+      expect(first[1]!.text).toContain("<review>");
       expect(first[1]!.cache_control).toEqual({ type: "ephemeral" });
       expect(first[2]!.text).toBe("Is it real?");
       expect(p.messages[2]!.content).toBe("Where are they from?");
@@ -675,7 +675,7 @@ describe("HTTP API", () => {
     expect(res.body.error).toBe("busy");
   });
 
-  it("turns new scoops away while restarting, and drains running ones", async () => {
+  it("turns new reviews away while restarting, and drains running ones", async () => {
     const { app } = await makeApp();
     const running = jobs.create();
     const drained = jobs.drain(2000, 10);
@@ -687,7 +687,7 @@ describe("HTTP API", () => {
     expect(await drained).toBe(0);
   });
 
-  it("stops waiting for running scoops after the shutdown timeout", async () => {
+  it("stops waiting for running reviews after the shutdown timeout", async () => {
     jobs.create();
     expect(await jobs.drain(30, 5)).toBe(1);
   });
@@ -843,7 +843,7 @@ describe("HTTP API", () => {
     });
 
     /**
-     * The story check runs alongside the scoop. `during` is the second scoop's model: it decides when
+     * The story check runs alongside the review. `during` is the second review's model: it decides when
      * the story check may answer (`release`) and waits for it with `settled`.
      */
     async function raceApp(during: (ctx: { release(): void; settled(): Promise<void> }) => Streamer) {

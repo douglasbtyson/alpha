@@ -131,7 +131,7 @@ export function hostOf(url: string): string {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** When a scoop ran, in the phone's time zone: "Dec 4, 9:08 PM" (with the year when it isn't this year). */
+/** When a review ran, in the phone's time zone: "Dec 4, 9:08 PM" (with the year when it isn't this year). */
 export function auditTime(iso: string, now = Date.now()): string {
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return "";
@@ -143,7 +143,7 @@ export function auditTime(iso: string, now = Date.now()): string {
 }
 
 /**
- * When a scoop ran, short, for HQ's one-line rows: "12/09 5:34pm" (the owner asked for this form
+ * When a review ran, short, for HQ's one-line rows: "12/09 5:34pm" (the owner asked for this form
  * in December 2026), in the phone's time zone.
  */
 export function rowTime(iso: string): string {

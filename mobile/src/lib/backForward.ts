@@ -1,6 +1,6 @@
 /**
  * Where you've been in the app, for the yellow back and forward arrows at the bottom of the screen.
- * A place is a screen and what it shows (a scoop's screen and which scoop). Going back with the
+ * A place is a screen and what it shows (a review's screen and which review). Going back with the
  * arrow keeps the places after it, so the forward arrow can return to them; going anywhere new, or
  * back any other way (a swipe, the title bar's Back), forgets them. No React Native imports, so it
  * is unit-tested.
@@ -22,7 +22,7 @@ export interface Visits {
 /** Which arrow was just tapped, if one was. */
 export type Move = "back" | "forward" | null;
 
-/** Screens the arrows leave out: Settings (a sheet you swipe away), the short "Getting the scoop" screens that hand over to the scoop, and a connect link's screen, which is done with once it has connected. */
+/** Screens the arrows leave out: Settings (a sheet you swipe away), the short "Getting the review" screens that hand over to the review, and a connect link's screen, which is done with once it has connected. */
 export const SKIPPED = new Set(["settings", "scan", "share", "connect"]);
 
 /** How many places are remembered. */
@@ -83,7 +83,7 @@ export function pathOf(name: string): string {
 
 /**
  * A route's params as plain text (the only kind a place keeps), without `via`, which only says how
- * it was opened (along the arm from HQ or a scoop, with no slide of its own: lib/travel.ts).
+ * it was opened (along the arm from HQ or a review, with no slide of its own: lib/travel.ts).
  */
 export function placeParams(params: unknown): Record<string, string> {
   const out: Record<string, string> = {};

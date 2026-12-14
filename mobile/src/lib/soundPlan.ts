@@ -1,6 +1,6 @@
 /**
  * troonooz's sounds (the owner asked for them in December 2026): a low, ethereal, starship-like hum
- * in the background while the app is open; a soft pulsing while a scoop is in progress, with a boop
+ * in the background while the app is open; a soft pulsing while a review is in progress, with a boop
  * when it's done; and a soft circuit zap when a screen is tapped. What should be playing, worked out
  * here with no React Native imports, so it is unit-tested; lib/sound.ts plays it.
  */
@@ -22,7 +22,7 @@ export type Loop = "hum" | "pulse";
 
 /**
  * Which of the looping sounds should be playing: the hum whenever troonooz is open and on screen,
- * the pulse while a scoop is in progress as well; neither with Sounds turned off in Settings or
+ * the pulse while a review is in progress as well; neither with Sounds turned off in Settings or
  * with the app in the background.
  */
 export function loopsFor(state: { on: boolean; active: boolean; running: boolean }): Record<Loop, boolean> {
@@ -31,8 +31,8 @@ export function loopsFor(state: { on: boolean; active: boolean; running: boolean
 }
 
 /**
- * Whether a scoop that was in progress has just finished with a result (a new scoop, or one
- * scooped before): time for the boop. Not for one that failed or was cancelled, nor for scoops
+ * Whether a review that was in progress has just finished with a result (a new review, or one
+ * reviewed before): time for the boop. Not for one that failed or was cancelled, nor for reviews
  * already finished when the list first arrived.
  */
 export function finishedSince(before: readonly Pick<ActiveJob, "id" | "status">[], now: readonly Pick<ActiveJob, "id" | "status">[]): boolean {

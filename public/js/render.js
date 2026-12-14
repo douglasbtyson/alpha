@@ -192,7 +192,7 @@ function trustMeter(score, rating) {
 }
 
 /**
- * Red and green flags from the whole scoop, side by side, in the Full Scoop.
+ * Red and green flags from the whole review, side by side, in the Full Review.
  * Reports made before overall green flags existed fall back to the seller's.
  */
 function renderFlags(rep) {
@@ -224,7 +224,7 @@ function renderFlags(rep) {
   ));
 }
 
-/* ---------- The briefing: what the scoop opens with, under its one score ---------- */
+/* ---------- The briefing: what the review opens with, under its one score ---------- */
 
 const REVIEW_WORDS = {
   customer_reviews: { positive: "Positive", mixed: "Mixed", negative: "Negative", none: "" },
@@ -253,12 +253,12 @@ function linkOf(url) {
   return name ? { name, url: u } : null;
 }
 
-/** Shown scores below this get a warning by a product scoop's link (as in the app): anything but green. */
+/** Shown scores below this get a warning by a product review's link (as in the app): anything but green. */
 const PRODUCT_WARN_BELOW = 86;
 /** Social sites, whose home page says nothing about the product. */
 const SOCIAL = ["facebook.com", "fb.com", "instagram.com", "tiktok.com", "x.com", "twitter.com", "youtube.com", "reddit.com", "pinterest.com", "threads.net", "threads.com", "snapchat.com", "linkedin.com"];
 
-/** The warning by a product scoop's link, by the score as shown: "" at 86 and over (as in the app). */
+/** The warning by a product review's link, by the score as shown: "" at 86 and over (as in the app). */
 export function productWarning(score, rating) {
   if (rating === "nothing_to_check") return "";
   const shown = shownScore(score);
@@ -279,7 +279,7 @@ function storeUrl(site) {
 }
 
 /**
- * A product scoop's link to the product's page, as in the app: the page the report found it sold
+ * A product review's link to the product's page, as in the app: the page the report found it sold
  * on, or else the seller's or store's website, with a warning when it scored below 86.
  */
 export function productLinkOf(rep) {
@@ -300,7 +300,7 @@ function reviewsFrom(v) {
 }
 
 /**
- * The scoop as a short briefing, the same as the app's: the headline, a brief synopsis, the key
+ * The review as a short briefing, the same as the app's: the headline, a brief synopsis, the key
  * issues, what people say, and the bottom line. Reports made before the briefing existed get one
  * built from the rest of the report.
  */
@@ -647,12 +647,12 @@ function renderWhatsGoingOn(rep) {
   ], { class: "background" });
 }
 
-/** Other scoops of the same story (claim, event, media, or offer). */
+/** Other reviews of the same story (claim, event, media, or offer). */
 function renderStory(record) {
   const story = record.story;
   if (!story || story.members.length < 2) return null;
   const others = story.members.filter((m) => m.id !== record.id);
-  return section("related", ["Related scoops", h("span", { class: "badge tone-neutral" }, `${story.checks} scoops of this story`)], [
+  return section("related", ["Related reviews", h("span", { class: "badge tone-neutral" }, `${story.checks} reviews of this story`)], [
     h("p", { class: "muted" }, "Other submissions of the same story. Verdicts can change as it develops."),
     h(
       "ul",
@@ -692,7 +692,7 @@ function renderSources(report) {
             hostOf(s.url),
             s.seen
               ? h("span", { class: "badge tone-good" }, "Found in research")
-              : h("span", { class: "badge tone-caution", title: "This URL did not appear in the search or fetch results for this scoop. Verify it before relying on it." }, "Not in research results"),
+              : h("span", { class: "badge tone-caution", title: "This URL did not appear in the search or fetch results for this review. Verify it before relying on it." }, "Not in research results"),
           ),
           s.supports ? h("p", {}, s.supports) : null,
         ),
@@ -708,7 +708,7 @@ const SELLING = new Set(["advertisement", "marketplace_listing", "online_store"]
  * As in the app: Similar Products (the product on its maker's site, then similar products from other
  * brands, with price and AI Value) for something sold or promoted, Trending Posts (pages and social
  * posts people are sharing about similar stories) for an article, post, or claim. What the app found
- * after the scoop (`record.products`, `record.trending`) when it has looked, else the report's own
+ * after the review (`record.products`, `record.trending`) when it has looked, else the report's own
  * alternatives. Reports made before December 2026 have none.
  */
 function renderAlternatives(record) {
@@ -729,7 +729,7 @@ function renderAlternatives(record) {
           "span",
           {},
           h("strong", {}, label(x)),
-          x.first ? " (the scooped product)" : "",
+          x.first ? " (the reviewed product)" : "",
           x.price ? ` \u00b7 ${x.price}` : "",
           x.ai_value ? ` \u00b7 AI Value ${x.ai_value}/10` : "",
           x.why ? `: ${x.why}` : "",
@@ -761,7 +761,7 @@ function renderAlternatives(record) {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** When a scoop ran: "Dec 4, 9:08 PM" (with the year when it isn't this year), as in the app. */
+/** When a review ran: "Dec 4, 9:08 PM" (with the year when it isn't this year), as in the app. */
 function scoopTime(iso) {
   const t = Date.parse(iso ?? "");
   if (!Number.isFinite(t)) return "";
@@ -776,7 +776,7 @@ function timingText(t) {
   const s = (ms) => `${Math.round(ms / 1000)}s`;
   const parts = [`researching ${s(t.research_ms)}`, `writing the report ${s(t.writing_ms)}`, `preparing ${s(t.prepare_ms)}`];
   if (t.reuse_ms >= 500) parts.push(`looking up earlier results ${s(t.reuse_ms)}`);
-  // The story check runs alongside the scoop, so it isn't added to the total.
+  // The story check runs alongside the review, so it isn't added to the total.
   if (t.triage_ms >= 500) parts.push(`comparing with earlier stories ${s(t.triage_ms)} (alongside)`);
   return `${s(t.total_ms)} in total: ${parts.join(", ")}`;
 }
@@ -785,10 +785,10 @@ function renderResearch(record) {
   const r = record.research ?? { queries: [], fetched: [] };
   const u = record.usage ?? {};
   const secs = record.duration_ms ? Math.round(record.duration_ms / 1000) : null;
-  const done = `${record.input?.mode === "quick" ? "Quick scoop \u00b7 " : ""}${r.queries.length} search${r.queries.length === 1 ? "" : "es"}, ${r.fetched.length} page${r.fetched.length === 1 ? "" : "s"} read${record.zooms ? `, ${record.zooms} zoom-in${record.zooms === 1 ? "" : "s"}` : ""}${r.lookups?.length ? `, ${r.lookups.length} earlier-findings lookup${r.lookups.length === 1 ? "" : "s"}` : ""}`;
+  const done = `${record.input?.mode === "quick" ? "Quick review \u00b7 " : ""}${r.queries.length} search${r.queries.length === 1 ? "" : "es"}, ${r.fetched.length} page${r.fetched.length === 1 ? "" : "s"} read${record.zooms ? `, ${record.zooms} zoom-in${record.zooms === 1 ? "" : "s"}` : ""}${r.lookups?.length ? `, ${r.lookups.length} earlier-findings lookup${r.lookups.length === 1 ? "" : "s"}` : ""}`;
   return section(
     "research",
-    ["How this scoop was done", h("span", { class: "badge tone-neutral" }, done)],
+    ["How this review was done", h("span", { class: "badge tone-neutral" }, done)],
     h(
       "div",
       { class: "research-body" },
@@ -821,7 +821,7 @@ export function renderReport(root, record, actions) {
       ? h(
           "div",
           { class: "demo-flag", role: "note" },
-          `A user flagged this result as possibly wrong (${new Date(record.disputed.at).toLocaleDateString()})${record.disputed.note ? `: \u201c${record.disputed.note}\u201d` : ""}. It won't be reused for other people's scoops.`,
+          `A user flagged this result as possibly wrong (${new Date(record.disputed.at).toLocaleDateString()})${record.disputed.note ? `: \u201c${record.disputed.note}\u201d` : ""}. It won't be reused for other people's reviews.`,
         )
       : null,
     h(
@@ -838,7 +838,7 @@ export function renderReport(root, record, actions) {
           rep.verdict.rating === "nothing_to_check"
             ? null
             : h("span", { class: "badge tone-neutral" }, `${rep.verdict.confidence[0].toUpperCase()}${rep.verdict.confidence.slice(1)} confidence`),
-          // When the scoop ran, next to how sure it is.
+          // When the review ran, next to how sure it is.
           scoopTime(record.created_at) ? h("span", { class: "badge tone-neutral" }, scoopTime(record.created_at)) : null,
         ),
         h("h1", {}, rep.verdict.headline),
@@ -846,8 +846,8 @@ export function renderReport(root, record, actions) {
       // The briefing: synopsis, key issues, what people say, and the bottom line.
       h("div", { class: "brief" }, renderBrief(briefOf(rep))),
     ),
-    // Everything else is the Full Scoop, each section folded until opened (with no scores of its own).
-    h("h2", { class: "full-audit-title" }, "Full Scoop"),
+    // Everything else is the Full Review, each section folded until opened (with no scores of its own).
+    h("h2", { class: "full-audit-title" }, "Full Review"),
     renderFlags(rep),
     renderWhatsGoingOn(rep),
 
@@ -865,7 +865,7 @@ export function renderReport(root, record, actions) {
     h(
       "div",
       { class: "report-actions" },
-      h("a", { class: "btn btn-primary", href: "#/" }, "Scoop something else"),
+      h("a", { class: "btn btn-primary", href: "#/" }, "Review something else"),
       h("button", { type: "button", class: "btn", onclick: actions.copyLink }, "Copy link"),
       h("button", { type: "button", class: "btn", onclick: actions.copySummary }, "Copy summary"),
       h("button", { type: "button", class: "btn", onclick: actions.dispute, disabled: Boolean(record.disputed) }, record.disputed ? "Flagged as possibly wrong" : "Report a problem"),

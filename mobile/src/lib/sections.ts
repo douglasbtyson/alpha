@@ -2,12 +2,12 @@
  * HQ's three sections and the trio of spheres that stands for them (the owner asked for these in
  * December 2026, in place of the Posts, Products and Score 70+ checkboxes): **Posts** on the left
  * (blue), **HQ** in the middle (green) and **Products** on the right (purple), as they sit in the
- * 3D sky, where post scoops are to HQ's left and product scoops to its right. Since mid-December
+ * 3D sky, where post reviews are to HQ's left and product reviews to its right. Since mid-December
  * 2026 (the owner asked for both) HQ shows the **Trending** feed, recent stories chosen by what
- * you've scooped, and the scoops themselves are under Posts and Products; and the spheres are locked
+ * you've reviewed, and the reviews themselves are under Posts and Products; and the spheres are locked
  * at the top of every page, under the title bar (`SectionBar` in components/TopBar.tsx): the one for
  * the section you're on is enlarged with its name above it; tap one, or swipe across them, to change
- * section, from any page. While a scoop is in progress they grow and shrink one after another. No
+ * section, from any page. While a review is in progress they grow and shrink one after another. No
  * React Native imports, so it is unit-tested.
  */
 import { scoopKind } from "./tree";
@@ -40,29 +40,29 @@ export function onSection(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** The section a scoop lives in: Products for something sold or promoted, Posts for everything else (a scoop with nothing to verify too). */
+/** The section a review lives in: Products for something sold or promoted, Posts for everything else (a review with nothing to verify too). */
 export function sectionOf(s: Pick<RecordSummary, "kind" | "content_type" | "rating">): Exclude<Section, "hq"> {
   return scoopKind(s) === "products" ? "products" : "posts";
 }
 
 /**
- * Whether a scoop is listed in a section: Posts lists post scoops (posts, articles, claims, and
- * anything with nothing to verify), Products product scoops (something sold or promoted). HQ
- * shows the Trending feed instead of scoops (`showsFeed`), and has no search box.
+ * Whether a review is listed in a section: Posts lists post reviews (posts, articles, claims, and
+ * anything with nothing to verify), Products product reviews (something sold or promoted). HQ
+ * shows the Trending feed instead of reviews (`showsFeed`), and has no search box.
  */
 export function inSection(s: Pick<RecordSummary, "kind" | "content_type" | "rating">, section: Section): boolean {
   return section === "hq" || sectionOf(s) === section;
 }
 
 /**
- * Whether a section shows the Trending feed rather than scoops: HQ, always. HQ has no search box
- * (the owner asked to remove it in December 2026): scoops are searched from Posts and Products.
+ * Whether a section shows the Trending feed rather than reviews: HQ, always. HQ has no search box
+ * (the owner asked to remove it in December 2026): reviews are searched from Posts and Products.
  */
 export function showsFeed(section: Section): boolean {
   return section === "hq";
 }
 
-/** The section a scoop's page belongs to, from the word its kind gives it (lib/barWord.ts): Posts for a post scoop, Products for a product scoop; null when it isn't known. */
+/** The section a review's page belongs to, from the word its kind gives it (lib/barWord.ts): Posts for a post review, Products for a product review; null when it isn't known. */
 export function sectionForWord(word: string | null): Exclude<Section, "hq"> | null {
   return word === "Media" ? "posts" : word === "Market" ? "products" : null;
 }
@@ -78,10 +78,10 @@ export function sectionWay(from: Section, to: Section): -1 | 0 | 1 {
   return Math.sign(SECTIONS.indexOf(to) - SECTIONS.indexOf(from)) as -1 | 0 | 1;
 }
 
-/** What the list says when a section has no scoops. */
+/** What the list says when a section has no reviews. */
 export function emptySection(section: Section, any: boolean): string {
-  if (!any) return "No scoops yet.";
-  return section === "posts" ? "No post scoops yet." : section === "products" ? "No product scoops yet." : "No scoops yet.";
+  if (!any) return "No reviews yet.";
+  return section === "posts" ? "No post reviews yet." : section === "products" ? "No product reviews yet." : "No reviews yet.";
 }
 
 // ---- The trio of spheres ----
@@ -94,7 +94,7 @@ export const TRIO = {
   step: 44,
   /** Drawn small (`busy` spots): this much smaller, against the right edge. No longer used at the top of the pages, where the trio stays in the middle. */
   busy: 0.6,
-  /** The section's name above its sphere: its line's height, the room between it and the sphere, and how much smaller it is while a scoop is in progress. */
+  /** The section's name above its sphere: its line's height, the room between it and the sphere, and how much smaller it is while a review is in progress. */
   nameLine: 16,
   nameGap: 7,
   nameBusy: 0.72,
@@ -103,7 +103,7 @@ export const TRIO = {
   swipe: 26,
   /** A flick too short for that still steps one section, if it's this fast (points a millisecond). */
   flick: 0.2,
-  /** One round of the three growing and shrinking in turn while a scoop is in progress (ms), and how much each grows. */
+  /** One round of the three growing and shrinking in turn while a review is in progress (ms), and how much each grows. */
   beatMs: 1500,
   swell: 0.42,
   /** At rest they float a little, out of step: one rise and fall (ms) and how far (points). */
@@ -114,7 +114,7 @@ export const TRIO = {
   outMs: 90,
   friction: 3.2,
   tension: 150,
-  /** Moving between the middle (at rest) and the right (a scoop in progress), and changing section (ms). */
+  /** Moving between the middle (at rest) and the right (a review in progress), and changing section (ms). */
   moveMs: 320,
   chooseMs: 220,
   /** Points a round is sampled at, for the animation. */
@@ -139,7 +139,7 @@ export function trioWidth(k: number): number {
 
 /**
  * The trio in a block `width` by `height`: at rest, in the middle, its name and the enlarged sphere
- * centered together; with a scoop in progress (`busy`), smaller and against the right edge, leaving
+ * centered together; with a review in progress (`busy`), smaller and against the right edge, leaving
  * the rest of the block for the words.
  */
 export function trioSpots(width: number, height: number, busy: boolean): TrioSpots {
@@ -155,7 +155,7 @@ export function trioSpots(width: number, height: number, busy: boolean): TrioSpo
   return { k, xs: [middle - step, middle, middle + step], y: top + nameH + gap + big / 2, nameY: top + nameH / 2, nameK };
 }
 
-/** The room the words must leave on the right for the trio while a scoop is in progress. */
+/** The room the words must leave on the right for the trio while a review is in progress. */
 export function trioRoom(): number {
   return Math.ceil(trioWidth(TRIO.busy));
 }
@@ -171,7 +171,7 @@ export function nameMiddle(i: number, w: number, spots: TrioSpots, width: number
 }
 
 /**
- * Sphere `i`'s size through one round (0–1) while a scoop is in progress: each in turn swells and
+ * Sphere `i`'s size through one round (0–1) while a review is in progress: each in turn swells and
  * settles back, left to right, the next starting as the last one settles.
  */
 export function beatScale(i: number, t: number): number {

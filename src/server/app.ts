@@ -114,7 +114,7 @@ export interface AppDeps {
   /** Who is asking: you, or someone you share troonooz with through Tailscale. Without it, everyone is you. */
   people?: People | null;
   /**
-   * Reads a page's own picture, for a scoop's portrait and the Trending feed's stories (index.ts
+   * Reads a page's own picture, for a review's portrait and the Trending feed's stories (index.ts
    * passes the real reader). Without it, portraits come from the screenshot and stories have no picture.
    */
   pictures?: PagePictures | null;
@@ -180,11 +180,11 @@ export function createApp(deps: AppDeps): express.Express {
   const log = deps.log ?? ((m: string) => console.log(m));
   const kb = deps.knowledge ?? null;
   const people = deps.people ?? new People(config.dataDir, { enabled: false });
-  // The app's Double-tap scoop page: the shared shortcut's link, and when the shortcut last sent a scoop.
+  // The app's Double-tap review page: the shared shortcut's link, and when the shortcut last sent a review.
   const setup = new SetupStore(config.dataDir);
   const setupInfo = async (person: string | null): Promise<SetupInfo> => {
     const info = await setup.get(person);
-    // Scoops saved before troonooz noted the shortcut's use count too.
+    // Reviews saved before troonooz noted the shortcut's use count too.
     const saved = store.lastShortcutAudit(person);
     const last = [info.last_shortcut_at, saved].filter((t): t is string => t !== null).sort().at(-1) ?? null;
     return { ...info, last_shortcut_at: last };
@@ -194,7 +194,7 @@ export function createApp(deps: AppDeps): express.Express {
   const finder = new Finder({ config, store, streamer: deps.streamer, log });
   const portraits = new Portraits(store, deps.pictures ?? null, log);
   const feed = new FeedKeeper({ config, store, streamer: deps.streamer, log, pageImage: deps.pictures?.pageImage ?? null });
-  /** Where the app loads a scoop's portrait from: its version is in the address, so a better one is loaded when it arrives. */
+  /** Where the app loads a review's portrait from: its version is in the address, so a better one is loaded when it arrives. */
   const portraitUrl = (id: string, v: number | null | undefined) => `/api/reports/${id}/portrait?v=${v ?? 0}`;
   const app = express();
   app.disable("x-powered-by");
@@ -219,7 +219,7 @@ export function createApp(deps: AppDeps): express.Express {
     next();
   });
 
-  /** Turns a new scoop away (and says so) while the server restarts or too many are running. */
+  /** Turns a new review away (and says so) while the server restarts or too many are running. */
   const refuseIfBusy = (res: Response): boolean => {
     if (jobs.draining) {
       res.setHeader("Retry-After", "30");
@@ -227,7 +227,7 @@ export function createApp(deps: AppDeps): express.Express {
       return true;
     }
     if (jobs.runningCount() >= config.maxConcurrent) {
-      res.status(429).json({ error: "busy", message: `Too many scoops are running (up to ${config.maxConcurrent} at once). Try again in a minute.` });
+      res.status(429).json({ error: "busy", message: `Too many reviews are running (up to ${config.maxConcurrent} at once). Try again in a minute.` });
       return true;
     }
     return false;
@@ -244,7 +244,7 @@ export function createApp(deps: AppDeps): express.Express {
 
   /**
    * Checks the API token (if one is set), then works out who is asking (see people.ts): every
-   * route below only shows and changes that person's own scoops.
+   * route below only shows and changes that person's own reviews.
    */
   const requireAuth = (req: Request, res: Response, next: NextFunction) => {
     if (!tokenOk(req)) {
@@ -262,7 +262,7 @@ export function createApp(deps: AppDeps): express.Express {
   };
   /** Who is asking (set by requireAuth). */
   const who = (res: Response): Person => (res.locals.person as Person | undefined) ?? OWNER;
-  /** Whether this finished scoop is the asker's own. */
+  /** Whether this finished review is the asker's own. */
   const mine = (res: Response, id: string): boolean => store.owns(id, who(res).id);
   /** Whether this job is the asker's own. */
   const theirs = (res: Response, job: Job): boolean => job.person === who(res).id;
@@ -294,7 +294,7 @@ export function createApp(deps: AppDeps): express.Express {
       auth_required: config.apiToken !== null,
       knowledge: kb ? { enabled: true, ...kb.stats() } : { enabled: false },
       push: deps.push ? { enabled: true, devices: deps.push.countFor(person.id) } : { enabled: false },
-      /** Whether this is the owner, or someone they share troonooz with (whose scoops are kept apart). */
+      /** Whether this is the owner, or someone they share troonooz with (whose reviews are kept apart). */
       you: { owner: person.owner, name: person.name, blocked: person.blocked },
       limits: { max_files: config.maxFiles, max_file_mb: Math.round(config.maxFileBytes / 1048576), max_images: config.maxImages },
     });
@@ -346,7 +346,7 @@ export function createApp(deps: AppDeps): express.Express {
       return;
     }
     // Back Tap: the iPhone says so the moment the screenshot starts arriving, before it has finished
-    // uploading (the owner asked for this in December 2026). The scoop is set up now, so tapping the
+    // uploading (the owner asked for this in December 2026). The review is set up now, so tapping the
     // banner opens its page straight away, and it fills in once the screenshot is in. (When troonooz
     // is busy or restarting, nothing is set up, and the upload is turned away as before.)
     const early = !jobs.draining && jobs.runningCount() < config.maxConcurrent ? jobs.create(who(res).id) : null;
@@ -354,7 +354,7 @@ export function createApp(deps: AppDeps): express.Express {
       early.progress({ type: "status", message: "Receiving the screenshot" });
       if (deps.push) void deps.push.send(receivingMessage(early), early.person);
     }
-    // The upload didn't make it: the scoop ends, and the banner says why.
+    // The upload didn't make it: the review ends, and the banner says why.
     const refuse = (status: number, error: string, message: string) => {
       res.status(status).json({ error, message });
       if (!early) return;
@@ -491,7 +491,7 @@ export function createApp(deps: AppDeps): express.Express {
     // Proof for the app's setup checklist that the Back Tap shortcut works.
     if (input.source === "shortcut") setup.noteShortcut(new Date(), job.person).catch((err) => log(`[troonooz] could not note the shortcut's use: ${String(err)}`));
     const push = input.source === "shortcut" || input.source === "app" ? deps.push : null;
-    // Cancelled while its screenshot was still arriving: nothing to scoop.
+    // Cancelled while its screenshot was still arriving: nothing to review.
     if (job.status !== "running") {
       const message = finishedMessage(job, (id) => store.summary(id));
       if (push && message) await push.send({ ...message, replaces: job.id }, job.person);
@@ -500,7 +500,7 @@ export function createApp(deps: AppDeps): express.Express {
     // Back Tap runs in another app, so say straight away that the screenshot arrived.
     const opening = input.source === "shortcut" ? startedMessage(job) : undefined;
     const gapMs = Math.max(0, config.pushStageSeconds * 1000);
-    // Follows the scoop for the iPhone: its stages, and the verdict as soon as Claude has written it.
+    // Follows the review for the iPhone: its stages, and the verdict as soon as Claude has written it.
     const stages = push ? push.followStages(job, gapMs, { opening }) : null;
     let early: PushMessage | null = null;
     try {
@@ -524,7 +524,7 @@ export function createApp(deps: AppDeps): express.Express {
   ) => {
     const started = Date.now();
     const status = (message: string) => job.progress({ type: "status", message });
-    // HQ shows the screenshot's portrait while the scoop runs (the owner asked for this in December 2026).
+    // HQ shows the screenshot's portrait while the review runs (the owner asked for this in December 2026).
     job.shot = input.files.find((f) => f.mimeType.toLowerCase().startsWith("image/"))?.buffer ?? null;
     const mode = input.mode ?? "thorough";
     let prepareMs = 0;
@@ -537,7 +537,7 @@ export function createApp(deps: AppDeps): express.Express {
         add(Date.now() - t);
       }
     };
-    // Kept if the scoop fails, so the app's Try again can run it again without a new upload.
+    // Kept if the review fails, so the app's Try again can run it again without a new upload.
     let prepared: PreparedEvidence | null = opts.evidence ?? null;
     try {
       if (!deps.streamer) {
@@ -558,8 +558,8 @@ export function createApp(deps: AppDeps): express.Express {
 
       // Layer 1: the same content was already checked recently.
       if (kb && opts.reuse && evidence.matchable) {
-        status("Looking for earlier scoops of the same content");
-        // Only your own earlier scoops: people you share troonooz with each have their own.
+        status("Looking for earlier reviews of the same content");
+        // Only your own earlier reviews: people you share troonooz with each have their own.
         const allow = (id: string) => store.owns(id, job.person);
         const m = await kb.findMatch(evidence.fingerprints, { focus: input.focus, webResearch: input.webResearch, demo: config.demo, mode, allow });
         const summary = m ? store.summary(m.id) : null;
@@ -582,13 +582,13 @@ export function createApp(deps: AppDeps): express.Express {
       }
 
       // Layer 1.5: the same story, recognized from a different screenshot, crop, or caption. This
-      // runs alongside the rest of the scoop, not before it, so it adds no wait. A confident match to
-      // a scoop that can be reused stops the fresh scoop (unless it is already writing its report);
+      // runs alongside the rest of the review, not before it, so it adds no wait. A confident match to
+      // a review that can be reused stops the fresh review (unless it is already writing its report);
       // a likely match is added as context, at the start if it is ready by then, else at the next turn.
       let linkTo: string | null = opts.linkTo ?? null;
       let signature: StorySignature | null = opts.signature ?? null;
       const stopper = new AbortController();
-      // Cancelling the scoop (HQ's orange ✕) stops Claude too.
+      // Cancelling the review (HQ's orange ✕) stops Claude too.
       job.stopWith(stopper);
       const side: { story: StoryOutcome | null; stoppedFor: MatchInfo | null; writing: boolean; ms: number; leadSent: boolean } = {
         story: null,
@@ -614,7 +614,7 @@ export function createApp(deps: AppDeps): express.Express {
                 if (card && high) {
                   const usable =
                     card.reusable && (!input.webResearch || card.webResearch) && focusCovers(card.focus, input.focus) && modeCovers(card.mode, mode);
-                  // Shown instead of a fresh scoop only when it's the same person's.
+                  // Shown instead of a fresh review only when it's the same person's.
                   const summary = usable && store.owns(card.latestReport, job.person) ? store.summary(card.latestReport) : null;
                   if (summary) {
                     match = {
@@ -625,7 +625,7 @@ export function createApp(deps: AppDeps): express.Express {
                       rating: summary.rating,
                       trust_score: summary.trust_score,
                       thumbnail: summary.thumbnail,
-                      // How many of this person's own scoops the story has (other people's stay theirs).
+                      // How many of this person's own reviews the story has (other people's stay theirs).
                       story: {
                         id: card.id,
                         title: card.title,
@@ -648,7 +648,7 @@ export function createApp(deps: AppDeps): express.Express {
               }
             })()
           : null;
-      /** Shows the earlier scoop a story match pointed to, instead of finishing a fresh one. */
+      /** Shows the earlier review a story match pointed to, instead of finishing a fresh one. */
       const showStoryMatch = (match: MatchInfo) => {
         job.matched(match, { input, evidence: ev, linkTo: match.id, signature: side.story?.signature ?? null });
         log(`[troonooz] ${job.id} matched story ${match.story?.id} (latest report ${match.id})`);
@@ -657,7 +657,7 @@ export function createApp(deps: AppDeps): express.Express {
       reuseMs = Date.now() - reuseStarted;
       evidence.domains = await time(() => resolveDomains(ev, config, status, domainLookup), (ms) => (prepareMs += ms));
       if (side.stoppedFor) return showStoryMatch(side.stoppedFor);
-      // A story recognized by now goes into the scoop's evidence from the start.
+      // A story recognized by now goes into the review's evidence from the start.
       const storyLeads: StoryCard[] = side.story?.card ? [side.story.card] : [];
       if (side.story?.card) side.leadSent = true;
       if (side.story?.high && side.story.card) linkTo = side.story.card.latestReport;
@@ -676,7 +676,7 @@ export function createApp(deps: AppDeps): express.Express {
         if (parts.length) {
           evidence.priorFindings = parts.join("\n");
           const n = stories.length + related.length;
-          status(`Found ${n} related item${n === 1 ? "" : "s"} from earlier scoops`);
+          status(`Found ${n} related item${n === 1 ? "" : "s"} from earlier reviews`);
         }
         knowledge = {
           search: (query, kind) => {
@@ -691,13 +691,13 @@ export function createApp(deps: AppDeps): express.Express {
 
       prepareMs += Date.now() - relatedStarted;
       status(config.demo ? "Running demo analysis (sample data)" : mode === "quick" ? "Running a troonooz analysis" : "Analyzing with Claude");
-      // A story recognized after the scoop started joins it at its next turn, if it takes another.
+      // A story recognized after the review started joins it at its next turn, if it takes another.
       const lateContext = () => {
         const card = side.story?.card;
         if (!card || side.leadSent) return null;
         side.leadSent = true;
         return (
-          "Prior troonooz findings that arrived during this scoop: a story scooped before that may be the same as this material. " +
+          "Prior troonooz findings that arrived during this review: a story reviewed before that may be the same as this material. " +
           "It is a dated lead, not a verified fact: reuse what is recent and well sourced, and re-verify anything stale, thin, or disputed.\n" +
           formatStories([card])
         );
@@ -729,7 +729,7 @@ export function createApp(deps: AppDeps): express.Express {
         try {
           result = await run();
         } catch (err) {
-          // A confident story match turned up while this scoop was researching: show that instead.
+          // A confident story match turned up while this review was researching: show that instead.
           if (side.stoppedFor && err instanceof AnalysisError && err.code === "cancelled") return showStoryMatch(side.stoppedFor);
           throw err;
         }
@@ -737,7 +737,7 @@ export function createApp(deps: AppDeps): express.Express {
         // The quick model has no server-side refusal fallback, and it sometimes can't write a report that
         // passes the format check even when asked to fix it: retry either kind of failure on the main model.
         if (!(err instanceof AnalysisError && (err.code === "refusal" || err.code === "invalid_output") && mode === "quick" && config.quickModel !== config.model)) throw err;
-        log(`[troonooz] ${job.id} quick scoop ${err.code === "refusal" ? "declined by" : "failed the format check on"} ${config.quickModel}; retrying on ${config.model}`);
+        log(`[troonooz] ${job.id} quick review ${err.code === "refusal" ? "declined by" : "failed the format check on"} ${config.quickModel}; retrying on ${config.model}`);
         status(`Retrying with ${config.model}`);
         try {
           result = await run(config.model);
@@ -787,7 +787,7 @@ export function createApp(deps: AppDeps): express.Express {
         timing: {
           prepare_ms: prepareMs,
           reuse_ms: reuseMs,
-          // The story check ran alongside the scoop, so it isn't part of the total.
+          // The story check ran alongside the review, so it isn't part of the total.
           ...(triageTask ? { triage_ms: side.ms } : {}),
           research_ms: result.timing.research_ms,
           writing_ms: result.timing.writing_ms,
@@ -818,7 +818,7 @@ export function createApp(deps: AppDeps): express.Express {
         console.error(`[troonooz] ${job.id} could not be added to the knowledge base:`, err);
       }
       // Start finding the first five Similar Products, or the first Trending Posts, now, so they're
-      // ready when the scoop is opened (the owner asked for both in December 2026).
+      // ready when the review is opened (the owner asked for both in December 2026).
       const findKind = findKindOf(record);
       if (config.findEarly && findKind && finder.canFind(record)) {
         const what = findKind === "products" ? "Similar Products" : "Trending Posts";
@@ -827,7 +827,7 @@ export function createApp(deps: AppDeps): express.Express {
       job.done();
       const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
       log(
-        `[troonooz] ${job.id} done in ${sec(Date.now() - started)} (${mode}: prepare ${sec(prepareMs)}, earlier scoops ${sec(reuseMs)}, research ${sec(result.timing.research_ms)}, writing ${sec(result.timing.writing_ms)}${shot ? `, cropping its picture ${sec(croppingMs)}` : ""}; ${result.turns} turns, ${result.research.queries.length} searches${triageTask ? `; story check ${sec(side.ms)} alongside` : ""})`,
+        `[troonooz] ${job.id} done in ${sec(Date.now() - started)} (${mode}: prepare ${sec(prepareMs)}, earlier reviews ${sec(reuseMs)}, research ${sec(result.timing.research_ms)}, writing ${sec(result.timing.writing_ms)}${shot ? `, cropping its picture ${sec(croppingMs)}` : ""}; ${result.turns} turns, ${result.research.queries.length} searches${triageTask ? `; story check ${sec(side.ms)} alongside` : ""})`,
       );
       log(`[troonooz] ${job.id} turns: ${describeTurns(result.timing.turns)}`);
     } catch (err) {
@@ -875,7 +875,7 @@ export function createApp(deps: AppDeps): express.Express {
     if (j.status === "error") {
       const e = j.events.find((x) => x.type === "error");
       // error_code "cancelled": you cancelled it (the app shows no failure for it).
-      return { ...base, error: e && e.type === "error" ? e.message : "The scoop failed.", ...(e && e.type === "error" ? { error_code: e.code } : {}) };
+      return { ...base, error: e && e.type === "error" ? e.message : "The review failed.", ...(e && e.type === "error" ? { error_code: e.code } : {}) };
     }
     const draft = j.latestDraft?.type === "progress" && j.latestDraft.event.type === "draft" ? j.latestDraft.event.draft : null;
     // As soon as the report names what it's about, HQ's in-progress line shows its title (the owner asked for this in December 2026).
@@ -897,15 +897,15 @@ export function createApp(deps: AppDeps): express.Express {
   };
 
   /**
-   * A scoop in progress's portrait (the owner asked for this in December 2026): the screenshot
-   * cropped upright, without the phone's bars, and to the scoop's subject as soon as the report
-   * has said where it is. Gone once the scoop ends: the finished scoop has its own.
+   * A review in progress's portrait (the owner asked for this in December 2026): the screenshot
+   * cropped upright, without the phone's bars, and to the review's subject as soon as the report
+   * has said where it is. Gone once the review ends: the finished review has its own.
    */
   app.get("/api/jobs/:id/portrait", requireAuth, async (req, res) => {
     const job = jobs.get(String(req.params.id));
     const shot = job && theirs(res, job) ? job.shot : null;
     if (!job || !shot) {
-      res.status(404).json({ error: "not_found", message: "This scoop has no picture to show." });
+      res.status(404).json({ error: "not_found", message: "This review has no picture to show." });
       return;
     }
     const draft = job.latestDraft?.type === "progress" && job.latestDraft.event.type === "draft" ? job.latestDraft.event.draft : null;
@@ -917,23 +917,23 @@ export function createApp(deps: AppDeps): express.Express {
       res.setHeader("Cache-Control", "private, max-age=60");
       res.send(job.portraitMade.jpeg);
     } catch {
-      res.status(404).json({ error: "not_found", message: "This scoop's picture couldn't be read." });
+      res.status(404).json({ error: "not_found", message: "This review's picture couldn't be read." });
     }
   });
 
   /**
-   * Cancels a scoop in progress (HQ's orange ✕ in the app; the owner asked for this in December
+   * Cancels a review in progress (HQ's orange ✕ in the app; the owner asked for this in December
    * 2026): it ends at once as cancelled, Claude stops, and nothing is kept. 409 when it has already
    * finished.
    */
   app.post("/api/jobs/:id/cancel", requireAuth, (req, res) => {
     const job = jobs.get(String(req.params.id));
     if (!job || !theirs(res, job)) {
-      res.status(404).json({ error: "not_found", message: "No such scoop." });
+      res.status(404).json({ error: "not_found", message: "No such review." });
       return;
     }
     if (!job.cancel()) {
-      res.status(409).json({ error: "finished", message: "This scoop has already finished." });
+      res.status(409).json({ error: "finished", message: "This review has already finished." });
       return;
     }
     log(`[troonooz] ${job.id} cancelled`);
@@ -995,9 +995,9 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   /**
-   * Who uses this troonooz. Everyone learns whether they're the owner and how many scoops they've
+   * Who uses this troonooz. Everyone learns whether they're the owner and how many reviews they've
    * made; the owner also gets everyone they share it with through Tailscale (each with their own
-   * scoops), how many scoops each has made, and whether their access is on.
+   * reviews), how many reviews each has made, and whether their access is on.
    */
   app.get("/api/people", requireAuth, (_req, res) => {
     const person = who(res);
@@ -1056,15 +1056,15 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   /**
-   * Run a scoop again without re-uploading it: a full scoop of content that matched an earlier report
-   * ("Scoop it fresh"), or another try at one that failed (the app's Try again, which used to only
-   * look at the failed scoop again).
+   * Run a review again without re-uploading it: a full review of content that matched an earlier report
+   * ("Review it fresh"), or another try at one that failed (the app's Try again, which used to only
+   * look at the failed review again).
    */
   app.post("/api/jobs/:id/rerun", requireAuth, (req, res) => {
     const found = jobs.get(String(req.params.id));
     const previous = found && theirs(res, found) ? found : undefined;
     if (!previous || (previous.status !== "matched" && previous.status !== "error") || !previous.retained) {
-      res.status(404).json({ error: "not_found", message: "This scoop can no longer be re-run. Submit the content again." });
+      res.status(404).json({ error: "not_found", message: "This review can no longer be re-run. Submit the content again." });
       return;
     }
     const failed = previous.status === "error";
@@ -1149,7 +1149,7 @@ export function createApp(deps: AppDeps): express.Express {
   app.get("/api/reports", requireAuth, (req, res) => {
     // Up to 1000: HQ asks for 20 more each time it's scrolled to the bottom (the owner asked for this in December 2026).
     const limit = Math.min(1000, Math.max(1, Number.parseInt(String(req.query.limit ?? "50"), 10) || 50));
-    // ?q= is what was typed in HQ's search box: only the scoops it finds (every word in the title, headline or site).
+    // ?q= is what was typed in HQ's search box: only the reviews it finds (every word in the title, headline or site).
     const search = typeof req.query.q === "string" ? req.query.q.slice(0, 100) : "";
     const reports = store.list(limit, who(res).id, search);
     // ?thumbs=url keeps the list small: each preview image is fetched (and cached) on its own when shown.
@@ -1159,7 +1159,7 @@ export function createApp(deps: AppDeps): express.Express {
           ...r,
           thumbnail: null,
           thumbnail_url: r.thumbnail ? `/api/reports/${r.id}/thumbnail` : null,
-          // The scoop's portrait (made on first asking for scoops from before portraits, when the screenshot was kept).
+          // The review's portrait (made on first asking for reviews from before portraits, when the screenshot was kept).
           portrait_url: r.thumbnail ? portraitUrl(r.id, r.portrait_v) : null,
         })),
       });
@@ -1169,9 +1169,9 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   /**
-   * The two umbrella trees a scoop belongs to: recent scoops (the last 5–10 from the past 24 hours,
-   * or the newest 5) and similar scoops (sharing a story, picture, seller, website, topic, or kind of
-   * thing with this one). The iPhone app showed them as parents above a scoop until December 2026,
+   * The two umbrella trees a review belongs to: recent reviews (the last 5–10 from the past 24 hours,
+   * or the newest 5) and similar reviews (sharing a story, picture, seller, website, topic, or kind of
+   * thing with this one). The iPhone app showed them as parents above a review until December 2026,
    * when the owner asked for them to be taken out; the route stays for older app versions.
    */
   app.get("/api/reports/:id/related", requireAuth, async (req, res) => {
@@ -1193,7 +1193,7 @@ export function createApp(deps: AppDeps): express.Express {
         const rec = await store.get(id);
         if (rec?.input.fingerprints?.length) sameMedia = await kb.reportsSharing(rec.input.fingerprints, rec.demo);
       } catch (err) {
-        log(`[troonooz] similar scoops: knowledge base lookup failed: ${String(err)}`);
+        log(`[troonooz] similar reviews: knowledge base lookup failed: ${String(err)}`);
       }
     }
     const own = store.allProfiles().filter((p) => store.owns(p.id, person));
@@ -1220,14 +1220,14 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   /**
-   * A scoop's portrait: the upright picture of its subject at the top left of its screen (the owner
+   * A review's portrait: the upright picture of its subject at the top left of its screen (the owner
    * asked for it in December 2026). Its address carries its version, so each version can be kept.
    */
   app.get("/api/reports/:id/portrait", requireAuth, async (req, res) => {
     const id = String(req.params.id);
     const jpeg = ID_RE.test(id) && mine(res, id) ? await portraits.get(id).catch(() => null) : null;
     if (!jpeg) {
-      res.status(404).json({ error: "not_found", message: "This scoop has no portrait." });
+      res.status(404).json({ error: "not_found", message: "This review has no portrait." });
       return;
     }
     res.setHeader("Content-Type", "image/jpeg");
@@ -1237,7 +1237,7 @@ export function createApp(deps: AppDeps): express.Express {
 
   /**
    * HQ's Trending feed (the owner asked for it in December 2026): recent stories chosen by what
-   * the asker has scooped. Answers at once with the stories kept and whether new ones are being
+   * the asker has reviewed. Answers at once with the stories kept and whether new ones are being
    * found (the app asks again while they are); ?refresh=1 asks for a fresh look-up.
    */
   app.get("/api/feed", requireAuth, async (req, res) => {
@@ -1290,7 +1290,7 @@ export function createApp(deps: AppDeps): express.Express {
       return;
     }
     const story = kb?.storyOf(id);
-    // Only the asker's own scoops of the story: other people's stay theirs.
+    // Only the asker's own reviews of the story: other people's stay theirs.
     const members = story ? story.members.filter((m) => mine(res, m.id)) : [];
     res.json({
       ...rec,
@@ -1328,7 +1328,7 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   /**
-   * Ask AI: answers a question about a finished scoop, like a chat (the app keeps the conversation
+   * Ask AI: answers a question about a finished review, like a chat (the app keeps the conversation
    * and sends it back each time). Body: { question, history: [{ role: "user" | "assistant", text }] }.
    * Answers { answer, links: [{ title, url }] }.
    */
@@ -1374,10 +1374,10 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   /**
-   * Refocus (the owner asked for it in December 2026): the reader says this scoop was about the wrong
-   * thing and chose or wrote what it should be about. troonooz scoops the same material again about
-   * that, from the screenshot it kept, as a new scoop (never matched to an earlier one, which would
-   * be this very scoop). Body: { focus }. Answers like a new scoop: { id, events_url, ... }.
+   * Refocus (the owner asked for it in December 2026): the reader says this review was about the wrong
+   * thing and chose or wrote what it should be about. troonooz reviews the same material again about
+   * that, from the screenshot it kept, as a new review (never matched to an earlier one, which would
+   * be this very review). Body: { focus }. Answers like a new review: { id, events_url, ... }.
    */
   app.post("/api/reports/:id/refocus", requireAuth, express.json({ limit: "16kb" }), async (req, res) => {
     const id = String(req.params.id);
@@ -1388,12 +1388,12 @@ export function createApp(deps: AppDeps): express.Express {
     }
     const focus = cleanFocus((req.body as { focus?: unknown } | undefined)?.focus);
     if (!focus) {
-      res.status(400).json({ error: "input", message: "Choose or write what this scoop should be about." });
+      res.status(400).json({ error: "input", message: "Choose or write what this review should be about." });
       return;
     }
     const input = refocusInput(rec, await store.original(id), focus);
     if (!input) {
-      res.status(409).json({ error: "not_kept", message: "troonooz didn't keep what this scoop was made from, so it can't scoop it again. Double-tap it again, or share it to troonooz." });
+      res.status(409).json({ error: "not_kept", message: "troonooz didn't keep what this review was made from, so it can't review it again. Double-tap it again, or share it to troonooz." });
       return;
     }
     if (refuseIfBusy(res)) return;
@@ -1404,15 +1404,15 @@ export function createApp(deps: AppDeps): express.Express {
   });
 
   /**
-   * Similar Products and Trending Posts for a finished scoop, found when the scoop is done (or the
+   * Similar Products and Trending Posts for a finished review, found when the review is done (or the
    * first time they're wanted) and kept with it (see server/finds.ts). `?start=view` is the app
-   * opening the scoop: it starts the look-up (unless TROONOOZ_FIND_EARLY is off) and answers 202
+   * opening the review: it starts the look-up (unless TROONOOZ_FIND_EARLY is off) and answers 202
    * { status: "finding" } at once; `?start=preload` is the app loading them in the background, so
    * they show at once when tapped; otherwise (a tap) the request waits for what's found too. Each
    * answers { status: "done", products | trending }. Products are the ones shown so far, each with
    * its AI Value (see value.ts), and asking for them starts finding the next five ahead, for Show
    * More. Trending Posts are the ones shown so far too, and tapping Trending Posts (not opening or
-   * preloading the scoop) starts finding five more ahead.
+   * preloading the review) starts finding five more ahead.
    */
   const findRoute = (kind: FindKind) => async (req: express.Request, res: express.Response) => {
     const id = String(req.params.id);
@@ -1437,7 +1437,7 @@ export function createApp(deps: AppDeps): express.Express {
       return;
     }
     if (req.query.start === "view" || req.query.start === "preload") {
-      // Only the one this scoop shows, and only when finding early is on.
+      // Only the one this review shows, and only when finding early is on.
       if (!config.findEarly || findKindOf(rec) !== kind || !finder.canFind(rec)) {
         res.status(202).json({ status: "waiting" });
         return;

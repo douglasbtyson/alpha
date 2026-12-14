@@ -1,5 +1,5 @@
 /**
- * A scoop's title, at the top of its tree: a short name for what it's about, like a newspaper
+ * A review's title, at the top of its tree: a short name for what it's about, like a newspaper
  * headline, in Title Case: "Dallas Airport iPad Theft", "Shark on Flooded I-95", "90%-Off Designer
  * Handbags". Never the kind of thing ("Post: …", "Ad: …"; the owner asked for this in December 2026)
  * and never where it was seen ("Facebook post …"). Reports ask for this; titleOf turns older titles
@@ -147,7 +147,7 @@ const join = (k: string, topic: string) => {
 };
 
 /**
- * The title for what was scooped: what it is about, in Title Case ("Shark on a Flooded I-95").
+ * The title for what was reviewed: what it is about, in Title Case ("Shark on a Flooded I-95").
  * `subject` is the report's own title (or a description), and `content` its content type and
  * platform, when known. Only when nothing else is known is it the kind of thing ("Post").
  */
@@ -187,8 +187,8 @@ export function titleOf(subject: string, content: { type?: string; platform?: st
   return join("", topicOf(s, platform));
 }
 
-/** A scoop in progress's title until its report names what it's about (on its screen, and in HQ's drawing of it while moving to it). */
-export const UNNAMED_TITLE = "Getting the scoop…";
+/** A review in progress's title until its report names what it's about (on its screen, and in HQ's drawing of it while moving to it). */
+export const UNNAMED_TITLE = "Getting the review…";
 
 /**
  * The verdict's headline without its verdict words: "Recycled hoax: doctored shark photo" →
@@ -204,10 +204,10 @@ export function withoutVerdict(headline: string): string {
 }
 
 /**
- * A scoop's title line, as on its tree ("Dallas Airport iPad Theft"): from the report's own
+ * A review's title line, as on its tree ("Dallas Airport iPad Theft"): from the report's own
  * subject, or, for older reports and servers, its headline without the verdict words.
  */
 export function auditTitle(a: { subject?: string | null; headline?: string | null; content_type?: string; platform?: string }): string {
   const rest = withoutVerdict(a.headline ?? "");
-  return titleOf(a.subject || rest, { type: a.content_type, platform: a.platform }) || rest || "Scoop";
+  return titleOf(a.subject || rest, { type: a.content_type, platform: a.platform }) || rest || "Review";
 }

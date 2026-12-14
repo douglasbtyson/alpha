@@ -11,8 +11,8 @@ export const SMALL = 0.32;
 export const FLOAT_SCALE = SMALL * 1.5;
 
 /**
- * Three glowing spheres circling a tilted ring, at the bottom of a running scoop's glass screen, to
- * show the scoop is still loading (the owner asked for these, prominent, in December 2026). Each is
+ * Three glowing spheres circling a tilted ring, at the bottom of a running review's glass screen, to
+ * show the review is still loading (the owner asked for these, prominent, in December 2026). Each is
  * lit from the top left, glows in its own color (violet, blue, sky), and is bigger and brighter as it
  * comes round to the front (lib/orbs.ts). With Reduce Motion they stay still. `small`: about a third
  * the size, with no room around them, on HQ's in-progress line (the line says what they mean, so
@@ -145,7 +145,7 @@ export function Orbs({
       style={tiny ? null : styles.row}
       accessible={!tiny}
       accessibilityRole={tiny ? undefined : "progressbar"}
-      accessibilityLabel={tiny ? undefined : "Still getting the scoop"}
+      accessibilityLabel={tiny ? undefined : "Still getting the review"}
       importantForAccessibility={tiny ? "no-hide-descendants" : "auto"}
     >
       {turnable && floating ? (

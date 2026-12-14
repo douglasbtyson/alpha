@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SOUND, fadeSteps, finishedSince, loopsFor } from "../src/lib/soundPlan";
 
 describe("troonooz's sounds", () => {
-  it("hums while troonooz is on screen, and pulses as well while a scoop is in progress", () => {
+  it("hums while troonooz is on screen, and pulses as well while a review is in progress", () => {
     expect(loopsFor({ on: true, active: true, running: false })).toEqual({ hum: true, pulse: false });
     expect(loopsFor({ on: true, active: true, running: true })).toEqual({ hum: true, pulse: true });
   });
@@ -12,7 +12,7 @@ describe("troonooz's sounds", () => {
     expect(loopsFor({ on: true, active: false, running: true })).toEqual({ hum: false, pulse: false });
   });
 
-  it("boops when a scoop in progress finishes with a result", () => {
+  it("boops when a review in progress finishes with a result", () => {
     const running = [{ id: "a", status: "running" as const }];
     expect(finishedSince(running, [{ id: "a", status: "done" }])).toBe(true);
     expect(finishedSince(running, [{ id: "a", status: "matched" }])).toBe(true);

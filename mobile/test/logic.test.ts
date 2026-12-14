@@ -43,7 +43,7 @@ describe("server address", () => {
   });
 });
 
-/** A section of the full scoop, wherever it sits. */
+/** A section of the full review, wherever it sits. */
 const groupOf = (t: ReturnType<typeof buildTree>, id: string) => t.topics.flatMap((x) => x.groups ?? []).find((g) => g.id === id);
 
 /** A report as it was before the briefing existed (no synopsis, key issues, or reviews). */
@@ -166,7 +166,7 @@ describe("audit briefing", () => {
   });
 });
 
-describe("child screens under a finished scoop", () => {
+describe("child screens under a finished review", () => {
   it("hangs Ask AI and Similar Products under something sold or promoted", () => {
     const t = buildTree(record(SAMPLE_VENDOR_REPORT));
     expect(t.kids.map((k) => [k.id, k.title])).toEqual([
@@ -196,7 +196,7 @@ describe("child screens under a finished scoop", () => {
     expect(scoopKind({ content_type: "social_post", rating: "nothing_to_check" })).toBe("nothing");
   });
 
-  it("says when there are none, and that older scoops don't list them", () => {
+  it("says when there are none, and that older reviews don't list them", () => {
     const none = alternativesOf({ ...SAMPLE_VENDOR_REPORT, alternatives: [] } as unknown as Report)!;
     expect(none.items).toEqual([]);
     expect(none.empty).toMatch(/No trustworthy similar products/);
@@ -217,7 +217,7 @@ describe("child screens under a finished scoop", () => {
     expect(buildTree(record(SAMPLE_NEWS_REPORT)).refocus).toEqual({ foci: SAMPLE_NEWS_REPORT.other_foci });
   });
 
-  it("links a product scoop to the product's page, with a warning below 86", () => {
+  it("links a product review to the product's page, with a warning below 86", () => {
     const scam = buildTree(record(SAMPLE_VENDOR_REPORT)).brief.product!;
     expect(scam).toMatchObject({ label: "Product page", host: "luxebags-outlet.example", link: { url: SAMPLE_VENDOR_REPORT.product_page } });
     expect(scam.warning).toBe("Scored 18: troonooz advises against buying here.");
@@ -247,7 +247,7 @@ describe("child screens under a finished scoop", () => {
   });
 });
 
-describe("a running scoop's briefing", () => {
+describe("a running review's briefing", () => {
   const steps = [
     { id: "step-0", icon: "\u{1F50E}", text: "Searched: “shark highway”", now: false },
     { id: "step-1", icon: "✍", text: "Writing the report", now: true },
@@ -290,12 +290,12 @@ describe("a running scoop's briefing", () => {
   });
 });
 
-describe("Full Scoop", () => {
+describe("Full Review", () => {
   it("has three sections, in order: Insight, Authenticity, and Signals", () => {
     const t = buildTree(record(SAMPLE_NEWS_REPORT));
     expect(t.topics.map((x) => x.title)).toEqual(["Insight", "Authenticity", "Signals"]);
     expect(t.topics.map((x) => x.id)).toEqual(["insight", "authenticity", "signals"]);
-    // Insight: the claims (and related scoops when there are some). The verdict is in the briefing.
+    // Insight: the claims (and related reviews when there are some). The verdict is in the briefing.
     expect(t.topics[0]!.groups!.map((g) => g.id)).toEqual(["news"]);
     expect(t.topics[0]!.badge).toBe("1 claim");
     // Signals: red and green flags together.
@@ -448,7 +448,7 @@ describe("evidence tree: everything from the report", () => {
     expect(JSON.stringify(t)).not.toMatch(/iphone screenshot/i);
   });
 
-  it("puts how sure and when at the top, and how it was scooped, and any dispute, under the briefing", () => {
+  it("puts how sure and when at the top, and how it was reviewed, and any dispute, under the briefing", () => {
     const created = "2026-12-01T10:00:00Z";
     const rec = { ...record(SAMPLE_VENDOR_REPORT), created_at: created, duration_ms: 42_000, input: { source: "app", mode: "quick" as const, thumbnails: [] }, disputed: { at: "x", note: "" } };
     const now = Date.parse("2026-12-01T10:05:00Z");
@@ -458,7 +458,7 @@ describe("evidence tree: everything from the report", () => {
     expect(t.root.dateline).toBe(`High confidence · ${auditTime(created, now)}`);
     expect(t.root.why).toBe(SAMPLE_VENDOR_REPORT.verdict.score_reason ?? "");
     expect(t.root.disputed).toBe(true);
-    expect(t.brief.note).toBe("Quick scoop · took 42s");
+    expect(t.brief.note).toBe("Quick review · took 42s");
     // Nothing to verify: no confidence worth giving, just when.
     expect(buildTree({ ...record(SAMPLE_NOTHING_REPORT), created_at: created }, now).root.dateline).toBe(auditTime(created, now));
     expect(t.brief.warning).toMatch(/flagged/);
@@ -480,7 +480,7 @@ describe("evidence tree: everything from the report", () => {
 });
 
 describe("3D tree", () => {
-  it("puts the scoop's two child screens side by side under it, a little in front", () => {
+  it("puts the review's two child screens side by side under it, a little in front", () => {
     const [left, right] = childSpots(393, 2);
     expect(left!.w).toBe(CHILDREN.maxW);
     expect(left!.x + right!.x).toBeCloseTo(393, 6);
@@ -698,7 +698,7 @@ describe("labels and progress", () => {
   it("says how long ago in plain words", () => {
     const now = Date.parse("2026-11-26T12:00:00Z");
     expect(timeAgo("2026-11-26T11:59:30Z", now)).toBe("just now");
-    // All Scoops: when each ran, in the phone's own time zone.
+    // All Reviews: when each ran, in the phone's own time zone.
     const local = (y: number, mo: number, d: number, h: number, mi: number) => new Date(y, mo, d, h, mi).toISOString();
     expect(auditTime(local(2026, 11, 4, 21, 8), now)).toBe("Dec 4, 9:08 PM");
     expect(auditTime(local(2026, 0, 2, 0, 5), now)).toBe("Jan 2, 12:05 AM");

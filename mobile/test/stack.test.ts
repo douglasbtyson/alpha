@@ -11,8 +11,8 @@ const job = (id: string, minute: number, status: ActiveJob["status"] = "running"
   last_event: null,
 });
 
-describe("several scoops running at once", () => {
-  it("shows a running scoop alone when nothing else runs", () => {
+describe("several reviews running at once", () => {
+  it("shows a running review alone when nothing else runs", () => {
     expect(stackFor("a", true, [job("a", 1)], [])).toEqual([]);
     expect(stackFor("a", true, [job("a", 1), job("b", 2, "done")], [])).toEqual([]);
   });
@@ -23,7 +23,7 @@ describe("several scoops running at once", () => {
     expect(stackFor("c", true, jobs, [])).toEqual(["c", "b", "a"]);
   });
 
-  it("doesn't start them together on a finished scoop's page", () => {
+  it("doesn't start them together on a finished review's page", () => {
     expect(stackFor("a", false, [job("a", 1, "done"), job("b", 2)], [])).toEqual([]);
   });
 
@@ -40,7 +40,7 @@ describe("several scoops running at once", () => {
     expect(sameStack(["a", "b"], ["b", "a"])).toBe(false);
   });
 
-  it("leaves the scoops on screen together out of the status banner", () => {
+  it("leaves the reviews on screen together out of the status banner", () => {
     const jobs = [job("a", 1), job("b", 2), job("c", 3)];
     const now = Date.parse("2026-12-10T05:10:00Z");
     expect(bannerFor(jobs, { now, dismissed: new Set(), viewing: "a", together: ["a", "c"] })).toMatchObject({ kind: "running", jobId: "b", others: 0 });

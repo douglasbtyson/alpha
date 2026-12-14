@@ -2,6 +2,7 @@ import { router, type NativeStackHeaderProps } from "expo-router";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Logo3D } from "./Logo";
 import { MenuBars } from "./MenuBars";
 import { SectionOrbs } from "./SectionOrbs";
 import { StarField } from "./StarField";
@@ -29,8 +30,8 @@ let moving = false;
 
 /**
  * HQ (called Home, and My Scoops before that, until the owner renamed it in December 2026): the
- * list of past scoops. The title bar shows it on the left of every screen but HQ itself. HQ
- * lives on the left of the scoops, so from a scoop's screen the view moves left along the arm
+ * list of past reviews. The title bar shows it on the left of every screen but HQ itself. HQ
+ * lives on the left of the reviews, so from a review's screen the view moves left along the arm
  * joining them (lib/travel.ts); if HQ is open just underneath, it's returned to as it was left.
  */
 /** The longest the move to HQ is waited for before HQ just opens (ms): the move takes under a second and a half. */
@@ -54,9 +55,9 @@ export async function goToMyScoops(): Promise<boolean> {
 }
 
 /**
- * Shows HQ in place of the screen on top: a scoop in progress's own page, or the Back Tap or Share
- * screen once it has sent its scoop. Scoops in progress show on HQ's in-progress line, with no
- * screen of their own (the owner asked for this in December 2026, in place of the Getting the scoop
+ * Shows HQ in place of the screen on top: a review in progress's own page, or the Back Tap or Share
+ * screen once it has sent its review. Reviews in progress show on HQ's in-progress line, with no
+ * screen of their own (the owner asked for this in December 2026, in place of the Getting the review
  * screen). Back to HQ when it's open just underneath, else HQ in its place.
  */
 export function showMyHq(): void {
@@ -71,7 +72,7 @@ export function showMyHq(): void {
  * it (`SectionOrbs`). On HQ, a tap or a swipe across them changes section there. On any other
  * page, it chooses the section and goes to HQ: back to it when it's open just underneath, else
  * HQ opens; a tap on the enlarged sphere goes to HQ as the title bar's HQ does, along the
- * scoop's arm. While a scoop is in progress they grow and shrink one after another, on every page.
+ * review's arm. While a review is in progress they grow and shrink one after another, on every page.
  * Settings, a sheet with the iPhone's own title bar, has none.
  */
 /** When a sphere last sent a page off to HQ. */
@@ -83,8 +84,8 @@ function SectionBar({ routeName, routeKey }: { routeName: string; routeKey?: str
   const { jobs } = useActiveChecks();
   const kept = useSyncExternalStore(onSection, keptSection, keptSection);
   const onHq = routeName === "history";
-  // On a scoop's page the enlarged sphere is the scoop's own section, Posts or Products (the owner
-  // asked for this in December 2026: troonooz opened on the newest scoop with HQ's sphere enlarged).
+  // On a review's page the enlarged sphere is the review's own section, Posts or Products (the owner
+  // asked for this in December 2026: troonooz opened on the newest review with HQ's sphere enlarged).
   const own = sectionForWord(useBarWordOf(onHq ? undefined : routeKey));
   const section = own ?? kept;
   const choose = (next: Section) => {
@@ -96,7 +97,7 @@ function SectionBar({ routeName, routeKey }: { routeName: string; routeKey?: str
     if (onHq || Date.now() - leftAt < 800) return;
     leftAt = Date.now();
     tap();
-    // From a scoop's page, the view moves to HQ along the arm, like every other way there: screens never slide over one another.
+    // From a review's page, the view moves to HQ along the arm, like every other way there: screens never slide over one another.
     void goToMyScoops();
   };
   return (
@@ -108,7 +109,7 @@ function SectionBar({ routeName, routeKey }: { routeName: string; routeKey?: str
           onHq
             ? undefined
             : () => {
-                // To HQ, on the scoop's own section, where its row is.
+                // To HQ, on the review's own section, where its row is.
                 if (own) keepSection(own);
                 void goToMyScoops();
               }
@@ -143,8 +144,8 @@ function Floating({ style, children }: { style?: object; children: ReactNode }) 
  * and for the navigation spheres to exist within the 3D environment): no bar, no title and no line
  * under it, just a strip of the starry sky, its stars turning with the tree's, with the spheres
  * floating in its middle and, at the top right, the menu button, three thick gray bars that open
- * Settings, a glass screen in the same sky (`MenuBars`, `SettingsPanel`). Nothing is at the top left (the owner asked to remove Upload in December 2026): the spheres go to HQ, and the pages outside the sky (Double-tap scoop, Connect) have
- * their own headings. The troonooz logo, and Media and Market on a scoop's page, went with the bar. The yellow
+ * Settings, a glass screen in the same sky (`MenuBars`, `SettingsPanel`). Nothing is at the top left (the owner asked to remove Upload in December 2026): the spheres go to HQ, and the pages outside the sky (Double-tap review, Connect) have
+ * their own headings. The troonooz logo, and Media and Market on a review's page, went with the bar. The yellow
  * arrows at the bottom go back.
  */
 export function TopBar({ route }: NativeStackHeaderProps) {
@@ -158,6 +159,10 @@ export function TopBar({ route }: NativeStackHeaderProps) {
       <StarField reduceMotion={reduceMotion} sky={worldSky} flat={sky ? true : c.bg} />
       <View style={styles.strip}>
         <SectionBar routeName={name} routeKey={route?.key} />
+        {/* The 3D troonooz logo, at the top left of the sky (the owner asked for it in December 2026). */}
+        <Floating style={[styles.corner, styles.left]}>
+          <Logo3D />
+        </Floating>
         <Floating style={[styles.corner, styles.right]}>
           <MenuBars accessibilityLabel="Settings" onPress={() => { tap(); openSettings(); }} />
         </Floating>
@@ -187,6 +192,7 @@ const styles = StyleSheet.create({
   // The menu's bars at the right, level with the spheres.
   corner: { position: "absolute", top: 0, bottom: 0, justifyContent: "center" },
   right: { right: 14 },
+  left: { left: 10 },
   caretHit: { width: 28, height: LINE + 4, justifyContent: "center" },
   caret: {
     width: 13,

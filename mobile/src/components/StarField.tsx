@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
 import { withAlpha } from "../lib/glass";
 import { makeStars, SKY, scrollShift, skyShift, type Sky } from "../lib/stars";
+import { SECTION_MOVE } from "../lib/sectionMove";
 import { sampled, skyAt } from "../lib/travel";
 import { useColors } from "../lib/theme";
 
@@ -25,6 +26,7 @@ export function StarField({
   sky,
   drift,
   settle,
+  pan,
   flat,
 }: {
   reduceMotion: boolean;
@@ -33,12 +35,18 @@ export function StarField({
   sky?: Sky;
   drift?: Animated.Value;
   /**
-   * On HQ, moving to a scoop or arriving from one (lib/travel.ts): how far through the move it is
-   * (`p`) and how far the list is scrolled. The drifted stars glide to where a scoop's sky has them by
+   * On HQ, moving to a review or arriving from one (lib/travel.ts): how far through the move it is
+   * (`p`) and how far the list is scrolled. The drifted stars glide to where a review's sky has them by
    * the middle of the move (and back once HQ shows again), so the sky doesn't jump when the
    * screens change over.
    */
   settle?: { p: Animated.Value; scroll: number } | null;
+  /**
+   * On HQ, where the view is among its sections (-1 Posts, 0 HQ, 1 Products; lib/sectionMove.ts):
+   * as it moves from one to the next the stars sweep the other way, the near ones farther. Like the
+   * drift, it glides away while the view moves to a review (`settle`).
+   */
+  pan?: Animated.Value;
 }) {
   const c = useColors();
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -66,7 +74,7 @@ export function StarField({
     return () => loops.forEach((l) => l.stop());
   }, [reduceMotion, twinkle]);
 
-  // Moving between HQ and a scoop: each drifted layer glides, the shorter way round, back to no drift.
+  // Moving between HQ and a review: each drifted layer glides, the shorter way round, back to no drift.
   const settles = useMemo(() => {
     if (!settle || !drift || tileH <= 0 || reduceMotion) return null;
     return SKY.scroll.map((_speed, layer) => {
@@ -96,6 +104,16 @@ export function StarField({
     [drift, tileH, reduceMotion],
   );
 
+  // The sweep between HQ's sections, on the UI thread.
+  const pans = useMemo(() => {
+    if (!pan || reduceMotion) return null;
+    const left = settle ? settle.p.interpolate({ ...sampled((q) => 1 - skyAt(q)), extrapolate: "clamp" }) : null;
+    return SECTION_MOVE.stars.map((far) => {
+      const x = Animated.multiply(pan, -far);
+      return left ? Animated.multiply(x, left) : x;
+    });
+  }, [pan, settle, reduceMotion]);
+
   const star = c.isDark ? "#ffffff" : "#5b6b9a";
   const tint = c.isDark ? "#cfe0ff" : "#7c8bc0";
   const fade = c.isDark ? 1 : 0.55;
@@ -121,7 +139,11 @@ export function StarField({
               key={layer}
               style={[
                 StyleSheet.absoluteFill,
-                { transform: drifts ? [{ translateY: drifts[layer]! }, ...(settles ? [{ translateY: settles[layer]! }] : [])] : xy.getTranslateTransform() },
+                {
+                  transform: drifts
+                    ? [{ translateY: drifts[layer]! }, ...(settles ? [{ translateY: settles[layer]! }] : []), ...(pans ? [{ translateX: pans[layer]! }] : [])]
+                    : xy.getTranslateTransform(),
+                },
               ]}
             >
               {twinkle.map((v, g) => (

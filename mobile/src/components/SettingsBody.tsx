@@ -27,7 +27,7 @@ export function SettingsBody() {
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [testing, setTesting] = useState(false);
   const soundOn = useSoundOn();
-  // The server's address is at the top of this page: the Double-tap scoop card's "Enter your server's address" link goes there.
+  // The server's address is at the top of this page: the Double-tap review card's "Enter your server's address" link goes there.
   const page = useRef<ScrollViewInstance>(null);
 
   useEffect(() => setAddress(server ?? ""), [server]);
@@ -52,7 +52,7 @@ export function SettingsBody() {
         await makeClient(origin, effective).reports(1);
       }
       if (h.you?.blocked) throw new Error("Connected, but the owner of this troonooz has turned off your access.");
-      const models = h.demo ? "demo mode (sample results)" : `${h.model}${h.quick_model ? `, quick scoops on ${h.quick_model}` : ""}`;
+      const models = h.demo ? "demo mode (sample results)" : `${h.model}${h.quick_model ? `, quick reviews on ${h.quick_model}` : ""}`;
       setStatus({
         ok: h.claude_configured,
         text: h.claude_configured ? `Connected. troonooz is running with ${models}.` : "Connected, but the server has no Claude API key yet. Add one on the computer and restart troonooz.",
@@ -123,7 +123,7 @@ export function SettingsBody() {
             ]}
           />
           <Body muted style={styles.small}>
-            For screenshots and photos you scoop from the app.{" "}
+            For screenshots and photos you review from the app.{" "}
             {mode === "quick" ? "Quick uses a lighter model and a few searches: usually under a minute." : "Thorough verifies the key claims with several searches: usually 1–2 minutes."}
             {reduceMotion ? " Reduce Motion is on, so the 3D tree won't turn by itself." : ""}
           </Body>
@@ -136,7 +136,7 @@ export function SettingsBody() {
             <Switch value={soundOn} onValueChange={setSoundOn} trackColor={{ true: c.accent }} accessibilityLabel="Sounds" />
           </View>
           <Body muted style={styles.small}>
-            A soft hum in the background, a pulse while a scoop is in progress, a boop when it's done, and a zap when you tap a screen. They follow your iPhone's silent switch and volume buttons, and play
+            A soft hum in the background, a pulse while a review is in progress, a boop when it's done, and a zap when you tap a screen. They follow your iPhone's silent switch and volume buttons, and play
             alongside your music.
           </Body>
         </Card>

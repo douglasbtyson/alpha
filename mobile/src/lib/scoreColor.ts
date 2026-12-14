@@ -2,7 +2,7 @@
  * The trust score's color, by the score people see (the owner asked for these in December 2026):
  * 0–50 red, 51–70 orange, 71–85 yellow, 86–100 green, each shading from a deeper to a brighter
  * shade of its own color across its band, so a 12 is a deeper red than a 45. Kept in step with
- * `scoreColor` in public/js/render.js. Scoops with nothing to verify, or that couldn't be verified,
+ * `scoreColor` in public/js/render.js. Reviews with nothing to verify, or that couldn't be verified,
  * stay gray.
  */
 import { shownScore } from "./labels";

@@ -1,15 +1,15 @@
 /**
  * Similar Products and Trending Posts, as the app shows them (the owner asked for both in December
- * 2026). The server looks them up after the scoop, the first time they're wanted, and keeps them
+ * 2026). The server looks them up after the review, the first time they're wanted, and keeps them
  * (GET /api/reports/:id/products, /trending; see src/analysis/finds.ts on the server):
  *
  *  - Similar Products: a table (the owner asked for it in place of the list in December 2026): the
- *    scooped product on its maker's own site first, then similar products from other brands, five
+ *    reviewed product on its maker's own site first, then similar products from other brands, five
  *    at a time, each its picture, "Brand: type", price, and AI Value, with a Show More button.
  *  - Trending Posts: 3-5 pages and social posts people are sharing, each about a different but similar story.
  *
- * The server finds the first five similar products when the scoop is done, and keeps five more
- * found ahead of the reader, so Show More is usually instant. Opening a finished scoop asks for its
+ * The server finds the first five similar products when the review is done, and keeps five more
+ * found ahead of the reader, so Show More is usually instant. Opening a finished review asks for its
  * finds (`prefetchFinds`), so they're ready by the time its child screen is tapped. What's been
  * found is kept here too, so reopening the screen is instant.
  */
@@ -30,7 +30,7 @@ export const MAX_POSTS = 30;
 export const AI_VALUE_NOTE =
   "AI Value is troonooz's 1–10 score for what you get for the price: quality and star ratings (weighted by how many reviews) count 60%, the price against the others here 40%.";
 
-/** Which one a finished scoop's second child screen shows (as the server decides it). */
+/** Which one a finished review's second child screen shows (as the server decides it). */
 export function findKindOf(record: Pick<AnalysisRecord, "report">): FindKind | null {
   if (record.report.verdict.rating === "nothing_to_check") return null;
   return sellsSomething(record.report) ? "products" : "trending";
@@ -52,9 +52,9 @@ export interface ProductRow {
   image: string | null;
   /** The brand's first letter, for a product without a picture. */
   initial: string;
-  /** The scooped product itself. */
+  /** The reviewed product itself. */
   scooped: boolean;
-  /** Where the scooped product's page is ("acme.com"), when it was found. */
+  /** Where the reviewed product's page is ("acme.com"), when it was found. */
   where: string;
   /** 1-10, or null from a server that didn't send one. */
   value: number | null;
@@ -77,7 +77,7 @@ export function productLabel(p: Pick<FoundProduct, "name" | "brand" | "type">): 
   return brand && type ? `${brand}: ${type}` : one(p.name);
 }
 
-/** The Similar Products table: the scooped product first, then the similar ones. */
+/** The Similar Products table: the reviewed product first, then the similar ones. */
 export function productRows(f: ProductFinds | null | undefined): ProductRow[] {
   if (!f) return [];
   const all = [...(f.original ? [{ p: f.original, scooped: true }] : []), ...f.products.map((p) => ({ p, scooped: false }))];
@@ -105,9 +105,9 @@ export function productRows(f: ProductFinds | null | undefined): ProductRow[] {
   return rows;
 }
 
-/** The small line under a row's name: "Scooped · acme.com", "Best value". */
+/** The small line under a row's name: "Reviewed · acme.com", "Best value". */
 export function rowTag(r: Pick<ProductRow, "scooped" | "where" | "best">): string {
-  return [r.scooped ? ["Scooped", r.where].filter(Boolean).join(" · ") : "", r.best ? "Best value" : ""].filter(Boolean).join(" · ");
+  return [r.scooped ? ["Reviewed", r.where].filter(Boolean).join(" · ") : "", r.best ? "Best value" : ""].filter(Boolean).join(" · ");
 }
 
 /** "8/10". */
@@ -168,7 +168,7 @@ export function trendingItems(f: TrendingFinds | null | undefined): TrendingItem
     });
 }
 
-// What's been found this session, by scoop: reopening a screen shows it at once.
+// What's been found this session, by review: reopening a screen shows it at once.
 const found = new Map<string, ProductFinds | TrendingFinds>();
 const key = (id: string, kind: FindKind) => `${id}:${kind}`;
 
@@ -182,12 +182,12 @@ export function remember(id: string, kind: FindKind, value: ProductFinds | Trend
   if (value) found.set(key(id, kind), value);
 }
 
-// Loads under way in the background, by scoop, so each is asked for once.
+// Loads under way in the background, by review, so each is asked for once.
 const preloading = new Set<string>();
 
 /**
- * A finished scoop was opened (or just finished): keep what it already has, or load it in the
- * background (the server starts finding it when the scoop is done), so its child screen shows the
+ * A finished review was opened (or just finished): keep what it already has, or load it in the
+ * background (the server starts finding it when the review is done), so its child screen shows the
  * list at once when tapped (the owner asked for this in December 2026). Similar Products are asked
  * for even when they're here, so the server finds the next five ahead for Show More. Never fails: a
  * server from before then just says no, and the screen asks again when tapped.
@@ -209,7 +209,7 @@ export function prefetchFinds(client: Client | null, record: AnalysisRecord): vo
   };
   void (async () => {
     try {
-      // Opening the scoop: the server answers at once, with the list if it's ready. "waiting" means
+      // Opening the review: the server answers at once, with the list if it's ready. "waiting" means
       // it won't look until the screen is tapped (TROONOOZ_FIND_EARLY is off).
       const first = await client.finds(record.id, kind, "view");
       if (keep(first) || first.status === "waiting") return;
@@ -225,7 +225,7 @@ export function prefetchFinds(client: Client | null, record: AnalysisRecord): vo
 
 const foundCount = (f: ProductFinds | TrendingFinds) => ("posts" in f ? f.posts.length : f.products.length);
 
-/** Similar Products or Trending Posts for a scoop: what's been found, or what the server finds (waiting for it). */
+/** Similar Products or Trending Posts for a review: what's been found, or what the server finds (waiting for it). */
 export async function loadFinds(client: Client, id: string, kind: "products"): Promise<ProductFinds | null>;
 export async function loadFinds(client: Client, id: string, kind: "trending"): Promise<TrendingFinds | null>;
 export async function loadFinds(client: Client, id: string, kind: FindKind): Promise<ProductFinds | TrendingFinds | null> {

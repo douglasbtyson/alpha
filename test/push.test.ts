@@ -65,17 +65,17 @@ describe("the notification for a finished check", () => {
 
     const matched = jobs.create();
     matched.matched({ id: "earlier1", created_at: "", matched_on: ["image"], headline: "Recycled hoax", rating: "untrustworthy", trust_score: 8, thumbnail: null }, null as never);
-    expect(finishedMessage(matched, () => null)).toEqual({ title: "Scooped before: Untrustworthy · 12", body: "Recycled hoax", data: { reportId: "earlier1" } });
+    expect(finishedMessage(matched, () => null)).toEqual({ title: "Reviewed before: Untrustworthy · 12", body: "Recycled hoax", data: { reportId: "earlier1" } });
 
     const failed = jobs.create();
     failed.fail("input", "No screenshot received.");
-    expect(finishedMessage(failed, () => null)).toEqual({ title: "troonooz couldn't finish the scoop", body: "No screenshot received.", data: { jobId: failed.id } });
+    expect(finishedMessage(failed, () => null)).toEqual({ title: "troonooz couldn't finish the review", body: "No screenshot received.", data: { jobId: failed.id } });
   });
 
-  it("says quietly that a scoop was cancelled, in place of its progress", () => {
+  it("says quietly that a review was cancelled, in place of its progress", () => {
     const cancelled = jobs.create();
     expect(cancelled.cancel()).toBe(true);
-    expect(finishedMessage(cancelled, () => null)).toEqual({ title: "Scoop cancelled", body: "You cancelled this scoop in troonooz.", data: { jobId: cancelled.id }, quiet: true });
+    expect(finishedMessage(cancelled, () => null)).toEqual({ title: "Review cancelled", body: "You cancelled this review in troonooz.", data: { jobId: cancelled.id }, quiet: true });
   });
 });
 
@@ -129,7 +129,7 @@ describe("notifications while a check runs", () => {
     await sleep(10);
     expect(expo.sent).toHaveLength(1);
     // It comes from troonooz (not the Shortcuts app), so a tap opens the check in troonooz.
-    expect(expo.sent[0]).toMatchObject({ title: "Analyzing…", body: "troonooz is evaluating your screenshot. Tap to get the full scoop 🍨", data: { jobId: job.id }, collapseId: job.id });
+    expect(expo.sent[0]).toMatchObject({ title: "Analyzing…", body: "troonooz is evaluating your screenshot. Tap to get the full review", data: { jobId: job.id }, collapseId: job.id });
     expect(expo.sent[0]!.sound).toBeUndefined();
 
     // The first stage waits a full gap after the opening, so the banner doesn't flicker.
@@ -232,7 +232,7 @@ describe("server: status banner and notifications", () => {
     // Kept on disk, with the shortcut link (none saved here).
     const restarted = await makeApp(null);
     expect((await request(restarted).get("/api/setup").expect(200)).body).toMatchObject({ shortcut_url: null, last_shortcut_at: at });
-    // Scoops from the website don't count.
+    // Reviews from the website don't count.
     const web = await request(app).post("/api/analyze").field("text", "Shark on the highway").field("source", "web").expect(202);
     await waitFor(jobs.get(web.body.id)!);
     expect((await request(app).get("/api/setup").expect(200)).body.last_shortcut_at).toBe(at);
@@ -265,7 +265,7 @@ describe("server: status banner and notifications", () => {
     while (expo.sent.length < 4) await new Promise((r) => setTimeout(r, 50));
     expect(expo.sent).toHaveLength(4);
     // Back Tap gets "Tap for troonooz review" as soon as the screenshot starts arriving, just its title,
-    // quiet; tapping it opens the scoop in the app.
+    // quiet; tapping it opens the review in the app.
     expect(expo.sent[0]).toMatchObject({ title: RECEIVING_TITLE, data: { jobId: phone.body.id }, collapseId: phone.body.id });
     expect(expo.sent[0]!.body).toBeUndefined();
     expect(expo.sent[0]!.sound).toBeUndefined();
@@ -279,7 +279,7 @@ describe("server: status banner and notifications", () => {
     expect(expo.sent[3]!.sound).toBeUndefined();
   });
 
-  it("says \"Tap for troonooz review\" before the screenshot has finished uploading, and opens the scoop it becomes", async () => {
+  it("says \"Tap for troonooz review\" before the screenshot has finished uploading, and opens the review it becomes", async () => {
     const expo = fakeExpo();
     const push = new PushNotifier(dir, expo.fetchImpl, () => {});
     await push.add(TOKEN, "ios");
@@ -304,10 +304,10 @@ describe("server: status banner and notifications", () => {
       while (!expo.sent.length) await sleep(10);
       expect(expo.sent[0]).toMatchObject({ title: RECEIVING_TITLE, collapseId: expect.any(String) });
       const reserved = (expo.sent[0]!.data as { jobId: string }).jobId;
-      // The scoop is already there, so the app can open it.
+      // The review is already there, so the app can open it.
       expect(jobs.get(reserved)?.status).toBe("running");
       expect(await answered).toBe(202);
-      // Once the screenshot is in, it's that same scoop.
+      // Once the screenshot is in, it's that same review.
       expect(JSON.parse(reply).id).toBe(reserved);
       await waitFor(jobs.get(reserved)!);
       expect(jobs.get(reserved)!.status).toBe("done");
@@ -316,7 +316,7 @@ describe("server: status banner and notifications", () => {
     }
   });
 
-  it("ends the reserved scoop, and says why, when no screenshot arrives", async () => {
+  it("ends the reserved review, and says why, when no screenshot arrives", async () => {
     const expo = fakeExpo();
     const push = new PushNotifier(dir, expo.fetchImpl, () => {});
     await push.add(TOKEN, "ios");
@@ -326,7 +326,7 @@ describe("server: status banner and notifications", () => {
     const id = (expo.sent[0]!.data as { jobId: string }).jobId;
     expect(expo.sent[0]!.title).toBe(RECEIVING_TITLE);
     expect(jobs.get(id)!.status).toBe("error");
-    expect(expo.sent[1]).toMatchObject({ title: "troonooz couldn't finish the scoop", collapseId: id, data: { jobId: id } });
+    expect(expo.sent[1]).toMatchObject({ title: "troonooz couldn't finish the review", collapseId: id, data: { jobId: id } });
     expect(expo.sent[1]!.body).toContain("No screenshot received");
   });
 

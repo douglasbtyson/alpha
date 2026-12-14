@@ -78,7 +78,7 @@ export interface MatchRequest {
   webResearch: boolean;
   mode?: "quick" | "thorough";
   demo: boolean;
-  /** Only reports this allows may be the match (each person's scoops only match their own). */
+  /** Only reports this allows may be the match (each person's reviews only match their own). */
   allow?: (reportId: string) => boolean;
   now?: Date;
 }

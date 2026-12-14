@@ -7,9 +7,9 @@ import { PIPE } from "../lib/tree3d";
 import { TRAVEL, armOpacity, armReach, collarLit, courseOf, layerAt, litOpacity, sampled, sparkOpacity, zoomAt, type Box, type Trip } from "../lib/travel";
 
 /**
- * The move between HQ and a scoop, as the screen it starts on draws it (lib/travel.ts): its own
+ * The move between HQ and a review, as the screen it starts on draws it (lib/travel.ts): its own
  * page and the other screen's stand-in where they sit in the world, both whole, HQ in a glass
- * frame that shows as the view pulls back and the scoop as just its glass headline, and the level arm
+ * frame that shows as the view pulls back and the review as just its glass headline, and the level arm
  * between them, lit as the view travels along it. It runs on the phone's own animation thread, so
  * nothing else the phone is doing can hold it up.
  */
@@ -53,7 +53,7 @@ export function slideOnceOpen(navigation: unknown, animation: "default" | "slide
 /**
  * The other screen's stand-in, drawn only if it can be: a drawing that fails leaves the move without
  * it, rather than stopping the app (one did, in December 2026: tapping HQ's in-progress line drew
- * the scoop in progress from what wasn't a scoop yet, and the app closed).
+ * the review in progress from what wasn't a review yet, and the app closed).
  */
 class Quietly extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -76,7 +76,7 @@ export interface Travel {
   side: "hq" | "scoop";
   /** The move being drawn, or null at rest. */
   scene: Scene | null;
-  /** How far through the move the view is (0: on HQ, 1: on the scoop), on the phone's animation thread. */
+  /** How far through the move the view is (0: on HQ, 1: on the review), on the phone's animation thread. */
   p: Animated.Value;
   /** Draws the move at `at` (0–1), without moving. */
   start(trip: Trip, box: Box, at: number): void;
@@ -86,7 +86,7 @@ export interface Travel {
   end(): void;
 }
 
-/** A screen's part in moves along the arm, away from it: HQ (`hq`) or a scoop's screen (`scoop`). */
+/** A screen's part in moves along the arm, away from it: HQ (`hq`) or a review's screen (`scoop`). */
 export function useTravel(side: "hq" | "scoop"): Travel {
   const rest = side === "hq" ? 0 : 1;
   const [scene, setScene] = useState<Scene | null>(null);
@@ -144,7 +144,7 @@ function motionOf(scene: Scene, side: "hq" | "scoop", p: Animated.Value, width: 
 /**
  * A screen's page, drawn as the view sees it while moving along the arm: the page itself
  * (`children`), the other screen's stand-in where it sits in the world (`other`), and the arm between
- * them, both whole. HQ shows in a glass frame as the view pulls back; a scoop has none, so it
+ * them, both whole. HQ shows in a glass frame as the view pulls back; a review has none, so it
  * travels as just its glass headline, with no empty screen around it (the owner asked for this in
  * December 2026). At rest, just the page, as it is.
  */
@@ -198,8 +198,8 @@ export function TravelLayer({ travel, width, other, spark = true, children }: { 
 type Anim = Animated.AnimatedInterpolation<number>;
 
 /**
- * The arm: a level 3D pipe from the end of HQ's row (`x0`) to the facing side of the scoop's screen
- * (`x1`): rightward to a product scoop, leftward to a post scoop (`Side` in lib/travel.ts), with a
+ * The arm: a level 3D pipe from the end of HQ's row (`x0`) to the facing side of the review's screen
+ * (`x1`): rightward to a product review, leftward to a post review (`Side` in lib/travel.ts), with a
  * collar at each end. It lights from the end the move starts at, violet to blue (violet where you
  * were, blue where you're going), a light running at its tip.
  */
@@ -227,7 +227,7 @@ function ArmTrack({
   scoopCollar: Anim;
 }) {
   const c = useColors();
-  // Rightward to a scoop on the right, leftward to one on the left.
+  // Rightward to a review on the right, leftward to one on the left.
   const dir = x1 >= x0 ? 1 : -1;
   const len = Math.abs(x1 - x0);
   if (len < 1) return null;
@@ -235,7 +235,7 @@ function ArmTrack({
   const left = Math.min(x0, x1);
   const full = len + PIPE;
   const fromHq = to === "scoop";
-  // The end the move starts at (HQ's going to a scoop, the scoop's coming back) is on the left?
+  // The end the move starts at (HQ's going to a review, the review's coming back) is on the left?
   const fromLeft = fromHq === (dir === 1);
   // The lit pipe shows through a window that slides along it from the starting end, while the pipe
   // in the window stays put.

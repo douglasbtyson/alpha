@@ -1,4 +1,4 @@
-/** Ask AI's conversation, kept on the iPhone for each scoop (pure parts, so they are unit-tested). */
+/** Ask AI's conversation, kept on the iPhone for each review (pure parts, so they are unit-tested). */
 import type { AskTurn } from "./types";
 
 /** One message on the Ask AI screen: the reader's question, or troonooz's answer with the pages it used. */
@@ -8,10 +8,10 @@ export interface ChatMessage {
   links?: { title: string; url: string }[];
 }
 
-/** How many messages are kept for each scoop, and sent back with each question. */
+/** How many messages are kept for each review, and sent back with each question. */
 export const KEPT_MESSAGES = 24;
 
-/** Where a scoop's conversation is kept. */
+/** Where a review's conversation is kept. */
 export const chatKey = (reportId: string) => `troonooz.ask.${reportId}`;
 
 /** The conversation as the server takes it: the newest messages, text only. */

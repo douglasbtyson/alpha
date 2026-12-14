@@ -1,5 +1,5 @@
 /**
- * Pure helpers for the Double-tap scoop page (one-tap Back Tap setup, and the checklist that says
+ * Pure helpers for the Double-tap review page (one-tap Back Tap setup, and the checklist that says
  * which steps are done). No React Native imports, so they are unit-tested.
  */
 
@@ -117,7 +117,7 @@ export interface SetupFacts {
   /** Whether the app is connected to a troonooz server. */
   connected: boolean;
   /**
-   * When the shortcut last sent something to scoop: an ISO time, null if never, undefined if the
+   * When the shortcut last sent something to review: an ISO time, null if never, undefined if the
    * server didn't say (offline, or a server from before the checklist).
    */
   shortcutUsedAt: string | null | undefined;
@@ -135,7 +135,7 @@ export function agoText(ms: number): string {
   return `${d} ${d === 1 ? "day" : "days"} ago`;
 }
 
-/** The four steps of setting up a double-tap scoop, each with whether it's done and, when it isn't, the link that does it. */
+/** The four steps of setting up a double-tap review, each with whether it's done and, when it isn't, the link that does it. */
 export function setupSteps(f: SetupFacts): SetupStep[] {
   const used = typeof f.shortcutUsedAt === "string" && !Number.isNaN(Date.parse(f.shortcutUsedAt)) ? Date.parse(f.shortcutUsedAt) : null;
   const ago = used !== null ? agoText(f.now - used) : "";
@@ -143,7 +143,7 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
   const notifications: SetupStep = { id: "notifications", title: "Notifications", state: "unknown", detail: "Checking…" };
   if (f.permission === "granted") {
     if (!f.connected) Object.assign(notifications, { state: "todo", detail: "Allowed. Connect to your troonooz server to finish.", link: LINKS.connect });
-    else if (f.registered) Object.assign(notifications, { state: "done", detail: "On: each scoop shows its progress and verdict." });
+    else if (f.registered) Object.assign(notifications, { state: "done", detail: "On: each review shows its progress and verdict." });
     else if (f.registered === false) Object.assign(notifications, { state: "todo", detail: "Allowed, but your troonooz server didn't answer.", link: LINKS.retry });
   } else if (f.permission === "denied") Object.assign(notifications, { state: "todo", detail: "Off for troonooz.", link: LINKS.allow });
   else if (f.permission === "undetermined") Object.assign(notifications, { state: "todo", detail: "Not turned on yet.", link: LINKS.ask });
@@ -153,19 +153,19 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
   if (f.permission === "denied" || f.permission === "undetermined") Object.assign(banners, { state: "todo", detail: "Turn on notifications first.", link: notifications.link });
   else if (f.banners === "persistent") Object.assign(banners, { state: "done", detail: "Persistent: each step stays at the top until the next one." });
   else if (f.banners === "temporary") Object.assign(banners, { state: "todo", detail: "Temporary: each step disappears after a few seconds.", link: LINKS.banners });
-  else if (f.banners === "off") Object.assign(banners, { state: "todo", detail: "Off: scoops don't show at the top of the screen.", link: LINKS.bannersOff });
+  else if (f.banners === "off") Object.assign(banners, { state: "todo", detail: "Off: reviews don't show at the top of the screen.", link: LINKS.bannersOff });
   else if (f.banners === "unknown") Object.assign(banners, { state: "unknown", detail: "iOS didn't say. Check Banner Style in troonooz's notification settings.", link: LINKS.banners });
 
   const shortcut: SetupStep = { id: "shortcut", title: "Shortcut", state: "unknown", detail: "Checking…" };
   if (!f.connected) Object.assign(shortcut, { state: "todo", detail: "Connect to your troonooz server first.", link: LINKS.connect });
-  else if (used !== null) Object.assign(shortcut, { state: "done", detail: `Working: it last sent a scoop ${ago}.` });
+  else if (used !== null) Object.assign(shortcut, { state: "done", detail: `Working: it last sent a review ${ago}.` });
   else if (f.shortcutUsedAt === null) Object.assign(shortcut, { state: "todo", detail: "Not used yet: add it, then double-tap to try it.", link: LINKS.shortcut });
   else if (f.shortcutUsedAt === undefined) Object.assign(shortcut, { state: "unknown", detail: "Couldn't check: your troonooz server didn't say (it may need updating).", link: LINKS.shortcut });
 
-  // iOS gives apps no way to read the Back Tap setting, or to open it; a double-tap scoop arriving is the best sign.
+  // iOS gives apps no way to read the Back Tap setting, or to open it; a double-tap review arriving is the best sign.
   const backtap: SetupStep =
     used !== null
-      ? { id: "backtap", title: "Back Tap", state: "done", detail: `Looks set up: your last double-tap scoop was ${ago}.` }
+      ? { id: "backtap", title: "Back Tap", state: "done", detail: `Looks set up: your last double-tap review was ${ago}.` }
       : { id: "backtap", title: "Back Tap", state: "unknown", detail: "iOS doesn't let apps check this. Once it's on, double-tap the back of your iPhone to test it.", link: LINKS.backtap };
 
   return [notifications, banners, shortcut, backtap];
@@ -185,14 +185,14 @@ export function needsSetup(steps: SetupStep[]): boolean {
 }
 
 /**
- * The reminder that pops up as troonooz opens while double-tap scoops aren't fully set up (the owner
+ * The reminder that pops up as troonooz opens while double-tap reviews aren't fully set up (the owner
  * asked for it in December 2026). Coming back to troonooz after `awayMs` away counts as opening it
  * again; a quick trip to the iPhone's Settings to change a step doesn't. If your troonooz server
  * hasn't answered `waitMs` after opening, there's no reminder that time.
  */
 export const REMIND = { awayMs: 5 * 60_000, waitMs: 60_000 };
 
-/** Screens the reminder never covers: sending a scoop, Settings, the Double-tap scoop page itself, and a connect link's screen. */
+/** Screens the reminder never covers: sending a review, Settings, the Double-tap review page itself, and a connect link's screen. */
 const NO_REMINDER = new Set(["/scan", "/share", "/settings", "/backtap", "/connect"]);
 
 /** Whether the reminder (or the first-time question about notifications) may show over this screen. */
@@ -207,8 +207,8 @@ export function reopened(leftAt: number | null, now: number): boolean {
 
 /**
  * What the reminder does as troonooz opens: "wait" until it's connected and has heard from your
- * troonooz server, "skip" this time (a scoop is running or being sent, you're already in Settings,
- * on the Double-tap scoop page or connecting with a link, or the server took too long), or "check" the steps now.
+ * troonooz server, "skip" this time (a review is running or being sent, you're already in Settings,
+ * on the Double-tap review page or connecting with a link, or the server took too long), or "check" the steps now.
  */
 export function remindStep(o: { connected: boolean; loaded: boolean; busy: boolean; path: string; waited: number }): "wait" | "skip" | "check" {
   if (o.busy || !remindOn(o.path)) return "skip";

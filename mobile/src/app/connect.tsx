@@ -21,7 +21,7 @@ function leave(): void {
  * Opened by a connect link (troonooz://connect?server=…), which the owner sends from Settings'
  * People card: one tap connects the app to their troonooz server, with no address to type (the
  * owner asked for a link for each setup step in December 2026). It always asks first, naming the
- * server: a link from anywhere could otherwise point the app, and the scoops sent from it, at
+ * server: a link from anywhere could otherwise point the app, and the reviews sent from it, at
  * someone else's server. The server is kept only once it has answered as troonooz.
  */
 export default function ConnectScreen() {
@@ -33,7 +33,7 @@ export default function ConnectScreen() {
   const [verdict, setVerdict] = useState<ConnectVerdict | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
 
-  // No HQ on the left: there may be no server to list scoops from yet.
+  // No HQ on the left: there may be no server to list reviews from yet.
   const header = <Stack.Screen options={{ title: "Connect", headerLeft: () => null }} />;
 
   if (!settings.ready) {
@@ -94,9 +94,9 @@ export default function ConnectScreen() {
           {ok ? (
             <>
               <Body muted style={styles.small}>
-                Next, set up double-tap scoops: a double-tap on the back of your iPhone gets the scoop on what's on screen. It takes about two minutes.
+                Next, set up double-tap reviews: a double-tap on the back of your iPhone reviews what's on screen. It takes about two minutes.
               </Body>
-              <Button title="Set up double-tap scoops" onPress={() => router.replace("/backtap")} style={styles.gap} />
+              <Button title="Set up double-tap reviews" onPress={() => router.replace("/backtap")} style={styles.gap} />
             </>
           ) : kept ? (
             <Button title="Open Settings" onPress={openSettings} style={styles.gap} />
@@ -116,7 +116,7 @@ export default function ConnectScreen() {
         <Text style={[styles.title, { color: c.text }]}>{current ? "Switch troonooz server?" : "Connect to this troonooz server?"}</Text>
         <Text style={[styles.host, { color: c.text2 }]}>{host}</Text>
         <Body muted style={styles.small}>
-          {current ? `The app is set up for ${hostOf(current)} now. ` : ""}The screenshots, links and text you scoop are sent to this server, so only connect to one run by someone you trust.
+          {current ? `The app is set up for ${hostOf(current)} now. ` : ""}The screenshots, links and text you review are sent to this server, so only connect to one run by someone you trust.
         </Body>
         <Button title={current ? `Switch to ${host}` : "Connect"} busy={busy} onPress={() => void connect()} style={styles.gap} />
         <Button title={current ? "Keep my current server" : "Not now"} kind="plain" disabled={busy} onPress={leave} />

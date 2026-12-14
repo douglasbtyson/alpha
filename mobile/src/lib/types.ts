@@ -77,7 +77,7 @@ export interface Source {
   seen?: boolean;
 }
 
-/** One of the findings that matter most, shown on the scoop's one-screen briefing (reports from December 2026 on). */
+/** One of the findings that matter most, shown on the review's one-screen briefing (reports from December 2026 on). */
 export interface KeyIssue {
   /** 1–3 words, in bold ("Domain & owner"). */
   label: string;
@@ -180,7 +180,7 @@ export interface StoryMember {
 }
 
 export interface AnalysisRecord {
-  /** Where to load the scoop's portrait from (servers from mid-December 2026 on). */
+  /** Where to load the review's portrait from (servers from mid-December 2026 on). */
   portrait_url?: string | null;
   id: string;
   created_at: string;
@@ -191,7 +191,7 @@ export interface AnalysisRecord {
     source: string;
     mode?: "quick" | "thorough";
     thumbnails: Thumbnail[];
-    /** A refocused scoop: what the reader said it should be about, and the scoop it corrects. */
+    /** A refocused review: what the reader said it should be about, and the review it corrects. */
     refocus?: { focus: string; from: string };
   };
   report: Report;
@@ -205,7 +205,7 @@ export interface AnalysisRecord {
   trending?: TrendingFinds | null;
 }
 
-/** A product on the Similar Products screen: the scooped one, or a similar one from another brand. */
+/** A product on the Similar Products screen: the reviewed one, or a similar one from another brand. */
 export interface FoundProduct {
   /** Brand and product, short: "COOFANDY Crew Neck Sweater". */
   name: string;
@@ -232,7 +232,7 @@ export interface FoundProduct {
 }
 
 export interface ProductFinds {
-  /** The scooped product on its maker's own site, when it was found. */
+  /** The reviewed product on its maker's own site, when it was found. */
   original: FoundProduct | null;
   /** The similar products shown so far. */
   products: FoundProduct[];
@@ -291,7 +291,7 @@ export interface RecordSummary {
   id: string;
   created_at: string;
   demo: boolean;
-  /** What was scooped, as its title ("Dallas Airport iPad Theft"); servers before December 2026 leave it out. */
+  /** What was reviewed, as its title ("Dallas Airport iPad Theft"); servers before December 2026 leave it out. */
   subject?: string;
   headline: string;
   rating: OverallRating;
@@ -301,7 +301,7 @@ export interface RecordSummary {
   thumbnail: string | null;
   /** Where to load the preview image from, when the list was asked for small payloads. */
   thumbnail_url?: string | null;
-  /** Where to load the scoop's portrait from: the upright picture of its subject (servers from mid-December 2026 on). */
+  /** Where to load the review's portrait from: the upright picture of its subject (servers from mid-December 2026 on). */
   portrait_url?: string | null;
   disputed: boolean;
   /** Something sold or promoted, a post or story, or nothing to verify (servers before December 2026 leave it out: see `scoopKind`). */
@@ -410,7 +410,7 @@ export interface ActiveJob {
 export interface SetupInfo {
   /** iCloud link to the Back Tap shortcut made for this server, once someone saved one. */
   shortcut_url: string | null;
-  /** When the shortcut last sent something to scoop (ISO time), or null if never. Missing from older servers. */
+  /** When the shortcut last sent something to review (ISO time), or null if never. Missing from older servers. */
   last_shortcut_at?: string | null;
 }
 
@@ -427,13 +427,13 @@ export interface Health {
   you?: { owner: boolean; name: string; blocked: boolean };
 }
 
-/** How many scoops someone has made. */
+/** How many reviews someone has made. */
 export interface ScoopCounts {
   scoops: number;
   last_30_days: { quick: number; thorough: number };
 }
 
-/** Someone the owner shares troonooz with through Tailscale (each has their own scoops). */
+/** Someone the owner shares troonooz with through Tailscale (each has their own reviews). */
 export interface SharedPerson extends ScoopCounts {
   id: string;
   name: string;
@@ -453,7 +453,7 @@ export interface PeopleInfo {
   people: SharedPerson[];
 }
 
-/** One story on HQ's Trending feed (GET /api/feed): a recent story chosen by what you've scooped. */
+/** One story on HQ's Trending feed (GET /api/feed): a recent story chosen by what you've reviewed. */
 export interface FeedStory {
   title: string;
   /** Who published or posted it: "AP News". */

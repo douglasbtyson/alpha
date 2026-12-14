@@ -1,12 +1,12 @@
 /**
- * HQ's Trending feed (the owner asked for it in December 2026, in place of the list of scoops
+ * HQ's Trending feed (the owner asked for it in December 2026, in place of the list of reviews
  * there, which now live under Posts and Products): recent stories from around the web, chosen by
- * what the reader has shown an interest in, which is what they've scooped. Claude (the quick
- * model, as for Trending Posts) is given the titles of the reader's recent scoops, searches the
+ * what the reader has shown an interest in, which is what they've reviewed. Claude (the quick
+ * model, as for Trending Posts) is given the titles of the reader's recent reviews, searches the
  * web a few times, and lists stories from the last few days on those subjects with a tool. As
  * everywhere, a story is kept only when the searches surfaced that very page, so nothing made up is
  * shown, and at most two come from any one source. Each story's picture is the one its own page
- * names (thumbs.ts). A reader with no scoops yet gets stories people are checking right now.
+ * names (thumbs.ts). A reader with no reviews yet gets stories people are checking right now.
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
@@ -34,14 +34,14 @@ export const FEED_LIMITS = {
   moreSearches: 3,
   /** The most from any one source (an outlet, a site, or an account). */
   perSource: 2,
-  /** How many of the reader's newest scoops say what they're interested in. */
+  /** How many of the reader's newest reviews say what they're interested in. */
   interests: 30,
   maxTokens: 8000,
 };
 
 export const FEED_TOOL = "list_trending_stories";
 
-/** One thing the reader scooped: what says what they're interested in. */
+/** One thing the reader reviewed: what says what they're interested in. */
 export interface Interest {
   title: string;
   kind: "products" | "posts" | "nothing";
@@ -73,7 +73,7 @@ export interface FeedStory {
 export interface Feed {
   stories: FeedStory[];
   found_at: string;
-  /** How many scoops the reader had when it was found (a feed found for no scoops is found again once there are some). */
+  /** How many reviews the reader had when it was found (a feed found for no reviews is found again once there are some). */
   scoops: number;
   searches: string[];
   model: string;
@@ -113,16 +113,16 @@ export function feedInstruction(interests: Interest[], today: string, have: Pick
   const want = `${have.length ? already + " Each" : `Find ${count} recent stories (at least ${FEED_LIMITS.stories}), each`} about a different subject, at most ${FEED_LIMITS.perSource} from any one source (outlet, site, or account). Make up to ${searches} searches, then call ${FEED_TOOL}.`;
   if (!interests.length) {
     return (
-      `Today is ${today}. This reader hasn't scooped anything yet. Find the stories people are checking right now: widely shared claims and photos that fact-checkers have just looked into, scams and fake stores going around, and recalls or warnings about products sold online. A mix of those. ` +
+      `Today is ${today}. This reader hasn't reviewed anything yet. Find the stories people are checking right now: widely shared claims and photos that fact-checkers have just looked into, scams and fake stores going around, and recalls or warnings about products sold online. A mix of those. ` +
       want
     );
   }
   const listed = interests.map((i) => ({ scooped: i.title, kind: i.kind === "products" ? "something sold or advertised" : "a post, article or claim", seen_on: i.seen_on || undefined, when: i.scooped_at.slice(0, 10) }));
   return (
-    `Today is ${today}. Here is what this reader has scooped lately, newest first:\n\n<scoops>\n${JSON.stringify(listed, null, 1)}\n</scoops>\n\n` +
-    "Work out the handful of subjects this reader keeps coming back to (the kinds of stories, places, people, products, brands, and scams), weighing what they scooped most recently and most often. " +
+    `Today is ${today}. Here is what this reader has reviewed lately, newest first:\n\n<reviews>\n${JSON.stringify(listed, null, 1)}\n</reviews>\n\n` +
+    "Work out the handful of subjects this reader keeps coming back to (the kinds of stories, places, people, products, brands, and scams), weighing what they reviewed most recently and most often. " +
     "Then find recent stories on those subjects that this reader would want to see: new developments, similar stories elsewhere, new scams or recalls of the same kind, and what's being widely shared about them now. " +
-    "Not the very stories they already scooped, unless there is real news about one. Every story must be about a different subject: never two on the same subject (two warnings about fake stores, two old storm photos), even from different sources. Spread them across this reader's interests, one story for each subject. " +
+    "Not the very stories they already reviewed, unless there is real news about one. Every story must be about a different subject: never two on the same subject (two warnings about fake stores, two old storm photos), even from different sources. Spread them across this reader's interests, one story for each subject. " +
     "Choose what is trending now, articles and widely shared posts alike, and list them with the most relevant to this reader first. " +
     want
   );
@@ -218,7 +218,7 @@ export async function findMoreFeed(interests: Interest[], have: FeedStory[], cou
 
 /** Sample stories for demo mode. */
 export function demoFeed(interests: Interest[]): Feed {
-  const about = interests[0]?.title || "what you scoop";
+  const about = interests[0]?.title || "what you review";
   const icons = ["📰", "🌀", "🛍️", "🤖", "🔥", "📦", "🎁", "💊", "🗞️", "⭐"];
   const story = (n: number, title: string, source: string, what: string, topic: string, kind: FeedStory["kind"], posted: string): FeedStory => ({
     icon: icons[n - 1] ?? "📰",
@@ -234,7 +234,7 @@ export function demoFeed(interests: Interest[]): Feed {
   });
   return {
     stories: [
-      story(1, `More stories like ${about}`, "Example News", "Sample story: a roundup chosen from your scoops (demo mode).", "Your Scoops", "news", "Today"),
+      story(1, `More stories like ${about}`, "Example News", "Sample story: a roundup chosen from your reviews (demo mode).", "Your Reviews", "news", "Today"),
       story(2, "Old storm photos are being shared as new again", "Example Fact Check", "Sample story: recycled disaster pictures, traced (demo mode).", "Storm Hoaxes", "news", "Yesterday"),
       story(3, "Watchdog warns of look-alike designer outlet sites", "Example Consumer Watch", "Sample story: how the fake stores work (demo mode).", "Shopping Scams", "news", "2 days ago"),
       story(4, "How to tell an AI-made photo from a real one", "r/example on Reddit", "Sample thread: tips people are passing around (demo mode).", "AI Photos", "forum", "3 days ago"),

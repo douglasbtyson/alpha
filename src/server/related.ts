@@ -2,7 +2,7 @@ import { domainOf, isPlatformDomain } from "../analysis/domain.js";
 import type { AnalysisRecord, RecordSummary } from "./store.js";
 
 /**
- * The two umbrella trees a scoop belongs to, served by GET /api/reports/:id/related (the iPhone app
+ * The two umbrella trees a review belongs to, served by GET /api/reports/:id/related (the iPhone app
  * showed them as its Recent Audits and Similar Audits parents until December 2026; the route stays
  * for older app versions):
  *

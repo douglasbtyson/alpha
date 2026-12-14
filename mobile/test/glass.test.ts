@@ -68,7 +68,7 @@ describe("glass screens", () => {
   });
 });
 
-describe("a new scoop's row, 50% brighter", () => {
+describe("a new review's row, 50% brighter", () => {
   it("scales each of red, green and blue by half again, kept within range", () => {
     expect(brighten("#291943", 1.5)).toBe("#3e2665");
     expect(brighten("#e9e1ff", 1.5)).toBe("#ffffff");

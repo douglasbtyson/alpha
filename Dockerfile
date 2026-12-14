@@ -27,5 +27,5 @@ USER node
 VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:8787/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
-# Node itself (not npm) gets Docker's stop signal, so running scoops finish before a restart.
+# Node itself (not npm) gets Docker's stop signal, so running reviews finish before a restart.
 CMD ["node", "dist/index.js"]

@@ -12,10 +12,10 @@ import { tap } from "../lib/tap";
 const MAX_QUESTION = 500;
 
 /**
- * Ask AI: a chat about the scoop, on its child screen. Three suggested questions to tap, then the
+ * Ask AI: a chat about the review, on its child screen. Three suggested questions to tap, then the
  * conversation (questions on the right, troonooz's answers on the left with the pages they used, in
- * light blue), and an input box at the bottom. troonooz answers from the scoop's whole report, and
- * searches the web when it needs to. The conversation is kept on the iPhone for each scoop.
+ * light blue), and an input box at the bottom. troonooz answers from the review's whole report, and
+ * searches the web when it needs to. The conversation is kept on the iPhone for each review.
  */
 export function AskChat({
   reportId,
@@ -126,7 +126,7 @@ export function AskChat({
           )}
         </View>
       ) : (
-        <Text style={[styles.hint, { color: c.text2 }]}>Ask troonooz anything about this scoop. Try one of these:</Text>
+        <Text style={[styles.hint, { color: c.text2 }]}>Ask troonooz anything about this review. Try one of these:</Text>
       )}
 
       {busy ? (
@@ -165,7 +165,7 @@ export function AskChat({
         <TextInput
           value={draft}
           onChangeText={setDraft}
-          placeholder={client ? "Ask about this scoop…" : "Connect to your troonooz server first"}
+          placeholder={client ? "Ask about this review…" : "Connect to your troonooz server first"}
           placeholderTextColor={c.text3}
           style={[styles.input, { color: c.text }]}
           multiline
@@ -176,7 +176,7 @@ export function AskChat({
           enablesReturnKeyAutomatically
           onSubmitEditing={() => void ask(draft)}
           onFocus={onFocusInput}
-          accessibilityLabel="Ask a question about this scoop"
+          accessibilityLabel="Ask a question about this review"
         />
         <Pressable
           onPress={() => void ask(draft)}

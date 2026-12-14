@@ -37,37 +37,37 @@ const noBranch = () => {};
 
 interface Props {
   head: TreeHead;
-  /** The scoop's one-screen briefing (synopsis, key issues, reviews, bottom line, sources); while it runs, as far as it's written. */
+  /** The review's one-screen briefing (synopsis, key issues, reviews, bottom line, sources); while it runs, as far as it's written. */
   brief: Brief;
   reduceMotion: boolean;
   onOpenUrl(url: string): void;
   /** Kept at the bottom of the screen, over the starry sky, e.g. Feedback / Input. */
   footer?: ReactNode;
-  /** False: sideways drags don't turn the tree (a scoop that's still running). */
+  /** False: sideways drags don't turn the tree (a review that's still running). */
   steerable?: boolean;
-  /** Tapping what was scooped, with no child screen open. */
+  /** Tapping what was reviewed, with no child screen open. */
   onHead?(): void;
-  /** The child screens under the scoop's screen, in order (none while it runs). */
+  /** The child screens under the review's screen, in order (none while it runs). */
   kids?: TreeKid[];
   /** What the alternatives' child screen holds: Similar Products or Trending Posts. */
   alternatives?: Alternatives | null;
   /**
-   * What Ask AI needs: the scoop, the server, and three suggested questions; for a post or product
-   * scoop, Refocus too: the other focuses it offers, and what to do once the refocused scoop starts.
+   * What Ask AI needs: the review, the server, and three suggested questions; for a post or product
+   * review, Refocus too: the other focuses it offers, and what to do once the refocused review starts.
    */
   ask?: { reportId: string; client: Client | null; questions: string[]; refocus?: { foci: string[]; onStarted(newId: string): void } | null } | null;
   /**
-   * Where Similar Products and Trending Posts are looked up (after the scoop; see lib/finds.ts).
+   * Where Similar Products and Trending Posts are looked up (after the review; see lib/finds.ts).
    * Without it, the screen shows the report's own alternatives.
    */
   finds?: { reportId: string; client: Client | null } | null;
-  /** The scoop's id, so its screen is joined to HQ by an arm, and moves along it (lib/travel.ts). */
+  /** The review's id, so its screen is joined to HQ by an arm, and moves along it (lib/travel.ts). */
   hqId?: string | null;
-  /** Which side of HQ it sits on: 1, a product scoop, to the right; -1, a post scoop (or nothing to verify), to the left. */
+  /** Which side of HQ it sits on: 1, a product review, to the right; -1, a post review (or nothing to verify), to the left. */
   hqSide?: Side;
   /**
-   * False while the scoop is still loading, opened from HQ: its headline (from HQ's row) shows
-   * folded, and unfolds into its briefing once the scoop is here.
+   * False while the review is still loading, opened from HQ: its headline (from HQ's row) shows
+   * folded, and unfolds into its briefing once the review is here.
    */
   ready?: boolean;
 }
@@ -80,8 +80,8 @@ const MEASURE_WAIT_MS = 250;
 const UNFOLD_AFTER_MS = 60;
 
 /**
- * A scoop in 3D: what was scooped at the top, with its briefing on its own glass screen under its
- * title, in a starry sky that turns with it. While the scoop runs, the briefing grows on that same
+ * A review in 3D: what was reviewed at the top, with its briefing on its own glass screen under its
+ * title, in a starry sky that turns with it. While the review runs, the briefing grows on that same
  * screen as the report is written, with the latest steps under it; once it's done, its child screens
  * hang under it: Ask AI, and Similar Products or Trending Posts. Tap one and the briefing folds away,
  * leaving the title, while the child's screen grows out of it with what it holds. While a drag turns
@@ -119,11 +119,11 @@ export function CheckTree({
   const kids3D: Kid3D[] = kids.map((k) => ({ id: k.id, title: k.title, color: kidColor(k.id) }));
   const shownKid = kids.find((k) => k.id === kid) ?? null;
   const closeKid = () => setKid(null);
-  // Closing a child screen (its ✕, or a tap on the scoop's own screen) goes back up to the scoop,
+  // Closing a child screen (its ✕, or a tap on the review's own screen) goes back up to the review,
   // the page scrolling up while the child's screen shrinks away and the briefing unfolds (the owner
   // asked for this in December 2026).
   // While Trending Posts or Similar Products is open, the title bar's left still says HQ (the owner
-  // asked for this in December 2026, in place of a yellow back arrow there): it folds the scoop up,
+  // asked for this in December 2026, in place of a yellow back arrow there): it folds the review up,
   // closing that screen, on the way to HQ (`leave`).
   const lastKid = useRef<string | null>(kid);
   useEffect(() => {
@@ -136,13 +136,13 @@ export function CheckTree({
   }, []);
 
   // ---- Moving to and from HQ, which lives on the left, along the arm (lib/travel.ts) ----
-  // Leaving for HQ, this page plays the whole move: the scoop's screen folds up into its headline,
+  // Leaving for HQ, this page plays the whole move: the review's screen folds up into its headline,
   // the way it folds for Similar Products or Trending Posts, then the view travels on a slant along
   // the level arm to HQ's stand-in, both screens whole, without stopping. Coming from HQ, it
   // opens as just its headline, as HQ drew it arriving, and then unfolds.
   const route = useRoute();
   const navigation = useNavigation();
-  // The main screen (which shows the running or most recent scoop) is where a move that names no scoop goes.
+  // The main screen (which shows the running or most recent review) is where a move that names no review goes.
   const main = route.name === "index";
   const motion = Boolean(hqId) && !reduceMotion;
   const travel = useTravel("scoop");
@@ -157,7 +157,7 @@ export function CheckTree({
   const readyNow = useRef(ready);
   readyNow.current = ready;
   const unfoldWhenReady = useRef(false);
-  /** Unfolds the headline into the briefing, once the scoop is here. */
+  /** Unfolds the headline into the briefing, once the review is here. */
   const unfold = useCallback(() => {
     if (readyNow.current) setCollapsed(false);
     else unfoldWhenReady.current = true;
@@ -168,7 +168,7 @@ export function CheckTree({
       setCollapsed(false);
     }
   }, [ready]);
-  // Feedback / Input folds away with the briefing and comes back with it, so the scoop travels as
+  // Feedback / Input folds away with the briefing and comes back with it, so the review travels as
   // just its headline, with nothing under it (the owner asked for this in December 2026).
   const footShown = useRef(new Animated.Value(collapsed ? 0 : 1)).current;
   useEffect(() => {
@@ -219,7 +219,7 @@ export function CheckTree({
       const hqScroll = fresh ? 0 : look.scroll;
       const hqBox = look.box ?? box;
       const target = id ?? hqId ?? null;
-      // Its own row's end on its side of HQ (a product scoop's right end, a post scoop's left end).
+      // Its own row's end on its side of HQ (a product review's right end, a post review's left end).
       const row =
         rowPoint(look, target, hqScroll, width, hqBox, hqSide) ??
         rowPoint(look, look.rows[0]?.id ?? null, hqScroll, width, hqBox, hqSide) ?? {
@@ -232,7 +232,7 @@ export function CheckTree({
   );
 
   /**
-   * Leaving for HQ: the scoop's screen folds up into its headline (closing any child's screen, the
+   * Leaving for HQ: the review's screen folds up into its headline (closing any child's screen, the
    * page scrolling back up to its top), then the view travels all the way to HQ's stand-in. Resolves
    * once it's there, for the caller to change screens.
    */
@@ -283,8 +283,8 @@ export function CheckTree({
   // soon as it goes across; from the middle of the page, where a drag turns the tree, once it has
   // gone a way across, or at once when it's quick (`swipeTakes`). The move then plays by itself,
   // whatever the finger does next. Until mid-December 2026 it followed the finger instead, folding
-  // the scoop as the drag began and waiting for the finger to lift: on the iPhone that could leave
-  // the scoop folded to its headline with nothing responding (the owner reported this freeze), since
+  // the review as the drag began and waiting for the finger to lift: on the iPhone that could leave
+  // the review folded to its headline with nothing responding (the owner reported this freeze), since
   // everything after the fold hung on touch events that didn't always come. Now nothing does: the
   // swipe only has to be recognized, once, and the page never takes the touch from the tree.
   const motionNow = useRef(motion);
@@ -372,7 +372,7 @@ export function CheckTree({
 
   // Similar Products has no line under its title (the owner asked for this in December 2026).
   // Similar Products and Trending Posts have no line under their title (the owner asked for this in December 2026).
-  const badge = (k: TreeKid) => (k.id === "ask" ? (ask?.refocus ? "Ask troonooz, or correct what this scoop is about" : "Ask troonooz about this scoop") : undefined);
+  const badge = (k: TreeKid) => (k.id === "ask" ? (ask?.refocus ? "Ask troonooz, or correct what this review is about" : "Ask troonooz about this review") : undefined);
 
   const scene = travel.scene;
   return (
@@ -417,7 +417,7 @@ export function CheckTree({
                   ask ? (
                     <>
                       <AskChat reportId={ask.reportId} client={ask.client} questions={ask.questions} onOpenUrl={onOpenUrl} onFocusInput={toInput} />
-                      {/* Under Ask AI, on posts and products: Correct the focus of this scoop (the owner asked for it in December 2026). */}
+                      {/* Under Ask AI, on posts and products: Correct the focus of this review (the owner asked for it in December 2026). */}
                       {ask.refocus ? (
                         <RefocusPanel
                           reportId={ask.reportId}
@@ -463,7 +463,7 @@ export function CheckTree({
           collapsed={collapsed}
           initialLayout={seenLayout}
           onLayoutKnown={(layout) => {
-            // Not while it's a loading scoop's headline: its briefing isn't there yet.
+            // Not while it's a loading review's headline: its briefing isn't there yet.
             if (hqId && ready) keepLayout(hqId, layout);
           }}
         />
@@ -610,12 +610,12 @@ function AltList({ alternatives, color, onOpenUrl }: { alternatives: Alternative
 const BRIEF_LINES = { issue: 2, reviews: 2, bottom: 3 };
 
 /**
- * A scoop's briefing, on its own screen under its title, its one score, and its dateline, made to
+ * A review's briefing, on its own screen under its title, its one score, and its dateline, made to
  * fit on one phone screen: the verdict's headline, a brief synopsis (always in full), the key issues
  * (each with the site that backs it, as a small light-blue link), what people say, and the bottom
  * line. The longer parts show a few lines ending in a light-blue "…"; tap one to read all of it.
- * Under it: how the scoop was done, and the sources, folded away until "Sources" is tapped, each
- * linking straight to its page. While the scoop runs, the parts appear as they're written, with the
+ * Under it: how the review was done, and the sources, folded away until "Sources" is tapped, each
+ * linking straight to its page. While the review runs, the parts appear as they're written, with the
  * latest steps under them.
  */
 export function BriefView({ brief, onOpenUrl, reduceMotion }: { brief: Brief; onOpenUrl(url: string): void; reduceMotion: boolean }) {
@@ -691,7 +691,7 @@ export function BriefView({ brief, onOpenUrl, reduceMotion }: { brief: Brief; on
         {brief.live ? (
           <>
             <LiveSteps steps={brief.live} started={Boolean(brief.headline || brief.synopsis || brief.issues.length)} />
-            {/* Three spheres circling at the bottom of the screen while the scoop is still loading. */}
+            {/* Three spheres circling at the bottom of the screen while the review is still loading. */}
             <Orbs reduceMotion={reduceMotion} />
           </>
         ) : (
@@ -732,8 +732,8 @@ export function BriefView({ brief, onOpenUrl, reduceMotion }: { brief: Brief; on
 }
 
 /**
- * A product scoop's link to the product's page, in light blue (the owner asked for it in December
- * 2026), and under it, when the scoop scored below 86, a warning in the score's color.
+ * A product review's link to the product's page, in light blue (the owner asked for it in December
+ * 2026), and under it, when the review scored below 86, a warning in the score's color.
  */
 function ProductLink({ product, onOpenUrl }: { product: BriefProduct; onOpenUrl(url: string): void }) {
   const c = useColors();
@@ -771,7 +771,7 @@ function SourceRow({ source, onOpenUrl }: { source: BriefSource; onOpenUrl(url: 
       onPress={() => onOpenUrl(source.url)}
       style={({ pressed }) => [styles.source, pressed ? styles.pressed : null]}
       accessibilityRole="link"
-      accessibilityLabel={`${source.title}, ${source.site}${source.unseen ? ". This link didn't come up in this scoop's research" : ""}`}
+      accessibilityLabel={`${source.title}, ${source.site}${source.unseen ? ". This link didn't come up in this review's research" : ""}`}
       hitSlop={4}
     >
       <View style={[styles.sourceDot, { backgroundColor: source.unseen ? c.tone.caution : c.link }]} />
@@ -789,7 +789,7 @@ function SourceRow({ source, onOpenUrl }: { source: BriefSource; onOpenUrl(url: 
 }
 
 /**
- * A running scoop's latest steps, under what's been written so far: the newest in full, the ones
+ * A running review's latest steps, under what's been written so far: the newest in full, the ones
  * before it fading. Before anything is written, they are all the briefing shows. The three spheres
  * under them (`Orbs`) show it's still loading.
  */
@@ -846,7 +846,7 @@ const styles = StyleSheet.create({
   feed: { gap: 0 },
   feedRule: { height: StyleSheet.hairlineWidth, marginVertical: 10 },
   feedTitle: { fontSize: 15.5, fontWeight: "800", lineHeight: 20, marginTop: 1, marginBottom: 2 },
-  // A scoop's briefing, made to fit on one phone screen.
+  // A review's briefing, made to fit on one phone screen.
   brief: { paddingHorizontal: SCREEN_PAD + 2, paddingTop: 10, paddingBottom: 10 },
   briefHeadline: { fontSize: 16.5, fontWeight: "800", lineHeight: 21, marginBottom: 3 },
   briefText: { fontSize: 15, lineHeight: 20 },
@@ -861,7 +861,7 @@ const styles = StyleSheet.create({
   footRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   footNote: { flex: 1, fontSize: 12.5, lineHeight: 17 },
   fullLink: { fontSize: 13.5, fontWeight: "800", lineHeight: 18 },
-  // A product scoop's link to the product's page, and the warning under it.
+  // A product review's link to the product's page, and the warning under it.
   productRow: { flexDirection: "row", alignItems: "center", gap: 7 },
   productIcon: { fontSize: 15, lineHeight: 20 },
   productText: { flex: 1, fontSize: 15, lineHeight: 20 },
@@ -872,7 +872,7 @@ const styles = StyleSheet.create({
   sourceDot: { width: 7, height: 7, borderRadius: 3.5, marginTop: 7 },
   sourceTitle: { fontSize: 14.5, fontWeight: "600", lineHeight: 20 },
   sourceSite: { fontSize: 12, fontWeight: "600", lineHeight: 16 },
-  // A running scoop's latest steps.
+  // A running review's latest steps.
   live: { gap: 6 },
   liveAfter: { marginTop: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
   step: { flexDirection: "row", alignItems: "flex-start", gap: 8 },

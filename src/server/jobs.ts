@@ -19,7 +19,7 @@ export interface MatchInfo {
 }
 
 /**
- * What a matched or failed job keeps, so the user can ask for a fresh scoop of it, or try a failed
+ * What a matched or failed job keeps, so the user can ask for a fresh review of it, or try a failed
  * one again (the app's Try again), without uploading it again.
  */
 export interface Retained {
@@ -28,7 +28,7 @@ export interface Retained {
   /** The earlier report the fresh check should join as the same story. */
   linkTo: string | null;
   signature: StorySignature | null;
-  /** For a failed scoop: whether it looked for earlier scoops of the same content, so its next try does too. */
+  /** For a failed review: whether it looked for earlier reviews of the same content, so its next try does too. */
   reuse?: boolean;
 }
 
@@ -48,17 +48,17 @@ export class Job extends EventEmitter {
   retained: Retained | null = null;
   /** For a failed job: its latest try again, so tapping Try again twice opens that try instead of starting another. */
   rerunAs: string | null = null;
-  /** Whose scoop this is: null for the owner, else a person's id (see people.ts). */
+  /** Whose review this is: null for the owner, else a person's id (see people.ts). */
   person: string | null = null;
   /** The person cancelled it (HQ's orange ✕ in the app; the owner asked for this in December 2026). */
   cancelled = false;
   /**
-   * The screenshot or photo being scooped, kept only while the scoop runs, for the portrait HQ
+   * The screenshot or photo being reviewed, kept only while the review runs, for the portrait HQ
    * shows of it meanwhile (the owner asked for this in December 2026), and that portrait as last made.
    */
   shot: Buffer | null = null;
   portraitMade: { key: string; jpeg: Buffer } | null = null;
-  /** Stops the scoop's work while it runs (set by the code running it). */
+  /** Stops the review's work while it runs (set by the code running it). */
   private stopper: AbortController | null = null;
 
   constructor(
@@ -102,7 +102,7 @@ export class Job extends EventEmitter {
   }
 
   /**
-   * What stops the scoop's work while it runs, so cancelling it stops Claude too. A scoop cancelled
+   * What stops the review's work while it runs, so cancelling it stops Claude too. A review cancelled
    * before its work started is stopped as soon as it's given.
    */
   stopWith(stopper: AbortController): void {
@@ -111,14 +111,14 @@ export class Job extends EventEmitter {
   }
 
   /**
-   * Cancels the scoop while it runs: it ends at once as cancelled, and its work stops (nothing is
+   * Cancels the review while it runs: it ends at once as cancelled, and its work stops (nothing is
    * kept). False when it has already finished.
    */
   cancel(): boolean {
     if (this.status !== "running") return false;
     this.cancelled = true;
     this.stopper?.abort();
-    this.fail("cancelled", "You cancelled this scoop.");
+    this.fail("cancelled", "You cancelled this review.");
     return true;
   }
 
@@ -127,7 +127,7 @@ export class Job extends EventEmitter {
     this.portraitMade = null;
   }
 
-  // A scoop ends once: one cancelled stays cancelled whatever its work does as it stops.
+  // A review ends once: one cancelled stays cancelled whatever its work does as it stops.
   done(): void {
     if (this.status !== "running") return;
     this.status = "done";
@@ -160,7 +160,7 @@ export class Job extends EventEmitter {
 export class JobStore {
   private readonly jobs = new Map<string, Job>();
   private readonly timer: NodeJS.Timeout;
-  /** Set while the server shuts down: running scoops finish, new ones are turned away. */
+  /** Set while the server shuts down: running reviews finish, new ones are turned away. */
   draining = false;
 
   constructor(private readonly ttlMs = 60 * 60 * 1000) {
@@ -198,8 +198,8 @@ export class JobStore {
   }
 
   /**
-   * Stop taking new scoops and wait for the running ones to finish (or for `timeoutMs`), so a
-   * restart (a cloud deploy, a server update) doesn't cut a scoop off halfway. Resolves with the
+   * Stop taking new reviews and wait for the running ones to finish (or for `timeoutMs`), so a
+   * restart (a cloud deploy, a server update) doesn't cut a review off halfway. Resolves with the
    * number still running when it gave up.
    */
   async drain(timeoutMs: number, pollMs = 500): Promise<number> {

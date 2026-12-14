@@ -64,13 +64,13 @@ export interface AnalysisInput {
   /** "quick" trades thoroughness for speed; defaults to "thorough". */
   mode?: CheckMode;
   /**
-   * Refocus (the owner asked for it in December 2026): an earlier scoop of this same material was
+   * Refocus (the owner asked for it in December 2026): an earlier review of this same material was
    * about the wrong thing, and the reader chose or wrote what it should be about.
    */
   refocus?: Refocus | null;
 }
 
-/** What a refocused scoop should be about, the title of the scoop it corrects, and that scoop's id. */
+/** What a refocused review should be about, the title of the review it corrects, and that review's id. */
 export interface Refocus {
   focus: string;
   previous: string;

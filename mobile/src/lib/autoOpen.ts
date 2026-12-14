@@ -1,7 +1,7 @@
 /**
- * Showing a scoop in progress as soon as it starts, however it was started (Back Tap, the Share
- * sheet, the computer): on HQ, whose top line shows scoops in progress (the owner asked for this
- * in December 2026, in place of a screen for each scoop in progress). No React Native imports, so it
+ * Showing a review in progress as soon as it starts, however it was started (Back Tap, the Share
+ * sheet, the computer): on HQ, whose top line shows reviews in progress (the owner asked for this
+ * in December 2026, in place of a screen for each review in progress). No React Native imports, so it
  * is unit-tested.
  */
 import type { ActiveJob } from "./types";
@@ -9,11 +9,11 @@ import type { ActiveJob } from "./types";
 const startedAt = (j: ActiveJob) => Date.parse(j.started_at) || 0;
 
 /**
- * Which scoop in progress to show now, from the server's list of running and recently finished scoops.
+ * Which review in progress to show now, from the server's list of running and recently finished reviews.
  *
- * `seen` is when the newest scoop already dealt with started, or undefined before the first list
- * arrives. Returns the newest scoop that has started since and is still running, if any, and the
- * `seen` to keep once it has been dealt with. On the first list (`first`), a scoop already running
+ * `seen` is when the newest review already dealt with started, or undefined before the first list
+ * arrives. Returns the newest review that has started since and is still running, if any, and the
+ * `seen` to keep once it has been dealt with. On the first list (`first`), a review already running
  * is offered too: HQ shows it, if the app has just opened on its main screen.
  */
 export function auditToOpen(jobs: ActiveJob[], seen: number | undefined): { open: ActiveJob | null; seen: number; first: boolean } {
@@ -24,13 +24,13 @@ export function auditToOpen(jobs: ActiveJob[], seen: number | undefined): { open
 }
 
 /**
- * What to do about a scoop in progress, given the screen you're on (`path`, as Expo Router names it):
+ * What to do about a review in progress, given the screen you're on (`path`, as Expo Router names it):
  * - "open": go to HQ, where it shows in progress.
  * - "stay": you're on HQ already.
  * - "wait": decide again once you leave this screen. The Back Tap and Share screens go to HQ by
- *   themselves once they've sent their scoop, and Settings isn't closed under you while you type.
+ *   themselves once they've sent their review, and Settings isn't closed under you while you type.
  * One already running when the app opens (`first`) takes you to HQ only from the main screen, so
- * a scoop you opened from a notification stays on screen.
+ * a review you opened from a notification stays on screen.
  */
 export function jumpFor(path: string, first = false): "open" | "stay" | "wait" {
   if (path === "/scan" || path === "/share" || path === "/settings") return "wait";

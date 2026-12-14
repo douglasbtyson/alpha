@@ -20,8 +20,8 @@ const openReport = (id: string) => router.push({ pathname: "/report/[id]", param
 const noBranch = () => {};
 
 /**
- * Several scoops running at once, together on one page, each on its own 3D glass screen, one under
- * another in the same starry sky (the owner asked for this in December 2026). The page's own scoop
+ * Several reviews running at once, together on one page, each on its own 3D glass screen, one under
+ * another in the same starry sky (the owner asked for this in December 2026). The page's own review
  * is first (`own`, whose state the page already follows), then the others, newest first. Each grows
  * as its report is written, with the three spheres at its bottom while it loads, and shows its
  * finished briefing once it's done; tap a finished one's title to open it in full, with Ask AI and
@@ -43,18 +43,18 @@ export function ScoopStack({ ids, client, own }: { ids: readonly string[]; clien
   );
 }
 
-/** One of the scoops on the page: its own glass screen, as it runs and once it's done. */
+/** One of the reviews on the page: its own glass screen, as it runs and once it's done. */
 function StackedScoop({ id, client, state: given, onTurn }: { id: string; client: Client | null; state?: CheckState; onTurn?(turn: number, tip: number): void }) {
   const c = useColors();
   const { width } = useWindowDimensions();
   const { reduceMotion } = useSettings();
-  // The page's own scoop is already followed; the others follow themselves.
+  // The page's own review is already followed; the others follow themselves.
   const followed = useCheck(client, given ? undefined : id);
   const state = given ?? followed.state;
   // Its end seen here, the status banner doesn't announce it again on other screens.
   const { dismiss } = useActiveChecks();
   const ended = state.phase === "done" || state.phase === "matched" || state.phase === "error";
-  // Opened, a new scoop's row on HQ stops glowing (lib/marks.ts).
+  // Opened, a new review's row on HQ stops glowing (lib/marks.ts).
   const openedId = state.phase === "done" ? state.record.id : null;
   useFocusEffect(
     useCallback(() => {
@@ -87,7 +87,7 @@ function StackedScoop({ id, client, state: given, onTurn }: { id: string; client
     );
   }
 
-  // Waiting for the server, scooped before, or stopped: a small glass card in its place.
+  // Waiting for the server, reviewed before, or stopped: a small glass card in its place.
   const glass = { backgroundColor: withAlpha(c.surface, 0.72), borderColor: c.border };
   if (state.phase === "loading") {
     return (
@@ -102,9 +102,9 @@ function StackedScoop({ id, client, state: given, onTurn }: { id: string; client
         onPress={() => openReport(state.match.id)}
         style={({ pressed }) => [styles.card, glass, pressed ? styles.pressed : null]}
         accessibilityRole="button"
-        accessibilityHint="Opens the earlier scoop"
+        accessibilityHint="Opens the earlier review"
       >
-        <Text style={[styles.cardTitle, { color: c.text }]}>Scooped before</Text>
+        <Text style={[styles.cardTitle, { color: c.text }]}>Reviewed before</Text>
         <Text style={[styles.cardText, { color: c.text2 }]} numberOfLines={2}>
           {state.match.headline}
         </Text>
@@ -114,7 +114,7 @@ function StackedScoop({ id, client, state: given, onTurn }: { id: string; client
   if (state.phase === "error") {
     return (
       <View style={[styles.card, glass]}>
-        <Text style={[styles.cardTitle, { color: c.text }]}>{state.code === "not_found" ? "Scoop not found" : "The scoop didn't finish"}</Text>
+        <Text style={[styles.cardTitle, { color: c.text }]}>{state.code === "not_found" ? "Review not found" : "The review didn't finish"}</Text>
         <Text style={[styles.cardText, { color: c.text2 }]}>{state.message}</Text>
       </View>
     );

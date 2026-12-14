@@ -1,6 +1,6 @@
 /**
- * Keeps HQ's marks on the iPhone (lib/marks.ts): the scoops you cancelled, whose lines stay at the
- * top of HQ until you remove them, and the new scoops you haven't opened yet, which glow with a
+ * Keeps HQ's marks on the iPhone (lib/marks.ts): the reviews you cancelled, whose lines stay at the
+ * top of HQ until you remove them, and the new reviews you haven't opened yet, which glow with a
  * sparkle until you do. Read once, kept in step on every screen, and written back as they change.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -18,7 +18,7 @@ const tell = () => {
   for (const l of listeners) l();
 };
 
-/** Reads what's kept, once; with nothing kept yet, every scoop until now counts as opened. */
+/** Reads what's kept, once; with nothing kept yet, every review until now counts as opened. */
 function ready(): Promise<void> {
   loading ??= (async () => {
     const [c, v] = await Promise.all([AsyncStorage.getItem(CANCELLED_KEY).catch(() => null), AsyncStorage.getItem(VIEWED_KEY).catch(() => null)]);
@@ -38,12 +38,12 @@ const subscribe = (listener: () => void) => {
   };
 };
 
-/** The cancelled scoops' lines, newest first. */
+/** The cancelled reviews' lines, newest first. */
 export function useCancelledLines(): CancelledLine[] {
   return useSyncExternalStore(subscribe, () => cancelled);
 }
 
-/** Leaves a "Scoop cancelled" line at the top of HQ for this scoop. */
+/** Leaves a "Review cancelled" line at the top of HQ for this review. */
 export function keepCancelled(line: CancelledLine): void {
   void ready().then(() => {
     cancelled = withCancelled(cancelled, line);
@@ -52,7 +52,7 @@ export function keepCancelled(line: CancelledLine): void {
   });
 }
 
-/** Removes a scoop's "Scoop cancelled" line (its orange ✕, tapped again). */
+/** Removes a review's "Review cancelled" line (its orange ✕, tapped again). */
 export function dropCancelled(id: string): void {
   void ready().then(() => {
     cancelled = withoutCancelled(cancelled, id);
@@ -61,13 +61,13 @@ export function dropCancelled(id: string): void {
   });
 }
 
-/** Whether a scoop on HQ is new and not yet opened (its row glows, with a sparkle). */
+/** Whether a review on HQ is new and not yet opened (its row glows, with a sparkle). */
 export function useUnviewed(scoop: Pick<RecordSummary, "id" | "created_at">): boolean {
   const v = useSyncExternalStore(subscribe, () => viewed);
   return v ? isUnviewed(v, scoop) : false;
 }
 
-/** A scoop has been opened: its row stops glowing. */
+/** A review has been opened: its row stops glowing. */
 export function markViewed(id: string): void {
   void ready().then(() => {
     if (!viewed) return;

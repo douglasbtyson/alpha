@@ -19,7 +19,7 @@ describe("Refocus", () => {
     expect(cleanFocus("x".repeat(500))).toHaveLength(200);
   });
 
-  it("scoops the kept screenshot again, as a fresh scoop from the app, in the same mode", () => {
+  it("reviews the kept screenshot again, as a fresh review from the app, in the same mode", () => {
     const original = { buffer: Buffer.from("jpeg"), mimeType: "image/jpeg" };
     const input = refocusInput(record({}), original, "The Handbag Itself")!;
     expect(input.files).toEqual([{ name: "refocus-abc12345.jpg", mimeType: "image/jpeg", buffer: original.buffer }]);
@@ -32,14 +32,14 @@ describe("Refocus", () => {
     expect(refocusInput(record({}), null, "The Account")).toBeNull();
   });
 
-  it("tells Claude what the scoop should be about now, and what it was about before", () => {
+  it("tells Claude what the review should be about now, and what it was about before", () => {
     const line = refocusInstruction({ focus: "The Handbag Itself", previous: "Luxe Bags Outlet Sale" });
     expect(line).toContain('"Luxe Bags Outlet Sale"');
     expect(line).toContain('"The Handbag Itself"');
     const ev = { images: [], remoteImages: [], signals: [], domains: [], text: "A bag", urls: [], page: null, notes: [], thumbnails: [], fingerprints: [], matchable: true } as unknown as PreparedEvidence;
     const opts = { focus: [], webResearch: true, zoomAvailable: false, source: "app", today: "2026-12-10" };
     const header = (o: Parameters<typeof buildUserContent>[1]) => (buildUserContent(ev, o)[0] as { text: string }).text;
-    expect(header({ ...opts, refocus: { focus: "The Handbag Itself", previous: "Luxe Bags Outlet Sale" } })).toContain("Refocused scoop.");
+    expect(header({ ...opts, refocus: { focus: "The Handbag Itself", previous: "Luxe Bags Outlet Sale" } })).toContain("Refocused review.");
     expect(header(opts)).not.toContain("Refocused");
   });
 });

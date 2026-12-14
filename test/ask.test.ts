@@ -34,7 +34,7 @@ describe("Ask AI", () => {
 
   it("gives Claude the whole report and what was searched", () => {
     const text = askContext(record);
-    expect(text).toContain("<scoop>");
+    expect(text).toContain("<review>");
     expect(text).toContain(SAMPLE_NEWS_REPORT.verdict.headline);
     expect(text).toContain("shark highway photo");
     expect(text).not.toContain("thumbnails");

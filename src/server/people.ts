@@ -1,7 +1,7 @@
 /**
  * Who is using troonooz: you (the owner), or someone you shared your computer with through
- * Tailscale. Each person has their own list of scoops (HQ in the app), their own notifications, and their own running
- * scoops; nobody sees anyone else's.
+ * Tailscale. Each person has their own list of reviews (HQ in the app), their own notifications, and their own running
+ * reviews; nobody sees anyone else's.
  *
  * Nobody types a name or key. The iPhone reaches troonooz through `tailscale serve`, which tells
  * troonooz who is asking (the Tailscale-User-Login header) and removes any such header a phone
@@ -10,7 +10,7 @@
  *
  * You are everyone in this computer's own Tailscale network (normally just your own account),
  * read from `tailscale status --json`. Anyone else who reaches troonooz is someone you shared the
- * computer with: they get their own scoops. Requests with no Tailscale identity (the website or the
+ * computer with: they get their own reviews. Requests with no Tailscale identity (the website or the
  * extension on this computer) are yours. If troonooz can't read Tailscale (and no
  * TROONOOZ_OWNER_LOGIN is set), it can't tell people apart, and everyone shares, as before.
  */
@@ -27,7 +27,7 @@ export interface Visitor {
 }
 
 export interface Person {
-  /** null for the owner; else a short id for this person (kept on their scoops and devices). */
+  /** null for the owner; else a short id for this person (kept on their reviews and devices). */
   id: string | null;
   owner: boolean;
   /** Their name in Tailscale ("" when unknown). */
@@ -262,7 +262,7 @@ export class People {
       // Not in your own network: someone you shared this computer with.
       this.people.set(id, record);
       await this.save();
-      this.log(`[troonooz] ${v.name || v.login} started using troonooz through a Tailscale share; their scoops are kept separate from yours.`);
+      this.log(`[troonooz] ${v.name || v.login} started using troonooz through a Tailscale share; their reviews are kept separate from yours.`);
     }
     // (If Tailscale couldn't be read just now, they're kept apart this time and looked up again next time.)
     return { id, owner: false, name: v.name, login: record.login, blocked: false };

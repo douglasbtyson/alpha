@@ -50,7 +50,7 @@ export function onSettings(listener: () => void): () => void {
 
 /**
  * The page as the rest of the app should take it: "/settings" while the Settings screen is open
- * over it (so a scoop starting doesn't move the page under it, and the setup reminder doesn't cover
+ * over it (so a review starting doesn't move the page under it, and the setup reminder doesn't cover
  * it), else the page itself.
  */
 export function pageWith(path: string, settings: boolean): string {

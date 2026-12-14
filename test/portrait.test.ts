@@ -23,7 +23,7 @@ async function screenshot(): Promise<Buffer> {
     .toBuffer();
 }
 
-describe("a scoop's portrait", () => {
+describe("a review's portrait", () => {
   it("tidies the box the report gives, and leaves out one that can't be used", () => {
     expect(boxFrom({ x: 10, y: 20, w: 50, h: 40 })).toEqual({ x: 10, y: 20, w: 50, h: 40 });
     expect(boxFrom({ x: 80, y: -5, w: 50, h: 300 })).toEqual({ x: 80, y: 0, w: 20, h: 100 });
@@ -80,7 +80,7 @@ describe("a scoop's portrait", () => {
     expect(await picturePortrait(Buffer.from("not a picture"))).toBeNull();
   });
 
-  it("asks the product's page for its picture, or the page the scoop was made from", () => {
+  it("asks the product's page for its picture, or the page the review was made from", () => {
     const sold = { report: { ...SAMPLE_NEWS_REPORT, vendor: { name: "Shop" }, product_page: "https://shop.example/item" }, input: { page: null } } as never;
     expect(portraitPage(sold)).toBe("https://shop.example/item");
     expect(portraitPage({ report: SAMPLE_NEWS_REPORT, input: { page: { url: "https://news.example/story", title: "" } } } as never)).toBe("https://news.example/story");
@@ -156,11 +156,11 @@ describe("HQ's Trending feed", () => {
     expect(asked).toContain(`up to ${FEED_LIMITS.moreSearches} searches`);
   });
 
-  it("asks for stories about what the reader has scooped, or what people are checking when they've scooped nothing", () => {
+  it("asks for stories about what the reader has reviewed, or what people are checking when they've reviewed nothing", () => {
     const asked = feedInstruction([{ title: "Shark on Flooded I-95", kind: "posts", seen_on: "Facebook", scooped_at: "2026-12-10T10:00:00.000Z" }], "2026-12-14");
     expect(asked).toContain("Shark on Flooded I-95");
     expect(asked).toContain(`up to ${FEED_LIMITS.searches} searches`);
-    expect(feedInstruction([], "2026-12-14")).toContain("hasn't scooped anything yet");
+    expect(feedInstruction([], "2026-12-14")).toContain("hasn't reviewed anything yet");
   });
 
   it("finds a feed when HQ first asks, keeps it, and finds it again only once it's stale", async () => {
