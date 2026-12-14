@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { feedAge, feedEmpty, feedProblem, keepFeed, keptFeed, storyLine } from "../src/lib/feed";
+import { canAddStories, feedAge, feedEmpty, feedProblem, keepFeed, keptFeed, storyLine } from "../src/lib/feed";
 
 const now = Date.parse("2026-12-14T12:00:00Z");
 const feed = (over = {}) => ({ stories: [], found_at: "2026-12-14T10:00:00Z", finding: false, problem: null, ...over });
@@ -19,10 +19,20 @@ describe("HQ's Trending feed", () => {
     expect(storyLine({ ...story, topic: "", source: "", posted: null })).toBe("apnews.com");
   });
 
+  it("adds stories past the bottom only when there's a feed that isn't being found and isn't full", () => {
+    const full = feed({ stories: [story] });
+    expect(canAddStories(null)).toBe(false);
+    expect(canAddStories(feed())).toBe(false);
+    expect(canAddStories(full as never)).toBe(true);
+    expect(canAddStories({ ...full, finding: true } as never)).toBe(false);
+    expect(canAddStories({ ...full, more: false } as never)).toBe(false);
+    expect(canAddStories({ ...full, more: true } as never)).toBe(true);
+  });
+
   it("says what's happening when there are no stories", () => {
     expect(feedEmpty(null, null)).toBe("Finding stories for you…");
     expect(feedEmpty(feed({ finding: true }), null)).toBe("Finding stories for you…");
-    expect(feedEmpty(feed(), null)).toMatch(/hold to look again/);
+    expect(feedEmpty(feed(), null)).toMatch(/looks again/);
     expect(feedEmpty(feed({ problem: "Couldn't find any." }), null)).toBe("Couldn't find any.");
     expect(feedProblem({ message: "Unknown API route", status: 404 })).toMatch(/updates itself/);
     expect(feedProblem({ message: "Network request failed" })).toBe("Network request failed");

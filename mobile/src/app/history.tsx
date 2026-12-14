@@ -13,7 +13,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
-import { ARRIVING, ArrivingLine, FeedRow, FeedWaiting, HqHeader, LIST, MoreLoading, ReportRow, rowImage, styles as hq, type LineArrival, type RowArrival, type Spot } from "../components/HqList";
+import { ARRIVING, ArrivingLine, FeedAdding, FeedRow, FeedWaiting, HqHeader, LIST, MoreLoading, ReportRow, rowImage, styles as hq, type LineArrival, type RowArrival, type Spot } from "../components/HqList";
 import { ScoopHeadline } from "../components/ScoopHeadline";
 import { StoryScreen, type StoryHandle } from "../components/StoryScreen";
 import { StarField } from "../components/StarField";
@@ -23,8 +23,8 @@ import { useActiveChecks } from "../lib/activeChecks";
 import type { ProgressLine } from "../lib/banner";
 import { finishedBetween, landingNow, takeLanding, type Landing } from "../lib/landing";
 import { STORY, type Rect } from "../lib/story";
-import { HOLD, heldEnd, holdNote } from "../lib/hold";
-import { FEED_POLL_MS, feedEmpty, feedProblem, keepFeed, keptFeed } from "../lib/feed";
+import { heldEnd } from "../lib/hold";
+import { FEED_ADD_WAIT_MS, FEED_POLL_MS, canAddStories, feedEmpty, feedProblem, keepFeed, keptFeed } from "../lib/feed";
 import { openLink } from "../lib/links";
 import { useCancelledLines } from "../lib/marksStore";
 import { keptTitle, prefetchRecord } from "../lib/scoopCache";
@@ -131,7 +131,6 @@ export default function History() {
   // The list as it was last loaded, so HQ opens with it at once (and a scoop's screen can draw it).
   const [reports, setReports] = useState<RecordSummary[] | null>(() => hqLook().reports);
   const [error, setError] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
   // The section you're on (the owner asked for sections in December 2026, in place of the
   // checkboxes): HQ lists every scoop, Posts only post scoops, Products only product scoops. The
   // enlarged sphere changes at once; the rows change over partway through their slide (`listed`).
@@ -566,7 +565,7 @@ export default function History() {
   useEffect(() => onSection(() => choose(keptSection())), [choose]);
   // A swipe across the list changes section too (the owner asked in December 2026 for swipes in
   // every direction): leftward to the section on the right, rightward to the one on the left, the
-  // rows sliding as when a sphere is tapped. Up and down scroll the list (and, held past its end, refresh it).
+  // rows sliding as when a sphere is tapped. Up and down scroll the list (and past the bottom of the Trending feed, add stories to it).
   const chooseNow = useRef(choose);
   chooseNow.current = choose;
   const [sectionPan] = useState(() =>
@@ -772,50 +771,57 @@ export default function History() {
     if (finished) void load();
   }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ---- A held swipe refreshes (the owner asked for this in December 2026; lib/hold.ts) ----
-  // Drag the list past its top or its bottom and keep holding: it looks again, new stories for the
-  // Trending feed (your troonooz server finds them at most once a minute) and the list of scoops.
-  const [held, setHeld] = useState<{ end: "top" | "bottom"; state: "holding" | "refreshing" } | null>(null);
+  // ---- Scrolling past the bottom of the Trending feed adds stories to it (the owner asked for this
+  // in December 2026, in place of a held swipe at either end that looked for new stories; lib/hold.ts) ----
+  // Your troonooz server finds five more, different stories (a few cents) and puts them at the end
+  // of the feed; the circling spheres fade in under the list meanwhile. Past the top, nothing happens.
+  const [adding, setAdding] = useState(false);
+  const addingNow = useRef(false);
   const dragging = useRef(false);
-  const heldAt = useRef<"top" | "bottom" | null>(null);
-  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const refreshNow = useRef<(end: "top" | "bottom") => void>(() => {});
-  refreshNow.current = (end) => {
-    if (refreshing) return;
-    tap();
-    setRefreshing(true);
-    setHeld({ end, state: "refreshing" });
-    const shownAt = Date.now();
-    void Promise.all([load(), feedOn ? loadFeed(true) : null]).then(async () => {
-      // Long enough to be read, rather than a flash.
-      const left = LIST_MORE.showMs - (Date.now() - shownAt);
-      if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
-      setRefreshing(false);
-      setHeld(null);
-    });
-  };
-  const dropHold = useCallback(() => {
-    if (holdTimer.current) clearTimeout(holdTimer.current);
-    holdTimer.current = null;
-    heldAt.current = null;
-    setHeld((h) => (h?.state === "holding" ? null : h));
-  }, []);
-  const watchHold = useCallback(
-    (e: NativeScrollEvent) => {
-      const end = dragging.current ? heldEnd(e.contentOffset.y, e.contentSize.height, e.layoutMeasurement.height) : null;
-      if (end === heldAt.current) return;
-      dropHold();
-      if (!end) return;
-      heldAt.current = end;
-      setHeld((h) => h ?? { end, state: "holding" });
-      holdTimer.current = setTimeout(() => {
-        holdTimer.current = null;
-        refreshNow.current(end);
-      }, HOLD.ms);
+  const here = useRef(true);
+  useEffect(
+    () => () => {
+      here.current = false;
     },
-    [dropHold],
+    [],
   );
-  useEffect(() => dropHold, [dropHold]);
+  const feedNow = useRef(feed);
+  feedNow.current = feed;
+  const addStories = useCallback(async () => {
+    if (!client || addingNow.current || !canAddStories(feedNow.current)) return;
+    addingNow.current = true;
+    setAdding(true);
+    tap();
+    const began = Date.now();
+    const take = (answer: FeedAnswer) => {
+      keepFeed(answer);
+      if (here.current) setFeed(answer);
+    };
+    try {
+      let answer = await client.moreFeed();
+      take(answer);
+      // Asked again every few seconds until they're in.
+      while (answer.adding && here.current && Date.now() - began < FEED_ADD_WAIT_MS) {
+        await new Promise((resolve) => setTimeout(resolve, FEED_POLL_MS));
+        answer = await client.feed();
+        take(answer);
+      }
+      // Long enough to be seen, rather than a flash.
+      const left = LIST_MORE.showMs - (Date.now() - began);
+      if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
+    } catch {
+      // A server from before this, or out of reach: the feed stays as it is.
+    } finally {
+      addingNow.current = false;
+      if (here.current) setAdding(false);
+    }
+  }, [client]);
+  const watchEnd = useCallback(
+    (e: NativeScrollEvent) => {
+      if (dragging.current && heldEnd(e.contentOffset.y, e.contentSize.height, e.layoutMeasurement.height) === "bottom") void addStories();
+    },
+    [addStories],
+  );
 
   const header = (
     <HqHeader
@@ -856,7 +862,7 @@ export default function History() {
             useNativeDriver: true,
             listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
               scrollY.current = e.nativeEvent.contentOffset.y;
-              if (server) watchHold(e.nativeEvent);
+              if (server && feedOn) watchEnd(e.nativeEvent);
             },
           })}
           scrollEventThrottle={16}
@@ -865,7 +871,6 @@ export default function History() {
           }}
           onScrollEndDrag={() => {
             dragging.current = false;
-            dropHold();
           }}
           ListEmptyComponent={
             server && feedOn ? (
@@ -898,7 +903,7 @@ export default function History() {
           windowSize={7}
           onEndReached={() => void loadMore()}
           onEndReachedThreshold={0.3}
-          ListFooterComponent={loadingMore ? <MoreLoading reduceMotion={reduceMotion} /> : undefined}
+          ListFooterComponent={feedOn && adding ? <FeedAdding reduceMotion={reduceMotion} /> : loadingMore ? <MoreLoading reduceMotion={reduceMotion} /> : undefined}
         />
         </Animated.View>
         {opened ? (
@@ -919,11 +924,6 @@ export default function History() {
           Trending feed's stories for a section's scoops), the slide would otherwise have nothing
           following it for a moment, which stops it, leaving the new rows invisible. */}
       <Animated.View pointerEvents="none" style={[styles.follow, rowSlide]} />
-      {held && !scene ? (
-        <View pointerEvents="none" style={[styles.held, held.end === "top" ? styles.heldTop : styles.heldBottom]} accessible accessibilityLiveRegion="polite">
-          <Text style={[styles.heldText, { color: c.text, backgroundColor: c.surface, borderColor: c.border }]}>{holdNote(held.state, feedOn)}</Text>
-        </View>
-      ) : null}
       {arrival?.fly ? <ArrivingLine t={arrival.t} from={arrival.fly.from} to={arrival.fly.to} held={arrival.held} row={arrival.fly.row} /> : null}
     </View>
   );
@@ -932,8 +932,4 @@ export default function History() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   follow: { position: "absolute", left: 0, top: 0, width: 1, height: 1 },
-  held: { position: "absolute", left: 0, right: 0, alignItems: "center" },
-  heldTop: { top: 10 },
-  heldBottom: { bottom: 64 },
-  heldText: { fontSize: 14, fontWeight: "600", paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, borderWidth: 1, overflow: "hidden" },
 });

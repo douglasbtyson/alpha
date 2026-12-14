@@ -1,17 +1,18 @@
 /**
  * Keeps each person's Trending feed for HQ (see analysis/feed.ts; the owner asked for it in
  * December 2026) and finds it again when it has gone stale: when it's older than
- * TROONOOZ_FEED_HOURS (8 by default; the owner asked for 8 in December 2026), when the reader asks
- * for a fresh one (a swipe up or down on HQ, held; at most once a minute), or when it was found before the reader had scooped anything and
+ * TROONOOZ_FEED_HOURS (8 by default; the owner asked for 8 in December 2026), when an older app asks
+ * for a fresh one (at most once a minute), or when it was found before the reader had scooped anything and
  * now they have. The feed is asked for when HQ is opened, so a troonooz nobody opens finds
  * nothing. A look-up costs a few cents, mostly its web searches (up to 5, about a cent each). While
  * a new one is being found, the last one keeps showing. Each person has their own, from their own
- * scoops.
+ * scoops. The feed starts with 10 stories, and scrolling past its bottom adds five more at a time,
+ * up to 40 (`more`; the owner asked for both in December 2026).
  */
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Streamer } from "../analysis/analyzer.js";
-import { demoFeed, FEED_LIMITS, findFeed, type Feed, type FeedStory, type Interest } from "../analysis/feed.js";
+import { demoFeed, demoMoreFeed, FEED_LIMITS, findFeed, findMoreFeed, type Feed, type FeedStory, type Interest } from "../analysis/feed.js";
 import { demoStory, findStory, type StoryBrief } from "../analysis/story.js";
 import type { Config } from "../config.js";
 import type { ReportStore } from "./store.js";
@@ -53,6 +54,10 @@ export interface FeedView {
   stories: FeedStory[];
   found_at: string | null;
   finding: boolean;
+  /** More stories are being added to the end of the feed now (the reader scrolled past its bottom). */
+  adding: boolean;
+  /** Whether scrolling past the bottom can add more (the feed isn't full yet). */
+  more: boolean;
   /** The last look-up failed, in words (the stories kept before still show). */
   problem: string | null;
 }
@@ -72,6 +77,8 @@ export class FeedKeeper {
   private loaded: Promise<void> | null = null;
   private writing: Promise<void> = Promise.resolve();
   private finding = new Map<string, Promise<void>>();
+  /** People whose feed is having stories added to its end now. */
+  private adding = new Map<string, Promise<void>>();
   private problems = new Map<string, string>();
   /** When each person's last look-up failed: it isn't tried again for a couple of minutes unless asked for. */
   private failedAt = new Map<string, number>();
@@ -152,7 +159,66 @@ export class FeedKeeper {
       const resting = failed !== undefined && this.now() - failed < FEED_RETRY_MS && !refresh;
       if (!resting && this.stale(feed, interests.length, refresh)) this.find(key, interests);
     }
-    return { stories: feed?.stories ?? [], found_at: feed?.found_at ?? null, finding: this.finding.has(key), problem: this.finding.has(key) ? null : (this.problems.get(key) ?? null) };
+    // (As kept when asked: a look-up just started shows on the next ask.)
+    return this.view(key, feed);
+  }
+
+  private view(key: string, feed: Feed | undefined): FeedView {
+    const finding = this.finding.has(key);
+    const count = feed?.stories.length ?? 0;
+    return {
+      stories: feed?.stories ?? [],
+      found_at: feed?.found_at ?? null,
+      finding,
+      adding: this.adding.has(key),
+      more: this.canFind() && count > 0 && count < FEED_LIMITS.most,
+      problem: finding ? null : (this.problems.get(key) ?? null),
+    };
+  }
+
+  /**
+   * Adds more stories to the end of a person's feed (the owner asked for this in December 2026:
+   * scrolling past the bottom of the feed adds posts to it): five more, different stories on
+   * different subjects, up to 40 in all. Answers at once; the app asks again while `adding`.
+   * A look-up costs a few cents, mostly its web searches (up to 3).
+   */
+  async more(person: string | null): Promise<FeedView> {
+    await this.load();
+    const key = person ?? "";
+    const feed = this.feeds[key];
+    if (feed && this.canFind() && !this.finding.has(key) && !this.adding.has(key) && feed.stories.length < FEED_LIMITS.most) {
+      const interests = interestsOf(this.deps.store, person, this.deps.config.demo);
+      const count = Math.min(FEED_LIMITS.more, FEED_LIMITS.most - feed.stories.length);
+      const work = this.add(key, interests, count, "more").then(() => undefined).finally(() => this.adding.delete(key));
+      this.adding.set(key, work);
+    }
+    return this.view(key, feed);
+  }
+
+  /** Finds `count` more stories and puts them at the end of the feed kept for `key`. Returns how many it added. */
+  private async add(key: string, interests: Interest[], count: number, why: "more" | "top up"): Promise<number> {
+    const started = this.now();
+    try {
+      const have = this.feeds[key]?.stories ?? [];
+      let found: FeedStory[];
+      if (this.deps.config.demo || !this.deps.streamer) found = demoMoreFeed(have, count);
+      else {
+        const more = await findMoreFeed(interests, have, count, this.deps.config, this.deps.streamer);
+        const picture = this.deps.pageImage;
+        found = picture ? await Promise.all(more.stories.map(async (s) => ({ ...s, image: await picture(s.url).catch(() => null) }))) : more.stories;
+        this.deps.log(`[troonooz] Trending feed${key ? ` for ${key}` : ""}: ${found.length} more stories (${why}) in ${((this.now() - started) / 1000).toFixed(1)}s (${more.searches.length} searches)`);
+      }
+      // The feed may have been found afresh meanwhile: the new stories join whatever is kept now.
+      const now = this.feeds[key];
+      if (!now || !found.length) return 0;
+      const fresh = found.filter((s) => !now.stories.some((o) => o.url === s.url)).slice(0, Math.max(0, FEED_LIMITS.most - now.stories.length));
+      this.feeds[key] = { ...now, stories: [...now.stories, ...fresh] };
+      await this.write();
+      return fresh.length;
+    } catch (err) {
+      this.deps.log(`[troonooz] Adding to the Trending feed${key ? ` for ${key}` : ""} failed: ${(err as Error).message}`);
+      return 0;
+    }
   }
 
   /**
@@ -213,6 +279,7 @@ export class FeedKeeper {
   /** Waits for the look-up running for this person, if one is (for tests). */
   async settled(person: string | null): Promise<void> {
     await this.finding.get(person ?? "");
+    await this.adding.get(person ?? "");
     await this.writing;
   }
 
@@ -235,9 +302,12 @@ export class FeedKeeper {
         this.problems.delete(key);
         this.failedAt.delete(key);
         await this.write();
+        // Short of the 10 the feed starts with (pages the searches didn't surface were dropped): one more look-up fills it.
+        const short = FEED_LIMITS.stories - this.feeds[key].stories.length;
+        if (short > 0 && this.feeds[key] === feed && !this.deps.config.demo && this.deps.streamer) await this.add(key, interests, short, "top up");
       } catch (err) {
         this.failedAt.set(key, this.now());
-        this.problems.set(key, "troonooz couldn't find new stories just now. Swipe up or down and hold to try again.");
+        this.problems.set(key, "troonooz couldn't find stories just now. It tries again in a couple of minutes.");
         this.deps.log(`[troonooz] Trending feed${key ? ` for ${key}` : ""} failed: ${(err as Error).message}`);
       }
     })().finally(() => this.finding.delete(key));

@@ -136,6 +136,16 @@ describe("HQ's Trending feed", () => {
     expect(feedInstruction([], "2026-12-14")).toContain("each about a different subject");
   });
 
+  it("adds to a feed only different stories on different subjects, counting the sources already on it", () => {
+    const have = cleanFeed({ stories: [{ ...story(1), topic: "Storm Hoaxes" }, { ...story(2), topic: "Recalls" }] }, seen);
+    const more = cleanFeed({ stories: [{ ...story(1), topic: "Other" }, { ...story(3), topic: "storm hoax" }, { ...story(4), topic: "AI Photos" }, { ...story(5), topic: "Fake Reviews" }, { ...story(6), topic: "Old News" }] }, seen, have, 2);
+    expect(more.map((s) => s.title)).toEqual(["Story 4", "Story 5"]);
+    const asked = feedInstruction([], "2026-12-14", have, 5);
+    expect(asked).toContain("Find 5 more");
+    expect(asked).toContain("Storm Hoaxes");
+    expect(asked).toContain(`up to ${FEED_LIMITS.moreSearches} searches`);
+  });
+
   it("asks for stories about what the reader has scooped, or what people are checking when they've scooped nothing", () => {
     const asked = feedInstruction([{ title: "Shark on Flooded I-95", kind: "posts", seen_on: "Facebook", scooped_at: "2026-12-10T10:00:00.000Z" }], "2026-12-14");
     expect(asked).toContain("Shark on Flooded I-95");
@@ -168,9 +178,26 @@ describe("HQ's Trending feed", () => {
       now += 3_600_000;
       expect((await keeper.get(null)).finding).toBe(true);
       await keeper.settled(null);
+      // The feed starts with 10 stories; scrolling past its bottom adds five more, different ones, up to 40.
+      const start = await keeper.get(null);
+      expect(start.stories.length).toBe(FEED_LIMITS.stories);
+      expect(start).toMatchObject({ adding: false, more: true });
+      expect((await keeper.more(null)).adding).toBe(true);
+      await keeper.settled(null);
+      const longer = await keeper.get(null);
+      expect(longer.adding).toBe(false);
+      expect(longer.stories.length).toBe(FEED_LIMITS.stories + FEED_LIMITS.more);
+      expect(new Set(longer.stories.map((s) => s.url)).size).toBe(longer.stories.length);
+      expect(longer.stories.slice(0, FEED_LIMITS.stories)).toEqual(start.stories);
+      for (let i = 0; i < 10; i++) {
+        await keeper.more(null);
+        await keeper.settled(null);
+      }
+      expect(await keeper.get(null)).toMatchObject({ more: false, adding: false });
+      expect((await keeper.get(null)).stories.length).toBe(FEED_LIMITS.most);
       // Kept on disk: a troonooz that restarts still has it.
       const again = new FeedKeeper({ config: testConfig({ dataDir: dir, demo: true }), store, streamer: null, log: () => {}, now: () => now });
-      expect((await again.get(null)).stories.length).toBe(kept.stories.length);
+      expect((await again.get(null)).stories.length).toBe(FEED_LIMITS.most);
       // Turned off: nothing is found.
       const off = new FeedKeeper({ config: testConfig({ dataDir: join(dir, "off"), demo: true, feedHours: 0 }), store, streamer: null, log: () => {} });
       expect(await off.get(null)).toMatchObject({ stories: [], finding: false });

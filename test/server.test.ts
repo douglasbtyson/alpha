@@ -281,6 +281,11 @@ describe("HTTP API", () => {
       const feed = (await request(app).get("/api/feed").expect(200)).body;
       expect(feed.finding).toBe(false);
       expect(feed.stories.length).toBeGreaterThan(3);
+      expect(feed.stories.length).toBe(10);
+      // Scrolling past the bottom adds more to the end.
+      expect((await request(app).post("/api/feed/more").expect(200)).body).toMatchObject({ adding: true });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect((await request(app).get("/api/feed").expect(200)).body.stories.length).toBe(15);
       // Opening a story: looked up the first time, then kept; a page that isn't on the feed is refused.
       const page = encodeURIComponent(feed.stories[1].url);
       expect((await request(app).get(`/api/feed/story?url=${page}`).expect(200)).body).toMatchObject({ brief: null, finding: true });

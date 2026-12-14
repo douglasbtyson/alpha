@@ -32,13 +32,18 @@ let moving = false;
  * lives on the left of the scoops, so from a scoop's screen the view moves left along the arm
  * joining them (lib/travel.ts); if HQ is open just underneath, it's returned to as it was left.
  */
+/** The longest the move to HQ is waited for before HQ just opens (ms): the move takes under a second and a half. */
+const LEAVE_WAIT_MS = 3000;
+
 export async function goToMyScoops(): Promise<boolean> {
   if (moving) return false;
   moving = true;
   try {
     // Open just underneath, HQ is returned to as it was left; otherwise it opens fresh.
     const below = placeBelow(openStack())?.name === "history";
-    const trip = (await leaverOf("scoop")?.({ id: null, fresh: !below })) ?? null;
+    // (If the move never reports back, HQ opens anyway: nothing is left waiting on it.)
+    const leave = leaverOf("scoop")?.({ id: null, fresh: !below }) ?? null;
+    const trip = leave ? await Promise.race([leave, new Promise<null>((resolve) => setTimeout(() => resolve(null), LEAVE_WAIT_MS))]) : null;
     if (below) router.back();
     else router.push(trip ? { pathname: "/history", params: { via: "arm" } } : "/history");
     return true;

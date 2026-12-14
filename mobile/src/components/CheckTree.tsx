@@ -20,7 +20,7 @@ import { keepLayout, keptLayout } from "../lib/scoopCache";
 import { createSky } from "../lib/stars";
 import { useColors } from "../lib/theme";
 import { scorePaint } from "../lib/scoreColor";
-import { SWIPE, TRAVEL, arrived, attachPoint, canLeave, hqLook, keepScoopLook, onSetOff, pendingTrip, rowPoint, setOff, swipeCommits, swipeMs, swipeProgress, swipeTakes, tripGoesTo, type Box, type Leave, type Side, type Trip } from "../lib/travel";
+import { SWIPE, TRAVEL, arrived, attachPoint, canLeave, hqLook, keepScoopLook, onSetOff, pendingTrip, rowPoint, setOff, swipeTakes, tripGoesTo, type Box, type Leave, type Side, type Trip } from "../lib/travel";
 import { tap } from "../lib/tap";
 import type { Alternatives, Brief, BriefLink, BriefProduct, BriefSource, LiveStep, TreeKid } from "../lib/tree";
 
@@ -74,6 +74,8 @@ interface Props {
 
 /** How long the page takes to scroll back up to its top (ms), before folding to its headline and setting off for HQ. */
 const SCROLL_UP_MS = 320;
+/** How long the page's measure is waited for before a move to HQ sets off without it (ms). */
+const MEASURE_WAIT_MS = 250;
 /** Opened along the arm, how long its headline shows before unfolding, so it's really on screen first (ms). */
 const UNFOLD_AFTER_MS = 60;
 
@@ -237,18 +239,6 @@ export function CheckTree({
   const leave = useCallback<Leave>(
     (to) =>
       new Promise<Trip | null>((resolve) => {
-        // Dragged partway there by hand: the move is already drawn, and carries on from where the finger left it.
-        const g = drag.current;
-        if (g?.trip) {
-          const trip = { ...g.trip, at: Date.now() };
-          drag.current = null;
-          setOff(trip);
-          void play(0, swipeMs(1 - g.d)).then(() => {
-            leaving.current = false;
-            resolve(trip);
-          });
-          return;
-        }
         leaving.current = true;
         if (unfoldTimer.current) clearTimeout(unfoldTimer.current);
         unfoldTimer.current = null;
@@ -261,8 +251,12 @@ export function CheckTree({
         const wait = Math.max((hadKid ? KID_CLOSE_MS : FOLD_MS) * TRAVEL.foldLead, up ? SCROLL_UP_MS : 0);
         setTimeout(() => {
           if (up) scroll.current?.scrollTo({ y: 0, animated: false });
-          measurePage((measured) => {
-            const box = measured ?? { top: 0, h: 0 };
+          // (Once only: if the page's measure is slow to answer, the move sets off from where the page last was.)
+          let gone = false;
+          const go = (measured: Box | null) => {
+            if (gone) return;
+            gone = true;
+            const box = measured ?? pageBox.current ?? { top: 0, h: 0 };
             const trip = tripToHq(to.id, Boolean(to.fresh), box);
             keepLook();
             // This screen closes without a slide of its own: the move is the animation.
@@ -274,115 +268,48 @@ export function CheckTree({
               leaving.current = false;
               resolve(trip);
             });
-          });
+          };
+          measurePage(go);
+          setTimeout(() => go(null), MEASURE_WAIT_MS);
         }, wait);
       }),
     [measurePage, tripToHq, keepLook, navigation, start, play],
   );
 
-  // ---- Swiping away to HQ, by hand (the owner asked for this in December 2026; `SWIPE` in lib/travel.ts) ----
+  // ---- Swiping away to HQ (the owner asked for this in December 2026; `SWIPE` in lib/travel.ts) ----
   // The iPhone's own swipe back slid this screen off over HQ, the two overlapping on the way, so
-  // it's off (CheckView.tsx, _layout.tsx). Instead, a drag across from either side edge of the page
-  // moves the view along the arm in step with the finger: the scoop folds to its headline as the
-  // drag begins, and the view pulls back and travels toward HQ as far as the finger has gone. Let go
-  // far enough along (or with a flick) and it carries on to HQ; otherwise it comes back and the
-  // scoop unfolds. A drag that starts in the middle of the page turns the tree first, and becomes the
-  // same swipe away once it has gone a way across, or at once when it's quick (the owner asked in
-  // December 2026 that swiping keeps moving between screens here; `swipeTakes`).
-  const drag = useRef<{ dir: 1 | -1; trip: Trip | null; d: number } | null>(null);
+  // it's off (CheckView.tsx, _layout.tsx). Instead, a swipe across the page sets off the move to HQ
+  // along the arm, the same one the spheres and the yellow arrows set off: from either side edge as
+  // soon as it goes across; from the middle of the page, where a drag turns the tree, once it has
+  // gone a way across, or at once when it's quick (`swipeTakes`). The move then plays by itself,
+  // whatever the finger does next. Until mid-December 2026 it followed the finger instead, folding
+  // the scoop as the drag began and waiting for the finger to lift: on the iPhone that could leave
+  // the scoop folded to its headline with nothing responding (the owner reported this freeze), since
+  // everything after the fold hung on touch events that didn't always come. Now nothing does: the
+  // swipe only has to be recognized, once, and the page never takes the touch from the tree.
   const motionNow = useRef(motion);
   motionNow.current = motion;
-  const swipe = useRef({ begin: (_dir: 1 | -1) => {}, move: (_dx: number) => {}, end: (_vx: number) => {} });
-  swipe.current = {
-    begin: (dir) => {
-      const g: { dir: 1 | -1; trip: Trip | null; d: number } = { dir, trip: null, d: 0 };
-      drag.current = g;
-      leaving.current = true;
-      if (unfoldTimer.current) clearTimeout(unfoldTimer.current);
-      unfoldTimer.current = null;
-      setSteering(true);
-      if (scrolled.current > 1) scroll.current?.scrollTo({ y: 0, animated: false });
-      setKid(null);
-      setCollapsed(true);
-      measurePage((measured) => {
-        if (drag.current !== g) return;
-        const box = measured ?? { top: 0, h: 0 };
-        // HQ is returned to as it was left when it's open just underneath; otherwise it opens fresh.
-        const below = placeBelow(openStack())?.name === "history";
-        g.trip = tripToHq(null, !below, box);
-        keepLook();
-        stopSlide.current?.();
-        navigation.setOptions({ animation: "none" });
-        start(g.trip, box, 1 - g.d);
-      });
-    },
-    move: (dx) => {
-      const g = drag.current;
-      if (!g) return;
-      g.d = swipeProgress(dx, g.dir, width);
-      if (g.trip) travelP.setValue(1 - g.d);
-    },
-    end: (vx) => {
-      const g = drag.current;
-      if (!g) return;
-      setSteering(false);
-      // Back on the scoop, which unfolds.
-      const back = () => {
-        if (drag.current === g) drag.current = null;
-        const rest = () => {
-          leaving.current = false;
-          navigation.setOptions({ animation: "default" });
-          setCollapsed(false);
-        };
-        if (!g.trip) return rest();
-        void play(1, swipeMs(g.d)).then((done) => {
-          if (!done) return;
-          end();
-          rest();
-        });
-      };
-      if (!g.trip || !swipeCommits(g.d, vx, g.dir)) return back();
-      tap();
-      // The rest of the move plays by itself (`leave` carries on from where the finger left it).
-      void goToMyScoops().then((went) => {
-        if (!went && drag.current === g) back();
-      });
-    },
-  };
-  const swipeDir = useRef<1 | -1>(1);
-  // True while a drag that was turning the tree is being taken over as a swipe away: the tree lets go of it.
-  const yieldDrag = useRef(false);
   // Somewhere in the middle until a finger comes down.
   const touchedAt = useRef(Number.NaN);
+  // One move for each touch.
+  const swiped = useRef(false);
   const [swipePan] = useState(() =>
     PanResponder.create({
-      // Taken before the tree (which turns on a sideways drag) and the page (which scrolls) see it.
+      // Only watched, before the tree (which turns on a sideways drag) and the page (which scrolls) see it; never taken.
       // Where the finger came down is noted as it does (a drag's own starting point isn't known until the drag is taken).
       onStartShouldSetPanResponderCapture: (e) => {
         touchedAt.current = e.nativeEvent.pageX;
+        swiped.current = false;
         return false;
       },
       onMoveShouldSetPanResponderCapture: (_e, g) => {
-        if (!motionNow.current || drag.current || leaving.current) return false;
-        // From a side edge, at once; from the middle of the page, once the drag has turned the tree a
-        // way, or straight away when it's a quick swipe (`swipeTakes`): a swipe anywhere leaves for HQ.
-        const dir = swipeTakes(touchedAt.current, g.dx, g.dy, g.vx, widthNow.current);
-        if (dir === null) return false;
-        swipeDir.current = dir;
-        yieldDrag.current = true;
-        return true;
+        if (!motionNow.current || swiped.current || leaving.current) return false;
+        if (swipeTakes(touchedAt.current, g.dx, g.dy, g.vx, widthNow.current) === null) return false;
+        swiped.current = true;
+        tap();
+        void goToMyScoops();
+        return false;
       },
-      onPanResponderGrant: () => {
-        yieldDrag.current = false;
-        swipe.current.begin(swipeDir.current);
-      },
-      onPanResponderReject: () => {
-        yieldDrag.current = false;
-      },
-      onPanResponderMove: (_e, g) => swipe.current.move(g.dx),
-      onPanResponderRelease: (_e, g) => swipe.current.end(g.vx),
-      onPanResponderTerminate: () => swipe.current.end(0),
-      onPanResponderTerminationRequest: () => false,
     }),
   );
 
@@ -529,9 +456,7 @@ export function CheckTree({
               </KidScreen>
             ) : undefined
           }
-          // (A drag taken over as a swipe away keeps the page from scrolling until it's let go.)
-          onSteering={(on) => setSteering(on || drag.current !== null)}
-          yieldDrag={yieldDrag}
+          onSteering={setSteering}
           steerable={steerable}
           onTurn={sky.set}
           hq={hqId ? { id: hqId, side: hqSide } : null}

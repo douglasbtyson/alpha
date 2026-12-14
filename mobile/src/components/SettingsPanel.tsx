@@ -75,6 +75,7 @@ export function WithSettings({ children }: { children: ReactNode }) {
 
   const [curves] = useState(() => ({
     zoom: t.interpolate({ ...sampled(zoomAt, 16), extrapolate: "clamp" }),
+    behind: t.interpolate({ inputRange: [0, 1], outputRange: [1, PANEL.dim] }),
     fade: t.interpolate({ ...sampled(panelOpacity, 16), extrapolate: "clamp" }),
     rise: t.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }),
     grow: t.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }),
@@ -84,6 +85,7 @@ export function WithSettings({ children }: { children: ReactNode }) {
     closeSettings();
   };
   const look = glassLook(c.accent, c.glass, "strong");
+  const edge = c.isDark ? "#8b93a3" : "#9aa1ad";
   return (
     <View style={[styles.flex, { backgroundColor: c.bg }]}>
       {/* The sky the page pulls back into. */}
@@ -93,7 +95,7 @@ export function WithSettings({ children }: { children: ReactNode }) {
         importantForAccessibility={open ? "no-hide-descendants" : "auto"}
         accessibilityElementsHidden={open}
         // (No transform at all while Settings is closed: the pages are drawn exactly as they always were.)
-        style={[styles.flex, shown ? styles.pulledBack : null, shown ? { transform: [{ scale: curves.zoom }] } : null]}
+        style={[styles.flex, shown ? styles.pulledBack : null, shown ? { opacity: curves.behind, transform: [{ scale: curves.zoom }] } : null]}
       >
         {children}
       </Animated.View>
@@ -110,8 +112,9 @@ export function WithSettings({ children }: { children: ReactNode }) {
                 // See-through enough for the page behind it to show, pulled back, and solid enough to read on.
                 backgroundColor: withAlpha(c.isDark ? "#0a101c" : "#f3f5fa", c.isDark ? 0.5 : 0.6),
                 backgroundImage: look.sheen,
-                borderColor: look.border,
-                boxShadow: look.shadow,
+                // A gray edge (the owner asked for gray in December 2026, in place of the accent's glow).
+                borderColor: edge,
+                boxShadow: `0px 0px 22px 2px ${withAlpha(edge, c.isDark ? 0.28 : 0.2)}`,
                 transform: [{ translateY: curves.rise }, { scale: curves.grow }],
               },
             ]}

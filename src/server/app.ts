@@ -1244,6 +1244,11 @@ export function createApp(deps: AppDeps): express.Express {
     res.json(await feed.get(who(res).id, req.query.refresh === "1"));
   });
 
+  /** Adds five more stories to the end of the asker's feed (scrolling past its bottom); the app asks GET /api/feed again while `adding`. */
+  app.post("/api/feed/more", requireAuth, async (_req, res) => {
+    res.json(await feed.more(who(res).id));
+  });
+
   /**
    * A story on the asker's Trending feed, opened (the owner asked for this in December 2026):
    * 2-4 bullets on what it says and the headlines contrasting sources used for it, each with its

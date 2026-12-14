@@ -477,6 +477,10 @@ export interface FeedAnswer {
   found_at: string | null;
   /** New stories are being found now: ask again in a moment. */
   finding: boolean;
+  /** More stories are being added to the end of the feed now: ask again in a moment (newer servers). */
+  adding?: boolean;
+  /** Whether scrolling past the bottom can add more stories (newer servers; false once the feed is full). */
+  more?: boolean;
   problem: string | null;
 }
 

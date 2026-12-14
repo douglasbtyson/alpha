@@ -21,11 +21,17 @@ import { lessViral, titleWithoutViral } from "./wording.js";
 type MessageParams = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
 
 export const FEED_LIMITS = {
-  /** Stories on the feed, and the fewest worth showing. */
+  /** Stories the feed starts with (the owner asked for 10 in December 2026), and the fewest worth showing. */
   stories: 10,
   min: 4,
-  /** Web searches one look-up may make (about a cent each). */
+  /** How many Claude is asked for, so that 10 are left once the ones whose pages the searches didn't surface are dropped. */
+  ask: 14,
+  /** Scrolling past the bottom of the feed adds this many more (the owner asked for this in December 2026), up to `most` in all. */
+  more: 5,
+  most: 40,
+  /** Web searches one look-up may make (about a cent each), and one that only adds stories. */
   searches: 5,
+  moreSearches: 3,
   /** The most from any one source (an outlet, a site, or an account). */
   perSource: 2,
   /** How many of the reader's newest scoops say what they're interested in. */
@@ -95,8 +101,13 @@ Rules:
 - When you're done searching, call the tool once with everything. Don't write anything else.`;
 
 /** What to find: stories for these interests, or, with none, stories people are checking now. */
-export function feedInstruction(interests: Interest[], today: string): string {
-  const want = `Find ${FEED_LIMITS.stories} recent stories (at least ${FEED_LIMITS.min}), each about a different subject, at most ${FEED_LIMITS.perSource} from any one source (outlet, site, or account). Make up to ${FEED_LIMITS.searches} searches, then call ${FEED_TOOL}.`;
+export function feedInstruction(interests: Interest[], today: string, have: Pick<FeedStory, "title" | "topic" | "source">[] = [], count = FEED_LIMITS.ask): string {
+  const searches = have.length ? FEED_LIMITS.moreSearches : FEED_LIMITS.searches;
+  // Adding to a feed: what's on it already, so every new story is a different one on a different subject.
+  const already = have.length
+    ? ` These stories are on this reader's feed already:\n\n<on_the_feed>\n${JSON.stringify(have.map((s) => ({ title: s.title, subject: s.topic, source: s.source })), null, 1)}\n</on_the_feed>\n\nFind ${count} more: none of those stories again, and none on a subject listed there.`
+    : "";
+  const want = `${have.length ? already + " Each" : `Find ${count} recent stories (at least ${FEED_LIMITS.stories}), each`} about a different subject, at most ${FEED_LIMITS.perSource} from any one source (outlet, site, or account). Make up to ${searches} searches, then call ${FEED_TOOL}.`;
   if (!interests.length) {
     return (
       `Today is ${today}. This reader hasn't scooped anything yet. Find the stories people are checking right now: widely shared claims and photos that fact-checkers have just looked into, scams and fake stores going around, and recalls or warnings about products sold online. A mix of those. ` +
@@ -115,7 +126,7 @@ export function feedInstruction(interests: Interest[], today: string): string {
 }
 
 /** The request for one look-up of the feed. */
-export function feedParams(interests: Interest[], config: Config, now = new Date()): MessageParams {
+export function feedParams(interests: Interest[], config: Config, now = new Date(), have: FeedStory[] = [], count = FEED_LIMITS.ask): MessageParams {
   const model = config.findModel;
   return {
     model,
@@ -123,9 +134,9 @@ export function feedParams(interests: Interest[], config: Config, now = new Date
     thinking: { type: "adaptive" },
     output_config: { effort: config.findEffort },
     system: FEED_SYSTEM,
-    messages: [{ role: "user", content: feedInstruction(interests, now.toISOString().slice(0, 10)) }],
+    messages: [{ role: "user", content: feedInstruction(interests, now.toISOString().slice(0, 10), have, count) }],
     tools: [
-      { type: "web_search_20260209", name: "web_search", max_uses: FEED_LIMITS.searches, allowed_callers: ["direct"] },
+      { type: "web_search_20260209", name: "web_search", max_uses: have.length ? FEED_LIMITS.moreSearches : FEED_LIMITS.searches, allowed_callers: ["direct"] },
       {
         name: FEED_TOOL,
         description: "List the trending stories you found. Call once, at the end.",
@@ -148,7 +159,8 @@ export function subjectKey(topic: string): string {
     .join(" ");
 }
 
-export function cleanFeed(input: unknown, ledger: Pick<UrlLedger, "has">): FeedStory[] {
+/** `have`: the stories on the feed already, which the new ones are checked against too; at most `limit` are kept. */
+export function cleanFeed(input: unknown, ledger: Pick<UrlLedger, "has">, have: FeedStory[] = [], limit = FEED_LIMITS.stories): FeedStory[] {
   const parsed = FeedInput.safeParse(input);
   if (!parsed.success) return [];
   const out: FeedStory[] = [];
@@ -156,11 +168,17 @@ export function cleanFeed(input: unknown, ledger: Pick<UrlLedger, "has">): FeedS
   const perSource = new Map<string, number>();
   // Each story is about a different subject (the owner asked for this in December 2026): a second one on a subject is left out.
   const subjects = new Set<string>();
+  for (const h of have) {
+    for (const k of sourceKeys({ source: h.source, site: h.site })) perSource.set(k, (perSource.get(k) ?? 0) + 1);
+    if (subjectKey(h.topic)) subjects.add(subjectKey(h.topic));
+  }
+  const taken = (url: string, title: string) => [...have, ...out].some((o) => o.url === url || titleKey(o.title) === titleKey(title));
   for (const s of parsed.data.stories) {
+    if (out.length >= limit) break;
     const url = (s.url ?? "").trim();
-    if (!/^https?:\/\//i.test(url) || !ledger.has(url) || out.some((o) => o.url === url)) continue;
+    if (!/^https?:\/\//i.test(url) || !ledger.has(url)) continue;
     const title = one(titleWithoutViral(lessViral(s.title)), 110);
-    if (!title || out.some((o) => titleKey(o.title) === titleKey(title))) continue;
+    if (!title || taken(url, title)) continue;
     const topic = one(lessViral(s.topic), 28);
     const subject = subjectKey(topic);
     if (subject && subjects.has(subject)) continue;
@@ -170,7 +188,6 @@ export function cleanFeed(input: unknown, ledger: Pick<UrlLedger, "has">): FeedS
     for (const k of keys) perSource.set(k, (perSource.get(k) ?? 0) + 1);
     if (subject) subjects.add(subject);
     out.push({ title, source: from.source, what: one(lessViral(s.what), 110), topic, url, site: from.site, kind: s.kind, posted: one(s.posted, 30) || null, image: null });
-    if (out.length >= FEED_LIMITS.stories) break;
   }
   return out;
 }
@@ -180,6 +197,14 @@ export async function findFeed(interests: Interest[], config: Config, streamer: 
   const params = feedParams(interests, config);
   const { input, ledger } = await runFind(params, FEED_TOOL, streamer, signal);
   return { stories: cleanFeed(input, ledger), found_at: new Date().toISOString(), scoops: interests.length, searches: ledger.queries, model: params.model };
+}
+
+/** Finds up to `count` more stories for a feed that has `have`: different stories, on different subjects. */
+export async function findMoreFeed(interests: Interest[], have: FeedStory[], count: number, config: Config, streamer: Streamer, signal?: AbortSignal): Promise<{ stories: FeedStory[]; searches: string[] }> {
+  // A few more are asked for than wanted: some pages won't have come up in the searches.
+  const params = feedParams(interests, config, new Date(), have, count + 3);
+  const { input, ledger } = await runFind(params, FEED_TOOL, streamer, signal);
+  return { stories: cleanFeed(input, ledger, have, count), searches: ledger.queries };
 }
 
 /** Sample stories for demo mode. */
@@ -203,10 +228,33 @@ export function demoFeed(interests: Interest[]): Feed {
       story(3, "Watchdog warns of look-alike designer outlet sites", "Example Consumer Watch", "Sample story: how the fake stores work (demo mode).", "Shopping Scams", "news", "2 days ago"),
       story(4, "How to tell an AI-made photo from a real one", "r/example on Reddit", "Sample thread: tips people are passing around (demo mode).", "AI Photos", "forum", "3 days ago"),
       story(5, "Recall: popular space heater sold online", "Example Safety Board", "Sample story: what to do if you bought one (demo mode).", "Recalls", "news", "4 days ago"),
+      story(6, "Fake delivery texts are going around again", "Example Postal Watch", "Sample story: what the texts look like (demo mode).", "Delivery Scams", "news", "4 days ago"),
+      story(7, "That celebrity giveaway isn't real", "Example Fact Check", "Sample story: a fake endorsement, traced (demo mode).", "Fake Endorsements", "news", "5 days ago"),
+      story(8, "Miracle supplement ads face new warnings", "Example Health Desk", "Sample story: what regulators said (demo mode).", "Supplement Claims", "news", "5 days ago"),
+      story(9, "A years-old crime story is being shared as new", "Example Local News", "Sample story: when it really happened (demo mode).", "Old News", "news", "6 days ago"),
+      story(10, "How review sites spot fake five-star reviews", "Example Tech", "Sample story: the telltale patterns (demo mode).", "Fake Reviews", "blog", "A week ago"),
     ],
     found_at: new Date().toISOString(),
     scoops: interests.length,
     searches: [],
     model: "demo",
   };
+}
+
+/** Sample stories that scrolling past the bottom adds, for demo mode. */
+export function demoMoreFeed(have: FeedStory[], count: number): FeedStory[] {
+  return Array.from({ length: count }, (_, i) => {
+    const n = have.length + i + 1;
+    return {
+      title: `Another sample story (${n})`,
+      source: "Example News",
+      what: "Sample story: added by scrolling past the bottom (demo mode).",
+      topic: `Sample ${n}`,
+      url: `https://example.com/trending/${n}`,
+      site: "example.com",
+      kind: "news" as const,
+      posted: "Today",
+      image: null,
+    };
+  });
 }

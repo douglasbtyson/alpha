@@ -1,14 +1,13 @@
 /**
- * Refreshing HQ with a held swipe (the owner asked for this in December 2026): drag HQ's list past
- * its top (a swipe down) or past its bottom (a swipe up) and keep holding, and it looks again: new
- * stories for the Trending feed, and the list of scoops. A swipe that's let go at once only scrolls.
- * No React Native imports, so it is unit-tested.
+ * Dragging a list past its end. On HQ's Trending feed, scrolling past the bottom adds more stories
+ * to the feed, with the circling spheres fading in under it meanwhile; scrolling past the top does
+ * nothing (the owner asked for both in December 2026, in place of a held swipe at either end that
+ * looked for new stories, with its "Keep holding to refresh" note). On a scoop's page, pulling well
+ * past either end goes to HQ. No React Native imports, so it is unit-tested.
  */
 export const HOLD = {
   /** How far past its end the list has to be dragged (points; the iPhone's rubber band takes about three times that of finger travel). */
   pull: 56,
-  /** How long it has to be held there (ms). */
-  ms: 600,
 };
 
 /**
@@ -20,10 +19,4 @@ export function heldEnd(y: number, content: number, view: number, pull: number =
   const end = Math.max(0, content - view);
   if (view > 0 && y >= end + pull) return "bottom";
   return null;
-}
-
-/** What the note at that end of the list says. */
-export function holdNote(state: "holding" | "refreshing", feed: boolean): string {
-  if (state === "holding") return "Keep holding to refresh";
-  return feed ? "Finding new stories…" : "Refreshing…";
 }
