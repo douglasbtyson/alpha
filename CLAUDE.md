@@ -4,6 +4,7 @@
 
 - End every reply that involves setup or next steps with a **to-do checklist** for the owner: what's done (✅), what they should do next (☐, in order, with the exact command or setting), and optional items for later. List only things the owner does themselves, not work Claude does.
 - The owner is not a developer and works from an iPhone and a Windows PC. Explain in plain language and give exact clicks or commands.
+- **Always open the pull request** when work is pushed (the owner asked for this in December 2026): don't leave it for the owner to open, and give its link in the reply. The owner merges it.
 - Always use American English, never British English: in replies, code, comments, docs, app text, and the prompts that shape troonooz's reports (color, analyze, center, gray).
 - **The 3D tree experience is everything.** If a suggestion or change would remove or flatten the 3D tree in the iPhone app, say so in a very clear, bold heads-up before doing it, and don't do it without the owner's OK. Say plainly in each reply that touches the tree whether the 3D experience is kept.
 
