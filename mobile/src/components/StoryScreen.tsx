@@ -8,6 +8,7 @@ import { SCI_FI, useSciFi } from "../lib/fonts";
 import { glassLook, withAlpha } from "../lib/glass";
 import { openLink } from "../lib/links";
 import { STORY, closesStory, growFrom, headlineLine, keepStory, keptStory, openRect, showsContested, storyProblem, type Rect } from "../lib/story";
+import { whoosh } from "../lib/sound";
 import { tap } from "../lib/tap";
 import { useColors } from "../lib/theme";
 import type { FeedStory, StoryBrief } from "../lib/types";
@@ -58,6 +59,8 @@ export const StoryScreen = forwardRef<StoryHandle, { story: FeedStory; from: Rec
       (now = false) => {
         if (closing.current) return;
         closing.current = true;
+        // It minimizes back into its row: a whoosh (the owner asked for it in December 2026).
+        if (!now) whoosh();
         t.stopAnimation();
         if (now || reduceMotion) {
           t.setValue(0);
@@ -113,7 +116,7 @@ export const StoryScreen = forwardRef<StoryHandle, { story: FeedStory; from: Rec
         onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > 2 * Math.abs(g.dy),
         onPanResponderRelease: (_e, g) => {
           if (closesStory(g.dx, g.dy)) {
-            tap();
+            tap(null);
             close();
           }
         },
@@ -158,7 +161,7 @@ export const StoryScreen = forwardRef<StoryHandle, { story: FeedStory; from: Rec
                   {published}
                 </Text>
               </View>
-              <Pressable onPress={() => { tap(); close(); }} accessibilityRole="button" accessibilityLabel="Close this story" hitSlop={12} style={[styles.x, { borderColor: withAlpha(c.text, 0.25) }]}>
+              <Pressable onPress={() => { tap(null); close(); }} accessibilityRole="button" accessibilityLabel="Close this story" hitSlop={12} style={[styles.x, { borderColor: withAlpha(c.text, 0.25) }]}>
                 <Text style={[styles.xText, { color: c.text2 }]}>✕</Text>
               </Pressable>
             </View>

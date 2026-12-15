@@ -3,26 +3,36 @@ import { useEffect, useState } from "react";
 import boopFile from "../../assets/sounds/boop.wav";
 import humFile from "../../assets/sounds/hum.m4a";
 import pulseFile from "../../assets/sounds/pulse.m4a";
+import warpFile from "../../assets/sounds/warp.wav";
+import whooshFile from "../../assets/sounds/whoosh.wav";
 import zapFile from "../../assets/sounds/zap.wav";
-import { SOUND, fadeSteps, loopsFor, type Loop } from "./soundPlan";
+import { SOUND, fadeSteps, loopsFor, warpsOnArrival, type Loop, type Short } from "./soundPlan";
 
 /**
  * Plays troonooz's sounds (the owner asked for them in December 2026; what plays when is in
  * lib/soundPlan.ts): the background hum, the pulse while a review is in progress, the boop when one
- * is done, and the zap when a screen is tapped. All four were made for troonooz
+ * is done, the zap when a screen is tapped, the warp when you go to a new screen and the whoosh when
+ * a screen expands or minimizes. All six were made for troonooz
  * (scripts/make-sounds.py), so nothing is borrowed from anywhere.
  *
  * They play as ambient sound: they follow the iPhone's silent switch and volume buttons, and mix
  * with music or a podcast instead of stopping it. The player is a native part of the app
  * (expo-audio, in builds from version 1.3.0 on); without it, or if anything about it fails, there's
  * simply no sound. Sounds can be turned off in Settings, and that's kept on the iPhone.
+ *
+ * Nothing plays once troonooz leaves the screen (minimized, or the iPhone's screen turned off): the
+ * owner reported in December 2026 that the sounds kept playing then. They used to fade out over a
+ * second and a half, on a timer that the iPhone stops when the app leaves the screen, which could
+ * leave them playing. Now everything is paused at once, the app's audio is switched off as a whole
+ * (`setIsAudioActiveAsync(false)`: the player then refuses to play at all), and it's switched back
+ * on, with the hum fading in, only when troonooz is on screen again.
  */
 
 type AudioLib = typeof import("expo-audio");
 type Player = import("expo-audio").AudioPlayer;
-type Name = Loop | "boop" | "zap";
+type Name = Loop | Short;
 
-const FILES: Record<Name, number> = { hum: humFile, pulse: pulseFile, boop: boopFile, zap: zapFile };
+const FILES: Record<Name, number> = { hum: humFile, pulse: pulseFile, boop: boopFile, zap: zapFile, warp: warpFile, whoosh: whooshFile };
 const KEY = "troonooz.sounds";
 
 let lib: AudioLib | null | undefined;
@@ -56,6 +66,8 @@ function audio(): AudioLib | null {
           // The two short ones, loaded ahead so the first tap's zap isn't late.
           player("zap");
           player("boop");
+          player("warp");
+          player("whoosh");
         }
         sync();
       });
@@ -127,16 +139,60 @@ function fade(name: Loop, on: boolean): void {
   fades[name] = timer;
 }
 
+/**
+ * Everything stops at once, with no fade: troonooz has left the screen (or Sounds was turned off).
+ * A fade runs on a timer, and the iPhone stops timers when the app leaves the screen.
+ */
+function silence(): void {
+  for (const name of ["hum", "pulse"] as const) {
+    const running = fades[name];
+    if (running) clearInterval(running);
+    fades[name] = undefined;
+    level[name] = 0;
+  }
+  for (const p of Object.values(players)) {
+    try {
+      p.volume = 0;
+      p.pause();
+    } catch {
+      // The player has gone.
+    }
+  }
+}
+
+// The app's audio as a whole, switched off while troonooz is off screen (one change at a time, in order).
+let audioOn = true;
+let switching: Promise<void> = Promise.resolve();
+
+function switchAudio(on: boolean): void {
+  if (on === audioOn) return;
+  audioOn = on;
+  const a = lib;
+  if (!a) {
+    if (on) sync();
+    return;
+  }
+  switching = switching
+    .then(() => a.setIsAudioActiveAsync(on))
+    .catch(() => {})
+    .then(() => {
+      // Back on screen: whatever should be playing starts once the audio is back on.
+      if (on) sync();
+    });
+}
+
 function sync(): void {
   const want = loopsFor({ ...state, on: state.on && settled });
+  if (!want.hum && !want.pulse) silence();
+  if (!state.active) return;
   fade("hum", want.hum);
   fade("pulse", want.pulse);
 }
 
 // The short sounds that have played before: they go back to their start before playing again.
-const used: Partial<Record<"boop" | "zap", boolean>> = {};
+const used: Partial<Record<Short, boolean>> = {};
 
-function once(name: "boop" | "zap"): void {
+function once(name: Short): void {
   if (!state.on || !settled || !state.active) return;
   const p = player(name);
   if (!p) return;
@@ -159,8 +215,16 @@ function once(name: "boop" | "zap"): void {
 
 /** troonooz has come on screen, or left it: the hum (and the pulse) fade in or out with it. */
 export function setSoundActive(active: boolean): void {
+  if (state.active === active) return;
   state.active = active;
-  sync();
+  if (!active) {
+    // Off screen: everything is paused now, and the app's audio switched off until it's back.
+    silence();
+    switchAudio(false);
+    return;
+  }
+  if (audioOn) sync();
+  else switchAudio(true);
 }
 
 /** A review is in progress, or none is any more: the pulse fades in or out. */
@@ -177,6 +241,20 @@ export function boop(): void {
 /** The zap: a screen was tapped. */
 export function zap(): void {
   once("zap");
+}
+
+// When the last whoosh played (ms since 1970): the change of screen it leads to plays no warp.
+let whooshedAt = 0;
+
+/** The whoosh: a screen expands or minimizes (the owner asked for it in December 2026). */
+export function whoosh(): void {
+  whooshedAt = Date.now();
+  once("whoosh");
+}
+
+/** The warp, a futuristic zap: you've gone to a new screen (the owner asked for it in December 2026). Not right after a whoosh, which covers it. */
+export function warp(): void {
+  if (warpsOnArrival(whooshedAt, Date.now())) once("warp");
 }
 
 /** Reads whether Sounds was turned off in Settings (kept on the iPhone). */

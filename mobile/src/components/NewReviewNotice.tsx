@@ -41,7 +41,7 @@ export function NewReviewNotice() {
   const hue = first.kind === "products" ? c.hue.violet : c.hue.sky;
   const kind = first.kind === "products" ? c.kind.products : c.kind.posts;
   const open = () => {
-    tap();
+    tap(null);
     dismissNotice();
     router.push({ pathname: "/report/[id]", params: { id: first.id } });
   };

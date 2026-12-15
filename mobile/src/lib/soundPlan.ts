@@ -1,7 +1,8 @@
 /**
  * troonooz's sounds (the owner asked for them in December 2026): a low, ethereal, starship-like hum
  * in the background while the app is open; a soft pulsing while a review is in progress, with a boop
- * when it's done; and a soft circuit zap when a screen is tapped. What should be playing, worked out
+ * when it's done; a soft circuit zap when a screen is tapped; and, since mid-December 2026, a futuristic zap (the
+ * warp) when you go to a new screen and a whoosh when a screen expands or minimizes. What should be playing, worked out
  * here with no React Native imports, so it is unit-tested; lib/sound.ts plays it.
  */
 import type { ActiveJob } from "./types";
@@ -12,6 +13,8 @@ export const SOUND = {
   pulse: 0.3,
   boop: 0.5,
   zap: 0.28,
+  warp: 0.3,
+  whoosh: 0.34,
   humFadeMs: 1500,
   pulseFadeMs: 500,
   /** How often a fade steps (ms). */
@@ -19,6 +22,20 @@ export const SOUND = {
 } as const;
 
 export type Loop = "hum" | "pulse";
+/** The short sounds: the boop (a review is done), the zap (a tap), the warp (going to a new screen) and the whoosh (a screen expands or minimizes). */
+export type Short = "boop" | "zap" | "warp" | "whoosh";
+
+/** A whoosh this recent (ms) stands for the change of screen that follows it: no warp on top of it. */
+export const WHOOSH_COVERS_MS = 1600;
+
+/**
+ * Whether arriving on a new screen plays the warp (the owner asked for a futuristic zap when
+ * navigating to a new screen in December 2026): not when a screen has just expanded or minimized to
+ * get there (a review popping out of its row, or going back into it), which has its own whoosh.
+ */
+export function warpsOnArrival(lastWhooshAt: number, now: number): boolean {
+  return now - lastWhooshAt > WHOOSH_COVERS_MS;
+}
 
 /**
  * Which of the looping sounds should be playing: the hum whenever troonooz is open and on screen,

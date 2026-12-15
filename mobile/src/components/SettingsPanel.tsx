@@ -81,7 +81,7 @@ export function WithSettings({ children }: { children: ReactNode }) {
     grow: t.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }),
   }));
   const close = () => {
-    tap();
+    tap("whoosh");
     closeSettings();
   };
   const look = glassLook(c.accent, c.glass, "strong");

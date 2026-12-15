@@ -3,7 +3,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, type ReactElement } from "react";
 import { View, useColorScheme } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { BackForward } from "../components/BackForward";
+import { OpenScreens } from "../components/BackForward";
 import { CheckBanner } from "../components/CheckBanner";
 import { WithSettings, usePagePath } from "../components/SettingsPanel";
 import { SetupReminder } from "../components/SetupReminder";
@@ -72,8 +72,8 @@ export default function RootLayout() {
                 <Stack.Screen name="scan" options={{ title: "Starting the review" }} />
                 <Stack.Screen name="share" options={{ title: "Starting the review" }} />
               </Stack>
-              {/* The yellow back and forward arrows at the bottom of the screen, over every screen. */}
-              <BackForward />
+              {/* Which screens are open, for going back to HQ. (The yellow arrows that were drawn here are gone: the owner asked to remove them in December 2026.) */}
+              <OpenScreens />
               {/* "New post review" or "New product review" and its title, when one finishes while you're reading another (the owner asked for this in December 2026). */}
               <NewReviewNotice />
               </WithSettings>

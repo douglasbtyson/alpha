@@ -1,15 +1,15 @@
-"""Synthesizes troonooz's four sounds (no samples from anywhere): hum, pulse, boop, zap.
+"""Synthesizes troonooz's six sounds (no samples from anywhere): hum, pulse, boop, zap, warp, whoosh.
 
-Needs numpy. Writes hum.wav, pulse.wav, boop.wav and zap.wav into the folder given:
+Needs numpy. Writes hum.wav, pulse.wav, boop.wav, zap.wav, warp.wav and whoosh.wav into the folder given:
 
     python3 scripts/make-sounds.py /some/folder
 
-The app plays boop.wav and zap.wav as they are, and the two loops as AAC, which is far smaller:
+The app plays boop.wav, zap.wav, warp.wav and whoosh.wav as they are, and the two loops as AAC, which is far smaller:
 
     ffmpeg -i hum.wav -c:a aac -b:a 64k -ar 44100 -ac 1 hum.m4a
     ffmpeg -i pulse.wav -c:a aac -b:a 64k -ar 44100 -ac 1 pulse.m4a
 
-Then copy the four into mobile/assets/sounds. Their loudness in the app is SOUND in
+Then copy the six into mobile/assets/sounds. Their loudness in the app is SOUND in
 mobile/src/lib/soundPlan.ts, not here.
 """
 import sys, wave
@@ -103,3 +103,41 @@ zap = env * (np.sin(phase) * buzz + 0.25 * np.sin(2 * phase)) + crackle * (1 - n
 zap = np.convolve(zap, np.ones(5) / 5, mode="same")
 zap[-int(SR * 0.02):] *= np.linspace(1, 0, int(SR * 0.02))
 save("zap", zap, 0.5)
+
+# ---- The warp when you go to a new screen: a futuristic zap, a quick rising beam with a shimmer ----
+n = int(SR * 0.34)
+t = np.arange(n) / SR
+f = 260 * (2200 / 260) ** np.clip(t / 0.16, 0, 1)   # sweeps up fast, then holds
+env = (1 - np.exp(-t / 0.004)) * np.exp(-np.clip(t - 0.10, 0, None) / 0.06)
+warp = np.zeros(n)
+for detune, a in [(1.0, 1.0), (1.012, 0.7), (0.5, 0.35)]:   # two beams a hair apart, and one an octave under
+    ph = 2 * np.pi * np.cumsum(f * detune) / SR
+    warp += a * np.sin(ph + 1.6 * np.sin(2 * np.pi * 31 * t))          # a little wobble, like a phaser
+# A glint at the top as it arrives, and a breath of static under it.
+glint = np.exp(-np.clip(t - 0.15, 0, None) / 0.07) * (t >= 0.15) * (0.22 * np.sin(2 * np.pi * 3520 * t) + 0.14 * np.sin(2 * np.pi * 5274 * t))
+static = looped_noise(n, 2000, 7000, 0.4) * np.exp(-t / 0.05) * 0.18
+warp = env * warp + glint + static * (1 - np.exp(-t / 0.002))
+warp = np.convolve(warp, np.ones(4) / 4, mode="same")
+warp[-int(SR * 0.03):] *= np.linspace(1, 0, int(SR * 0.03))
+save("warp", warp, 0.5)
+
+# ---- The whoosh when a screen expands or minimizes: air rushing past, rising and falling away ----
+n = int(SR * 0.52)
+t = np.arange(n) / SR
+x = rng.standard_normal(n)
+center = 350 * (3600 / 350) ** np.sin(np.pi * np.clip(t / 0.46, 0, 1)) ** 1.3    # the band sweeps up and back down
+# A band-pass whose center moves (a state-variable filter, a sample at a time).
+low = band = 0.0
+whoosh = np.zeros(n)
+for i in range(n):
+    g = 2 * np.sin(np.pi * min(center[i], SR / 6) / SR)
+    low += g * band
+    high = x[i] - low - 0.55 * band
+    band += g * high
+    whoosh[i] = band
+swell = np.sin(np.pi * np.clip(t / 0.5, 0, 1)) ** 1.6
+# Under the air, a faint tone gliding up with it: a starship door, not just wind.
+glide = 0.12 * np.sin(2 * np.pi * np.cumsum(180 + 420 * np.clip(t / 0.3, 0, 1)) / SR) * swell
+whoosh = whoosh / np.max(np.abs(whoosh)) * swell + glide
+whoosh[-int(SR * 0.03):] *= np.linspace(1, 0, int(SR * 0.03))
+save("whoosh", whoosh, 0.5)

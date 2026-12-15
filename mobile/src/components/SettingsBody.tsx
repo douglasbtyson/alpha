@@ -14,7 +14,7 @@ import { setSoundOn, useSoundOn } from "../lib/sound";
 import { useColors } from "../lib/theme";
 
 /**
- * What the Settings screen holds: your troonooz server, how thorough, sounds, people, the double-tap
+ * What the Settings screen holds: sounds, your troonooz server, how thorough, people, the double-tap
  * setup and app updates. It's drawn on a glass screen in the 3D sky, in front of the page it was
  * opened from (`SettingsPanel`; the owner asked for this in December 2026).
  */
@@ -27,8 +27,9 @@ export function SettingsBody() {
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [testing, setTesting] = useState(false);
   const soundOn = useSoundOn();
-  // The server's address is at the top of this page: the Double-tap review card's "Enter your server's address" link goes there.
+  // The server's address is near the top of this page, under Sounds: the Double-tap review card's "Enter your server's address" link goes there.
   const page = useRef<ScrollViewInstance>(null);
+  const serverY = useRef(0);
 
   useEffect(() => setAddress(server ?? ""), [server]);
 
@@ -67,7 +68,21 @@ export function SettingsBody() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView ref={page} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+        {/* Sounds, first on the page so it's easy to find (the owner asked for the switch in December 2026): on until turned off here. */}
         <Card>
+          <View style={styles.switchRow}>
+            <Text style={[styles.title, styles.switchTitle, { color: c.text }]}>Sounds</Text>
+            <Text style={[styles.onOff, { color: soundOn ? c.tone.good : c.text3 }]}>{soundOn ? "On" : "Off"}</Text>
+            <Switch value={soundOn} onValueChange={setSoundOn} trackColor={{ true: c.accent, false: c.borderStrong }} ios_backgroundColor={c.borderStrong} accessibilityLabel="Sounds" />
+          </View>
+          <Body muted style={styles.small}>
+            A soft hum, a pulse while a review is in progress, a boop when it's done, and zaps and whooshes as you move around. They follow your iPhone's silent switch and volume buttons, play alongside your
+            music, and stop when troonooz leaves the screen.
+          </Body>
+        </Card>
+
+        <View onLayout={(e) => (serverY.current = e.nativeEvent.layout.y)}>
+        <Card style={styles.gap}>
           <Text style={[styles.title, { color: c.text }]}>Your troonooz server</Text>
           <Body muted>
             The address of the troonooz server your iPhone reaches through Tailscale. A connect link from whoever runs it fills this in for you; your own server's address is on troonooz's Phone page.
@@ -110,6 +125,7 @@ export function SettingsBody() {
             </Text>
           ) : null}
         </Card>
+        </View>
 
         <Card style={styles.gap}>
           <Text style={[styles.title, { color: c.text }]}>How thorough</Text>
@@ -129,21 +145,9 @@ export function SettingsBody() {
           </Body>
         </Card>
 
-        {/* The hum, pulse, boop and zap (the owner asked for them in December 2026), on unless turned off here. */}
-        <Card style={styles.gap}>
-          <View style={styles.switchRow}>
-            <Text style={[styles.title, styles.switchTitle, { color: c.text }]}>Sounds</Text>
-            <Switch value={soundOn} onValueChange={setSoundOn} trackColor={{ true: c.accent }} accessibilityLabel="Sounds" />
-          </View>
-          <Body muted style={styles.small}>
-            A soft hum in the background, a pulse while a review is in progress, a boop when it's done, and a zap when you tap a screen. They follow your iPhone's silent switch and volume buttons, and play
-            alongside your music.
-          </Body>
-        </Card>
-
         <PeopleCard style={styles.gap} />
 
-        <DoubleTapCard style={styles.gap} onConnect={() => page.current?.scrollTo({ y: 0, animated: true })} />
+        <DoubleTapCard style={styles.gap} onConnect={() => page.current?.scrollTo({ y: serverY.current, animated: true })} />
 
         <UpdatesCard style={styles.gap} />
 
@@ -162,7 +166,8 @@ const styles = StyleSheet.create({
   small: { fontSize: 14, marginTop: 6 },
   // The Sounds card's top line: its name, and its switch on the right.
   switchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  switchTitle: { marginBottom: 0 },
+  switchTitle: { marginBottom: 0, flex: 1 },
+  onOff: { fontSize: 15, fontWeight: "700" },
   gap: { marginTop: 14 },
   status: { fontSize: 15, marginTop: 10 },
   footer: { marginTop: 18, alignItems: "center" },
