@@ -265,6 +265,7 @@ export default function History() {
               id,
               side,
               row: { x: rowAt.x, y: rowAt.y + box.top },
+              rowH: look.rowH,
               attach: attachPoint(scoopBox, width, side),
               hq: box,
               scoop: scoopBox,
@@ -568,7 +569,8 @@ export default function History() {
       if (!way) return;
       // An open story goes back into its row first: the rows are about to change.
       story.current?.close(true);
-      if (!keep) tap();
+      // Another section is a new screen: the warp, a futuristic zap (the owner asked for it in December 2026).
+      if (!keep) tap("warp");
       sectionNow.current = next;
       keepSection(next);
       setSection(next);
@@ -703,7 +705,8 @@ export default function History() {
       setViewing(id);
       if (reduceMotion) return router.push({ pathname: "/report/[id]", params: { id } });
       moving.current = true;
-      tap();
+      // The review pops out of its row: a whoosh (the owner asked for it in December 2026).
+      tap("whoosh");
       // Fetched on the way, so its screen usually opens with it, ready to unfold, once the view gets there.
       prefetchRecord(client, id);
       try {
@@ -803,7 +806,7 @@ export default function History() {
   const openStory = useCallback(
     (item: FeedStory, view: HostInstance | null) => {
       if (openedNow.current || moving.current) return;
-      tap();
+      tap("whoosh");
       // Without its row to grow from, it just opens its page.
       if (!view) return openLink(item.url);
       view.measureInWindow((x, y, w, h) => {

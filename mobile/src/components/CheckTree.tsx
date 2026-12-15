@@ -21,6 +21,7 @@ import { createSky } from "../lib/stars";
 import { useColors } from "../lib/theme";
 import { scorePaint } from "../lib/scoreColor";
 import { SWIPE, TRAVEL, arrived, attachPoint, canLeave, hqLook, keepScoopLook, onSetOff, pendingTrip, rowPoint, setOff, swipeTakes, tripGoesTo, type Box, type Leave, type Side, type Trip } from "../lib/travel";
+import { whoosh } from "../lib/sound";
 import { tap } from "../lib/tap";
 import type { Alternatives, Brief, BriefLink, BriefProduct, BriefSource, LiveStep, TreeKid } from "../lib/tree";
 
@@ -118,7 +119,10 @@ export function CheckTree({
   const kidColor = (id: TreeKid["id"]) => (id === "ask" ? c.hue.violet : c.hue.sky);
   const kids3D: Kid3D[] = kids.map((k) => ({ id: k.id, title: k.title, color: kidColor(k.id) }));
   const shownKid = kids.find((k) => k.id === kid) ?? null;
-  const closeKid = () => setKid(null);
+  const closeKid = () => {
+    whoosh();
+    setKid(null);
+  };
   // Closing a child screen (its ✕, or a tap on the review's own screen) goes back up to the review,
   // the page scrolling up while the child's screen shrinks away and the briefing unfolds (the owner
   // asked for this in December 2026).
@@ -226,7 +230,7 @@ export function CheckTree({
           x: hqSide === 1 ? width - TRAVEL.rowInset : TRAVEL.rowInset,
           y: hqBox.top + TRAVEL.firstRow,
         };
-      return { to: "hq", id: target, side: hqSide, row, attach: attachPoint(box, width, hqSide), hq: hqBox, scoop: box, hqScroll, at: Date.now() };
+      return { to: "hq", id: target, side: hqSide, row, rowH: look.rowH, attach: attachPoint(box, width, hqSide), hq: hqBox, scoop: box, hqScroll, at: Date.now() };
     },
     [hqId, hqSide, width],
   );
@@ -240,6 +244,8 @@ export function CheckTree({
     (to) =>
       new Promise<Trip | null>((resolve) => {
         leaving.current = true;
+        // The review minimizes back into its row: a whoosh (the owner asked for it in December 2026).
+        whoosh();
         if (unfoldTimer.current) clearTimeout(unfoldTimer.current);
         unfoldTimer.current = null;
         const up = scrolled.current > 1;
@@ -306,7 +312,7 @@ export function CheckTree({
         if (!motionNow.current || swiped.current || leaving.current) return false;
         if (swipeTakes(touchedAt.current, g.dx, g.dy, g.vx, widthNow.current) === null) return false;
         swiped.current = true;
-        tap();
+        tap(null);
         void goToMyScoops();
         return false;
       },

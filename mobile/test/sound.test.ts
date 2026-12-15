@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SOUND, fadeSteps, finishedSince, loopsFor } from "../src/lib/soundPlan";
+import { SOUND, WHOOSH_COVERS_MS, fadeSteps, finishedSince, loopsFor, warpsOnArrival } from "../src/lib/soundPlan";
 
 describe("troonooz's sounds", () => {
   it("hums while troonooz is on screen, and pulses as well while a review is in progress", () => {
@@ -36,5 +36,14 @@ describe("troonooz's sounds", () => {
     expect(down).toHaveLength(Math.round(up.length / 2));
     expect(down[down.length - 1]).toBe(0);
     expect(fadeSteps(1, 1, 500)).toEqual([1]);
+  });
+
+  it("plays the warp on a new screen, unless a whoosh has just led there", () => {
+    expect(warpsOnArrival(0, 10_000)).toBe(true);
+    // A review popping out of its row whooshes, and its page opens half a second later: no warp on top.
+    expect(warpsOnArrival(10_000, 10_500)).toBe(false);
+    expect(warpsOnArrival(10_000, 10_000 + WHOOSH_COVERS_MS + 1)).toBe(true);
+    expect(SOUND.warp).toBeLessThanOrEqual(0.5);
+    expect(SOUND.whoosh).toBeLessThanOrEqual(0.5);
   });
 });

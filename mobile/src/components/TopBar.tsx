@@ -96,7 +96,8 @@ function SectionBar({ routeName, routeKey }: { routeName: string; routeKey?: str
     // One trip to HQ for a swipe across several spheres: the rest of the swipe just chooses.
     if (onHq || Date.now() - leftAt < 800) return;
     leftAt = Date.now();
-    tap();
+    // (Just the tick: the review minimizing has its whoosh, and any other page changing to HQ its warp.)
+    tap(null);
     // From a review's page, the view moves to HQ along the arm, like every other way there: screens never slide over one another.
     void goToMyScoops();
   };
@@ -145,8 +146,7 @@ function Floating({ style, children }: { style?: object; children: ReactNode }) 
  * under it, just a strip of the starry sky, its stars turning with the tree's, with the spheres
  * floating in its middle and, at the top right, the menu button, three thick gray bars that open
  * Settings, a glass screen in the same sky (`MenuBars`, `SettingsPanel`). Nothing is at the top left (the owner asked to remove Upload in December 2026): the spheres go to HQ, and the pages outside the sky (Double-tap review, Connect) have
- * their own headings. The troonooz logo, and Media and Market on a review's page, went with the bar. The yellow
- * arrows at the bottom go back.
+ * their own headings. The troonooz logo, and Media and Market on a review's page, went with the bar.
  */
 export function TopBar({ route }: NativeStackHeaderProps) {
   const c = useColors();
@@ -164,7 +164,7 @@ export function TopBar({ route }: NativeStackHeaderProps) {
           <Logo3D />
         </Floating>
         <Floating style={[styles.corner, styles.right]}>
-          <MenuBars accessibilityLabel="Settings" onPress={() => { tap(); openSettings(); }} />
+          <MenuBars accessibilityLabel="Settings" onPress={() => { tap("whoosh"); openSettings(); }} />
         </Floating>
       </View>
     </View>
@@ -172,7 +172,7 @@ export function TopBar({ route }: NativeStackHeaderProps) {
 }
 
 /**
- * A yellow caret pointing left, the same yellow as the arrows at the bottom of the screen, sized to
+ * A yellow caret pointing left, sized to
  * sit on the title bar's line: it closes Settings (the owner asked for it there in December 2026).
  */
 export function TopBarCaret({ onPress, accessibilityLabel }: { onPress(): void; accessibilityLabel: string }) {

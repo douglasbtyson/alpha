@@ -708,7 +708,8 @@ export function Tree3D({
   const chooseKid = useCallback(
     (id: string | null) => {
       if (!onKid) return;
-      tap();
+      // A child's screen grows out of it, or shrinks away: a whoosh (the owner asked for it in December 2026).
+      tap("whoosh");
       onKid(id);
     },
     [onKid],
@@ -1236,40 +1237,15 @@ export function Tree3D({
     );
   }
 
-  // The arm to HQ (the owner asked for this in December 2026; lib/travel.ts): a short piece of it
-  // runs in from the phone's edge on HQ's side (the left for a product review, the right for a post
-  // review) to the subject's screen, meeting it near the top of its title, always at the same height
-  // (`TRAVEL.attach`). The page around the stage draws the rest of it while moving to or from HQ.
-  const hqId = hq?.id ?? null;
-  const hqSide: Side = hq?.side ?? 1;
-  const headMid = TRAVEL.attach - padTop;
-  const reachX = -hqSide * (boxW / 2) * subjectPose.scaleX;
-  const attach = {
-    x: root.x + reachX,
-    y: padTop + headMid * subjectPose.scaleY + reachX * Math.tan(subjectPose.skewY * DEG),
-  };
+  // (Until mid-December 2026 a short piece of the arm to HQ was drawn here, running in from the
+  // phone's edge to the subject's screen. A review now pops out of its row on HQ and minimizes back
+  // into it, lib/pop.ts, so there's no arm; `hq` still says which review this is and which kind.)
   // How the screen is laid out, once measured, so a drawing of it is right from its first frame.
   const tellLayout = useRef(onLayoutKnown);
   tellLayout.current = onLayoutKnown;
   useEffect(() => {
     if (flat && parts) tellLayout.current?.({ boxH, parts });
   }, [flat, boxH, parts]);
-  let hqNode: ReactNode = null;
-  if (hqId && flat) {
-    const metal = pipeMetal(c);
-    hqNode =
-      hqSide === 1 ? (
-        <>
-          <Pipe a={{ x: -PIPE, y: attach.y }} b={attach} color={metal} />
-          <Collar at={{ x: attach.x - COLLAR_H / 2, y: attach.y }} color={metal} upright />
-        </>
-      ) : (
-        <>
-          <Pipe a={attach} b={{ x: width + PIPE, y: attach.y }} color={metal} />
-          <Collar at={{ x: attach.x + COLLAR_H / 2, y: attach.y }} color={metal} upright />
-        </>
-      );
-  }
 
   return (
     <View style={[styles.stage, { height: Math.ceil(stageH) }]} {...pan.panHandlers}>
@@ -1314,7 +1290,6 @@ export function Tree3D({
         }}
       />
       </View>
-      {hqNode}
     </View>
   );
 }

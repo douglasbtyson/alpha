@@ -1,4 +1,11 @@
 /**
+ * Since mid-December 2026 a review pops out of its row on HQ and minimizes back into it (the owner
+ * asked for this; lib/pop.ts, `TravelLayer` in components/Travel.tsx), so the level arm between
+ * HQ and a review, and the view traveling along it, are no longer drawn. What's here still hands
+ * the move from one screen to the other (`Trip`, `setOff`, `canLeave`, the stand-ins, the review
+ * folded to its headline) and recognizes swipes; the arm's own math (`courseOf`, `cameraAt`,
+ * `armReach` and the like) is kept but unused. What follows describes the move as it was.
+ *
  * Moving between HQ and a review, in 3D (the owner asked for this in December 2026, then for both
  * screens to stay in view, joined by an arm that runs only straight across, and then for the view to
  * pull back only half as far and never pause on the way). HQ lives in the middle, product reviews
@@ -115,6 +122,8 @@ export interface Trip {
   side: Side;
   /** Where the arm leaves HQ: the end of the review's row on its side, with HQ as it is (or will be) at rest. */
   row: Point;
+  /** How tall the review's row is (points), for the review popping out of it and going back into it (lib/pop.ts). */
+  rowH?: number;
   /** Where the arm meets the review's screen, with its page at rest: the side facing HQ, near the top of its headline (`attachPoint`). */
   attach: Point;
   /** HQ's page and the review's page. */
