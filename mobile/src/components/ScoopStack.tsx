@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { LoadingOrbs } from "./Orbs";
 import { BriefView } from "./CheckTree";
 import { StarField } from "./StarField";
 import { Tree3D } from "./Tree3D";
@@ -92,7 +93,7 @@ function StackedScoop({ id, client, state: given, onTurn }: { id: string; client
   if (state.phase === "loading") {
     return (
       <View style={[styles.card, glass, styles.center]}>
-        <ActivityIndicator color={c.accent} />
+        <LoadingOrbs />
       </View>
     );
   }

@@ -1,5 +1,6 @@
 import { router } from "expo-router";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { LoadingOrbs } from "./Orbs";
 import { Body, Button, Card } from "./ui";
 import { useColors } from "../lib/theme";
 
@@ -13,7 +14,7 @@ export function Sending({ state }: { state: SendState }) {
   if (state.phase === "working") {
     return (
       <View style={[styles.page, styles.center]} accessibilityLiveRegion="polite">
-        <ActivityIndicator size="large" color={c.accent} />
+        <LoadingOrbs size="large" />
         <Text style={[styles.working, { color: c.text2 }]}>{state.message}</Text>
       </View>
     );

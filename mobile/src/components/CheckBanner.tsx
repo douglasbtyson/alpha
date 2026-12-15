@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { LoadingOrbs } from "./Orbs";
 import { goToMyScoops } from "./TopBar";
 import { useActiveChecks } from "../lib/activeChecks";
 import { bannerFor } from "../lib/banner";
@@ -71,7 +72,7 @@ export function CheckBanner({ viewing }: { viewing: string | null }) {
         style={({ pressed }) => [styles.bar, { backgroundColor: c.surface, borderColor: c.border, borderLeftColor: tone, opacity: pressed ? 0.85 : 1 }]}
       >
         {state.kind === "running" ? (
-          <ActivityIndicator color={early ? tone : c.accent} />
+          <LoadingOrbs color={early ? tone : undefined} />
         ) : (
           <View style={[styles.dot, { backgroundColor: tone }]}>
             <Text style={styles.dotText}>{state.kind === "done" ? "✓" : "!"}</Text>

@@ -74,7 +74,7 @@ interface Props {
 }
 
 /** How long the page takes to scroll back up to its top (ms), before folding to its headline and setting off for HQ. */
-const SCROLL_UP_MS = 320;
+const SCROLL_UP_MS = 640;
 /** How long the page's measure is waited for before a move to HQ sets off without it (ms). */
 const MEASURE_WAIT_MS = 250;
 /** Opened along the arm, how long its headline shows before unfolding, so it's really on screen first (ms). */
@@ -656,7 +656,7 @@ export function BriefView({ brief, onOpenUrl, reduceMotion }: { brief: Brief; on
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const [sources, setSources] = useState(false);
   const animate = () => {
-    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(180, "easeInEaseOut", "opacity"));
+    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(360, "easeInEaseOut", "opacity"));
     tap();
   };
   const toggle = (id: string) => {

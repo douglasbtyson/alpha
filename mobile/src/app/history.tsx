@@ -70,11 +70,11 @@ const SEARCH_WAIT_MS = 300;
  */
 const ARRIVE = {
   /** The move (ms). */
-  ms: 650,
+  ms: 1300,
   /** Once it's on its row, how long it rests there before the view goes on to the review itself (ms). */
   restMs: 320,
   /** The rows under it sliding down to make room (ms). */
-  slideMs: 320,
+  slideMs: 640,
   /** How long the line holds it while its row comes from your troonooz server, at most (ms). */
   waitMs: 5000,
   /** The list scrolls back to its top first: its row is measured once it's this near (points), looking again this often (ms), this many times at most. */

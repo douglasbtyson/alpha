@@ -13,8 +13,8 @@ export const PANEL = {
   /** How much of the page behind still shows through once Settings is open: it fades out by half (the owner asked for 50% in December 2026). */
   dim: 0.5,
   /** Zooming out and fading the Settings screen in, and back (ms). */
-  openMs: 340,
-  closeMs: 260,
+  openMs: 680,
+  closeMs: 520,
   /** The Settings screen fades in over this part of the zoom out (0-1), so the page is seen pulling back first. */
   fadeFrom: 0.25,
 };

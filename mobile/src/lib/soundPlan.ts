@@ -2,7 +2,10 @@
  * troonooz's sounds (the owner asked for them in December 2026): a low, ethereal, starship-like hum
  * in the background while the app is open; a soft pulsing while a review is in progress, with a boop
  * when it's done; a soft circuit zap when a screen is tapped; and, since mid-December 2026, a futuristic zap (the
- * warp) when you go to a new screen and a whoosh when a screen expands or minimizes. What should be playing, worked out
+ * warp) when you go to a new screen and a whoosh when a screen expands or minimizes. Since later that month
+ * the six are one starship (the owner found them cartoony and asked for sounds that belong together, like a Star
+ * Trek ship's): all built on the same engine note by scripts/make-sounds.py, the warp an engine surge and the
+ * whoosh, which keeps its name, a low, deep machine hum in place of rushing air. What should be playing, worked out
  * here with no React Native imports, so it is unit-tested; lib/sound.ts plays it.
  */
 import type { ActiveJob } from "./types";
@@ -10,11 +13,11 @@ import type { ActiveJob } from "./types";
 /** How loud each sound plays (0–1 of the iPhone's volume), all kept low, and how long the two that loop take to fade in and out (ms). */
 export const SOUND = {
   hum: 0.28,
-  pulse: 0.3,
-  boop: 0.5,
-  zap: 0.28,
-  warp: 0.3,
-  whoosh: 0.34,
+  pulse: 0.34,
+  boop: 0.45,
+  zap: 0.3,
+  warp: 0.36,
+  whoosh: 0.42,
   humFadeMs: 1500,
   pulseFadeMs: 500,
   /** How often a fade steps (ms). */
@@ -25,8 +28,8 @@ export type Loop = "hum" | "pulse";
 /** The short sounds: the boop (a review is done), the zap (a tap), the warp (going to a new screen) and the whoosh (a screen expands or minimizes). */
 export type Short = "boop" | "zap" | "warp" | "whoosh";
 
-/** A whoosh this recent (ms) stands for the change of screen that follows it: no warp on top of it. */
-export const WHOOSH_COVERS_MS = 1600;
+/** A whoosh this recent (ms; screens take twice as long to open since the owner asked for slower animations) stands for the change of screen that follows it: no warp on top of it. */
+export const WHOOSH_COVERS_MS = 3000;
 
 /**
  * Whether arriving on a new screen plays the warp (the owner asked for a futuristic zap when

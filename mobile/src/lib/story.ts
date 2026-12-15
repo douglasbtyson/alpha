@@ -10,8 +10,8 @@ import type { StoryBrief, StoryHeadline } from "./types";
 
 export const STORY = {
   /** The screen growing out of the story's row, and shrinking back into it (ms). */
-  openMs: 420,
-  closeMs: 300,
+  openMs: 840,
+  closeMs: 600,
   /** What it holds fades in over the last part of the growing (0-1). */
   fadeFrom: 0.72,
   /** How see-through and how small the list behind it gets. */

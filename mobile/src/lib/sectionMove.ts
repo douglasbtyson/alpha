@@ -12,7 +12,7 @@
  */
 export const SECTION_MOVE = {
   /** The whole move (ms). */
-  ms: 640,
+  ms: 1280,
   /** How far the view pulls back at the middle: the screens are this much smaller. */
   pullBack: 0.24,
   /** The room between two sections' screens, as a share of the page's width. */

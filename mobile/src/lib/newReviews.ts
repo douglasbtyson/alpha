@@ -9,7 +9,7 @@ export const NOTICE = {
   /** How long the notice stays after the last review joined it (ms). */
   showMs: 8000,
   /** Fading in and out (ms). */
-  fadeMs: 220,
+  fadeMs: 440,
   /** The most titles it lists. */
   most: 3,
 };

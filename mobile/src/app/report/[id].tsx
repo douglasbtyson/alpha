@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { LoadingOrbs } from "../../components/Orbs";
 import { CheckView } from "../../components/CheckView";
 import { Body, Button, Card } from "../../components/ui";
 import { hostOf } from "../../lib/labels";
@@ -71,7 +72,7 @@ export default function ReportScreen() {
   if (waiting || !id) {
     return (
       <View style={[styles.page, styles.center]}>
-        <ActivityIndicator color={c.accent} size="large" />
+        <LoadingOrbs size="large" />
       </View>
     );
   }

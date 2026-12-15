@@ -15,7 +15,7 @@ import { sampled, scoopLook, type Box, type Trip } from "../lib/travel";
  */
 
 /** How long a screen opened along the arm may take to finish opening before its usual slide comes back anyway (ms). */
-const OPENING_MS = 1200;
+const OPENING_MS = 2400;
 
 /** What `slideOnceOpen` needs of a screen's navigation object: setting its options, and hearing when it has finished opening. */
 interface Opening {

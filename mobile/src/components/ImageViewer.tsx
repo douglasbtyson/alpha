@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ImageSourcePropType } from "react-native";
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ImageSourcePropType } from "react-native";
+import { LoadingOrbs } from "./Orbs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 /**
@@ -64,7 +65,7 @@ export function ImageViewer({
             )}
           </Pressable>
         </ScrollView>
-        {loading && shown ? <ActivityIndicator style={StyleSheet.absoluteFill} color="#ffffff" pointerEvents="none" /> : null}
+        {loading && shown ? <LoadingOrbs size="large" style={StyleSheet.absoluteFill} /> : null}
         {failed && fallback ? (
           <Text style={[styles.note, styles.banner, { bottom: insets.bottom + 16 }]} pointerEvents="none">
             Only a small preview was kept for this review.

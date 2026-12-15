@@ -31,7 +31,7 @@ export function DoubleTapCard({ style, onConnect }: { style?: object; onConnect?
   // All set, it stays folded until Edit is tapped.
   const [editing, setEditing] = useState(false);
   const fold = (open: boolean) => {
-    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(200, "easeInEaseOut", "opacity"));
+    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(400, "easeInEaseOut", "opacity"));
     setEditing(open);
   };
 

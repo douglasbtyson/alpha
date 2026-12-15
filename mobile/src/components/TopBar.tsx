@@ -35,7 +35,7 @@ let moving = false;
  * joining them (lib/travel.ts); if HQ is open just underneath, it's returned to as it was left.
  */
 /** The longest the move to HQ is waited for before HQ just opens (ms): the move takes under a second and a half. */
-const LEAVE_WAIT_MS = 3000;
+const LEAVE_WAIT_MS = 5000;
 
 export async function goToMyScoops(): Promise<boolean> {
   if (moving) return false;

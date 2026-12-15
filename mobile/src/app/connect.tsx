@@ -1,6 +1,7 @@
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { LoadingOrbs } from "../components/Orbs";
 import { Body, Button, Card, LinkLine } from "../components/ui";
 import { makeClient } from "../lib/api";
 import { connectTrouble, connectVerdict, type ConnectVerdict } from "../lib/connect";
@@ -40,7 +41,7 @@ export default function ConnectScreen() {
     return (
       <View style={[styles.page, styles.center]}>
         {header}
-        <ActivityIndicator color={c.accent} size="large" />
+        <LoadingOrbs size="large" />
       </View>
     );
   }

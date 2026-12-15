@@ -1,7 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { LoadingOrbs } from "./Orbs";
 import type { Client } from "../lib/api";
 import { askErrorText, chatKey, historyFor, KEPT_MESSAGES, readChat, type ChatMessage } from "../lib/ask";
 import { withAlpha } from "../lib/glass";
@@ -131,7 +132,7 @@ export function AskChat({
 
       {busy ? (
         <View style={styles.thinking} accessibilityLiveRegion="polite">
-          <ActivityIndicator size="small" color={c.hue.violet} />
+          <LoadingOrbs />
           <Text style={[styles.small, { color: c.text3 }]}>troonooz is thinking…</Text>
         </View>
       ) : null}

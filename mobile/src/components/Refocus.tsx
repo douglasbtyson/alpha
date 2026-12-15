@@ -1,6 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
-import { ActivityIndicator, LayoutAnimation, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { LayoutAnimation, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { LoadingOrbs } from "./Orbs";
 import type { Client } from "../lib/api";
 import { withAlpha } from "../lib/glass";
 import { chosenFocus, MAX_FOCUS, refocusProblem } from "../lib/refocus";
@@ -41,7 +42,7 @@ export function RefocusPanel({
   const canSend = Boolean(focus) && !busy && Boolean(client);
 
   const animate = () => {
-    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(180, "easeInEaseOut", "opacity"));
+    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(360, "easeInEaseOut", "opacity"));
     tap();
   };
 
@@ -154,7 +155,7 @@ export function RefocusPanel({
         accessibilityHint="Reviews it again with this focus, as a new review"
         style={({ pressed }) => [styles.send, { backgroundColor: canSend ? c.hue.violet : withAlpha(c.text3, 0.35), opacity: pressed ? 0.8 : 1 }]}
       >
-        {busy ? <ActivityIndicator size="small" color="#ffffff" /> : null}
+        {busy ? <LoadingOrbs color="#ffffff" /> : null}
         <Text style={styles.sendText}>{busy ? "Starting…" : "Refocus the review"}</Text>
       </Pressable>
       <Text style={[styles.note, { color: c.text3 }]}>troonooz reviews it again with this focus, as a new review. This one stays on HQ.</Text>

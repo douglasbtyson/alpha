@@ -129,7 +129,7 @@ export const STEER = {
   /** After you let go, it holds still this long (ms), then turns back to face you. */
   holdMs: 1200,
   /** How quickly it turns back: about two thirds of the way in this time (ms). */
-  returnMs: 260,
+  returnMs: 520,
 };
 
 /** A soft limit: follows the drag at first, then resists more and more, and never goes past `limit`. */
