@@ -38,7 +38,7 @@ export const TRAVEL = {
   /** The gap between HQ and the reviews, in screen widths: the arm crosses it. */
   gap: 0.25,
   /** The whole move, from one screen to the other (ms). */
-  ms: 820,
+  ms: 1640,
   /**
    * How far the view pulls back at the middle, as a share of the way to having both screens whole
    * in view: half (the owner asked for half as far as that in December 2026).
@@ -54,7 +54,7 @@ export const TRAVEL = {
    */
   foldLead: 0.6,
   /** Back on HQ, how long its stars take to glide back to where its list has them (ms). */
-  settleMs: 420,
+  settleMs: 840,
   /** The corners of HQ's glass frame while the view is pulled back (points, at full size). */
   corner: 26,
   /** A review's screen's left side is this far from the phone's left edge (Tree3D's FLAT_X). */
@@ -313,7 +313,7 @@ export const SWIPE = {
   /** ...or with a flick this fast, the way the drag was going (points per ms). */
   flick: 0.45,
   /** The rest of the move, after letting go, takes at least this long (ms). */
-  minMs: 180,
+  minMs: 360,
   /** How far past its top or bottom the page has to be pulled, and let go, to leave for HQ (points). */
   pull: 80,
   /** On HQ, a swipe across this far changes section (points). */

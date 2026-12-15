@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { LoadingOrbs } from "../components/Orbs";
 import { CheckView } from "../components/CheckView";
 import { goToMyScoops } from "../components/TopBar";
 import { Body, Button, Card, LinkLine } from "../components/ui";
@@ -135,7 +136,7 @@ export default function Home() {
   if (!ready || latest === undefined) {
     return (
       <View style={[styles.page, styles.center]}>
-        <ActivityIndicator color={c.accent} size="large" />
+        <LoadingOrbs size="large" />
       </View>
     );
   }

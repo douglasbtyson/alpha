@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Image, LayoutAnimation, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type HostInstance } from "react-native";
 import { CancelPopup, CancelX, useCancelScoop } from "./CancelScoop";
 import { useNow } from "./scoopParts";
-import { PulsingTrio } from "./SectionOrbs";
 import { Body } from "./ui";
 import { storyIcon } from "../lib/story";
 import { Orbs } from "./Orbs";
@@ -188,7 +187,7 @@ function ProgressBlock({ arrival, interactive }: { arrival: LineArrival | null; 
           <>
             {/* The portrait of what's being reviewed; until it has loaded (or for a review without a picture), the spheres. */}
             <View style={[styles.blockPortrait, { width: portraitW, height: wordsH, backgroundColor: c.surface2, borderColor: look.border }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-              <PulsingTrio reduceMotion={reduceMotion} />
+              <Orbs reduceMotion={reduceMotion} small />
               {portrait ? <Image source={portrait} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
             </View>
             <View style={styles.progressX}>
@@ -260,7 +259,7 @@ function ProgressWords({ line, now, height, textRef }: { line: LineState; now: n
         <Text style={[styles.progressSub, styles.progressStatus, styles.progressFill, { color: c.text3 }]} numberOfLines={1}>
           {progressStatus(line, now)}
         </Text>
-        <PulsingTrio reduceMotion={reduceMotion} size={7} />
+        <Orbs reduceMotion={reduceMotion} scale={0.3} />
       </View>
     </View>
   );
@@ -565,7 +564,7 @@ export function FeedWaiting({ text, finding, reduceMotion }: { text: string; fin
   const c = useColors();
   return (
     <View style={styles.more} accessible accessibilityRole={finding ? "progressbar" : "text"} accessibilityLabel={text}>
-      {finding ? <PulsingTrio reduceMotion={reduceMotion} /> : null}
+      {finding ? <Orbs reduceMotion={reduceMotion} small /> : null}
       <Text style={[styles.moreText, styles.waitingText, { color: c.text2 }]}>{text}</Text>
     </View>
   );
@@ -580,7 +579,7 @@ export function FeedAdding({ reduceMotion }: { reduceMotion: boolean }) {
   const shown = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
   useEffect(() => {
     if (reduceMotion) return;
-    const fade = Animated.timing(shown, { toValue: 1, duration: 450, useNativeDriver: true });
+    const fade = Animated.timing(shown, { toValue: 1, duration: 900, useNativeDriver: true });
     fade.start();
     return () => fade.stop();
   }, [shown, reduceMotion]);
@@ -593,14 +592,15 @@ export function FeedAdding({ reduceMotion }: { reduceMotion: boolean }) {
 
 /**
  * At the bottom of HQ's list while 20 more reviews come from your troonooz server (the owner asked
- * for this in December 2026): the three spheres in a row, growing and shrinking one after another
- * (in place of circling, as the owner asked in December 2026), with "More loading..." under them.
+ * for this in December 2026): the three spheres circling their ring, as on every loading screen
+ * (the owner asked for rotating spheres on all of them later that month; they had grown and shrunk
+ * in a row), with "More loading..." under them.
  */
 export function MoreLoading({ reduceMotion }: { reduceMotion: boolean }) {
   const c = useColors();
   return (
     <View style={styles.more} accessible accessibilityRole="progressbar" accessibilityLabel="More loading">
-      <PulsingTrio reduceMotion={reduceMotion} />
+      <Orbs reduceMotion={reduceMotion} small />
       <Text style={[styles.moreText, { color: c.text2 }]}>More loading...</Text>
     </View>
   );
@@ -733,7 +733,7 @@ const PROGRESS = { title: 20, titleLines: 2, sub: 19, x: 24 };
  * shorter or taller than these; its padding; how long it takes to open and close (ms); and the most
  * of its width the portrait takes.
  */
-const BLOCK = { min: 170, max: 300, pad: 10, openMs: 260, portrait: 0.34 };
+const BLOCK = { min: 170, max: 300, pad: 10, openMs: 520, portrait: 0.34 };
 /** The words' height as the block last drew them, for the words moving into the list (`ArrivingLine`). */
 let shownWordsH = BLOCK.min - 2 * BLOCK.pad;
 

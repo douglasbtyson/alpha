@@ -169,19 +169,19 @@ const GRAB = 8;
 /** How far past the limits a drag still counts, so letting go starts the turn back at once. */
 const OVERDRAG = 2.2;
 /** How quickly branches settle into place and grow out from the trunk (ms). */
-const GROW_MS = 320;
+const GROW_MS = 640;
 /** Turning a branch to the front takes this long, plus this long for each radian it turns (ms). */
-const TURN_MS = 220;
-const TURN_MS_PER_RAD = 130;
+const TURN_MS = 440;
+const TURN_MS_PER_RAD = 260;
 /** Once an opening branch has turned this close to the front (radians), its screen starts to grow. */
 const NEAR_FRONT = 0.06;
 /**
  * How long an open screen takes to grow and to shrink back, and to fit its details when they change
  * (ms). It widens first, then grows down to fit its details; closing, it does the reverse.
  */
-const OPEN_MS = 420;
-const CLOSE_MS = 220;
-const FIT_MS = 90;
+const OPEN_MS = 840;
+const CLOSE_MS = 440;
+const FIT_MS = 180;
 /** An open screen's distance from the sides of the phone, and its corners. */
 const OPEN_X = 12;
 const OPEN_RADIUS = 18;
@@ -191,26 +191,26 @@ const BEHIND = 0.25;
 const OPEN_BELOW = 24;
 /** The other child while one is open; how long a child takes to fade or light up (ms). */
 const DIM = 0.4;
-const KID_MS = 250;
+const KID_MS = 500;
 /**
- * Opening a child is one half-second move (the owner asked for this in December 2026): the briefing
+ * Opening a child is one move of a second (the owner asked for half a second in December 2026, then for every animation twice as slow): the briefing
  * folds up into the title in FOLD_MS, a light running down the arm as it goes, and the child's own
  * screen grows out of the child in KID_OPEN_MS, starting once the fold is KID_AFTER of the way
- * (0.6 × 250 + 350 = 500 ms), a scan line riding each moving edge. The arms and children hang from
+ * (0.6 × 500 + 700 = 1000 ms), a scan line riding each moving edge. The arms and children hang from
  * the review screen's bottom edge the whole way. Closing runs it backward in the same time: the
  * child's screen shrinks away (KID_CLOSE_MS), then the briefing unfolds (FOLD_MS).
  */
-export const FOLD_MS = 250;
+export const FOLD_MS = 500;
 const KID_AFTER = 0.6;
-const KID_OPEN_MS = 350;
-export const KID_CLOSE_MS = 250;
+const KID_OPEN_MS = 700;
+export const KID_CLOSE_MS = 500;
 /** How long a tap on the open child shows it pressed in (ms). */
 const PULSE_MS = 180;
 /**
  * Until the subject's screen's parts are measured, the children follow it when it grows or shrinks:
  * about two thirds of the way in this time (ms).
  */
-const SLIDE_MS = 110;
+const SLIDE_MS = 220;
 /** The subject's screen's border (styles.box), top and bottom. */
 const BOX_BORDER = 1.5;
 

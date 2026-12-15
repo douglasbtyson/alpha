@@ -1,5 +1,14 @@
 """Synthesizes troonooz's six sounds (no samples from anywhere): hum, pulse, boop, zap, warp, whoosh.
 
+They are one starship (the owner asked in December 2026 for sounds that aren't cartoony and that
+belong together, like a Star Trek ship's): every one is built on the same engine note, 55 Hz, and
+its overtones (110, 165, 220, 275, 330...), with the same engine voice, the same rumble under it and
+the same short echo of a ship's corridor after it. The hum is the engine at rest; the pulse is its
+core throbbing while a review runs; the boop is the ship's computer answering on two of the engine's
+overtones; the zap is a console panel being touched; the warp is the engine surging as the view
+moves; and the whoosh (the name is kept from when it was rushing air) is a low, deep machine hum
+that swells as a screen opens or closes.
+
 Needs numpy. Writes hum.wav, pulse.wav, boop.wav, zap.wav, warp.wav and whoosh.wav into the folder given:
 
     python3 scripts/make-sounds.py /some/folder
@@ -36,27 +45,71 @@ def looped_noise(n, lo, hi, tilt=1.0):
     x = np.fft.irfft(spec, n)
     return x / np.max(np.abs(x))
 
-# ---- The hum: a low, airy starship drone that loops every 24 seconds ----
+BASE = 55.0   # the engine's note: everything is this and its overtones
+
+def lowpass(x, cutoff, order=2.0):
+    """Takes the top off: gentle above `cutoff` Hz (done on the whole sound's spectrum)."""
+    f = np.fft.rfftfreq(len(x), 1 / SR)
+    return np.fft.irfft(np.fft.rfft(x) / (1 + (f / cutoff) ** (2 * order)) ** 0.5, len(x))
+
+def engine(freq, n, partials=10, rolloff=1.15, spread=0.35):
+    """The engine's voice at `freq` Hz (a number, or one for each sample when it glides): its
+    overtones, each quieter than the last, twice over a hair apart so they beat slowly."""
+    f = np.full(n, float(freq)) if np.isscalar(freq) else freq
+    out = np.zeros(n)
+    for shift, a in [(0.0, 1.0), (spread, 0.6), (-spread * 0.75, 0.6)]:
+        ph = 2 * np.pi * np.cumsum(f + shift) / SR
+        for k in range(1, partials + 1):
+            if np.max(f) * k > 5000: break
+            # The 2nd to 6th overtones carry it: a phone's speaker plays little below 150 Hz.
+            lift = 1.5 if 2 <= k <= 6 else (0.4 if k == 1 else 1.0)
+            out += a * lift / k ** rolloff * np.sin(k * ph + 1.7 * k * (1 + shift))
+    return out
+
+def rumble(n, lo=90, hi=480):
+    """The ship's rumble under everything (not looped)."""
+    x = lowpass(rng.standard_normal(n + SR)[SR // 2: SR // 2 + n], hi, 1.5)
+    f = np.fft.rfftfreq(n, 1 / SR)
+    spec = np.fft.rfft(x); spec[f < lo] = 0
+    x = np.fft.irfft(spec, n)
+    return x / np.max(np.abs(x))
+
+def corridor(x, tail=0.32, wet=0.16):
+    """A short echo, as in a ship's corridor: the same for every short sound, so they share a room."""
+    k = int(SR * tail)
+    room = np.random.default_rng(7).standard_normal(k) * np.exp(-np.arange(k) / (SR * tail / 5))
+    room = lowpass(room, 2600, 1.0)
+    echo = np.convolve(x, room)
+    echo = echo / np.max(np.abs(echo)) * np.max(np.abs(x))
+    out = np.zeros(len(echo)); out[:len(x)] = x
+    out += wet * echo
+    fade = int(SR * 0.04)
+    out[-fade:] *= np.linspace(1, 0, fade)
+    return out
+
+def swell(t, rise, hold_until, fall):
+    """Rises smoothly over `rise` seconds, holds, and from `hold_until` falls away over about `fall`."""
+    up = 0.5 - 0.5 * np.cos(np.pi * np.clip(t / rise, 0, 1))
+    return up * np.exp(-np.clip(t - hold_until, 0, None) / fall)
+
+# ---- The hum: the engine at rest, a low drone that loops every 24 seconds ----
 L = 24.0
 n = int(SR * L)
 t = np.arange(n) / SR
-whole = lambda f: round(f * L) / L          # a whole number of cycles in the loop, so it joins up
 lfo = lambda period, phase=0.0, depth=1.0: 1 - depth * (0.5 + 0.5 * np.sin(2 * np.pi * t / period + phase))
 hum = np.zeros(n)
-# An open fifth, stacked: A and E, each a few slightly detuned sines that beat slowly against each other.
-for f, amp, period, phase in [
-    (55.0, 0.25, 24, 0.0), (110.0, 0.60, 12, 1.0), (164.81, 0.60, 8, 2.1), (220.0, 0.80, 24, 0.7), (246.94, 0.16, 12, 5.0),
-    (329.63, 0.55, 12, 3.3), (440.0, 0.32, 8, 4.0), (493.88, 0.11, 24, 2.6), (659.26, 0.14, 6, 5.2), (880.0, 0.07, 12, 0.3),
-]:
-    for detune, a in [(0.0, 1.0), (1 / 6, 0.6), (-1 / 8, 0.6)]:
-        hum += amp * a * lfo(period, phase + detune * 20, 0.45) * np.sin(2 * np.pi * whole(f + detune) * t + rng.uniform(0, 6.28))
-# A faint high shimmer that comes and goes.
-for f, amp, period, phase in [(1318.5, 0.030, 8, 0.0), (1760.0, 0.022, 6, 2.0), (2637.0, 0.012, 12, 4.0)]:
-    hum += amp * lfo(period, phase, 1.0) ** 2 * np.sin(2 * np.pi * whole(f) * t)
-# Air: soft noise, like ventilation on a starship's bridge, swelling slowly.
-hum += 0.22 * looped_noise(n, 220, 2400, 0.8) * lfo(12, 1.5, 0.5)
-# It breathes, and dips a little where the loop joins.
-hum *= 1 + 0.14 * np.sin(2 * np.pi * t / 12)
+# The engine's note and its overtones, each three times a hair apart (a whole number of cycles in
+# the loop, so it joins up), each swelling and sinking at its own slow pace.
+for k in range(1, 13):
+    lift = 1.5 if 2 <= k <= 6 else (0.4 if k == 1 else 1.0)
+    for shift, a in [(0.0, 1.0), (1 / 6, 0.6), (-1 / 8, 0.6)]:
+        hum += a * lift / k ** 1.25 * lfo([24, 12, 8, 6][k % 4], k * 1.3 + shift * 20, 0.4) * np.sin(2 * np.pi * k * (BASE + shift) * t + rng.uniform(0, 6.28))
+hum /= np.max(np.abs(hum))
+# The rumble of the deck, and a little air from the vents.
+hum += 0.24 * looped_noise(n, 90, 480, 0.7) * lfo(12, 1.5, 0.4)
+hum += 0.05 * looped_noise(n, 500, 2600, 1.1) * lfo(8, 0.4, 0.6)
+# The machinery turns over: a slow, shallow throb.
+hum *= 1 + 0.06 * np.sin(2 * np.pi * t / 2) + 0.10 * np.sin(2 * np.pi * t / 12)
 edge = 1.2
 dip = np.ones(n)
 k = int(SR * edge)
@@ -65,79 +118,60 @@ dip[:k] = 0.45 + 0.55 * ramp
 dip[-k:] = 0.45 + 0.55 * ramp[::-1]
 save("hum", hum * dip, 0.5)
 
-# ---- The pulse while a review runs: a soft throb, six to a 4-second loop ----
+# ---- The pulse while a review runs: the engine's core throbbing, six to a 4-second loop ----
 L = 4.0
 n = int(SR * L)
 t = np.arange(n) / SR
 beat = L / 6
 ph = (t % beat) / beat
-env = np.sin(np.pi * ph) ** 4                      # swells and falls away, silent between throbs
-warble = 1 + 0.004 * np.sin(2 * np.pi * 5 * t)
-pulse = env * (0.9 * np.sin(2 * np.pi * 220.0 * t * warble) + 0.6 * np.sin(2 * np.pi * 329.63 * t) + 0.4 * np.sin(2 * np.pi * 440.0 * t) + 0.2 * np.sin(2 * np.pi * 659.26 * t) + 0.07 * np.sin(2 * np.pi * 1318.5 * t))
-# Every other throb a little brighter, like a scanner sweeping back and forth.
+env = np.sin(np.pi * ph) ** 3                      # swells and falls away, silent between throbs
+# The engine's voice an octave up (110 Hz: whole cycles in the loop), darker than the hum's top.
+core = lowpass(engine(2 * BASE, n, partials=6, rolloff=1.4, spread=0.25), 700)
+core /= np.max(np.abs(core))
+pulse = env * (core + 0.22 * looped_noise(n, 90, 420, 0.7))
+# Every other throb a little fuller, as the core's two halves take turns.
 alt = (np.floor(t / beat) % 2 == 1)
-pulse += alt * env * 0.3 * np.sin(2 * np.pi * 493.88 * t)
+pulse += alt * env * 0.12 * np.sin(2 * np.pi * 8 * BASE * t)
 save("pulse", pulse, 0.5)
 
-# ---- The boop when a review is done: two soft rising notes ----
+# ---- The boop when a review is done: the ship's computer answers, two of the engine's overtones ----
 n = int(SR * 0.62)
 t = np.arange(n) / SR
-def note(f, start, decay):
+def tone(f, start, length):
     tt = np.clip(t - start, 0, None)
-    env = (1 - np.exp(-tt / 0.006)) * np.exp(-tt / decay) * (t >= start)
-    return env * (np.sin(2 * np.pi * f * tt) + 0.28 * np.sin(2 * np.pi * 2 * f * tt) + 0.08 * np.sin(2 * np.pi * 3 * f * tt))
-boop = note(659.26, 0.0, 0.10) + 1.05 * note(987.77, 0.115, 0.16)
-boop[-int(SR * 0.03):] *= np.linspace(1, 0, int(SR * 0.03))
-save("boop", boop, 0.6)
+    env = swell(tt, 0.018, length, 0.07) * (t >= start)
+    # Soft and steady, a hair of chorus: a panel's tone, not a toy's.
+    return env * (np.sin(2 * np.pi * f * tt) + 0.5 * np.sin(2 * np.pi * (f + 1.5) * tt) + 0.10 * np.sin(2 * np.pi * 2 * f * tt))
+boop = tone(8 * BASE, 0.0, 0.13) + tone(12 * BASE, 0.17, 0.20)          # 440 Hz, then 660 Hz
+boop /= np.max(np.abs(boop))
+# The engine under it, so it comes from the same ship.
+boop += 0.30 * swell(t, 0.05, 0.3, 0.12) * engine(2 * BASE, n, 5, 1.4) / 3
+save("boop", corridor(boop), 0.6)
 
-# ---- The zap when a screen is tapped: a soft, quick spark across a circuit ----
-n = int(SR * 0.14)
+# ---- The zap when a screen is tapped: a fingertip on a console panel, a soft low blip ----
+n = int(SR * 0.11)
 t = np.arange(n) / SR
-f = 520 + 2600 * np.exp(-t / 0.022)                # falls fast from high to low
-phase = 2 * np.pi * np.cumsum(f) / SR
-env = (1 - np.exp(-t / 0.0015)) * np.exp(-t / 0.032)
-buzz = 0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 140 * t))   # a little electric grain
-crackle = looped_noise(n, 1500, 5200, 0.3) * np.exp(-t / 0.012) * 0.35
-zap = env * (np.sin(phase) * buzz + 0.25 * np.sin(2 * phase)) + crackle * (1 - np.exp(-t / 0.001))
-# Soften the top: a short moving average.
-zap = np.convolve(zap, np.ones(5) / 5, mode="same")
-zap[-int(SR * 0.02):] *= np.linspace(1, 0, int(SR * 0.02))
-save("zap", zap, 0.5)
+env = swell(t, 0.004, 0.012, 0.022)
+zap = env * (np.sin(2 * np.pi * 6 * BASE * t) + 0.5 * np.sin(2 * np.pi * 4 * BASE * t) + 0.25 * np.sin(2 * np.pi * 12 * BASE * t))   # 330 Hz over 220 Hz
+zap += 0.12 * lowpass(rng.standard_normal(n), 1800) * np.exp(-t / 0.004)      # the touch itself
+save("zap", corridor(zap, tail=0.14, wet=0.10), 0.5)
 
-# ---- The warp when you go to a new screen: a futuristic zap, a quick rising beam with a shimmer ----
-n = int(SR * 0.34)
+# ---- The warp when you go to a new screen: the engine surges and settles ----
+n = int(SR * 0.62)
 t = np.arange(n) / SR
-f = 260 * (2200 / 260) ** np.clip(t / 0.16, 0, 1)   # sweeps up fast, then holds
-env = (1 - np.exp(-t / 0.004)) * np.exp(-np.clip(t - 0.10, 0, None) / 0.06)
-warp = np.zeros(n)
-for detune, a in [(1.0, 1.0), (1.012, 0.7), (0.5, 0.35)]:   # two beams a hair apart, and one an octave under
-    ph = 2 * np.pi * np.cumsum(f * detune) / SR
-    warp += a * np.sin(ph + 1.6 * np.sin(2 * np.pi * 31 * t))          # a little wobble, like a phaser
-# A glint at the top as it arrives, and a breath of static under it.
-glint = np.exp(-np.clip(t - 0.15, 0, None) / 0.07) * (t >= 0.15) * (0.22 * np.sin(2 * np.pi * 3520 * t) + 0.14 * np.sin(2 * np.pi * 5274 * t))
-static = looped_noise(n, 2000, 7000, 0.4) * np.exp(-t / 0.05) * 0.18
-warp = env * warp + glint + static * (1 - np.exp(-t / 0.002))
-warp = np.convolve(warp, np.ones(4) / 4, mode="same")
-warp[-int(SR * 0.03):] *= np.linspace(1, 0, int(SR * 0.03))
-save("warp", warp, 0.5)
+f = 2 * BASE + BASE * (0.5 - 0.5 * np.cos(np.pi * np.clip(t / 0.34, 0, 1)))   # 110 Hz gliding up to 165 Hz
+env = swell(t, 0.16, 0.30, 0.11)
+warp = lowpass(engine(f, n, 9, 1.1), 1300)
+warp = env * (warp / np.max(np.abs(warp)) + 0.30 * rumble(n))
+save("warp", corridor(warp), 0.5)
 
-# ---- The whoosh when a screen expands or minimizes: air rushing past, rising and falling away ----
-n = int(SR * 0.52)
+# ---- The whoosh when a screen expands or minimizes: a low, deep machine hum (it was rushing air) ----
+n = int(SR * 0.95)
 t = np.arange(n) / SR
-x = rng.standard_normal(n)
-center = 350 * (3600 / 350) ** np.sin(np.pi * np.clip(t / 0.46, 0, 1)) ** 1.3    # the band sweeps up and back down
-# A band-pass whose center moves (a state-variable filter, a sample at a time).
-low = band = 0.0
-whoosh = np.zeros(n)
-for i in range(n):
-    g = 2 * np.sin(np.pi * min(center[i], SR / 6) / SR)
-    low += g * band
-    high = x[i] - low - 0.55 * band
-    band += g * high
-    whoosh[i] = band
-swell = np.sin(np.pi * np.clip(t / 0.5, 0, 1)) ** 1.6
-# Under the air, a faint tone gliding up with it: a starship door, not just wind.
-glide = 0.12 * np.sin(2 * np.pi * np.cumsum(180 + 420 * np.clip(t / 0.3, 0, 1)) / SR) * swell
-whoosh = whoosh / np.max(np.abs(whoosh)) * swell + glide
-whoosh[-int(SR * 0.03):] *= np.linspace(1, 0, int(SR * 0.03))
-save("whoosh", whoosh, 0.5)
+env = swell(t, 0.30, 0.52, 0.16)
+machine = lowpass(engine(BASE, n, 12, 1.0, spread=0.5), 520)
+machine /= np.max(np.abs(machine))
+# A motor's steady shudder, and the deck's rumble with it.
+machine *= 1 + 0.18 * np.sin(2 * np.pi * 27.5 * t)
+whoosh = env * (machine + 0.35 * rumble(n))
+save("whoosh", corridor(whoosh), 0.5)

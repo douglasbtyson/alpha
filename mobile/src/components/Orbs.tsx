@@ -1,8 +1,9 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useMemo, useRef } from "react";
-import { Animated, Easing, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Easing, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { mix, withAlpha } from "../lib/glass";
 import { FLOAT, JOSTLE, ORBS, floatPose, floatTrack, jostleDir, orbBox, orbPose, orbTrack } from "../lib/orbs";
+import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
 
 /** The small spheres on HQ's in-progress line: the same ring, about a third the size. */
@@ -27,12 +28,15 @@ export function Orbs({
   scale,
   floating = false,
   turnable = false,
+  color,
 }: {
   reduceMotion: boolean;
   small?: boolean;
   scale?: number;
   floating?: boolean;
   turnable?: boolean;
+  /** All three in this one color (on a colored button, say), in place of violet, blue and sky. */
+  color?: string;
 }) {
   const c = useColors();
   const t = useRef(new Animated.Value(0)).current;
@@ -56,7 +60,7 @@ export function Orbs({
     [k, floating],
   );
   const size = ORBS.size * k;
-  const colors = [c.hue.violet, c.hue.blue, c.hue.sky];
+  const colors = color ? [color, color, color] : [c.hue.violet, c.hue.blue, c.hue.sky];
 
   /** Floats on from `from` (0–1 of a rise and fall) to the end of it the way they're heading, then round again. */
   const floatOn = (from: number) => {
@@ -159,7 +163,27 @@ export function Orbs({
   );
 }
 
+/** How big the loading spheres are where a spinner used to be: in a line of text or a button, and on a page that is loading. */
+const LOADING = { small: 0.3, large: 0.62 };
+
+/**
+ * troonooz's loading mark (the owner asked in December 2026 for a variation of the three rotating
+ * spheres on every loading screen): the three spheres circling their tilted ring, wherever the
+ * iPhone's own spinner used to turn. `size`: small beside words or in a button, large on a page
+ * that is loading. `color`: all three in one color, as on a colored button. What's loading is said
+ * by the words beside it, so VoiceOver doesn't read the spheres out unless given a `label`.
+ */
+export function LoadingOrbs({ size = "small", color, label, style }: { size?: "small" | "large"; color?: string; label?: string; style?: StyleProp<ViewStyle> }) {
+  const { reduceMotion } = useSettings();
+  return (
+    <View style={[styles.loading, style]} pointerEvents="none" accessible={!!label} accessibilityRole={label ? "progressbar" : undefined} accessibilityLabel={label}>
+      <Orbs reduceMotion={reduceMotion} scale={LOADING[size]} color={color} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  loading: { alignItems: "center", justifyContent: "center" },
   row: { alignItems: "center", paddingTop: 14, paddingBottom: 4 },
   orb: { position: "absolute" },
 });

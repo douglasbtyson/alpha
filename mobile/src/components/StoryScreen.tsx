@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Image, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { PulsingTrio } from "./SectionOrbs";
+import { Orbs } from "./Orbs";
 import { SLAB, StoryArt } from "./HqList";
 import type { makeClient } from "../lib/api";
 import { storyLine } from "../lib/feed";
@@ -191,7 +191,7 @@ export const StoryScreen = forwardRef<StoryHandle, { story: FeedStory; from: Rec
                   </Text>
                 ) : (
                   <View style={styles.waiting} accessible accessibilityRole="progressbar" accessibilityLabel="Reading the story">
-                    <PulsingTrio reduceMotion={reduceMotion} size={9} />
+                    <Orbs reduceMotion={reduceMotion} small />
                     <Text style={[styles.note, { color: c.text2 }]}>Reading the story…</Text>
                   </View>
                 )}

@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { withAlpha } from "../lib/glass";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { LoadingOrbs } from "./Orbs";
 import type { Tone } from "../lib/labels";
 import { useColors } from "../lib/theme";
 
@@ -74,7 +75,7 @@ export function Button({
       disabled={disabled || busy}
       style={({ pressed }) => [styles.button, { backgroundColor: bg, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }, style]}
     >
-      {busy ? <ActivityIndicator color={fg} /> : <Text style={[styles.buttonText, { color: fg }]}>{title}</Text>}
+      {busy ? <LoadingOrbs color={fg} /> : <Text style={[styles.buttonText, { color: fg }]}>{title}</Text>}
     </Pressable>
   );
 }

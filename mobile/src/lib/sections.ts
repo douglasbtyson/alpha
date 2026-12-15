@@ -115,8 +115,8 @@ export const TRIO = {
   friction: 3.2,
   tension: 150,
   /** Moving between the middle (at rest) and the right (a review in progress), and changing section (ms). */
-  moveMs: 320,
-  chooseMs: 220,
+  moveMs: 640,
+  chooseMs: 440,
   /** Points a round is sampled at, for the animation. */
   samples: 30,
 } as const;

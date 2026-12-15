@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Image, LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native";
+import { LoadingOrbs } from "./Orbs";
 import type { Client } from "../lib/api";
 import { AI_VALUE_NOTE, BATCH, loadFinds, loadMore, loadMorePosts, moreState, productRows, refreshPosts, remembered, rowTag, trendingItems, valueText, type ProductRow } from "../lib/finds";
 import { withAlpha } from "../lib/glass";
@@ -49,7 +50,7 @@ function Waiting({ text }: { text: string }) {
   const c = useColors();
   return (
     <View style={styles.waiting} accessible accessibilityLabel={text}>
-      <ActivityIndicator color={c.link} />
+      <LoadingOrbs />
       <Text style={[styles.waitText, { color: c.text2 }]}>{text}</Text>
     </View>
   );
@@ -71,7 +72,7 @@ function MoreButton({ label, enabled, loading, hint, onPress }: { label: string;
         { borderColor: withAlpha(c.link, 0.55), backgroundColor: withAlpha(c.link, pressed ? 0.22 : 0.1), opacity: enabled || loading ? 1 : 0.5 },
       ]}
     >
-      {loading ? <ActivityIndicator size="small" color={c.link} /> : null}
+      {loading ? <LoadingOrbs /> : null}
       <Text style={[styles.moreText, { color: c.link }]}>{label}</Text>
     </Pressable>
   );
@@ -90,7 +91,7 @@ function useShowMore<T>(load: () => Promise<T | null>, set: (v: T) => void, coun
     try {
       const before = count(current);
       const next = await load();
-      if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(220, "easeInEaseOut", "opacity"));
+      if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(440, "easeInEaseOut", "opacity"));
       if (next) {
         set(next);
         setLastAdded(count(next) - before);

@@ -1,6 +1,7 @@
 import { Stack, router, useFocusEffect, useRoute } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { LoadingOrbs } from "./Orbs";
 import { CheckTree } from "./CheckTree";
 import { ImageViewer } from "./ImageViewer";
 import { MatchView } from "./Progress";
@@ -186,7 +187,7 @@ function Phase({
       if (alongArm.current) return <Scoop id={id} state={state} client={client} onChanged={reload} />;
       return (
         <View style={[styles.page, styles.center]}>
-          <ActivityIndicator color={c.accent} size="large" />
+          <LoadingOrbs size="large" />
         </View>
       );
     // The same screen while it runs and once it's done, so it keeps growing instead of starting over.
