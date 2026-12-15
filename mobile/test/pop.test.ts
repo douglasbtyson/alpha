@@ -37,7 +37,7 @@ describe("a review popping out of its row", () => {
   it("pulls the list back and dims it, and it's gone once the review is there", () => {
     expect(hqAt(0)).toEqual({ scale: 1, opacity: 1 });
     expect(hqAt(1).scale).toBeCloseTo(STORY.behindScale);
-    expect(hqAt(1).opacity).toBe(0);
+    expect(hqAt(1).opacity).toBeCloseTo(POP.behind);
     const mid = hqAt(STORY.fadeFrom).opacity;
     expect(mid).toBeGreaterThan(STORY.behind - 0.01);
     expect(mid).toBeLessThan(0.5);

@@ -32,6 +32,8 @@ export const POP = {
   headH: 96,
   /** The review's screen hangs this far below the top of its page (Tree3D's PAD_TOP). */
   padTop: 14,
+  /** How solid a popup review's glass is, so the list behind doesn't show through its words (a story's is 0.95). */
+  solid: 0.95,
   /** The corners of the review's glass screen (points). */
   corner: 16,
 };
@@ -62,10 +64,14 @@ export function headRect(scoop: Box, width: number, headH?: number | null): Rect
   return { x: TRAVEL.edge, y: scoop.top + POP.padTop, w: Math.max(1, width - 2 * TRAVEL.edge), h };
 }
 
-/** HQ's page at `p`: it pulls back a little and dims behind the growing screen, as behind a story, and is gone once the review is there. */
+/**
+ * HQ's page at `p`: it pulls back a little and dims behind the growing screen, as behind a story,
+ * and stays there, dimmed, behind the open review (the review's page draws it so: the owner asked
+ * in December 2026 for review popups to match a story's, the list still showing behind).
+ */
 export function hqAt(p: number): { scale: number; opacity: number } {
   const e = popEase(p);
-  return { scale: lerp(1, POP.behindScale, e), opacity: lerp(1, POP.behind, e) * (1 - last(p)) };
+  return { scale: lerp(1, POP.behindScale, e), opacity: lerp(1, POP.behind, e) };
 }
 
 /** What the review's screen holds at `p`: in its place throughout, fading in over the last part of the growing. */

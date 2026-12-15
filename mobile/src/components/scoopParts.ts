@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { runningTitle } from "../lib/banner";
+import { withAlpha } from "../lib/glass";
+import { POP } from "../lib/pop";
 import { OVERALL, auditTime, label, scoreText, scoreTone } from "../lib/labels";
 import { stepsFrom } from "../lib/progress";
 import { scorePaint } from "../lib/scoreColor";
@@ -73,6 +75,11 @@ export function glassOf(kind: "products" | "posts" | "nothing", c: Colors): stri
   return kind === "products" ? c.kind.products.border : kind === "posts" ? c.kind.posts.border : undefined;
 }
 
+/** What a popup review's glass is filled with: its page's color, nearly solid, as a story's screen is (`glassFill` on the head). */
+export function glassFillOf(kind: "products" | "posts" | "nothing", c: Colors): string | undefined {
+  return kind === "nothing" ? undefined : withAlpha(c.kind[kind].bg, POP.solid);
+}
+
 type Picture = { uri: string; headers?: Record<string, string> };
 
 /** Where a review's portrait is loaded from (the upright picture of its subject), when your troonooz server has portraits. */
@@ -90,6 +97,7 @@ export function finishedHead(record: AnalysisRecord, tree: Tree, c: Colors, onOp
     color: paint.color,
     soft: paint.soft,
     glass: glassOf(recordKind(record), c),
+    glassFill: glassFillOf(recordKind(record), c),
     subject: root.subject,
     // The verdict in words, next to the score (the only score the review shows), then how sure and when.
     sub: verdictLine(root),
@@ -117,6 +125,7 @@ export function summaryHead(summary: RecordSummary | null, image: { uri: string;
     color: paint.color,
     soft: paint.soft,
     glass: glassOf(scoopKind(summary), c),
+    glassFill: glassFillOf(scoopKind(summary), c),
     subject: auditTitle(summary),
     sub: verdict,
     subColor: paint.color,

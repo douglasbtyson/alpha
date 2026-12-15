@@ -1,7 +1,7 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
 import { headOnly } from "./Tree3D";
-import { glassLook } from "../lib/glass";
+import { glassLook, withAlpha } from "../lib/glass";
 import { POP, frameAt, headRect, hqAt, rowRect, scoopAt } from "../lib/pop";
 import { keptLayout } from "../lib/scoopCache";
 import { useColors } from "../lib/theme";
@@ -151,15 +151,34 @@ function motionOf(scene: Scene, side: "hq" | "scoop", p: Animated.Value, width: 
  * behind pulls back a little and dims, what it holds fades in over the last part of the growing,
  * and the review then unfolds. Going back runs it backward. At rest, just the page, as it is.
  */
-export function TravelLayer({ travel, width, other, children }: { travel: Travel; width: number; other?: ReactNode; spark?: boolean; children: ReactNode }) {
+export function TravelLayer({
+  travel,
+  width,
+  other,
+  behind,
+  children,
+}: {
+  travel: Travel;
+  width: number;
+  other?: ReactNode;
+  spark?: boolean;
+  /** On a review's page: where HQ's stand-in sits at rest, in the page's points. It stays behind the open review, pulled back and dimmed, as the list stays behind an open story. */
+  behind?: { top: number; h: number } | null;
+  children: ReactNode;
+}) {
   const c = useColors();
   const { scene, p, side } = travel;
   const m = useMemo(() => (scene ? motionOf(scene, side, p, width) : null), [scene, side, p, width]);
   const kind = scene?.trip.side === 1 ? c.kind.products : c.kind.posts;
   // The same glass as the review's own screen (Tree3D's SubjectBox), so one becomes the other.
   const look = glassLook(kind.border, c.glass, "normal");
+  const fill = withAlpha(kind.bg, POP.solid);
   const stand = m ? (
     <Animated.View key="other" pointerEvents="none" style={[styles.other, { top: m.other.top, width, height: m.other.h }, side === "hq" ? m.scoop : m.hq]}>
+      <Quietly>{other}</Quietly>
+    </Animated.View>
+  ) : behind && side === "scoop" ? (
+    <Animated.View key="other" pointerEvents="none" style={[styles.other, { top: behind.top, width, height: behind.h, opacity: POP.behind, transform: [{ scale: POP.behindScale }] }]}>
       <Quietly>{other}</Quietly>
     </Animated.View>
   ) : null;
@@ -172,17 +191,17 @@ export function TravelLayer({ travel, width, other, children }: { travel: Travel
         {children}
       </Animated.View>
       {/* The glass screen growing out of the row (under what it holds, which fades in over it). */}
-      {m && side === "hq" ? frameOf(m, look) : null}
+      {m && side === "hq" ? frameOf(m, look, fill) : null}
       {side === "hq" ? stand : null}
-      {m && side === "scoop" ? frameOf(m, look) : null}
+      {m && side === "scoop" ? frameOf(m, look, fill) : null}
     </View>
   );
 }
 
-function frameOf(m: ReturnType<typeof motionOf>, look: ReturnType<typeof glassLook>) {
+function frameOf(m: ReturnType<typeof motionOf>, look: ReturnType<typeof glassLook>, fill: string) {
   return (
     <Animated.View key="frame" pointerEvents="none" style={[styles.other, m.frameBox, m.frame]}>
-      <View style={[StyleSheet.absoluteFill, styles.glass, { backgroundColor: look.fill, backgroundImage: look.sheen, borderColor: look.border, boxShadow: look.shadow }]} />
+      <View style={[StyleSheet.absoluteFill, styles.glass, { backgroundColor: fill, backgroundImage: look.sheen, borderColor: look.border, boxShadow: look.shadow }]} />
     </Animated.View>
   );
 }
