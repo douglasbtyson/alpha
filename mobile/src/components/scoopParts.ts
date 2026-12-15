@@ -5,7 +5,7 @@ import { stepsFrom } from "../lib/progress";
 import { scorePaint } from "../lib/scoreColor";
 import type { Colors } from "../lib/theme";
 import { UNNAMED_TITLE, auditTitle, titleOf } from "../lib/title";
-import { draftBrief, verdictLine, type Brief, type LiveStep, type Tree } from "../lib/tree";
+import { draftBrief, recordKind, scoopKind, verdictLine, type Brief, type LiveStep, type Tree } from "../lib/tree";
 import type { ActiveJob, AnalysisRecord, RecordSummary } from "../lib/types";
 import type { CheckState } from "../lib/useCheck";
 import type { TreeHead } from "./CheckTree";
@@ -64,6 +64,15 @@ export function runningParts(running: Running, now: number, c: Colors): { head: 
   return { head, brief: draftBrief(draft, steps, tone ?? "neutral") };
 }
 
+/**
+ * The color of a review's glass screen: that of its page, blue for a post review and purple for a
+ * product review, like its row there (the owner asked for this in December 2026, keeping the score
+ * in its own color); one with nothing to verify keeps the score's gray.
+ */
+export function glassOf(kind: "products" | "posts" | "nothing", c: Colors): string | undefined {
+  return kind === "products" ? c.kind.products.border : kind === "posts" ? c.kind.posts.border : undefined;
+}
+
 type Picture = { uri: string; headers?: Record<string, string> };
 
 /** Where a review's portrait is loaded from (the upright picture of its subject), when your troonooz server has portraits. */
@@ -80,6 +89,7 @@ export function finishedHead(record: AnalysisRecord, tree: Tree, c: Colors, onOp
     value: root.value,
     color: paint.color,
     soft: paint.soft,
+    glass: glassOf(recordKind(record), c),
     subject: root.subject,
     // The verdict in words, next to the score (the only score the review shows), then how sure and when.
     sub: verdictLine(root),
@@ -106,6 +116,7 @@ export function summaryHead(summary: RecordSummary | null, image: { uri: string;
     value,
     color: paint.color,
     soft: paint.soft,
+    glass: glassOf(scoopKind(summary), c),
     subject: auditTitle(summary),
     sub: verdict,
     subColor: paint.color,

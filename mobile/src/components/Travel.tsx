@@ -1,9 +1,11 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
-import { glassLook, withAlpha } from "../lib/glass";
-import { POP, frameAt, hqAt, pageRect, rowRect, scoopAt } from "../lib/pop";
+import { headOnly } from "./Tree3D";
+import { glassLook } from "../lib/glass";
+import { POP, frameAt, headRect, hqAt, rowRect, scoopAt } from "../lib/pop";
+import { keptLayout } from "../lib/scoopCache";
 import { useColors } from "../lib/theme";
-import { sampled, type Box, type Trip } from "../lib/travel";
+import { sampled, scoopLook, type Box, type Trip } from "../lib/travel";
 
 /**
  * The move between HQ and a review, as the screen it starts on draws it: since mid-December 2026
@@ -99,7 +101,7 @@ export function useTravel(side: "hq" | "scoop"): Travel {
     [p],
   );
   const play = useCallback(
-    (to: number, ms: number = POP.ms) =>
+    (to: number, ms: number = to >= 0.5 ? POP.openMs : POP.closeMs) =>
       new Promise<boolean>((resolve) => {
         Animated.timing(p, { toValue: to, duration: ms, easing: Easing.linear, useNativeDriver: true }).start(({ finished }) => resolve(finished));
       }),
@@ -118,14 +120,14 @@ function motionOf(scene: Scene, side: "hq" | "scoop", p: Animated.Value, width: 
   const { trip, box } = scene;
   const curve = (f: (q: number) => number) => p.interpolate({ ...sampled(f, 32), extrapolate: "clamp" });
   const from = rowRect(trip, width);
-  const to = pageRect(trip.scoop, width);
+  // Where the review's screen sits, folded to its headline (as tall as it was last measured, if it has been seen).
+  const to = headRect(trip.scoop, width, headOnly(keptLayout(trip.id ?? scoopLook("main")?.id))?.boxH);
   // The other screen's page, in this page's own points.
   const there = side === "hq" ? trip.scoop : trip.hq;
   return {
     hq: { opacity: curve((q) => hqAt(q).opacity), transform: [{ scale: curve((q) => hqAt(q).scale) }] },
-    scoop: { opacity: curve((q) => scoopAt(q, trip).opacity), transform: [{ translateY: curve((q) => scoopAt(q, trip).y) }, { scale: curve((q) => scoopAt(q, trip).scale) }] },
+    scoop: { opacity: curve((q) => scoopAt(q).opacity) },
     other: { top: there.top - box.top, h: there.h },
-    // The glass screen, laid out over the review's page.
     frameBox: { left: to.x, top: to.y - box.top, width: to.w, height: to.h },
     frame: {
       opacity: curve((q) => frameAt(q, from, to).opacity),
@@ -141,19 +143,21 @@ function motionOf(scene: Scene, side: "hq" | "scoop", p: Animated.Value, width: 
 
 /**
  * A screen's page, drawn while a review pops out of its row on HQ or goes back into it (the owner
- * asked for this in mid-December 2026, in place of the view traveling along an arm between them;
- * lib/pop.ts): the page itself (`children`) and the other screen's stand-in (`other`), each where
- * it sits on the phone. HQ's list pulls back a little and fades behind; a glass screen in the
- * row's color (blue for a post review, purple for a product review) grows out of the row over the
- * page; and the review's headline lifts out of the row and rises to its place, where the review
- * unfolds. Going back runs it backward. At rest, just the page, as it is.
+ * asked for this in mid-December 2026, in place of the view traveling along an arm between them,
+ * and then for it to match a story's popup more closely; lib/pop.ts): the page itself (`children`)
+ * and the other screen's stand-in (`other`), each where it sits on the phone. As with a story on
+ * HQ's feed: the review's glass screen, the color of its row (blue for a post review, purple for
+ * a product review), grows out of the row to its place at the top of the page while the list
+ * behind pulls back a little and dims, what it holds fades in over the last part of the growing,
+ * and the review then unfolds. Going back runs it backward. At rest, just the page, as it is.
  */
 export function TravelLayer({ travel, width, other, children }: { travel: Travel; width: number; other?: ReactNode; spark?: boolean; children: ReactNode }) {
   const c = useColors();
   const { scene, p, side } = travel;
   const m = useMemo(() => (scene ? motionOf(scene, side, p, width) : null), [scene, side, p, width]);
   const kind = scene?.trip.side === 1 ? c.kind.products : c.kind.posts;
-  const look = glassLook(kind.border, c.glass, "strong");
+  // The same glass as the review's own screen (Tree3D's SubjectBox), so one becomes the other.
+  const look = glassLook(kind.border, c.glass, "normal");
   const stand = m ? (
     <Animated.View key="other" pointerEvents="none" style={[styles.other, { top: m.other.top, width, height: m.other.h }, side === "hq" ? m.scoop : m.hq]}>
       <Quietly>{other}</Quietly>
@@ -167,13 +171,19 @@ export function TravelLayer({ travel, width, other, children }: { travel: Travel
       <Animated.View key="page" pointerEvents="box-none" style={[styles.page, m ? (side === "hq" ? m.hq : m.scoop) : null]}>
         {children}
       </Animated.View>
-      {m ? (
-        <Animated.View key="frame" pointerEvents="none" style={[styles.other, m.frameBox, m.frame]}>
-          <View style={[StyleSheet.absoluteFill, styles.glass, { backgroundColor: withAlpha(kind.bg, c.isDark ? 0.5 : 0.6), backgroundImage: look.sheen, borderColor: kind.border, boxShadow: look.shadow }]} />
-        </Animated.View>
-      ) : null}
+      {/* The glass screen growing out of the row (under what it holds, which fades in over it). */}
+      {m && side === "hq" ? frameOf(m, look) : null}
       {side === "hq" ? stand : null}
+      {m && side === "scoop" ? frameOf(m, look) : null}
     </View>
+  );
+}
+
+function frameOf(m: ReturnType<typeof motionOf>, look: ReturnType<typeof glassLook>) {
+  return (
+    <Animated.View key="frame" pointerEvents="none" style={[styles.other, m.frameBox, m.frame]}>
+      <View style={[StyleSheet.absoluteFill, styles.glass, { backgroundColor: look.fill, backgroundImage: look.sheen, borderColor: look.border, boxShadow: look.shadow }]} />
+    </Animated.View>
   );
 }
 

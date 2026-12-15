@@ -6,7 +6,7 @@ import { goToMyScoops } from "../components/TopBar";
 import { Body, Button, Card, LinkLine } from "../components/ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import { keptSearch, searchResults } from "../lib/scoopFilter";
-import { inSection, keptSection, showsFeed } from "../lib/sections";
+import { inSection, keepSection, keptSection, sectionOf, showsFeed } from "../lib/sections";
 import { openTailscale } from "../lib/setupActions";
 import { hqLook, keepHqLook } from "../lib/travel";
 import { useSettings } from "../lib/settings";
@@ -15,13 +15,21 @@ import { useColors } from "../lib/theme";
 import type { ActiveJob } from "../lib/types";
 import { usePickCheck } from "../lib/usePickCheck";
 
+/**
+ * Whether troonooz has opened on HQ yet since it was started: it does once, on the section the
+ * newest review is in (below). After that, coming to this screen shows the newest review as before.
+ */
+let openedOnHq = false;
+
 /** The review to show for a job from the server's list: its report once done, else the job itself. */
 function checkOf(job: ActiveJob): string {
   return job.status === "done" ? (job.result?.report_id ?? job.id) : job.id;
 }
 
 /**
- * troonooz opens straight into a review in 3D: the most recent one that has ended. A review in progress
+ * troonooz opens on HQ, on the section the newest review is in (Posts or Products), once this
+ * screen has the list of reviews (the owner asked for this in December 2026). Come to again later,
+ * it shows a review in 3D, the most recent one that has ended, as it used to on opening. A review in progress
  * shows on HQ's top line instead, with no screen of its own (the owner asked for this in December
  * 2026), and the app goes there when one starts (`AutoOpen` in _layout.tsx). HQ (the list of
  * reviews) and Settings are in the title bar.
@@ -40,11 +48,22 @@ export default function Home() {
       // The whole list (a few kilobytes), so HQ opens with it at once, and can be drawn, whole,
       // during the move to it before it has ever been opened (lib/travel.ts).
       const list = await client.reports(50);
+      // troonooz opens on the page the last review is on, Posts or Products, where it can be popped
+      // out of its row; HQ's stories are preloaded behind it (the owner asked for this in December
+      // 2026, in place of opening on the newest review itself).
+      const opening = !openedOnHq && list.length > 0 && !hqLook().open;
+      if (opening) keepSection(sectionOf(list[0]!));
       if (!hqLook().open) {
         const search = keptSearch();
         const listed = search.trim() ? searchResults(list, null, search) : list;
         // (HQ's own section shows the Trending feed, not reviews.)
         keepHqLook({ reports: list, rows: showsFeed(keptSection()) ? [] : listed.filter((r) => inSection(r, keptSection())) });
+      }
+      if (opening) {
+        openedOnHq = true;
+        // (`via`: it opens with no slide of its own.)
+        router.replace({ pathname: "/history", params: { via: "open" } });
+        return;
       }
       setLatest(list[0]?.id ?? null);
       setError(null);
