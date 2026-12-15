@@ -58,6 +58,12 @@ export interface Head3D {
    * the score and the verdict under the title keep the score's color).
    */
   glass?: string;
+  /**
+   * What the review's glass, its children's and their screens' is filled with when the review is a
+   * popup over its page, like a story's on HQ's feed: the page's color, nearly solid, so the list
+   * behind doesn't show through the words (the owner asked for this in December 2026).
+   */
+  glassFill?: string;
   /** What was reviewed. */
   subject: string;
   /** A small line under the subject (while reviewing: how long it has taken; once done: the verdict in words). */
@@ -1039,7 +1045,7 @@ export function Tree3D({
         <View
           style={[
             styles.sheet,
-            { left, top, width: w, height: h, borderRadius: corner, backgroundColor: look.fill, backgroundImage: look.sheen, boxShadow: look.shadow, transform: turn(pose), transformOrigin: origin },
+            { left, top, width: w, height: h, borderRadius: corner, backgroundColor: head.glassFill ?? look.fill, backgroundImage: look.sheen, boxShadow: look.shadow, transform: turn(pose), transformOrigin: origin },
           ]}
         >
           <View style={[styles.clip, { borderRadius: corner }]}>
@@ -1149,6 +1155,7 @@ export function Tree3D({
           opacity={ko2}
           on={on}
           pressedIn={pulse === q.k.id}
+          fill={head.glassFill}
           onPress={() => (kid === q.k.id ? tapOpenKid(q.k.id) : chooseKid(q.k.id))}
         />,
       );
@@ -1207,7 +1214,7 @@ export function Tree3D({
               width: w,
               height: h,
               borderRadius: corner,
-              backgroundColor: look.fill,
+              backgroundColor: head.glassFill ?? look.fill,
               backgroundImage: look.sheen,
               boxShadow: glow > 0.01 ? `${look.shadow}, 0px 0px ${(24 * glow).toFixed(1)}px ${(3 * glow).toFixed(1)}px ${withAlpha(c.hue.blue, 0.7 * glow)}` : look.shadow,
               transform: turn(pose),
@@ -1374,6 +1381,7 @@ function ChildBox({
   opacity = 1,
   on = 0,
   pressedIn = false,
+  fill,
   onPress,
 }: {
   kid: Kid3D;
@@ -1386,6 +1394,8 @@ function ChildBox({
   on?: number;
   /** Shown pressed in, as it is while a finger is on it (after a tap on the open child). */
   pressedIn?: boolean;
+  /** What its glass is filled with, when its review is a popup over its page (the review's `glassFill`). */
+  fill?: string;
   onPress(): void;
 }) {
   const c = useColors();
@@ -1414,7 +1424,7 @@ function ChildBox({
             top,
             width,
             height,
-            backgroundColor: look.fill,
+            backgroundColor: fill ?? look.fill,
             backgroundImage: look.sheen,
             borderColor: look.border,
             borderWidth: lerp(1.5, 2.5, on),
@@ -1525,7 +1535,7 @@ function SubjectBox({
             left,
             top,
             width,
-            backgroundColor: look.fill,
+            backgroundColor: head.glassFill ?? look.fill,
             backgroundImage: look.sheen,
             borderColor: look.border,
             boxShadow: look.shadow,

@@ -105,7 +105,7 @@ export function CheckTree({
   ready = true,
 }: Props) {
   const c = useColors();
-  const { width } = useWindowDimensions();
+  const { width, height: pageH } = useWindowDimensions();
   const widthNow = useRef(width);
   widthNow.current = width;
   const insets = useSafeAreaInsets();
@@ -381,10 +381,19 @@ export function CheckTree({
   const badge = (k: TreeKid) => (k.id === "ask" ? (ask?.refocus ? "Ask troonooz, or correct what this review is about" : "Ask troonooz about this review") : undefined);
 
   const scene = travel.scene;
+  // A finished post or product review is a popup over its page.
+  const popup = Boolean(hqId) && Boolean(head.glassFill);
   return (
     <View ref={page} style={styles.flex} onLayout={() => measurePage()} {...swipePan.panHandlers}>
       <StarField reduceMotion={reduceMotion} sky={sky} />
-      <TravelLayer travel={travel} width={width} spark={!reduceMotion} other={scene ? <HqStandIn scroll={scene.trip.hqScroll} height={scene.trip.hq.h} /> : null}>
+      {/* Its page (the list on Posts or Products) stays behind the open review, pulled back and dimmed, as the list stays behind an
+          open story on HQ's feed (the owner asked for review popups to match in December 2026). */}
+      <TravelLayer
+        travel={travel}
+        width={width}
+        behind={popup ? { top: 0, h: hqLook().box?.h ?? pageH } : null}
+        other={scene ? <HqStandIn scroll={scene.trip.hqScroll} height={scene.trip.hq.h} /> : popup ? <HqStandIn scroll={hqLook().scroll} height={hqLook().box?.h ?? pageH} /> : null}
+      >
       <ScrollView
         ref={scroll}
         style={styles.flex}
@@ -473,6 +482,23 @@ export function CheckTree({
             if (hqId && ready) keepLayout(hqId, layout);
           }}
         />
+        {/* A ✕ on the popup's top right corner, as on a story's: it minimizes the review back into its row. */}
+        {popup ? (
+          <Animated.View pointerEvents={collapsed ? "none" : "box-none"} style={[styles.closeAt, { opacity: footShown }]}>
+            <Pressable
+              onPress={() => {
+                tap(null);
+                void goToMyScoops();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Close this review"
+              hitSlop={10}
+              style={({ pressed }) => [styles.closeBtn, { borderColor: withAlpha(c.text, 0.35), backgroundColor: withAlpha(c.isDark ? "#0a101c" : "#ffffff", 0.92), opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Text style={[styles.closeText, { color: c.text2 }]}>✕</Text>
+            </Pressable>
+          </Animated.View>
+        ) : null}
       </ScrollView>
       {footer ? (
         <Animated.View pointerEvents={collapsed ? "none" : "box-none"} style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 10), opacity: footShown }]}>
@@ -833,6 +859,10 @@ const styles = StyleSheet.create({
   headLabel: { paddingLeft: 10, paddingTop: 12, paddingBottom: 4 },
   topicTitle: { fontSize: 18, fontWeight: "800", lineHeight: 23 },
   close: { fontSize: 16, paddingTop: 18, paddingLeft: 8, width: 26 },
+  // The popup's ✕ sits on the top right corner of the review's glass.
+  closeAt: { position: "absolute", top: 2, right: 3 },
+  closeBtn: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  closeText: { fontSize: 13, fontWeight: "700", lineHeight: 16 },
   railCol: { width: RAIL_W, paddingTop: 8 },
   bubble: { width: BUBBLE, height: BUBBLE, borderRadius: BUBBLE / 2, borderWidth: 3, alignItems: "center", justifyContent: "center" },
   lifted: { boxShadow: "0px 3px 6px rgba(0, 0, 0, 0.16)" },
