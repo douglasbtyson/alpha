@@ -1,6 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
+  Image,
   Animated,
   Easing,
   LayoutAnimation,
@@ -777,25 +778,29 @@ export default function History() {
         keepFeed(answer);
         setFeed(answer);
         setFeedError(null);
+        // Their pictures too, so HQ's section shows whole the moment it's chosen.
+        for (const s of answer.stories) if (s.image) void Image.prefetch(s.image).catch(() => {});
       } catch (err) {
         setFeedError(feedProblem(err as { message?: string; status?: number }));
       }
     },
     [client],
   );
+  // Also while Posts or Products shows: troonooz opens on one of those, and HQ's stories are
+  // preloaded behind it (the owner asked for this in December 2026).
   const onFeed = section === "hq";
   useFocusEffect(
     useCallback(() => {
-      if (onFeed) void loadFeed();
-    }, [onFeed, loadFeed]),
+      void loadFeed();
+    }, [loadFeed]),
   );
   useEffect(() => {
-    if (!onFeed || !feed?.finding) return;
+    if (!feed?.finding) return;
     const timer = setTimeout(() => {
       if (navigation.isFocused()) void loadFeed();
     }, FEED_POLL_MS);
     return () => clearTimeout(timer);
-  }, [onFeed, feed, loadFeed, navigation]);
+  }, [feed, loadFeed, navigation]);
   // Tapping a story opens it (the owner asked for this in December 2026): its screen grows out of
   // its row across the page, with 2-4 bullets on what it says and, at its bottom, the headlines
   // contrasting sources used, each a link (`StoryScreen`, lib/story.ts). The list behind pulls back and dims.

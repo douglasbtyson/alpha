@@ -52,6 +52,12 @@ export interface Head3D {
   value: string;
   color: string;
   soft: string;
+  /**
+   * The color of the review's glass screen, when it isn't the score's: the color of its page, blue
+   * for a post review and purple for a product review (the owner asked for this in December 2026;
+   * the score and the verdict under the title keep the score's color).
+   */
+  glass?: string;
   /** What was reviewed. */
   subject: string;
   /** A small line under the subject (while reviewing: how long it has taken; once done: the verdict in words). */
@@ -1495,7 +1501,7 @@ function SubjectBox({
     loop.start();
     return () => loop.stop();
   }, [pulse, head.working, reduceMotion]);
-  const look = glassLook(head.color, c.glass, head.working ? "strong" : "normal");
+  const look = glassLook(head.glass ?? head.color, c.glass, head.working ? "strong" : "normal");
   const left = x - width / 2;
   // Folding, its height is worked out (so the arms under it stay on its edge), not waited for.
   const boxH = clip !== undefined && parts.current.head > 0 ? 2 * BOX_BORDER + parts.current.head + clip : h;

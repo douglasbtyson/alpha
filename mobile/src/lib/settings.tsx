@@ -49,7 +49,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         if (!alive) return;
         setServerState(origin);
         setTokenState(t || null);
-        if (m === "quick" || m === "thorough") setModeState(m);
+        // (Reviews from the app are quick: Settings no longer offers thorough ones, the owner asked to remove that in December 2026, so one chosen earlier isn't kept.)
+        void m;
       } finally {
         if (alive) setReady(true);
       }
