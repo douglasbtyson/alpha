@@ -108,6 +108,13 @@ export const MAX_TRENDING_POSTS = 5;
 /** The most alternatives of either kind (what the schema asks for). */
 export const MAX_ALTERNATIVES = MAX_TRENDING_POSTS;
 
+/**
+ * The most Top Sources at the bottom of a post review's briefing (the owner asked for them in
+ * December 2026): the sources that give the best account of the story. A product review has Top
+ * Alternatives there instead: its alternatives, trustworthy vendors (at most `MAX_SIMILAR_PRODUCTS`).
+ */
+export const MAX_TOP_SOURCES = 3;
+
 /** The suggested questions under Ask AI. */
 export const MAX_QUESTIONS = 3;
 
@@ -277,14 +284,14 @@ const AlternativeSchema = z.object({
   name: z
     .string()
     .describe(
-      'For a similar product: the product, store, or seller, in 1-4 words (under 30 characters), e.g. "Apple Store", "Best Buy". For a trending post: the page\'s or post\'s own headline, or what the post says, shortened if needed (under 70 characters), e.g. "Photo of shark on flooded highway is fake".',
+      'For a top alternative: the vendor, in 1-4 words (under 30 characters), e.g. "Apple Store", "Best Buy". For a trending post: the page\'s or post\'s own headline, or what the post says, shortened if needed (under 70 characters), e.g. "Photo of shark on flooded highway is fake".',
     ),
   why: z
     .string()
     .describe(
-      'For a similar product: why it is a better choice, specific and concrete, in about 8 words (under 55 characters), e.g. "Official seller; same iPad from $329". For a trending post: who posted it and what it adds, in about 8 words, e.g. "AP News: traces the photo to a 2011 hurricane", "r/weather on Reddit: locals post the real flood".',
+      'For a top alternative: why it can be trusted, specific and concrete, in about 8 words (under 55 characters), e.g. "Official seller; same iPad from $329", "Selling electronics since 1966; easy returns". For a trending post: who posted it and what it adds, in about 8 words, e.g. "AP News: traces the photo to a 2011 hurricane", "r/weather on Reddit: locals post the real flood".',
     ),
-  url: z.string().describe('Its page from your research (the product, the store, the article, or the post). "" if none.'),
+  url: z.string().describe('Its page from your research (the vendor\'s website or its page for the product, the article, or the post). "" if none.'),
 });
 
 export const ReportSchema = z.object({
@@ -380,10 +387,15 @@ export const ReportSchema = z.object({
     .describe("The most important reassuring signals across news, seller, product, and media (at most 5). Each one a plain string (not an object like red_flags): a short phrase that fits on one line of a phone, about 6 words (under 40 characters). [] if none."),
   recommendations: z.array(z.string()).describe("Concrete next steps for the reader (1-3), under 12 words each."),
   sources: z.array(SourceSchema).describe("The sources your verdict relies on."),
+  top_sources: z
+    .array(z.string())
+    .describe(
+      `Shown at the bottom of the briefing as Top Sources, for a post, article, claim, image, or story: the URLs of up to ${MAX_TOP_SOURCES} of your sources (each exactly as in sources) that give the best account of this story, the fullest and most reliable first (original reporting, a fact-check, an official statement), each from a different outlet. [] when something is sold or promoted, or when no source gives an account of it.`,
+    ),
   alternatives: z
     .array(AlternativeSchema)
     .describe(
-      `Shown as Similar Products or Trending Posts, best first. When something is sold or promoted, Similar Products (at most ${MAX_SIMILAR_PRODUCTS}): trustworthy alternatives, such as the official store, a reputable retailer, or a better-reviewed product; only real, well-known ones you are confident about. Otherwise, for a post, article, claim, image, or story, Trending Posts (3-${MAX_TRENDING_POSTS} when your research found them): pages and social posts people are sharing now, every one about a different but similar story (the same kind of claim or event elsewhere, a related story, the wider topic), none about this same story, at most 2 from any one source, from news pages, fact-checks, and posts or threads on X, Reddit, TikTok, YouTube, Instagram, Facebook, the most widely shared first, each a real page your research found, with its URL. [] if none.`,
+      `Shown as Top Alternatives or Trending Posts, best first. When something is sold or promoted, Top Alternatives (at most ${MAX_SIMILAR_PRODUCTS}), shown at the bottom of the briefing: vendors with a long, trustworthy history where the reader could buy this or something like it, such as the brand's official store or a long-established, well-reviewed retailer, each a different vendor, never the seller under review; only real, well-known ones you are confident about. Otherwise, for a post, article, claim, image, or story, Trending Posts (3-${MAX_TRENDING_POSTS} when your research found them): pages and social posts people are sharing now, every one about a different but similar story (the same kind of claim or event elsewhere, a related story, the wider topic), none about this same story, at most 2 from any one source, from news pages, fact-checks, and posts or threads on X, Reddit, TikTok, YouTube, Instagram, Facebook, the most widely shared first, each a real page your research found, with its URL. [] if none.`,
     ),
   questions: z
     .array(z.string())
@@ -481,6 +493,31 @@ export function otherFoci(foci: string[] | undefined, subject: string): string[]
   return out.slice(0, MAX_OTHER_FOCI);
 }
 
+/** Two addresses for the same page: without the scheme, "www.", anything after "#", or a slash at the end. */
+const pageKey = (url: string) =>
+  url
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\/(www\.)?/, "")
+    .replace(/#.*$/, "")
+    .replace(/\/+$/, "");
+
+/**
+ * The Top Sources at the bottom of a post review's briefing: at most three of the report's own
+ * sources, as their addresses are written there, none twice. None for something sold or promoted,
+ * which has Top Alternatives there instead.
+ */
+function topSources(report: Report): string[] {
+  if (sellsSomething(report)) return [];
+  const own = new Map(report.sources.filter((s) => s.url.trim()).map((s) => [pageKey(s.url), s.url] as const));
+  const out: string[] = [];
+  for (const raw of report.top_sources ?? []) {
+    const url = own.get(pageKey(String(raw ?? "")));
+    if (url && !out.includes(url)) out.push(url);
+  }
+  return out.slice(0, MAX_TOP_SOURCES);
+}
+
 /** Clamp scores and tidy strings. Grounding is applied separately (see grounding.ts). */
 export function normalizeReport(report: Report): Report {
   return {
@@ -517,6 +554,7 @@ export function normalizeReport(report: Report): Report {
       .filter(Boolean)
       .slice(0, MAX_QUESTIONS),
     other_foci: otherFoci(report.other_foci, report.content.subject ?? ""),
+    top_sources: topSources(report),
     product_page: sellsSomething(report) ? httpUrl(report.product_page) : "",
     // A box that can't be used (too small, or none given) is kept as no box.
     portrait: boxFrom(report.portrait) ?? { x: 0, y: 0, w: 0, h: 0 },

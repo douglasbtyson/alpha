@@ -1,6 +1,6 @@
 import { alertMark } from "../lib/alerts";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Image, LayoutAnimation, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type HostInstance } from "react-native";
+import { Animated, Easing, Image, LayoutAnimation, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type HostInstance } from "react-native";
 import { CancelPopup, CancelX, useCancelScoop } from "./CancelScoop";
 import { useNow } from "./scoopParts";
 import { Body } from "./ui";
@@ -16,6 +16,7 @@ import { keptSearch } from "../lib/scoopFilter";
 import { scorePaint } from "../lib/scoreColor";
 import { feedEmpty, keptFeed, storyLine } from "../lib/feed";
 import { landingNow } from "../lib/landing";
+import { RECENT, recentReviews, recentWindowHeight } from "../lib/recent";
 import { SECTION_SAID, emptySection, keptSection, showsFeed, type Section } from "../lib/sections";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
@@ -63,6 +64,8 @@ export function HqHeader({
   onHeight,
   line,
   interactive = false,
+  recent = null,
+  onOpen,
 }: {
   server: boolean;
   /** The section shown: Posts, HQ (the Trending feed) or Products. */
@@ -76,6 +79,10 @@ export function HqHeader({
   line?: LineArrival | null;
   /** HQ itself (not a stand-in): the orange ✕ cancels. */
   interactive?: boolean;
+  /** HQ's own section: the reviews of the last 48 hours, for Recent Reviews over the Trending feed (null on Posts and Products). */
+  recent?: RecordSummary[] | null;
+  /** Opens a review tapped under Recent Reviews. */
+  onOpen?(id: string, view: HostInstance | null): void;
 }) {
   const c = useColors();
   return (
@@ -88,9 +95,52 @@ export function HqHeader({
           {error}
         </Text>
       ) : null}
+      {/* The first thing on HQ's own section, over the Trending feed (the owner asked for it in December 2026). */}
+      {server && recent ? <RecentReviews rows={recent} onOpen={onOpen} /> : null}
     </View>
   );
 }
+
+/**
+ * **Recent Reviews**, the first thing on HQ's own section, over the Trending feed (the owner asked
+ * for it in December 2026): your reviews of the last 48 hours, newest first, 10 at most, each on
+ * the same one-line glass row as on Posts and Products (blue for a post review, purple for a product
+ * review), in a window three rows tall that scrolls by itself (lib/recent.ts). Tap a row and the
+ * review pops out of it. Without `onOpen` (a stand-in), nothing in it does anything.
+ */
+export function RecentReviews({ rows, onOpen }: { rows: RecordSummary[]; onOpen?(id: string, view: HostInstance | null): void }) {
+  const c = useColors();
+  const { client } = useSettings();
+  // A row's height, measured from the first one.
+  const [rowH, setRowH] = useState(RECENT_ROW);
+  const scrolls = rows.length > RECENT.visible;
+  return (
+    <View style={styles.recent}>
+      <Text style={[styles.recentTitle, { color: c.text3 }]} accessibilityRole="header">
+        {RECENT.title}
+      </Text>
+      {rows.length ? (
+        <ScrollView
+          style={[styles.recentWindow, scrolls ? { height: recentWindowHeight(rows.length, rowH, LIST.gap) + RECENT_PAD } : null]}
+          contentContainerStyle={styles.recentRows}
+          nestedScrollEnabled
+          scrollEnabled={scrolls && Boolean(onOpen)}
+          showsVerticalScrollIndicator={scrolls}
+          accessibilityLabel={`${RECENT.title}: ${rows.length} in the last ${RECENT.hours} hours`}
+        >
+          {rows.map((row, i) => (
+            <ReportRow key={row.id} item={row} image={rowImage(row, client)} onOpen={onOpen} onHeight={i === 0 ? (h) => (h > 1 ? setRowH(h) : undefined) : undefined} />
+          ))}
+        </ScrollView>
+      ) : (
+        <Text style={[styles.recentNone, { color: c.text3 }]}>{RECENT.none}</Text>
+      )}
+    </View>
+  );
+}
+/** A review's row as tall as it usually is, until it's measured, and the room over the first row for a new review's sparkle (points). */
+const RECENT_ROW = 38;
+const RECENT_PAD = 10;
 
 /** How tall the in-progress block is: a third of HQ's page (the owner asked for this in December 2026), within reason. */
 export function blockHeight(pageH: number): number {
@@ -678,7 +728,15 @@ export function HqStandIn({ scroll, height }: { scroll: number; height: number }
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       <View style={[styles.standIn, styles.standInHead, { top: look.padTop - scroll }]}>
-        <HqHeader server={Boolean(server)} section={section} search={keptSearch()} error={look.error} line={landing ? { held: landing.held, fade: null } : null} onHeight={landing ? setHeadH : undefined} />
+        <HqHeader
+          server={Boolean(server)}
+          section={section}
+          search={keptSearch()}
+          error={look.error}
+          line={landing ? { held: landing.held, fade: null } : null}
+          onHeight={landing ? setHeadH : undefined}
+          recent={feed !== null || showsFeed(section) ? recentReviews(look.reports, Date.now()) : null}
+        />
         {/* The feed's stories, as far as fill the page. */}
         {feed?.stories.slice(0, STAND_IN_STORIES).map((story) => <FeedRow key={story.url} story={story} />)}
       </View>
@@ -704,6 +762,7 @@ export function SectionStandIn({
   search,
   error,
   any,
+  recent = null,
 }: {
   section: Section;
   rows: RecordSummary[];
@@ -712,13 +771,15 @@ export function SectionStandIn({
   error: string | null;
   /** Whether there are any reviews at all (for what an empty section says). */
   any: boolean;
+  /** HQ's own section: the reviews under Recent Reviews. */
+  recent?: RecordSummary[] | null;
 }) {
   const { server, client, reduceMotion } = useSettings();
   const stories = showsFeed(section) ? (feed?.stories ?? []).slice(0, STAND_IN_STORIES) : null;
   const typed = search.trim();
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.list]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <HqHeader server={Boolean(server)} section={section} search={search} error={error} />
+      <HqHeader server={Boolean(server)} section={section} search={search} error={error} recent={recent} />
       {stories ? (
         stories.length ? (
           stories.map((story) => <FeedRow key={story.url} story={story} />)
@@ -784,6 +845,13 @@ export const styles = StyleSheet.create({
   standIn: { position: "absolute", left: LIST.padX, right: LIST.padX },
   standInHead: { gap: LIST.gap },
   noSearch: { height: 4 },
+  // Recent Reviews, over the Trending feed: its name, then a window three rows tall that scrolls by itself.
+  recent: { gap: 2, marginBottom: 2 },
+  recentTitle: { fontSize: 11.5, fontWeight: "800", lineHeight: 15, letterSpacing: 0.6, textTransform: "uppercase", paddingLeft: 4 },
+  // (Wider than the rows by the room a new review's sparkle takes at their top-left corner, which the window would otherwise cut off.)
+  recentWindow: { marginHorizontal: -8, flexGrow: 0 },
+  recentRows: { paddingHorizontal: 8, paddingTop: RECENT_PAD, paddingBottom: SLAB_EDGE + 1, gap: LIST.gap },
+  recentNone: { fontSize: 14, lineHeight: 19, paddingLeft: 4, paddingVertical: 6 },
   search: { flexDirection: "row", alignItems: "center", gap: 8, height: 40, borderRadius: 20, borderWidth: 1, paddingLeft: 13, paddingRight: 10 },
   lens: { width: 16, height: 16 },
   lensRing: { position: "absolute", left: 0, top: 0, width: 11.5, height: 11.5, borderRadius: 6, borderWidth: 2 },

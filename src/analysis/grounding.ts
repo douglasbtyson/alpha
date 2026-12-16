@@ -145,5 +145,7 @@ export function applyGrounding(report: Report, ledger: UrlLedger, userUrls: stri
   // up (a store's product page is often reached from its home page).
   const page = report.product_page ?? "";
   const product_page = !page || ledger.has(page) || ledger.hasSite(page) ? page : (unseen.add(page), "");
-  return { report: { ...report, key_issues, reviews, alternatives, product_page, sources }, unseen: [...unseen] };
+  // The Top Sources are plain links at the bottom of the briefing: only pages the research surfaced.
+  const top_sources = (report.top_sources ?? []).filter((u) => ledger.has(u));
+  return { report: { ...report, key_issues, reviews, alternatives, product_page, sources, top_sources }, unseen: [...unseen] };
 }

@@ -29,6 +29,7 @@ import { STORY, type Rect } from "../lib/story";
 import { heldEnd } from "../lib/hold";
 import { FEED_ADD_WAIT_MS, FEED_POLL_MS, canAddStories, feedEmpty, feedProblem, keepFeed, keptFeed } from "../lib/feed";
 import { openLink } from "../lib/links";
+import { recentReviews } from "../lib/recent";
 import { useCancelledLines } from "../lib/marksStore";
 import { keptTitle, prefetchRecord } from "../lib/scoopCache";
 import { keepSearch, keptSearch, searchResults } from "../lib/scoopFilter";
@@ -920,10 +921,15 @@ export default function History() {
     [addStories],
   );
 
+  // Recent Reviews, the first thing on HQ's own section (the owner asked for it in December 2026):
+  // the reviews of the last 48 hours, 10 at most, three showing at a time (lib/recent.ts).
+  const recent = useMemo(() => recentReviews(reports, Date.now()), [reports]);
   const header = (
     <HqHeader
       server={Boolean(server)}
       section={section}
+      recent={feedOn ? recent : null}
+      onOpen={openScoop}
       search={search}
       error={error}
       onSearch={setSearch}
@@ -1016,7 +1022,7 @@ export default function History() {
         {move && moving3d ? (
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.framed, moving3d.other]}>
             <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: frameLook.fill, opacity: moving3d.frame }]} />
-            <SectionStandIn section={move.to} rows={rowsOf(move.to)} feed={feed} search={search} error={error} any={Boolean(reports?.length)} />
+            <SectionStandIn section={move.to} rows={rowsOf(move.to)} feed={feed} search={search} error={error} any={Boolean(reports?.length)} recent={showsFeed(move.to) ? recent : null} />
             <Animated.View style={[StyleSheet.absoluteFill, styles.frame, frameLook.edge, { opacity: moving3d.frame }]} />
           </Animated.View>
         ) : null}

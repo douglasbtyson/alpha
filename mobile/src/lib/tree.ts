@@ -169,6 +169,29 @@ export interface BriefProduct {
   rating: string;
 }
 
+/** One of the links at the bottom of the briefing: a top source, or a trusted vendor. */
+export interface BriefTopItem {
+  id: string;
+  /** The source's title, or the vendor's name, in light blue. */
+  name: string;
+  /** A vendor: why it can be trusted ("" for a source). */
+  why: string;
+  /** Where the link goes, shown small: the site's short name ("apnews"), or "web search" when the vendor's own page didn't come up in the research. */
+  site: string;
+  url: string;
+}
+
+/**
+ * At the bottom of a review's briefing (the owner asked for both in December 2026): **Top Sources**
+ * on a post review, up to 3 sources that give the best account of the story; **Top Alternatives** on
+ * a product review, up to 3 vendors with a trustworthy history. Every one is a link.
+ */
+export interface BriefTop {
+  kind: "sources" | "vendors";
+  title: string;
+  items: BriefTopItem[];
+}
+
 /** A step of a running review, shown under its briefing while the report is written. */
 export interface LiveStep {
   id: string;
@@ -199,6 +222,8 @@ export interface Brief {
   sources: BriefSource[];
   /** A product review: a link to the product's page, with a warning below 86 (absent otherwise). */
   product?: BriefProduct;
+  /** Top Sources (a post review) or Top Alternatives (a product review), at the bottom (absent when there are none). */
+  top?: BriefTop;
   /** While the review runs: its latest steps, under what's been written so far (absent once it's done). */
   live?: LiveStep[];
 }
@@ -649,6 +674,7 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
     warning: root.disputed ? "You flagged this result as possibly wrong." : undefined,
     sources: sourceList,
     product: productLinkOf(r) ?? undefined,
+    top: topOf(r) ?? undefined,
   };
   const full = branches(topics);
   const alternatives = alternativesOf(r);
@@ -704,6 +730,78 @@ export function productLinkOf(r: Report): BriefProduct | null {
     score: r.verdict.trust_score,
     rating: r.verdict.rating,
   };
+}
+
+/** The most links at the bottom of a briefing. */
+export const MAX_TOP = 3;
+
+/** Two addresses for the same page: without the scheme, "www.", anything after "#", or a slash at the end. */
+const pageKey = (url: string) =>
+  url
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\/(www\.)?/, "")
+    .replace(/#.*$/, "")
+    .replace(/\/+$/, "");
+
+/** A web search for a vendor whose own page didn't come up in the review's research. */
+export function vendorSearch(name: string): string {
+  return `https://www.google.com/search?q=${encodeURIComponent(name.trim())}`;
+}
+
+/**
+ * The links at the bottom of a review's briefing (the owner asked for them in December 2026).
+ * A post review: **Top Sources**, up to 3 of the report's sources that give the best account of the
+ * story (`top_sources`; reports from before those get their first sources, one from each site), only
+ * pages the research surfaced. A product review: **Top Alternatives**, up to 3 vendors with a
+ * trustworthy history (the report's `alternatives`), each linked to its own site, or to a web search
+ * for it when its page didn't come up in the research. Null when there are none, or nothing to verify.
+ */
+export function topOf(r: Report): BriefTop | null {
+  if (r.verdict.rating === "nothing_to_check") return null;
+  if (sellsSomething(r)) {
+    const items: BriefTopItem[] = [];
+    for (const a of r.alternatives ?? []) {
+      const name = (a.name ?? "").trim().replace(/\s+/g, " ");
+      if (!name || items.some((x) => x.name.toLowerCase() === name.toLowerCase())) continue;
+      const link = linkOf(a.url);
+      items.push({
+        id: `top-${items.length}`,
+        name,
+        why: (a.why ?? "").trim().replace(/\s+/g, " ").replace(/[.\s]+$/, ""),
+        site: link ? link.name : "web search",
+        url: link ? link.url : vendorSearch(name),
+      });
+      if (items.length >= MAX_TOP) break;
+    }
+    return items.length ? { kind: "vendors", title: "Top Alternatives", items } : null;
+  }
+  const seen = r.sources.filter((s) => s.seen !== false && linkOf(s.url));
+  let chosen: typeof seen;
+  if (r.top_sources) {
+    chosen = [];
+    for (const u of r.top_sources) {
+      const s = seen.find((x) => pageKey(x.url) === pageKey(u));
+      if (s && !chosen.includes(s)) chosen.push(s);
+    }
+  } else {
+    // Reports from before top sources: their first sources, one from each site.
+    const sites = new Set<string>();
+    chosen = seen.filter((s) => {
+      const site = hostOf(s.url).toLowerCase();
+      if (sites.has(site)) return false;
+      sites.add(site);
+      return true;
+    });
+  }
+  const items = chosen.slice(0, MAX_TOP).map((s, i) => ({
+    id: `top-${i}`,
+    name: (s.title || hostOf(s.url)).trim().replace(/\s+/g, " "),
+    why: "",
+    site: siteName(s.url) || hostOf(s.url),
+    url: s.url,
+  }));
+  return items.length ? { kind: "sources", title: "Top Sources", items } : null;
 }
 
 /** Questions to suggest when a report has none of its own (reports made before December 2026), by what was reviewed. */
