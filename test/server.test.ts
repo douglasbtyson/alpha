@@ -861,7 +861,14 @@ describe("HTTP API", () => {
       running.progress({ type: "draft", draft: { rating: null, trust_score: null, confidence: null, headline: "Recycled hoax", summary: "", explanation: "", settled: false } });
       running.alert([{ kind: "claim", tone: "bad", label: "False claim", text: "A shark was swimming on the flooded I-95 during this week's hurricane." }]);
       const list = await request(app).get("/api/jobs").expect(200);
-      expect(list.body.jobs.find((j: { id: string }) => j.id === running.id).alerts).toEqual(second.alerts.filter((a) => a.kind === "claim"));
+      expect(list.body.jobs.find((j: { id: string }) => j.id === running.id).alerts).toEqual(second.alerts);
+      // The finished review keeps them, to list near its top: what was known first (with since when), then what its report found.
+      const kept = (await request(app).get(`/api/reports/${second.id}`).expect(200)).body.alerts;
+      expect(kept.map((a: { label: string; known_since?: string }) => [a.label, Boolean(a.known_since)])).toEqual([
+        ["False claim", true],
+        ["Manipulated picture", false],
+      ]);
+      expect((await store.get(first.id))!.alerts!.map((a) => a.label)).toEqual(["False claim", "Manipulated picture"]);
       running.fail("internal", "boom");
       expect(prompts.at(-1)).toContain("Claim database");
       expect(prompts.at(-1)).toContain("CONFIRMED FALSE");

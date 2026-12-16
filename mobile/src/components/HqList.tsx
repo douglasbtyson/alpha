@@ -1,3 +1,4 @@
+import { alertMark } from "../lib/alerts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Image, LayoutAnimation, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions, type HostInstance } from "react-native";
 import { CancelPopup, CancelX, useCancelScoop } from "./CancelScoop";
@@ -250,7 +251,7 @@ function ProgressWords({ line, now, height, textRef }: { line: LineState; now: n
         <Text style={[styles.progressSub, { color: found.length || alerts.length ? c.text2 : c.text3 }]} numberOfLines={foundLines}>
           {alerts.map((a, i) => (
             <Text key={`alert${i}`} style={{ color: c.text }}>
-              <Text style={[styles.progressLabel, { color: c.tone[a.tone] }]}>{`${a.tone === "good" ? "\u2713" : "\u26A0\uFE0E"} ${a.label}: `}</Text>
+              <Text style={[styles.progressLabel, { color: c.tone[a.tone] }]}>{`${alertMark(a.tone)} ${a.label}: `}</Text>
               {a.text}
               {a.since ? <Text style={{ color: c.text3 }}>{` \u00b7 ${a.since}`}</Text> : null}
               {"\n"}

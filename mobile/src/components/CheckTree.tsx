@@ -1,3 +1,4 @@
+import { alertMark } from "../lib/alerts";
 import { useFocusEffect, useNavigation, useRoute } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, LayoutAnimation, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type HostInstance, type ScrollViewInstance } from "react-native";
@@ -680,6 +681,18 @@ export function BriefView({ brief, onOpenUrl, reduceMotion }: { brief: Brief; on
     <View>
       <View style={styles.brief}>
         {brief.headline ? <Text style={[styles.briefHeadline, { color: c.text }]}>{brief.headline}</Text> : null}
+        {/* What changes everything, right under the headline: a false claim, an untrustworthy seller (the owner asked for these near the top in December 2026). */}
+        {brief.alerts?.length ? (
+          <View style={styles.alerts}>
+            {brief.alerts.map((a, i) => (
+              <Text key={i} style={text} accessibilityLabel={`${a.label}: ${a.text}${a.since ? `, ${a.since}` : ""}`}>
+                <Text style={[styles.strong, { color: c.tone[a.tone] }]}>{`${alertMark(a.tone)} ${a.label}: `}</Text>
+                {a.text}
+                {a.since ? <Text style={{ color: c.text3 }}>{` \u00b7 ${a.since}`}</Text> : null}
+              </Text>
+            ))}
+          </View>
+        ) : null}
         {brief.synopsis ? <Text style={text}>{brief.synopsis}</Text> : null}
         {brief.issues.length ? (
           <View style={styles.part}>
@@ -887,6 +900,8 @@ const styles = StyleSheet.create({
   briefHeadline: { fontSize: 16.5, fontWeight: "800", lineHeight: 21, marginBottom: 3 },
   briefText: { fontSize: 15, lineHeight: 20 },
   strong: { fontWeight: "700" },
+  // The alerts under the headline, each on a line of its own.
+  alerts: { gap: 2, marginBottom: 5 },
   part: { marginTop: 11 },
   partTitle: { fontSize: 11.5, fontWeight: "800", lineHeight: 15, letterSpacing: 0.6, textTransform: "uppercase", marginBottom: 3 },
   partFrom: { fontWeight: "600", letterSpacing: 0, textTransform: "none" },

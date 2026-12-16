@@ -1,3 +1,4 @@
+import type { Alert } from "../analysis/alerts.js";
 import type { TurnTiming } from "../analysis/analyzer.js";
 import { mkdir, readdir, readFile, rm, writeFile, rename } from "node:fs/promises";
 import { join } from "node:path";
@@ -60,6 +61,11 @@ export interface AnalysisRecord {
   disputed?: { at: string; note: string } | null;
   /** An earlier report this one was judged to be the same story as (kept so stories survive a rebuild). */
   linked_to?: string | null;
+  /**
+   * What this review found, or already knew, that changes everything (a false claim, an untrustworthy
+   * seller), listed near its top (reviews from mid-December 2026 on; see analysis/alerts.ts).
+   */
+  alerts?: Alert[];
   /** Whose review this is: absent for the owner's, else the id of someone they share troonooz with (see people.ts). */
   person?: string;
   /** Similar Products, found after the review the first time they were wanted (see finds.ts). */

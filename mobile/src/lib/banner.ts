@@ -1,5 +1,6 @@
 /** What the review-status banner and HQ's in-progress line show (pure, so it is unit-tested). */
-import { OVERALL, auditDay, label, scoreText, scoreTone, type Tone } from "./labels";
+import { shownAlerts, type ShownAlert } from "./alerts";
+import { OVERALL, label, scoreText, scoreTone, type Tone } from "./labels";
 import { stepFor } from "./progress";
 import { titleOf } from "./title";
 import type { ActiveJob } from "./types";
@@ -100,13 +101,7 @@ export function runningFindings(job: ActiveJob): RunningFinding[] {
  * says it (the owner asked for these in December 2026): "False claim: Shark swam on I-95", and,
  * when an earlier review established it, since when ("known since Dec 9").
  */
-export interface RunningAlert {
-  tone: "bad" | "good";
-  label: string;
-  text: string;
-  /** "known since Dec 9", when the claim database or an earlier review had it; "" when this review found it. */
-  since: string;
-}
+export type RunningAlert = ShownAlert;
 
 /** The most alerts HQ's in-progress block shows. */
 export const SHOWN_ALERTS = 3;
@@ -117,13 +112,7 @@ export const SHOWN_ALERTS = 3;
  * before alerts send none.
  */
 export function runningAlerts(job: ActiveJob, now = Date.now()): RunningAlert[] {
-  return (job.alerts ?? [])
-    .filter((a) => a && typeof a.text === "string" && a.text.trim() && typeof a.label === "string" && a.label.trim())
-    .slice(0, SHOWN_ALERTS)
-    .map((a) => {
-      const day = a.known_since ? auditDay(a.known_since, now) : "";
-      return { tone: a.tone === "good" ? "good" : "bad", label: a.label.trim(), text: a.text.trim(), since: day ? `known since ${day}` : "" };
-    });
+  return shownAlerts(job.alerts, SHOWN_ALERTS, now);
 }
 
 /**

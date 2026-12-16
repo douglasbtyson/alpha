@@ -88,6 +88,42 @@ describe("notifications while a check runs", () => {
     expect(stageText({ type: "results", count: 4 })).toBeNull();
   });
 
+  it("puts what changes everything on the banner the moment it's known: before the verdict with the stage, after it under the headline", async () => {
+    const expo = fakeExpo();
+    const push = new PushNotifier(dir, expo.fetchImpl, () => {});
+    await push.add(TOKEN, "ios");
+    const job = jobs.create();
+    // A long gap between stage updates: an alert doesn't wait for it.
+    const stages = push.followStages(job, 60_000, { firstAfterMs: 60_000 });
+    job.progress({ type: "search", query: "shark highway" });
+    job.alert([{ kind: "claim", tone: "bad", label: "False claim", text: "A shark swam on the flooded I-95", known_since: "2026-12-09T10:00:00.000Z" }]);
+    await sleep(20);
+    expect(expo.sent).toHaveLength(1);
+    expect(expo.sent[0]!.title).toMatch(/^Analyzing · /);
+    expect(expo.sent[0]!.body).toBe("\u26A0\uFE0F False claim: A shark swam on the flooded I-95\nSearched: “shark highway”");
+    expect(expo.sent[0]!.sound).toBeUndefined();
+    // The same alert again changes nothing, so nothing is sent.
+    job.alert([{ kind: "claim", tone: "bad", label: "False claim", text: "A shark swam on the flooded I-95" }]);
+    await sleep(20);
+    expect(expo.sent).toHaveLength(1);
+
+    // The verdict carries it under its headline, with the sound.
+    const draft = { rating: "untrustworthy", trust_score: 8, confidence: "high", headline: "Recycled hoax: doctored shark photo", summary: "", explanation: "", settled: true };
+    job.progress({ type: "draft", draft });
+    await sleep(20);
+    expect(expo.sent[1]).toMatchObject({ title: "Untrustworthy · 12", body: `${draft.headline}\n\u26A0\uFE0F False claim: A shark swam on the flooded I-95`, sound: "default" });
+    // One found after the verdict joins it there, quietly; a third doesn't fit on a banner.
+    job.alert([{ kind: "media", tone: "bad", label: "Manipulated picture", text: "Flood photo" }]);
+    await sleep(20);
+    expect(expo.sent[2]!.body.split("\n")).toEqual([draft.headline, "\u26A0\uFE0F False claim: A shark swam on the flooded I-95", "\u26A0\uFE0F Manipulated picture: Flood photo"]);
+    expect(expo.sent[2]!.sound).toBeUndefined();
+    job.alert([{ kind: "site", tone: "bad", label: "New website", text: "shark-news.site was registered 3 days ago" }]);
+    await sleep(20);
+    expect(expo.sent).toHaveLength(3);
+    job.done();
+    await stages.stop();
+  });
+
   it("keeps one quiet notification per check, replaced at each new stage, no more often than the gap", async () => {
     const expo = fakeExpo();
     const push = new PushNotifier(dir, expo.fetchImpl, () => {});
@@ -275,8 +311,12 @@ describe("server: status banner and notifications", () => {
     expect(expo.sent[2]).toMatchObject({ to: TOKEN, data: { jobId: phone.body.id }, collapseId: phone.body.id, sound: "default" });
     expect(expo.sent[2]!.title).toMatch(/· \d+$/);
     // The finished report says the same, so it replaces that quietly; tapping it opens the report.
-    expect(expo.sent[3]).toMatchObject({ to: TOKEN, data: { reportId: phone.body.id }, collapseId: phone.body.id, title: expo.sent[2]!.title, body: expo.sent[2]!.body });
+    expect(expo.sent[3]).toMatchObject({ to: TOKEN, data: { reportId: phone.body.id }, collapseId: phone.body.id, title: expo.sent[2]!.title });
     expect(expo.sent[3]!.sound).toBeUndefined();
+    // Under the verdict's headline, what the review found that changes everything, each on its own line.
+    const lines = expo.sent[3]!.body.split("\n");
+    expect(lines[0]).toBe(expo.sent[2]!.body.split("\n")[0]);
+    expect(lines.slice(1)).toEqual(["\u26A0\uFE0F False claim: A shark was swimming on the flooded I-95 during this week's hurricane.", "\u26A0\uFE0F Manipulated picture: Flood photo inside the post"]);
   });
 
   it("says \"Tap for troonooz review\" before the screenshot has finished uploading, and opens the review it becomes", async () => {

@@ -180,6 +180,11 @@ export interface StoryMember {
 }
 
 export interface AnalysisRecord {
+  /**
+   * What this review found, or already knew, that changes everything, listed near its top (the owner asked for this in
+   * December 2026; servers from then on keep them with the review; older reviews get them from their report).
+   */
+  alerts?: JobAlert[];
   /** Where to load the review's portrait from (servers from mid-December 2026 on). */
   portrait_url?: string | null;
   id: string;
