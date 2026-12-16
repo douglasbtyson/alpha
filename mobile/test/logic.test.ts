@@ -7,7 +7,7 @@ import { incomingServer, normalizeServer, tokenKey } from "../src/lib/server";
 import type { Colors } from "../src/lib/theme";
 import { SWAY, swayAt } from "../src/lib/sway";
 import { createSky, makeStars, SKY, scrollShift, skyShift } from "../src/lib/stars";
-import { alternativesOf, branchColor, buildTree, draftBrief, keyIssues, questionsOf, reviewsOf, scoopKind, siteName, subjectOf, synopsisOf, verdictLine, withoutDevice } from "../src/lib/tree";
+import { alternativesOf, branchColor, buildTree, draftBrief, keyIssues, questionsOf, reviewsOf, scoopKind, siteName, subjectOf, synopsisOf, topOf, verdictLine, withoutDevice } from "../src/lib/tree";
 import { CHILDREN, RING, STEER, angleDiff, cardWidth, edgePoint, childShift, childSpots, elbowPath, frontSpin, pathPieces, pathUpTo, project, ringAngle, ringPoint, rotate, soften, stageLayout, steerFor } from "../src/lib/tree3d";
 import type { JobEvent, Report } from "../src/lib/types";
 
@@ -215,6 +215,38 @@ describe("child screens under a finished review", () => {
   it("offers Refocus on posts and products, with the report's other focuses", () => {
     expect(buildTree(record(SAMPLE_VENDOR_REPORT)).refocus).toEqual({ foci: SAMPLE_VENDOR_REPORT.other_foci });
     expect(buildTree(record(SAMPLE_NEWS_REPORT)).refocus).toEqual({ foci: SAMPLE_NEWS_REPORT.other_foci });
+  });
+
+  it("ends a post review's briefing with Top Sources: up to 3 that the research surfaced", () => {
+    const top = buildTree(record(SAMPLE_NEWS_REPORT)).brief.top!;
+    expect(top).toMatchObject({ kind: "sources", title: "Top Sources" });
+    expect(top.items.map((x) => x.url)).toEqual(SAMPLE_NEWS_REPORT.top_sources);
+    expect(top.items[0]).toMatchObject({ name: SAMPLE_NEWS_REPORT.sources[0]!.title, site: "example", why: "" });
+    const source = (n: number, site = `site${n}.example`, seen = true) => ({ title: `Source ${n}`, url: `https://${site}/p${n}`, supports: "", seen });
+    const sources = [source(1), source(2, "site1.example"), source(3, "site3.example", false), source(4), source(5), source(6)];
+    // The report's own choice, in its order, without one the research never surfaced or one that isn't a source.
+    const chosen = topOf({ ...SAMPLE_NEWS_REPORT, sources, top_sources: ["http://www.site5.example/p5/", "https://site3.example/p3", "https://nowhere.example/x", "https://site1.example/p1"] } as unknown as Report)!;
+    expect(chosen.items.map((x) => x.name)).toEqual(["Source 5", "Source 1"]);
+    // Reports from before top sources: their first sources, one from each site, 3 at most.
+    const older = topOf({ ...SAMPLE_NEWS_REPORT, sources, top_sources: undefined } as unknown as Report)!;
+    expect(older.items.map((x) => x.name)).toEqual(["Source 1", "Source 4", "Source 5"]);
+    expect(topOf({ ...SAMPLE_NEWS_REPORT, top_sources: [] } as unknown as Report)).toBeNull();
+    expect(buildTree(record(SAMPLE_NOTHING_REPORT)).brief.top).toBeUndefined();
+  });
+
+  it("ends a product review's briefing with Top Alternatives: up to 3 linked vendors", () => {
+    const top = buildTree(record(SAMPLE_VENDOR_REPORT)).brief.top!;
+    expect(top).toMatchObject({ kind: "vendors", title: "Top Alternatives" });
+    // A vendor whose own page didn't come up in the research links to a web search for it.
+    expect(top.items[0]).toMatchObject({ name: "The brand's own store", site: "web search", url: "https://www.google.com/search?q=The%20brand's%20own%20store" });
+    const alt = (name: string, url = "") => ({ name, why: "Selling since 1966.", url });
+    const many = topOf({ ...SAMPLE_VENDOR_REPORT, alternatives: [alt("Best Buy", "https://www.bestbuy.com/site/x"), alt("best buy"), alt("Apple Store", "https://apple.com"), alt("Target"), alt("Costco")] } as unknown as Report)!;
+    expect(many.items.map((x) => [x.name, x.site, x.why])).toEqual([
+      ["Best Buy", "bestbuy", "Selling since 1966"],
+      ["Apple Store", "apple", "Selling since 1966"],
+      ["Target", "web search", "Selling since 1966"],
+    ]);
+    expect(topOf({ ...SAMPLE_VENDOR_REPORT, alternatives: [] } as unknown as Report)).toBeNull();
   });
 
   it("links a product review to the product's page, with a warning below 86", () => {

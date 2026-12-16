@@ -291,6 +291,62 @@ export function productLinkOf(rep) {
   return { label: page ? "Product page" : "Store website", url, host: hostOf(url), warning: productWarning(rep.verdict.trust_score, rep.verdict.rating), color: scoreColor(rep.verdict.trust_score, rep.verdict.rating) };
 }
 
+/** The most links at the bottom of a briefing (as in the app). */
+const MAX_TOP = 3;
+/** Two addresses for the same page: without the scheme, "www.", anything after "#", or a slash at the end. */
+const pageKey = (url) =>
+  String(url ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\/(www\.)?/, "")
+    .replace(/#.*$/, "")
+    .replace(/\/+$/, "");
+
+/**
+ * The links at the bottom of the briefing, as in the app: Top Sources on a post review (up to 3
+ * sources that give the best account of the story, only pages the research surfaced), Top
+ * Alternatives on a product review (up to 3 vendors with a trustworthy history, each linked to its
+ * site, or to a web search for it when its page didn't come up in the research).
+ */
+export function topOf(rep) {
+  if (rep.verdict.rating === "nothing_to_check") return null;
+  const selling = Boolean(rep.vendor || rep.product) || SELLING.has(rep.content?.type);
+  if (selling) {
+    const items = [];
+    for (const a of rep.alternatives ?? []) {
+      const name = (a.name ?? "").trim();
+      if (!name || items.some((x) => x.name.toLowerCase() === name.toLowerCase())) continue;
+      const link = linkOf(a.url);
+      items.push({
+        name,
+        why: (a.why ?? "").trim().replace(/[.\s]+$/, ""),
+        link: link ?? { name: "web search", url: `https://www.google.com/search?q=${encodeURIComponent(name)}` },
+      });
+      if (items.length >= MAX_TOP) break;
+    }
+    return items.length ? { title: "Top Alternatives", items } : null;
+  }
+  const seen = (rep.sources ?? []).filter((s) => s.seen !== false && linkOf(s.url));
+  let chosen = [];
+  if (rep.top_sources) {
+    for (const u of rep.top_sources) {
+      const s = seen.find((x) => pageKey(x.url) === pageKey(u));
+      if (s && !chosen.includes(s)) chosen.push(s);
+    }
+  } else {
+    // Reports from before top sources: their first sources, one from each site.
+    const sites = new Set();
+    chosen = seen.filter((s) => {
+      const site = hostOf(s.url).toLowerCase();
+      if (sites.has(site)) return false;
+      sites.add(site);
+      return true;
+    });
+  }
+  const items = chosen.slice(0, MAX_TOP).map((s) => ({ name: (s.title || hostOf(s.url)).trim(), why: "", link: linkOf(s.url) }));
+  return items.length ? { title: "Top Sources", items } : null;
+}
+
 /** Where reviews come from, with the rating and how many: "Trustpilot 4.0/5 · ~300 reviews". */
 function reviewsFrom(v) {
   const where = [v.source?.trim(), v.rating?.trim()].filter(Boolean).join(" ");
@@ -357,6 +413,7 @@ export function briefOf(rep) {
     reviews,
     bottomLine: (rep.summary ?? "").trim(),
     product: productLinkOf(rep),
+    top: topOf(rep),
   };
 }
 
@@ -441,6 +498,25 @@ function renderBrief(b) {
             h("span", { class: "product-host" }, ` ${b.product.host} \u203A`),
           ),
           b.product.warning ? h("p", { class: "product-warn", style: { color: b.product.color } }, `\u26A0\uFE0E ${b.product.warning}`) : null,
+        )
+      : null,
+    // At the bottom, as in the app: Top Sources (a post review) or Top Alternatives (a product review).
+    b.top
+      ? part(
+          b.top.title,
+          "",
+          h(
+            "ul",
+            { class: "brief-issues" },
+            b.top.items.map((x) =>
+              h(
+                "li",
+                {},
+                h("span", { class: "issue-dot", style: { background: "var(--link)" }, "aria-hidden": "true" }),
+                h("span", {}, postLink(x.link.url, h("strong", {}, x.name)), x.why ? `: ${x.why}` : "", chip(x.link)),
+              ),
+            ),
+          ),
         )
       : null,
   ];

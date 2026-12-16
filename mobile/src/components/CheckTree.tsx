@@ -24,7 +24,7 @@ import { scorePaint } from "../lib/scoreColor";
 import { SWIPE, TRAVEL, arrived, attachPoint, canLeave, hqLook, keepScoopLook, onSetOff, pendingTrip, rowPoint, setOff, swipeTakes, tripGoesTo, type Box, type Leave, type Side, type Trip } from "../lib/travel";
 import { whoosh } from "../lib/sound";
 import { tap } from "../lib/tap";
-import type { Alternatives, Brief, BriefLink, BriefProduct, BriefSource, LiveStep, TreeKid } from "../lib/tree";
+import type { Alternatives, Brief, BriefLink, BriefProduct, BriefSource, BriefTopItem, LiveStep, TreeKid } from "../lib/tree";
 
 export type TreeHead = Head3D;
 
@@ -733,6 +733,15 @@ export function BriefView({ brief, onOpenUrl, reduceMotion }: { brief: Brief; on
           </View>
         ) : null}
         {brief.product && !brief.live ? <ProductLink product={brief.product} onOpenUrl={onOpenUrl} /> : null}
+        {/* At the bottom: Top Sources (a post review) or Top Alternatives (a product review), up to 3 links (the owner asked for these in December 2026). */}
+        {brief.top && !brief.live ? (
+          <View style={styles.part}>
+            {heading(brief.top.title)}
+            {brief.top.items.map((item) => (
+              <TopRow key={item.id} item={item} onOpenUrl={onOpenUrl} />
+            ))}
+          </View>
+        ) : null}
         {brief.live ? (
           <>
             <LiveSteps steps={brief.live} started={Boolean(brief.headline || brief.synopsis || brief.issues.length)} />
@@ -805,6 +814,31 @@ function ProductLink({ product, onOpenUrl }: { product: BriefProduct; onOpenUrl(
         </Text>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * One of the links at the bottom of the briefing, in light blue: a top source (its title, then its
+ * site), or a trusted vendor (its name, why it can be trusted, then its site). Tap it to open the page.
+ */
+function TopRow({ item, onOpenUrl }: { item: BriefTopItem; onOpenUrl(url: string): void }) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={() => onOpenUrl(item.url)}
+      style={({ pressed }) => [styles.topRow, pressed ? styles.pressed : null]}
+      accessibilityRole="link"
+      accessibilityLabel={`${item.name}${item.why ? `. ${item.why}` : ""}, ${item.site}`}
+      accessibilityHint="Opens the page"
+      hitSlop={3}
+    >
+      <View style={[styles.sourceDot, { backgroundColor: c.link }]} />
+      <Text style={[styles.briefText, styles.flex, { color: c.text }]} numberOfLines={2}>
+        <Text style={[styles.strong, { color: c.link }]}>{item.name}</Text>
+        {item.why ? `: ${item.why}` : ""}
+        <Text style={[styles.chip, { color: withAlpha(c.link, 0.8) }]}>{`  ${item.site} \u203A`}</Text>
+      </Text>
+    </Pressable>
   );
 }
 
@@ -917,6 +951,8 @@ const styles = StyleSheet.create({
   productIcon: { fontSize: 15, lineHeight: 20 },
   productText: { flex: 1, fontSize: 15, lineHeight: 20 },
   productWarn: { fontSize: 13.5, fontWeight: "700", lineHeight: 18, marginTop: 3 },
+  // Top Sources or Top Alternatives, at the bottom of the briefing: one link a row.
+  topRow: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginTop: 3 },
   // The sources, folded out under the briefing, in light blue.
   sourceList: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: SCREEN_PAD + 2, paddingTop: 10, paddingBottom: 12, gap: 10 },
   source: { flexDirection: "row", alignItems: "flex-start", gap: 8 },

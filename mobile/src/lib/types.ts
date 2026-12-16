@@ -153,6 +153,8 @@ export interface Report {
   recommendations: string[];
   sources: Source[];
   /** Similar Products (products, sellers) or Trending Posts (pages and social posts about similar stories); reports made before December 2026 have none. */
+  /** The sources that give the best account of the story, by their addresses in `sources` (post reviews; reports from mid-December 2026). */
+  top_sources?: string[];
   alternatives?: Alternative[];
   /** Three questions the reader might ask next, offered under Ask AI (reports made before December 2026 have none). */
   questions?: string[];

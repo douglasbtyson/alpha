@@ -97,6 +97,15 @@ describe("UrlLedger", () => {
     expect(unseen).toContain("https://luxebags-outlet.example/sale/designer-tote");
   });
 
+  it("keeps a top source only when the research surfaced that page", () => {
+    const ledger = new UrlLedger();
+    ledger.add("https://example.org/storm-hoaxes");
+    const { report } = applyGrounding(SAMPLE_NEWS_REPORT, ledger, []);
+    expect(report.top_sources).toEqual(["https://example.org/storm-hoaxes"]);
+    // Reports from before top sources have none.
+    expect(applyGrounding({ ...SAMPLE_NEWS_REPORT, top_sources: undefined } as never, ledger, []).report.top_sources).toEqual([]);
+  });
+
   it("keeps a similar post only when the research surfaced that very page", () => {
     const ledger = new UrlLedger();
     ledger.add("https://apnews.com/article/shark-photo-fake");

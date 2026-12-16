@@ -79,12 +79,13 @@ describe("report schema", () => {
     expect(normalizeReport(SAMPLE_NEWS_REPORT).reviews).toEqual(SAMPLE_NEWS_REPORT.reviews);
   });
 
-  it("asks for similar products (up to three) or trending posts (up to five), written after the sources, and tidies them", () => {
+  it("asks for top alternatives (up to three trusted vendors) or trending posts (up to five), written after the sources, and tidies them", () => {
     const props = Object.keys((schema as { properties: Record<string, unknown> }).properties);
     expect(props.indexOf("alternatives")).toBeGreaterThan(props.indexOf("sources"));
-    expect(JSON.stringify(schema)).toMatch(/Similar Products/);
+    expect(JSON.stringify(schema)).toMatch(/Top Alternatives/);
     expect(JSON.stringify(schema)).toMatch(/Trending Posts/);
-    expect(SYSTEM_PROMPT).toContain("Similar Products");
+    expect(SYSTEM_PROMPT).toContain("Top Alternatives");
+    expect(SYSTEM_PROMPT).toMatch(/long, trustworthy history/);
     expect(SYSTEM_PROMPT).toContain("Trending Posts");
     expect(SYSTEM_PROMPT).not.toContain("Similar Posts");
     expect(SYSTEM_PROMPT).toMatch(/Never make up a post or its link/);
@@ -99,6 +100,20 @@ describe("report schema", () => {
     expect(normalizeReport({ ...SAMPLE_NEWS_REPORT, alternatives: list }).alternatives.map((a) => a.name)).toEqual(["A", "B", "C", "D", "E"]);
     // Reports stored before alternatives existed have none.
     expect(normalizeReport({ ...SAMPLE_NEWS_REPORT, alternatives: undefined } as never).alternatives).toEqual([]);
+  });
+
+  it("asks for a post review's top sources (up to three of its own sources) and tidies them", () => {
+    expect(JSON.stringify(schema)).toMatch(/Top Sources/);
+    expect(SYSTEM_PROMPT).toContain("Top Sources");
+    const [a, b] = SAMPLE_NEWS_REPORT.sources.map((s) => s.url);
+    const extra = { title: "More", url: "https://example.org/more", supports: "More." };
+    const more = { ...SAMPLE_NEWS_REPORT, sources: [...SAMPLE_NEWS_REPORT.sources, extra, { ...extra, url: "https://example.org/fourth" }] };
+    // Only its own sources, as written there, none twice, three at most.
+    const r = normalizeReport({ ...more, top_sources: [` ${b}/ `, "https://elsewhere.example/x", b!, a!.replace("https://", "http://www."), "https://example.org/more", "https://example.org/fourth"] });
+    expect(r.top_sources).toEqual([b, a, "https://example.org/more"]);
+    // Something sold has Top Alternatives instead; reports from before top sources have none.
+    expect(normalizeReport({ ...SAMPLE_VENDOR_REPORT, top_sources: SAMPLE_VENDOR_REPORT.sources.map((s) => s.url) }).top_sources).toEqual([]);
+    expect(normalizeReport({ ...SAMPLE_NEWS_REPORT, top_sources: undefined } as never).top_sources).toEqual([]);
   });
 
   it("avoids the word viral in what people read", () => {
