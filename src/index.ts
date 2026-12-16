@@ -50,6 +50,8 @@ if (config.knowledge) {
   knowledge = new KnowledgeBase(config.dataDir);
   const added = await knowledge.syncFrom(store);
   if (added) console.log(`Knowledge base: indexed ${added} existing report${added === 1 ? "" : "s"}.`);
+  const known = knowledge.stats();
+  console.log(`Claim database: ${known.claims} claim${known.claims === 1 ? "" : "s"} from ${known.reports} review${known.reports === 1 ? "" : "s"}, ${known.settled_claims} settled true or false with sources.`);
 }
 let push: PushNotifier | null = null;
 if (config.push) {

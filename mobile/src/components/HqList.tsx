@@ -211,7 +211,9 @@ function ProgressBlock({ arrival, interactive }: { arrival: LineArrival | null; 
 function progressSaid(line: LineState, now: number): string {
   const titles = line.titles.join(", ");
   const found = line.findings.length ? line.findings.map((f) => `${f.label ? `${f.label}: ` : ""}${f.text}`).join(". ") : "No key findings yet";
-  return `${titles ? `${line.label}: ${titles}` : line.label}. ${found}. ${progressStatus(line, now)}`;
+  // What's already known that changes everything comes first.
+  const alerts = (line.alerts ?? []).map((a) => `${a.label}: ${a.text}${a.since ? `, ${a.since}` : ""}. `).join("");
+  return `${titles ? `${line.label}: ${titles}` : line.label}. ${alerts}${found}. ${progressStatus(line, now)}`;
 }
 
 /**
@@ -228,6 +230,8 @@ function ProgressWords({ line, now, height, textRef }: { line: LineState; now: n
   const { reduceMotion } = useSettings();
   const titles = line.titles.join(", ");
   const found = line.findings;
+  // What the review already knows that changes everything (a false claim, an untrustworthy seller), over the key findings.
+  const alerts = line.alerts ?? [];
   // How many lines the title takes (the iPhone says; a browser doesn't, and the findings are then cut where their room ends).
   const [titleLines, setTitleLines] = useState(1);
   const foundLines = Math.max(1, Math.floor((height - titleLines * PROGRESS.title - PROGRESS.sub - 6) / PROGRESS.sub));
@@ -243,7 +247,15 @@ function ProgressWords({ line, now, height, textRef }: { line: LineState; now: n
         {titles ? <Text style={[styles.progressTitle, { color: c.text }]}>{titles}</Text> : null}
       </Text>
       <View style={styles.progressFound}>
-        <Text style={[styles.progressSub, { color: found.length ? c.text2 : c.text3 }]} numberOfLines={foundLines}>
+        <Text style={[styles.progressSub, { color: found.length || alerts.length ? c.text2 : c.text3 }]} numberOfLines={foundLines}>
+          {alerts.map((a, i) => (
+            <Text key={`alert${i}`} style={{ color: c.text }}>
+              <Text style={[styles.progressLabel, { color: c.tone[a.tone] }]}>{`${a.tone === "good" ? "\u2713" : "\u26A0\uFE0E"} ${a.label}: `}</Text>
+              {a.text}
+              {a.since ? <Text style={{ color: c.text3 }}>{` \u00b7 ${a.since}`}</Text> : null}
+              {"\n"}
+            </Text>
+          ))}
           {found.length
             ? found.map((f, i) => (
                 <Text key={i}>

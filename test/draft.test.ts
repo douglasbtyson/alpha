@@ -38,8 +38,19 @@ describe("extractDraft", () => {
       tag: verdict.tag,
       key_issues: SAMPLE_NEWS_REPORT.key_issues,
       reviews: SAMPLE_NEWS_REPORT.reviews,
+      // What the report has rated, for the alerts a review in progress shows.
+      rated: {
+        claims: SAMPLE_NEWS_REPORT.news!.claims.map((c) => ({ claim: c.claim, rating: c.rating })),
+        vendor: null,
+        product: null,
+        media: SAMPLE_NEWS_REPORT.media!.items.map((m) => ({ ref: m.ref, label: m.label, rating: m.rating })),
+      },
       settled: true,
     });
+    // A rating shows only once it's written in full, with what it rates.
+    const claimAt = JSON_TEXT.indexOf('"claims"');
+    expect(at('"claims"', 30)?.rated).toBeUndefined();
+    expect(extractDraft(JSON_TEXT.slice(0, JSON_TEXT.indexOf('"explanation"', claimAt)))?.rated?.claims).toHaveLength(1);
     // The verdict counts as settled only once its whole object is written.
     expect(at('"headline"', 30)?.settled).toBe(false);
     expect(at('"points"')?.settled).toBe(false);

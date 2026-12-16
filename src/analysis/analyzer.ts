@@ -320,7 +320,7 @@ export interface AnalyzeOptions {
    * Context that arrived after the review started (a story recognized alongside it). Asked before
    * each further turn; text it returns is added once, after that turn's tool results.
    */
-  lateContext?: () => string | null;
+  lateContext?: () => string | { text: string; urls: string[] } | null;
 }
 
 /** What a check may spend, by mode. */
@@ -540,8 +540,11 @@ export async function analyze(
   let readyAt: number | null = null;
   let firstBlockAt: number | null = null;
   const addLateContext = (content: ContentBlockParam[]) => {
-    const text = options.lateContext?.();
-    if (text) content.push({ type: "text", text });
+    const late = options.lateContext?.();
+    if (!late) return;
+    // Sources that come with it count as seen, like those of the findings given at the start.
+    if (typeof late !== "string") for (const u of late.urls) ledger.add(u);
+    content.push({ type: "text", text: typeof late === "string" ? late : late.text });
   };
 
   const ledger = new UrlLedger();

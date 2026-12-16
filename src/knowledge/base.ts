@@ -14,6 +14,18 @@ import {
   type Fingerprint,
 } from "./fingerprint.js";
 import type { StorySignature } from "./triage.js";
+import { isPlatformDomain } from "../analysis/domain.js";
+import {
+  claimWords,
+  extractClaims,
+  groupClaims,
+  knownClaim,
+  makesClaim,
+  MAX_KNOWN_CLAIMS,
+  type ClaimStance,
+  type KnownClaim,
+  type StoredClaim,
+} from "./claims.js";
 import {
   domainKey,
   extractFindings,
@@ -33,8 +45,24 @@ import {
  * - `reports` + `prints`: fingerprints of what each report checked, for instant matches.
  * - `findings` + `findings_fts`: entities (claims, sellers, accounts, media) with
  *   full-text search, for the lookup_prior_findings tool and automatic context.
+ * - `claims` + `claims_fts`: the claim database, every claim a review rated (see claims.ts).
  * - `domains`: cached RDAP lookups.
  */
+
+/** A seller earlier reviews found untrustworthy, by its website. */
+export interface KnownSeller {
+  domain: string;
+  name: string;
+  verdict: string;
+  summary: string;
+  lastChecked: string;
+  checks: number;
+}
+
+/** How long a seller found untrustworthy is flagged at the start of later reviews (days). */
+export const SELLER_FRESH_DAYS = 180;
+const BAD_SELLERS = new Set(["likely_scam", "high_risk"]);
+const GOOD_SELLERS = new Set(["reputable", "established"]);
 
 export interface KnownMatch {
   id: string;
@@ -125,8 +153,8 @@ interface FindingDbRow {
 
 const DOMAIN_TTL_DAYS = 7;
 /** Bump when the schema changes: the database is a derived index, so it is simply rebuilt. */
-const SCHEMA_VERSION = 3;
-const TABLES = ["reports", "prints", "findings", "findings_fts", "disputes", "domains", "stories", "story_reports", "stories_fts"];
+const SCHEMA_VERSION = 4;
+const TABLES = ["reports", "prints", "findings", "findings_fts", "claims", "claims_fts", "disputes", "domains", "stories", "story_reports", "stories_fts"];
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS reports (
   id TEXT PRIMARY KEY,
@@ -171,6 +199,22 @@ CREATE TABLE IF NOT EXISTS findings (
 CREATE INDEX IF NOT EXISTS findings_kind_key ON findings(kind, key);
 CREATE INDEX IF NOT EXISTS findings_report ON findings(report_id);
 CREATE VIRTUAL TABLE IF NOT EXISTS findings_fts USING fts5(title, summary, tokenize = 'porter unicode61');
+CREATE TABLE IF NOT EXISTS claims (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  report_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  demo INTEGER NOT NULL,
+  key TEXT NOT NULL,
+  text TEXT NOT NULL,
+  rating TEXT NOT NULL,
+  stance TEXT,
+  explanation TEXT NOT NULL,
+  sources TEXT NOT NULL,
+  solid INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS claims_key ON claims(key);
+CREATE INDEX IF NOT EXISTS claims_report ON claims(report_id);
+CREATE VIRTUAL TABLE IF NOT EXISTS claims_fts USING fts5(text, tokenize = 'porter unicode61');
 CREATE TABLE IF NOT EXISTS disputes (
   report_id TEXT NOT NULL,
   at TEXT NOT NULL,
@@ -278,6 +322,7 @@ export class KnowledgeBase {
     const created = new Date(rec.created_at);
     const freshUntil = new Date(created.getTime() + freshnessHours(rec) * 3_600_000).toISOString();
     const findings = extractFindings(rec);
+    const claims = extractClaims(rec);
     this.tx(() => {
       this.removeRows(rec.id);
       this.db
@@ -312,12 +357,22 @@ export class KnowledgeBase {
         const res = insFinding.run(rec.id, rec.created_at, rec.demo ? 1 : 0, f.kind, f.key, f.ref, f.title, f.verdict, f.score, f.summary, JSON.stringify(f.details));
         insFts.run(Number(res.lastInsertRowid), f.title, f.summary);
       }
+      const insClaim = this.db.prepare(
+        "INSERT INTO claims (report_id, created_at, demo, key, text, rating, stance, explanation, sources, solid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      );
+      const insClaimFts = this.db.prepare("INSERT INTO claims_fts (rowid, text) VALUES (?, ?)");
+      for (const c of claims) {
+        const res = insClaim.run(rec.id, rec.created_at, rec.demo ? 1 : 0, c.key, c.text, c.rating, c.stance, c.explanation, JSON.stringify(c.sources), c.solid ? 1 : 0);
+        insClaimFts.run(Number(res.lastInsertRowid), c.text);
+      }
     });
   }
 
   private removeRows(id: string): void {
     this.db.prepare("DELETE FROM findings_fts WHERE rowid IN (SELECT id FROM findings WHERE report_id = ?)").run(id);
     this.db.prepare("DELETE FROM findings WHERE report_id = ?").run(id);
+    this.db.prepare("DELETE FROM claims_fts WHERE rowid IN (SELECT id FROM claims WHERE report_id = ?)").run(id);
+    this.db.prepare("DELETE FROM claims WHERE report_id = ?").run(id);
     this.db.prepare("DELETE FROM prints WHERE report_id = ?").run(id);
     this.db.prepare("DELETE FROM reports WHERE id = ?").run(id);
   }
@@ -656,6 +711,91 @@ export class KnowledgeBase {
       .slice(0, opts.limit ?? 10);
   }
 
+  // ---------------------------------------------------------------- the claim database
+
+  private storedClaims(rows: unknown[]): StoredClaim[] {
+    return (rows as Array<Record<string, unknown>>).map((r) => ({
+      key: String(r.key),
+      text: String(r.text),
+      rating: String(r.rating),
+      stance: (r.stance as ClaimStance | null) ?? null,
+      explanation: String(r.explanation),
+      sources: JSON.parse(String(r.sources)) as string[],
+      solid: r.solid === 1,
+      reportId: String(r.report_id),
+      createdAt: String(r.created_at),
+      disputed: r.disputed === 1,
+    }));
+  }
+
+  /** Every rating of a claim the passage makes (full-text candidates, then the strict same-claim test). */
+  private ratingsOf(passage: string, demo: boolean): StoredClaim[] {
+    const match = ftsQuery(passage, 24);
+    if (!match) return [];
+    const rows = this.storedClaims(
+      this.db
+        .prepare(
+          `SELECT c.*, r.disputed FROM claims_fts JOIN claims c ON c.id = claims_fts.rowid JOIN reports r ON r.id = c.report_id
+           WHERE claims_fts MATCH ? AND c.demo = ? ORDER BY bm25(claims_fts) LIMIT 40`,
+        )
+        .all(match, demo ? 1 : 0),
+    );
+    const words = claimWords(passage);
+    return rows.filter((r) => makesClaim(words, claimWords(r.text)));
+  }
+
+  /**
+   * What the claim database knows about the claims these passages make (a description of the
+   * material, its claims, sentences of its text): each matching claim once, confirmed ones first,
+   * then the newest. `confirmedOnly` leaves out the ones its reviews didn't settle.
+   */
+  knownClaims(passages: string[], opts: { demo: boolean; now?: Date; limit?: number; confirmedOnly?: boolean }): KnownClaim[] {
+    const now = opts.now ?? new Date();
+    const found = new Map<string, StoredClaim>();
+    for (const p of passages) for (const r of this.ratingsOf(p, opts.demo)) found.set(`${r.reportId}\u0000${r.key}`, r);
+    return groupClaims([...found.values()])
+      .map((g) => knownClaim(g, now))
+      .filter((c) => c.confirmed || !opts.confirmedOnly)
+      .sort((a, b) => Number(b.confirmed) - Number(a.confirmed) || b.lastChecked.localeCompare(a.lastChecked))
+      .slice(0, opts.limit ?? MAX_KNOWN_CLAIMS);
+  }
+
+  /** The claim database, newest first, or the claims matching a search, for looking through it (GET /api/claims). */
+  listClaims(opts: { demo: boolean; q?: string; limit?: number; now?: Date; allow?: (reportId: string) => boolean }): KnownClaim[] {
+    const demo = opts.demo ? 1 : 0;
+    const match = opts.q ? ftsQuery(opts.q) : null;
+    if (opts.q?.trim() && !match) return [];
+    const rows = match
+      ? this.db
+          .prepare(
+            `SELECT c.*, r.disputed FROM claims_fts JOIN claims c ON c.id = claims_fts.rowid JOIN reports r ON r.id = c.report_id
+             WHERE claims_fts MATCH ? AND c.demo = ? ORDER BY bm25(claims_fts) LIMIT 200`,
+          )
+          .all(match, demo)
+      : this.db.prepare("SELECT c.*, r.disputed FROM claims c JOIN reports r ON r.id = c.report_id WHERE c.demo = ? ORDER BY c.created_at DESC LIMIT 400").all(demo);
+    const mine = this.storedClaims(rows).filter((r) => !opts.allow || opts.allow(r.reportId));
+    const known = groupClaims(mine).map((g) => knownClaim(g, opts.now));
+    if (!match) known.sort((a, b) => b.lastChecked.localeCompare(a.lastChecked));
+    return known.slice(0, opts.limit ?? 50);
+  }
+
+  /**
+   * Sellers at these websites that earlier reviews found untrustworthy: the newest review says likely
+   * scam or high risk, none ever found the seller reputable, none was flagged as possibly wrong, and
+   * it's recent. Never a big platform (a marketplace's domain says nothing about one seller on it).
+   */
+  knownBadSellers(domains: string[], opts: { demo: boolean; now?: Date }): KnownSeller[] {
+    const now = opts.now ?? new Date();
+    const keys = [...new Set(domains.map((d) => domainKey(d)).filter((d): d is string => Boolean(d) && !isPlatformDomain(d!)))];
+    return this.groupsFor(
+      keys.map((key) => ({ kind: "vendor" as const, key })),
+      opts.demo,
+    )
+      .filter((g) => BAD_SELLERS.has(g.verdict) && !g.disputed && !Object.keys(g.verdicts).some((v) => GOOD_SELLERS.has(v)))
+      .filter((g) => now.getTime() - new Date(g.checkedAt).getTime() <= SELLER_FRESH_DAYS * 86_400_000)
+      .map((g) => ({ domain: g.key, name: g.title.split(" \u00b7 ")[0]!.trim() || g.key, verdict: g.verdict, summary: g.summary, lastChecked: g.checkedAt, checks: g.count }));
+  }
+
   cachedDomain(domain: string, now = new Date()): DomainInfo | null {
     const row = this.db.prepare("SELECT info, fetched_at FROM domains WHERE domain = ?").get(domain) as
       | { info: string; fetched_at: string }
@@ -675,11 +815,12 @@ export class KnowledgeBase {
       .run(info.domain, JSON.stringify(info), now.toISOString());
   }
 
-  stats(): { reports: number; findings: number; stories: number } {
+  stats(): { reports: number; findings: number; stories: number; claims: number; settled_claims: number } {
+    const c = this.db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(solid), 0) AS solid FROM claims").get() as { n: number; solid: number };
     const r = this.db.prepare("SELECT COUNT(*) AS n FROM reports").get() as { n: number };
     const f = this.db.prepare("SELECT COUNT(*) AS n FROM findings").get() as { n: number };
     const st = this.db.prepare("SELECT COUNT(*) AS n FROM stories WHERE checks > 0").get() as { n: number };
-    return { reports: r.n, findings: f.n, stories: st.n };
+    return { reports: r.n, findings: f.n, stories: st.n, claims: c.n, settled_claims: c.solid };
   }
 }
 

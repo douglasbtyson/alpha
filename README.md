@@ -195,7 +195,9 @@ Key files:
 | `src/analysis/metadata.ts` | Provenance and EXIF signals |
 | `src/analysis/grounding.ts` | Source-URL ledger and grounding check |
 | `src/knowledge/fingerprint.ts` | Image/video/link/text fingerprints and the two-stage image comparison |
-| `src/knowledge/base.ts` | SQLite knowledge base: instant matches, entity findings, full-text search, RDAP cache |
+| `src/knowledge/base.ts` | SQLite knowledge base: instant matches, entity findings, the claim database, full-text search, RDAP cache |
+| `src/knowledge/claims.ts` | The claim database's rules: which claims are the same, and when one is confirmed |
+| `src/analysis/alerts.ts` | What a review in progress already knows that changes everything (false claims, untrustworthy sellers) |
 | `src/knowledge/findings.ts` | Extracting entities from reports and formatting them for Claude |
 | `src/knowledge/triage.ts` | Story triage: the short story check, run alongside each review, that recognizes a story already reviewed |
 | `src/server/app.ts` | HTTP API, job runner, SSE |
@@ -251,6 +253,14 @@ Stories need reading, not just fingerprints. So when the database holds at least
 Reports also join a story automatically when they share a link, text, image, seller website, or identical claim with one of its reports. Triage is only an optimization: if it fails, the full review runs as usual.
 
 Each triage call has a cost (small on Haiku), and when it finds a match during a fresh review, the part of that review already done is paid for too. Watch the `triage:` lines in the server log (candidates, verdict, seconds, tokens). Turn it off with `TROONOOZ_STORY_TRIAGE=off`; the deterministic story grouping keeps working without it.
+
+**4. The claim database.** Every factual claim a review rates is kept in the database with its rating, what the evidence showed, and the pages that settled it (`src/knowledge/claims.ts`). A claim counts as **confirmed** (true or false) when every review that rated it settled it the same way, at least one of them had web research, a source its research really surfaced, and wasn't low-confidence, none was flagged as possibly wrong, and the newest is at most 90 days old (180 when two or more reviews agree). The same claim in other words still matches, but the test is strict on purpose: the same numbers ("5 dead" is not "50 dead") and the same way round ("is real" is not "is not real").
+
+When a new review's material makes a confirmed claim, two things happen:
+- **The reader is told at once.** HQ's in-progress block in the app shows it over the key findings ("⚠ False claim: Shark swam on I-95 · known since Dec 9"), along with anything else already known that changes everything: a seller earlier reviews found untrustworthy, a store website registered in the last 60 days, and, as the report is written, each claim it finds false, a likely-scam or high-risk seller, a poor product, and a manipulated, fabricated, or out-of-context picture (`src/analysis/alerts.ts`; `alerts` in `GET /api/jobs`).
+- **Claude is told, so it doesn't research it again.** The confirmed claims go into the evidence as a "Claim database" block with their sources: from the start when they're known by then (pasted text, a page, a link), or at the review's next turn when the story check recognized them from a screenshot (the story check's description of the material is what's looked up). A quick review of a screenshot usually takes a single turn, so there the gain is the alert within seconds, not a shorter review.
+
+`GET /api/claims` lists the database (newest first; `?q=` searches it), and `GET /api/health` counts it (`knowledge.claims`, `knowledge.settled_claims`). The server log notes each hit (`claim database: 1 confirmed claim(s) … known from the story check, 3.2s in`). It is built from the stored reports, so reviews made before it are in it too.
 
 **Feedback / Input** (in the app; **Report a problem** on the website). The button on each report asks what looks wrong and marks the report as disputed. A disputed report is never reused for an instant match, and its findings carry a warning when they come up in later reviews.
 

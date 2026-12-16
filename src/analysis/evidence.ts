@@ -7,6 +7,7 @@ import { describeSignals, extractImageSignals } from "./metadata.js";
 import { focusInstruction, QUICK_INSTRUCTION, refocusInstruction, type CheckMode } from "./prompts.js";
 import type { FocusArea } from "./schema.js";
 import { describeProbe, extractVideoFrames } from "./video.js";
+import { KNOWN_CLAIMS_INTRO } from "../knowledge/claims.js";
 import { imageHash, imagePrint, textHash, type Fingerprint } from "../knowledge/fingerprint.js";
 import { canonicalUrl } from "./grounding.js";
 
@@ -62,6 +63,8 @@ export interface PreparedEvidence {
   matchable: boolean;
   /** Formatted findings from earlier checks related to this material (set by the server). */
   priorFindings: string | null;
+  /** Claims the claim database has confirmed that this material makes, as text for Claude (see knowledge/claims.ts). */
+  knownClaims?: string | null;
 }
 
 export class InputError extends Error {}
@@ -398,6 +401,8 @@ export function buildUserContent(
         ev.priorFindings,
     });
   }
+
+  if (ev.knownClaims) blocks.push({ type: "text", text: `${KNOWN_CLAIMS_INTRO}\n${ev.knownClaims}` });
 
   if (ev.page) {
     blocks.push({

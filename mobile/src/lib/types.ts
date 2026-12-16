@@ -385,6 +385,20 @@ export interface AskAnswer {
   links: { title: string; url: string }[];
 }
 
+/** Something a review in progress already knows that changes everything ("False claim: …"). */
+export interface JobAlert {
+  kind: "claim" | "seller" | "product" | "media" | "site";
+  /** bad: counts against trusting it; good: a claim confirmed true. */
+  tone: "bad" | "good";
+  /** What it is, in a few words ("False claim", "Likely scam seller"). */
+  label: string;
+  /** The claim, seller, product, or picture it's about. */
+  text: string;
+  /** When an earlier review established it (ISO time); absent when this review found it. */
+  known_since?: string;
+  source_url?: string;
+}
+
 export interface ActiveJob {
   id: string;
   status: "running" | "done" | "matched" | "error";
@@ -399,6 +413,12 @@ export interface ActiveJob {
   subject?: string;
   /** While it runs: its key findings as they're written (the last perhaps still being written), for HQ's in-progress line (servers from mid-December 2026 on). */
   findings?: { label: string; text: string }[];
+  /**
+   * While it runs: what it already knows that changes everything, the moment it's known (the owner asked for these in
+   * December 2026; servers from then on): a claim confirmed false or true, an untrustworthy seller, a poor product,
+   * a manipulated picture, a website registered days ago.
+   */
+  alerts?: JobAlert[];
   /** While it runs: where to load the screenshot's portrait from; its address changes once it's cropped to the subject (servers from mid-December 2026 on). */
   portrait_url?: string;
   error?: string;
