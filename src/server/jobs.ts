@@ -98,12 +98,25 @@ export class Job extends EventEmitter {
 
   /** Adds what has just become known (nothing is repeated). */
   alert(more: Alert[]): void {
-    if (this.status === "running" && more.length) this.alerts = withAlerts(this.alerts, more);
+    if (this.status === "running" && more.length) this.setAlerts(withAlerts(this.alerts, more));
+  }
+
+  /** The alerts the finished review keeps (see `finalAlerts`), set just before it ends. */
+  settleAlerts(alerts: Alert[]): void {
+    // Not announced: the finished review's own notification follows at once, and carries them.
+    if (this.status === "running") this.alerts = alerts;
+  }
+
+  /** Says so when they change ("alerts"), for the iPhone's notification. */
+  private setAlerts(next: Alert[]): void {
+    const changed = JSON.stringify(next) !== JSON.stringify(this.alerts);
+    this.alerts = next;
+    if (changed) this.emit("alerts");
   }
 
   /** The report as written so far overrules what earlier reviews had established about the same claims. */
   overrule(draft: ReportDraft): void {
-    if (this.alerts.length) this.alerts = withoutOverturned(this.alerts, draft);
+    if (this.alerts.length) this.setAlerts(withoutOverturned(this.alerts, draft));
   }
 
   progress(event: ProgressEvent): void {

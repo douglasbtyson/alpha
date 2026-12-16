@@ -6,7 +6,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { claimAlerts, draftAlerts, sellerAlerts, siteAlerts } from "../analysis/alerts.js";
+import { claimAlerts, draftAlerts, finalAlerts, sellerAlerts, siteAlerts } from "../analysis/alerts.js";
 import { analyze, AnalysisError, type KnowledgeAccess, type Streamer, type TurnTiming } from "../analysis/analyzer.js";
 import { ASK_LIMITS, askClaude, askParams, cleanHistory, demoAnswer } from "../analysis/ask.js";
 import { currentTrending, productView, trendingView, type FindKind } from "../analysis/finds.js";
@@ -30,7 +30,7 @@ import {
 import { hasFfmpeg } from "../analysis/video.js";
 import type { Config } from "../config.js";
 import { JobStore, type Job, type JobEvent, type MatchInfo } from "./jobs.js";
-import { finishedMessage, isPushToken, receivingMessage, startedMessage, type PushMessage, type PushNotifier } from "./push.js";
+import { finishedMessage, firstLine, isPushToken, receivingMessage, startedMessage, type PushMessage, type PushNotifier } from "./push.js";
 import { OWNER, People, visitorOf, type Person } from "./people.js";
 import { pickRecent, pickSimilar, RECENT, relatedAudit } from "./related.js";
 import { ID_RE, ReportStore, SetupStore, shortcutLink, type AnalysisRecord, type SetupInfo } from "./store.js";
@@ -514,7 +514,8 @@ export function createApp(deps: AppDeps): express.Express {
       const message = finishedMessage(job, (id) => store.summary(id));
       // The phone already shows this verdict (sent as soon as it was written): replace it quietly, so
       // it doesn't sound twice. Tapping it now opens the finished report.
-      const same = Boolean(early && message && early.title === message.title && early.body === message.body);
+      // (The same verdict: its title and headline. The alerts under it may have settled since.)
+      const same = Boolean(early && message && early.title === message.title && firstLine(early.body) === firstLine(message.body));
       if (message) await push.send({ ...message, replaces: job.id, ...(same ? { quiet: true } : {}) }, job.person);
     }
   };
@@ -833,6 +834,10 @@ export function createApp(deps: AppDeps): express.Express {
       }
       // Cancelled as the report came in: nothing is kept.
       if (job.cancelled) return;
+      // What the finished review keeps of what changed everything, listed near its top: what its own report
+      // found, and what was known beforehand where the report bears it out.
+      const alerts = finalAlerts(job.alerts, result.report);
+      job.settleAlerts(alerts);
       const record: AnalysisRecord = {
         id: job.id,
         created_at: new Date(started).toISOString(),
@@ -862,6 +867,7 @@ export function createApp(deps: AppDeps): express.Express {
         turns: result.turns,
         zooms: result.zooms,
         linked_to: linkTo,
+        ...(alerts.length ? { alerts } : {}),
         ...(job.person ? { person: job.person } : {}),
         timing: {
           prepare_ms: prepareMs,

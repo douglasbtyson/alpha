@@ -6,6 +6,7 @@
  */
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { alertLines } from "../analysis/alerts.js";
 import type { ProgressEvent } from "../analysis/analyzer.js";
 import type { ReportDraft } from "../analysis/draft.js";
 import { shownScore } from "../analysis/schema.js";
@@ -52,15 +53,28 @@ function verdictTitle(rating: string, score: number): string {
  */
 export function earlyVerdictMessage(job: Job, draft: ReportDraft): PushMessage | null {
   if (!draft.settled || draft.rating === null || draft.trust_score === null || !draft.headline.trim()) return null;
-  return { title: verdictTitle(draft.rating, draft.trust_score), body: draft.headline.trim(), data: { jobId: job.id }, replaces: job.id };
+  return { title: verdictTitle(draft.rating, draft.trust_score), body: withAlertLines(job, draft.headline.trim()), data: { jobId: job.id }, replaces: job.id };
 }
+
+/**
+ * A notification's text with what the review knows that changes everything under it, each on a line
+ * of its own ("⚠️ False claim: Shark swam on I-95"; the owner asked for these on the banner in
+ * December 2026). For a stage update they come first, since the banner shows only a few lines.
+ */
+export function withAlertLines(job: Job, text: string, first = false): string {
+  const lines = alertLines(job.alerts);
+  return (first ? [...lines, text] : [text, ...lines]).filter(Boolean).join("\n");
+}
+
+/** A notification's first line: the verdict's headline, without the alerts under it. */
+export const firstLine = (body: string) => body.split("\n")[0] ?? "";
 
 /** The notification for a finished review, or null while it is still running. */
 export function finishedMessage(job: Job, summary: (id: string) => RecordSummary | null): PushMessage | null {
   if (job.status === "done") {
     const s = summary(job.id);
     if (!s) return { title: "troonooz: review finished", body: "Tap to see the result.", data: { reportId: job.id } };
-    return { title: verdictTitle(s.rating, s.trust_score), body: s.headline, data: { reportId: job.id } };
+    return { title: verdictTitle(s.rating, s.trust_score), body: withAlertLines(job, s.headline), data: { reportId: job.id } };
   }
   if (job.status === "matched") {
     const e = job.events.find((x) => x.type === "match");
@@ -116,7 +130,7 @@ function elapsedText(ms: number): string {
 
 /** The "still analyzing" notification: how long the review has run and what it's doing now. (The owner chose "Analyzing" for these.) */
 export function stageMessage(job: Job, stage: string, now = Date.now()): PushMessage {
-  return { title: `Analyzing · ${elapsedText(now - job.createdAt)}`, body: stage, data: { jobId: job.id }, replaces: job.id, quiet: true };
+  return { title: `Analyzing · ${elapsedText(now - job.createdAt)}`, body: withAlertLines(job, stage, true), data: { jobId: job.id }, replaces: job.id, quiet: true };
 }
 
 /**
@@ -255,7 +269,9 @@ export class PushNotifier {
    * While a check runs, keeps one notification on the iPhone for it. `opening` (if given) is sent
    * straight away. Then, if `gapMs` is above 0, an "Analyzing · 24s / Searched: …" update replaces it
    * whenever the check reaches a new stage, at most every `gapMs`, so the banner pops back up as the
-   * check moves on. Without an opening, the first update waits `firstAfterMs`, so instant answers only
+   * check moves on. The moment the review knows something that changes everything (a false claim, an
+   * untrustworthy seller: `alerts` on the job), the notification is sent again with it, without
+   * waiting for the next stage, and quietly once the verdict is out. Without an opening, the first update waits `firstAfterMs`, so instant answers only
    * get the verdict. As soon as Claude has written the verdict (before the rest of the report), it is
    * sent, with the sound, and the stage updates stop, so it stays on screen. Call stop() when the
    * check ends, before sending the finished verdict (which replaces it); stop() says which early
@@ -314,11 +330,42 @@ export class PushNotifier {
       timer ??= setTimeout(flush, Math.max(0, nextAt - Date.now()));
     };
     job.on("event", onEvent);
+    // Something that changes everything has just become known: the banner says so at once.
+    let lastDraft: ReportDraft | null = null;
+    const onDraft = (e: JobEvent) => {
+      if (e.type === "progress" && e.event.type === "draft") lastDraft = e.event.draft;
+    };
+    job.on("event", onDraft);
+    const onAlerts = () => {
+      if (stopped || job.status !== "running" || !job.alerts.length) return;
+      let message: PushMessage | null;
+      if (early) {
+        // The verdict again, with what's known under it; it has already sounded.
+        message = lastDraft ? earlyVerdictMessage(job, lastDraft) : null;
+        if (!message || message.body === early.body) return;
+        early = message;
+        message = { ...message, quiet: true };
+      } else {
+        if (timer) clearTimeout(timer);
+        timer = null;
+        const text = pending ?? lastText ?? "Reading the material";
+        pending = null;
+        lastText = text;
+        nextAt = Date.now() + gapMs;
+        message = stageMessage(job, text);
+      }
+      lastSentAt = Date.now();
+      const out = message;
+      sending = sending.then(() => this.send(out, job.person));
+    };
+    job.on("alerts", onAlerts);
 
     return {
       stop: async () => {
         stopped = true;
         job.off("event", onEvent);
+        job.off("event", onDraft);
+        job.off("alerts", onAlerts);
         if (timer) clearTimeout(timer);
         timer = null;
         await sending;

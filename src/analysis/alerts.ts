@@ -1,7 +1,8 @@
 import type { KnownSeller } from "../knowledge/base.js";
 import { claimWords, sameClaim, type KnownClaim } from "../knowledge/claims.js";
 import { isPlatformDomain, type DomainInfo } from "./domain.js";
-import type { ReportDraft } from "./draft.js";
+import type { DraftRated, ReportDraft } from "./draft.js";
+import type { Report } from "./schema.js";
 import { lessViral } from "./wording.js";
 
 /**
@@ -10,7 +11,9 @@ import { lessViral } from "./wording.js";
  * untrustworthy products"): a claim the claim database has confirmed false or true, a seller
  * earlier reviews found untrustworthy, a store website registered days ago, and, as the report is
  * written, each claim it finds false, an untrustworthy seller, a poor product, a manipulated
- * picture. HQ's in-progress block shows them the moment they're known (`alerts` in GET /api/jobs).
+ * picture. HQ's in-progress block shows them the moment they're known (`alerts` in GET /api/jobs),
+ * the iPhone's notification carries them (push.ts), and the finished review keeps them (`alerts` on
+ * its record) and lists them near its top.
  */
 
 export type AlertKind = "claim" | "seller" | "product" | "media" | "site";
@@ -84,8 +87,11 @@ const MEDIA_LABEL: Record<string, string> = { manipulated: "Manipulated", fabric
  * happened, that barely matters (see the rubric).
  */
 export function draftAlerts(draft: ReportDraft): Alert[] {
-  const rated = draft.rated;
-  if (!rated) return [];
+  return draft.rated ? ratedAlerts(draft.rated) : [];
+}
+
+/** The same, from the ratings themselves (a draft's so far, or a finished report's). */
+export function ratedAlerts(rated: DraftRated): Alert[] {
   const out: Alert[] = [];
   for (const c of rated.claims) {
     if (c.rating === "contradicted" && c.claim.trim()) out.push({ kind: "claim", tone: "bad", label: "False claim", text: clean(c.claim) });
@@ -129,7 +135,7 @@ export function withAlerts(alerts: Alert[], more: Alert[]): Alert[] {
  * The alerts without the known claims this review's own report now rates the other way: what the
  * review in progress finds counts for more than what an earlier one did.
  */
-export function withoutOverturned(alerts: Alert[], draft: ReportDraft): Alert[] {
+export function withoutOverturned(alerts: Alert[], draft: Pick<ReportDraft, "rated">): Alert[] {
   const settled = (draft.rated?.claims ?? []).filter((c) => c.rating === "supported" || c.rating === "contradicted");
   if (!settled.length) return alerts;
   return alerts.filter((a) => {
@@ -137,4 +143,60 @@ export function withoutOverturned(alerts: Alert[], draft: ReportDraft): Alert[] 
     const words = claimWords(a.text);
     return !settled.some((c) => (c.rating === "supported") !== (a.tone === "good") && sameClaim(words, claimWords(c.claim)));
   });
+}
+
+/** A finished report's own ratings, in the shape a draft gives them. */
+export function ratedOf(report: Pick<Report, "news" | "vendor" | "product" | "media">): DraftRated {
+  return {
+    claims: (report.news?.claims ?? []).map((c) => ({ claim: c.claim, rating: c.rating })),
+    vendor: report.vendor ? { name: report.vendor.name, website: report.vendor.website, rating: report.vendor.rating } : null,
+    product: report.product ? { name: report.product.name, rating: report.product.rating } : null,
+    media: (report.media?.items ?? []).map((m) => ({ ref: m.ref, label: m.label, rating: m.rating })),
+  };
+}
+
+const TRUSTED_SELLERS = new Set(["reputable", "established"]);
+
+/** Whether a known seller's alert ("Luxe Outlet (luxe-outlet.shop)") is about the seller the report found. */
+function sameSeller(text: string, vendor: { name: string; website: string }): boolean {
+  const known = text.toLowerCase();
+  const site = vendor.website.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0]!;
+  const name = vendor.name.trim().toLowerCase();
+  return Boolean((site && known.includes(site)) || (name && (known.includes(name) || name.includes(known))));
+}
+
+/**
+ * The alerts a finished review keeps, listed near its top (the owner asked for this in December
+ * 2026): what its own report found, and what was known beforehand only where the report bears it
+ * out. A known claim stays when the report rated the same claim the same way (it keeps its "known
+ * since"); a known seller stays when it is the seller the report found, and the report doesn't trust it; a newly
+ * registered website is a fact and stays. What was shown while it ran but the report didn't bear out
+ * (a known false claim the material turned out not to make) is left off the finished review.
+ */
+export function finalAlerts(known: Alert[], report: Pick<Report, "news" | "vendor" | "product" | "media">): Alert[] {
+  const rated = ratedOf(report);
+  const settled = rated.claims.filter((c) => c.rating === "supported" || c.rating === "contradicted");
+  const kept = known.filter((a) => {
+    if (a.kind === "site") return true;
+    if (!a.known_since) return false;
+    if (a.kind === "claim") {
+      const words = claimWords(a.text);
+      return settled.some((c) => (c.rating === "supported") === (a.tone === "good") && sameClaim(words, claimWords(c.claim)));
+    }
+    if (a.kind === "seller") return rated.vendor !== null && !TRUSTED_SELLERS.has(rated.vendor.rating) && sameSeller(a.text, rated.vendor);
+    return false;
+  });
+  // What was known comes first, then a website's age last: the report's own findings matter more than that.
+  return withAlerts(
+    kept.filter((a) => a.kind !== "site"),
+    [...ratedAlerts(rated), ...kept.filter((a) => a.kind === "site")],
+  );
+}
+
+/** The most alerts a notification carries (its banner shows only a few lines). */
+export const NOTIFIED_ALERTS = 2;
+
+/** Alerts as lines of a notification: "⚠ False claim: Shark swam on I-95". */
+export function alertLines(alerts: Alert[], max = NOTIFIED_ALERTS): string[] {
+  return alerts.slice(0, max).map((a) => `${a.tone === "good" ? "\u2713" : "\u26A0\uFE0F"} ${a.label}: ${a.text}`);
 }

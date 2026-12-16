@@ -26,6 +26,7 @@
  */
 import { CLAIM, CONTENT_TYPES, LIKELIHOOD, MEDIA, NEWS, OVERALL, PRODUCT, SEVERITY, VENDOR, auditTime, hostOf, label, scoreText, scoreTone, shownScore, type Tone } from "./labels";
 import type { Colors } from "./theme";
+import { reviewAlerts, type ShownAlert } from "./alerts";
 import { canRefocus, fociOf } from "./refocus";
 import { titleOf } from "./title";
 import type { AnalysisRecord, RecordSummary, Report, ReportDraft, Reviews } from "./types";
@@ -180,6 +181,11 @@ export interface LiveStep {
 /** The review as a short briefing that fits on one phone screen, under its title and its one score. */
 export interface Brief {
   headline: string;
+  /**
+   * What the review found, or already knew, that changes everything, right under the headline (the owner
+   * asked for these near the top of the review in December 2026): "⚠ False claim: …" (none: nothing shows).
+   */
+  alerts?: ShownAlert[];
   synopsis: string;
   /** "Key issues", or "Key findings" when none of them counts against it. */
   issuesTitle: string;
@@ -446,7 +452,7 @@ export function synopsisOf(r: Report): string {
   return withoutDeviceLead(r.content.description ?? "");
 }
 
-type TreeRecord = Pick<AnalysisRecord, "id" | "report"> & Partial<Pick<AnalysisRecord, "story" | "input" | "created_at" | "duration_ms" | "demo" | "disputed" | "domains">>;
+type TreeRecord = Pick<AnalysisRecord, "id" | "report"> & Partial<Pick<AnalysisRecord, "story" | "input" | "created_at" | "duration_ms" | "demo" | "disputed" | "domains" | "alerts">>;
 
 export function buildTree(record: TreeRecord, now = Date.now()): Tree {
   const r = record.report;
@@ -633,6 +639,7 @@ export function buildTree(record: TreeRecord, now = Date.now()): Tree {
   const issues = keyIssues(r, root.tone);
   const brief: Brief = {
     headline: (r.verdict.headline ?? "").trim(),
+    alerts: reviewAlerts(record, now),
     synopsis: synopsisOf(r),
     issuesTitle: issues.some((k) => k.tone !== "good" && k.tone !== "neutral") || !issues.length ? "Key issues" : "Key findings",
     issues,

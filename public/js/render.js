@@ -374,6 +374,30 @@ function postLink(url, content) {
 }
 
 /** The briefing, under the trust score and headline, in the same card. */
+/**
+ * What the review found, or already knew, that changes everything, at the top of the briefing (the
+ * owner asked for these near the top of the review in December 2026): "⚠ False claim: …".
+ */
+function renderAlerts(alerts) {
+  const shown = (Array.isArray(alerts) ? alerts : []).filter((a) => a && a.text && a.label).slice(0, 3);
+  if (!shown.length) return null;
+  return h(
+    "ul",
+    { class: "brief-alerts" },
+    shown.map((a) => {
+      const good = a.tone === "good";
+      const since = a.known_since ? new Date(a.known_since).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+      return h(
+        "li",
+        {},
+        h("strong", { style: { color: TONE_VAR[good ? "good" : "bad"] } }, `${good ? "\u2713" : "\u26A0\uFE0E"} ${a.label}: `),
+        a.text,
+        since ? h("span", { class: "brief-from" }, ` \u00b7 known since ${since}`) : null,
+      );
+    }),
+  );
+}
+
 function renderBrief(b) {
   const part = (title, from, ...body) =>
     h("div", { class: "brief-part" }, h("h2", {}, title, from ? h("span", { class: "brief-from" }, ` · ${from}`) : null), ...body);
@@ -844,7 +868,7 @@ export function renderReport(root, record, actions) {
         h("h1", {}, rep.verdict.headline),
       ),
       // The briefing: synopsis, key issues, what people say, and the bottom line.
-      h("div", { class: "brief" }, renderBrief(briefOf(rep))),
+      h("div", { class: "brief" }, renderAlerts(record.alerts), renderBrief(briefOf(rep))),
     ),
     // Everything else is the Full Review, each section folded until opened (with no scores of its own).
     h("h2", { class: "full-audit-title" }, "Full Review"),
