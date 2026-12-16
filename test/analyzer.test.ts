@@ -173,6 +173,22 @@ describe("analyze", () => {
     expect(added(2)).not.toContain("arrived late");
   });
 
+  it("counts the sources that come with late context as seen", async () => {
+    const ev = await textEvidence();
+    const lookup = { type: "tool_use", id: "toolu_lookup", name: "lookup_prior_findings", input: { query: "shark highway", kind: "any" } };
+    const { streamer, calls } = scripted([message([lookup], "tool_use"), message([submit()], "tool_use")]);
+    const knowledge = { search: () => ({ text: "", urls: [], count: 0 }), priorUrls: [] };
+    let late: { text: string; urls: string[] } | null = { text: "Claim database: CONFIRMED FALSE", urls: ["https://example.org/confirmed-source"] };
+    const lateContext = () => {
+      const now = late;
+      late = null;
+      return now;
+    };
+    const result = await analyze(ev, { ...opts, knowledge, lateContext }, config, streamer);
+    expect(JSON.stringify(calls[1]!.messages.at(-1)!.content)).toContain("CONFIRMED FALSE");
+    expect(result.research.urlsSeen).toBeGreaterThanOrEqual(1);
+  });
+
   it("stops between turns when its signal fires", async () => {
     const ev = await textEvidence();
     const stop = new AbortController();

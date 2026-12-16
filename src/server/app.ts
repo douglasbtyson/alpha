@@ -6,13 +6,15 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { claimAlerts, draftAlerts, sellerAlerts, siteAlerts } from "../analysis/alerts.js";
 import { analyze, AnalysisError, type KnowledgeAccess, type Streamer, type TurnTiming } from "../analysis/analyzer.js";
 import { ASK_LIMITS, askClaude, askParams, cleanHistory, demoAnswer } from "../analysis/ask.js";
 import { currentTrending, productView, trendingView, type FindKind } from "../analysis/finds.js";
 import { lookupDomain, type DomainInfo } from "../analysis/domain.js";
 import { evidenceDomains, InputError, prepareEvidence, resolveDomains, type PreparedEvidence } from "../analysis/evidence.js";
-import { focusCovers, formatGroups, formatStories, groupUrls, modeCovers, type KnowledgeBase, type StoryCard } from "../knowledge/base.js";
-import type { StorySignature, TriageRunner } from "../knowledge/triage.js";
+import { focusCovers, formatGroups, formatStories, groupUrls, modeCovers, type KnowledgeBase, type KnownSeller, type StoryCard } from "../knowledge/base.js";
+import { domainsIn, formatKnownClaims, KNOWN_CLAIMS_INTRO, passagesOf, type KnownClaim } from "../knowledge/claims.js";
+import { signatureText, type StorySignature, type TriageRunner } from "../knowledge/triage.js";
 import {
   isHttpUrl,
   PageCaptureSchema,
@@ -597,6 +599,32 @@ export function createApp(deps: AppDeps): express.Express {
         ms: 0,
         leadSent: false,
       };
+      /**
+       * What the claim database and earlier reviews already know about this material, as it comes to
+       * be known (the owner asked for this in December 2026): confirmed claims the material makes, and
+       * sellers found untrustworthy. Each is shown on HQ's in-progress block at once, and given to
+       * Claude so it needn't research it again: at the start when known by then, else at its next turn.
+       */
+      const facts: { claims: KnownClaim[]; pending: KnownClaim[]; sellers: KnownSeller[] } = { claims: [], pending: [], sellers: [] };
+      const learn = (passages: string[], domains: string[], from: string, lateSellers = false) => {
+        if (!kb) return;
+        const claims = kb.knownClaims(passages, { demo: config.demo, confirmedOnly: true }).filter((c) => !facts.claims.some((x) => x.text === c.text));
+        const sellers = kb.knownBadSellers(domains, { demo: config.demo });
+        facts.claims.push(...claims);
+        facts.pending.push(...claims);
+        if (lateSellers) facts.sellers.push(...sellers);
+        job.alert([...claimAlerts(claims), ...sellerAlerts(sellers)]);
+        if (claims.length || sellers.length) {
+          log(
+            `[troonooz] ${job.id} claim database: ${claims.length} confirmed claim(s), ${sellers.length} untrustworthy seller(s) known from ${from}, ${((Date.now() - started) / 1000).toFixed(1)}s in`,
+          );
+        }
+      };
+      /** The confirmed claims not yet given to Claude, as text with the pages that back them. */
+      const takeClaims = (): { text: string; urls: string[] } | null => {
+        const claims = facts.pending.splice(0);
+        return claims.length ? { text: formatKnownClaims(claims), urls: claims.flatMap((c) => c.sources) } : null;
+      };
       const readable = evidence.images.length + evidence.remoteImages.length > 0 || Boolean(evidence.text || evidence.page?.text || evidence.page?.selection);
       const triage = deps.triage;
       const triageTask =
@@ -604,7 +632,18 @@ export function createApp(deps: AppDeps): express.Express {
           ? (async () => {
               const t0 = Date.now();
               try {
-                const t = await triage(ev, (text) => kb.findStories(text, { demo: config.demo }));
+                const t = await triage(
+                  ev,
+                  (text) => kb.findStories(text, { demo: config.demo }),
+                  // What the material says, as soon as it's described: is any of it already confirmed?
+                  (sig) => {
+                    try {
+                      learn([...sig.claims, sig.description, ...passagesOf(sig.description)], domainsIn(signatureText(sig)), "the story check", true);
+                    } catch (err) {
+                      log(`[troonooz] ${job.id} claim database lookup skipped: ${(err as Error).message}`);
+                    }
+                  },
+                );
                 log(
                   `[troonooz] ${job.id} triage: ${t.candidates.length} candidate(s), ${t.verdict?.storyId ? `${t.verdict.confidence} match ${t.verdict.storyId}` : "no match"} in ${((Date.now() - t0) / 1000).toFixed(1)}s (${t.usage.input_tokens + t.usage.cache_read_input_tokens} in / ${t.usage.output_tokens} out tokens)`,
                 );
@@ -663,10 +702,31 @@ export function createApp(deps: AppDeps): express.Express {
       if (side.story?.high && side.story.card) linkTo = side.story.card.latestReport;
       const relatedStarted = Date.now();
 
+      // A store's own website registered days ago is worth saying at once.
+      job.alert(siteAlerts(evidence.domains));
+
       // Layer 2: what earlier checks found about the same entities.
       let knowledge: KnowledgeAccess | undefined;
+      evidence.knownClaims = null;
       if (kb) {
         const demo = config.demo;
+        // The claim database: confirmed claims in the material's own words (pasted text, a page), and sellers at its websites.
+        const page = evidence.page;
+        try {
+          learn(
+            [...passagesOf(evidence.text), ...(page ? [page.title, ...passagesOf(page.selection || (page.text ?? "").slice(0, 6000))] : [])].filter(Boolean),
+            evidenceDomains(evidence),
+            "the material",
+          );
+        } catch (err) {
+          log(`[troonooz] ${job.id} claim database lookup skipped: ${(err as Error).message}`);
+        }
+        const confirmed = takeClaims();
+        if (confirmed) {
+          evidence.knownClaims = confirmed.text;
+          const n = facts.claims.length;
+          status(`Found ${n} claim${n === 1 ? "" : "s"} already confirmed by earlier reviews`);
+        }
         const related = await kb.related(evidence.fingerprints, evidenceDomains(evidence), { demo });
         const stories = [...storyLeads];
         for (const c of kb.storiesOfReports([...(await kb.reportsSharing(evidence.fingerprints, demo)), ...(linkTo ? [linkTo] : [])])) {
@@ -685,7 +745,7 @@ export function createApp(deps: AppDeps): express.Express {
             const text = [storyHits.length ? formatStories(storyHits) : "", groups.length ? formatGroups(groups) : ""].filter(Boolean).join("\n");
             return { text, urls: groupUrls(groups), count: storyHits.length + groups.length };
           },
-          priorUrls: groupUrls(related),
+          priorUrls: [...groupUrls(related), ...(confirmed?.urls ?? [])],
         };
       }
 
@@ -693,14 +753,27 @@ export function createApp(deps: AppDeps): express.Express {
       status(config.demo ? "Running demo analysis (sample data)" : mode === "quick" ? "Running a troonooz analysis" : "Analyzing with Claude");
       // A story recognized after the review started joins it at its next turn, if it takes another.
       const lateContext = () => {
+        const parts: string[] = [];
         const card = side.story?.card;
-        if (!card || side.leadSent) return null;
-        side.leadSent = true;
-        return (
-          "Prior troonooz findings that arrived during this review: a story reviewed before that may be the same as this material. " +
-          "It is a dated lead, not a verified fact: reuse what is recent and well sourced, and re-verify anything stale, thin, or disputed.\n" +
-          formatStories([card])
-        );
+        if (card && !side.leadSent) {
+          side.leadSent = true;
+          parts.push(
+            "Prior troonooz findings that arrived during this review: a story reviewed before that may be the same as this material. " +
+              "It is a dated lead, not a verified fact: reuse what is recent and well sourced, and re-verify anything stale, thin, or disputed.\n" +
+              formatStories([card]),
+          );
+        }
+        // Confirmed claims and untrustworthy sellers recognized after the review started.
+        const confirmed = takeClaims();
+        if (confirmed) parts.push(`${KNOWN_CLAIMS_INTRO}\n${confirmed.text}`);
+        const sellers = facts.sellers.splice(0);
+        if (sellers.length) {
+          parts.push(
+            "Sellers that earlier troonooz reviews found untrustworthy, if the material is really from them (dated leads: re-verify anything stale or thin):\n" +
+              sellers.map((x, i) => `${i + 1}. SELLER: ${x.name} (${x.domain}) \u2192 ${x.verdict}. Last checked ${x.lastChecked.slice(0, 10)}. ${x.summary.slice(0, 400)}`).join("\n"),
+          );
+        }
+        return parts.length ? { text: parts.join("\n\n"), urls: confirmed?.urls ?? [] } : null;
       };
       const run = (model?: string) =>
         analyze(
@@ -721,6 +794,12 @@ export function createApp(deps: AppDeps): express.Express {
           deps.streamer!,
           (e) => {
             if (e.type === "writing") side.writing = true;
+            // What the report finds as it's written (a false claim, an untrustworthy seller) shows at once;
+            // what it finds overrules what earlier reviews had established about the same claim.
+            if (e.type === "draft") {
+              job.overrule(e.draft);
+              job.alert(draftAlerts(e.draft));
+            }
             job.progress(e);
           },
         );
@@ -888,7 +967,10 @@ export function createApp(deps: AppDeps): express.Express {
       .slice(0, 5);
     // The screenshot's portrait, cropped to the subject once the report has said where it is.
     const pictured = j.shot ? { portrait_url: `/api/jobs/${j.id}/portrait?v=${draft?.portrait ? "subject" : "screen"}` } : {};
-    const named = { ...(subject ? { subject } : {}), ...(findings.length ? { findings } : {}), ...pictured };
+    // What it already knows that changes everything (a false claim, an untrustworthy seller), the moment it's known
+    // (the owner asked for this in December 2026).
+    const alerts = j.alerts.length ? { alerts: j.alerts } : {};
+    const named = { ...(subject ? { subject } : {}), ...(findings.length ? { findings } : {}), ...alerts, ...pictured };
     // As soon as the verdict is written in full, the app's banner says so, while the rest is still being written.
     if (draft?.settled && draft.rating !== null && draft.trust_score !== null) {
       return { ...base, ...named, verdict: { rating: draft.rating, trust_score: draft.trust_score, headline: draft.headline.trim(), ...(draft.tag ? { tag: draft.tag } : {}) } };
@@ -1144,6 +1226,36 @@ export function createApp(deps: AppDeps): express.Express {
     job.on("event", onEvent);
     // The response's close (not the request's) is what signals the client went away.
     res.on("close", cleanup);
+  });
+
+  /**
+   * The claim database (the owner asked for it in December 2026): the claims your reviews rated,
+   * newest first, each with what it was confirmed as, the pages that back it, and how many reviews
+   * rated it. ?q= searches it.
+   */
+  app.get("/api/claims", requireAuth, (req, res) => {
+    if (!kb) {
+      res.json({ enabled: false, claims: [] });
+      return;
+    }
+    const limit = Math.min(200, Math.max(1, Number.parseInt(String(req.query.limit ?? "50"), 10) || 50));
+    const q = typeof req.query.q === "string" ? req.query.q.slice(0, 200) : "";
+    const person = who(res).id;
+    const claims = kb.listClaims({ demo: config.demo, q, limit, allow: (id) => store.owns(id, person) });
+    res.json({
+      enabled: true,
+      claims: claims.map((c) => ({
+        claim: c.text,
+        confirmed: c.confirmed ? c.stance : null,
+        explanation: c.explanation,
+        sources: c.sources,
+        reviews: c.checks,
+        first_seen: c.firstSeen,
+        last_checked: c.lastChecked,
+        disputed: c.disputed,
+        report_ids: c.reportIds,
+      })),
+    });
   });
 
   app.get("/api/reports", requireAuth, (req, res) => {

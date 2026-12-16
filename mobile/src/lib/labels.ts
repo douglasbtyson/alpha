@@ -142,6 +142,14 @@ export function auditTime(iso: string, now = Date.now()): string {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}${year}, ${clock}`;
 }
 
+/** The day a review ran, in the phone's time zone: "Dec 9" (with the year when it isn't this year). */
+export function auditDay(iso: string, now = Date.now()): string {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return "";
+  const d = new Date(t);
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}${d.getFullYear() === new Date(now).getFullYear() ? "" : `, ${d.getFullYear()}`}`;
+}
+
 /**
  * When a review ran, short, for HQ's one-line rows: "12/09 5:34pm" (the owner asked for this form
  * in December 2026), in the phone's time zone.

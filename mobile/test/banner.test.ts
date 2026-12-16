@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SHOW_FINISHED_MS, SHOWN_FINDINGS, bannerFor, justFinished, keepLastLine, progressLine, progressStatus, runningFinding, runningFindings, runningTitle, seenFinished } from "../src/lib/banner";
+import { SHOW_FINISHED_MS, SHOWN_FINDINGS, bannerFor, justFinished, keepLastLine, progressLine, progressStatus, runningAlerts, runningFinding, runningFindings, runningTitle, seenFinished } from "../src/lib/banner";
 import type { ActiveJob } from "../src/lib/types";
 
 const now = Date.parse("2026-12-03T12:00:00Z");
@@ -73,7 +73,7 @@ describe("HQ's in-progress line", () => {
   });
 
   it("says a review is in progress, then its title as soon as its report names it", () => {
-    expect(progressLine([running("r", 10)])).toEqual({ id: "r", ids: ["r"], label: "Review in progress", titles: [], finding: null, findings: [], step: null, since: at(10), portrait: null });
+    expect(progressLine([running("r", 10)])).toEqual({ id: "r", ids: ["r"], label: "Review in progress", titles: [], finding: null, findings: [], alerts: [], step: null, since: at(10), portrait: null });
     const named: ActiveJob = { ...running("r", 12), subject: "Instagram ad for 90%-off designer handbags" };
     expect(progressLine([named])).toMatchObject({ id: "r", ids: ["r"], label: "Review in progress", titles: ["90%-Off Designer Handbags"] });
   });
@@ -101,6 +101,25 @@ describe("HQ's in-progress line", () => {
 });
 
 describe("the in-progress line's key findings and progress", () => {
+  it("says what the review already knows that changes everything, and since when if an earlier review had it", () => {
+    const job = running("r", 30);
+    expect(runningAlerts(job)).toEqual([]);
+    const now = new Date(2026, 11, 16, 12).getTime();
+    const alerts = [
+      { kind: "claim" as const, tone: "bad" as const, label: "False claim", text: " A shark swam on the flooded I-95 ", known_since: new Date(2026, 11, 9, 17, 34).toISOString() },
+      { kind: "seller" as const, tone: "bad" as const, label: "Likely scam seller", text: "Luxe Outlet" },
+      { kind: "claim" as const, tone: "good" as const, label: "Confirmed claim", text: "The storm hit Florida", known_since: new Date(2025, 10, 2).toISOString() },
+      { kind: "media" as const, tone: "bad" as const, label: "Manipulated picture", text: "Flood photo" },
+      { kind: "site" as const, tone: "bad" as const, label: "New website", text: " " },
+    ];
+    expect(runningAlerts({ ...job, alerts }, now)).toEqual([
+      { tone: "bad", label: "False claim", text: "A shark swam on the flooded I-95", since: "known since Dec 9" },
+      { tone: "bad", label: "Likely scam seller", text: "Luxe Outlet", since: "" },
+      { tone: "good", label: "Confirmed claim", text: "The storm hit Florida", since: "known since Nov 2, 2025" },
+    ]);
+    expect(progressLine([{ ...job, alerts }])?.alerts).toHaveLength(3);
+  });
+
   it("shows the newest key finding as it's written, the verdict's headline before any, and nothing before that", () => {
     const job = running("r", 30);
     expect(runningFinding(job)).toBeNull();

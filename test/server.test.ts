@@ -826,6 +826,48 @@ describe("HTTP API", () => {
       expect(report.body.story.members.map((m: { id: string }) => m.id).sort()).toEqual([first.id, fresh.id].sort());
     });
 
+    it("tells a later review what the claim database has confirmed: an alert at once, and the claim in Claude's evidence", async () => {
+      const config = testConfig({ dataDir: dir, demo: true, findEarly: false });
+      const store = new ReportStore(dir);
+      await store.init();
+      kb = new KnowledgeBase(dir);
+      const prompts: string[] = [];
+      const demo = demoStreamer({ delayMs: 0 });
+      const streamer: Streamer = async (params, hooks) => {
+        prompts.push(JSON.stringify(params.messages[0]!.content));
+        return demo(params, hooks);
+      };
+      // The story check describes the new screenshot: the same claim in other words, and no story it's sure of.
+      const triage: TriageRunner = async (_ev, _find, onSignature) => {
+        const signature = { description: "A post says a shark is on a highway.", claims: ["Shark swimming on flooded I-95 during the hurricane this week"], entities: [], search_terms: "shark I-95" };
+        onSignature?.(signature);
+        return { signature, candidates: [], verdict: null, model: "test", usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0 } };
+      };
+      const app = createApp({ config, streamer, store, jobs, knowledge: kb, triage, log: () => {} });
+      const first = await submit(app, await photo(21));
+      expect(first.alerts.some((a) => a.known_since)).toBe(false);
+
+      const listed = await request(app).get("/api/claims?q=shark").expect(200);
+      expect(listed.body.claims).toHaveLength(1);
+      expect(listed.body.claims[0]).toMatchObject({ confirmed: "false", reviews: 1, report_ids: [first.id] });
+
+      const second = await submit(app, await photo(22));
+      expect(second.status).toBe("done");
+      expect(second.alerts[0]).toMatchObject({ kind: "claim", tone: "bad", label: "False claim", source_url: "https://example.org/fact-check/shark-highway-photo" });
+      expect(second.alerts[0]!.known_since).toBe((await store.get(first.id))!.created_at);
+      // The app is told while the review runs (GET /api/jobs); the same claim, found again as the report is written, isn't repeated.
+      const running = jobs.create();
+      running.alert(second.alerts);
+      running.progress({ type: "draft", draft: { rating: null, trust_score: null, confidence: null, headline: "Recycled hoax", summary: "", explanation: "", settled: false } });
+      running.alert([{ kind: "claim", tone: "bad", label: "False claim", text: "A shark was swimming on the flooded I-95 during this week's hurricane." }]);
+      const list = await request(app).get("/api/jobs").expect(200);
+      expect(list.body.jobs.find((j: { id: string }) => j.id === running.id).alerts).toEqual(second.alerts.filter((a) => a.kind === "claim"));
+      running.fail("internal", "boom");
+      expect(prompts.at(-1)).toContain("Claim database");
+      expect(prompts.at(-1)).toContain("CONFIRMED FALSE");
+      expect((await request(app).get("/api/health").expect(200)).body.knowledge).toMatchObject({ claims: 2, settled_claims: 2 });
+    });
+
     it("passes likely-but-uncertain stories to the full check as context", async () => {
       const { app, prompts } = await storyApp("medium");
       await submit(app, await photo(13));

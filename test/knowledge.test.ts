@@ -8,6 +8,7 @@ import type { FocusArea, FinalReport, Report } from "../src/analysis/schema.js";
 import { ftsQuery, KnowledgeBase } from "../src/knowledge/base.js";
 import { imagePrint, textHash, type Fingerprint } from "../src/knowledge/fingerprint.js";
 import { extractFindings, formatGroups } from "../src/knowledge/findings.js";
+import { claimWords, formatKnownClaims, makesClaim, sameClaim } from "../src/knowledge/claims.js";
 import type { StorySignature } from "../src/knowledge/triage.js";
 import { DatabaseSync } from "node:sqlite";
 import { ReportStore, type AnalysisRecord } from "../src/server/store.js";
@@ -322,5 +323,95 @@ describe("stories", () => {
     expect(kb.storyIdOf(a.id)).toBe(`st_${a.id}`);
     expect(kb.storyIdOf(b.id)).toBe(`st_${a.id}`);
     expect(kb.stats()).toMatchObject({ reports: 2, stories: 1 });
+  });
+});
+
+describe("the claim database", () => {
+  const news = (claims: Array<{ claim: string; rating: string; urls?: string[] }>, confidence = "high"): Report =>
+    ({
+      ...SAMPLE_NEWS_REPORT,
+      verdict: { ...SAMPLE_NEWS_REPORT.verdict, confidence },
+      news: {
+        ...SAMPLE_NEWS_REPORT.news!,
+        claims: claims.map((c) => ({ claim: c.claim, rating: c.rating, explanation: "What the evidence shows.", source_urls: c.urls ?? ["https://example.org/fact-check"] })),
+      },
+    }) as Report;
+  const SHARK = "A shark was swimming on the flooded I-95 during this week's hurricane.";
+  const known = (passages: string[], hours = 1) => kb.knownClaims(passages, { demo: false, now: at(hours) });
+
+  it("tells the same claim in other words from a different one", () => {
+    const same = (a: string, b: string) => sameClaim(claimWords(a), claimWords(b));
+    expect(same(SHARK, "Shark swimming on flooded I-95 during the hurricane this week")).toBe(true);
+    expect(same("Flood killed 5 people in Austin", "Flood killed 50 people in Austin")).toBe(false);
+    expect(same("The shark photo is real", "The shark photo is not real")).toBe(false);
+    expect(same(SHARK, "A shark was seen at a flooded Miami beach during the hurricane")).toBe(false);
+    // A longer passage makes the claim when nearly all of it is there.
+    const post = claimWords("SHARK swimming on the flooded I-95 right now during this week's hurricane!! Stay inside, everyone share");
+    expect(makesClaim(post, claimWords(SHARK))).toBe(true);
+    expect(makesClaim(claimWords("Gas prices will drop to one dollar next week says governor"), claimWords(SHARK))).toBe(false);
+  });
+
+  it("knows a claim a review settled, with its sources, and gives it to Claude", () => {
+    const rec = record({ report: news([{ claim: SHARK, rating: "contradicted" }, { claim: "The storm made landfall in Georgia", rating: "unverifiable" }]) });
+    kb.indexReport(rec);
+    const [c, ...rest] = known(["Shark swimming on flooded I-95 during the hurricane this week", "Something else entirely about tax policy"]);
+    expect(rest).toHaveLength(0);
+    expect(c).toMatchObject({ text: SHARK, stance: "false", confirmed: true, checks: 1, sources: ["https://example.org/fact-check"], reportIds: [rec.id] });
+    const text = formatKnownClaims([c!], at(1));
+    expect(text).toContain(`CONFIRMED FALSE: "${SHARK}"`);
+    expect(text).toContain("https://example.org/fact-check");
+    // A claim nobody could settle is kept, but never confirmed.
+    expect(known(["The storm made landfall in Georgia"])[0]).toMatchObject({ confirmed: false, stance: null });
+    expect(kb.knownClaims(["The storm made landfall in Georgia"], { demo: false, now: at(1), confirmedOnly: true })).toEqual([]);
+    expect(kb.stats()).toMatchObject({ claims: 2, settled_claims: 1 });
+    kb.removeReport(rec.id);
+    expect(known([SHARK])).toEqual([]);
+  });
+
+  it("confirms nothing that is unsourced, from an unsure review, disputed, disagreed on, or old", () => {
+    const one = (report: Report, opts: Parameters<typeof record>[0] = {}) => {
+      const rec = record({ report, ...opts });
+      kb.indexReport(rec);
+      return rec;
+    };
+    one(news([{ claim: "Moon base opens to tourists in 2027", rating: "contradicted", urls: [] }], "medium"));
+    expect(known(["Moon base opens to tourists in 2027"])[0]!.confirmed).toBe(false);
+    one(news([{ claim: "Senator Vale resigned on Tuesday", rating: "supported" }], "low"));
+    expect(known(["Senator Vale resigned on Tuesday"])[0]!.confirmed).toBe(false);
+    one(news([{ claim: "Free concert in Central Park Friday", rating: "supported" }]), { disputed: true });
+    expect(known(["Free concert in Central Park Friday"])[0]).toMatchObject({ confirmed: false, disputed: true });
+
+    // Two reviews that disagree settle nothing; two that agree are relied on for longer.
+    one(news([{ claim: "Acme recalled its Model 3 heaters", rating: "supported" }]));
+    expect(known(["Acme recalled its Model 3 heaters"])[0]).toMatchObject({ confirmed: true, stance: "true" });
+    one(news([{ claim: "Acme recalled its Model 3 heaters", rating: "contradicted" }]), { createdAt: at(2) });
+    expect(known(["Acme recalled its Model 3 heaters"], 3)[0]).toMatchObject({ confirmed: false, stance: null, checks: 2 });
+
+    one(news([{ claim: SHARK, rating: "contradicted" }]));
+    expect(known([SHARK], 24 * 80)[0]!.confirmed).toBe(true);
+    expect(known([SHARK], 24 * 100)[0]!.confirmed).toBe(false);
+    one(news([{ claim: "Shark swimming on flooded I-95 during the hurricane this week", rating: "contradicted" }]), { createdAt: at(24) });
+    expect(known([SHARK], 24 * 150)[0]).toMatchObject({ confirmed: true, checks: 2 });
+  });
+
+  it("lists and searches the database, and keeps demo claims apart", () => {
+    kb.indexReport(record({ report: news([{ claim: SHARK, rating: "contradicted" }]) }));
+    kb.indexReport(record({ report: news([{ claim: "Gas will cost one dollar next week", rating: "contradicted" }]), createdAt: at(5) }));
+    kb.indexReport(record({ report: news([{ claim: "Demo claim about sharks", rating: "supported" }]), demo: true }));
+    expect(kb.listClaims({ demo: false, now: at(6) }).map((c) => c.text)).toEqual(["Gas will cost one dollar next week", SHARK]);
+    expect(kb.listClaims({ demo: false, q: "shark", now: at(6) }).map((c) => c.text)).toEqual([SHARK]);
+    expect(kb.listClaims({ demo: false, allow: () => false })).toEqual([]);
+  });
+
+  it("knows a seller earlier reviews found untrustworthy by its website, unless a review ever found it reputable", () => {
+    const vendor = SAMPLE_VENDOR_REPORT.vendor!;
+    const site = vendor.website;
+    kb.indexReport(record({ report: SAMPLE_VENDOR_REPORT }));
+    const bad = kb.knownBadSellers([`https://www.${site.replace(/^https?:\/\//, "")}/sale`, "facebook.com"], { demo: false, now: at(1) });
+    expect(bad).toHaveLength(1);
+    expect(bad[0]).toMatchObject({ verdict: vendor.rating, name: vendor.name, checks: 1 });
+    expect(kb.knownBadSellers([site], { demo: false, now: at(24 * 200) })).toEqual([]);
+    kb.indexReport(record({ report: { ...SAMPLE_VENDOR_REPORT, vendor: { ...vendor, rating: "reputable", score: 90 } }, createdAt: at(-5) }));
+    expect(kb.knownBadSellers([site], { demo: false, now: at(1) })).toEqual([]);
   });
 });

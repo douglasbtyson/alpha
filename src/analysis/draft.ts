@@ -30,11 +30,24 @@ export interface ReportDraft {
   /** Where the review's subject is in the picture, once the report has said (for the portrait shown while it runs). */
   portrait?: PortraitBox;
   /**
+   * What the report has rated so far, each only once it's written in full: its claims, the seller,
+   * the product, and each picture or video. For the alerts a review in progress shows (alerts.ts).
+   */
+  rated?: DraftRated;
+  /**
    * The verdict is written in full: its rating, score and headline won't change (unless the report
    * is rejected and written again). The iPhone gets the verdict notification at this point, before
    * the rest of the report is written.
    */
   settled: boolean;
+}
+
+/** The report's own ratings, as far as they're written. */
+export interface DraftRated {
+  claims: { claim: string; rating: string }[];
+  vendor: { name: string; website: string; rating: string } | null;
+  product: { name: string; rating: string } | null;
+  media: { ref: string; label: string; rating: string }[];
 }
 
 /** A key issue as far as it's written: its signal is "" until it arrives. */
@@ -146,6 +159,30 @@ function objectAt(buf: string, key: string): { from: number; to: number } | null
 /** A finished field's value, or "" (a field still being written could change). */
 const done = (f: { value: string; complete: boolean } | null) => (f?.complete ? f.value : "");
 
+/** The ratings written in full so far (a rating still being written could change, a name could grow). */
+function ratedIn(buf: string): DraftRated | null {
+  const claims = objectsIn(buf, "claims")
+    .map(({ from, to }) => ({ claim: done(stringField(buf, "claim", from, to)), rating: done(stringField(buf, "rating", from, to)) }))
+    .filter((c) => c.claim && c.rating);
+  const section = (key: string) => {
+    const at = objectAt(buf, key);
+    const rating = at ? done(stringField(buf, "rating", at.from, at.to)) : "";
+    return at && rating ? { at, rating } : null;
+  };
+  const v = section("vendor");
+  const vendor = v ? { name: done(stringField(buf, "name", v.at.from, v.at.to)), website: done(stringField(buf, "website", v.at.from, v.at.to)), rating: v.rating } : null;
+  const p = section("product");
+  const product = p ? { name: done(stringField(buf, "name", p.at.from, p.at.to)), rating: p.rating } : null;
+  const media = objectsIn(buf, "items")
+    .map(({ from, to }) => ({
+      ref: done(stringField(buf, "ref", from, to)),
+      label: done(stringField(buf, "label", from, to)),
+      rating: done(stringField(buf, "rating", from, to)),
+    }))
+    .filter((m) => m.label && m.rating);
+  return claims.length || vendor || product || media.length ? { claims, vendor, product, media } : null;
+}
+
 export function extractDraft(buf: string): ReportDraft | null {
   const v = buf.indexOf('"verdict"');
   // The verdict object has no nested objects, so its first closing brace ends it.
@@ -212,6 +249,7 @@ export function extractDraft(buf: string): ReportDraft | null {
         }
       : null;
   const portrait = boxFromDraft(buf);
+  const rated = ratedIn(buf);
   if (rating === null && trust === null && !headline && !summary && !explanation && !synopsis && !subject?.complete) return null;
   // The verdict object has closed, so everything in it is final.
   const settled = vEnd !== -1 && rating !== null && trust !== null && headlineDone && headline.trim() !== "";
@@ -229,6 +267,7 @@ export function extractDraft(buf: string): ReportDraft | null {
     ...(issues.length ? { key_issues: issues.map((k) => ({ ...k, text: lessViral(k.text) })) } : {}),
     ...(reviews ? { reviews: { ...reviews, text: lessViral(reviews.text) } } : {}),
     ...(portrait ? { portrait } : {}),
+    ...(rated ? { rated } : {}),
     settled,
   };
 }

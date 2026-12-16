@@ -41,7 +41,11 @@ export interface TriageResult {
 }
 
 export type FindStories = (text: string) => StoryCard[];
-export type TriageRunner = (ev: PreparedEvidence, find: FindStories) => Promise<TriageResult>;
+/**
+ * `onSignature`: told what the material says as soon as it's described (the first turn), before the
+ * candidates are compared, so the claim database can be asked about its claims right away.
+ */
+export type TriageRunner = (ev: PreparedEvidence, find: FindStories, onSignature?: (sig: StorySignature) => void) => Promise<TriageResult>;
 type BetaMessage = Anthropic.Beta.BetaMessage;
 type ToolResultContent = Extract<Anthropic.Beta.BetaToolResultBlockParam["content"], unknown[]>[number];
 type Params = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
@@ -91,7 +95,7 @@ const TOOLS: Anthropic.Beta.BetaToolUnion[] = [
       properties: {
         description: { type: "string", description: "One or two neutral sentences: what the material shows, claims, or offers." },
         claims: { type: "array", items: { type: "string" }, description: "Up to five specific checkable claims." },
-        entities: { type: "array", items: { type: "string" }, description: "Named people, organizations, accounts, brands, products, places, events." },
+        entities: { type: "array", items: { type: "string" }, description: "Named people, organizations, accounts, brands, products, places, events, and any website addresses shown (like shop-example.com)." },
         search_terms: { type: "string", description: "10-20 distinctive keywords, including names and numbers." },
       },
       required: ["description", "claims", "entities", "search_terms"],
@@ -167,7 +171,7 @@ function candidateBlocks(cards: StoryCard[]): ToolResultContent[] {
 }
 
 export function claudeTriage(create: CreateMessage, config: Config): TriageRunner {
-  return async (ev, find) => {
+  return async (ev, find, onSignature) => {
     const model = config.triageModel;
     const result: TriageResult = { signature: null, candidates: [], verdict: null, model, usage: { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0 } };
     const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: await triageContent(ev) }];
@@ -207,6 +211,7 @@ export function claudeTriage(create: CreateMessage, config: Config): TriageRunne
       const sig = FindInput.safeParse(findCall.input);
       if (!sig.success) break;
       result.signature = sig.data;
+      onSignature?.(sig.data);
       result.candidates = find(signatureText(sig.data));
       if (!result.candidates.length) break; // nothing to compare: one call total
 
@@ -223,11 +228,12 @@ export function claudeTriage(create: CreateMessage, config: Config): TriageRunne
 
 /** Demo mode: no API calls; describes the material from its text and accepts the best text match. */
 export function demoTriage(): TriageRunner {
-  return async (ev, find) => {
+  return async (ev, find, onSignature) => {
     const text = [ev.text, ev.page?.title ?? "", ev.page?.selection ?? ""].filter(Boolean).join(" ").trim();
     const empty = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0 };
     if (!text) return { signature: null, candidates: [], verdict: null, model: "demo", usage: empty };
     const signature: StorySignature = { description: text.slice(0, 300), claims: [], entities: [], search_terms: text.slice(0, 300) };
+    onSignature?.(signature);
     const candidates = find(signatureText(signature));
     const top = candidates[0];
     return {

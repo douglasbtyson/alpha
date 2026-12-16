@@ -1,6 +1,8 @@
 import { EventEmitter } from "node:events";
 import { randomBytes } from "node:crypto";
+import { withAlerts, withoutOverturned, type Alert } from "../analysis/alerts.js";
 import type { ProgressEvent } from "../analysis/analyzer.js";
+import type { ReportDraft } from "../analysis/draft.js";
 import type { PreparedEvidence } from "../analysis/evidence.js";
 import type { AnalysisInput } from "../analysis/input.js";
 import type { StorySignature } from "../knowledge/triage.js";
@@ -58,6 +60,11 @@ export class Job extends EventEmitter {
    */
   shot: Buffer | null = null;
   portraitMade: { key: string; jpeg: Buffer } | null = null;
+  /**
+   * What this review already knows that changes everything, in the order it came to be known (the
+   * owner asked for these in December 2026): shown on HQ's in-progress block while it runs.
+   */
+  alerts: Alert[] = [];
   /** Stops the review's work while it runs (set by the code running it). */
   private stopper: AbortController | null = null;
 
@@ -87,6 +94,16 @@ export class Job extends EventEmitter {
       if (e.type === "progress" && e.event.type !== "results") return e.event;
     }
     return null;
+  }
+
+  /** Adds what has just become known (nothing is repeated). */
+  alert(more: Alert[]): void {
+    if (this.status === "running" && more.length) this.alerts = withAlerts(this.alerts, more);
+  }
+
+  /** The report as written so far overrules what earlier reviews had established about the same claims. */
+  overrule(draft: ReportDraft): void {
+    if (this.alerts.length) this.alerts = withoutOverturned(this.alerts, draft);
   }
 
   progress(event: ProgressEvent): void {
