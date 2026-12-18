@@ -4,12 +4,14 @@ import * as Linking from "expo-linking";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pictures } from "./ScreenPicture";
 import { Button } from "./ui";
 import { ApiError } from "../lib/api";
 import { deviceModelId, iosVersion } from "../lib/device";
 import { SCAN_URL } from "../lib/incoming";
 import { useSettings } from "../lib/settings";
 import { shortcutLink, shortcutToAdd, staysShortcutFor } from "../lib/setup";
+import { addPictures, makePictures, sharePictures, shortcutName, triggerPictures, tryPictures, type Shot } from "../lib/setupPictures";
 import { openAppSettings, openShortcut } from "../lib/setupActions";
 import type { SetupStatus } from "../lib/setupStatus";
 import { kindToUse, kindsFor, triggerSteps, triggerToUse, triggersFor, type Choice } from "../lib/shortcuts";
@@ -74,6 +76,7 @@ export function ShortcutChooser({ status }: { status: SetupStatus }) {
   const link = kind === "opens" ? shortcutToAdd(status.check?.shortcutUrl) : staysShortcutFor(server);
   // Only worth asking when both can work: with a public address there's just the one that opens troonooz.
   const pickKind = kinds.every((k) => k.available);
+  const name = shortcutName(kind);
 
   return (
     <View>
@@ -86,32 +89,35 @@ export function ShortcutChooser({ status }: { status: SetupStatus }) {
       ) : null}
       <Text style={[styles.label, { color: c.text3 }]}>TO FINISH</Text>
       {link ? (
-        <Todo n={1} text="Add the shortcut" button="Add" onPress={() => openShortcut(link)} />
+        <Todo n={1} text="Add the shortcut" button="Add" onPress={() => openShortcut(link)} pictures={addPictures(name)} />
       ) : kind === "opens" ? (
         <MakeOpens owner={owner} status={status} />
       ) : (
         <Todo n={1} text="Make the shortcut by hand" button="How" onPress={() => router.push("/backtap")} />
       )}
-      <Todo n={2} text={triggerSteps(trigger)} button="Open" onPress={openAppSettings} />
-      <Todo n={3} text={kind === "opens" ? "Try it, and tap Allow Paste" : "Try it"} />
+      <Todo n={2} text={triggerSteps(trigger, name)} button="Open" onPress={openAppSettings} pictures={triggerPictures(trigger, name)} />
+      <Todo n={3} text={kind === "opens" ? "Try it, and tap Allow Paste" : "Try it"} pictures={tryPictures(kind)} />
     </View>
   );
 }
 
 /** One line of what's left to do, with its button when troonooz can open the place it's done. */
-function Todo({ n, text, button, onPress }: { n: number; text: string; button?: string; onPress?: () => void }) {
+function Todo({ n, text, button, onPress, pictures }: { n: number; text: string; button?: string; onPress?: () => void; pictures?: Shot[] }) {
   const c = useColors();
   return (
-    <View style={styles.todo}>
-      <Text style={[styles.todoText, { color: c.text }]}>
-        {n}. {text}
-      </Text>
-      {button && onPress ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`${button}: ${text}`} onPress={onPress} hitSlop={8} style={({ pressed }) => [styles.todoButton, { backgroundColor: c.accent, opacity: pressed ? 0.7 : 1 }]}>
-          <Text style={[styles.todoButtonText, { color: c.onAccent }]}>{button}</Text>
-        </Pressable>
-      ) : null}
-    </View>
+    <>
+      <View style={styles.todo}>
+        <Text style={[styles.todoText, { color: c.text }]}>
+          {n}. {text}
+        </Text>
+        {button && onPress ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`${button}: ${text}`} onPress={onPress} hitSlop={8} style={({ pressed }) => [styles.todoButton, { backgroundColor: c.accent, opacity: pressed ? 0.7 : 1 }]}>
+            <Text style={[styles.todoButtonText, { color: c.onAccent }]}>{button}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {pictures ? <Pictures shots={pictures} /> : null}
+    </>
   );
 }
 
@@ -180,7 +186,7 @@ function MakeOpens({ owner, status }: { owner: boolean; status: SetupStatus }) {
 
   return (
     <>
-      <Todo n={1} text={`In Shortcuts, add: Take Screenshot, Copy to Clipboard, Open URLs ${SCAN_URL}`} button="Open" onPress={() => void Linking.openURL("shortcuts://create-shortcut").catch(() => {})} />
+      <Todo n={1} text={`In Shortcuts, add: Take Screenshot, Copy to Clipboard, Open URLs ${SCAN_URL}`} button="Open" onPress={() => void Linking.openURL("shortcuts://create-shortcut").catch(() => {})} pictures={makePictures()} />
       <View style={styles.row}>
         <Button
           title={copied ? "Copied" : "Copy the address"}
@@ -195,6 +201,7 @@ function MakeOpens({ owner, status }: { owner: boolean; status: SetupStatus }) {
       {owner && status.check?.serverAnswered ? (
         <Text style={[styles.detail, { color: c.text3 }]}>Save its link (Share → Copy iCloud Link) and adding it becomes one tap for everyone.</Text>
       ) : null}
+      {owner && status.check?.serverAnswered ? <Pictures shots={sharePictures()} /> : null}
       {note ? (
         <Text style={[styles.detail, { color: note.ok ? c.tone.good : c.tone.warn }]} accessibilityLiveRegion="polite">
           {note.text}
