@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addPictures, changesIn, makePictures, notificationPictures, sharePictures, shortcutName, triggerPictures, tryPictures, type Shot } from "../src/lib/setupPictures";
+import { addPictures, changesIn, lookFor, makePictures, notificationPictures, sharePictures, shortcutName, triggerPictures, tryPictures, type Shot } from "../src/lib/setupPictures";
 
 const marks = (s: Shot) => s.rows.filter((r) => r.change).length + (s.backChange ? 1 : 0) + (s.titleChange ? 1 : 0);
 
@@ -39,6 +39,22 @@ describe("the pictures under each setup step", () => {
     const said = changesIn(makePictures()).join(" | ");
     expect(said).toContain("Review with troonooz");
     expect(makePictures()[0]?.rows.find((r) => r.value)?.value).toBe("troonooz://scan");
+  });
+
+  it("draws Settings the way the iPhone's own iOS does", () => {
+    expect(lookFor(26)).toBe("glass");
+    expect(lookFor(18)).toBe("classic");
+    expect(lookFor(null)).toBe("glass");
+    expect(triggerPictures({ id: "double" }, name, 17)[0]?.back).toBe("Settings");
+    expect(triggerPictures({ id: "double" }, name, 26)[0]?.back).toBe("Apps");
+    expect(tryPictures("opens", 17)[1]?.caption).toContain("Settings → troonooz,");
+  });
+
+  it("ends the Allow Paste pictures on choosing Allow", () => {
+    const shots = tryPictures("opens", 26);
+    expect(shots[1]?.rows.find((r) => r.change)).toMatchObject({ text: "Paste from Other Apps", value: "Ask" });
+    expect(shots[2]?.rows.map((r) => r.text)).toEqual(["Ask", "Deny", "Allow"]);
+    expect(shots[2]?.rows.find((r) => r.change)?.text).toBe("Allow");
   });
 
   it("asks for Persistent banners only when that's what's left", () => {

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSettings } from "../lib/settings";
-import { changesIn, type Shot, type ShotRow } from "../lib/setupPictures";
+import { iosVersion } from "../lib/device";
+import { changesIn, lookFor, type Look, type Shot, type ShotRow } from "../lib/setupPictures";
 import { tap } from "../lib/tap";
 import { useColors } from "../lib/theme";
 
@@ -18,6 +19,8 @@ export function Pictures({ shots }: { shots: Shot[] }) {
   const c = useColors();
   const { reduceMotion } = useSettings();
   const [open, setOpen] = useState(false);
+  // Drawn the way this iPhone's iOS draws its screens.
+  const look = lookFor(iosVersion());
   if (shots.length === 0) return null;
   return (
     <View style={styles.wrap}>
@@ -37,7 +40,7 @@ export function Pictures({ shots }: { shots: Shot[] }) {
       {open ? (
         <View accessible accessibilityLabel={changesIn(shots).join(". ")} style={styles.shots}>
           {shots.map((s, i) => (
-            <ScreenPicture key={i} shot={s} n={shots.length > 1 ? i + 1 : null} of={shots.length} />
+            <ScreenPicture key={i} shot={s} look={look} n={shots.length > 1 ? i + 1 : null} of={shots.length} />
           ))}
           <Text style={[styles.note, { color: c.text3 }]}>Drawn by troonooz. Your iPhone may look a little different.</Text>
         </View>
@@ -47,24 +50,38 @@ export function Pictures({ shots }: { shots: Shot[] }) {
 }
 
 /** One screen: its number, the app it's in, its title bar, its rows, and a line under it. */
-function ScreenPicture({ shot, n, of }: { shot: Shot; n: number | null; of: number }) {
+function ScreenPicture({ shot, look, n, of }: { shot: Shot; look: Look; n: number | null; of: number }) {
   const c = useColors();
   return (
     <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       <Text style={[styles.count, { color: c.text3 }]}>{n ? `${n} of ${of} · ${shot.app}` : shot.app}</Text>
       <View style={styles.phone}>
-        <View style={styles.bar}>
-          {shot.back ? (
-            <View style={shot.backChange ? styles.marked : styles.plain}>
-              <Text style={styles.back}>‹ {shot.back}</Text>
-              {shot.backChange ? <Badge text={shot.backChange} /> : null}
+        {look === "glass" && shot.back ? (
+          // iOS 26: a round back button with only an arrow, and the title in the middle.
+          <View style={styles.bar}>
+            <View style={styles.glassBar}>
+              <View style={[styles.round, shot.backChange ? styles.roundMarked : null]}>
+                <Text style={styles.roundArrow}>‹</Text>
+              </View>
+              <Text style={[styles.title, styles.glassTitle]}>{shot.title}</Text>
             </View>
-          ) : null}
-          <View style={shot.titleChange ? styles.marked : styles.plain}>
-            <Text style={styles.title}>{shot.title}</Text>
+            {shot.backChange ? <Badge text={shot.backChange} /> : null}
             {shot.titleChange ? <Badge text={shot.titleChange} /> : null}
           </View>
-        </View>
+        ) : (
+          <View style={styles.bar}>
+            {shot.back ? (
+              <View style={shot.backChange ? styles.marked : styles.plain}>
+                <Text style={styles.back}>‹ {shot.back}</Text>
+                {shot.backChange ? <Badge text={shot.backChange} /> : null}
+              </View>
+            ) : null}
+            <View style={shot.titleChange ? styles.marked : styles.plain}>
+              <Text style={styles.title}>{shot.title}</Text>
+              {shot.titleChange ? <Badge text={shot.titleChange} /> : null}
+            </View>
+          </View>
+        )}
         <View style={styles.rows}>
           {shot.rows.map((r, i) => (
             <Row key={i} row={r} />
@@ -103,11 +120,14 @@ function Row({ row }: { row: ShotRow }) {
   const marked = row.change ? styles.marked : styles.plain;
   const pointed = row.change !== undefined && POINTED.has(row.change);
   return (
-    <View style={[styles.row, marked]}>
+    <View style={[styles.row, marked, row.apart ? styles.apart : null]}>
       <View style={styles.rowLine}>
-        {row.kind === "action" ? <View style={styles.icon} /> : null}
-        {row.kind === "check" ? <Text style={[styles.tick, { opacity: row.change ? 1 : 0 }]}>✓</Text> : null}
-        <Text style={[styles.rowText, row.kind === "button" ? styles.button : null, row.kind === "field" ? styles.field : null]}>{row.text}</Text>
+        {row.kind === "action" || row.icon ? <View style={[styles.icon, row.icon ? { backgroundColor: row.icon } : null]} /> : null}
+        <View style={styles.rowWords}>
+          <Text style={[styles.rowText, row.kind === "button" ? styles.button : null, row.kind === "field" ? styles.field : null]}>{row.text}</Text>
+          {row.sub ? <Text style={styles.sub}>{row.sub}</Text> : null}
+        </View>
+        {row.kind === "check" && row.change ? <Text style={styles.tick}>✓</Text> : null}
         {row.value ? <Text style={row.kind === "action" ? styles.token : styles.value}>{row.value}</Text> : null}
         {row.kind === "nav" ? <Text style={styles.chevron}>›</Text> : null}
         {row.kind === "toggle" ? (
@@ -139,7 +159,16 @@ const styles = StyleSheet.create({
   plain: { borderWidth: 2, borderColor: "transparent", borderRadius: 10 },
   marked: { borderWidth: 2, borderColor: IOS.mark, borderRadius: 10, padding: 4 },
   rowLine: { flexDirection: "row", alignItems: "center", gap: 8 },
-  rowText: { flex: 1, color: IOS.text, fontSize: 15 },
+  rowWords: { flex: 1 },
+  rowText: { color: IOS.text, fontSize: 15 },
+  sub: { color: IOS.gray, fontSize: 12, marginTop: 1 },
+  apart: { marginTop: 10 },
+  glassBar: { flexDirection: "row", alignItems: "center" },
+  round: { width: 34, height: 34, borderRadius: 17, backgroundColor: IOS.row, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "transparent" },
+  roundMarked: { borderColor: IOS.mark },
+  roundArrow: { color: IOS.text, fontSize: 22, lineHeight: 24, fontWeight: "600" },
+  // As far from the right edge as the button is wide, so the title is in the middle of the screen.
+  glassTitle: { flex: 1, textAlign: "center", fontSize: 16, marginRight: 34 },
   button: { color: IOS.blue, textAlign: "center", fontWeight: "600" },
   field: { color: IOS.gray },
   value: { color: IOS.gray, fontSize: 15 },

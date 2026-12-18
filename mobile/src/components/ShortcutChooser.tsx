@@ -95,8 +95,8 @@ export function ShortcutChooser({ status }: { status: SetupStatus }) {
       ) : (
         <Todo n={1} text="Make the shortcut by hand" button="How" onPress={() => router.push("/backtap")} />
       )}
-      <Todo n={2} text={triggerSteps(trigger, name)} button="Open" onPress={openAppSettings} pictures={triggerPictures(trigger, name)} />
-      <Todo n={3} text={kind === "opens" ? "Try it, and tap Allow Paste" : "Try it"} pictures={tryPictures(kind)} />
+      <Todo n={2} text={triggerSteps(trigger, name)} button="Open" onPress={openAppSettings} pictures={triggerPictures(trigger, name, iosVersion())} />
+      <Todo n={3} text={kind === "opens" ? "Try it, and tap Allow Paste" : "Try it"} pictures={tryPictures(kind, iosVersion())} />
     </View>
   );
 }

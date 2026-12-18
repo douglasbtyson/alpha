@@ -12,6 +12,12 @@ export interface ShotRow {
   kind: "nav" | "toggle" | "button" | "action" | "header" | "field" | "check";
   text: string;
   value?: string;
+  /** A second, smaller line under the row's name ("Banners, Sounds"). */
+  sub?: string;
+  /** The color of the row's small square icon, when it has one. */
+  icon?: string;
+  /** This row starts a new group: a gap over it. */
+  apart?: boolean;
   /** What to do with this row. Rows that have it are outlined. */
   change?: string;
 }
@@ -96,20 +102,46 @@ export function sharePictures(): Shot[] {
   ];
 }
 
-/** troonooz's Open button lands on troonooz's own page of Settings: the way back to the main list. */
-const BACK_TO_LIST: Shot = {
-  app: "Settings",
-  title: "troonooz",
-  back: "Apps",
-  backChange: "Tap back until you see the main list",
-  rows: [
-    { kind: "nav", text: "Notifications" },
-    { kind: "nav", text: "Paste from Other Apps" },
-  ],
-};
+/**
+ * How Settings is drawn depends on the iPhone's iOS (the owner asked on December 18, 2026 for
+ * pictures that match the person's own iPhone, after theirs, on iOS 26, didn't): from iOS 26 the
+ * back button is a round button with only an arrow and the title sits in the middle ("glass");
+ * before, it's a blue word beside an arrow ("classic"). An unknown version is drawn as the newest.
+ */
+export type Look = "glass" | "classic";
+
+export function lookFor(ios: number | null | undefined): Look {
+  return ios == null || ios >= 26 ? "glass" : "classic";
+}
+
+/** Where troonooz's page of Settings goes back to: Apps since iOS 18, the main list before. */
+function appBack(ios: number | null | undefined): string {
+  return ios == null || ios >= 18 ? "Apps" : "Settings";
+}
+
+/** Where troonooz's page is in Settings. */
+function appPath(ios: number | null | undefined): string {
+  return ios == null || ios >= 18 ? "Settings → Apps → troonooz" : "Settings → troonooz";
+}
+
+/**
+ * troonooz's own page of Settings, as the owner's iPhone shows it (iOS 26): what troonooz may use,
+ * then Paste from Other Apps on its own (it's there only after the first paste). `paste` is what
+ * that row says and what to do with it.
+ */
+function appPage(ios: number | null | undefined, o: { backChange?: string; paste?: { value: string; change?: string } } = {}): Shot {
+  const rows: ShotRow[] = [
+    { kind: "header", text: "Allow troonooz to Access" },
+    { kind: "nav", text: "Notifications", sub: "Banners, Sounds", icon: "#FF453A" },
+    { kind: "toggle", text: "Cellular Data", icon: "#30D158" },
+  ];
+  if (o.paste) rows.push({ kind: "nav", text: "Paste from Other Apps", value: o.paste.value, apart: true, ...(o.paste.change ? { change: o.paste.change } : {}) });
+  return { app: "Settings", title: "troonooz", back: appBack(ios), ...(o.backChange ? { backChange: o.backChange } : {}), rows };
+}
 
 /** Setting what starts the shortcut, screen by screen, from where troonooz's Open button lands. */
-export function triggerPictures(trigger: Pick<Trigger, "id">, name: string): Shot[] {
+export function triggerPictures(trigger: Pick<Trigger, "id">, name: string, ios?: number | null): Shot[] {
+  const BACK_TO_LIST = appPage(ios, { backChange: "Tap back until you see the main list" });
   if (trigger.id === "action") {
     return [
       BACK_TO_LIST,
@@ -202,7 +234,7 @@ export function triggerPictures(trigger: Pick<Trigger, "id">, name: string): Sho
 }
 
 /** The first try: what the iPhone asks, and how to stop it asking. */
-export function tryPictures(kind: KindId): Shot[] {
+export function tryPictures(kind: KindId, ios?: number | null): Shot[] {
   if (kind === "stays") {
     return [
       {
@@ -225,15 +257,16 @@ export function tryPictures(kind: KindId): Shot[] {
         { kind: "button", text: "Allow Paste", change: "Tap" },
       ],
     },
+    { ...appPage(ios, { paste: { value: "Ask", change: "Tap" } }), caption: `This stops the question. ${appPath(ios)}, after the first paste.` },
     {
       app: "Settings",
-      title: "troonooz",
-      back: "Apps",
+      title: "Paste from Other Apps",
+      back: "troonooz",
       rows: [
-        { kind: "nav", text: "Notifications" },
-        { kind: "nav", text: "Paste from Other Apps", value: "Ask", change: "Change to Allow" },
+        { kind: "check", text: "Ask" },
+        { kind: "check", text: "Deny" },
+        { kind: "check", text: "Allow", change: "Choose" },
       ],
-      caption: "This stops the question. Settings → Apps → troonooz, after the first paste.",
     },
   ];
 }
