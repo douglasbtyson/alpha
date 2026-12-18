@@ -1,5 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { requireOptionalNativeModule } from "expo";
 import { useEffect, useState } from "react";
+import { Platform } from "react-native";
 import boopFile from "../../assets/sounds/boop.wav";
 import humFile from "../../assets/sounds/hum.m4a";
 import pulseFile from "../../assets/sounds/pulse.m4a";
@@ -52,6 +54,12 @@ const listeners = new Set<(on: boolean) => void>();
 function audio(): AudioLib | null {
   if (lib !== undefined) return lib;
   try {
+    // Without the player's native part, the package must not be loaded at all: a `require` that
+    // throws while the app runs is reported as a fatal error before this try/catch sees it.
+    if (Platform.OS !== "web" && !requireOptionalNativeModule("ExpoAudio")) {
+      lib = null;
+      return lib;
+    }
     // Loaded only when first needed, so an app without the player still starts.
     const loaded = require("expo-audio") as AudioLib;
     lib = loaded;

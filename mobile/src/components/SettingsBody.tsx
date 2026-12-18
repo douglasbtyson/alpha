@@ -64,6 +64,54 @@ export function SettingsBody() {
     }
   };
 
+  const serverCard = (
+    <View onLayout={(e) => (serverY.current = e.nativeEvent.layout.y)}>
+    <Card style={styles.gap}>
+      <Text style={[styles.title, { color: c.text }]}>Your troonooz server</Text>
+      <Body muted>
+        The address of the troonooz server your iPhone reaches through Tailscale. A connect link from whoever runs it fills this in for you; your own server's address is on troonooz's Phone page.
+      </Body>
+      {server ? null : <LinkLine label="Get Tailscale" then="Sign in, accept the invite to the server if you were sent one, and leave Tailscale on." onPress={openTailscale} style={styles.gap} />}
+      <SectionLabel>Address</SectionLabel>
+      <TextInput
+        value={address}
+        onChangeText={setAddress}
+        placeholder="https://your-computer.your-tailnet.ts.net"
+        placeholderTextColor={c.text3}
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="url"
+        textContentType="URL"
+        accessibilityLabel="Server address"
+        style={[styles.input, { color: c.text, borderColor: c.borderStrong, backgroundColor: c.surface2 }]}
+      />
+      <SectionLabel>API token (only if you set one)</SectionLabel>
+      <TextInput
+        value={tokenInput}
+        onChangeText={setTokenInput}
+        placeholder={token ? "Saved (type a new one to replace it)" : "Leave empty if troonooz has no token"}
+        placeholderTextColor={c.text3}
+        autoCapitalize="none"
+        autoCorrect={false}
+        secureTextEntry
+        textContentType="password"
+        accessibilityLabel="API token"
+        style={[styles.input, { color: c.text, borderColor: c.borderStrong, backgroundColor: c.surface2 }]}
+      />
+      <Body muted style={styles.small}>
+        Stored in this iPhone's Keychain and only ever sent to this server.
+      </Body>
+      {token ? <Button title="Remove saved token" kind="plain" onPress={() => void setToken("")} /> : null}
+      <Button title="Save and test" onPress={save} busy={testing} style={styles.gap} />
+      {status ? (
+        <Text style={[styles.status, { color: status.ok ? c.tone.good : c.tone.bad }]} accessibilityRole="alert">
+          {status.text}
+        </Text>
+      ) : null}
+    </Card>
+    </View>
+  );
+
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView ref={page} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
@@ -75,57 +123,17 @@ export function SettingsBody() {
           </View>
         </Card>
 
-        <View onLayout={(e) => (serverY.current = e.nativeEvent.layout.y)}>
-        <Card style={styles.gap}>
-          <Text style={[styles.title, { color: c.text }]}>Your troonooz server</Text>
-          <Body muted>
-            The address of the troonooz server your iPhone reaches through Tailscale. A connect link from whoever runs it fills this in for you; your own server's address is on troonooz's Phone page.
-          </Body>
-          {server ? null : <LinkLine label="Get Tailscale" then="Sign in, accept the invite to the server if you were sent one, and leave Tailscale on." onPress={openTailscale} style={styles.gap} />}
-          <SectionLabel>Address</SectionLabel>
-          <TextInput
-            value={address}
-            onChangeText={setAddress}
-            placeholder="https://your-computer.your-tailnet.ts.net"
-            placeholderTextColor={c.text3}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            textContentType="URL"
-            accessibilityLabel="Server address"
-            style={[styles.input, { color: c.text, borderColor: c.borderStrong, backgroundColor: c.surface2 }]}
-          />
-          <SectionLabel>API token (only if you set one)</SectionLabel>
-          <TextInput
-            value={tokenInput}
-            onChangeText={setTokenInput}
-            placeholder={token ? "Saved (type a new one to replace it)" : "Leave empty if troonooz has no token"}
-            placeholderTextColor={c.text3}
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry
-            textContentType="password"
-            accessibilityLabel="API token"
-            style={[styles.input, { color: c.text, borderColor: c.borderStrong, backgroundColor: c.surface2 }]}
-          />
-          <Body muted style={styles.small}>
-            Stored in this iPhone's Keychain and only ever sent to this server.
-          </Body>
-          {token ? <Button title="Remove saved token" kind="plain" onPress={() => void setToken("")} /> : null}
-          <Button title="Save and test" onPress={save} busy={testing} style={styles.gap} />
-          {status ? (
-            <Text style={[styles.status, { color: status.ok ? c.tone.good : c.tone.bad }]} accessibilityRole="alert">
-              {status.text}
-            </Text>
-          ) : null}
-        </Card>
-        </View>
-
-        <PeopleCard style={styles.gap} />
+        {/* Not connected yet, the server's address comes first: nothing else works without it. */}
+        {server ? null : serverCard}
 
         <DoubleTapCard style={styles.gap} onConnect={() => page.current?.scrollTo({ y: serverY.current, animated: true })} />
 
         <UpdatesCard style={styles.gap} />
+
+        {/* People and the server's address are at the bottom of the page (the owner asked for this on December 18, 2026): they're rarely needed once set up. */}
+        <PeopleCard style={styles.gap} />
+
+        {server ? serverCard : null}
 
         <View style={styles.footer}>
           <Text style={{ color: c.text3, fontSize: 13 }}>troonooz {Constants.expoConfig?.version ?? ""}. AI can be wrong: check the cited sources.</Text>
