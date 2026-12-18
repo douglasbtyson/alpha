@@ -232,33 +232,92 @@ export function createApp(deps: AppDeps): express.Express {
       res.status(429).json({ error: "busy", message: `Too many reviews are running (up to ${config.maxConcurrent} at once). Try again in a minute.` });
       return true;
     }
+    if (overDailyLimit(res)) {
+      res.status(429).json({ error: "daily_limit", message: `You've reached this troonooz's limit of ${config.dailyReviews} reviews in 24 hours. Try again later.` });
+      return true;
+    }
     return false;
   };
-
-  const tokenOk = (req: Request): boolean => {
-    if (!config.apiToken) return true;
-    const header = req.headers.authorization ?? "";
-    const bearer = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-    // EventSource cannot send headers, so the SSE endpoint also accepts ?token=.
-    const query = typeof req.query.token === "string" ? req.query.token : "";
-    return Boolean((bearer && tokenMatches(bearer, config.apiToken)) || (query && tokenMatches(query, config.apiToken)));
+  /**
+   * Whether someone other than the owner has used up their reviews for the last 24 hours
+   * (TROONOOZ_DAILY_REVIEWS; the owner pays for them, and off the VPN anyone invited can reach
+   * troonooz from anywhere). Reviews in progress count too.
+   */
+  const overDailyLimit = (res: Response): boolean => {
+    const person = who(res);
+    if (person.owner || !person.id || config.dailyReviews <= 0) return false;
+    const since = new Date(Date.now() - 86_400_000).toISOString();
+    const made = store.list(Number.MAX_SAFE_INTEGER, person.id).filter((r) => r.created_at >= since).length;
+    const running = jobs.list().filter((j) => j.person === person.id && j.status === "running").length;
+    return made + running >= config.dailyReviews;
   };
 
+  /** The secret a request carries: a personal key, or the server's API token. */
+  const givenToken = (req: Request): string => {
+    const header = req.headers.authorization ?? "";
+    const bearer = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+    // EventSource and images cannot send headers, so ?token= is accepted too.
+    return bearer || (typeof req.query.token === "string" ? req.query.token.trim() : "");
+  };
+
+  // Wrong keys and invite codes, lately: past a few dozen a minute, guessing is turned away for a while.
+  const misses: number[] = [];
+  const MISS_WINDOW_MS = 60_000;
+  const MISS_LIMIT = 30;
+  const missed = () => void misses.push(Date.now());
+  const tooManyMisses = (): boolean => {
+    while (misses.length && misses[0]! < Date.now() - MISS_WINDOW_MS) misses.shift();
+    return misses.length >= MISS_LIMIT;
+  };
+
+  type Asker = { person: Person; via: "key" | "token" | "tailscale" | "local" } | { refuse: "unauthorized" | "key_required" | "slow_down" };
   /**
-   * Checks the API token (if one is set), then works out who is asking (see people.ts): every
-   * route below only shows and changes that person's own reviews.
+   * Who is asking (see people.ts). In order: a personal key (troonooz off the VPN); the server's
+   * API token, if one is set; who Tailscale says it is; and, with none of those, the owner, on
+   * this computer itself, unless troonooz has a public address (TROONOOZ_PUBLIC), where a request
+   * that says nothing about who sent it could be anyone's and is refused.
+   */
+  const asker = async (req: Request): Promise<Asker> => {
+    const given = givenToken(req);
+    let via: "token" | "tailscale" | "local" = "local";
+    if (given) {
+      if (tooManyMisses()) return { refuse: "slow_down" };
+      const keyed = people.byKey(given);
+      if (keyed) return { person: keyed, via: "key" };
+      if (!config.apiToken || !tokenMatches(given, config.apiToken)) {
+        missed();
+        return { refuse: "unauthorized" };
+      }
+      via = "token";
+    } else if (config.apiToken) return { refuse: "unauthorized" };
+    const visitor = visitorOf(req);
+    if (visitor) return { person: await people.identify(visitor), via: via === "token" ? "token" : "tailscale" };
+    if (config.public && via !== "token") return { refuse: "key_required" };
+    return { person: OWNER, via };
+  };
+  const REFUSALS = {
+    unauthorized: [401, "This troonooz doesn't know this key. Ask its owner for a new connect link (or check the API token)."],
+    key_required: [401, "This troonooz needs an invite. Ask its owner for a connect link."],
+    slow_down: [429, "Too many wrong keys were tried just now. Try again in a minute."],
+  } as const;
+
+  /**
+   * Works out who is asking, and refuses anyone it can't place: every route below only shows and
+   * changes that person's own reviews.
    */
   const requireAuth = (req: Request, res: Response, next: NextFunction) => {
-    if (!tokenOk(req)) {
-      res.status(401).json({ error: "unauthorized", message: "A valid API token is required." });
-      return;
-    }
-    people.identify(visitorOf(req)).then((person) => {
-      if (person.blocked) {
+    asker(req).then((a) => {
+      if ("refuse" in a) {
+        const [status, message] = REFUSALS[a.refuse];
+        res.status(status).json({ error: a.refuse, message });
+        return;
+      }
+      if (a.person.blocked) {
         res.status(403).json({ error: "blocked", message: "The owner of this troonooz has turned off your access." });
         return;
       }
-      res.locals.person = person;
+      res.locals.person = a.person;
+      res.locals.via = a.via;
       next();
     }, next);
   };
@@ -280,26 +339,87 @@ export function createApp(deps: AppDeps): express.Express {
   };
 
   app.get("/api/health", async (req, res) => {
-    const person = await people.identify(visitorOf(req));
-    res.json({
+    const a = await asker(req);
+    const person = "refuse" in a ? null : a.person;
+    const basics = {
       ok: true,
       app: "troonooz",
       ui_version: version,
+      demo: config.demo,
+      claude_configured: claudeConfigured,
+      auth_required: config.apiToken !== null,
+      /** This server gives each person's app a personal key (POST /api/key) and takes invites (POST /api/join). */
+      keys: true,
+      /** Whether troonooz has a public address: no Tailscale needed, but a key is. */
+      public: config.public,
+    };
+    // Someone troonooz can't place learns only that this is troonooz and that it needs a key.
+    if (!person) {
+      res.json({ ...basics, key_required: true });
+      return;
+    }
+    res.json({
+      ...basics,
       /** The address this server puts in links for other apps (see TROONOOZ_PUBLIC_URL). */
       base_url: baseUrl(req),
-      demo: config.demo,
       model: config.demo ? "demo" : config.model,
       quick_model: config.demo ? "demo" : config.quickModel,
-      claude_configured: claudeConfigured,
       web_research: config.webSearchMaxUses > 0 || config.webFetchMaxUses > 0,
       server_video: await hasFfmpeg(),
-      auth_required: config.apiToken !== null,
       knowledge: kb ? { enabled: true, ...kb.stats() } : { enabled: false },
       push: deps.push ? { enabled: true, devices: deps.push.countFor(person.id) } : { enabled: false },
-      /** Whether this is the owner, or someone they share troonooz with (whose reviews are kept apart). */
-      you: { owner: person.owner, name: person.name, blocked: person.blocked },
+      /** Whether this is the owner, or someone they share troonooz with (whose reviews are kept apart), and how troonooz knows: their key, Tailscale, or this computer. */
+      you: { owner: person.owner, name: person.name, blocked: person.blocked, via: "refuse" in a ? null : a.via },
       limits: { max_files: config.maxFiles, max_file_mb: Math.round(config.maxFileBytes / 1048576), max_images: config.maxImages },
     });
+  });
+
+  /**
+   * A personal key for this device, so the app works without Tailscale from now on (the owner asked
+   * in December 2026 to take troonooz off the VPN). Given only to someone Tailscale vouches for
+   * right now: an app that already has a key keeps it, and anyone new needs an invite.
+   */
+  app.post("/api/key", requireAuth, async (_req, res) => {
+    if (res.locals.via !== "tailscale") {
+      res.status(409).json({ error: "not_needed", message: "A key is given to an app that reaches troonooz through Tailscale. This one already has one, or needs an invite." });
+      return;
+    }
+    const key = await people.issueKey(who(res));
+    if (!key) {
+      res.status(503).json({ error: "try_later", message: "troonooz couldn't place you just now. Try again in a minute." });
+      return;
+    }
+    res.json({ key });
+  });
+
+  /** The owner invites someone: a one-time code for their connect link, good for a week. Body: { name }. */
+  app.post("/api/people/invite", requireAuth, express.json({ limit: "4kb" }), async (req, res) => {
+    if (!who(res).owner) {
+      res.status(403).json({ error: "owner_only", message: "Only the owner of this troonooz can invite people." });
+      return;
+    }
+    const name = str(((req.body ?? {}) as { name?: unknown }).name).replace(/\s+/g, " ").trim();
+    const made = await people.invite(name);
+    if (!made) {
+      res.status(429).json({ error: "too_many", message: "Too many invites are waiting to be used. They run out after a week." });
+      return;
+    }
+    res.json(made);
+  });
+
+  /** Someone opens their invite: the code is used up, and their app gets its key. Body: { code }. Needs no key, by its nature. */
+  app.post("/api/join", express.json({ limit: "4kb" }), async (req, res) => {
+    if (tooManyMisses()) {
+      res.status(429).json({ error: "slow_down", message: REFUSALS.slow_down[1] });
+      return;
+    }
+    const joined = await people.join(str(((req.body ?? {}) as { code?: unknown }).code).trim());
+    if (!joined) {
+      missed();
+      res.status(404).json({ error: "invite", message: "This invite was already used or has run out. Ask for a new one." });
+      return;
+    }
+    res.json({ key: joined.key, name: joined.person.name });
   });
 
   const upload = multer({
@@ -351,7 +471,7 @@ export function createApp(deps: AppDeps): express.Express {
     // uploading (the owner asked for this in December 2026). The review is set up now, so tapping the
     // banner opens its page straight away, and it fills in once the screenshot is in. (When troonooz
     // is busy or restarting, nothing is set up, and the upload is turned away as before.)
-    const early = !jobs.draining && jobs.runningCount() < config.maxConcurrent ? jobs.create(who(res).id) : null;
+    const early = !jobs.draining && jobs.runningCount() < config.maxConcurrent && !overDailyLimit(res) ? jobs.create(who(res).id) : null;
     if (early) {
       early.progress({ type: "status", message: "Receiving the screenshot" });
       if (deps.push) void deps.push.send(receivingMessage(early), early.person);
@@ -1102,6 +1222,9 @@ export function createApp(deps: AppDeps): express.Express {
       you: { owner: person.owner, name: person.name, ...(person.owner ? { account: people.ownerLogin } : {}), ...stats(person.id) },
       /** Whether troonooz can tell the owner from the people they share it with (it reads this from Tailscale). */
       separating: people.separating,
+      /** Whether troonooz has a public address, so people are invited with a link and need no Tailscale; and how many invites are waiting. */
+      public: config.public,
+      invites: person.owner ? people.pendingInvites() : 0,
       people: person.owner
         ? people.list().map((p) => ({ id: p.id, name: p.name, login: p.login, first_seen: p.first_seen, last_seen: p.last_seen, blocked: p.blocked, ...stats(p.id) }))
         : [],

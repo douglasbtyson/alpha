@@ -136,6 +136,8 @@ troonooz keeps each person's reviews apart by itself. Share your computer with s
 
 All of this can be done from your iPhone, in the app's **Settings → People → Invite someone**. Once: turn on your External Testing group's **Public Link** in App Store Connect (troonooz → TestFlight → the group → Public Link → Enable), copy it, and tap **Paste the TestFlight link**; after that you never add anyone's email to TestFlight. Then, for each person: **Make their Tailscale invite** (the Machines page; copy the link), **Paste the Tailscale invite**, and **Send the invite**, which opens the Share sheet with one message in which each of their steps is a link to tap, ending with the connect link.
 
+**Without Tailscale.** Once troonooz has a public address ([deploy/README.md](deploy/README.md#take-troonooz-off-the-vpn-a-public-address)), nobody you invite needs Tailscale: **Invite someone** asks for their name and sends one message with two links, one that installs troonooz and one that connects it. The connect link carries a one-time invite (`troonooz://connect?server=…&invite=…`) that their app trades for its own key, kept in the iPhone's Keychain. An app that already reaches troonooz through Tailscale gets its key by itself and then works with Tailscale off. People you invited can start up to `TROONOOZ_DAILY_REVIEWS` reviews in 24 hours (default 40).
+
 Their reviews are paid from your Claude account. **Settings → People** in the app on your iPhone lists everyone who has used your troonooz, with how many quick and thorough reviews each made in the last 30 days, and **Turn off access** stops someone (their reviews stay saved on your computer). To stop sharing altogether, remove the share in Tailscale.
 
 What stays shared: what troonooz has learned (claims, sellers, accounts, stories) still helps everyone's reviews, but an instant match only reuses your own earlier reviews, so a friend's review of something you reviewed runs fresh. The Back Tap shortcut works for everyone (Tailscale says whose review it sent): the one that comes with the app, or, if you saved a link to your own, that one, which only you can change.
@@ -322,6 +324,8 @@ All settings are environment variables; `.env` is loaded automatically. See `.en
 | `TROONOOZ_API_TOKEN` | – | Require `Authorization: Bearer <token>` on `/api` (set this before exposing the server) |
 | `TROONOOZ_PEOPLE` | `on` | Keep the reviews of people you share this computer with (through Tailscale) apart from yours and each other's |
 | `TROONOOZ_OWNER_LOGIN` | – | Your Tailscale account (comma-separated if several), when troonooz can't read it from Tailscale |
+| `TROONOOZ_PUBLIC` | `off` | troonooz has a public address (off the VPN): a request with no personal key and no Tailscale identity is refused instead of being taken as yours. `deploy/go-public.sh` sets it |
+| `TROONOOZ_DAILY_REVIEWS` | `40` | The most reviews someone other than the owner can start in 24 hours (`0`: no limit). The owner has no limit |
 | `TROONOOZ_MODEL` | `claude-opus-5-5` | Model |
 | `TROONOOZ_EFFORT` | `high` | Effort for thorough reviews: `low` · `medium` · `high` · `xhigh` · `max` |
 | `TROONOOZ_QUICK_MODEL` | `claude-haiku-5-5` | Model for quick reviews (thorough reviews use `TROONOOZ_MODEL`). If it declines a review, troonooz retries on `TROONOOZ_MODEL`. |

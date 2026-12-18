@@ -38,6 +38,8 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     dataDir: "data",
     apiToken: null,
     people: true,
+    public: false,
+    dailyReviews: 40,
     ownerLogins: [],
     publicUrl: null,
     demo: false,

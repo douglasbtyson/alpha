@@ -74,6 +74,13 @@ export interface Config {
   people: boolean;
   /** Your Tailscale account(s), when troonooz can't read them from Tailscale itself. */
   ownerLogins: string[];
+  /**
+   * troonooz has a public address (off the VPN): a request with neither a personal key nor a
+   * Tailscale identity is refused, instead of being taken as the owner's.
+   */
+  public: boolean;
+  /** The most reviews someone other than the owner can start in 24 hours (0: no limit). They're paid from the owner's Claude account. */
+  dailyReviews: number;
   /** Public base URL for links handed to other apps (e.g. the iPhone shortcut). Derived from the request when unset. */
   publicUrl: string | null;
   /** Serve canned sample reports instead of calling Claude (UI development only). */
@@ -155,6 +162,8 @@ export function loadConfig(): Config {
     dataDir: process.env.TROONOOZ_DATA_DIR ?? "data",
     apiToken: process.env.TROONOOZ_API_TOKEN?.trim() || null,
     people: bool("TROONOOZ_PEOPLE", true),
+    public: bool("TROONOOZ_PUBLIC", false),
+    dailyReviews: Math.max(0, int("TROONOOZ_DAILY_REVIEWS", 40)),
     ownerLogins: String(process.env.TROONOOZ_OWNER_LOGIN ?? "")
       .split(",")
       .map((l: string) => l.trim())

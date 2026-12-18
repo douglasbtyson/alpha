@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { LoadingOrbs } from "../components/Orbs";
 import { Body, Button, Card, LinkLine } from "../components/ui";
 import { makeClient } from "../lib/api";
-import { connectTrouble, connectVerdict, type ConnectVerdict } from "../lib/connect";
+import { connectTrouble, connectVerdict, inviteCode, type ConnectVerdict } from "../lib/connect";
 import { hostOf } from "../lib/labels";
 import { normalizeServer } from "../lib/server";
 import { openTailscale } from "../lib/setupActions";
@@ -23,11 +23,15 @@ function leave(): void {
  * People card: one tap connects the app to their troonooz server, with no address to type (the
  * owner asked for a link for each setup step in December 2026). It always asks first, naming the
  * server: a link from anywhere could otherwise point the app, and the reviews sent from it, at
- * someone else's server. The server is kept only once it has answered as troonooz.
+ * someone else's server. The server is kept only once it has answered as troonooz. When the server
+ * is off the VPN, the link also carries a one-time invite (`invite=`), which is traded for this
+ * iPhone's own key (the owner asked in December 2026 to take troonooz off the VPN).
  */
 export default function ConnectScreen() {
   const c = useColors();
-  const params = useLocalSearchParams<{ server?: string }>();
+  const params = useLocalSearchParams<{ server?: string; invite?: string }>();
+  // A server off the VPN: the link carries this person's one-time invite, which the app trades for its own key.
+  const invite = inviteCode(params.invite);
   const settings = useSettings();
   const wanted = normalizeServer(Array.isArray(params.server) ? params.server[0] : params.server);
   const [busy, setBusy] = useState(false);
@@ -67,7 +71,16 @@ export default function ConnectScreen() {
     setBusy(true);
     setTrouble(null);
     try {
-      const answer = connectVerdict(await makeClient(wanted, null).health());
+      const asked = await makeClient(wanted, null).health();
+      // Only a troonooz server is handed the invite; its key is then kept in the Keychain for this server.
+      if (invite && asked.app === "troonooz" && asked.key_required) {
+        const { key } = await makeClient(wanted, null).join(invite);
+        const answer = connectVerdict(await makeClient(wanted, key).health());
+        if (answer.keep) await settings.setServer(wanted, key);
+        setVerdict(answer);
+        return;
+      }
+      const answer = connectVerdict(asked);
       if (answer.keep) await settings.setServer(wanted);
       setVerdict(answer);
     } catch (err) {

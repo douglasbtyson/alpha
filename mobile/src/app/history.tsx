@@ -464,11 +464,15 @@ export default function History() {
   useEffect(() => {
     // Its row came, but not on the section you're on (a product review while on Posts, or one with
     // nothing to verify, which Recent Reviews leaves out): it's in its own section, added there in the
-    // background, and the notice at the top names it; a tap on that opens it.
+    // background, and it opens by itself all the same (the owner asked on December 18, 2026 that
+    // finished reviews open by themselves). With something else under way (a story open, a review
+    // opening), the notice at the top names it instead, and a tap on that opens it.
     const row = arrival && !arrival.fly ? reports?.find((r) => r.id === arrival.id) : undefined;
     if (!row || !arrival || moveNow.current || landable.some((r) => r.id === row.id)) return;
-    announceFinished({ id: arrival.id, reportId: arrival.id, held: arrival.held, at: Date.now() }, client);
+    const landing = { id: arrival.id, reportId: arrival.id, held: arrival.held, at: Date.now() };
     endArrival();
+    if (focusedNow.current && !moving.current && !openedNow.current) void openScoopNow.current(row.id, null);
+    else announceFinished(landing, client);
   }, [arrival, reports, landable, client, endArrival]);
   const looks = useRef(0);
   const lookTimer = useRef<ReturnType<typeof setTimeout> | null>(null);

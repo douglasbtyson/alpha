@@ -22,7 +22,7 @@ ufw --force enable >/dev/null
 
 echo "== Files in $APP =="
 mkdir -p "$APP/data" "$APP/tailscale" "$APP/backups"
-for f in docker-compose.yml serve.json update.sh backup.sh import-data.sh export-data.sh; do install -m 0644 "$HERE/$f" "$APP/$f"; done
+for f in docker-compose.yml serve.json update.sh backup.sh import-data.sh export-data.sh go-public.sh go-private.sh; do install -m 0644 "$HERE/$f" "$APP/$f"; done
 chmod 0755 "$APP"/*.sh
 # The troonooz container runs as user 1000 ("node").
 chown -R 1000:1000 "$APP/data"

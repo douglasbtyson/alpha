@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TAILSCALE_APP, TAILSCALE_MACHINES, connectLink, connectTrouble, connectVerdict, inviteText, shortAddress, tailscaleInvite, testflightLink } from "../src/lib/connect";
+import { TAILSCALE_APP, TAILSCALE_MACHINES, connectLink, connectTrouble, connectVerdict, inviteCode, inviteText, isPersonalKey, shortAddress, tailscaleInvite, testflightLink, wantsKey } from "../src/lib/connect";
 import { normalizeServer } from "../src/lib/server";
 
 const SERVER = "https://desktop-pk1.tail1.ts.net";
@@ -57,6 +57,54 @@ describe("the connect link", () => {
     expect(tailscaleInvite(TAILSCALE_MACHINES)).toBeNull();
     expect(tailscaleInvite("https://tailscale.example/admin/invite/AbC123")).toBeNull();
     expect(tailscaleInvite("")).toBeNull();
+  });
+});
+
+describe("troonooz off the VPN", () => {
+  const CODE = "ti_AbCdEfGh1234_-xyz";
+
+  it("sends an invite of two steps, with no Tailscale, whose connect link carries the person's one-time code", () => {
+    const testflight = "https://testflight.apple.com/join/Xy12Ab34";
+    const lines = inviteText(SERVER, { testflight, invite: CODE, tailscale: "https://login.tailscale.com/admin/invite/AbC123" }).split("\n");
+    expect(lines).toHaveLength(3);
+    expect(lines.join(" ")).not.toContain("Tailscale");
+    expect(lines[1]!.endsWith(testflight)).toBe(true);
+    expect(lines[1]).toContain("swipe it closed and open it again");
+    expect(lines[2]!.endsWith(connectLink(SERVER, CODE))).toBe(true);
+    const link = new URL(connectLink(SERVER, CODE));
+    expect(normalizeServer(link.searchParams.get("server"))).toBe(SERVER);
+    expect(inviteCode(link.searchParams.get("invite"))).toBe(CODE);
+    // Without a TestFlight link saved, step 1 says where the app comes from.
+    expect(inviteText(SERVER, { invite: CODE }).split("\n")[1]).toContain("from the TestFlight invite");
+  });
+
+  it("takes only an invite's code from a link", () => {
+    expect(inviteCode([CODE])).toBe(CODE);
+    expect(inviteCode("tk_AbCdEfGh1234")).toBeNull();
+    expect(inviteCode("ti_short")).toBeNull();
+    expect(inviteCode("ti_has spaces in it")).toBeNull();
+    expect(inviteCode(undefined)).toBeNull();
+  });
+
+  it("asks for this iPhone's own key only through Tailscale, and only once", () => {
+    const you = { owner: true, name: "Me", blocked: false };
+    expect(wantsKey({ keys: true, you: { ...you, via: "tailscale" } }, null)).toBe(true);
+    // It has one already (or an API token someone typed).
+    expect(wantsKey({ keys: true, you: { ...you, via: "tailscale" } }, "tk_mine")).toBe(false);
+    // A server from before keys, one that knows it some other way, or access turned off.
+    expect(wantsKey({ you: { ...you, via: "tailscale" } }, null)).toBe(false);
+    expect(wantsKey({ keys: true, you: { ...you, via: "local" } }, null)).toBe(false);
+    expect(wantsKey({ keys: true, you }, null)).toBe(false);
+    expect(wantsKey({ keys: true, you: { ...you, blocked: true, via: "tailscale" } }, null)).toBe(false);
+    expect(isPersonalKey("tk_mine")).toBe(true);
+    expect(isPersonalKey("an-api-token")).toBe(false);
+    expect(isPersonalKey(null)).toBe(false);
+  });
+
+  it("says an invite is needed when the server doesn't know who is asking", () => {
+    const answer = connectVerdict({ app: "troonooz", demo: false, claude_configured: true, auth_required: false, key_required: true });
+    expect(answer).toMatchObject({ keep: false, ok: false });
+    expect(answer.text).toContain("connect link");
   });
 });
 

@@ -15,9 +15,9 @@ export function usageText(c: ScoopCounts): string {
   return `Last 30 days: ${parts.join(", ")}`;
 }
 
-/** Their name, else their Tailscale account. */
+/** Their name, else their Tailscale account; someone who joined with an invite the owner didn't name has neither. */
 export function personTitle(p: Pick<SharedPerson, "name" | "login">): string {
-  return p.name.trim() || p.login;
+  return p.name.trim() || p.login || "Someone you invited";
 }
 
 /** "sam@example.com · last used 2 days ago" (the account only when it isn't already the title). */

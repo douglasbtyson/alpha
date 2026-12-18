@@ -17,6 +17,7 @@ import { finishedBetween, followFrom } from "../lib/landing";
 import { announceFinished } from "../lib/announce";
 import { keptTitle } from "../lib/scoopCache";
 import { useNotifications } from "../lib/notifications";
+import { KeyKeeper } from "../components/KeyKeeper";
 import { SettingsProvider, useSettings } from "../lib/settings";
 import { ShareProvider } from "../lib/share";
 import { useColors } from "../lib/theme";
@@ -32,6 +33,8 @@ export default function RootLayout() {
       <ShareProvider>
         <SettingsProvider>
           <ActiveChecksProvider>
+            {/* This iPhone's own key, so troonooz works without Tailscale (the owner asked in December 2026 to take it off the VPN). */}
+            <KeyKeeper />
             <Notifications />
             <AutoOpen />
             <FollowFinished />

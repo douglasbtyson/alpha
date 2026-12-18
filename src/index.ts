@@ -89,6 +89,11 @@ const server = app.listen(config.port, config.host, async (err?: Error) => {
   } else {
     console.log("People: Tailscale couldn't be read, so troonooz can't tell people apart yet: everyone who reaches it shares one list of reviews (HQ in the app). Set TROONOOZ_OWNER_LOGIN to your Tailscale account to fix it.");
   }
+  if (config.public) {
+    console.log(
+      `Public address: on (TROONOOZ_PUBLIC). A request with no personal key and no Tailscale identity is refused; people you invite can start up to ${config.dailyReviews || "any number of"} reviews in 24 hours.`,
+    );
+  }
   if (!(await hasFfmpeg())) console.log("ffmpeg not found: raw video uploads need browser-side frame extraction.");
   if (config.apiToken) console.log("API token required for /api requests.");
   else if (config.host !== "127.0.0.1" && config.host !== "localhost") {

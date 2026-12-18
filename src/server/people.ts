@@ -13,9 +13,18 @@
  * computer with: they get their own reviews. Requests with no Tailscale identity (the website or the
  * extension on this computer) are yours. If troonooz can't read Tailscale (and no
  * TROONOOZ_OWNER_LOGIN is set), it can't tell people apart, and everyone shares, as before.
+ *
+ * **Off the VPN** (the owner asked in December 2026 to take troonooz off the VPN): a person can also
+ * be known by a **personal key**, a long random secret their app keeps in the iPhone's Keychain and
+ * sends with every request, so they need no Tailscale. An app that reaches troonooz through
+ * Tailscale is given its key the first time it asks (`issueKey`), and from then on works without
+ * Tailscale; someone new gets theirs from an **invite**, a one-time code in the link the owner sends,
+ * which their app trades for a key (`invite`, `join`). Only hashes of keys and codes are kept in
+ * data/people.json. With TROONOOZ_PUBLIC on, a request with neither a key nor a Tailscale identity
+ * is refused (app.ts), which is what makes it safe to give troonooz a public address.
  */
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Request } from "express";
@@ -38,13 +47,46 @@ export interface Person {
 
 export const OWNER: Person = { id: null, owner: true, name: "", login: null, blocked: false };
 
-/** Someone who has used troonooz through a share, as kept in data/people.json. */
+/** Someone who has used troonooz through a share or an invite, as kept in data/people.json. */
 export interface PersonRecord {
+  /** Their Tailscale account; "" for someone who joined with an invite. */
   login: string;
   name: string;
   first_seen: string;
   last_seen: string;
   blocked?: boolean;
+  /** Hashes of their personal keys, one for each of their devices, newest last. */
+  keys?: string[];
+}
+
+/** An invite not yet used: who it's for, and until when its code works. Kept under its code's hash. */
+export interface InviteRecord {
+  name: string;
+  created: string;
+  expires: string;
+}
+
+export const KEYS = {
+  /** A person's most devices: an older one's key stops working when one more is given. */
+  perPerson: 5,
+  /** How long an invite's code works (days), and the most invites waiting at once. */
+  inviteDays: 7,
+  invites: 50,
+  /** What a key and an invite code start with, so one is never taken for the other. */
+  keyPrefix: "tk_",
+  invitePrefix: "ti_",
+} as const;
+
+/** What's kept of a key or an invite code: its SHA-256, never the secret itself. */
+export function secretHash(secret: string): string {
+  return createHash("sha256").update(secret.trim()).digest("hex");
+}
+
+const newSecret = (prefix: string, bytes: number) => `${prefix}${randomBytes(bytes).toString("base64url")}`;
+
+/** Whether a request came through Tailscale Funnel, from the public internet: Tailscale's proxy marks those, and they carry no identity. */
+export function throughFunnel(req: Request): boolean {
+  return Boolean(req.headers["tailscale-funnel-request"]);
 }
 
 /** This computer's own Tailscale network. */
@@ -85,7 +127,8 @@ export function decodeHeaderValue(v: string): string {
 
 /** Who Tailscale says sent this request, or null when it didn't come through Tailscale (or can't be trusted). */
 export function visitorOf(req: Request): Visitor | null {
-  if (!fromThisComputer(req)) return null;
+  // (Nobody on the public internet is someone Tailscale vouches for, whatever headers they send.)
+  if (!fromThisComputer(req) || throughFunnel(req)) return null;
   const header = (name: string) => {
     const v = req.headers[name];
     return decodeHeaderValue(String(Array.isArray(v) ? v[0] : (v ?? "")))
@@ -168,6 +211,10 @@ export class People {
   /** Owner accounts set in TROONOOZ_OWNER_LOGIN. */
   private readonly pinned: Set<string>;
   private readonly people = new Map<string, PersonRecord>();
+  /** Hashes of the owner's personal keys, one for each device, newest last. */
+  private ownerKeys: string[] = [];
+  /** Invites not yet used, by the hash of their code. */
+  private readonly invites = new Map<string, InviteRecord>();
   private reading: Promise<Tailnet | null> | null = null;
   private lastRead = 0;
   private last: Tailnet | null = null;
@@ -191,10 +238,15 @@ export class People {
   /** Loads who troonooz has seen, then asks Tailscale who you are. */
   async init(): Promise<void> {
     try {
-      const saved = JSON.parse(await readFile(this.file, "utf8")) as { owners?: unknown; people?: Record<string, PersonRecord> };
+      const saved = JSON.parse(await readFile(this.file, "utf8")) as { owners?: unknown; people?: Record<string, PersonRecord>; owner_keys?: unknown; invites?: Record<string, InviteRecord> };
+      const hashes = (v: unknown) => (Array.isArray(v) ? v.filter((h): h is string => typeof h === "string" && /^[0-9a-f]{64}$/.test(h)) : []);
+      this.ownerKeys = hashes(saved.owner_keys);
+      for (const [hash, inv] of Object.entries(saved.invites ?? {})) {
+        if (/^[0-9a-f]{64}$/.test(hash) && inv && typeof inv.expires === "string") this.invites.set(hash, inv);
+      }
       if (Array.isArray(saved.owners)) for (const o of saved.owners) if (typeof o === "string" && o.trim()) this.owners.add(o.trim().toLowerCase());
       for (const [id, p] of Object.entries(saved.people ?? {})) {
-        if (/^p[0-9a-f]{11}$/.test(id) && p && typeof p.login === "string") this.people.set(id, p);
+        if (/^p[0-9a-f]{11}$/.test(id) && p && typeof p.login === "string") this.people.set(id, { ...p, keys: hashes(p.keys) });
       }
     } catch {
       // Nobody yet.
@@ -278,11 +330,85 @@ export class People {
     this.seenTimer.unref?.();
   }
 
-  /** Everyone who has used troonooz through a share, newest first. */
-  list(): Array<PersonRecord & { id: string; blocked: boolean }> {
+  /** Everyone who has used troonooz through a share or an invite, newest first (never their keys). */
+  list(): Array<Omit<PersonRecord, "keys"> & { id: string; blocked: boolean }> {
     return [...this.people.entries()]
-      .map(([id, p]) => ({ ...p, id, blocked: Boolean(p.blocked) }))
+      .map(([id, { keys: _keys, ...p }]) => ({ ...p, id, blocked: Boolean(p.blocked) }))
       .sort((a, b) => b.last_seen.localeCompare(a.last_seen));
+  }
+
+  // ---- Personal keys and invites: troonooz without Tailscale ----
+
+  /** Who a personal key belongs to; null when it's nobody's (a wrong, replaced or made-up key). */
+  byKey(key: string): Person | null {
+    if (!key.startsWith(KEYS.keyPrefix)) return null;
+    const hash = secretHash(key);
+    if (this.ownerKeys.includes(hash)) return { ...OWNER, login: this.ownerLogin };
+    for (const [id, p] of this.people) {
+      if (!p.keys?.includes(hash)) continue;
+      this.seen(p, "");
+      return { id, owner: false, name: p.name, login: p.login || null, blocked: Boolean(p.blocked) };
+    }
+    return null;
+  }
+
+  /**
+   * A new personal key for this person's device, given once and kept only as its hash. For someone
+   * Tailscale vouched for who isn't in data/people.json (kept apart this once while Tailscale
+   * couldn't be read), there is nobody to keep it for: null.
+   */
+  async issueKey(person: Person): Promise<string | null> {
+    const key = newSecret(KEYS.keyPrefix, 32);
+    const hash = secretHash(key);
+    if (person.owner) this.ownerKeys = [...this.ownerKeys, hash].slice(-KEYS.perPerson);
+    else {
+      const record = person.id ? this.people.get(person.id) : undefined;
+      if (!record) return null;
+      record.keys = [...(record.keys ?? []), hash].slice(-KEYS.perPerson);
+    }
+    await this.save();
+    return key;
+  }
+
+  /** The owner invites someone: a one-time code for the link they're sent, good for a week. */
+  async invite(name: string, now = new Date()): Promise<{ code: string; expires: string } | null> {
+    this.dropExpired(now);
+    if (this.invites.size >= KEYS.invites) return null;
+    const code = newSecret(KEYS.invitePrefix, 18);
+    const expires = new Date(now.getTime() + KEYS.inviteDays * 86_400_000).toISOString();
+    this.invites.set(secretHash(code), { name: name.trim().slice(0, 60), created: now.toISOString(), expires });
+    await this.save();
+    return { code, expires };
+  }
+
+  /** How many invites are waiting to be used. */
+  pendingInvites(now = new Date()): number {
+    this.dropExpired(now);
+    return this.invites.size;
+  }
+
+  /**
+   * Someone opens their invite: its code is used up, they become a person with their own reviews,
+   * and their app gets its key. Null for a code that's wrong, used or more than a week old.
+   */
+  async join(code: string, now = new Date()): Promise<{ key: string; person: Person } | null> {
+    this.dropExpired(now);
+    const hash = code.startsWith(KEYS.invitePrefix) ? secretHash(code) : "";
+    const inv = hash ? this.invites.get(hash) : undefined;
+    if (!inv) return null;
+    this.invites.delete(hash);
+    const id = `p${randomBytes(6).toString("hex").slice(0, 11)}`;
+    const at = now.toISOString();
+    const key = newSecret(KEYS.keyPrefix, 32);
+    this.people.set(id, { login: "", name: inv.name, first_seen: at, last_seen: at, keys: [secretHash(key)] });
+    await this.save();
+    this.log(`[troonooz] ${inv.name || "Someone you invited"} joined with an invite; their reviews are kept separate from yours.`);
+    return { key, person: { id, owner: false, name: inv.name, login: null, blocked: false } };
+  }
+
+  private dropExpired(now: Date): void {
+    const at = now.toISOString();
+    for (const [hash, inv] of this.invites) if (inv.expires < at) this.invites.delete(hash);
   }
 
   /** Turns someone's access off (or back on). False if there's no such person. */
@@ -299,7 +425,7 @@ export class People {
       try {
         await mkdir(join(this.file, ".."), { recursive: true });
         const tmp = `${this.file}.tmp`;
-        await writeFile(tmp, JSON.stringify({ owners: [...this.owners], people: Object.fromEntries(this.people) }, null, 2));
+        await writeFile(tmp, JSON.stringify({ owners: [...this.owners], owner_keys: this.ownerKeys, invites: Object.fromEntries(this.invites), people: Object.fromEntries(this.people) }, null, 2), { mode: 0o600 });
         await rename(tmp, this.file);
       } catch (err) {
         this.log(`[troonooz] could not save data/people.json: ${String(err)}`);

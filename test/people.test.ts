@@ -207,7 +207,7 @@ describe("separate reviews for each person", () => {
     expect(jobsList).not.toContain(mine.id);
 
     const health = (await friend.get("/api/health").expect(200)).body;
-    expect(health.you).toEqual({ owner: false, name: "Sam", blocked: false });
+    expect(health.you).toEqual({ owner: false, name: "Sam", blocked: false, via: "tailscale" });
     expect(health.push.devices).toBe(1);
   });
 
@@ -248,5 +248,138 @@ describe("separate reviews for each person", () => {
     expect((await as(FRIEND).get("/api/health").expect(200)).body.you.blocked).toBe(true);
     await as(ME).put(`/api/people/${personId(FRIEND)}`).send({ blocked: false }).expect(204);
     await as(FRIEND).get("/api/reports").expect(200);
+  });
+});
+
+describe("troonooz off the VPN: personal keys and invites", () => {
+  async function makeApp(overrides: Parameters<typeof testConfig>[0] = {}) {
+    const config = testConfig({ dataDir: dir, demo: true, findEarly: false, public: true, ...overrides });
+    const store = new ReportStore(dir);
+    await store.init();
+    const people = new People(dir, { ownerLogins: [ME], readTailnet: async () => null, log: () => {} });
+    await people.init();
+    const app = createApp({ config, streamer: demoStreamer({ delayMs: 0 }), store, jobs, people, log: () => {} });
+    const tailscale = (login: string) => ({
+      get: (url: string) => request(app).get(url).set("Tailscale-User-Login", login),
+      post: (url: string) => request(app).post(url).set("Tailscale-User-Login", login),
+    });
+    const keyed = (key: string) => ({
+      get: (url: string) => request(app).get(url).set("Authorization", `Bearer ${key}`),
+      post: (url: string) => request(app).post(url).set("Authorization", `Bearer ${key}`),
+      put: (url: string) => request(app).put(url).set("Authorization", `Bearer ${key}`),
+    });
+    return { app, people, tailscale, keyed };
+  }
+
+  it("refuses anyone it can't place once it has a public address, and tells them almost nothing", async () => {
+    const { app } = await makeApp();
+    const res = await request(app).get("/api/reports").expect(401);
+    expect(res.body.error).toBe("key_required");
+    await request(app).post("/api/scan").set("Content-Type", "image/jpeg").send(await photo(3)).expect(401);
+    await request(app).get("/api/people").expect(401);
+    await request(app).post("/api/people/invite").send({ name: "Me" }).expect(401);
+    await request(app).post("/api/key").expect(401);
+    // A made-up key, and one that only looks like a key.
+    expect((await request(app).get("/api/reports").set("Authorization", "Bearer tk_madeup").expect(401)).body.error).toBe("unauthorized");
+    await request(app).get("/api/reports?token=nonsense").expect(401);
+    const health = (await request(app).get("/api/health").expect(200)).body;
+    expect(health).toMatchObject({ app: "troonooz", key_required: true, public: true, keys: true });
+    expect(health.you).toBeUndefined();
+    expect(health.knowledge).toBeUndefined();
+    expect(health.model).toBeUndefined();
+    // Through Tailscale Funnel, nobody is someone Tailscale vouches for, whatever headers they send.
+    await request(app).get("/api/reports").set("Tailscale-User-Login", ME).set("Tailscale-Funnel-Request", "?1").expect(401);
+  });
+
+  it("still takes this computer as the owner when it has no public address", async () => {
+    const { app } = await makeApp({ public: false });
+    await request(app).get("/api/reports").expect(200);
+    expect((await request(app).get("/api/health").expect(200)).body.you).toMatchObject({ owner: true, via: "local" });
+  });
+
+  it("gives an app that comes through Tailscale its key, which then works without Tailscale", async () => {
+    const { app, tailscale, keyed } = await makeApp();
+    const me = tailscale(ME);
+    expect((await me.get("/api/health").expect(200)).body.you).toMatchObject({ owner: true, via: "tailscale" });
+    const key = (await me.post("/api/key").expect(200)).body.key as string;
+    expect(key).toMatch(/^tk_[\w-]{40,}$/);
+    const mine = keyed(key);
+    expect((await mine.get("/api/health").expect(200)).body.you).toMatchObject({ owner: true, via: "key" });
+    await mine.get("/api/reports").expect(200);
+    // The key in an image's address works too (images can't send headers).
+    await request(app).get(`/api/reports?token=${encodeURIComponent(key)}`).expect(200);
+    // An app that has its key isn't given another.
+    await mine.post("/api/key").expect(409);
+
+    // A friend who came through a Tailscale share gets a key of their own, for their own reviews.
+    const friend = tailscale(FRIEND);
+    await friend.get("/api/reports").expect(200);
+    const theirKey = (await friend.post("/api/key").expect(200)).body.key as string;
+    expect((await keyed(theirKey).get("/api/health").expect(200)).body.you).toMatchObject({ owner: false, via: "key" });
+    await keyed(theirKey).post("/api/people/invite").send({ name: "X" }).expect(403);
+
+    // Only hashes are kept, and the People list never carries them.
+    const saved = await readFile(join(dir, "people.json"), "utf8");
+    expect(saved).not.toContain(key);
+    expect(saved).not.toContain(theirKey);
+    expect(JSON.stringify((await mine.get("/api/people").expect(200)).body)).not.toMatch(/keys|[0-9a-f]{64}/);
+  });
+
+  it("lets the owner invite someone with a one-time code, and turn their access off", async () => {
+    const { app, people, tailscale, keyed } = await makeApp();
+    const owner = keyed((await tailscale(ME).post("/api/key").expect(200)).body.key);
+    const invite = (await owner.post("/api/people/invite").send({ name: "  Sam   Lee " }).expect(200)).body;
+    expect(invite.code).toMatch(/^ti_[\w-]{20,}$/);
+    expect((await owner.get("/api/people").expect(200)).body).toMatchObject({ public: true, invites: 1, people: [] });
+
+    await request(app).post("/api/join").send({ code: "ti_wrong" }).expect(404);
+    const joined = (await request(app).post("/api/join").send({ code: invite.code }).expect(200)).body;
+    expect(joined.name).toBe("Sam Lee");
+    // Used once: the same link doesn't let a second person in.
+    await request(app).post("/api/join").send({ code: invite.code }).expect(404);
+
+    const sam = keyed(joined.key);
+    expect((await sam.get("/api/health").expect(200)).body.you).toMatchObject({ owner: false, name: "Sam Lee", via: "key" });
+    const job = await waitForJob((await sam.post("/api/scan").set("Content-Type", "image/jpeg").send(await photo(31)).expect(202)).body.id);
+    expect(job.status).toBe("done");
+    expect((await sam.get("/api/reports").expect(200)).body.reports).toHaveLength(1);
+    expect((await owner.get("/api/reports").expect(200)).body.reports).toHaveLength(0);
+
+    const listed = (await owner.get("/api/people").expect(200)).body;
+    expect(listed.invites).toBe(0);
+    expect(listed.people).toMatchObject([{ name: "Sam Lee", login: "", blocked: false }]);
+    await owner.put(`/api/people/${listed.people[0].id}`).send({ blocked: true }).expect(204);
+    expect((await sam.get("/api/reports").expect(403)).body.error).toBe("blocked");
+
+    // An invite runs out after a week.
+    const old = await people.invite("Late", new Date(Date.now() - 8 * 86_400_000));
+    await request(app).post("/api/join").send({ code: old!.code }).expect(404);
+  });
+
+  it("stops someone other than the owner at the daily limit", async () => {
+    const { app, tailscale, keyed } = await makeApp({ dailyReviews: 2 });
+    const owner = keyed((await tailscale(ME).post("/api/key").expect(200)).body.key);
+    const { code } = (await owner.post("/api/people/invite").send({ name: "Sam" }).expect(200)).body;
+    const sam = keyed((await request(app).post("/api/join").send({ code }).expect(200)).body.key);
+    for (const n of [41, 42]) {
+      await waitForJob((await sam.post("/api/scan").set("Content-Type", "image/jpeg").send(await photo(n)).expect(202)).body.id);
+    }
+    const res = await sam.post("/api/scan").set("Content-Type", "image/jpeg").send(await photo(43)).expect(429);
+    expect(res.body.error).toBe("daily_limit");
+    // The owner has no limit.
+    for (const n of [51, 52, 53]) {
+      await waitForJob((await owner.post("/api/scan").set("Content-Type", "image/jpeg").send(await photo(n)).expect(202)).body.id);
+    }
+  });
+
+  it("turns guessing away after too many wrong keys", async () => {
+    const { app, tailscale, keyed } = await makeApp();
+    const owner = keyed((await tailscale(ME).post("/api/key").expect(200)).body.key);
+    for (let i = 0; i < 30; i++) await request(app).get("/api/reports").set("Authorization", `Bearer tk_guess${i}`).expect(401);
+    await request(app).get("/api/reports").set("Authorization", "Bearer tk_one_more").expect(429);
+    await request(app).post("/api/join").send({ code: "ti_guess" }).expect(429);
+    // Someone coming through Tailscale isn't caught up in it.
+    await tailscale(ME).get("/api/reports").expect(200);
+    void owner;
   });
 });

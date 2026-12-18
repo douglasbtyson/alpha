@@ -22,6 +22,8 @@ COPY package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY public ./public
+# The scripts that take troonooz off the VPN and back (deploy/README.md): the server copies them out of the image.
+COPY deploy/go-public.sh deploy/go-private.sh ./deploy/
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]
