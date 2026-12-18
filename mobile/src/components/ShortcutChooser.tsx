@@ -89,7 +89,7 @@ export function ShortcutChooser({ status }: { status: SetupStatus }) {
       ) : null}
       <Text style={[styles.label, { color: c.text3 }]}>TO FINISH</Text>
       {link ? (
-        <Todo n={1} text="Add the shortcut" button="Add" onPress={() => openShortcut(link)} pictures={addPictures(name)} />
+        <Todo n={1} text="Tap Add, then Add Shortcut" button="Add" onPress={() => openShortcut(link)} pictures={addPictures(name)} />
       ) : kind === "opens" ? (
         <MakeOpens owner={owner} status={status} />
       ) : (

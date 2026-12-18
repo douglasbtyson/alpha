@@ -8,8 +8,8 @@
 import type { KindId, Trigger } from "./shortcuts";
 
 export interface ShotRow {
-  /** nav: a row that opens something (with its value); toggle: a switch, shown on; button: a button; action: a shortcut's action; header: a section's name; field: a box to type in; check: a row in a list to choose from. */
-  kind: "nav" | "toggle" | "button" | "action" | "header" | "field" | "check";
+  /** nav: a row that opens something (with its value); toggle: a switch, shown on; button: a button; action: a shortcut's action; header: a section's name; field: a box to type in; check: a row in a list to choose from; tile: a shortcut's own colored tile, with its name; primary: a wide filled blue button. */
+  kind: "nav" | "toggle" | "button" | "action" | "header" | "field" | "check" | "tile" | "primary";
   text: string;
   value?: string;
   /** A second, smaller line under the row's name ("Banners, Sounds"). */
@@ -31,6 +31,8 @@ export interface Shot {
   /** The back button's word, top left. */
   back?: string;
   backChange?: string;
+  /** A sheet that slides up over the app: its title is in the middle, with nothing to go back to. */
+  sheet?: boolean;
   rows: ShotRow[];
   /** One short line under the picture. */
   caption?: string;
@@ -44,16 +46,23 @@ export function shortcutName(kind: KindId): string {
   return kind === "opens" ? "Review with troonooz" : "check with troonooz App";
 }
 
-/** Adding a shared shortcut: the Shortcuts app shows it, with one button. */
+/**
+ * Adding a shared shortcut: troonooz's Add button opens the Shortcuts app on a sheet that shows the
+ * shortcut, and iOS adds it only when the person taps Add Shortcut there. Drawn from the owner's
+ * iPhone (iOS 26, December 18, 2026): the name, the shortcut's tile, About This Shortcut, the button.
+ */
 export function addPictures(name: string): Shot[] {
   return [
     {
       app: "Shortcuts",
       title: name,
+      sheet: true,
       rows: [
-        { kind: "action", text: "Take Screenshot" },
-        { kind: "button", text: "Add Shortcut", change: "Tap" },
+        { kind: "tile", text: name },
+        { kind: "header", text: "About This Shortcut" },
+        { kind: "primary", text: "Add Shortcut", change: "Tap" },
       ],
+      caption: "Your iPhone asks before it adds a shortcut.",
     },
   ];
 }
