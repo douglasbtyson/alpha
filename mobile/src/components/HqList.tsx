@@ -66,6 +66,8 @@ export function HqHeader({
   interactive = false,
   recent = null,
   onOpen,
+  views,
+  arrive = null,
 }: {
   server: boolean;
   /** The section shown: Posts, HQ (the Trending feed) or Products. */
@@ -83,6 +85,10 @@ export function HqHeader({
   recent?: RecordSummary[] | null;
   /** Opens a review tapped under Recent Reviews. */
   onOpen?(id: string, view: HostInstance | null): void;
+  /** Where each Recent Reviews row's view is kept, so a review can pop out of it. */
+  views?: Map<string, HostInstance>;
+  /** A review that has just finished, moving from the in-progress block onto its row under Recent Reviews. */
+  arrive?: { id: string; row: RowArrival } | null;
 }) {
   const c = useColors();
   return (
@@ -96,7 +102,7 @@ export function HqHeader({
         </Text>
       ) : null}
       {/* The first thing on HQ's own section, over the Trending feed (the owner asked for it in December 2026). */}
-      {server && recent ? <RecentReviews rows={recent} onOpen={onOpen} /> : null}
+      {server && recent ? <RecentReviews rows={recent} onOpen={onOpen} views={views} arrive={arrive} /> : null}
     </View>
   );
 }
@@ -108,12 +114,29 @@ export function HqHeader({
  * review), in a window three rows tall that scrolls by itself (lib/recent.ts). Tap a row and the
  * review pops out of it. Without `onOpen` (a stand-in), nothing in it does anything.
  */
-export function RecentReviews({ rows, onOpen }: { rows: RecordSummary[]; onOpen?(id: string, view: HostInstance | null): void }) {
+export function RecentReviews({
+  rows,
+  onOpen,
+  views,
+  arrive = null,
+}: {
+  rows: RecordSummary[];
+  onOpen?(id: string, view: HostInstance | null): void;
+  views?: Map<string, HostInstance>;
+  /** A review that has just finished, moving onto its row here (the owner asked on December 18, 2026 that HQ stay on its own section for it). */
+  arrive?: { id: string; row: RowArrival } | null;
+}) {
   const c = useColors();
   const { client } = useSettings();
   // A row's height, measured from the first one.
   const [rowH, setRowH] = useState(RECENT_ROW);
   const scrolls = rows.length > RECENT.visible;
+  // The newest review is the first row: the window goes back to its top for one arriving.
+  const win = useRef<{ scrollTo(to: { y: number; animated?: boolean }): void } | null>(null);
+  const arriving = arrive?.id ?? null;
+  useEffect(() => {
+    if (arriving) win.current?.scrollTo({ y: 0, animated: false });
+  }, [arriving]);
   return (
     <View style={styles.recent}>
       <Text style={[styles.recentTitle, { color: c.text3 }]} accessibilityRole="header">
@@ -121,6 +144,7 @@ export function RecentReviews({ rows, onOpen }: { rows: RecordSummary[]; onOpen?
       </Text>
       {rows.length ? (
         <ScrollView
+          ref={win as never}
           style={[styles.recentWindow, scrolls ? { height: recentWindowHeight(rows.length, rowH, LIST.gap) + RECENT_PAD } : null]}
           contentContainerStyle={styles.recentRows}
           nestedScrollEnabled
@@ -129,7 +153,7 @@ export function RecentReviews({ rows, onOpen }: { rows: RecordSummary[]; onOpen?
           accessibilityLabel={`${RECENT.title}: ${rows.length} in the last ${RECENT.hours} hours`}
         >
           {rows.map((row, i) => (
-            <ReportRow key={row.id} item={row} image={rowImage(row, client)} onOpen={onOpen} onHeight={i === 0 ? (h) => (h > 1 ? setRowH(h) : undefined) : undefined} />
+            <ReportRow key={row.id} item={row} image={rowImage(row, client)} views={views} onOpen={onOpen} arrive={arrive && arrive.id === row.id ? arrive.row : null} onHeight={i === 0 ? (h) => (h > 1 ? setRowH(h) : undefined) : undefined} />
           ))}
         </ScrollView>
       ) : (
@@ -163,8 +187,8 @@ export function blockHeight(pageH: number): number {
  *
  * With no review in progress the block isn't there, and whatever is under it (the Trending feed, or
  * a section's reviews) has the page; it opens and closes with a short slide. When a review finishes
- * while HQ is on screen, the block holds it until its row is ready, HQ changes to the review's
- * section (Posts or Products), and the review moves down into the list (`LineArrival`, `ArrivingLine`).
+ * while HQ is on screen, the block holds it until its row is ready, and the review moves down onto
+ * its row in the section you're on, under Recent Reviews on HQ's own (`LineArrival`, `ArrivingLine`).
  */
 function ProgressBlock({ arrival, interactive }: { arrival: LineArrival | null; interactive: boolean }) {
   const c = useColors();

@@ -3,8 +3,8 @@
  * HQ, Posts or Products (the owner asked in December 2026 for a finished review to be animated
  * into its appropriate place and followed there, zooming out first when that's what it takes).
  *
- * On HQ, the in-progress block holds the review until its row has come, HQ changes to its section
- * and the review moves down onto its row (app/history.tsx); the list scrolls back to its top first,
+ * On HQ, the in-progress block holds the review until its row has come, and the review moves down
+ * onto its row in the section you're on, under Recent Reviews on HQ's own (app/history.tsx); the list scrolls back to its top first,
  * and an open story closes. From a review's page, the view first pulls back and travels along the arm
  * to HQ (lib/travel.ts), and the same thing happens there: this keeps the review, as the block last
  * showed it, for HQ to pick up when the view gets there. No React Native imports, so it is unit-tested.

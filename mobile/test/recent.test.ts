@@ -12,6 +12,11 @@ describe("Recent Reviews on HQ", () => {
     expect(recentReviews(null, NOW)).toEqual([]);
   });
 
+  it("leaves out reviews with nothing to verify: the gray rows", () => {
+    const list = [at("post", 1), { ...at("gray", 2), kind: "nothing" } as RecordSummary, { ...at("older-gray", 3), rating: "nothing_to_check" } as RecordSummary, { ...at("product", 4), kind: "products" } as RecordSummary];
+    expect(recentReviews(list, NOW).map((r) => r.id)).toEqual(["post", "product"]);
+  });
+
   it("lists 10 at most", () => {
     const many = Array.from({ length: 14 }, (_, i) => at(`r${i}`, i));
     const got = recentReviews(many, NOW);
