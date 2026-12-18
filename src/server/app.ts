@@ -462,6 +462,7 @@ export function createApp(deps: AppDeps): express.Express {
       multipart(req, res, next, () => {
         const body = (req.body ?? {}) as Record<string, unknown>;
         body.source ??= "shortcut";
+        res.locals.direct = true;
         body.mode ??= typeof q.mode === "string" ? q.mode : "quick";
         handleAnalyze(req, res);
       });
@@ -509,6 +510,7 @@ export function createApp(deps: AppDeps): express.Express {
         focus: parseFocus(q.focus),
         webResearch: parseBool(q.web, true),
         source: "shortcut",
+        direct: true,
         mode: q.mode === "thorough" ? "thorough" : "quick",
       };
       const job = early ?? jobs.create(who(res).id);
@@ -573,6 +575,7 @@ export function createApp(deps: AppDeps): express.Express {
       focus: parseFocus(body.focus),
       webResearch: parseBool(body.web, true),
       source,
+      ...(res.locals.direct === true ? { direct: true } : {}),
       mode: str(body.mode) === "quick" ? "quick" : "thorough",
     };
 
@@ -611,7 +614,7 @@ export function createApp(deps: AppDeps): express.Express {
   const runJob = async (...args: Parameters<typeof runCheck>) => {
     const [job, input] = args;
     // Proof for the app's setup checklist that the Back Tap shortcut works.
-    if (input.source === "shortcut") setup.noteShortcut(new Date(), job.person).catch((err) => log(`[troonooz] could not note the shortcut's use: ${String(err)}`));
+    if (input.source === "shortcut") setup.noteShortcut(new Date(), job.person, input.direct ? "direct" : "app").catch((err) => log(`[troonooz] could not note the shortcut's use: ${String(err)}`));
     const push = input.source === "shortcut" || input.source === "app" ? deps.push : null;
     // Cancelled while its screenshot was still arriving: nothing to review.
     if (job.status !== "running") {
@@ -1174,7 +1177,8 @@ export function createApp(deps: AppDeps): express.Express {
    * from one iPhone so adding the shortcut is one tap on any iPhone connected to this server.
    */
   app.get("/api/setup", requireAuth, async (_req, res) => {
-    res.json(await setupInfo(who(res).id));
+    // needs_key: this troonooz has a public address, so a shortcut that sends straight to it, with no key, is refused unless Tailscale is on.
+    res.json({ ...(await setupInfo(who(res).id)), ...(config.public ? { needs_key: true } : {}) });
   });
 
   app.put("/api/setup", requireAuth, express.json({ limit: "4kb" }), async (req, res) => {

@@ -439,6 +439,10 @@ export interface SetupInfo {
   shortcut_url: string | null;
   /** When the shortcut last sent something to review (ISO time), or null if never. Missing from older servers. */
   last_shortcut_at?: string | null;
+  /** How that review was sent: "app" (the shortcut opened troonooz) or "direct" (straight to the server). Missing when not known. */
+  shortcut_way?: "app" | "direct";
+  /** True when this troonooz has a public address: a shortcut with no key only works with Tailscale on. */
+  needs_key?: boolean;
 }
 
 export interface Health {

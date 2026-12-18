@@ -2,11 +2,11 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native";
 import { SetupChecklist } from "./SetupChecklist";
+import { ShortcutChooser } from "./ShortcutChooser";
 import { Body, Button, Card, LinkLine } from "./ui";
 import { notificationsAvailable } from "../lib/notifications";
 import { useSettings } from "../lib/settings";
 import { openSettings } from "../lib/settingsPanel";
-import { addsBuiltIn } from "../lib/setup";
 import { openAppSettings, runStepLink } from "../lib/setupActions";
 import { useSetupStatus } from "../lib/setupStatus";
 import { useColors } from "../lib/theme";
@@ -15,7 +15,9 @@ import { useColors } from "../lib/theme";
  * Settings' Double-tap review card: whether each step (notifications, banners, the shortcut, Back
  * Tap) is set up, and under every step that isn't, its own link: one tap asks for notifications,
  * opens troonooz's notification settings, adds the shortcut, or opens the iPhone's Settings for
- * Back Tap (the owner asked for a link for each step in December 2026). A button opens the
+ * Back Tap (the owner asked for a link for each step in December 2026). Under the steps, the
+ * shortcut is chosen and added and what starts it is chosen, right here (`ShortcutChooser`; the
+ * owner asked for this on December 18, 2026). A button opens the
  * Double-tap review page, which explains each step. `onConnect` goes to where the server's address
  * is entered (on this same screen).
  *
@@ -69,13 +71,15 @@ export function DoubleTapCard({ style, onConnect }: { style?: object; onConnect?
       <Body muted style={styles.small}>
         Double-tap the back of your iPhone to review what's on screen.{allSet ? "" : " Tap a step's link to do it."}
       </Body>
+      {/* The shortcut and what starts it are chosen and done just below, so those two steps don't repeat their links here. */}
       <SetupChecklist
-        steps={status.steps}
+        steps={status.steps.map((s) => (s.id === "shortcut" || s.id === "backtap" ? { ...s, link: undefined } : s))}
         direct
         onGo={(step) => runStepLink(step, { shortcutUrl: saved, refresh: status.refresh, connect: onConnect ?? (openSettings) })}
       />
+      <ShortcutChooser status={status} />
       {/* The shortcut that comes with troonooz pastes the screenshot, which iOS asks about every time until this is set. Its row in Settings appears after the first double-tap. */}
-      {shortcutWorks && addsBuiltIn(saved) ? (
+      {shortcutWorks ? (
         <LinkLine
           label="Stop the Allow Paste question"
           then="If iOS asks on every double-tap: in troonooz's settings, tap Paste from Other Apps → Allow."
@@ -83,7 +87,7 @@ export function DoubleTapCard({ style, onConnect }: { style?: object; onConnect?
           style={[styles.extra, { borderTopColor: c.border }]}
         />
       ) : null}
-      <Button title={allSet ? "Open Double-tap review" : "Finish setting up"} kind="secondary" onPress={() => router.push("/backtap")} style={styles.gap} />
+      <Button title="More about double-tap reviews" kind="plain" onPress={() => router.push("/backtap")} style={styles.gap} />
     </Card>
   );
 }

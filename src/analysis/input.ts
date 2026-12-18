@@ -61,6 +61,8 @@ export interface AnalysisInput {
   focus: FocusArea[];
   webResearch: boolean;
   source: InputSource;
+  /** Sent straight to /api/scan by a shortcut, not by the iPhone app (which sends what its own shortcut copied). */
+  direct?: boolean;
   /** "quick" trades thoroughness for speed; defaults to "thorough". */
   mode?: CheckMode;
   /**

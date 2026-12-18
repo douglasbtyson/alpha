@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  BUILT_IN_SHORTCUT,
+  OPENS_SHORTCUT,
+  STAYS_SHORTCUT,
+  staysShortcutFor,
   REMIND,
-  addsBuiltIn,
   agoText,
   bannerStyleFrom,
   needsSetup,
@@ -31,14 +32,15 @@ describe("one-tap setup", () => {
 
   it("adds the shortcut that comes with troonooz unless the server has one saved", () => {
     // The built-in link is a real shared-shortcut link, so the Shortcuts app can open it.
-    expect(shortcutLink(BUILT_IN_SHORTCUT)).toBe(BUILT_IN_SHORTCUT);
-    expect(shortcutToAdd(null)).toBe(BUILT_IN_SHORTCUT);
-    expect(shortcutToAdd(undefined)).toBe(BUILT_IN_SHORTCUT);
-    expect(shortcutToAdd("not a link")).toBe(BUILT_IN_SHORTCUT);
+    // The shortcut that opens troonooz: the link saved on the server, else the one that comes with troonooz (none yet).
+    expect(shortcutToAdd(null)).toBe(OPENS_SHORTCUT);
+    expect(shortcutToAdd("not a link")).toBe(OPENS_SHORTCUT);
     expect(shortcutToAdd(`https://www.icloud.com/shortcuts/${ID}`)).toBe(`https://www.icloud.com/shortcuts/${ID}`);
-    expect(addsBuiltIn(null)).toBe(true);
-    expect(addsBuiltIn(BUILT_IN_SHORTCUT)).toBe(true);
-    expect(addsBuiltIn(`https://www.icloud.com/shortcuts/${ID}`)).toBe(false);
+    // The one that sends straight to the server names that server, so it's offered only there.
+    expect(shortcutLink(STAYS_SHORTCUT.link)).toBe(STAYS_SHORTCUT.link);
+    expect(staysShortcutFor(`https://${STAYS_SHORTCUT.server}`)).toBe(STAYS_SHORTCUT.link);
+    expect(staysShortcutFor("https://other.example.ts.net")).toBeNull();
+    expect(staysShortcutFor(null)).toBeNull();
   });
 
   it("reads troonooz's banner style from iOS's alert style", () => {
