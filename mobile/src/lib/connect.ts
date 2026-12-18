@@ -22,9 +22,32 @@ export function shortAddress(server: string): string {
   return normalizeServer(bare) === server ? bare : server;
 }
 
-/** The link that connects the troonooz app to `server` when it's tapped on an iPhone that has the app. */
-export function connectLink(server: string): string {
-  return `troonooz://connect?server=${encodeURIComponent(shortAddress(server))}`;
+/**
+ * The link that connects the troonooz app to `server` when it's tapped on an iPhone that has the app.
+ * With an invite's code (a server off the VPN), the link is one person's: their app trades the code
+ * for its own key, once.
+ */
+export function connectLink(server: string, invite?: string | null): string {
+  return `troonooz://connect?server=${encodeURIComponent(shortAddress(server))}${invite ? `&invite=${encodeURIComponent(invite)}` : ""}`;
+}
+
+/** An invite's code as a connect link carries it; null for anything else. */
+export function inviteCode(value: unknown): string | null {
+  const v = Array.isArray(value) ? value[0] : value;
+  return typeof v === "string" && /^ti_[A-Za-z0-9_-]{8,80}$/.test(v.trim()) ? v.trim() : null;
+}
+
+/** Whether what the app keeps for a server is this iPhone's own key (not an API token someone typed). */
+export function isPersonalKey(token: string | null | undefined): boolean {
+  return Boolean(token?.startsWith("tk_"));
+}
+
+/**
+ * Whether the app should ask the server for its own key now: it has none, the server gives them,
+ * and the server knows who this is through Tailscale (the only time a key is given without an invite).
+ */
+export function wantsKey(h: Pick<Health, "keys" | "you">, token: string | null): boolean {
+  return !token && h.keys === true && h.you?.via === "tailscale" && !h.you.blocked;
 }
 
 /** A link found in text someone pasted (a message around it, or a line break after it, doesn't matter). */
@@ -53,6 +76,8 @@ export function tailscaleInvite(value: unknown): string | null {
 export interface InviteLinks {
   tailscale?: string | null;
   testflight?: string | null;
+  /** A server off the VPN: this person's one-time invite code, for their connect link. They need no Tailscale. */
+  invite?: string | null;
 }
 
 /**
@@ -67,6 +92,17 @@ export interface InviteLinks {
  */
 export function inviteText(server: string, links: InviteLinks = {}): string {
   const reopen = "open troonooz, wait about 10 seconds, then swipe it closed and open it again, so it updates itself";
+  // Off the VPN (the owner asked for this in December 2026): two steps, no Tailscale, and no address
+  // to fall back on, since the link carries this person's invite.
+  if (links.invite) {
+    return [
+      "Join my troonooz:",
+      links.testflight
+        ? `1. Install troonooz with this link (it has you get Apple's TestFlight app first). After it installs, ${reopen}: ${links.testflight}`
+        : `1. Install troonooz from the TestFlight invite. Then ${reopen}.`,
+      `2. Tap this link on your iPhone to connect troonooz. It's yours alone, works once, and is good for a week: ${connectLink(server, links.invite)}`,
+    ].join("\n");
+  }
   return [
     "Join my troonooz:",
     `1. Get Tailscale on your iPhone and sign in: ${TAILSCALE_APP}`,
@@ -90,8 +126,9 @@ export interface ConnectVerdict {
 }
 
 /** What a server's answer means for someone connecting to it. */
-export function connectVerdict(h: Pick<Health, "app" | "demo" | "claude_configured" | "auth_required" | "you">): ConnectVerdict {
+export function connectVerdict(h: Pick<Health, "app" | "demo" | "claude_configured" | "auth_required" | "you" | "key_required">): ConnectVerdict {
   if (h.app !== "troonooz") return { keep: false, ok: false, text: "That address answered, but it isn't a troonooz server." };
+  if (h.key_required) return { keep: false, ok: false, text: "This troonooz needs an invite. Ask its owner to send you a connect link, and tap that." };
   if (h.you?.blocked) return { keep: true, ok: false, text: "Connected, but the owner of this troonooz has turned off your access." };
   if (h.auth_required) return { keep: true, ok: false, text: "Connected, but this server needs its API token. Add it in Settings." };
   if (!h.claude_configured && !h.demo) return { keep: true, ok: false, text: "Connected, but this server has no Claude API key yet, so it can't review. Whoever runs it needs to add one." };
@@ -102,7 +139,7 @@ export function connectVerdict(h: Pick<Health, "app" | "demo" | "claude_configur
 export function connectTrouble(err: unknown): string {
   const e = (err ?? {}) as { code?: unknown; message?: unknown };
   if (e.code === "network" || e.code === "timeout") {
-    return "Can't reach this troonooz server yet. Open Tailscale, check that it's connected and that you accepted the invite to this server, then try again.";
+    return "Can't reach this troonooz server yet. Check this iPhone's internet connection and try again. If you reach it through Tailscale: Open Tailscale, check that it's connected and that you accepted the invite to this server.";
   }
   return typeof e.message === "string" && e.message ? e.message : "Something went wrong while connecting. Try again.";
 }

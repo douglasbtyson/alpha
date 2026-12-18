@@ -131,6 +131,41 @@ Any time while the PC still has troonooz:
 3. On the PC: `tailscale serve --bg 8787`, then `.\scripts\windows\install-autostart.cmd`, and sign
    out and back in to Windows (or start `scripts\windows\troonooz-autostart.cmd`).
 
+## Take troonooz off the VPN (a public address)
+
+By default troonooz is reached only through Tailscale. `go-public.sh` gives it a public address, so
+the app works with Tailscale off and the people you invite need no Tailscale at all. On the PC:
+
+```powershell
+ssh root@SERVER_IP "cd /opt/troonooz && ./update.sh && docker compose exec -T troonooz cat /app/deploy/go-public.sh > go-public.sh && docker compose exec -T troonooz cat /app/deploy/go-private.sh > go-private.sh && bash go-public.sh"
+```
+
+What it does, in this order:
+
+1. Checks that troonooz is new enough to know **personal keys**: each iPhone's app keeps a long
+   random key in its Keychain and sends it with every request, which is how troonooz knows who is
+   asking once Tailscale isn't telling it. An app that reaches troonooz through Tailscale is given
+   its key by itself the next time it opens; someone new gets theirs from an invite link.
+2. Sets `TROONOOZ_PUBLIC=on` in `troonooz.env`, restarts, and checks that a request with no key and
+   no Tailscale identity is now refused. If it isn't, the script stops there and nothing is exposed.
+3. Switches on **Tailscale Funnel** in `serve.json`, so the address troonooz already has
+   (`https://<name>.<tailnet>.ts.net`) answers from anywhere. No port is opened on the server.
+4. Asks that address from the public internet and says whether it answered. If Funnel isn't allowed
+   in your Tailscale account yet, it prints Tailscale's link to enable it; run the script again after.
+
+Afterwards: open troonooz on your iPhone once **with Tailscale on** (Settings → People then says
+"✓ This iPhone works without Tailscale"), and after that Tailscale can be off. People you already
+share with through Tailscale get their keys the same way. New people: **Settings → People → Invite
+someone → Send the invite**.
+
+To undo it: `ssh root@SERVER_IP "bash /opt/troonooz/go-private.sh"`.
+
+What protects it: every request needs a key (only its hash is kept, in `data/people.json`) or a
+Tailscale identity; an invite's code works once and for a week; **Turn off access** in the app stops
+someone's key; a burst of wrong keys is turned away for a minute; and someone you invited can start
+at most `TROONOOZ_DAILY_REVIEWS` reviews in 24 hours (default 40), since they're paid from your
+Claude account. Funnel has bandwidth limits set by Tailscale; they're far above what troonooz uses.
+
 ## Everyday
 
 All of these run on the PC.

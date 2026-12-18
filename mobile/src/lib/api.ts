@@ -42,7 +42,7 @@ export function makeClient(server: string, token: string | null) {
       throw new ApiError(
         aborted
           ? "The troonooz server took too long to answer."
-          : "Can't reach your troonooz server. Check that your computer is on, troonooz is running, and Tailscale is connected on this iPhone.",
+          : "Can't reach your troonooz server. Check this iPhone's internet connection (and Tailscale, if you use it to reach troonooz).",
         0,
         aborted ? "timeout" : "network",
         (err as Error)?.message,
@@ -54,7 +54,10 @@ export function makeClient(server: string, token: string | null) {
     const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
     if (!res.ok) {
       const message =
-        res.status === 401
+        // A server off the VPN says what it needs: an invite, or a new connect link.
+        res.status === 401 && (body?.error === "key_required" || (body?.error === "unauthorized" && token?.startsWith("tk_"))) && typeof body?.message === "string"
+          ? body.message
+          : res.status === 401
           ? "Your troonooz server needs an API token. Add it in Settings."
           : typeof body?.message === "string"
             ? body.message
@@ -94,6 +97,12 @@ export function makeClient(server: string, token: string | null) {
     /** Saves the shared shortcut's iCloud link on the server, for every iPhone connected to it (null forgets it). */
     saveSetup: (shortcutUrl: string | null) =>
       request<SetupInfo>("/api/setup", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shortcut_url: shortcutUrl }) }),
+    /** This iPhone's own key, given once to an app that reaches the server through Tailscale: with it, the app works without Tailscale. */
+    key: () => request<{ key: string }>("/api/key", { method: "POST" }),
+    /** The owner invites someone: a one-time code for their connect link. */
+    invite: (name: string) => request<{ code: string; expires: string }>("/api/people/invite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) }),
+    /** Trades an invite's code for this iPhone's own key. */
+    join: (code: string) => request<{ key: string; name: string }>("/api/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) }),
     /** Who uses this troonooz: you, and (for the owner) everyone they share it with. */
     people: () => request<PeopleInfo>("/api/people", {}, 8_000),
     /** The owner turns someone's access off, or back on. */

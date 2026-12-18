@@ -10,6 +10,8 @@ mobile
 extension
 test
 coverage
-deploy
+deploy/*
+!deploy/go-public.sh
+!deploy/go-private.sh
 scripts
 *.log

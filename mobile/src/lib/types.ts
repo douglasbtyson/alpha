@@ -450,8 +450,14 @@ export interface Health {
   quick_model?: string;
   claude_configured: boolean;
   auth_required: boolean;
-  /** Whether this iPhone is the owner's, or someone's they share troonooz with (servers from December 2026 on). */
-  you?: { owner: boolean; name: string; blocked: boolean };
+  /** Whether this iPhone is the owner's, or someone's they share troonooz with (servers from December 2026 on), and how the server knows: this iPhone's own key, Tailscale, or neither. */
+  you?: { owner: boolean; name: string; blocked: boolean; via?: "key" | "token" | "tailscale" | "local" | null };
+  /** The server gives each iPhone its own key, so it works without Tailscale (servers from mid-December 2026 on). */
+  keys?: boolean;
+  /** The server has a public address: no Tailscale needed, but a key is. */
+  public?: boolean;
+  /** The server doesn't know who is asking: it takes an invite (a connect link from its owner). */
+  key_required?: boolean;
 }
 
 /** How many reviews someone has made. */
@@ -478,6 +484,10 @@ export interface PeopleInfo {
   separating: boolean;
   /** Everyone the owner shares troonooz with (empty for anyone but the owner). */
   people: SharedPerson[];
+  /** The server has a public address: people join with an invite link and need no Tailscale. */
+  public?: boolean;
+  /** How many invites are waiting to be used (the owner only). */
+  invites?: number;
 }
 
 /** One story on HQ's Trending feed (GET /api/feed): a recent story chosen by what you've reviewed. */

@@ -107,16 +107,19 @@ export default function Home() {
         {/* A link for each step of getting connected (the owner asked for a link for each setup step in December 2026). */}
         <Card>
           <Text style={[styles.title, { color: c.text }]}>Connect to a troonooz server</Text>
-          <Body muted>troonooz gets its reviews from a private server that your iPhone reaches through Tailscale. Two steps:</Body>
+          <Body muted>troonooz gets its reviews from a private server, run by you or by whoever invited you.</Body>
+          <Text style={[styles.step, { color: c.text }]}>Tap your connect link</Text>
+          <Body muted style={styles.small}>
+            Go back to the invite you were sent and tap its connect link: one tap connects troonooz, with nothing to type.
+          </Body>
           <LinkLine
-            label="1. Get Tailscale"
-            then="Sign in and leave it on. If someone shared their troonooz with you, open their Tailscale invite and accept it, signed in the same way."
+            label="Only if your invite mentions Tailscale: get Tailscale"
+            then="Sign in and leave it on, and accept the Tailscale invite you were sent, signed in the same way. Then tap the connect link."
             onPress={openTailscale}
             style={styles.gap}
           />
-          <Text style={[styles.step, { color: c.text }]}>2. Connect</Text>
           <Body muted style={styles.small}>
-            Tap the connect link you were sent: it fills in the server's address for you. Or enter the address yourself (your own server's is on troonooz's Phone page).
+            Running your own server? Enter its address yourself (it's on troonooz's Phone page).
           </Body>
           <Button title="Enter server address" onPress={openSettings} style={styles.gap} />
         </Card>
