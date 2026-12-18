@@ -13,6 +13,7 @@ import { createApp } from "./server/app.js";
 import { livePictures } from "./server/portraits.js";
 import { People, tailscaleStatus } from "./server/people.js";
 import { PushNotifier } from "./server/push.js";
+import { claudeContentCheck, demoContentCheck, runCleanup, watchCleanup, type ContentCheck } from "./server/cleanup.js";
 import { JobStore } from "./server/jobs.js";
 import { ReportStore } from "./server/store.js";
 
@@ -20,10 +21,12 @@ const config = loadConfig();
 
 let streamer: Streamer | null = null;
 let triage: TriageRunner | null = null;
+let contentCheck: ContentCheck | null = null;
 let claudeConfigured = false;
 if (config.demo) {
   streamer = demoStreamer();
   triage = demoTriage();
+  contentCheck = demoContentCheck();
   claudeConfigured = true;
 } else {
   try {
@@ -31,6 +34,7 @@ if (config.demo) {
     const client = new Anthropic({ fetch: loggingFetch((line) => console.log(line)) });
     streamer = anthropicStreamer(client, (line) => console.log(line));
     triage = claudeTriage((params) => client.beta.messages.create(params), config);
+    contentCheck = claudeContentCheck((params) => client.beta.messages.create(params), config);
     // The SDK resolves profiles and federation lazily, so this is a best-effort check for the UI.
     claudeConfigured =
       Boolean(client.apiKey || client.authToken) ||
@@ -61,6 +65,12 @@ if (config.push) {
 const people = new People(config.dataDir, { enabled: config.people, ownerLogins: config.ownerLogins, readTailnet: tailscaleStatus() });
 await people.init();
 const app = createApp({ config, streamer, claudeConfigured, store, jobs, knowledge, triage: config.storyTriage ? triage : null, push, people, pictures: livePictures });
+
+// The owner's cleanup of kept reviews, asked for with a file in the data folder (server/cleanup.ts).
+if (contentCheck) {
+  const check = contentCheck;
+  watchCleanup(config.dataDir, (dryRun) => runCleanup({ store, kb: knowledge, check, dryRun, log: (m) => console.log(m) }), (m) => console.log(m));
+}
 
 const server = app.listen(config.port, config.host, async (err?: Error) => {
   if (err) return; // Express 5 calls back on errors too; the "error" handler below explains them.

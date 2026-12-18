@@ -54,7 +54,7 @@ export class Portraits {
 
   /** In the background: the product's or post's own page's picture, in place of the screenshot's, when it has one. */
   async fromPage(rec: AnalysisRecord): Promise<void> {
-    const page = this.pictures && !rec.demo ? portraitPage(rec) : null;
+    const page = this.pictures && !rec.demo && !rec.pictures_removed ? portraitPage(rec) : null;
     if (!page || !this.pictures) return;
     try {
       const address = await this.pictures.pageImage(page);
@@ -76,7 +76,7 @@ export class Portraits {
     if (running) return running;
     const work = (async () => {
       const rec = await this.store.get(id);
-      if (!rec) return null;
+      if (!rec || rec.pictures_removed) return null;
       // The screenshot troonooz kept; for a review from before it kept them (or of a video), its small picture.
       const small = /^data:image\/[a-z]+;base64,(.+)$/.exec(rec.input.thumbnails.find((t) => t.dataUrl)?.dataUrl ?? "");
       const shot = (await this.store.original(id))?.buffer ?? (small ? Buffer.from(small[1]!, "base64") : null);
