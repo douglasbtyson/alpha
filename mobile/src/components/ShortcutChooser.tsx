@@ -1,9 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Clipboard from "expo-clipboard";
 import * as Linking from "expo-linking";
+import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Body, Button } from "./ui";
+import { Button } from "./ui";
 import { ApiError } from "../lib/api";
 import { deviceModelId, iosVersion } from "../lib/device";
 import { SCAN_URL } from "../lib/incoming";
@@ -19,12 +20,12 @@ const KIND_KEY = "troonooz.shortcut.kind";
 const TRIGGER_KEY = "troonooz.shortcut.trigger";
 
 /**
- * In Settings' Double-tap review card: choosing the shortcut and what starts it, and doing both
- * with as few taps as iOS allows (the owner asked for this on December 18, 2026). Each choice has a
- * description; only the ways this iPhone has are listed (no Action Button on a model without one);
- * a shortcut that can't work right now is grayed out with the reason. iOS doesn't tell apps what a
- * double tap or the Action Button is already set to, so those can't be grayed out for that: the
- * Settings screen each one leads to shows it.
+ * What Settings' Shortcut step holds once it's opened (the owner asked on December 18, 2026 for the
+ * choice to live in that step, and for little to read): what starts a review (a double tap, a
+ * triple tap, or the Action Button, only the ones this iPhone has), then a short checklist of what's
+ * left for the person to do, each line with its button. With Tailscale in use there's also the
+ * choice between the shortcut that opens troonooz and the one that doesn't. iOS doesn't tell apps
+ * what a tap or the Action Button is already set to, so none can be grayed out for that.
  */
 export function ShortcutChooser({ status }: { status: SetupStatus }) {
   const c = useColors();
@@ -66,47 +67,50 @@ export function ShortcutChooser({ status }: { status: SetupStatus }) {
     AsyncStorage.setItem(key, id).catch(() => {});
   };
 
-  const opensLink = shortcutToAdd(status.check?.shortcutUrl);
-  const staysLink = staysShortcutFor(server);
-  const link = kind === "opens" ? opensLink : staysLink;
+  if (!trigger) {
+    return <Text style={[styles.detail, { color: c.text2 }]}>This device has no Back Tap or Action Button. Use Share → Audit with troonooz instead.</Text>;
+  }
+
+  const link = kind === "opens" ? shortcutToAdd(status.check?.shortcutUrl) : staysShortcutFor(server);
+  // Only worth asking when both can work: with a public address there's just the one that opens troonooz.
+  const pickKind = kinds.every((k) => k.available);
 
   return (
-    <View style={[styles.wrap, { borderTopColor: c.border }]}>
-      <Text style={[styles.head, { color: c.text }]} accessibilityRole="header">
-        Choose your shortcut
-      </Text>
-      <Options choices={kinds} chosen={kind} onChoose={choose(KIND_KEY, setKindChosen)} />
-      {link ? (
+    <View>
+      <Options choices={triggers} chosen={trigger.id} onChoose={choose(TRIGGER_KEY, setTriggerChosen)} />
+      {pickKind ? (
         <>
-          <Button title="Add this shortcut" onPress={() => openShortcut(link)} style={styles.gap} />
-          <Body muted style={styles.small}>
-            Then tap Add Shortcut.{kind === "opens" ? " The first time you use it, iOS asks whether troonooz may paste: tap Allow Paste." : ""}
-          </Body>
+          <Text style={[styles.label, { color: c.text3 }]}>WHAT IT DOES</Text>
+          <Options choices={kinds} chosen={kind} onChoose={choose(KIND_KEY, setKindChosen)} />
         </>
+      ) : null}
+      <Text style={[styles.label, { color: c.text3 }]}>TO FINISH</Text>
+      {link ? (
+        <Todo n={1} text="Add the shortcut" button="Add" onPress={() => openShortcut(link)} />
       ) : kind === "opens" ? (
         <MakeOpens owner={owner} status={status} />
       ) : (
-        <Body muted style={styles.small}>
-          This one is made by hand: the Double-tap review page has its two actions.
-        </Body>
+        <Todo n={1} text="Make the shortcut by hand" button="How" onPress={() => router.push("/backtap")} />
       )}
+      <Todo n={2} text={triggerSteps(trigger)} button="Open" onPress={openAppSettings} />
+      <Todo n={3} text={kind === "opens" ? "Try it, and tap Allow Paste" : "Try it"} />
+    </View>
+  );
+}
 
-      {trigger ? (
-        <>
-          <Text style={[styles.head, styles.second, { color: c.text }]} accessibilityRole="header">
-            Choose what starts it
-          </Text>
-          <Options choices={triggers} chosen={trigger.id} onChoose={choose(TRIGGER_KEY, setTriggerChosen)} />
-          <Button title="Open Settings" kind="secondary" onPress={openAppSettings} style={styles.gap} />
-          <Body muted style={styles.small}>
-            {triggerSteps(trigger)}
-          </Body>
-        </>
-      ) : (
-        <Body muted style={styles.small}>
-          This device has no Back Tap or Action Button. Use the Share sheet instead: Share → Audit with troonooz.
-        </Body>
-      )}
+/** One line of what's left to do, with its button when troonooz can open the place it's done. */
+function Todo({ n, text, button, onPress }: { n: number; text: string; button?: string; onPress?: () => void }) {
+  const c = useColors();
+  return (
+    <View style={styles.todo}>
+      <Text style={[styles.todoText, { color: c.text }]}>
+        {n}. {text}
+      </Text>
+      {button && onPress ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`${button}: ${text}`} onPress={onPress} hitSlop={8} style={({ pressed }) => [styles.todoButton, { backgroundColor: c.accent, opacity: pressed ? 0.7 : 1 }]}>
+          <Text style={[styles.todoButtonText, { color: c.onAccent }]}>{button}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -134,8 +138,7 @@ function Options<Id extends string>({ choices, chosen, onChoose }: { choices: Ch
             <View style={[styles.dot, { borderColor: on ? c.accent : c.text3 }]}>{on ? <View style={[styles.dotOn, { backgroundColor: c.accent }]} /> : null}</View>
             <View style={styles.words}>
               <Text style={[styles.title, { color: c.text }]}>{o.title}</Text>
-              <Text style={[styles.detail, { color: c.text2 }]}>{o.description}</Text>
-              {o.why ? <Text style={[styles.detail, { color: c.tone.warn }]}>{o.why}</Text> : null}
+              <Text style={[styles.detail, { color: o.why ? c.tone.warn : c.text2 }]}>{o.why ?? o.description}</Text>
             </View>
           </Pressable>
         );
@@ -176,15 +179,8 @@ function MakeOpens({ owner, status }: { owner: boolean; status: SetupStatus }) {
   };
 
   return (
-    <View style={styles.make}>
-      <Body muted style={styles.small}>
-        {owner
-          ? "One-tap adding isn't ready yet: iOS only lets a shortcut be shared from an iPhone, so you make it once and everyone gets it from then on."
-          : "One-tap adding isn't ready yet on this troonooz, so it's made by hand. It takes a minute."}
-      </Body>
-      <Body style={styles.small}>
-        In Shortcuts, tap +, then add these three actions in order: Take Screenshot, Copy to Clipboard, and Open URLs with the address {SCAN_URL}. Name it Review with troonooz.
-      </Body>
+    <>
+      <Todo n={1} text={`In Shortcuts, add: Take Screenshot, Copy to Clipboard, Open URLs ${SCAN_URL}`} button="Open" onPress={() => void Linking.openURL("shortcuts://create-shortcut").catch(() => {})} />
       <View style={styles.row}>
         <Button
           title={copied ? "Copied" : "Copy the address"}
@@ -194,39 +190,33 @@ function MakeOpens({ owner, status }: { owner: boolean; status: SetupStatus }) {
           }}
           style={styles.grow}
         />
-        <Button title="Open Shortcuts" kind="secondary" onPress={() => void Linking.openURL("shortcuts://create-shortcut").catch(() => {})} style={styles.grow} />
+        {owner && status.check?.serverAnswered ? <Button title="Save its link" kind="secondary" busy={busy} onPress={() => void save()} style={styles.grow} /> : null}
       </View>
       {owner && status.check?.serverAnswered ? (
-        <>
-          <Body muted style={styles.small}>
-            Then make it one tap for everyone: touch and hold the new shortcut, tap Share, then Copy iCloud Link, and come back.
-          </Body>
-          <Button title="Save the copied link" busy={busy} onPress={() => void save()} style={styles.gap} />
-        </>
+        <Text style={[styles.detail, { color: c.text3 }]}>Save its link (Share → Copy iCloud Link) and adding it becomes one tap for everyone.</Text>
       ) : null}
       {note ? (
         <Text style={[styles.detail, { color: note.ok ? c.tone.good : c.tone.warn }]} accessibilityLiveRegion="polite">
           {note.text}
         </Text>
       ) : null}
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
-  head: { fontSize: 16, fontWeight: "700", marginBottom: 8 },
-  second: { marginTop: 18 },
-  options: { gap: 8 },
-  option: { flexDirection: "row", alignItems: "flex-start", gap: 10, borderWidth: 1, borderRadius: 12, padding: 10 },
+  label: { fontSize: 12, fontWeight: "700", letterSpacing: 0.6, marginTop: 14, marginBottom: 6 },
+  todo: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 6 },
+  todoText: { flex: 1, fontSize: 15, lineHeight: 20 },
+  todoButton: { minHeight: 32, minWidth: 64, paddingHorizontal: 14, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  todoButtonText: { fontSize: 15, fontWeight: "700" },
+  options: { gap: 6 },
+  option: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10 },
   dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: "center", justifyContent: "center", marginTop: 1 },
   dotOn: { width: 10, height: 10, borderRadius: 5 },
   words: { flex: 1, gap: 2 },
   title: { fontSize: 16, fontWeight: "700" },
   detail: { fontSize: 14, lineHeight: 19 },
-  small: { fontSize: 14, lineHeight: 20, marginTop: 6 },
-  gap: { marginTop: 10 },
-  make: { marginTop: 4 },
-  row: { flexDirection: "row", gap: 8, marginTop: 10 },
+  row: { flexDirection: "row", gap: 8, marginTop: 4, marginBottom: 6 },
   grow: { flex: 1 },
 });

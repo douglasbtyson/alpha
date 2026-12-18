@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { setupSteps, type SetupFacts } from "../src/lib/setup";
+import { setupGroups, setupSteps, type SetupFacts } from "../src/lib/setup";
 import { hasActionButton, hasBackTap, kindToUse, kindsFor, modelOf, triggerSteps, triggerToUse, triggersFor } from "../src/lib/shortcuts";
 
 describe("choosing the shortcut", () => {
@@ -47,6 +47,8 @@ describe("choosing what starts it", () => {
     expect(ids(null, 26)).toEqual(["double", "triple", "action"]);
     expect(triggersFor({ modelId: null, ios: 26 })[2]?.description).toMatch(/15 Pro and later/);
     expect(triggersFor({ modelId: "iPhone17,1", ios: 26 })[2]?.description).not.toMatch(/15 Pro/);
+    // Each with a few words, not a paragraph.
+    for (const t of triggersFor({ modelId: null, ios: 26 })) expect(t.description.length).toBeLessThan(45);
   });
 
   it("uses the one chosen when the iPhone has it, else the first", () => {
@@ -75,6 +77,14 @@ describe("a shortcut that needs Tailscale, on a troonooz with a public address",
       expect(s?.link?.action).toBe("shortcut");
       expect(step({ needsKey: true, shortcutWay: way }, "backtap")?.state).toBe("unknown");
     }
+  });
+
+  it("folds the four parts into two steps for Settings", () => {
+    const groups = (f: Partial<SetupFacts>) => setupGroups(setupSteps({ ...facts, ...f })).map((g) => [g.id, g.state]);
+    expect(groups({})).toEqual([["notifications", "done"], ["shortcut", "done"]]);
+    expect(groups({ banners: "temporary" })).toEqual([["notifications", "todo"], ["shortcut", "done"]]);
+    expect(groups({ shortcutUsedAt: null })).toEqual([["notifications", "done"], ["shortcut", "todo"]]);
+    expect(groups({ shortcutUsedAt: undefined, banners: null })).toEqual([["notifications", "unknown"], ["shortcut", "unknown"]]);
   });
 
   it("is done once the shortcut that opens troonooz has sent a review", () => {

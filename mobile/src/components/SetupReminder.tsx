@@ -195,7 +195,7 @@ function SetupPopup({ initial, onClose, onDontRemind }: { initial: SetupCheck; o
                 <Pressable
                   onPress={onDontRemind}
                   accessibilityRole="button"
-                  accessibilityHint="Settings' Double-tap review card still shows what's left"
+                  accessibilityHint="Settings' Review shortcut card still shows what's left"
                   hitSlop={8}
                   style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
                 >

@@ -67,7 +67,7 @@ export default function BackTapSetup() {
   return (
     <ScrollView ref={scroll} contentContainerStyle={styles.page}>
       <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
-        Double-tap to review
+        Review shortcut
       </Text>
       {notificationsAvailable ? (
         <>

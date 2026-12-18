@@ -69,7 +69,7 @@ export default function RootLayout() {
                 <Stack.Screen name="history" options={({ route }) => ({ title: "HQ", gestureEnabled: false, animation: alongArm(route.params) ? "none" : "slide_from_left" })} />
                 {/* Settings is no longer a page: a link that still comes here opens the Settings screen over the page underneath (app/settings.tsx). */}
                 <Stack.Screen name="settings" options={{ title: "Settings", headerShown: false, animation: "none" }} />
-                <Stack.Screen name="backtap" options={{ title: "Double-tap review" }} />
+                <Stack.Screen name="backtap" options={{ title: "Review shortcut" }} />
                 {/* Opened by a connect link (troonooz://connect?server=…), which the owner sends from Settings' People card. */}
                 <Stack.Screen name="connect" options={{ title: "Connect" }} />
                 <Stack.Screen name="scan" options={{ title: "Starting the review" }} />
