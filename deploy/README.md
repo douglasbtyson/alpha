@@ -131,6 +131,29 @@ Any time while the PC still has troonooz:
 3. On the PC: `tailscale serve --bg 8787`, then `.\scripts\windows\install-autostart.cmd`, and sign
    out and back in to Windows (or start `scripts\windows\troonooz-autostart.cmd`).
 
+## Clean up kept reviews
+
+One command on the PC looks through every review troonooz has kept and prints a report:
+
+```powershell
+ssh root@SERVER_IP "cd /opt/troonooz && ./update.sh && docker compose exec -T troonooz cat /app/deploy/cleanup.sh > cleanup.sh && bash cleanup.sh"
+```
+
+What it does:
+
+1. **Deletes gray reviews** (nothing to verify). New ones are no longer kept at all.
+2. Has Claude look at each review left, its picture and what its report says, for **nudity**,
+   **graphic content** (gore, serious injury, brutal violence) and **illegal content**. This costs a
+   fraction of a cent for each review.
+3. **Deletes the pictures** of reviews with nudity or graphic content (the screenshot, the portrait
+   and the small picture on HQ's row); the review itself stays, without a picture.
+4. **Deletes reviews with illegal content whole.**
+5. Prints the report, also kept as `data/cleanup-report.txt`. A review Claude declined to look at
+   loses its pictures too, to be safe; one that couldn't be checked is listed and left as it was.
+
+What it deletes can't be brought back. To see the report first without changing anything, end the
+command with `bash cleanup.sh dry` in place of `bash cleanup.sh`.
+
 ## Take troonooz off the VPN (a public address)
 
 By default troonooz is reached only through Tailscale. `go-public.sh` gives it a public address, so

@@ -79,6 +79,8 @@ export interface AnalysisRecord {
    * app loads it again. Absent on reviews from before then: theirs is made when first asked for.
    */
   portrait?: { source: "page" | "screenshot"; v: number; page?: string } | null;
+  /** Its pictures were deleted by the owner's cleanup (nudity or graphic content): none is made again. */
+  pictures_removed?: boolean;
 }
 
 export interface RecordSummary {
@@ -294,6 +296,25 @@ export class ReportStore {
       }
     }
     return null;
+  }
+
+  /**
+   * Deletes a review's pictures and keeps the review: the screenshot it was made from, its portrait,
+   * and the small pictures inside its record. Marked so no new portrait is made for it (cleanup.ts).
+   */
+  async removePictures(id: string): Promise<boolean> {
+    if (!ID_RE.test(id) || !this.index.has(id)) return false;
+    for (const ext of Object.values(ORIGINAL_EXT)) await rm(join(this.originals, `${id}.${ext}`), { force: true });
+    await rm(join(this.portraits, `${id}.jpg`), { force: true });
+    await this.update(id, (rec) => {
+      for (const t of rec.input.thumbnails) {
+        t.dataUrl = null;
+        t.url = null;
+      }
+      delete rec.portrait;
+      rec.pictures_removed = true;
+    });
+    return true;
   }
 
   async delete(id: string): Promise<boolean> {
