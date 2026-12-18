@@ -39,11 +39,11 @@ export function shortcutLink(text: string | null | undefined): string | null {
  * The shortcut that opens troonooz: Take Screenshot → Copy to Clipboard → Open troonooz://scan, so
  * troonooz opens and sends the screenshot itself, with this iPhone's key. It names no server, so one
  * link works on every iPhone and with or without Tailscale. iOS adds a shortcut only from an iCloud
- * link made on an iPhone (an app can't make one), so this is null until the owner has shared one:
- * until then the link the owner saved on their troonooz server is used (Settings' Double-tap review
- * card walks the owner through making and saving it, once).
+ * link made on an iPhone (an app can't make one), so this is the link the owner made and
+ * shared on December 18, 2026 ("Review with troonooz"). A link the owner saved on their troonooz
+ * server is used in its place.
  */
-export const OPENS_SHORTCUT: string | null = null;
+export const OPENS_SHORTCUT: string | null = "https://www.icloud.com/shortcuts/7b5229c07fc84ad48cfad4a211c223b5";
 
 /**
  * The shortcut that sends the screenshot straight to the owner's troonooz server (Take Screenshot →

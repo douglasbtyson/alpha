@@ -16,6 +16,8 @@ export interface ShotRow {
   sub?: string;
   /** The color of the row's small square icon, when it has one. */
   icon?: string;
+  /** A switch that is off. */
+  off?: boolean;
   /** This row starts a new group: a gap over it. */
   apart?: boolean;
   /** What to do with this row. Rows that have it are outlined. */
@@ -37,6 +39,12 @@ export interface Shot {
   /** One short line under the picture. */
   caption?: string;
 }
+
+/** Settings' icon colors. */
+const GRAY = "#8E8E93";
+const BLUE = "#0A84FF";
+/** Under Double Tap and Triple Tap on the Back Tap page. */
+const SHOW_BANNER: ShotRow = { kind: "toggle", text: "Show Banner", apart: true };
 
 /** The address the shortcut that opens troonooz opens. */
 const SCAN = "troonooz://scan";
@@ -158,8 +166,9 @@ export function triggerPictures(trigger: Pick<Trigger, "id">, name: string, ios?
         app: "Settings",
         title: "Settings",
         rows: [
-          { kind: "nav", text: "Accessibility" },
-          { kind: "nav", text: "Action Button", change: "Tap" },
+          { kind: "nav", text: "General", icon: GRAY },
+          { kind: "nav", text: "Accessibility", icon: BLUE },
+          { kind: "nav", text: "Action Button", icon: BLUE, change: "Tap" },
         ],
       },
       {
@@ -189,28 +198,32 @@ export function triggerPictures(trigger: Pick<Trigger, "id">, name: string, ios?
       app: "Settings",
       title: "Settings",
       rows: [
-        { kind: "nav", text: "General" },
-        { kind: "nav", text: "Accessibility", change: "Tap" },
+        { kind: "nav", text: "General", icon: GRAY },
+        { kind: "nav", text: "Accessibility", icon: BLUE, change: "Tap" },
+        { kind: "nav", text: "Action Button", icon: BLUE },
       ],
+      caption: "Under General, a little way down the list.",
     },
     {
       app: "Settings",
       title: "Accessibility",
       back: "Settings",
       rows: [
-        { kind: "header", text: "PHYSICAL AND MOTOR" },
-        { kind: "nav", text: "Touch", change: "Tap" },
+        { kind: "header", text: "Physical and Motor" },
+        { kind: "nav", text: "Touch", icon: BLUE, change: "Tap" },
       ],
+      caption: "Scroll down past Vision.",
     },
     {
       app: "Settings",
       title: "Touch",
       back: "Accessibility",
       rows: [
-        { kind: "nav", text: "AssistiveTouch", value: "Off" },
-        { kind: "nav", text: "Back Tap", value: "Off", change: "Tap" },
+        { kind: "nav", text: "Call Audio Routing", value: "Automatic" },
+        { kind: "nav", text: "Back Tap", value: "Off", change: "Tap", apart: true },
+        { kind: "toggle", text: "Prefer Single-Touch Actions", off: true, apart: true },
       ],
-      caption: "Back Tap is at the bottom of the page.",
+      caption: "Back Tap is near the bottom of the page.",
     },
     {
       app: "Settings",
@@ -221,10 +234,12 @@ export function triggerPictures(trigger: Pick<Trigger, "id">, name: string, ios?
           ? [
               { kind: "nav", text: other, value: "None" },
               { kind: "nav", text: which, value: "None", change: "Tap" },
+              SHOW_BANNER,
             ]
           : [
               { kind: "nav", text: which, value: "None", change: "Tap" },
               { kind: "nav", text: other, value: "None" },
+              SHOW_BANNER,
             ],
       caption: `If ${which} already names something else, it's in use: choose ${other} in troonooz instead.`,
     },
