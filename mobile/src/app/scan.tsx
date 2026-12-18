@@ -7,6 +7,7 @@ import { Platform } from "react-native";
 import { Sending, type SendState } from "../components/Sending";
 import { showMyHq } from "../components/TopBar";
 import { modeParam } from "../lib/incoming";
+import { takeRestart } from "../lib/restarted";
 import { sendProblem, serverProblem } from "../lib/send";
 import { useActiveChecks } from "../lib/activeChecks";
 import { useSettings } from "../lib/settings";
@@ -39,6 +40,11 @@ export default function ScanScreen() {
     (async () => {
       let temp: File | null = null;
       try {
+        // Restarted for an update, iOS hands the app the shortcut's link again: that's no new double-tap.
+        if (await takeRestart()) {
+          router.replace("/");
+          return;
+        }
         const unreachable = await serverProblem(client);
         if (unreachable) {
           setState(unreachable);

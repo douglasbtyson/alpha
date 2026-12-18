@@ -1,3 +1,4 @@
+import { noteRestart } from "../lib/restarted";
 import * as Updates from "expo-updates";
 import { useState } from "react";
 import { Platform, StyleSheet, Text } from "react-native";
@@ -33,6 +34,7 @@ export function UpdatesCard({ style }: { style?: object }) {
       setState({ kind: "busy", text: "Downloading the update…" });
       await Updates.fetchUpdateAsync();
       setState({ kind: "busy", text: "Restarting troonooz…" });
+      await noteRestart();
       await Updates.reloadAsync();
     } catch (err) {
       const why = (err as Error)?.message || "no reason given";
