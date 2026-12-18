@@ -108,9 +108,9 @@ export default function ConnectScreen() {
           {ok ? (
             <>
               <Body muted style={styles.small}>
-                Next, set up double-tap reviews: a double-tap on the back of your iPhone reviews what's on screen. It takes about two minutes.
+                Next, set up your review shortcut: a tap on the back of your iPhone reviews what's on screen. It takes about two minutes.
               </Body>
-              <Button title="Set up double-tap reviews" onPress={() => router.replace("/backtap")} style={styles.gap} />
+              <Button title="Set up your review shortcut" onPress={() => router.replace("/backtap")} style={styles.gap} />
             </>
           ) : kept ? (
             <Button title="Open Settings" onPress={openSettings} style={styles.gap} />

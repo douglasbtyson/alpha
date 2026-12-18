@@ -191,6 +191,31 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
   return [notifications, banners, shortcut, backtap];
 }
 
+/** Settings' card shows two steps, each folded until tapped: the parts troonooz can do itself are inside them. */
+export type GroupId = "notifications" | "shortcut";
+
+export interface StepGroup {
+  id: GroupId;
+  title: string;
+  /** done: every part is. todo: a part needs doing. unknown: still checking, or iOS doesn't let apps check. */
+  state: StepState;
+  steps: SetupStep[];
+}
+
+/**
+ * The setup's steps as Settings' card shows them (the owner asked on December 18, 2026 for fewer
+ * steps, folded, with less to read): Notifications (allowing them and keeping banners on screen),
+ * and Shortcut (adding it and choosing what starts it).
+ */
+export function setupGroups(steps: SetupStep[]): StepGroup[] {
+  const group = (id: GroupId, title: string, ids: StepId[]): StepGroup => {
+    const mine = steps.filter((s) => ids.includes(s.id));
+    const state: StepState = mine.some((s) => s.state === "todo") ? "todo" : mine.length > 0 && mine.every((s) => s.state === "done") ? "done" : "unknown";
+    return { id, title, state, steps: mine };
+  };
+  return [group("notifications", "Notifications", ["notifications", "banners"]), group("shortcut", "Shortcut", ["shortcut", "backtap"])];
+}
+
 /** "All set", or how many of the steps are done. */
 export function setupSummary(steps: SetupStep[]): { done: number; total: number; text: string } {
   const done = steps.filter((s) => s.state === "done").length;

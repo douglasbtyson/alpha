@@ -27,15 +27,15 @@ export function kindsFor(o: { needsKey: boolean }): Choice<KindId>[] {
     {
       id: "opens",
       title: "Open troonooz",
-      description: "Takes a screenshot and opens troonooz, which starts the review. Works anywhere, with or without Tailscale.",
+      description: "Works anywhere.",
       available: true,
     },
     {
       id: "stays",
       title: "Stay where you are",
-      description: "Takes a screenshot and sends it without opening troonooz: you keep scrolling, and a notification brings the verdict.",
+      description: "A notification brings the verdict. Needs Tailscale.",
       available: !o.needsKey,
-      ...(o.needsKey ? { why: "Not available: this shortcut can't carry your key, so it only works with Tailscale on." } : {}),
+      ...(o.needsKey ? { why: "Not available without Tailscale." } : {}),
     },
   ];
 }
@@ -90,8 +90,8 @@ export function triggersFor(o: { modelId: string | null | undefined; ios: number
   const list: Trigger[] = [];
   if (hasBackTap(o.modelId)) {
     list.push(
-      { id: "double", title: "Double-tap the back", description: "Two quick taps on the back of your iPhone, in any app.", path: `${BACK_TAP} → Double Tap`, available: true },
-      { id: "triple", title: "Triple-tap the back", description: "Three quick taps. Choose this if a double tap already does something else.", path: `${BACK_TAP} → Triple Tap`, available: true },
+      { id: "double", title: "Double-tap the back", description: "Two taps on the back of your iPhone.", path: `${BACK_TAP} → Double Tap`, available: true },
+      { id: "triple", title: "Triple-tap the back", description: "Three taps, if a double tap is taken.", path: `${BACK_TAP} → Triple Tap`, available: true },
     );
   }
   const action = hasActionButton(o.modelId);
@@ -99,7 +99,7 @@ export function triggersFor(o: { modelId: string | null | undefined; ios: number
     list.push({
       id: "action",
       title: "Action Button",
-      description: action === true ? "Press and hold the button above the volume buttons." : "Press and hold the button above the volume buttons (iPhone 15 Pro and later).",
+      description: action === true ? "Hold the button above the volume buttons." : "iPhone 15 Pro and later.",
       path: "Action Button → swipe to Shortcut → Choose a Shortcut",
       available: true,
     });
@@ -114,5 +114,5 @@ export function triggerToUse(chosen: string | null | undefined, triggers: Trigge
 
 /** What's left to tap in the iPhone's Settings for a trigger, naming the shortcut to choose. */
 export function triggerSteps(t: Trigger): string {
-  return `iOS has no link straight there. In Settings, go back to the main list, then tap ${t.path}, and choose the troonooz shortcut. That screen shows what it's set to now.`;
+  return `In Settings: ${t.path} → Review with troonooz`;
 }
