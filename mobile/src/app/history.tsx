@@ -184,6 +184,15 @@ export default function History() {
     const all = searching ? searchResults(every, found && found.search === search.trim() ? found.reports : null, search) : every;
     return all.filter((r) => inSection(r, listed));
   }, [reports, listed, search, searching, found, feedOn]);
+  // Recent Reviews, the first thing on HQ's own section (the owner asked for it in December 2026):
+  // the reviews of the last 48 hours, 10 at most, three showing at a time (lib/recent.ts).
+  const recent = useMemo(() => recentReviews(reports, Date.now()), [reports]);
+  // The rows a review that has just finished can move onto without leaving the section you're on
+  // (the owner asked on December 18, 2026 to stay on HQ): Recent Reviews on HQ's own section, the
+  // section's list on Posts and Products.
+  const landable = feedOn ? recent : shown;
+  const landableNow = useRef(landable);
+  landableNow.current = landable;
   // How far the list has scrolled, for the stars behind it (on the phone's animation thread), and here.
   const scrolled = useRef(new Animated.Value(0)).current;
   const scrollY = useRef(0);
@@ -361,7 +370,7 @@ export default function History() {
   // fades in behind them.
   const reportsNow = useRef(reports);
   reportsNow.current = reports;
-  // HQ goes to the section a finished review lives in once its row has come (`homeFor`, below).
+  // The finished review whose row is waited for (`homeFor`, below).
   const homeFor = useRef<string | null>(null);
   const openScoopNow = useRef<(id: string, view: HostInstance | null) => Promise<void> | void>(() => {});
   /**
@@ -384,7 +393,8 @@ export default function History() {
   /**
    * Follows a review that has just finished to its place (the owner asked for this in December 2026):
    * an open story closes, the list scrolls back to its top, the block holds the review until its row
-   * has come, and then HQ changes to its section and the review moves down onto its row.
+   * has come, and then the review moves down onto its row in the section you're on (under Recent
+   * Reviews on HQ's own section). HQ no longer changes section for it (December 18, 2026).
    */
   const land = useCallback(
     (l: Landing | null, unseen = false) => {
@@ -452,11 +462,14 @@ export default function History() {
     return () => clearTimeout(timer);
   }, [arrival, endArrival]);
   useEffect(() => {
-    // Its row came, in the section it belongs to, but isn't listed there: nothing to move onto. (While
-    // HQ is still changing to its section, its row is on its way.)
+    // Its row came, but not on the section you're on (a product review while on Posts, or one with
+    // nothing to verify, which Recent Reviews leaves out): it's in its own section, added there in the
+    // background, and the notice at the top names it; a tap on that opens it.
     const row = arrival && !arrival.fly ? reports?.find((r) => r.id === arrival.id) : undefined;
-    if (row && sectionOf(row) === listed && !shown.some((r) => r.id === row.id)) endArrival();
-  }, [arrival, reports, shown, listed, endArrival]);
+    if (!row || !arrival || moveNow.current || landable.some((r) => r.id === row.id)) return;
+    announceFinished({ id: arrival.id, reportId: arrival.id, held: arrival.held, at: Date.now() }, client);
+    endArrival();
+  }, [arrival, reports, landable, client, endArrival]);
   const looks = useRef(0);
   const lookTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startAgain = useRef<() => void>(() => {});
@@ -471,7 +484,7 @@ export default function History() {
     const a = arrivalNow.current;
     const from = lineText.current;
     const to = arrivingLine.current;
-    const row = shownNow.current.find((r) => r.id === a?.id);
+    const row = landableNow.current.find((r) => r.id === a?.id);
     // Not while the rows are sliding in after a change of section: they're measured once they've settled.
     if (!a || a.fly || !from || !to || !row || swapping.current) return;
     // Nor while the list is still scrolling back to its top: it looks again in a moment.
@@ -492,10 +505,10 @@ export default function History() {
   startAgain.current = startArrival;
   // Its row was already listed when the view got here (HQ was underneath): it moves onto it once it's drawn.
   useEffect(() => {
-    if (!arrival || arrival.fly || !shown.some((r) => r.id === arrival.id)) return;
+    if (!arrival || arrival.fly || !landable.some((r) => r.id === arrival.id)) return;
     const timer = setTimeout(() => startAgain.current(), 120);
     return () => clearTimeout(timer);
-  }, [arrival, shown]);
+  }, [arrival, landable]);
   // The move itself, once its words are on the page.
   useEffect(() => {
     if (!arrival?.fly) return;
@@ -653,9 +666,10 @@ export default function History() {
     navigation.setOptions({ gestureEnabled: reduceMotion });
   }, [navigation, reduceMotion]);
 
-  // ---- When a review is complete, HQ goes to where it lives: Posts or Products ----
-  // (the owner asked for this in December 2026): once its row has come from your troonooz server,
-  // the section changes, and the review moves from the in-progress block onto its row there.
+  // ---- When a review is complete, HQ stays on the section you're on ----
+  // (the owner asked for this on December 18, 2026, in place of HQ changing to Posts or Products):
+  // the review moves from the in-progress block onto its row here, under Recent Reviews on HQ's own
+  // section, and is in its own section's list, Posts or Products, in the background.
   const ranBefore = useRef<Set<string>>(new Set());
   useEffect(() => {
     const was = ranBefore.current;
@@ -669,10 +683,10 @@ export default function History() {
     // (Its row came while the view was still on its way here: HQ goes to its section once it shows.)
     if (!row || !focusedNow.current) return;
     homeFor.current = null;
-    choose(sectionOf(row), true);
     // With Reduce Motion nothing moves into the list: the finished review just opens.
     if (reduceMotion && !moving.current) void openScoopNow.current(row.id, null);
-  }, [reports, choose, focusTick]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reports, focusTick]);
 
   // How the two sections' screens are drawn during the move: both pulled back, the one you're
   // leaving panning away and the one you're going to panning in, each in a glass frame meanwhile.
@@ -725,7 +739,7 @@ export default function History() {
   openScoopNow.current = openScoop;
   openLanded.current = (id) => {
     if (!focusedNow.current || moving.current || moveNow.current || openedNow.current || searching) return;
-    if (!shownNow.current.some((r) => r.id === id)) return;
+    if (!landableNow.current.some((r) => r.id === id)) return;
     void openScoop(id, rowViews.get(id) ?? null);
   };
 
@@ -749,8 +763,8 @@ export default function History() {
       // The review that has just finished arrives at the top: the rows under it slide down to make room.
       const coming = arrivalNow.current;
       const arriving = coming && !coming.fly ? list.find((r) => r.id === coming.id) : undefined;
-      // (Not when HQ is about to change to the review's section: the whole list changes then.)
-      if (arriving && sectionOf(arriving) === sectionNow.current && !reportsNow.current?.some((r) => r.id === arriving.id)) {
+      // (Only where its row shows: Recent Reviews on HQ's own section, or its own section's list.)
+      if (arriving && (sectionNow.current === "hq" || sectionOf(arriving) === sectionNow.current) && !reportsNow.current?.some((r) => r.id === arriving.id)) {
         LayoutAnimation.configureNext({ duration: ARRIVE.slideMs, update: { type: LayoutAnimation.Types.easeInEaseOut } });
       }
       setReports(list);
@@ -921,14 +935,13 @@ export default function History() {
     [addStories],
   );
 
-  // Recent Reviews, the first thing on HQ's own section (the owner asked for it in December 2026):
-  // the reviews of the last 48 hours, 10 at most, three showing at a time (lib/recent.ts).
-  const recent = useMemo(() => recentReviews(reports, Date.now()), [reports]);
   const header = (
     <HqHeader
       server={Boolean(server)}
       section={section}
       recent={feedOn ? recent : null}
+      views={rowViews}
+      arrive={arrival && rowArrival ? { id: arrival.id, row: rowArrival } : null}
       onOpen={openScoop}
       search={search}
       error={error}

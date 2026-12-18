@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TAILSCALE_APP, connectLink, connectTrouble, connectVerdict, inviteText, shortAddress } from "../src/lib/connect";
+import { TAILSCALE_APP, TAILSCALE_MACHINES, connectLink, connectTrouble, connectVerdict, inviteText, shortAddress, tailscaleInvite, testflightLink } from "../src/lib/connect";
 import { normalizeServer } from "../src/lib/server";
 
 const SERVER = "https://desktop-pk1.tail1.ts.net";
@@ -30,6 +30,33 @@ describe("the connect link", () => {
     expect(lines[5]!.endsWith("desktop-pk1.tail1.ts.net")).toBe(true);
     // The link ends its line, so a message app doesn't take what follows as part of it.
     expect(lines.filter((l) => l.includes("troonooz://")).length).toBe(1);
+  });
+
+  it("carries the Tailscale invite and the TestFlight public link, so every step is one tap", () => {
+    const tailscale = "https://login.tailscale.com/admin/invite/AbC123";
+    const testflight = "https://testflight.apple.com/join/Xy12Ab34";
+    const lines = inviteText(SERVER, { tailscale, testflight }).split("\n");
+    expect(lines).toHaveLength(6);
+    expect(lines[2]!.endsWith(tailscale)).toBe(true);
+    expect(lines[3]!.endsWith(testflight)).toBe(true);
+    expect(lines[3]).toContain("swipe it closed and open it again");
+    expect(lines[4]!.endsWith(connectLink(SERVER))).toBe(true);
+    // With only one of them, the other step says where its invite comes from, as before.
+    expect(inviteText(SERVER, { testflight }).split("\n")[2]).toContain("the Tailscale invite I sent you");
+    expect(inviteText(SERVER, { tailscale, testflight: null }).split("\n")[3]).toContain("from the TestFlight invite");
+  });
+
+  it("finds the links in what was pasted, and nothing else", () => {
+    expect(testflightLink("https://testflight.apple.com/join/Xy12Ab34")).toBe("https://testflight.apple.com/join/Xy12Ab34");
+    expect(testflightLink("Join the beta: https://testflight.apple.com/join/Xy12Ab34.\n")).toBe("https://testflight.apple.com/join/Xy12Ab34");
+    expect(testflightLink("https://example.com/join/Xy12Ab34")).toBeNull();
+    expect(testflightLink("https://appstoreconnect.apple.com/apps")).toBeNull();
+    expect(testflightLink(null)).toBeNull();
+    expect(tailscaleInvite(" https://login.tailscale.com/admin/invite/AbC123 ")).toBe("https://login.tailscale.com/admin/invite/AbC123");
+    // The Machines page itself isn't an invite, nor is a link somewhere else.
+    expect(tailscaleInvite(TAILSCALE_MACHINES)).toBeNull();
+    expect(tailscaleInvite("https://tailscale.example/admin/invite/AbC123")).toBeNull();
+    expect(tailscaleInvite("")).toBeNull();
   });
 });
 

@@ -1,9 +1,11 @@
 /**
  * **Recent Reviews**, the first thing on HQ's own section, over the Trending feed (the owner asked
  * for it in December 2026): your reviews of the last 48 hours, newest first, 10 at most, in a
- * window three rows tall that scrolls by itself (`RecentReviews` in components/HqList.tsx). Posts
- * and Products still list every review. No React Native imports, so it is unit-tested.
+ * window three rows tall that scrolls by itself (`RecentReviews` in components/HqList.tsx). A review
+ * with nothing to verify, whose row is gray, isn't listed here (the owner asked for this on December
+ * 18, 2026): it's under Posts. Posts and Products still list every review. No React Native imports, so it is unit-tested.
  */
+import { scoopKind } from "./tree";
 import type { RecordSummary } from "./types";
 
 export const RECENT = {
@@ -18,10 +20,11 @@ export const RECENT = {
   none: "No reviews in the last 48 hours.",
 } as const;
 
-/** The reviews of the last 48 hours, newest first, 10 at most. */
+/** The post and product reviews of the last 48 hours, newest first, 10 at most: none with nothing to verify (the gray rows). */
 export function recentReviews(reports: readonly RecordSummary[] | null | undefined, now: number): RecordSummary[] {
   const since = now - RECENT.hours * 3_600_000;
   return (reports ?? [])
+    .filter((r) => scoopKind(r) !== "nothing")
     .map((r) => ({ r, at: Date.parse(r.created_at) }))
     .filter(({ at }) => Number.isFinite(at) && at >= since)
     .sort((a, b) => b.at - a.at)

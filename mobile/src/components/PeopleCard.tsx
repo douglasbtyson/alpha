@@ -1,8 +1,9 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Clipboard from "expo-clipboard";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Share, StyleSheet, Text, View } from "react-native";
 import { Body, Button, Card, LinkLine } from "./ui";
-import { APP_STORE_CONNECT, TAILSCALE_MACHINES, inviteText } from "../lib/connect";
+import { APP_STORE_CONNECT, TAILSCALE_MACHINES, inviteText, tailscaleInvite, testflightLink } from "../lib/connect";
 import { personDetail, personTitle, usageText } from "../lib/people";
 import { openInSafari } from "../lib/setupActions";
 import { useSettings } from "../lib/settings";
@@ -12,12 +13,17 @@ import type { PeopleInfo, SharedPerson } from "../lib/types";
 /**
  * Settings' People card. For the owner: everyone they share their computer with through Tailscale
  * (each has their own HQ list of reviews and notifications), how many reviews each has made, and a button to
- * turn someone's access off; and, under Invite someone, a link for each step of letting someone in:
- * Tailscale's Machines page (to share the server), App Store Connect (to add them to TestFlight),
- * and the Share sheet with an invite that ends in a connect link, so they have no address to type
- * (the owner asked for a link for each step in December 2026). For anyone else: that their reviews
- * are their own. Hidden when the server is from before people were kept apart, or can't be reached.
+ * turn someone's access off; and, under Invite someone, everything it takes to let someone in, from
+ * the iPhone alone (the owner asked on December 18, 2026 to add testers only from their phone, as
+ * simply as possible for both sides). Once: troonooz's TestFlight public link, made in App Store
+ * Connect and pasted here, kept on this iPhone, so nobody's email has to be added to TestFlight.
+ * Then, for each person: make their Tailscale invite on the Machines page, paste it, and send the
+ * invite, one message in which each of their steps is a link to tap, ending with the connect link.
+ * For anyone else: that their reviews are their own. Hidden when the server is from before people
+ * were kept apart, or can't be reached.
  */
+const TESTFLIGHT_KEY = "troonooz.testflight";
+
 export function PeopleCard({ style }: { style?: object }) {
   const c = useColors();
   const { client, server } = useSettings();
@@ -25,6 +31,37 @@ export function PeopleCard({ style }: { style?: object }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // troonooz's TestFlight public link, kept on this iPhone, and the Tailscale invite pasted for the next person.
+  const [testflight, setTestflight] = useState<string | null>(null);
+  const [tailscale, setTailscale] = useState<string | null>(null);
+  const [pasteNote, setPasteNote] = useState<string | null>(null);
+  useEffect(() => {
+    AsyncStorage.getItem(TESTFLIGHT_KEY).then(
+      (saved) => setTestflight(testflightLink(saved)),
+      () => {},
+    );
+  }, []);
+
+  /** Takes a link from what was last copied: the TestFlight public link (kept), or one person's Tailscale invite. */
+  const paste = async (what: "testflight" | "tailscale") => {
+    setPasteNote(null);
+    const text = await Clipboard.getStringAsync().catch(() => "");
+    if (what === "testflight") {
+      const link = testflightLink(text);
+      if (!link) return setPasteNote("That isn't a TestFlight public link (https://testflight.apple.com/join/…). Copy it in App Store Connect, then tap Paste again.");
+      setTestflight(link);
+      AsyncStorage.setItem(TESTFLIGHT_KEY, link).catch(() => {});
+    } else {
+      const link = tailscaleInvite(text);
+      if (!link) return setPasteNote("That isn't a Tailscale invite link. On the Machines page, tap … next to your troonooz server, then Share…, copy the link, and tap Paste again.");
+      setTailscale(link);
+    }
+  };
+  const forgetTestflight = () => {
+    setTestflight(null);
+    setPasteNote(null);
+    AsyncStorage.removeItem(TESTFLIGHT_KEY).catch(() => {});
+  };
 
   const load = useCallback(async () => {
     if (!client) return setInfo(null);
@@ -62,10 +99,12 @@ export function PeopleCard({ style }: { style?: object }) {
   // The steps to join, ending with the link that connects their app to this server, ready to send in a message.
   const sendInvite = async () => {
     if (!server) return;
-    const message = inviteText(server);
+    const message = inviteText(server, { tailscale, testflight });
     setCopied(false);
     try {
-      await Share.share({ message });
+      const sent = await Share.share({ message });
+      // A Tailscale invite is for one person: the next one gets their own.
+      if (sent.action === Share.sharedAction) setTailscale(null);
     } catch {
       // No Share sheet here: copy it instead, to paste into a message.
       await Clipboard.setStringAsync(message).catch(() => {});
@@ -135,24 +174,48 @@ export function PeopleCard({ style }: { style?: object }) {
       {info.separating && server ? (
         <View style={[styles.row, { borderTopColor: c.border }]}>
           <Text style={[styles.name, { color: c.text }]}>Invite someone</Text>
+          {testflight ? (
+            <View style={styles.step}>
+              <Text style={[styles.detail, { color: c.tone.good }]}>✓ TestFlight link saved: nobody's email to add</Text>
+              <Button title="Use a different TestFlight link" kind="plain" onPress={forgetTestflight} style={styles.action} />
+            </View>
+          ) : (
+            <View>
+              <LinkLine
+                label="Once: get troonooz's TestFlight link"
+                then="In App Store Connect: troonooz → TestFlight → your External Testing group → Public Link → Enable. Copy the link, come back, and tap Paste. After that you never add anyone's email."
+                onPress={() => openInSafari(APP_STORE_CONNECT)}
+                style={styles.step}
+              />
+              <Button title="Paste the TestFlight link" kind="secondary" onPress={() => void paste("testflight")} style={styles.paste} />
+            </View>
+          )}
           <LinkLine
-            label="1. Share your server in Tailscale"
-            then="On the Machines page, tap … next to your troonooz server, then Share…, and send them the invite link it makes."
+            label="1. Make their Tailscale invite"
+            then="On the Machines page, tap … next to your troonooz server, then Share…, and copy the invite link. Each person needs their own."
             onPress={() => openInSafari(TAILSCALE_MACHINES)}
             style={styles.step}
           />
+          {tailscale ? (
+            <Text style={[styles.detail, { color: c.tone.good }]}>✓ 2. Tailscale invite pasted, ready to send</Text>
+          ) : (
+            <Button title="2. Paste the Tailscale invite" kind="secondary" onPress={() => void paste("tailscale")} style={styles.paste} />
+          )}
           <LinkLine
-            label="2. Add them to TestFlight"
-            then="In App Store Connect: troonooz → TestFlight → your External Testing group → add their email."
-            onPress={() => openInSafari(APP_STORE_CONNECT)}
-            style={styles.step}
-          />
-          <LinkLine
-            label="3. Send them the connect link"
-            then="The invite lists their steps and ends with a link: one tap on it connects their troonooz to your server."
+            label="3. Send the invite"
+            then={
+              tailscale && testflight
+                ? "One message: they tap its links in order, and the last one connects their troonooz to your server."
+                : "The invite lists their steps and ends with a link that connects their troonooz to your server. Paste the links above first, and every step in it is one tap for them."
+            }
             onPress={() => void sendInvite()}
             style={styles.step}
           />
+          {pasteNote ? (
+            <Text style={[styles.detail, { color: c.tone.bad }]} accessibilityRole="alert">
+              {pasteNote}
+            </Text>
+          ) : null}
           {copied ? (
             <Text style={[styles.detail, { color: c.tone.good }]} accessibilityLiveRegion="polite">
               Copied the invite. Paste it into a message to them.
@@ -177,5 +240,6 @@ const styles = StyleSheet.create({
   detail: { fontSize: 14, marginTop: 2 },
   none: { marginTop: 10 },
   step: { marginTop: 8 },
+  paste: { alignSelf: "flex-start", marginTop: 6 },
   action: { alignSelf: "flex-start", marginTop: 2, paddingHorizontal: 0, minHeight: 36 },
 });

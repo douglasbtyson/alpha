@@ -27,19 +27,55 @@ export function connectLink(server: string): string {
   return `troonooz://connect?server=${encodeURIComponent(shortAddress(server))}`;
 }
 
+/** A link found in text someone pasted (a message around it, or a line break after it, doesn't matter). */
+function linkIn(value: unknown, pattern: RegExp): string | null {
+  if (typeof value !== "string") return null;
+  const m = pattern.exec(value);
+  return m ? m[0].replace(/[.,;)]+$/, "") : null;
+}
+
+/**
+ * troonooz's TestFlight public link (https://testflight.apple.com/join/…), from what was pasted;
+ * null when there isn't one. Anyone with the link can install the app, so the owner adds nobody's
+ * email in App Store Connect (the owner asked in December 2026 to add testers from the iPhone alone).
+ */
+export function testflightLink(value: unknown): string | null {
+  return linkIn(value, /https:\/\/testflight\.apple\.com\/join\/[A-Za-z0-9]{4,20}/);
+}
+
+/** A Tailscale invite to the owner's troonooz server (a link on login.tailscale.com that isn't the Machines page itself), from what was pasted; null when there isn't one. */
+export function tailscaleInvite(value: unknown): string | null {
+  const link = linkIn(value, /https:\/\/login\.tailscale\.com\/[^\s"'<>]+/);
+  return link && link.replace(/\/+$/, "") !== TAILSCALE_MACHINES ? link : null;
+}
+
+/** The links an invite can carry, so the person has nothing to look for: their Tailscale invite, and troonooz's TestFlight public link. */
+export interface InviteLinks {
+  tailscale?: string | null;
+  testflight?: string | null;
+}
+
 /**
  * What the owner sends someone they share troonooz with: each step in order, ending with the link
- * that connects the app. Step 3 has them open troonooz, close it and open it again before the link:
- * a fresh install runs the last build's own screens the first time it opens and picks up quick
- * updates on the next open, and until a build includes the connect screen, it arrives as a quick
- * update (the owner asked for this line in December 2026). The 10 seconds give the update time to download.
+ * that connects the app. With the Tailscale invite and the TestFlight public link in it (the owner
+ * asked in December 2026 to make this as simple as possible, for them and for testers), every step
+ * is one tap on a link in this one message; without them it says where each invite comes from, as
+ * before. Step 3 has them open troonooz, close it and open it again before the connect link: a
+ * fresh install runs the last build's own screens the first time it opens and picks up quick
+ * updates on the next open (the owner asked for this line in December 2026). The 10 seconds give
+ * the update time to download. Every link ends its line, so a message app takes nothing after it as part of it.
  */
-export function inviteText(server: string): string {
+export function inviteText(server: string, links: InviteLinks = {}): string {
+  const reopen = "open troonooz, wait about 10 seconds, then swipe it closed and open it again, so it updates itself";
   return [
     "Join my troonooz:",
     `1. Get Tailscale on your iPhone and sign in: ${TAILSCALE_APP}`,
-    "2. Open the Tailscale invite I sent you and accept it, signed in the same way. Leave Tailscale on.",
-    "3. Install troonooz from the TestFlight invite. Open it, wait about 10 seconds, then swipe it closed and open it again, so it updates itself.",
+    links.tailscale
+      ? `2. Tap this link and accept my invite, signed in to Tailscale the same way. Leave Tailscale on: ${links.tailscale}`
+      : "2. Open the Tailscale invite I sent you and accept it, signed in the same way. Leave Tailscale on.",
+    links.testflight
+      ? `3. Install troonooz with this link (it has you get Apple's TestFlight app first). After it installs, ${reopen}: ${links.testflight}`
+      : `3. Install troonooz from the TestFlight invite. Then ${reopen}.`,
     `4. Tap this link on your iPhone to connect troonooz: ${connectLink(server)}`,
     `If the link doesn't connect it, open troonooz, tap Enter server address, and type ${shortAddress(server)}`,
   ].join("\n");
