@@ -77,7 +77,7 @@ function ScreenPicture({ shot, look, n, of }: { shot: Shot; look: Look; n: numbe
               </View>
             ) : null}
             <View style={shot.titleChange ? styles.marked : styles.plain}>
-              <Text style={styles.title}>{shot.title}</Text>
+              <Text style={[styles.title, shot.sheet ? styles.sheetTitle : null]}>{shot.title}</Text>
               {shot.titleChange ? <Badge text={shot.titleChange} /> : null}
             </View>
           </View>
@@ -117,8 +117,28 @@ function Arrow() {
 
 function Row({ row }: { row: ShotRow }) {
   if (row.kind === "header") return <Text style={styles.header}>{row.text}</Text>;
+  // A shared shortcut's tile, as the Shortcuts app shows it: a colored card with its name at the bottom.
+  if (row.kind === "tile") {
+    return (
+      <View style={styles.tile}>
+        <View style={styles.tileIcon} />
+        <Text style={styles.tileText}>{row.text}</Text>
+      </View>
+    );
+  }
   const marked = row.change ? styles.marked : styles.plain;
   const pointed = row.change !== undefined && POINTED.has(row.change);
+  if (row.kind === "primary") {
+    return (
+      <View style={[marked, styles.primaryWrap]}>
+        <View style={styles.primary}>
+          <Text style={styles.primaryText}>⊕ {row.text}</Text>
+          {pointed ? <Arrow /> : null}
+        </View>
+        {row.change && !pointed ? <Badge text={row.change} /> : null}
+      </View>
+    );
+  }
   return (
     <View style={[styles.row, marked, row.apart ? styles.apart : null]}>
       <View style={styles.rowLine}>
@@ -152,7 +172,14 @@ const styles = StyleSheet.create({
   bar: { gap: 4, marginBottom: 8 },
   back: { color: IOS.blue, fontSize: 15 },
   title: { color: IOS.text, fontSize: 18, fontWeight: "700" },
+  sheetTitle: { textAlign: "center", marginTop: 4 },
   rows: { gap: 4 },
+  tile: { alignSelf: "center", width: 132, height: 84, borderRadius: 14, backgroundColor: "#B79E7E", padding: 10, justifyContent: "space-between", marginBottom: 6 },
+  tileIcon: { width: 22, height: 22, borderRadius: 6, backgroundColor: "#FFFFFF" },
+  tileText: { color: "#FFFFFF", fontSize: 13, fontWeight: "600" },
+  primaryWrap: { borderRadius: 22, marginTop: 4 },
+  primary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: IOS.blue, borderRadius: 18, paddingVertical: 9, paddingHorizontal: 12 },
+  primaryText: { color: "#FFFFFF", fontSize: 15, fontWeight: "600" },
   header: { color: IOS.gray, fontSize: 11, letterSpacing: 0.4, marginTop: 6, marginLeft: 4 },
   row: { backgroundColor: IOS.row, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10 },
   // Every row has a border, so a marked one is no bigger than the rest.

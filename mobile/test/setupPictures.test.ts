@@ -61,4 +61,11 @@ describe("the pictures under each setup step", () => {
     expect(changesIn(sets.banners ?? [])).toEqual(["Notifications, Banner Style: Change to Persistent"]);
     expect(changesIn(sets.allow ?? [])).toEqual(["Notifications, Allow Notifications: Turn on"]);
   });
+
+  it("shows the sheet the Add button opens, with Add Shortcut to tap", () => {
+    const sheet = addPictures(name)[0]!;
+    expect(sheet.sheet).toBe(true);
+    expect(sheet.rows[0]).toMatchObject({ kind: "tile", text: name });
+    expect(sheet.rows.at(-1)).toMatchObject({ kind: "primary", text: "Add Shortcut", change: "Tap" });
+  });
 });
