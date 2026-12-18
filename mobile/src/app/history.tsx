@@ -14,7 +14,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
-import { ARRIVING, ArrivingLine, FeedAdding, FeedRow, FeedWaiting, HqHeader, LIST, MoreLoading, ReportRow, SectionStandIn, rowImage, styles as hq, type LineArrival, type RowArrival, type Spot } from "../components/HqList";
+import { ARRIVING, ArrivingLine, FeedAdding, FeedRow, FeedWaiting, HqHeader, LIST, ListScreen, MoreLoading, SCREEN, listScreenTop, ReportRow, SectionStandIn, rowImage, styles as hq, type LineArrival, type RowArrival, type Spot } from "../components/HqList";
 import { ScoopHeadline } from "../components/ScoopHeadline";
 import { StoryScreen, type StoryHandle } from "../components/StoryScreen";
 import { StarField } from "../components/StarField";
@@ -195,6 +195,13 @@ export default function History() {
   landableNow.current = landable;
   // How far the list has scrolled, for the stars behind it (on the phone's animation thread), and here.
   const scrolled = useRef(new Animated.Value(0)).current;
+  // The glass screen the list sits on (the owner asked for it on December 18, 2026): it starts just over the first row, follows the
+  // list up as it scrolls, and stops at the top of the list, where the rows then scroll inside its border.
+  const screenAt = useRef(new Animated.Value(listScreenTop(hqLook().headerH))).current;
+  const screenTop = useMemo(
+    () => Animated.subtract(screenAt, scrolled).interpolate({ inputRange: [0, 4000], outputRange: [0, 4000], extrapolateLeft: "clamp", extrapolateRight: "extend" }),
+    [screenAt, scrolled],
+  );
   const scrollY = useRef(0);
   // How HQ looks, for a review's screen to draw it during the move (lib/travel.ts).
   useEffect(() => {
@@ -952,7 +959,10 @@ export default function History() {
       onSearch={setSearch}
       // (A page hidden underneath can be told a height of nothing, as a browser does: that isn't how it looks.)
       onHeight={(h) => {
-        if (h > LIST.headGap + 1) keepHqLook({ headerH: h });
+        if (h <= LIST.headGap + 1) return;
+        keepHqLook({ headerH: h });
+        // The list's screen keeps its place just over the first row as the header grows or shrinks (the in-progress block opening).
+        Animated.timing(screenAt, { toValue: listScreenTop(h), duration: reduceMotion ? 0 : SCREEN.moveMs, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
       }}
       line={lineArrival}
       interactive
@@ -977,6 +987,7 @@ export default function History() {
         <Animated.View style={[styles.flex, move ? styles.framed : null, moving3d?.own]}>
         {moving3d ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: frameLook.fill, opacity: moving3d.frame }]} /> : null}
         <Animated.View style={[styles.flex, behindStory]} pointerEvents={opened ? "none" : "auto"}>
+        {server ? <ListScreen top={screenTop} /> : null}
         <Animated.FlatList
           ref={list as never}
           style={styles.flex}

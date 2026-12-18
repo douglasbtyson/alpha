@@ -39,3 +39,19 @@ describe("the notice for a review that finishes while you read another", () => {
     stop();
   });
 });
+
+import { irrelevantSince } from "../src/lib/newReviews";
+
+describe("a review stopped as irrelevant", () => {
+  const at = Date.parse("2026-12-18T14:00:10Z");
+  const ended = { id: "a", status: "error", error_code: "irrelevant", finished_at: "2026-12-18T14:00:05Z" };
+  it("is noticed when it was in progress, or started and ended between two looks", () => {
+    expect(irrelevantSince([{ id: "a", status: "running" }], [ended], at)).toBe(true);
+    expect(irrelevantSince([], [ended], at)).toBe(true);
+  });
+  it("is noticed once, and not for a failure, a cancel or an old one", () => {
+    expect(irrelevantSince([ended], [ended], at)).toBe(false);
+    expect(irrelevantSince([{ id: "a", status: "running" }], [{ ...ended, error_code: "cancelled" }], at)).toBe(false);
+    expect(irrelevantSince([], [{ ...ended, finished_at: "2026-12-18T13:58:00Z" }], at)).toBe(false);
+  });
+});

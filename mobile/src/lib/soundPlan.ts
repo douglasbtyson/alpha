@@ -12,16 +12,16 @@ import type { ActiveJob } from "./types";
 
 /**
  * How loud each sound plays (0–1 of the iPhone's volume), all kept low, and how long the two that loop
- * take to fade in and out (ms). Every level is half what it was until December 18, 2026, when the owner
- * asked for all sounds at 50% of their volume.
+ * take to fade in and out (ms). Every level is a quarter of what it was until December 18, 2026: the owner asked
+ * that day for all sounds at 50% of their volume, and later that day for half of that again.
  */
 export const SOUND = {
-  hum: 0.14,
-  pulse: 0.17,
-  boop: 0.225,
-  zap: 0.15,
-  warp: 0.18,
-  whoosh: 0.21,
+  hum: 0.07,
+  pulse: 0.085,
+  boop: 0.1125,
+  zap: 0.075,
+  warp: 0.09,
+  whoosh: 0.105,
   humFadeMs: 1500,
   pulseFadeMs: 500,
   /** How often a fade steps (ms). */

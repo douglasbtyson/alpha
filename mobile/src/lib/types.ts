@@ -429,7 +429,7 @@ export interface ActiveJob {
   /** While it runs: where to load the screenshot's portrait from; its address changes once it's cropped to the subject (servers from mid-December 2026 on). */
   portrait_url?: string;
   error?: string;
-  /** Why it didn't finish ("cancelled": you cancelled it from HQ; servers from mid-December 2026 on). */
+  /** Why it didn't finish ("cancelled": you cancelled it from HQ; "irrelevant": it was stopped because there was nothing to verify, and nothing was kept; servers from mid-December 2026 on). */
   error_code?: string;
 }
 

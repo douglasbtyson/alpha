@@ -228,6 +228,8 @@ export function bannerFor(
     .sort((a, b) => (b.finished_at ?? "").localeCompare(a.finished_at ?? ""));
   const last = finished[0];
   if (!last) return { kind: "none" };
+  // Stopped with nothing to verify: the notice at the top of the page says so, not a failure.
+  if (last.status === "error" && last.error_code === "irrelevant") return { kind: "none" };
   if (last.status === "error") return { kind: "failed", jobId: last.id, message: last.error ?? "The review didn't finish." };
   const r = last.result;
   const rating = r?.rating ?? "";

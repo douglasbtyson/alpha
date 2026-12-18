@@ -62,7 +62,30 @@ export function withReview(items: NewReview[], next: NewReview): NewReview[] {
   return copy;
 }
 
+/** What the notice says for a review stopped because there was nothing to verify (the owner's words, December 2026). */
+export const IRRELEVANT_NOTE = "Review irrelevant";
+
+/**
+ * Whether a review has just been stopped as irrelevant (nothing to verify: your troonooz server
+ * stops it and keeps nothing; the owner asked for this in December 2026), between two lists of
+ * running reviews: one that was in progress, or that started and ended between two looks.
+ */
+export function irrelevantSince(
+  before: readonly { id: string; status: string }[],
+  now: readonly { id: string; status: string; error_code?: string; finished_at?: string | null }[],
+  at: number,
+): boolean {
+  const seen = new Map(before.map((j) => [j.id, j.status]));
+  return now.some((j) => {
+    if (j.status !== "error" || j.error_code !== "irrelevant") return false;
+    const was = seen.get(j.id);
+    if (was) return was === "running";
+    return Boolean(j.finished_at) && at - Date.parse(j.finished_at!) < 15_000;
+  });
+}
+
 let shown: NewReview[] = [];
+let note: string | null = null;
 const listeners = new Set<() => void>();
 const tell = () => {
   for (const l of [...listeners]) l();
@@ -79,10 +102,22 @@ export function announce(next: NewReview): void {
   tell();
 }
 
+/** The plain line the notice says now ("Review irrelevant"), if any. */
+export function plainNote(): string | null {
+  return note;
+}
+
+/** Has the notice say a plain line, with nothing to open. */
+export function say(text: string): void {
+  note = text;
+  tell();
+}
+
 /** Takes the notice away. */
 export function dismissNotice(): void {
-  if (!shown.length) return;
+  if (!shown.length && note === null) return;
   shown = [];
+  note = null;
   tell();
 }
 

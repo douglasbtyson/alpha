@@ -85,6 +85,8 @@ export function finishedMessage(job: Job, summary: (id: string) => RecordSummary
   if (job.status === "error") {
     const e = job.events.find((x) => x.type === "error");
     // Cancelled in the app: the notification just says so, quietly, in place of "Analyzing…".
+    // Nothing to verify: it was stopped and nothing kept, and the notice says only this (the owner asked for these words in December 2026).
+    if (e && e.type === "error" && e.code === "irrelevant") return { title: "Review irrelevant", body: "", data: {}, quiet: true };
     if (e && e.type === "error" && e.code === "cancelled") return { title: "Review cancelled", body: "You cancelled this review in troonooz.", data: { jobId: job.id }, quiet: true };
     return { title: "troonooz couldn't finish the review", body: e && e.type === "error" ? e.message : "Something went wrong.", data: { jobId: job.id } };
   }
