@@ -368,7 +368,16 @@ export interface SetupInfo {
   shortcut_url: string | null;
   /** When the shortcut last sent something to review (ISO time), or null if it never has: proof the shortcut works. */
   last_shortcut_at: string | null;
+  /**
+   * How that review was sent: "app" when the shortcut opened troonooz, which sent it (works without
+   * Tailscale), "direct" when the shortcut sent it straight to /api/scan (it carries no key, so it
+   * needs Tailscale). Missing when it isn't known (reviews from before December 18, 2026).
+   */
+  shortcut_way?: ShortcutWay;
 }
+
+export type ShortcutWay = "app" | "direct";
+const way = (v: unknown): ShortcutWay | undefined => (v === "app" || v === "direct" ? v : undefined);
 
 const SHORTCUT_LINK_RE = /^https:\/\/(?:www\.)?icloud\.com\/shortcuts\/([A-Za-z0-9]{16,64})\/?$/;
 
@@ -389,6 +398,7 @@ export class SetupStore {
   private info: SetupInfo = { shortcut_url: null, last_shortcut_at: null };
   /** When the shortcut last sent a review for each person you share troonooz with. */
   private others: Record<string, string> = {};
+  private otherWays: Record<string, ShortcutWay> = {};
   private writing: Promise<void> = Promise.resolve();
   private loaded: Promise<void> | null = null;
 
@@ -399,9 +409,14 @@ export class SetupStore {
   private load(): Promise<void> {
     this.loaded ??= (async () => {
       try {
-        const saved = JSON.parse(await readFile(this.file, "utf8")) as { shortcut_url?: unknown; last_shortcut_at?: unknown; people_shortcut_at?: unknown } | null;
+        const saved = JSON.parse(await readFile(this.file, "utf8")) as { shortcut_url?: unknown; last_shortcut_at?: unknown; shortcut_way?: unknown; people_shortcut_at?: unknown; people_shortcut_way?: unknown } | null;
         const time = (v: unknown) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? v : null);
         this.info = { shortcut_url: shortcutLink(saved?.shortcut_url), last_shortcut_at: time(saved?.last_shortcut_at) };
+        if (way(saved?.shortcut_way)) this.info.shortcut_way = way(saved?.shortcut_way);
+        const ways = saved?.people_shortcut_way;
+        if (ways && typeof ways === "object") {
+          for (const [id, w] of Object.entries(ways)) if (/^p[0-9a-f]{11}$/.test(id) && way(w)) this.otherWays[id] = w as ShortcutWay;
+        }
         const others = saved?.people_shortcut_at;
         if (others && typeof others === "object") {
           for (const [id, at] of Object.entries(others)) if (/^p[0-9a-f]{11}$/.test(id) && time(at)) this.others[id] = at as string;
@@ -416,7 +431,10 @@ export class SetupStore {
   /** The details for this person (null: the owner). */
   async get(person: string | null = null): Promise<SetupInfo> {
     await this.load();
-    return { ...this.info, last_shortcut_at: person ? (this.others[person] ?? null) : this.info.last_shortcut_at };
+    if (!person) return { ...this.info };
+    const mine: SetupInfo = { shortcut_url: this.info.shortcut_url, last_shortcut_at: this.others[person] ?? null };
+    if (this.otherWays[person]) mine.shortcut_way = this.otherWays[person];
+    return mine;
   }
 
   /** Saves the shortcut's link (null forgets it). */
@@ -428,10 +446,12 @@ export class SetupStore {
   }
 
   /** Notes that the shortcut just sent something to review for this person (null: the owner). */
-  async noteShortcut(at = new Date(), person: string | null = null): Promise<void> {
+  async noteShortcut(at = new Date(), person: string | null = null, how: ShortcutWay = "app"): Promise<void> {
     await this.load();
-    if (person) this.others = { ...this.others, [person]: at.toISOString() };
-    else this.info = { ...this.info, last_shortcut_at: at.toISOString() };
+    if (person) {
+      this.others = { ...this.others, [person]: at.toISOString() };
+      this.otherWays = { ...this.otherWays, [person]: how };
+    } else this.info = { ...this.info, last_shortcut_at: at.toISOString(), shortcut_way: how };
     await this.write();
   }
 
@@ -440,7 +460,7 @@ export class SetupStore {
     const next = this.writing.then(async () => {
       await mkdir(join(this.file, ".."), { recursive: true });
       const tmp = `${this.file}.tmp`;
-      const saved = Object.keys(this.others).length ? { ...this.info, people_shortcut_at: this.others } : this.info;
+      const saved = Object.keys(this.others).length ? { ...this.info, people_shortcut_at: this.others, people_shortcut_way: this.otherWays } : this.info;
       await writeFile(tmp, JSON.stringify(saved, null, 2));
       await rename(tmp, this.file);
     });

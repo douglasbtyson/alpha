@@ -9,7 +9,7 @@ import { Body, Bullet, Button, Card, SectionLabel } from "../components/ui";
 import { ApiError, type Client } from "../lib/api";
 import { SCAN_URL } from "../lib/incoming";
 import { notificationsAvailable } from "../lib/notifications";
-import { addsBuiltIn, shortcutLink, shortcutToAdd, type SetupStep, type StepId } from "../lib/setup";
+import { shortcutLink, shortcutToAdd, type SetupStep, type StepId } from "../lib/setup";
 import { openAppSettings, openNotificationSettings, openShortcut } from "../lib/setupActions";
 import { useSettings } from "../lib/settings";
 import { useSetupStatus } from "../lib/setupStatus";
@@ -36,10 +36,11 @@ export default function BackTapSetup() {
   // Until notifications are allowed (step 1), there's no banner style to choose in Settings.
   const permission = status.check?.facts.permission ?? null;
   const notAllowedYet = permission === "denied" || permission === "undetermined";
-  // The shortcut link the owner saved on the server, if any, and the one step 3's button opens: that one, else the shortcut that comes with troonooz.
+  // The link step 3's button opens: the shortcut that opens troonooz, which the owner made and saved on the server. Null until then.
   const saved = status.check?.shortcutUrl ?? null;
   const link = shortcutToAdd(saved);
-  const builtIn = addsBuiltIn(saved);
+  // Setup adds the shortcut that opens troonooz (it works with or without Tailscale).
+  const builtIn = true;
   const owner = useIsOwner(client);
 
   // Where each step's card is on the page, so the checklist can scroll to it.
@@ -117,9 +118,14 @@ export default function BackTapSetup() {
           <Step n={3} title="Add the shortcut" done={done("shortcut")} onLayout={placed("shortcut")}>
             {done("shortcut") ? (
               <Body muted>{byId.shortcut.detail}</Body>
+            ) : !link ? (
+              <>
+                <Body>{byId.shortcut.state === "todo" ? `${byId.shortcut.detail} ` : ""}Make it once in the Shortcuts app; it takes a minute:</Body>
+                <OpenAppShortcut />
+              </>
             ) : (
               <>
-                <Body>Tap the button, then tap Add Shortcut in the Shortcuts app. There's nothing to make by hand.</Body>
+                <Body>{byId.shortcut.state === "todo" && status.check?.facts.shortcutUsedAt ? `${byId.shortcut.detail} ` : ""}Tap the button, then tap Add Shortcut in the Shortcuts app. There's nothing to make by hand.</Body>
                 <Button title="Add the troonooz shortcut" onPress={() => openShortcut(link)} style={styles.gap} />
                 <Body muted style={styles.small}>
                   {builtIn ? "It takes a screenshot and opens troonooz, which reviews it. " : ""}Already added it? Go on to step 4, then double-tap to try it: this step turns green once the shortcut sends a
@@ -140,8 +146,14 @@ export default function BackTapSetup() {
         <>
           <Body muted>Double-tap the back of your iPhone in any app and troonooz reviews what's on screen. Setup takes about two minutes.</Body>
           <Step n={1} title="Add the shortcut">
-            <Body>Tap the button, then tap Add Shortcut in the Shortcuts app.</Body>
-            <Button title="Add the troonooz shortcut" onPress={() => openShortcut(link)} style={styles.gap} />
+            {link ? (
+              <>
+                <Body>Tap the button, then tap Add Shortcut in the Shortcuts app.</Body>
+                <Button title="Add the troonooz shortcut" onPress={() => openShortcut(link)} style={styles.gap} />
+              </>
+            ) : (
+              <OpenAppShortcut />
+            )}
           </Step>
           <Step n={2} title="Turn on Back Tap">
             <BackTapPath />
@@ -154,7 +166,7 @@ export default function BackTapSetup() {
         {shareAvailable ? (
           <Bullet>Take a screenshot (side button + volume up), tap the preview, then Share → Audit with troonooz. This also works for links in Safari and photos.</Bullet>
         ) : null}
-        <Bullet>Already have the older shortcut that sends screenshots straight to your computer? It keeps working. To open its results in this app, change the key in its Get Dictionary Value action from open_url to app_url.</Bullet>
+        <Bullet>Already have the older shortcut that sends screenshots straight to your server? It only works while Tailscale is on: it can't carry your key. The one that opens troonooz works anywhere.</Bullet>
       </Card>
 
       <Text style={[styles.subtitle, { color: c.text }]} accessibilityRole="header">
@@ -229,7 +241,7 @@ function ShortcutSteps({ server }: { server: string | null }) {
   return (
     <>
       <Body>
-        This one sends the screenshot straight to your troonooz server, so troonooz doesn't open: a notification says "Tap for troonooz review" at once, shows each step, then the verdict. In the
+        This one only works while Tailscale is on (it can't carry your key). It sends the screenshot straight to your troonooz server, so troonooz doesn't open: a notification says "Tap for troonooz review" at once, shows each step, then the verdict. In the
         Shortcuts app, make a shortcut named Review with troonooz with these two actions, in order:
       </Body>
       <View style={styles.gap}>
@@ -269,7 +281,7 @@ function SaveShortcut({ client, url, onSaved }: { client: Client; url: string | 
       }
       const info = await client.saveSetup(copied);
       onSaved(shortcutLink(info?.shortcut_url) ?? copied);
-      setNote({ ok: true, text: "Saved. On every iPhone connected to your troonooz server, the button above now adds this shortcut." });
+      setNote({ ok: true, text: "Saved. On every iPhone connected to your troonooz server, adding the shortcut is now one tap." });
     } catch (err) {
       setNote({ ok: false, text: err instanceof ApiError ? err.message : "Couldn't save the link. Try again." });
     } finally {
@@ -283,7 +295,7 @@ function SaveShortcut({ client, url, onSaved }: { client: Client; url: string | 
     try {
       await client.saveSetup(null);
       onSaved(null);
-      setNote({ ok: true, text: "Done. The button above adds the shortcut that comes with troonooz again." });
+      setNote({ ok: true, text: "Done. The saved link is forgotten." });
     } catch (err) {
       setNote({ ok: false, text: err instanceof ApiError ? err.message : "Couldn't change it. Try again." });
     } finally {
@@ -293,14 +305,14 @@ function SaveShortcut({ client, url, onSaved }: { client: Client; url: string | 
 
   return (
     <View style={[styles.save, { borderTopColor: c.border }]}>
-      <Text style={[styles.saveTitle, { color: c.text }]}>{url ? "Using a shortcut you saved" : "Use a shortcut of your own instead"}</Text>
+      <Text style={[styles.saveTitle, { color: c.text }]}>{url ? "The shortcut everyone gets" : "Make adding it one tap, for everyone"}</Text>
       <Body muted style={styles.small}>
         {url
           ? "The button above adds the shortcut whose link you saved, on every iPhone connected to your troonooz server. To change it, copy the new link (in Shortcuts: touch and hold the shortcut, Share, Copy iCloud Link), then tap the button."
-          : "The button above adds the shortcut that comes with troonooz. To have it add one you made instead, on every iPhone connected to your troonooz server: in Shortcuts, touch and hold yours, tap Share, then Copy iCloud Link. Come back and tap the button. Anyone with the link can see the shortcut, including any server address in it."}
+          : "iOS adds a shortcut only from a link made on an iPhone, so this takes you once: make the shortcut that opens troonooz (its three actions are at the end of this page), then in Shortcuts touch and hold it, tap Share, then Copy iCloud Link. Come back and tap the button. From then on, everyone connected to your troonooz server adds it with one tap."}
       </Body>
       <Button title={url ? "Replace with the copied link" : "Save the copied link"} kind={url ? "plain" : "secondary"} busy={busy} onPress={() => void save()} style={styles.gap} />
-      {url ? <Button title="Go back to troonooz's own shortcut" kind="plain" disabled={busy} onPress={() => void forget()} /> : null}
+      {url ? <Button title="Forget the saved link" kind="plain" disabled={busy} onPress={() => void forget()} /> : null}
       {note ? (
         <Text style={[styles.note, { color: note.ok ? c.tone.good : c.tone.warn }]} accessibilityLiveRegion="polite">
           {note.text}
@@ -314,7 +326,7 @@ function SaveShortcut({ client, url, onSaved }: { client: Client; url: string | 
 function OpenAppShortcut() {
   return (
     <>
-      <Body>This is what the shortcut that comes with troonooz does. To make it yourself, in the Shortcuts app, make a shortcut with these three actions, in order:</Body>
+      <Body>In the Shortcuts app, make a shortcut named Review with troonooz with these three actions, in order:</Body>
       <View style={styles.gap}>
         <Bullet mark="1.">Take Screenshot</Bullet>
         <Bullet mark="2.">Copy to Clipboard</Bullet>

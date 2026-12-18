@@ -5,6 +5,7 @@
  * add a shortcut or turn on Back Tap itself, and there is no link to Back Tap's own screen.
  */
 import * as Linking from "expo-linking";
+import { router } from "expo-router";
 import { TAILSCALE_APP } from "./connect";
 import { askForNotifications } from "./notifications";
 import { shortcutToAdd, type SetupStep } from "./setup";
@@ -69,7 +70,12 @@ export function runStepLink(step: SetupStep, ctx: StepContext): void {
       ctx.connect();
       return;
     case "shortcut":
-      openShortcut(shortcutToAdd(ctx.shortcutUrl));
+      {
+        // No link to open until the owner has shared the shortcut: the Double-tap review page has the steps for making it.
+        const url = shortcutToAdd(ctx.shortcutUrl);
+        if (url) openShortcut(url);
+        else router.push("/backtap?step=shortcut");
+      }
       return;
     case "settings":
       openAppSettings();

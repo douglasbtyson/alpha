@@ -36,22 +36,33 @@ export function shortcutLink(text: string | null | undefined): string | null {
 }
 
 /**
- * The shortcut that comes with troonooz: Take Screenshot → Copy to Clipboard → Open troonooz://scan,
- * so troonooz opens and sends the screenshot itself. It names no server, so this one link works on
- * every iPhone, and adding the shortcut is one tap with nothing to make by hand (the owner made and
- * shared it in December 2026, and asked for a link that creates the shortcut). iOS adds a shortcut
- * only from an iCloud link like this one: an app can't make one itself.
+ * The shortcut that opens troonooz: Take Screenshot → Copy to Clipboard → Open troonooz://scan, so
+ * troonooz opens and sends the screenshot itself, with this iPhone's key. It names no server, so one
+ * link works on every iPhone and with or without Tailscale. iOS adds a shortcut only from an iCloud
+ * link made on an iPhone (an app can't make one), so this is null until the owner has shared one:
+ * until then the link the owner saved on their troonooz server is used (Settings' Double-tap review
+ * card walks the owner through making and saving it, once).
  */
-export const BUILT_IN_SHORTCUT = "https://www.icloud.com/shortcuts/96c83630b0fa4d279be81a3310277420";
+export const OPENS_SHORTCUT: string | null = null;
 
-/** The link that adds the shortcut: the one saved on your troonooz server when there is one, else the one that comes with troonooz. */
-export function shortcutToAdd(saved: string | null | undefined): string {
-  return shortcutLink(saved) ?? BUILT_IN_SHORTCUT;
+/**
+ * The shortcut that sends the screenshot straight to the owner's troonooz server (Take Screenshot →
+ * Get Contents of URL …/api/scan), so troonooz doesn't open. Until December 18, 2026 this was taken
+ * to be the one that opens troonooz, and was what setup added: the owner found out when troonooz
+ * came off the VPN, since this one carries no key and is refused without Tailscale. Its address is
+ * written into it, so it's offered only on that server.
+ */
+export const STAYS_SHORTCUT = { link: "https://www.icloud.com/shortcuts/96c83630b0fa4d279be81a3310277420", server: "desktop-pk918rb.tailc6064a.ts.net" };
+
+/** The link that adds the shortcut that opens troonooz: the one saved on your troonooz server, else the one that comes with troonooz; null when there's neither yet. */
+export function shortcutToAdd(saved: string | null | undefined): string | null {
+  return shortcutLink(saved) ?? OPENS_SHORTCUT;
 }
 
-/** Whether that link adds the shortcut that comes with troonooz (the one that opens troonooz, which pastes the screenshot). */
-export function addsBuiltIn(saved: string | null | undefined): boolean {
-  return shortcutToAdd(saved) === BUILT_IN_SHORTCUT;
+/** The link that adds the shortcut that sends straight to the server, when this app is connected to the server it was made for. */
+export function staysShortcutFor(server: string | null | undefined): string | null {
+  const host = (server ?? "").replace(/^https?:\/\//i, "").replace(/[/:].*$/, "").toLowerCase();
+  return host === STAYS_SHORTCUT.server ? STAYS_SHORTCUT.link : null;
 }
 
 export type StepId = "notifications" | "banners" | "shortcut" | "backtap";
@@ -63,7 +74,8 @@ export type StepState = "done" | "todo" | "unknown";
  * What tapping a step's link does (`runStepLink` in setupActions.ts): "ask" has iOS ask to allow
  * notifications; "notifications" opens troonooz's notification settings in the iPhone's Settings;
  * "retry" asks your troonooz server again; "connect" goes to where the server's address is entered;
- * "shortcut" opens the shared shortcut, so the Shortcuts app offers Add Shortcut; "settings" opens
+ * "shortcut" opens the shared shortcut, so the Shortcuts app offers Add Shortcut (with no link to
+ * open yet, it goes to the steps for making it); "settings" opens
  * the iPhone's Settings (iOS has no link to Back Tap itself).
  */
 export type StepAction = "ask" | "notifications" | "retry" | "connect" | "shortcut" | "settings";
@@ -100,6 +112,7 @@ const LINKS = {
     then: "Then turn on Banners, tap Banner Style → Persistent, and come back. If you don't see them, tap Notifications first.",
   },
   shortcut: { action: "shortcut", label: "Add the troonooz shortcut", then: "Then tap Add Shortcut. Already added it? Double-tap the back of your iPhone to try it." },
+  swap: { action: "shortcut", label: "Add the shortcut that opens troonooz", then: "Then tap Add Shortcut, and set your double-tap to it (step 4)." },
   backtap: {
     action: "settings",
     label: "Open Settings",
@@ -121,6 +134,10 @@ export interface SetupFacts {
    * server didn't say (offline, or a server from before the checklist).
    */
   shortcutUsedAt: string | null | undefined;
+  /** How that review was sent: "app" (the shortcut opened troonooz) or "direct" (the shortcut sent it straight to the server). Missing when the server doesn't know. */
+  shortcutWay?: "app" | "direct";
+  /** Your troonooz has a public address: a shortcut that sends straight to it, with no key, only works with Tailscale on. */
+  needsKey?: boolean;
   now: number;
 }
 
@@ -158,13 +175,16 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
 
   const shortcut: SetupStep = { id: "shortcut", title: "Shortcut", state: "unknown", detail: "Checking…" };
   if (!f.connected) Object.assign(shortcut, { state: "todo", detail: "Connect to your troonooz server first.", link: LINKS.connect });
+  else if (used !== null && f.needsKey && f.shortcutWay !== "app")
+    // It worked through Tailscale; without Tailscale the server turns it away, and the double-tap does nothing.
+    Object.assign(shortcut, { state: "todo", detail: "Your shortcut sends straight to your server, which only works with Tailscale on. Switch to the one that opens troonooz.", link: LINKS.swap });
   else if (used !== null) Object.assign(shortcut, { state: "done", detail: `Working: it last sent a review ${ago}.` });
   else if (f.shortcutUsedAt === null) Object.assign(shortcut, { state: "todo", detail: "Not used yet: add it, then double-tap to try it.", link: LINKS.shortcut });
   else if (f.shortcutUsedAt === undefined) Object.assign(shortcut, { state: "unknown", detail: "Couldn't check: your troonooz server didn't say (it may need updating).", link: LINKS.shortcut });
 
   // iOS gives apps no way to read the Back Tap setting, or to open it; a double-tap review arriving is the best sign.
   const backtap: SetupStep =
-    used !== null
+    used !== null && shortcut.state === "done"
       ? { id: "backtap", title: "Back Tap", state: "done", detail: `Looks set up: your last double-tap review was ${ago}.` }
       : { id: "backtap", title: "Back Tap", state: "unknown", detail: "iOS doesn't let apps check this. Once it's on, double-tap the back of your iPhone to test it.", link: LINKS.backtap };
 

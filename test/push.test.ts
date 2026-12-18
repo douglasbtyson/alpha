@@ -272,6 +272,14 @@ describe("server: status banner and notifications", () => {
     const web = await request(app).post("/api/analyze").field("text", "Shark on the highway").field("source", "web").expect(202);
     await waitFor(jobs.get(web.body.id)!);
     expect((await request(app).get("/api/setup").expect(200)).body.last_shortcut_at).toBe(at);
+    // It says how the shortcut sent it: straight to the server (which needs Tailscale once troonooz is public), or through the app.
+    expect((await request(app).get("/api/setup").expect(200)).body.shortcut_way).toBe("direct");
+    const viaApp = await request(app).post("/api/analyze").field("text", "Shark on the highway again").field("source", "shortcut").expect(202);
+    await waitFor(jobs.get(viaApp.body.id)!);
+    expect((await request(app).get("/api/setup").expect(200)).body).toMatchObject({ shortcut_way: "app" });
+    expect((await request(restarted).get("/api/setup").expect(200)).body.needs_key).toBeUndefined();
+    const open = await makeApp(null, { public: true });
+    expect((await request(open).get("/api/setup").set("Authorization", "Bearer nope")).status).toBe(401);
   });
 
   it("registers iPhones and checks the token", async () => {

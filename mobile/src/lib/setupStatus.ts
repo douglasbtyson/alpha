@@ -28,7 +28,15 @@ export async function checkSetup(client: Client | null): Promise<SetupCheck> {
   // null: the shortcut has never sent a review. Missing: the server didn't say (offline, or from before the checklist).
   const shortcutUsedAt = info && info.last_shortcut_at !== undefined ? info.last_shortcut_at : undefined;
   return {
-    facts: { permission, registered, banners, connected: client !== null, shortcutUsedAt },
+    facts: {
+      permission,
+      registered,
+      banners,
+      connected: client !== null,
+      shortcutUsedAt,
+      ...(info?.shortcut_way ? { shortcutWay: info.shortcut_way } : {}),
+      needsKey: info?.needs_key === true,
+    },
     shortcutUrl: shortcutLink(info?.shortcut_url),
     serverAnswered: info !== null,
   };
