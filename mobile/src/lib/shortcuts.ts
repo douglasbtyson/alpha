@@ -113,6 +113,6 @@ export function triggerToUse(chosen: string | null | undefined, triggers: Trigge
 }
 
 /** What's left to tap in the iPhone's Settings for a trigger, naming the shortcut to choose. */
-export function triggerSteps(t: Trigger): string {
-  return `In Settings: ${t.path} → Review with troonooz`;
+export function triggerSteps(t: Trigger, name = "Review with troonooz"): string {
+  return `In Settings: ${t.path} → ${name}`;
 }

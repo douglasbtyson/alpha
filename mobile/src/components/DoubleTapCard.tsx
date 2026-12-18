@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pictures } from "./ScreenPicture";
 import { ShortcutChooser } from "./ShortcutChooser";
 import { Button, Card } from "./ui";
 import { notificationsAvailable } from "../lib/notifications";
@@ -8,6 +9,7 @@ import { useSettings } from "../lib/settings";
 import { openSettings } from "../lib/settingsPanel";
 import { setupGroups, type GroupId, type SetupStep, type StepGroup, type StepState } from "../lib/setup";
 import { runStepLink } from "../lib/setupActions";
+import { notificationPictures } from "../lib/setupPictures";
 import { useSetupStatus, type SetupStatus } from "../lib/setupStatus";
 import { tap } from "../lib/tap";
 import { useColors } from "../lib/theme";
@@ -138,6 +140,9 @@ function NotificationsStep({ group, status, connect }: { group: StepGroup; statu
     <>
       <Button title={part.link.label} onPress={() => runStepLink(part, { shortcutUrl: status.check?.shortcutUrl, refresh: status.refresh, connect })} />
       {left ? <Text style={[styles.line, styles.after, { color: c.text2 }]}>{left}</Text> : null}
+      <View style={styles.pictures}>
+        <Pictures shots={notificationPictures(part.link.action === "ask" ? "ask" : part.id === "banners" ? "banners" : "allow")} />
+      </View>
     </>
   );
 }
@@ -191,4 +196,5 @@ const styles = StyleSheet.create({
   line: { fontSize: 14, lineHeight: 20 },
   after: { marginTop: 8 },
   before: { marginBottom: 8 },
+  pictures: { marginTop: 10, marginLeft: -18 },
 });

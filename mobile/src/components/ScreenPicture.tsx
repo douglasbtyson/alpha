@@ -1,0 +1,141 @@
+import { useState } from "react";
+import { LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native";
+import { useSettings } from "../lib/settings";
+import { changesIn, type Shot, type ShotRow } from "../lib/setupPictures";
+import { tap } from "../lib/tap";
+import { useColors } from "../lib/theme";
+
+/** The iPhone's own colors, so a picture looks like the screen it stands for whatever troonooz's theme. */
+const IOS = { page: "#000000", row: "#1C1C1E", line: "#38383A", text: "#FFFFFF", gray: "#8E8E93", blue: "#0A84FF", green: "#30D158", mark: "#FF9F0A" };
+
+/**
+ * A light-blue "Show me" under a thing to do, which folds out pictures of the screens it leads to:
+ * each a small drawn iPhone screen with the row to tap or change outlined in orange and what to do
+ * written on it (the owner asked for these on December 18, 2026). Folded until asked for, so the
+ * card stays short. They're drawn, not photos, and a line under them says so.
+ */
+export function Pictures({ shots }: { shots: Shot[] }) {
+  const c = useColors();
+  const { reduceMotion } = useSettings();
+  const [open, setOpen] = useState(false);
+  if (shots.length === 0) return null;
+  return (
+    <View style={styles.wrap}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={open ? "Hide the pictures" : "Show me what it looks like"}
+        hitSlop={8}
+        onPress={() => {
+          tap();
+          if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.create(400, "easeInEaseOut", "opacity"));
+          setOpen(!open);
+        }}
+      >
+        <Text style={[styles.link, { color: c.link }]}>{open ? "Hide pictures" : "Show me"}</Text>
+      </Pressable>
+      {open ? (
+        <View accessible accessibilityLabel={changesIn(shots).join(". ")} style={styles.shots}>
+          {shots.map((s, i) => (
+            <ScreenPicture key={i} shot={s} n={shots.length > 1 ? i + 1 : null} of={shots.length} />
+          ))}
+          <Text style={[styles.note, { color: c.text3 }]}>Drawn by troonooz. Your iPhone may look a little different.</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** One screen: its number, the app it's in, its title bar, its rows, and a line under it. */
+function ScreenPicture({ shot, n, of }: { shot: Shot; n: number | null; of: number }) {
+  const c = useColors();
+  return (
+    <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <Text style={[styles.count, { color: c.text3 }]}>{n ? `${n} of ${of} · ${shot.app}` : shot.app}</Text>
+      <View style={styles.phone}>
+        <View style={styles.bar}>
+          {shot.back ? (
+            <View style={shot.backChange ? styles.marked : styles.plain}>
+              <Text style={styles.back}>‹ {shot.back}</Text>
+              {shot.backChange ? <Badge text={shot.backChange} /> : null}
+            </View>
+          ) : null}
+          <View style={shot.titleChange ? styles.marked : styles.plain}>
+            <Text style={styles.title}>{shot.title}</Text>
+            {shot.titleChange ? <Badge text={shot.titleChange} /> : null}
+          </View>
+        </View>
+        <View style={styles.rows}>
+          {shot.rows.map((r, i) => (
+            <Row key={i} row={r} />
+          ))}
+        </View>
+      </View>
+      {shot.caption ? <Text style={[styles.caption, { color: c.text2 }]}>{shot.caption}</Text> : null}
+    </View>
+  );
+}
+
+/** The words on a marked row: what to do there. */
+function Badge({ text }: { text: string }) {
+  return (
+    <View style={styles.badge}>
+      <Text style={styles.badgeText}>{text}</Text>
+    </View>
+  );
+}
+
+function Row({ row }: { row: ShotRow }) {
+  if (row.kind === "header") return <Text style={styles.header}>{row.text}</Text>;
+  const marked = row.change ? styles.marked : styles.plain;
+  return (
+    <View style={[styles.row, marked]}>
+      <View style={styles.rowLine}>
+        {row.kind === "action" ? <View style={styles.icon} /> : null}
+        {row.kind === "check" ? <Text style={[styles.tick, { opacity: row.change ? 1 : 0 }]}>✓</Text> : null}
+        <Text style={[styles.rowText, row.kind === "button" ? styles.button : null, row.kind === "field" ? styles.field : null]}>{row.text}</Text>
+        {row.value ? <Text style={row.kind === "action" ? styles.token : styles.value}>{row.value}</Text> : null}
+        {row.kind === "nav" ? <Text style={styles.chevron}>›</Text> : null}
+        {row.kind === "toggle" ? (
+          <View style={styles.switch}>
+            <View style={styles.knob} />
+          </View>
+        ) : null}
+      </View>
+      {row.change ? <Badge text={row.change} /> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { marginTop: -2, marginBottom: 6, marginLeft: 18 },
+  link: { fontSize: 14, fontWeight: "600" },
+  shots: { marginTop: 8, gap: 12 },
+  count: { fontSize: 12, fontWeight: "700", letterSpacing: 0.4, marginBottom: 4 },
+  phone: { backgroundColor: IOS.page, borderRadius: 16, borderWidth: 2, borderColor: IOS.line, padding: 10 },
+  // The back button over the title, so a marked back button has the screen's width for its words.
+  bar: { gap: 4, marginBottom: 8 },
+  back: { color: IOS.blue, fontSize: 15 },
+  title: { color: IOS.text, fontSize: 18, fontWeight: "700" },
+  rows: { gap: 4 },
+  header: { color: IOS.gray, fontSize: 11, letterSpacing: 0.4, marginTop: 6, marginLeft: 4 },
+  row: { backgroundColor: IOS.row, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10 },
+  // Every row has a border, so a marked one is no bigger than the rest.
+  plain: { borderWidth: 2, borderColor: "transparent", borderRadius: 10 },
+  marked: { borderWidth: 2, borderColor: IOS.mark, borderRadius: 10, padding: 4 },
+  rowLine: { flexDirection: "row", alignItems: "center", gap: 8 },
+  rowText: { flex: 1, color: IOS.text, fontSize: 15 },
+  button: { color: IOS.blue, textAlign: "center", fontWeight: "600" },
+  field: { color: IOS.gray },
+  value: { color: IOS.gray, fontSize: 15 },
+  token: { color: IOS.blue, fontSize: 14, backgroundColor: "#0A84FF33", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, overflow: "hidden" },
+  chevron: { color: IOS.gray, fontSize: 18 },
+  icon: { width: 20, height: 20, borderRadius: 5, backgroundColor: IOS.blue },
+  tick: { color: IOS.blue, fontSize: 15, fontWeight: "700" },
+  switch: { width: 40, height: 24, borderRadius: 12, backgroundColor: IOS.green, alignItems: "flex-end", justifyContent: "center", padding: 2 },
+  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: "#fff" },
+  badge: { alignSelf: "flex-start", backgroundColor: IOS.mark, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, marginTop: 6 },
+  badgeText: { color: "#000", fontSize: 13, fontWeight: "700" },
+  caption: { fontSize: 13, lineHeight: 18, marginTop: 4 },
+  note: { fontSize: 12 },
+});
