@@ -85,9 +85,23 @@ function Badge({ text }: { text: string }) {
   );
 }
 
+/** A plain "Tap" or "Choose" needs no words: the orange outline and an arrow say it (the owner asked for arrows in place of those labels in December 2026). */
+const POINTED = new Set(["Tap", "Choose"]);
+
+/** An orange arrow at the end of a marked row, pointing at it. Drawn from two views, so it looks the same on every iPhone. */
+function Arrow() {
+  return (
+    <View style={styles.arrow}>
+      <View style={styles.arrowHead} />
+      <View style={styles.arrowShaft} />
+    </View>
+  );
+}
+
 function Row({ row }: { row: ShotRow }) {
   if (row.kind === "header") return <Text style={styles.header}>{row.text}</Text>;
   const marked = row.change ? styles.marked : styles.plain;
+  const pointed = row.change !== undefined && POINTED.has(row.change);
   return (
     <View style={[styles.row, marked]}>
       <View style={styles.rowLine}>
@@ -101,8 +115,9 @@ function Row({ row }: { row: ShotRow }) {
             <View style={styles.knob} />
           </View>
         ) : null}
+        {pointed ? <Arrow /> : null}
       </View>
-      {row.change ? <Badge text={row.change} /> : null}
+      {row.change && !pointed ? <Badge text={row.change} /> : null}
     </View>
   );
 }
@@ -134,6 +149,9 @@ const styles = StyleSheet.create({
   tick: { color: IOS.blue, fontSize: 15, fontWeight: "700" },
   switch: { width: 40, height: 24, borderRadius: 12, backgroundColor: IOS.green, alignItems: "flex-end", justifyContent: "center", padding: 2 },
   knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: "#fff" },
+  arrow: { flexDirection: "row", alignItems: "center", marginLeft: 2 },
+  arrowHead: { width: 0, height: 0, borderTopWidth: 8, borderBottomWidth: 8, borderRightWidth: 12, borderTopColor: "transparent", borderBottomColor: "transparent", borderRightColor: IOS.mark },
+  arrowShaft: { width: 18, height: 5, backgroundColor: IOS.mark, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
   badge: { alignSelf: "flex-start", backgroundColor: IOS.mark, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, marginTop: 6 },
   badgeText: { color: "#000", fontSize: 13, fontWeight: "700" },
   caption: { fontSize: 13, lineHeight: 18, marginTop: 4 },
