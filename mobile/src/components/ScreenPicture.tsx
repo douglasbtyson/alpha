@@ -77,7 +77,7 @@ function ScreenPicture({ shot, look, n, of }: { shot: Shot; look: Look; n: numbe
               </View>
             ) : null}
             <View style={shot.titleChange ? styles.marked : styles.plain}>
-              <Text style={[styles.title, shot.sheet ? styles.sheetTitle : null]}>{shot.title}</Text>
+              <Text style={[styles.title, shot.sheet || look === "glass" ? styles.sheetTitle : null]}>{shot.title}</Text>
               {shot.titleChange ? <Badge text={shot.titleChange} /> : null}
             </View>
           </View>
@@ -151,7 +151,7 @@ function Row({ row }: { row: ShotRow }) {
         {row.value ? <Text style={row.kind === "action" ? styles.token : styles.value}>{row.value}</Text> : null}
         {row.kind === "nav" ? <Text style={styles.chevron}>›</Text> : null}
         {row.kind === "toggle" ? (
-          <View style={styles.switch}>
+          <View style={[styles.switch, row.off ? styles.switchOff : null]}>
             <View style={styles.knob} />
           </View>
         ) : null}
@@ -204,6 +204,7 @@ const styles = StyleSheet.create({
   icon: { width: 20, height: 20, borderRadius: 5, backgroundColor: IOS.blue },
   tick: { color: IOS.blue, fontSize: 15, fontWeight: "700" },
   switch: { width: 40, height: 24, borderRadius: 12, backgroundColor: IOS.green, alignItems: "flex-end", justifyContent: "center", padding: 2 },
+  switchOff: { backgroundColor: "#39393D", alignItems: "flex-start" },
   knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: "#fff" },
   arrow: { flexDirection: "row", alignItems: "center", marginLeft: 2 },
   arrowHead: { width: 0, height: 0, borderTopWidth: 8, borderBottomWidth: 8, borderRightWidth: 12, borderTopColor: "transparent", borderBottomColor: "transparent", borderRightColor: IOS.mark },
