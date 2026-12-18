@@ -627,13 +627,15 @@ describe("HTTP API", () => {
     });
   });
 
-  it("gives content with nothing to verify a 'nothing to check' verdict", async () => {
+  it("stops a review with nothing to verify as irrelevant, and keeps nothing", async () => {
     const { app, store } = await makeApp();
     const res = await request(app).post("/api/analyze").field("text", "Just a chat with nothing to verify in it, really nothing").expect(202);
-    await waitForJob(res.body.id);
-    const rec = (await store.get(res.body.id))!;
-    expect(rec.report.verdict).toMatchObject({ rating: "nothing_to_check", trust_score: 50, would_raise: "" });
-    expect(rec.report.verdict.score_reason).not.toBe("");
+    const job = await waitForJob(res.body.id);
+    expect(job.status).toBe("error");
+    expect(job.events.at(-1)).toMatchObject({ type: "error", code: "irrelevant", message: "Review irrelevant" });
+    expect(await store.get(res.body.id)).toBeNull();
+    const list = await request(app).get("/api/jobs").expect(200);
+    expect(list.body.jobs.find((j: { id: string }) => j.id === res.body.id)).toMatchObject({ status: "error", error_code: "irrelevant" });
   });
 
   it("reports input problems through the job", async () => {

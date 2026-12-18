@@ -4,7 +4,7 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-nativ
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SECTION_BAR_HEIGHT } from "./TopBar";
 import { withAlpha } from "../lib/glass";
-import { NOTICE, dismissNotice, newReviews, noticeGroups, noticeSaid, onNotice } from "../lib/newReviews";
+import { NOTICE, dismissNotice, newReviews, noticeGroups, noticeSaid, onNotice, plainNote } from "../lib/newReviews";
 import { useSettings } from "../lib/settings";
 import { tap } from "../lib/tap";
 import { useColors } from "../lib/theme";
@@ -20,47 +20,60 @@ export function NewReviewNotice() {
   const insets = useSafeAreaInsets();
   const { reduceMotion } = useSettings();
   const items = useSyncExternalStore(onNotice, newReviews, newReviews);
+  // A plain line with nothing to open: "Review irrelevant", when one was stopped with nothing to verify.
+  const note = useSyncExternalStore(onNotice, plainNote, plainNote);
   // What it last said stays drawn while it fades away.
   const [drawn, setDrawn] = useState(items);
+  const [said, setSaid] = useState(note);
   const t = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (items.length) {
+    if (items.length || note !== null) {
       setDrawn(items);
+      setSaid(note);
       Animated.timing(t, { toValue: 1, duration: reduceMotion ? 0 : NOTICE.fadeMs, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
       const timer = setTimeout(dismissNotice, NOTICE.showMs);
       return () => clearTimeout(timer);
     }
     Animated.timing(t, { toValue: 0, duration: reduceMotion ? 0 : NOTICE.fadeMs, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(({ finished }) => {
-      if (finished) setDrawn([]);
+      if (finished) {
+        setDrawn([]);
+        setSaid(null);
+      }
     });
     return undefined;
-  }, [items, t, reduceMotion]);
-  if (!drawn.length) return null;
+  }, [items, note, t, reduceMotion]);
+  if (!drawn.length && said === null) return null;
   const groups = noticeGroups(drawn);
-  const first = drawn[0]!;
-  const hue = first.kind === "products" ? c.hue.violet : c.hue.sky;
-  const kind = first.kind === "products" ? c.kind.products : c.kind.posts;
+  const first = drawn[0];
+  // With no review to name, the card is gray, like a row with nothing to verify.
+  const hue = !first ? c.text3 : first.kind === "products" ? c.hue.violet : c.hue.sky;
+  const kind = !first ? { bg: c.surface, border: c.border } : first.kind === "products" ? c.kind.products : c.kind.posts;
   const open = () => {
     tap(null);
     dismissNotice();
-    router.push({ pathname: "/report/[id]", params: { id: first.id } });
+    if (first) router.push({ pathname: "/report/[id]", params: { id: first.id } });
   };
   return (
     <Animated.View
-      pointerEvents={items.length ? "box-none" : "none"}
+      pointerEvents={items.length || note !== null ? "box-none" : "none"}
       style={[styles.wrap, { top: insets.top + SECTION_BAR_HEIGHT + 4, opacity: t, transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [-14, 0] }) }] }]}
     >
       <Pressable
         onPress={open}
         accessibilityRole="button"
-        accessibilityLabel={noticeSaid(drawn)}
-        accessibilityHint="Opens the review"
+        accessibilityLabel={[said, noticeSaid(drawn)].filter(Boolean).join(". ")}
+        accessibilityHint={first ? "Opens the review" : "Dismisses this"}
         style={({ pressed }) => [
           styles.card,
-          { backgroundColor: withAlpha(kind.bg, c.isDark ? 0.94 : 0.97), borderColor: kind.border, boxShadow: `0px 0px 18px 3px ${withAlpha(hue, c.isDark ? 0.45 : 0.3)}`, opacity: pressed ? 0.8 : 1 },
+          { backgroundColor: first ? withAlpha(kind.bg, c.isDark ? 0.94 : 0.97) : kind.bg, borderColor: kind.border, boxShadow: `0px 0px 18px 3px ${withAlpha(hue, c.isDark ? 0.45 : 0.3)}`, opacity: pressed ? 0.8 : 1 },
         ]}
       >
         <View style={styles.words}>
+          {said !== null ? (
+            <Text style={[styles.title, { color: c.text2 }]} maxFontSizeMultiplier={1.3}>
+              {said}
+            </Text>
+          ) : null}
           {groups.map((g) => (
             <View key={g.kind} style={styles.group}>
               <Text style={[styles.heading, { color: g.kind === "products" ? c.hue.violet : c.hue.sky }]} maxFontSizeMultiplier={1.3}>

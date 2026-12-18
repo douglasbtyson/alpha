@@ -91,7 +91,7 @@ export default function Home() {
 
   // The newest review that has ended, not one in progress (it shows on HQ) or one you cancelled.
   const newest = jobs
-    .filter((j) => j.status !== "running" && !(j.status === "error" && j.error_code === "cancelled"))
+    .filter((j) => j.status !== "running" && !(j.status === "error" && (j.error_code === "cancelled" || j.error_code === "irrelevant")))
     .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))[0];
   const id = newest ? checkOf(newest) : (latest ?? null);
 

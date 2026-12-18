@@ -40,6 +40,9 @@ export type JobEvent =
   | { type: "match"; at: string; match: MatchInfo }
   | { type: "error"; at: string; code: string; message: string };
 
+/** How a review with nothing to verify ends: stopped, nothing kept, and these words shown. */
+export const IRRELEVANT = { code: "irrelevant", message: "Review irrelevant" };
+
 export type JobStatus = "running" | "done" | "matched" | "error";
 
 export class Job extends EventEmitter {
@@ -52,7 +55,7 @@ export class Job extends EventEmitter {
   rerunAs: string | null = null;
   /** Whose review this is: null for the owner, else a person's id (see people.ts). */
   person: string | null = null;
-  /** The person cancelled it (HQ's orange ✕ in the app; the owner asked for this in December 2026). */
+  /** It was stopped with nothing kept: the person cancelled it (HQ's orange ✕ in the app), or it turned out irrelevant (`irrelevant`). */
   cancelled = false;
   /**
    * The screenshot or photo being reviewed, kept only while the review runs, for the portrait HQ
@@ -149,6 +152,20 @@ export class Job extends EventEmitter {
     this.cancelled = true;
     this.stopper?.abort();
     this.fail("cancelled", "You cancelled this review.");
+    return true;
+  }
+
+  /**
+   * Stops a review as soon as its report says there is nothing to verify (the owner asked for this
+   * in December 2026: such a review is irrelevant, so it is stopped and nothing is kept, and the
+   * app and the notification only say "Review irrelevant"). False when it has already finished.
+   */
+  irrelevant(): boolean {
+    if (this.status !== "running") return false;
+    // Like a cancelled one, its work stops and whatever it was writing is dropped.
+    this.cancelled = true;
+    this.stopper?.abort();
+    this.fail(IRRELEVANT.code, IRRELEVANT.message);
     return true;
   }
 

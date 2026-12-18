@@ -921,6 +921,12 @@ export function createApp(deps: AppDeps): express.Express {
             // What the report finds as it's written (a false claim, an untrustworthy seller) shows at once;
             // what it finds overrules what earlier reviews had established about the same claim.
             if (e.type === "draft") {
+              // Nothing to verify: the review is irrelevant, so it stops here and nothing is kept
+              // (the owner asked for this in December 2026).
+              if (e.draft.settled && e.draft.rating === "nothing_to_check") {
+                if (job.irrelevant()) log(`[troonooz] ${job.id} stopped as irrelevant ${((Date.now() - started) / 1000).toFixed(1)}s in: nothing to verify`);
+                return;
+              }
               job.overrule(e.draft);
               job.alert(draftAlerts(e.draft));
             }
@@ -957,6 +963,11 @@ export function createApp(deps: AppDeps): express.Express {
       }
       // Cancelled as the report came in: nothing is kept.
       if (job.cancelled) return;
+      // Nothing to verify, known only now that the report is whole: irrelevant, and nothing is kept.
+      if (result.report.verdict.rating === "nothing_to_check") {
+        if (job.irrelevant()) log(`[troonooz] ${job.id} ended as irrelevant in ${((Date.now() - started) / 1000).toFixed(1)}s: nothing to verify`);
+        return;
+      }
       // What the finished review keeps of what changed everything, listed near its top: what its own report
       // found, and what was known beforehand where the report bears it out.
       const alerts = finalAlerts(job.alerts, result.report);

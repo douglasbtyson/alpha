@@ -50,6 +50,36 @@ export function rowImage(item: RecordSummary, client: { image(path: string): { u
 }
 
 /**
+ * The glass screen a scrolling section sits on (the owner asked on December 18, 2026 that each
+ * scrolling section exist on top of a screen that works as its border, like Settings' screen): a
+ * faint pane with a gray edge, drawn behind the section, a little wider than its rows. `SCREEN.out`
+ * is how far it reaches past the rows on each side and over the first one.
+ */
+export const SCREEN = { out: 8, radius: 16, edge: 1.5, moveMs: 300 };
+
+function useScreenLook() {
+  const c = useColors();
+  const edge = c.isDark ? "#8b93a3" : "#9aa1ad";
+  return { backgroundColor: withAlpha(c.glass.tint, c.isDark ? 0.3 : 0.36), borderColor: withAlpha(edge, c.isDark ? 0.7 : 0.8) };
+}
+
+/** Where the list's screen starts on the page: just over its first row (points from the top of the list, before any scrolling). */
+export function listScreenTop(headerH: number, padTop = LIST.padTop): number {
+  return padTop + headerH + LIST.gap - SCREEN.out;
+}
+
+/**
+ * The screen behind HQ's main list (the Trending feed, Posts or Products): from just over the first
+ * row down past the bottom of the page. It follows the list up as it scrolls and stops at the top of
+ * the list, so the rows then scroll inside its border. `top` is where it starts: a number (a
+ * stand-in) or an animated one (HQ itself, which moves it with the list on the animation thread).
+ */
+export function ListScreen({ top }: { top: number | Animated.AnimatedInterpolation<number> }) {
+  const look = useScreenLook();
+  return <Animated.View pointerEvents="none" style={[styles.listScreen, look, { transform: [{ translateY: typeof top === "number" ? Math.max(0, top) : top }] }]} />;
+}
+
+/**
  * HQ's header: the block a review in progress shows in (or the line saying one was cancelled),
  * the search box, the line over the Trending feed, and any problem reaching the server (Upload is on
  * the left of the title bar: `TopBarUpload`; the trio of spheres is above, at the top of every page).
@@ -127,6 +157,7 @@ export function RecentReviews({
   arrive?: { id: string; row: RowArrival } | null;
 }) {
   const c = useColors();
+  const screen = useScreenLook();
   const { client } = useSettings();
   // A row's height, measured from the first one.
   const [rowH, setRowH] = useState(RECENT_ROW);
@@ -142,6 +173,9 @@ export function RecentReviews({
       <Text style={[styles.recentTitle, { color: c.text3 }]} accessibilityRole="header">
         {RECENT.title}
       </Text>
+      {/* Its own screen, whose edge is the window's border: the rows scroll inside it. */}
+      <View>
+      <View pointerEvents="none" style={[styles.recentScreen, screen]} />
       {rows.length ? (
         <ScrollView
           ref={win as never}
@@ -159,6 +193,7 @@ export function RecentReviews({
       ) : (
         <Text style={[styles.recentNone, { color: c.text3 }]}>{RECENT.none}</Text>
       )}
+      </View>
     </View>
   );
 }
@@ -751,6 +786,7 @@ export function HqStandIn({ scroll, height }: { scroll: number; height: number }
   const rows = rowsInView(look, scroll, height).filter(({ row }) => row.id !== landing?.reportId);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <ListScreen top={listScreenTop(look.headerH, look.padTop) + lower - scroll} />
       <View style={[styles.standIn, styles.standInHead, { top: look.padTop - scroll }]}>
         <HqHeader
           server={Boolean(server)}
@@ -801,9 +837,12 @@ export function SectionStandIn({
   const { server, client, reduceMotion } = useSettings();
   const stories = showsFeed(section) ? (feed?.stories ?? []).slice(0, STAND_IN_STORIES) : null;
   const typed = search.trim();
+  // Its list's screen starts under its header, once that's measured.
+  const [headH, setHeadH] = useState<number | null>(null);
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.list]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <HqHeader server={Boolean(server)} section={section} search={search} error={error} recent={recent} />
+      {headH !== null ? <ListScreen top={listScreenTop(headH)} /> : null}
+      <HqHeader server={Boolean(server)} section={section} search={search} error={error} recent={recent} onHeight={setHeadH} />
       {stories ? (
         stories.length ? (
           stories.map((story) => <FeedRow key={story.url} story={story} />)
@@ -875,6 +914,10 @@ export const styles = StyleSheet.create({
   // (Wider than the rows by the room a new review's sparkle takes at their top-left corner, which the window would otherwise cut off.)
   recentWindow: { marginHorizontal: -8, flexGrow: 0 },
   recentRows: { paddingHorizontal: 8, paddingTop: RECENT_PAD, paddingBottom: SLAB_EDGE + 1, gap: LIST.gap },
+  // The window's screen: as wide as the window (which reaches 8 points past the rows on each side).
+  recentScreen: { position: "absolute", top: 0, bottom: 0, left: -SCREEN.out, right: -SCREEN.out, borderRadius: SCREEN.radius, borderWidth: SCREEN.edge },
+  // The main list's screen: its bottom edge is below the page.
+  listScreen: { position: "absolute", top: 0, bottom: -40, left: LIST.padX - SCREEN.out, right: LIST.padX - SCREEN.out, borderRadius: SCREEN.radius, borderWidth: SCREEN.edge },
   recentNone: { fontSize: 14, lineHeight: 19, paddingLeft: 4, paddingVertical: 6 },
   search: { flexDirection: "row", alignItems: "center", gap: 8, height: 40, borderRadius: 20, borderWidth: 1, paddingLeft: 13, paddingRight: 10 },
   lens: { width: 16, height: 16 },

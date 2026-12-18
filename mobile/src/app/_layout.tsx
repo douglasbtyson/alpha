@@ -14,6 +14,7 @@ import { ActiveChecksProvider, useActiveChecks } from "../lib/activeChecks";
 import { auditToOpen, jumpFor } from "../lib/autoOpen";
 import { useKeepAwake } from "../lib/keepAwake";
 import { finishedBetween, followFrom } from "../lib/landing";
+import { IRRELEVANT_NOTE, irrelevantSince, say } from "../lib/newReviews";
 import { announceFinished } from "../lib/announce";
 import { keptTitle } from "../lib/scoopCache";
 import { useNotifications } from "../lib/notifications";
@@ -147,6 +148,8 @@ function FollowFinished() {
   useEffect(() => {
     const was = before.current;
     before.current = jobs;
+    // One stopped because there was nothing to verify: only a notice says so, on any page (the owner asked for this in December 2026).
+    if (irrelevantSince(was, jobs, Date.now())) say(IRRELEVANT_NOTE);
     const landing = finishedBetween(was, jobs, keptTitle, Date.now());
     if (!landing || followFrom(now.current.path) !== "notice") return;
     announceFinished(landing, now.current.client);
