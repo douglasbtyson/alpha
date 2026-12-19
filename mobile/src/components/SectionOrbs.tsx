@@ -72,6 +72,7 @@ export function SectionOrbs({
   // Each sphere: 1 when its section is the one you're on.
   const chosen = useRef(SECTIONS.map((_, i) => new Animated.Value(i === index ? 1 : 0))).current;
   const beat = useRef(new Animated.Value(0)).current;
+  const swell = useRef(new Animated.Value(0)).current;
   const drift = useRef(new Animated.Value(0)).current;
   // A tap's jostle: 0 at rest, 1 knocked all the way out, springing back through 0 a few times.
   const kick = useRef(new Animated.Value(0)).current;
@@ -99,19 +100,20 @@ export function SectionOrbs({
     return () => move.stop();
   }, [index, reduceMotion, chosen]);
 
-  // A review in progress: each grows and shrinks in turn, round and round. When it ends, the round finishes.
+  // A review in progress: all three grow and shrink together, as one wave passing along them, round
+  // and round. The wave rises as the review starts and settles when it ends (`swell`: 0 still, 1 full).
   useEffect(() => {
     if (!pulsing || reduceMotion) return;
     beat.setValue(0);
     const loop = Animated.loop(Animated.timing(beat, { toValue: 1, duration: TRIO.beatMs, easing: Easing.linear, useNativeDriver: true }));
     loop.start();
+    Animated.timing(swell, { toValue: 1, duration: TRIO.beatFadeMs, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
     return () => {
-      loop.stop();
-      beat.stopAnimation((at) => {
-        Animated.timing(beat, { toValue: 1, duration: Math.max(16, (1 - at) * TRIO.beatMs), easing: Easing.linear, useNativeDriver: true }).start();
+      Animated.timing(swell, { toValue: 0, duration: TRIO.beatFadeMs, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start(({ finished }) => {
+        if (finished) loop.stop();
       });
     };
-  }, [pulsing, reduceMotion, beat]);
+  }, [pulsing, reduceMotion, beat, swell]);
 
   // At rest they float a little, each out of step with the others.
   useEffect(() => {
@@ -165,7 +167,8 @@ export function SectionOrbs({
             {
               scale: Animated.multiply(
                 Animated.multiply(along(1, TRIO.busy), chosen[i]!.interpolate({ inputRange: [0, 1], outputRange: [1, TRIO.chosen] })),
-                beat.interpolate({ inputRange: beats.at, outputRange: beats.scale }),
+                // 1 at rest; the wave's share of it while a review is in progress.
+                Animated.add(1, Animated.multiply(swell, beat.interpolate({ inputRange: beats.at, outputRange: beats.scale.map((v) => v - 1) }))),
               ),
             },
           ],
