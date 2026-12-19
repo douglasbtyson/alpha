@@ -17,7 +17,7 @@ import { keptSearch } from "../lib/scoopFilter";
 import { scorePaint } from "../lib/scoreColor";
 import { feedEmpty, keptFeed, storyLine } from "../lib/feed";
 import { landingNow } from "../lib/landing";
-import { RECENT, recentReviews, recentWindowHeight } from "../lib/recent";
+import { RECENT, recentCount, recentReviews, recentShown, recentWindowHeight } from "../lib/recent";
 import { SECTION_SAID, emptySection, keptSection, showsFeed, type Section } from "../lib/sections";
 import { useSettings } from "../lib/settings";
 import { useColors } from "../lib/theme";
@@ -159,10 +159,13 @@ export function RecentReviews({
 }) {
   const c = useColors();
   const screen = useScreenLook();
-  const { client } = useSettings();
+  const { client, reduceMotion } = useSettings();
   // A row's height, measured from the first one.
   const [rowH, setRowH] = useState(RECENT_ROW);
   const scrolls = rows.length > RECENT.visible;
+  // How far the window has scrolled: which rows it shows ("1–3 of 7"), and whether there are more above and below.
+  const [scrolledY, setScrolledY] = useState(0);
+  const shown = recentShown(rows.length, scrolledY, rowH, LIST.gap);
   // The newest review is the first row: the window goes back to its top for one arriving.
   const win = useRef<{ scrollTo(to: { y: number; animated?: boolean }): void } | null>(null);
   const arriving = arrive?.id ?? null;
@@ -171,9 +174,17 @@ export function RecentReviews({
   }, [arriving]);
   return (
     <View style={styles.recent}>
-      <Text style={[styles.recentTitle, { color: c.text3 }]} accessibilityRole="header">
-        {RECENT.title}
-      </Text>
+      <View style={styles.recentHead}>
+        <Text style={[styles.recentTitle, { color: c.text3 }]} accessibilityRole="header">
+          {RECENT.title}
+        </Text>
+        {/* With more than the window shows: which ones these are, and that it scrolls. */}
+        {scrolls ? (
+          <Text style={[styles.recentCount, { color: c.link }]} importantForAccessibility="no" accessibilityElementsHidden>
+            {`${recentCount(rows.length, shown)} \u00b7 scroll ${shown.below ? "\u25be" : "\u25b4"}`}
+          </Text>
+        ) : null}
+      </View>
       {/* Its own screen, whose edge is the window's border: the rows scroll inside it. */}
       <View>
       <View pointerEvents="none" style={[styles.recentScreen, screen]} />
@@ -185,7 +196,9 @@ export function RecentReviews({
           nestedScrollEnabled
           scrollEnabled={scrolls && Boolean(onOpen)}
           showsVerticalScrollIndicator={scrolls}
-          accessibilityLabel={`${RECENT.title}: ${rows.length} in the last ${RECENT.hours} hours`}
+          onScroll={scrolls ? (e) => setScrolledY(e.nativeEvent.contentOffset.y) : undefined}
+          scrollEventThrottle={48}
+          accessibilityLabel={`${RECENT.title}: ${rows.length} in the last ${RECENT.hours} hours${scrolls ? ", scrolls" : ""}`}
         >
           {rows.map((row, i) => (
             <ReportRow key={row.id} item={row} image={rowImage(row, client)} views={views} onOpen={onOpen} arrive={arrive && arrive.id === row.id ? arrive.row : null} onHeight={i === 0 ? (h) => (h > 1 ? setRowH(h) : undefined) : undefined} />
@@ -194,10 +207,44 @@ export function RecentReviews({
       ) : (
         <Text style={[styles.recentNone, { color: c.text3 }]}>{RECENT.none}</Text>
       )}
+      {/* Arrows on the window's edges, wherever there are more reviews that way. */}
+      {scrolls && shown.above ? <MoreArrow up reduceMotion={reduceMotion} /> : null}
+      {scrolls && shown.below ? <MoreArrow reduceMotion={reduceMotion} /> : null}
       </View>
     </View>
   );
 }
+/**
+ * A small arrow in a pill on the top or bottom edge of Recent Reviews' window, gently nodding the way
+ * there are more reviews (the owner asked on December 19, 2026 to make it clearer that the window
+ * scrolls). Still with Reduce Motion. It takes no touches: the rows under it still scroll and open.
+ */
+function MoreArrow({ up = false, reduceMotion }: { up?: boolean; reduceMotion: boolean }) {
+  const c = useColors();
+  const nod = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduceMotion) {
+      nod.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(nod, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(nod, { toValue: 0, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [nod, reduceMotion]);
+  return (
+    <View pointerEvents="none" style={[styles.recentArrowAt, up ? { top: -9 } : { bottom: -9 }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <View style={[styles.recentArrow, { backgroundColor: c.surface, borderColor: c.link }]}>
+        <Animated.Text style={[styles.recentArrowMark, { color: c.link, transform: [{ translateY: nod.interpolate({ inputRange: [0, 1], outputRange: [0, up ? -2.5 : 2.5] }) }] }]}>{up ? "\u25b4" : "\u25be"}</Animated.Text>
+      </View>
+    </View>
+  );
+}
+
 /** A review's row as tall as it usually is, until it's measured, and the room over the first row for a new review's sparkle (points). */
 const RECENT_ROW = 38;
 const RECENT_PAD = 10;
@@ -945,6 +992,13 @@ export const styles = StyleSheet.create({
   noSearch: { height: 4 },
   // Recent Reviews, over the Trending feed: its name, then a window three rows tall that scrolls by itself.
   recent: { gap: 2, marginBottom: 2 },
+  recentHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  // Which rows the window shows, and that it scrolls: on the right of the title's line.
+  recentCount: { fontSize: 12, lineHeight: 15, fontWeight: "700", paddingRight: 4, fontVariant: ["tabular-nums"] },
+  // The arrow on the window's top or bottom edge, in the middle.
+  recentArrowAt: { position: "absolute", left: 0, right: 0, alignItems: "center" },
+  recentArrow: { width: 34, height: 18, borderRadius: 9, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  recentArrowMark: { fontSize: 13, lineHeight: 15, fontWeight: "800" },
   recentTitle: { fontSize: 11.5, fontWeight: "800", lineHeight: 15, letterSpacing: 0.6, textTransform: "uppercase", paddingLeft: 4 },
   // (Wider than the rows by the room a new review's sparkle takes at their top-left corner, which the window would otherwise cut off.)
   recentWindow: { marginHorizontal: -8, flexGrow: 0 },

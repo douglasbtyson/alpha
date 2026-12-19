@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RECENT, recentReviews, recentWindowHeight } from "../src/lib/recent";
+import { RECENT, recentCount, recentReviews, recentShown, recentWindowHeight } from "../src/lib/recent";
 import type { RecordSummary } from "../src/lib/types";
 
 const NOW = Date.parse("2026-12-16T12:00:00Z");
@@ -29,9 +29,20 @@ describe("Recent Reviews on HQ", () => {
     expect(recentWindowHeight(2, 38, 10)).toBe(2 * 38 + 10 + 10);
     expect(recentWindowHeight(3, 38, 10)).toBe(3 * 38 + 2 * 10 + 10);
     const full = recentWindowHeight(4, 38, 10);
-    expect(full).toBe(3 * 38 + 2 * 10 + 5);
     expect(recentWindowHeight(10, 38, 10)).toBe(full);
-    // A fourth row never shows whole.
-    expect(full).toBeLessThan(3 * 38 + 3 * 10);
+    // A good part of the fourth row shows, cut off, so it's plain there's more; never the whole row.
+    expect(full).toBeGreaterThan(3 * 38 + 3 * 10 + 38 / 3);
+    expect(full).toBeLessThan(3 * 38 + 3 * 10 + 38 * 0.6);
+  });
+
+  it("says which rows are in the window, and whether there are more above and below", () => {
+    expect(recentShown(7, 0, 38, 10)).toEqual({ from: 1, to: 3, above: false, below: true });
+    expect(recentShown(7, 96, 38, 10)).toEqual({ from: 3, to: 5, above: true, below: true });
+    // Scrolled to the end, and past it (the iPhone's bounce).
+    expect(recentShown(7, 4 * 48, 38, 10)).toEqual({ from: 5, to: 7, above: true, below: false });
+    expect(recentShown(7, 900, 38, 10)).toEqual({ from: 5, to: 7, above: true, below: false });
+    expect(recentShown(7, -30, 38, 10).from).toBe(1);
+    expect(recentShown(3, 0, 38, 10)).toEqual({ from: 1, to: 3, above: false, below: false });
+    expect(recentCount(7, recentShown(7, 0, 38, 10))).toBe("1\u20133 of 7");
   });
 });
