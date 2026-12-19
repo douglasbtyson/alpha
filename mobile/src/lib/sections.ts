@@ -103,9 +103,10 @@ export const TRIO = {
   swipe: 26,
   /** A flick too short for that still steps one section, if it's this fast (points a millisecond). */
   flick: 0.2,
-  /** One round of the three growing and shrinking in turn while a review is in progress (ms), and how much each grows. */
+  /** One round of the three growing and shrinking together, as a wave, while a review is in progress (ms), how much each grows, and how long the wave takes to rise and to settle when a review starts or ends (ms). */
   beatMs: 1500,
   swell: 0.42,
+  beatFadeMs: 600,
   /** At rest they float a little, out of step: one rise and fall (ms) and how far (points). */
   floatMs: 4200,
   rise: 2.5,
@@ -171,15 +172,14 @@ export function nameMiddle(i: number, w: number, spots: TrioSpots, width: number
 }
 
 /**
- * Sphere `i`'s size through one round (0–1) while a review is in progress: each in turn swells and
- * settles back, left to right, the next starting as the last one settles.
+ * Sphere `i`'s size through one round (0–1) while a review is in progress: all three grow and shrink
+ * at the same time, each a third of a round behind the one on its left, so the swell passes along
+ * them as one wave with none of them ever still (the owner asked for this in December 2026, in place
+ * of one swelling at a time while the other two waited).
  */
 export function beatScale(i: number, t: number): number {
-  const count = SECTIONS.length;
-  // Its turn is the `i`th third of the round.
-  const local = (((t % 1) + 1) % 1) * count - i;
-  if (local < 0 || local > 1) return 1;
-  return 1 + TRIO.swell * Math.sin(Math.PI * local) ** 2;
+  const phase = t - i / SECTIONS.length;
+  return 1 + (TRIO.swell * (1 - Math.cos(2 * Math.PI * phase))) / 2;
 }
 
 /** Sphere `i`'s size sampled over one round: the input and output for the animation's interpolation. */

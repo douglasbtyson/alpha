@@ -89,19 +89,27 @@ describe("the trio of spheres", () => {
     expect(nameMiddle(0, 20, busy, 366)).toBe(busy.xs[0]);
   });
 
-  it("grows and shrinks one sphere after another while a review is in progress", () => {
-    // Each in its own third of the round, and back to its size between turns.
-    expect(beatScale(0, 1 / 6)).toBeCloseTo(1 + TRIO.swell, 5);
-    expect(beatScale(1, 1 / 6)).toBe(1);
-    expect(beatScale(1, 0.5)).toBeCloseTo(1 + TRIO.swell, 5);
-    expect(beatScale(2, 5 / 6)).toBeCloseTo(1 + TRIO.swell, 5);
-    expect(beatScale(0, 0.5)).toBe(1);
+  it("grows and shrinks all three spheres together, as one wave, while a review is in progress", () => {
+    // Each a third of a round behind the one on its left.
+    expect(beatScale(0, 0.5)).toBeCloseTo(1 + TRIO.swell, 5);
+    expect(beatScale(1, 0.5 + 1 / 3)).toBeCloseTo(1 + TRIO.swell, 5);
+    expect(beatScale(2, 0.5 + 2 / 3)).toBeCloseTo(1 + TRIO.swell, 5);
+    expect(beatScale(0, 0)).toBeCloseTo(1, 5);
+    for (let n = 0; n < 60; n++) {
+      const t = n / 60;
+      const now = [0, 1, 2].map((i) => beatScale(i, t));
+      const next = [0, 1, 2].map((i) => beatScale(i, t + 0.01));
+      // None waits its turn: at any moment at least two of the three are changing size.
+      expect(now.filter((v, i) => Math.abs(next[i]! - v) > 0.002).length).toBeGreaterThanOrEqual(2);
+      // The wave keeps the three's size together steady, so the trio doesn't throb as a whole.
+      expect(now[0]! + now[1]! + now[2]!).toBeCloseTo(3 + 1.5 * TRIO.swell, 5);
+    }
     for (let i = 0; i < 3; i++) {
       const track = beatTrack(i);
-      // A round joins up with the next, with everything at rest.
-      expect(track.scale[0]).toBeCloseTo(1, 5);
-      expect(track.scale[track.scale.length - 1]).toBeCloseTo(1, 5);
+      // A round joins up with the next.
+      expect(track.scale[track.scale.length - 1]).toBeCloseTo(track.scale[0]!, 5);
       expect(Math.max(...track.scale)).toBeGreaterThan(1.3);
+      expect(Math.min(...track.scale)).toBeLessThan(1.05);
     }
   });
 

@@ -6,6 +6,7 @@ import { useNow } from "./scoopParts";
 import { Body } from "./ui";
 import { storyIcon } from "../lib/story";
 import { Orbs } from "./Orbs";
+import { orbBox } from "../lib/orbs";
 import { useActiveChecks } from "../lib/activeChecks";
 import { progressLine, progressStatus, runningTitle, type ProgressLine as LineState } from "../lib/banner";
 import { brighten, glassLook, withAlpha } from "../lib/glass";
@@ -216,7 +217,7 @@ export function blockHeight(pageH: number): number {
  * soon as its report names it; under that, the newest one's key findings as they're written, the
  * newest first, as many lines as there's room for (before any, the verdict's headline); and on the
  * last line, how long it has run and what it's doing ("24s · Searched: “shark flooded highway”"),
- * with three small spheres growing and shrinking in turn. Reviews in progress have no screen of
+ * and the three spheres circling in the middle of the block, behind the words (`BlockOrbs`). Reviews in progress have no screen of
  * their own: they process here. The orange ✕ asks "Cancel Review?" and cancels the newest one
  * (`CancelScoop.tsx`); a line then says "Cancelled review: …" until its ✕ is tapped again.
  *
@@ -261,6 +262,9 @@ function ProgressBlock({ arrival, interactive }: { arrival: LineArrival | null; 
   const portraitW = Math.round(Math.min(wordsH * 0.75, (windowW - 2 * LIST.padX) * BLOCK.portrait));
   // The portrait keeps showing once loaded, while the review moves into its list (its address stops answering when the review ends).
   const portrait = line?.portrait && client ? client.image(line.portrait) : null;
+  // The spheres spin in the middle of the block, and fade to half once the words under the title have come down to them.
+  const [wordsBottom, setWordsBottom] = useState(0);
+  const reached = wordsBottom > (wordsH - orbBox().height * BLOCK.orbs) / 2;
   const look = glassLook(c.accent, c.glass, "strong");
   const popup = interactive ? (
     <CancelPopup
@@ -295,9 +299,9 @@ function ProgressBlock({ arrival, interactive }: { arrival: LineArrival | null; 
       <Animated.View style={[styles.blockRow, arrival?.fade ? { opacity: arrival.fade } : null]}>
         {line ? (
           <>
-            {/* The portrait of what's being reviewed; until it has loaded (or for a review without a picture), the spheres. */}
+            <BlockOrbs reached={reached} reduceMotion={reduceMotion} />
+            {/* The portrait of what's being reviewed. */}
             <View style={[styles.blockPortrait, { width: portraitW, height: wordsH, backgroundColor: c.surface2, borderColor: look.border }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-              <Orbs reduceMotion={reduceMotion} small />
               {portrait ? <Image source={portrait} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
             </View>
             <View style={styles.progressX}>
@@ -307,7 +311,7 @@ function ProgressBlock({ arrival, interactive }: { arrival: LineArrival | null; 
               />
             </View>
             <View style={styles.progressFill} accessible accessibilityRole="text" accessibilityLabel={said}>
-              <ProgressWords line={line} now={now} height={wordsH} textRef={arrival?.textRef} />
+              <ProgressWords line={line} now={now} height={wordsH} textRef={arrival?.textRef} onBottom={setWordsBottom} />
             </View>
           </>
         ) : null}
@@ -335,9 +339,8 @@ function progressSaid(line: LineState, now: number): string {
  * first and last lines keep their places, so nothing jumps as findings come in. `textRef`: the first
  * line, where a finished review's move into its list starts.
  */
-function ProgressWords({ line, now, height, textRef }: { line: LineState; now: number; height: number; textRef?: (view: HostInstance | null) => void }) {
+function ProgressWords({ line, now, height, textRef, onBottom }: { line: LineState; now: number; height: number; textRef?: (view: HostInstance | null) => void; onBottom?: (y: number) => void }) {
   const c = useColors();
-  const { reduceMotion } = useSettings();
   const titles = line.titles.join(", ");
   const found = line.findings;
   // What the review already knows that changes everything (a false claim, an untrustworthy seller), over the key findings.
@@ -357,7 +360,12 @@ function ProgressWords({ line, now, height, textRef }: { line: LineState; now: n
         {titles ? <Text style={[styles.progressTitle, { color: c.text }]}>{titles}</Text> : null}
       </Text>
       <View style={styles.progressFound}>
-        <Text style={[styles.progressSub, { color: found.length || alerts.length ? c.text2 : c.text3 }]} numberOfLines={foundLines}>
+        <Text
+          style={[styles.progressSub, { color: found.length || alerts.length ? c.text2 : c.text3 }]}
+          numberOfLines={foundLines}
+          // How far down the block the words reach, for the spheres in its middle.
+          onLayout={onBottom ? (e) => onBottom(titleLines * PROGRESS.title + 3 + e.nativeEvent.layout.height) : undefined}
+        >
           {alerts.map((a, i) => (
             <Text key={`alert${i}`} style={{ color: c.text }}>
               <Text style={[styles.progressLabel, { color: c.tone[a.tone] }]}>{`${alertMark(a.tone)} ${a.label}: `}</Text>
@@ -381,9 +389,33 @@ function ProgressWords({ line, now, height, textRef }: { line: LineState; now: n
         <Text style={[styles.progressSub, styles.progressStatus, styles.progressFill, { color: c.text3 }]} numberOfLines={1}>
           {progressStatus(line, now)}
         </Text>
-        <Orbs reduceMotion={reduceMotion} scale={0.3} />
       </View>
     </View>
+  );
+}
+
+/**
+ * The three spheres circling their ring in the middle of the in-progress block, behind its words
+ * (the owner asked for this in December 2026, in place of small ones at the end of the last line):
+ * at full strength while the middle is empty, and at half (`BLOCK.orbsUnder`) once the key findings
+ * have come down to them (`reached`), so the words over them stay easy to read. Still with Reduce Motion.
+ */
+function BlockOrbs({ reached, reduceMotion }: { reached: boolean; reduceMotion: boolean }) {
+  const strength = useRef(new Animated.Value(reached ? BLOCK.orbsUnder : 1)).current;
+  useEffect(() => {
+    const to = reached ? BLOCK.orbsUnder : 1;
+    if (reduceMotion) {
+      strength.setValue(to);
+      return;
+    }
+    const fade = Animated.timing(strength, { toValue: to, duration: BLOCK.orbsFadeMs, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
+    fade.start();
+    return () => fade.stop();
+  }, [reached, reduceMotion, strength]);
+  return (
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.blockOrbs, { opacity: strength }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <Orbs reduceMotion={reduceMotion} scale={BLOCK.orbs} />
+    </Animated.View>
   );
 }
 
@@ -868,9 +900,10 @@ const PROGRESS = { title: 20, titleLines: 2, sub: 19, x: 24 };
 /**
  * The in-progress block: a third of HQ's page (the owner asked for this in December 2026), no
  * shorter or taller than these; its padding; how long it takes to open and close (ms); and the most
- * of its width the portrait takes.
+ * of its width the portrait takes. The spheres spinning in its middle: how big (of the full ring),
+ * how strong once the words have reached them, and how long that fade takes (ms).
  */
-const BLOCK = { min: 170, max: 300, pad: 10, openMs: 520, portrait: 0.34 };
+const BLOCK = { min: 170, max: 300, pad: 10, openMs: 520, portrait: 0.34, orbs: 0.6, orbsUnder: 0.5, orbsFadeMs: 700 };
 /** The words' height as the block last drew them, for the words moving into the list (`ArrivingLine`). */
 let shownWordsH = BLOCK.min - 2 * BLOCK.pad;
 
@@ -882,6 +915,8 @@ export const styles = StyleSheet.create({
   // The in-progress block: a third of the page, on glass, the portrait on its left and the words beside it.
   block: { borderRadius: 14, borderWidth: 1, padding: BLOCK.pad },
   blockRow: { flex: 1, flexDirection: "row", gap: 8 },
+  // The spheres, in the middle of the block, behind its words.
+  blockOrbs: { alignItems: "center", justifyContent: "center" },
   // The portrait of what's being reviewed: upright (3:4), as tall as the block's words.
   blockPortrait: { borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   // With no review in progress: nothing (VoiceOver still says so).
