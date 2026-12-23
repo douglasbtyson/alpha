@@ -64,6 +64,9 @@ function useScreenLook() {
   return { backgroundColor: withAlpha(c.glass.tint, c.isDark ? 0.3 : 0.36), borderColor: withAlpha(edge, c.isDark ? 0.7 : 0.8) };
 }
 
+/** The name over HQ's Trending feed (shown in capitals, like Recent Reviews'). */
+export const FOR_YOU = "For You";
+
 /** Where the list's screen starts on the page: just over its first row (points from the top of the list, before any scrolling). */
 export function listScreenTop(headerH: number, padTop = LIST.padTop): number {
   return padTop + headerH + LIST.gap - SCREEN.out;
@@ -134,6 +137,12 @@ export function HqHeader({
       ) : null}
       {/* The first thing on HQ's own section, over the Trending feed (the owner asked for it in December 2026). */}
       {server && recent ? <RecentReviews rows={recent} onOpen={onOpen} views={views} arrive={arrive} /> : null}
+      {/* The Trending feed's name, over its screen, in Recent Reviews' lettering (the owner asked for "FOR YOU" on December 20, 2026). */}
+      {server && section === "hq" ? (
+        <Text style={[styles.recentTitle, styles.forYou, { color: c.text3 }]} accessibilityRole="header">
+          {FOR_YOU}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -185,9 +194,9 @@ export function RecentReviews({
           </Text>
         ) : null}
       </View>
-      {/* Its own screen, whose edge is the window's border: the rows scroll inside it. */}
-      <View>
-      <View pointerEvents="none" style={[styles.recentScreen, screen]} />
+      {/* Its own screen, whose edge is the window's border: every row lives inside it, and is cut off at its edge as it scrolls (the owner asked for this on December 20, 2026). */}
+      <View style={styles.recentFrame}>
+      <View style={[styles.recentScreen, screen]}>
       {rows.length ? (
         <ScrollView
           ref={win as never}
@@ -207,6 +216,7 @@ export function RecentReviews({
       ) : (
         <Text style={[styles.recentNone, { color: c.text3 }]}>{RECENT.none}</Text>
       )}
+      </View>
       {/* Arrows on the window's edges, wherever there are more reviews that way. */}
       {scrolls && shown.above ? <MoreArrow up reduceMotion={reduceMotion} /> : null}
       {scrolls && shown.below ? <MoreArrow reduceMotion={reduceMotion} /> : null}
@@ -245,9 +255,14 @@ function MoreArrow({ up = false, reduceMotion }: { up?: boolean; reduceMotion: b
   );
 }
 
-/** A review's row as tall as it usually is, until it's measured, and the room over the first row for a new review's sparkle (points). */
+/**
+ * A review's row as tall as it usually is, until it's measured; the room over the first row, and
+ * `RECENT_IN` on each side of the rows, inside the screen's edge: enough for a new review's sparkle
+ * and the rows' glow, so nothing reaches past the screen (points).
+ */
 const RECENT_ROW = 38;
-const RECENT_PAD = 10;
+const RECENT_PAD = 13;
+const RECENT_IN = 12;
 
 /** How tall the in-progress block is: a third of HQ's page (the owner asked for this in December 2026), within reason. */
 export function blockHeight(pageH: number): number {
@@ -1000,14 +1015,16 @@ export const styles = StyleSheet.create({
   recentArrow: { width: 34, height: 18, borderRadius: 9, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   recentArrowMark: { fontSize: 13, lineHeight: 15, fontWeight: "800" },
   recentTitle: { fontSize: 11.5, fontWeight: "800", lineHeight: 15, letterSpacing: 0.6, textTransform: "uppercase", paddingLeft: 4 },
-  // (Wider than the rows by the room a new review's sparkle takes at their top-left corner, which the window would otherwise cut off.)
-  recentWindow: { marginHorizontal: -8, flexGrow: 0 },
-  recentRows: { paddingHorizontal: 8, paddingTop: RECENT_PAD, paddingBottom: SLAB_EDGE + 1, gap: LIST.gap },
-  // The window's screen: as wide as the window (which reaches 8 points past the rows on each side).
-  recentScreen: { position: "absolute", top: 0, bottom: 0, left: -SCREEN.out, right: -SCREEN.out, borderRadius: SCREEN.radius, borderWidth: SCREEN.edge },
+  recentWindow: { flexGrow: 0 },
+  recentRows: { paddingHorizontal: RECENT_IN, paddingTop: RECENT_PAD, paddingBottom: SLAB_EDGE + 6, gap: LIST.gap },
+  // The window's screen: a little wider than the list, like the main list's, with the rows inside its edge; what scrolls past its edge is cut off there.
+  recentFrame: { marginHorizontal: -SCREEN.out },
+  recentScreen: { borderRadius: SCREEN.radius, borderWidth: SCREEN.edge, overflow: "hidden" },
+  // The name over the Trending feed, like Recent Reviews' own.
+  forYou: { marginTop: 8, marginBottom: -4 },
   // The main list's screen: its bottom edge is below the page.
   listScreen: { position: "absolute", top: 0, bottom: -40, left: LIST.padX - SCREEN.out, right: LIST.padX - SCREEN.out, borderRadius: SCREEN.radius, borderWidth: SCREEN.edge },
-  recentNone: { fontSize: 14, lineHeight: 19, paddingLeft: 4, paddingVertical: 6 },
+  recentNone: { fontSize: 14, lineHeight: 19, paddingHorizontal: RECENT_IN, paddingVertical: 8 },
   search: { flexDirection: "row", alignItems: "center", gap: 8, height: 40, borderRadius: 20, borderWidth: 1, paddingLeft: 13, paddingRight: 10 },
   lens: { width: 16, height: 16 },
   lensRing: { position: "absolute", left: 0, top: 0, width: 11.5, height: 11.5, borderRadius: 6, borderWidth: 2 },
