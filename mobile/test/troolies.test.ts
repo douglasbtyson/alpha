@@ -255,23 +255,23 @@ describe("what Troolies keeps", () => {
     return r;
   };
   it("counts days in a row, once a day", () => {
-    let p = afterFlight(EMPTY, landedRun("2027-01-05"));
+    let p = afterFlight(EMPTY, landedRun("2027-01-05"), "2027-01-05");
     expect(p.streak).toEqual({ n: 1, last: "2027-01-05", best: 1 });
     const first = p.days["2027-01-05"]!;
     // (January 5's golden bubble is at the second stop.)
     expect(first.grid).toBe("🟢🟡💥🟢🎯🟢💥🌟");
-    p = afterFlight(p, landedRun("2027-01-05"));
+    p = afterFlight(p, landedRun("2027-01-05"), "2027-01-05");
     expect(p.streak.n).toBe(1);
     expect(p.days["2027-01-05"]).toEqual(first);
-    p = afterFlight(p, landedRun("2027-01-06"));
+    p = afterFlight(p, landedRun("2027-01-06"), "2027-01-06");
     expect(p.streak.n).toBe(2);
     expect(streakNow(p, "2027-01-06")).toBe(2);
     expect(streakNow(p, "2027-01-07")).toBe(2);
     expect(streakNow(p, "2027-01-08")).toBe(0);
-    p = afterFlight(p, landedRun("2027-01-09"));
+    p = afterFlight(p, landedRun("2027-01-09"), "2027-01-09");
     expect(p.streak).toEqual({ n: 1, last: "2027-01-09", best: 2 });
     // A free flight earns points but isn't the day's.
-    const free = afterFlight(EMPTY, landedRun("2027-01-05", "free"));
+    const free = afterFlight(EMPTY, landedRun("2027-01-05", "free"), "2027-01-05");
     expect(free.days).toEqual({});
     expect(free.streak.n).toBe(0);
     expect(free.points).toBeGreaterThan(0);
@@ -299,7 +299,7 @@ describe("what Troolies keeps", () => {
     expect(p.points).toBe(50);
   });
   it("reads back what it kept, and shrugs off anything broken", () => {
-    const p = afterFlight(afterStop(EMPTY, deck.claims[1]!, false, "2027-01-05"), landedRun("2027-01-05"));
+    const p = afterFlight(afterStop(EMPTY, deck.claims[1]!, false, "2027-01-05"), landedRun("2027-01-05"), "2027-01-05");
     expect(readProgress(JSON.stringify(p))).toEqual(p);
     expect(readProgress(null)).toBe(EMPTY);
     expect(readProgress("{oops")).toBe(EMPTY);
@@ -327,7 +327,7 @@ describe("what Troolies keeps", () => {
     while (!landed(r)) r = stopDone(answer(r, true, 1).run, { ok: true, points: 1 });
     expect(resumed(withOpen(p, r), "daily", "2027-01-05", find)).toBeNull();
     // Its landing can be looked at again that day.
-    const after = readProgress(JSON.stringify(afterFlight(withOpen(p, r), r)));
+    const after = readProgress(JSON.stringify(afterFlight(withOpen(p, r), r, r.day)));
     expect(after.open).toEqual({});
     expect(landedOn(after, "2027-01-05", find)).toEqual(r);
     expect(landedOn(after, "2027-01-06", find)).toBeNull();
@@ -355,15 +355,15 @@ describe("what Troolies keeps", () => {
     const left = readProgress(JSON.stringify(withOpen(EMPTY, r)));
     expect(left.open.daily?.at).toBe(8);
     // Also the day after: it was flown on its own day.
-    const p = landLeft(left, find);
-    expect(p).toEqual(afterFlight(EMPTY, r));
+    const p = landLeft(left, find, "2027-01-06");
+    expect(p).toEqual(afterFlight(EMPTY, r, "2027-01-05"));
     expect(p.streak.last).toBe("2027-01-05");
-    expect(landLeft(p, find)).toBe(p);
+    expect(landLeft(p, find, "2027-01-06")).toBe(p);
     // One of its stories gone in an update: it's let go.
-    expect(landLeft(left, () => null)).toEqual(EMPTY);
+    expect(landLeft(left, () => null, "2027-01-06")).toEqual(EMPTY);
     // One still under way stays as it is.
     const half = withOpen(EMPTY, { ...r, at: 3, marks: r.marks.slice(0, 3) });
-    expect(landLeft(half, find)).toBe(half);
+    expect(landLeft(half, find, "2027-01-06")).toBe(half);
   });
   it("ranks by points over time", () => {
     expect(rankOf(0)).toMatchObject({ name: "Rookie", next: "Spotter", share: 0 });

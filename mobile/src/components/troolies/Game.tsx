@@ -5,7 +5,7 @@ import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fres
 import { comingUp, dailyFlight, dayOf, freeFlight, rushClaims } from "../../lib/troolies/flight";
 import { canRush, startRun, type Run, type RushRun } from "../../lib/troolies/game";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
-import type { LookId } from "../../lib/troolies/looks";
+import { dressed, type LookId } from "../../lib/troolies/looks";
 import { afterFlight, afterRush, afterStop, landLeft, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
 import { currentProgress, keepProgress, loadProgress, useProgress } from "../../lib/troolies/store";
 import type { Claim, Deck, Story } from "../../lib/troolies/types";
@@ -94,7 +94,7 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
   };
   const home = () => go({ name: "home" });
   const looks = () => go({ name: "looks" });
-  const wear = useCallback((id: LookId | "none" | null) => keepProgress((p) => (p.wear === id ? p : { ...p, wear: id })), []);
+  const wear = useCallback((id: LookId | "none" | null) => keepProgress((p) => dressed(p, id)), []);
 
   const flyDaily = () => {
     if (flown) {
@@ -148,13 +148,13 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
           onShake={jolt}
           onLand={(run) => {
             const before = currentProgress();
-            keepProgress((p) => afterFlight(p, run));
+            keepProgress((p) => afterFlight(p, run, dayOf(new Date())));
             setPlace({ name: "landing", run, before });
             setN((k) => k + 1);
           }}
           onLeave={() => {
             // Left on the last story, with everything answered: it has landed all the same.
-            keepProgress((p) => landLeft(p, find));
+            keepProgress((p) => landLeft(p, find, dayOf(new Date())));
             home();
           }}
         />
@@ -184,7 +184,7 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
 
   // A flight the iPhone closed the app on, with only its landing left, lands now.
   useEffect(() => {
-    void loadProgress().then(() => keepProgress((p) => landLeft(p, (id) => storyOf(withFresh(BUILT_IN, NO_FRESH, p.kept), id))));
+    void loadProgress().then(() => keepProgress((p) => landLeft(p, (id) => storyOf(withFresh(BUILT_IN, NO_FRESH, p.kept), id), dayOf(new Date()))));
   }, []);
 
   // The first time in, the stars are already moving.

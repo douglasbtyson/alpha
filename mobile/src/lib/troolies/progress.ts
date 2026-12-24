@@ -45,8 +45,9 @@ export interface Progress {
   last: OpenFlight | null;
   /** Your server's own stories that you uncovered, in full: they stay in your sky once their week is over. */
   kept: Story[];
-  /** Oo's looks you've earned, in the order they came (looks.ts); the one it has on ("none": nothing, by choice; null: nothing chosen yet), and how many there were when you last looked at them. */
+  /** Oo's looks you've earned, in the order they came (looks.ts), and the day the newest one did; the one you chose ("none": nothing, by choice; null: Oo dresses itself), and how many there were when you last looked at them. */
   looks: LookId[];
+  lastLook: string | null;
   wear: LookId | "none" | null;
   seen: number;
 }
@@ -70,6 +71,7 @@ export const EMPTY: Progress = {
   last: null,
   kept: [],
   looks: [],
+  lastLook: null,
   wear: null,
   seen: 0,
 };
@@ -102,8 +104,7 @@ export function readProgress(text: string | null | undefined): Progress {
   }
   const last = d.streak?.last;
   const looks = Array.isArray(d.looks) ? [...new Set(d.looks.filter(isLook))] : [];
-  // Kept before there were looks, or before one of them was added: what was already done counts.
-  return withLooks({
+  const kept: Progress = {
     v: 1,
     met,
     days,
@@ -119,9 +120,12 @@ export function readProgress(text: string | null | undefined): Progress {
     last: d.last && d.last.at === d.last.ids?.length ? flightFrom("daily", d.last) : null,
     kept: keptFrom(d.kept),
     looks,
+    lastLook: DAY.test(String(d.lastLook)) ? d.lastLook! : null,
     wear: d.wear === "none" || (isLook(d.wear) && looks.includes(d.wear)) ? d.wear : null,
     seen: Math.min(looks.length, num(d.seen)),
-  });
+  };
+  // Kept before there were looks, or before one of them was added: what was already done counts.
+  return withLooks(kept, null);
 }
 
 /** The server's stories you uncovered, checked like new ones. */
@@ -189,15 +193,15 @@ export function resumed(p: Progress, mode: Mode, day: string, find: (id: string)
 /**
  * Lands the flights whose every stop was answered but that were left before their landing (the ✕ on
  * the last story, or the iPhone closing the app there): the points, the day and the streak still
- * count. The same progress when there are none.
+ * count. The same progress when there are none. `today`: the day it is now.
  */
-export function landLeft(p: Progress, find: (id: string) => Story | null): Progress {
+export function landLeft(p: Progress, find: (id: string) => Story | null, today: string): Progress {
   let next = p;
   for (const mode of ["daily", "free"] as const) {
     const o = next.open[mode];
     if (!o || !answered(o)) continue;
     const run = unpacked(o, find);
-    next = run ? afterFlight(next, run) : { ...next, open: without(next.open, mode) };
+    next = run ? afterFlight(next, run, today) : { ...next, open: without(next.open, mode) };
   }
   return next;
 }
@@ -230,11 +234,11 @@ function withTrick(tricks: Progress["tricks"], story: Story | undefined, ok: boo
 export function afterStop(p: Progress, story: Story, ok: boolean, day: string, off?: number): Progress {
   const kept = story.fresh && !p.kept.some((s) => s.id === story.id) ? [...p.kept, story].slice(-MAX_KEPT) : p.kept;
   const exacts = p.exacts + (story.kind === "warp" && off === 0 ? 1 : 0);
-  return withLooks({ ...p, met: withMet(p, story.id, ok, day), tricks: withTrick(p.tricks, story, ok), kept, exacts });
+  return withLooks({ ...p, met: withMet(p, story.id, ok, day), tricks: withTrick(p.tricks, story, ok), kept, exacts }, day);
 }
 
-/** The flight has landed. The day's flight counts for the streak and keeps its first score; flown again, it's only for fun. */
-export function afterFlight(p: Progress, run: Run): Progress {
+/** The flight has landed, `today`. The day's flight counts for the streak, on its own day, and keeps its first score; flown again, it's only for fun. */
+export function afterFlight(p: Progress, run: Run, today: string): Progress {
   const score = finalScore(run);
   const first = run.mode === "daily" && !p.days[run.day];
   let streak = p.streak;
@@ -254,7 +258,9 @@ export function afterFlight(p: Progress, run: Run): Progress {
       last: first ? packed(run) : p.last,
       open: without(p.open, run.mode),
     },
-    run.day,
+    // (A free flight may have been left partway days ago.)
+    run.mode === "daily" ? run.day : today,
+    true,
   );
 }
 
@@ -265,7 +271,7 @@ export function afterRush(p: Progress, r: RushRun, storyFor: (id: string) => Sto
     const s = storyFor(a.id);
     if (s) next = afterStop(next, s, a.ok, day);
   }
-  return withLooks({ ...next, points: next.points + r.score, best: { ...next.best, rush: Math.max(next.best.rush, r.score), rushRight: Math.max(next.best.rushRight, r.right) } });
+  return withLooks({ ...next, points: next.points + r.score, best: { ...next.best, rush: Math.max(next.best.rush, r.score), rushRight: Math.max(next.best.rushRight, r.right) } }, day);
 }
 
 /** The ranks, by points over time. */

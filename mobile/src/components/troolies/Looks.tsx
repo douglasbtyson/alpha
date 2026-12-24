@@ -44,7 +44,8 @@ export function Looks({ l, still, progress, today, onWear, onSeen, onHome }: { l
   const top = l.hud.y + l.hud.h + (s ? 2 : 10);
   const feet = top + room + eye;
   const words = feet + (s ? 26 : 40);
-  const wordsH = s ? 92 : 112;
+  // Room for the longest of them, so the grid stays put; larger text pushes it down.
+  const wordsH = s ? 116 : 122;
   const grid = l.left + 16;
   const tile = Math.floor((l.cw - 32 - GAP * (ACROSS - 1)) / ACROSS);
 
@@ -80,40 +81,42 @@ export function Looks({ l, still, progress, today, onWear, onSeen, onHome }: { l
         <Oo size={fit.eye} still={still} mood={mood} wear={at} color={has ? undefined : LOCKED.oo} ink={has ? null : LOCKED.ink} />
       </Animated.View>
 
-      <View pointerEvents="none" accessible accessibilityLiveRegion="polite" style={{ position: "absolute", left: l.left + 22, width: l.cw - 44, top: words, height: wordsH, alignItems: "center" }}>
-        <BigType text={(look?.name ?? "Just Oo").toUpperCase()} size={s ? 17 : 20} color={!has ? "#8fa0c8" : look ? GOLD : N.accent} glow={has} silent />
-        {look && p && !has ? (
-          <>
-            <Text maxFontSizeMultiplier={1.15} style={[styles.line, { color: "#ffffff" }]}>
-              {toEarn(look, progress)}
-            </Text>
-            {look.trick ? <Text maxFontSizeMultiplier={1.15} style={styles.tip}>{TRICKS[look.trick].tip}</Text> : p.goal > 1 ? <View style={{ marginTop: 9 }}><Dots have={p.have} goal={p.goal} /></View> : null}
-          </>
-        ) : (
-          <>
-            <Text maxFontSizeMultiplier={1.15} style={[styles.line, { color: "#ffffff" }]}>
-              {look?.line ?? "A classic. Goes with everything."}
-            </Text>
-            {look?.trick ? (
-              <Text maxFontSizeMultiplier={1.15} style={styles.tip}>
-                <Text style={{ color: mix(N.hue.violet, "#ffffff", 0.45), fontWeight: "800" }}>{TRICKS[look.trick].name}: </Text>
-                {TRICKS[look.trick].tip}
+      <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, top: words, bottom: 0 }}>
+        <View pointerEvents="none" accessible accessibilityLiveRegion="polite" style={{ marginLeft: l.left + 22, width: l.cw - 44, minHeight: wordsH, alignItems: "center" }}>
+          <BigType text={(look?.name ?? "Just Oo").toUpperCase()} size={s ? 17 : 20} color={!has ? "#8fa0c8" : look ? GOLD : N.accent} glow={has} silent />
+          {look && p && !has ? (
+            <>
+              <Text maxFontSizeMultiplier={1.15} style={[styles.line, { color: "#ffffff" }]}>
+                {toEarn(look, progress)}
               </Text>
-            ) : look ? (
-              <Text maxFontSizeMultiplier={1.15} style={styles.tip}>
-                {look.how}
+              {look.trick ? <Text maxFontSizeMultiplier={1.15} style={styles.tip}>{TRICKS[look.trick].tip}</Text> : p.goal > 1 ? <View style={{ marginTop: 9 }}><Dots have={p.have} goal={p.goal} /></View> : null}
+            </>
+          ) : (
+            <>
+              <Text maxFontSizeMultiplier={1.15} style={[styles.line, { color: "#ffffff" }]}>
+                {look?.line ?? "A classic. Goes with everything."}
               </Text>
-            ) : null}
-          </>
-        )}
-      </View>
+              {look?.trick ? (
+                <Text maxFontSizeMultiplier={1.15} style={styles.tip}>
+                  <Text style={{ color: mix(N.hue.violet, "#ffffff", 0.45), fontWeight: "800" }}>{TRICKS[look.trick].name}: </Text>
+                  {TRICKS[look.trick].tip}
+                </Text>
+              ) : look ? (
+                <Text maxFontSizeMultiplier={1.15} style={styles.tip}>
+                  {look.how}
+                </Text>
+              ) : null}
+            </>
+          )}
+        </View>
 
-      <ScrollView style={{ position: "absolute", left: 0, right: 0, top: words + wordsH, bottom: 0 }} contentContainerStyle={{ paddingLeft: grid, paddingTop: 8, paddingBottom: Math.max(l.bottom, 14) + 14, flexDirection: "row", flexWrap: "wrap", gap: GAP, width: grid + (tile + GAP) * ACROSS }} showsVerticalScrollIndicator={false}>
-        {tiles.map((k) => {
-          const q = k ? lookProgress(k, progress) : null;
-          return <Tile key={k?.id ?? "none"} look={k} size={tile} earned={!q || q.earned} here={!k || !q || q.earned || inItsDays(k, today)} have={q?.have ?? 0} goal={q?.goal ?? 0} on={(k?.id ?? null) === worn} picked={(k?.id ?? null) === at} onPick={pick} />;
-        })}
-      </ScrollView>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingLeft: grid, paddingTop: 8, paddingBottom: Math.max(l.bottom, 14) + 14, flexDirection: "row", flexWrap: "wrap", gap: GAP, width: grid + (tile + GAP) * ACROSS }} showsVerticalScrollIndicator={false}>
+          {tiles.map((k) => {
+            const q = k ? lookProgress(k, progress) : null;
+            return <Tile key={k?.id ?? "none"} look={k} size={tile} earned={!q || q.earned} here={!k || !q || q.earned || inItsDays(k, today)} have={q?.have ?? 0} goal={q?.goal ?? 0} on={(k?.id ?? null) === worn} picked={(k?.id ?? null) === at} onPick={pick} />;
+          })}
+        </ScrollView>
+      </View>
     </View>
   );
 }

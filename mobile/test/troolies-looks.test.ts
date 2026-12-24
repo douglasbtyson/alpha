@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { startRun, type Mark, type Run } from "../src/lib/troolies/game";
-import { FEAT_LOOKS, LOOKS, TRICK_LOOKS, fitted, inItsDays, isLook, lookFor, lookOf, lookProgress, newLooks, seasonLook, toEarn, withLooks, wornOn } from "../src/lib/troolies/looks";
+import { FEAT_LOOKS, LOOKS, TRICK_LOOKS, dressed, fitted, inItsDays, isLook, lookFor, lookOf, lookProgress, newLooks, seasonLook, toEarn, withLooks, wornOn } from "../src/lib/troolies/looks";
 import { EMPTY, afterFlight, afterRush, afterStop, readProgress, type Progress } from "../src/lib/troolies/progress";
 import { BUILT_IN, storiesOf } from "../src/lib/troolies/deck";
 import { TRICK_IDS } from "../src/lib/troolies/tricks";
@@ -52,7 +52,7 @@ describe("Oo's looks", () => {
     expect(wornOn(there, DAY)).toBe("third");
     expect(newLooks(almost, there)).toEqual(["third"]);
     // It isn't earned twice, and what was chosen since stays on.
-    const chosen: Progress = { ...there, wear: "none" };
+    const chosen = dressed(there, "none");
     const more = caught(chosen, "ai", 3, 50);
     expect(more.looks).toEqual(["third"]);
     expect(wornOn(more, DAY)).toBeNull();
@@ -70,10 +70,10 @@ describe("Oo's looks", () => {
     expect(wornOn(all, DAY)).toBe("sleuth");
   });
   it("gives the others for landing, a perfect flight, an exact year, a hot Rush, a week in a row and a hundred stories", () => {
-    const first = afterFlight(EMPTY, run({}, [{}, { ok: false }]));
+    const first = afterFlight(EMPTY, run({}, [{}, { ok: false }]), DAY);
     expect(first.looks).toEqual(["cap"]);
     expect(first.perfects).toBe(0);
-    const perfect = afterFlight(first, run({ mode: "free" }));
+    const perfect = afterFlight(first, run({ mode: "free" }), DAY);
     expect(newLooks(first, perfect)).toEqual(["crown"]);
     // The exact year counts the moment it's hit, not on landing.
     const when: Story = { ...troo("w"), kind: "warp", year: 1999, from: 1950, to: 2026 } as never;
@@ -82,12 +82,12 @@ describe("Oo's looks", () => {
     const exact = afterStop(first, when, true, DAY, 0);
     expect(exact.exacts).toBe(1);
     expect(newLooks(first, exact)).toEqual(["monocle"]);
-    expect(afterFlight(exact, run({ mode: "free" }, [{ kind: "warp", off: 0 }, { ok: false }])).exacts).toBe(1);
+    expect(afterFlight(exact, run({ mode: "free" }, [{ kind: "warp", off: 0 }, { ok: false }]), DAY).exacts).toBe(1);
     const rush = (right: number) => afterRush(first, { score: 1000, right, longest: 3, answered: [], missed: [] } as never, () => null, DAY);
     expect(rush(14).looks).toEqual(["cap"]);
     expect(newLooks(first, rush(15))).toEqual(["flames"]);
     let week = EMPTY;
-    for (let i = 0; i < 7; i++) week = afterFlight(week, run({ day: `2027-03-1${i}` }, [{}, { ok: false }]));
+    for (let i = 0; i < 7; i++) week = afterFlight(week, run({ day: `2027-03-1${i}` }, [{}, { ok: false }]), `2027-03-1${i}`);
     expect(week.looks).toEqual(["cap", "moon"]);
     let far = EMPTY;
     for (let i = 0; i < 99; i++) far = afterStop(far, troo(`x${i}`), i % 2 === 0, DAY);
@@ -105,20 +105,40 @@ describe("Oo's looks", () => {
     expect(seasonLook("2027-01-03")).toBeNull();
     expect(inItsDays({}, "2026-12-24")).toBe(false);
     expect(wornOn(EMPTY, "2026-12-24")).toBe("santa");
-    expect(wornOn({ wear: "none" }, "2026-12-24")).toBeNull();
-    expect(wornOn({ wear: "specs" }, "2026-12-24")).toBe("specs");
-    const eve = afterFlight(EMPTY, run({ day: "2026-12-24" }, [{}, { ok: false }]));
+    const eve = afterFlight(EMPTY, run({ day: "2026-12-24" }, [{}, { ok: false }]), "2026-12-24");
     expect(eve.looks).toEqual(["cap", "santa"]);
-    expect(wornOn(eve, "2027-07-04")).toBe("santa");
     // A stop on its own doesn't: it takes a landing.
     expect(afterStop(EMPTY, troo("a"), true, "2026-12-24").looks).toEqual([]);
+    // A free flight counts on the day it lands, whenever it set off; the day's flight on its own day.
+    const free = run({ mode: "free", day: "2026-12-17" }, [{}, { ok: false }]);
+    expect(afterFlight(EMPTY, free, "2026-12-20").looks).toEqual(["cap", "santa"]);
+    expect(afterFlight(EMPTY, { ...free, day: "2026-12-26" }, "2027-01-10").looks).toEqual(["cap"]);
+    expect(afterFlight(EMPTY, run({ day: "2026-12-26" }, [{}, { ok: false }]), "2026-12-28").looks).toEqual(["cap", "santa"]);
+  });
+  it("dresses itself for each season as it comes, also with looks earned, until you choose", () => {
+    const eve = afterFlight(EMPTY, run({ day: "2026-12-24" }, [{}, { ok: false }]), "2026-12-24");
+    expect(["2026-12-26", "2026-12-28", "2026-12-31", "2027-01-05", "2027-12-20"].map((day) => wornOn(eve, day))).toEqual(["santa", "cap", "party", "cap", "santa"]);
+    // Something new earned while a season is on goes over the season's, and stays when it's over.
+    const tall = afterStop({ ...eve, tricks: { stretched: [4, 0] } }, lie("tall", "stretched"), true, "2026-12-25");
+    expect(newLooks(eve, tall)).toEqual(["tall"]);
+    expect(["2026-12-25", "2026-12-31", "2027-01-05", "2027-12-20"].map((day) => wornOn(tall, day))).toEqual(["tall", "party", "tall", "santa"]);
+    // Taking the season's again, from the looks page, before it's earned.
+    expect(wornOn(dressed({ ...tall, looks: ["cap", "tall"] }, null), "2026-12-25")).toBe("santa");
+    // Chosen by hand, it stays on whatever the season; so does nothing at all.
+    for (const day of ["2026-12-25", "2026-12-31", "2027-07-04"]) {
+      expect(wornOn(dressed(eve, "santa"), day)).toBe("santa");
+      expect(wornOn(dressed(tall, "cap"), day)).toBe("cap");
+      expect(wornOn(dressed(tall, "none"), day)).toBeNull();
+    }
+    // Until something new is earned: Oo has to try it on.
+    expect(wornOn(caught(dressed(eve, "none"), "quote", 2), DAY)).toBe("stache");
   });
   it("says how far along each one is, and what's left to do", () => {
     const p = caught(EMPTY, "swapped", 1);
     expect(lookProgress(lookOf("specs"), p)).toEqual({ have: 1, goal: 3, earned: false });
-    expect(toEarn(lookOf("specs"), p)).toBe("Catch 2 more “Swapped photo” lies and it’s yours.");
-    expect(toEarn(lookOf("specs"), caught(p, "swapped", 1, 8))).toBe("Catch 1 more “Swapped photo” lie and it’s yours.");
-    expect(toEarn(lookOf("third"), EMPTY)).toBe("Catch 4 “Made with AI” lies and it’s yours.");
+    expect(toEarn(lookOf("specs"), p)).toBe("Catch 2 more “Swapped photo” lies.");
+    expect(toEarn(lookOf("specs"), caught(p, "swapped", 1, 8))).toBe("Catch 1 more “Swapped photo” lie.");
+    expect(toEarn(lookOf("third"), EMPTY)).toBe("Catch 4 “Made with AI” lies.");
     expect(toEarn(lookOf("flames"), { ...EMPTY, best: { ...EMPTY.best, rushRight: 9 } })).toBe("Get 15 right in one Rush. Best so far: 9.");
     expect(toEarn(lookOf("helmet"), p)).toBe("Uncover 100 stories. So far: 1.");
     expect(toEarn(lookOf("crown"), p)).toBe("Land a perfect flight.");
@@ -134,12 +154,17 @@ describe("Oo's looks", () => {
     expect(readProgress(JSON.stringify({ ...EMPTY, looks: ["crown"], wear: "cap" })).wear).toBeNull();
     expect(readProgress(JSON.stringify({ ...EMPTY, looks: ["crown"], wear: "none" })).wear).toBe("none");
     // Kept before there were looks: what was done already counts.
-    const { looks: _l, wear: _w, seen: _s, perfects: _p, exacts: _e, ...older } = { ...EMPTY, flights: 3, tricks: { quote: [2, 1] } };
-    expect(readProgress(JSON.stringify(older))).toMatchObject({ looks: ["stache", "cap"], wear: "cap", seen: 0, perfects: 0, exacts: 0 });
+    const { looks: _l, lastLook: _d, wear: _w, seen: _s, perfects: _p, exacts: _e, ...older } = { ...EMPTY, flights: 3, tricks: { quote: [2, 1] } };
+    const back = readProgress(JSON.stringify(older));
+    expect(back).toMatchObject({ looks: ["stache", "cap"], lastLook: null, wear: null, seen: 0, perfects: 0, exacts: 0 });
+    expect(wornOn(back, DAY)).toBe("cap");
+    expect(readProgress(JSON.stringify({ ...EMPTY, lastLook: "yesterday" })).lastLook).toBeNull();
   });
   it("changes nothing when there's nothing new", () => {
-    expect(withLooks(EMPTY)).toBe(EMPTY);
-    expect(withLooks(EMPTY, DAY)).toBe(EMPTY);
+    expect(withLooks(EMPTY, null)).toBe(EMPTY);
+    expect(withLooks(EMPTY, DAY, true)).toBe(EMPTY);
+    // In a season too, until a flight lands.
+    expect(withLooks(EMPTY, "2026-12-24")).toBe(EMPTY);
   });
   it("fits under whatever is over it: a tall hat makes Oo smaller, and no hat leaves it alone", () => {
     expect(fitted(54, 0, 16)).toEqual({ eye: 54, down: 0 });

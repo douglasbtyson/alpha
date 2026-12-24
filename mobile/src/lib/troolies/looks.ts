@@ -3,6 +3,7 @@
  * feats, and for the season. What each one takes, which are earned, and which one Oo has on. No React
  * Native imports, so it is unit-tested; Wear.tsx draws them.
  */
+import { daysBetween } from "./flight";
 import type { Progress } from "./progress";
 import { TRICKS } from "./tricks";
 import type { Trick } from "./types";
@@ -87,23 +88,36 @@ export function inItsDays(k: Pick<Look, "days">, day: string): boolean {
 /** The season's look on `day`, if there is one. */
 export const seasonLook = (day: string): LookId | null => FEAT_LOOKS.find((k) => inItsDays(k, day))?.id ?? null;
 
-/** What Oo has on: the one chosen ("none": nothing, by choice), else the season's. */
-export function wornOn(p: Pick<Progress, "wear">, day: string): LookId | null {
-  return p.wear === "none" ? null : (p.wear ?? seasonLook(day));
+/**
+ * What Oo has on. The one you chose ("none": nothing, by choice), if you did; else it dresses itself:
+ * in the season's, unless something new has been earned since the season began, and otherwise in the
+ * newest you've earned (last season's hat only in its own days).
+ */
+export function wornOn(p: Pick<Progress, "wear" | "looks" | "lastLook">, day: string): LookId | null {
+  if (p.wear) return p.wear === "none" ? null : p.wear;
+  const season = seasonLook(day);
+  if (season && !(p.lastLook && inItsDays(lookOf(season), p.lastLook) && daysBetween(p.lastLook, day) < 30)) return season;
+  return [...p.looks].reverse().find((id) => !lookOf(id).days || inItsDays(lookOf(id), day)) ?? null;
+}
+
+/** A look chosen by hand; null: whatever the season brings, whatever was earned since it began. */
+export function dressed(p: Progress, id: LookId | "none" | null): Progress {
+  return { ...p, wear: id, lastLook: id ? p.lastLook : null };
 }
 
 /**
- * Whatever has just been earned is kept, and the last of it put on. `day`: the day of a flight that
- * just landed, which keeps the season's look. The same progress when there's nothing new.
+ * Whatever has just been earned is kept, and Oo puts the last of it on, whatever was chosen before.
+ * `day`: the day it happened (null: some time before now); `landed`: a flight landed on it, which
+ * keeps the season's look. The same progress when there's nothing new.
  */
-export function withLooks(p: Progress, day?: string): Progress {
+export function withLooks(p: Progress, day: string | null, landed = false): Progress {
   let looks = p.looks;
   for (const k of LOOKS) {
     if (looks.includes(k.id)) continue;
     // (The looks just added count toward the one for having all ten.)
-    if (k.have({ ...p, looks }) >= k.goal || (day && inItsDays(k, day))) looks = [...looks, k.id];
+    if (k.have({ ...p, looks }) >= k.goal || (landed && day && inItsDays(k, day))) looks = [...looks, k.id];
   }
-  return looks === p.looks ? p : { ...p, looks, wear: looks[looks.length - 1]! };
+  return looks === p.looks ? p : { ...p, looks, wear: null, lastLook: day };
 }
 
 /** The looks `after` has that `before` didn't, in the order they came. */
@@ -121,7 +135,7 @@ export function lookProgress(k: Look, p: Counted): { have: number; goal: number;
 export function toEarn(k: Look, p: Counted): string {
   const { have, goal } = lookProgress(k, p);
   const left = goal - have;
-  if (k.trick) return `Catch ${left}${have ? " more" : ""} “${TRICKS[k.trick].name}” ${left === 1 ? "lie" : "lies"} and it’s yours.`;
+  if (k.trick) return `Catch ${left}${have ? " more" : ""} “${TRICKS[k.trick].name}” ${left === 1 ? "lie" : "lies"}.`;
   return goal > 1 && have ? `${k.how} ${k.best ? "Best so far:" : "So far:"} ${have}.` : k.how!;
 }
 
