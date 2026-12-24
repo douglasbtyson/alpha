@@ -7,12 +7,13 @@ import type { Layout } from "../../lib/troolies/layout";
 import { flickSide, leanOf } from "../../lib/troolies/space";
 import { TRICKS } from "../../lib/troolies/tricks";
 import type { Claim, Story } from "../../lib/troolies/types";
+import { commas } from "../../lib/troolies/share";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
 import { Close, Orb } from "./Hud";
-import { GOLD, LIE, MAX_TEXT, N, SPHERE_COLORS, TROO, sciFi } from "./look";
+import { GOLD, LIE, MAX_TEXT, N, SPHERE_COLORS, TROO, glowText, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useLater, useRolling } from "./motion";
 import { Oo, ooWidth, type OoMood } from "./Oo";
 import { StoryRow } from "./StoryRow";
@@ -293,7 +294,7 @@ function Going({ l, still, claims, onShake, onOver, onLeave }: { l: Layout; stil
         </View>
         <View style={{ position: "absolute", right: 16, top: 0, bottom: 0, justifyContent: "center", alignItems: "flex-end" }}>
           <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: "#ffffff", fontSize: 18 }]}>
-            {score.toLocaleString("en-US")}
+            {commas(score)}
           </Text>
           <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 11, marginTop: 1, opacity: times > 1 ? 1 : 0 }]}>{`×${times} STREAK`}</Text>
         </View>
@@ -435,11 +436,11 @@ function Over({ l, still, run, best, onAgain, onHome, find }: { l: Layout; still
       <ScrollView style={StyleSheet.absoluteFill} contentContainerStyle={{ paddingTop: l.hud.y + (l.small ? 40 : 62), paddingBottom: Math.max(l.bottom, 14) + 26, paddingLeft: l.left + 24, width: l.left + 24 + wide }} showsVerticalScrollIndicator={false}>
         <View style={{ alignItems: "center" }}>
           <Oo size={l.small ? 48 : 60} still={still} mood={record ? "wink" : "wow"} />
-          <Text allowFontScaling={false} accessibilityLabel={`${run.score} points`} style={[sciFi(loaded, 1), { color: "#ffffff", fontSize: l.small ? 50 : 62, lineHeight: l.small ? 62 : 76, marginTop: 14, textShadowColor: withAlpha(N.hue.sky, 0.8), textShadowRadius: 20, textShadowOffset: { width: 0, height: 0 } }]}>
-            {score.toLocaleString("en-US")}
+          <Text allowFontScaling={false} accessibilityLabel={`${run.score} points`} style={[sciFi(loaded, 1), { color: "#ffffff", fontSize: l.small ? 50 : 62, lineHeight: l.small ? 62 : 76 }, glowText(N.hue.sky, 20, 0.8, { top: 14 })]}>
+            {commas(score)}
           </Text>
           <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: record ? GOLD : N.text2, fontSize: 16.5, fontWeight: "700" }}>
-            {record ? "A new best" : best ? `Best: ${best.toLocaleString("en-US")}` : ""}
+            {record ? "A new best" : best ? `Best: ${commas(best)}` : ""}
           </Text>
           <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.text, fontSize: 16.5, lineHeight: 23, fontWeight: "600", marginTop: 8, textAlign: "center" }}>
             {run.right} right{run.longest > 2 ? `, ${run.longest} in a row` : ""}

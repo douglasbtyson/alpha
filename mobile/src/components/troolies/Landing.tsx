@@ -5,14 +5,14 @@ import { mix, withAlpha } from "../../lib/glass";
 import { SCORE, finalScore, perfect, spheresLit, verdictOn, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { gridOf, habits, rankOf, streakNow, type Progress } from "../../lib/troolies/progress";
-import { flightText } from "../../lib/troolies/share";
+import { commas, flightText } from "../../lib/troolies/share";
 import { TRICKS } from "../../lib/troolies/tricks";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
 import { Close } from "./Hud";
-import { GOLD, MAX_TEXT, N, SPHERE_COLORS, ball, sciFi } from "./look";
+import { GOLD, MAX_TEXT, N, SPHERE_COLORS, ball, glowText, sciFi } from "./look";
 import { from01, useArrive, useLater, useRolling } from "./motion";
 import { RankBar } from "./RankBar";
 import { StoryRow } from "./StoryRow";
@@ -83,8 +83,8 @@ export function Landing({ l, still: calm, run, before, progress, again, onAgain,
               );
             })}
           </View>
-          <Text allowFontScaling={false} accessibilityLabel={`${total} points`} style={[sciFi(loaded, 1), { color: "#ffffff", fontSize: l.small ? 42 : 52, lineHeight: l.small ? 52 : 64, marginTop: 4, textShadowColor: withAlpha(GOLD, 0.65), textShadowRadius: 18, textShadowOffset: { width: 0, height: 0 } }]}>
-            {score.toLocaleString("en-US")}
+          <Text allowFontScaling={false} accessibilityLabel={`${total} points`} style={[sciFi(loaded, 1), { color: "#ffffff", fontSize: l.small ? 42 : 52, lineHeight: l.small ? 52 : 64 }, glowText(GOLD, 18, 0.65, { top: 4 })]}>
+            {commas(score)}
           </Text>
           <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: best ? GOLD : N.text2, fontSize: 15, fontWeight: "700" }}>
             {best ? "Your best flight yet" : `${run.stops.length - missed} of ${run.stops.length} right${run.longest > 2 ? ` · ${run.longest} in a row` : ""}`}

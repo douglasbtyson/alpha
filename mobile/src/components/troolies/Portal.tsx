@@ -90,5 +90,5 @@ export function Portal({ size, color, word, mark, side, awake, still }: { size: 
 
 const styles = StyleSheet.create({
   word: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
-  mark: { fontWeight: "900", marginBottom: 1 },
+  mark: { fontWeight: "900" },
 });

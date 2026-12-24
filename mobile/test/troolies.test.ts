@@ -5,7 +5,7 @@ import { RUSH, SCORE, afterAnswer, answer, canRush, finalScore, landed, multipli
 import { layoutFor, trioTops, claimSize, COLUMN } from "../src/lib/troolies/layout";
 import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
 import { EMPTY, afterFlight, afterRush, afterStop, gridOf, habits, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen } from "../src/lib/troolies/progress";
-import { flightText, spheresText, storyText } from "../src/lib/troolies/share";
+import { commas, flightText, spheresText, storyText } from "../src/lib/troolies/share";
 import { GLOBE, NEAR_AT, WARP, constellation, cornerOf, cornerPose, flickSide, labeledYears, leanOf, makeShards, makeShells, nearness, overTurn, pointsPerYear, rolled, shellOpacity, starAt, starNear, starSpot, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
 import type { Claim, Deck, Trio } from "../src/lib/troolies/types";
@@ -347,6 +347,7 @@ describe("what Troolies keeps", () => {
   });
   it("shares a flight without giving an answer away, and a story whole", () => {
     expect(spheresText(2)).toBe("🔵🟢⚫");
+    expect([0, 999, 1000, 12345.4, 1234567].map(commas)).toEqual(["0", "999", "1,000", "12,345", "1,234,567"]);
     expect(flightText("2026-12-25", { score: 1840, lit: 3, grid: "🟢⚫" }, 2)).toBe("Troolies flight 2 · 1,840 points\n🟢⚫\nSpheres 🔵🟢🟣\n2 days in a row");
     expect(flightText("2026-12-24", { score: 90, lit: 0, grid: "⚫" }, 1)).not.toMatch(/in a row/);
     expect(storyText(deck.claims[0]!)).toMatch(/It's true\.\n\nP\. The true story\.\n\nS: https/);

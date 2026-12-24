@@ -8,6 +8,7 @@ import { dayOf } from "../../lib/troolies/flight";
 import { openTroolies } from "../../lib/troolies/panel";
 import { streakNow } from "../../lib/troolies/progress";
 import { useProgress } from "../../lib/troolies/store";
+import { commas } from "../../lib/troolies/share";
 import { feel } from "./feel";
 import { MAX_TEXT, N, SPHERE_COLORS, ball, sciFi } from "./look";
 import { Title, titleWidth } from "./Title";
@@ -30,7 +31,7 @@ export function TrooliesCard({ style }: { style?: StyleProp<ViewStyle> }) {
   const today = dayOf(new Date());
   const done = progress.days[today];
   const streak = streakNow(progress, today);
-  const line = done ? `Flown today: ${done.score.toLocaleString("en-US")} points` : streak ? `Day ${streak + 1} of your streak is ready` : "The truth is weirder.";
+  const line = done ? `Flown today: ${commas(done.score)} points` : streak ? `Day ${streak + 1} of your streak is ready` : "The truth is weirder.";
   const size = w ? Math.min(46, (w - 36) / (titleWidth(100) / 100)) : 0;
   const stars = useMemo(() => STARS.map((s, i) => <View key={i} style={{ position: "absolute", left: `${s.x * 100}%`, top: `${s.y * 100}%`, width: s.size, height: s.size, borderRadius: 2, backgroundColor: withAlpha("#ffffff", s.alpha) }} />), []);
   return (

@@ -166,6 +166,11 @@ node scripts/troolies/robot.mjs <folder>       # plays a whole flight in it, wit
 The page is the app's own code, with small stand-ins for the iPhone's parts: no haptics, and Share
 copies the words. Everything else about it (the flick, the sounds, what's kept) is real.
 
+Add `--debug` to the first for the robot's sake: a browser draws nearly anything, so then every style
+the game uses also goes through React Native's own code for iOS, every animation is held to what the
+iPhone's animation thread can run, and glowing text has to have room for its glow
+(`scripts/troolies/iphone.mjs`). The robot counts whatever an iPhone would leave out as a problem.
+
 **What only an iPhone can say**, and hadn't been tried on one when this was written: how it feels in the
 hand (the flick, the haptics), how smoothly it runs, how loud the sounds are, and VoiceOver.
 

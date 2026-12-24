@@ -6,12 +6,12 @@ import { flightNumber } from "../../lib/troolies/flight";
 import type { Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { streakNow, type Progress } from "../../lib/troolies/progress";
-import { flightText, spheresText } from "../../lib/troolies/share";
+import { commas, flightText, spheresText } from "../../lib/troolies/share";
 import type { Story } from "../../lib/troolies/types";
 import { feel } from "./feel";
 import { GlassButton } from "./Glass";
 import { Close } from "./Hud";
-import { GOLD, KIND_COLOR, LIE, MAX_TEXT, N, SPHERE_COLORS, TROO, ball, sciFi } from "./look";
+import { GOLD, KIND_COLOR, LIE, MAX_TEXT, N, SPHERE_COLORS, TROO, ball, glowText, sciFi } from "./look";
 import { from01, useArrive, useFloat } from "./motion";
 import { Planet } from "./Planet";
 import { RankBar } from "./RankBar";
@@ -134,7 +134,7 @@ export function Home({
               {done ? "FLOWN TODAY" : "TODAY'S FLIGHT"}
             </Text>
             <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), styles.on, { color: "#ffffff", fontSize: planet * (done ? 0.17 : 0.24), lineHeight: planet * 0.31 }]}>
-              {done ? done.score.toLocaleString("en-US") : n}
+              {done ? commas(done.score) : n}
             </Text>
             <Text allowFontScaling={false} style={[done ? null : sciFi(loaded, 1.2), styles.on, { fontSize: planet * (done ? 0.095 : 0.062) }]}>
               {done ? spheresText(done.lit) : open ? `STOP ${open.at + 1} OF ${open.stops.length}` : "TAP TO FLY"}
@@ -163,7 +163,7 @@ export function Home({
       </Animated.View>
 
       <View style={{ position: "absolute", left: l.left + 8, width: l.cw - 16, top: yMenu, flexDirection: "row", justifyContent: "space-evenly" }}>
-        <MenuOrb i={0} color={SPHERE_COLORS[0]} mark="60" title="RUSH" sub={progress.best.rush ? `Best ${progress.best.rush.toLocaleString("en-US")}` : "60 seconds"} label="Rush: as many as you can in 60 seconds" small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} disabled={!rush} onPress={onRush} />
+        <MenuOrb i={0} color={SPHERE_COLORS[0]} mark="60" title="RUSH" sub={progress.best.rush ? `Best ${commas(progress.best.rush)}` : "60 seconds"} label="Rush: as many as you can in 60 seconds" small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} disabled={!rush} onPress={onRush} />
         <MenuOrb i={1} color={SPHERE_COLORS[1]} mark="∞" title="FREE FLIGHT" sub={openFree ? `At stop ${openFree.at + 1}` : "Any time"} label={openFree ? "Go on with your free flight" : "Free flight: eight more stops, any time"} small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} onPress={onFree} />
         <MenuOrb i={2} color={SPHERE_COLORS[2]} mark="✦" title="MY SKY" sub={`${uncovered} of ${total}`} label={`My Sky: ${uncovered} of ${total} true stories uncovered`} small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} onPress={onSky} />
       </View>
@@ -214,7 +214,7 @@ function MenuOrb({ i, color, mark, title, sub, label, small, width, still, disab
 const styles = StyleSheet.create({
   streak: { position: "absolute", height: 30, borderRadius: 15, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderWidth: 1.2, borderColor: withAlpha(GOLD, 0.6), backgroundColor: withAlpha("#0b1220", 0.6) },
   tag: { color: N.text2, fontSize: 16.5, fontWeight: "600" },
-  on: { color: withAlpha("#ffffff", 0.92), textShadowColor: "rgba(0, 0, 0, 0.75)", textShadowRadius: 7, textShadowOffset: { width: 0, height: 1 } },
+  on: { color: withAlpha("#ffffff", 0.92), ...glowText("#000000", 7, 0.75, { down: 1 }) },
   under: { color: N.text2, fontSize: 15, fontWeight: "600" },
   inBall: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
   sub: { color: N.text2, fontSize: 13, marginTop: 2 },

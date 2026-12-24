@@ -4,6 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { multiplier, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
+import { commas } from "../../lib/troolies/share";
 import { Burst } from "./Burst";
 import { GOLD, KIND_COLOR, LIE, N, SPHERE_COLORS, ball, sciFi } from "./look";
 import { bounce, from01, glide, useRolling, useTurn } from "./motion";
@@ -65,7 +66,7 @@ export function Hud({ l, run, still, onClose }: { l: Layout; run: Run; still: bo
         <View style={styles.score}>
           <Animated.View style={{ alignItems: "flex-end", transform: [{ scale: from01(pulse, 1, 1.22, true) }] }}>
             <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 0.5), { color: "#ffffff", fontSize: 18 }]}>
-              {score.toLocaleString("en-US")}
+              {commas(score)}
             </Text>
           </Animated.View>
           <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: times > 1 ? GOLD : N.text3, fontSize: 11, marginTop: 1, opacity: times > 1 ? 1 : 0 }]}>

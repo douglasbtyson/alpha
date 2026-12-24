@@ -2,7 +2,7 @@
  * Plays whole flights of Troolies in a browser, as a check after a change (docs/troolies.md): it
  * flies in from Settings, answers every stop, and takes a picture of each kind of screen on the way.
  *
- *   node scripts/troolies/preview.mjs <folder>
+ *   node scripts/troolies/preview.mjs <folder> --debug
  *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--still]
  *
  * `--right` is the share of stops it gets right, `--still` turns Reduce Motion on, and the pictures

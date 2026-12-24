@@ -51,9 +51,14 @@ export function sciFi(loaded: boolean, spacing = 2) {
   return loaded ? { fontFamily: SCI_FI, letterSpacing: spacing } : { fontWeight: "900" as const, letterSpacing: spacing + 0.5 };
 }
 
-/** A soft glow around lettering. */
-export function glowText(color: string, radius = 10, alpha = 0.85) {
-  return { textShadowColor: withAlpha(color, alpha), textShadowOffset: { width: 0, height: 0 }, textShadowRadius: radius };
+/**
+ * A soft glow (or a shadow, `down` a little) around lettering, with the room it needs: iOS draws text
+ * only inside its own box, so a glow would otherwise end in a straight edge. The margins take that
+ * room back, so nothing around it moves; `top` is any space to leave above.
+ */
+export function glowText(color: string, radius = 10, alpha = 0.85, { down = 0, top = 0 } = {}) {
+  const room = radius + down;
+  return { textShadowColor: withAlpha(color, alpha), textShadowOffset: { width: 0, height: down }, textShadowRadius: radius, padding: room, margin: -room, marginTop: top - room };
 }
 
 /** Lettering in the game grows with the iPhone's text size, but only this far, so nothing falls off the glass. */

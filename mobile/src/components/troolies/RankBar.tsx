@@ -3,6 +3,7 @@ import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { rankOf } from "../../lib/troolies/progress";
+import { commas } from "../../lib/troolies/share";
 import { MAX_TEXT, N, sciFi } from "./look";
 import { glide } from "./motion";
 
@@ -18,13 +19,13 @@ export function RankBar({ points, from, width, still, delay = 0 }: { points: num
     glide(v, r.share, still || from === undefined ? 1 : 1200, Easing.inOut(Easing.cubic), delay).start();
   }, [v, r.share, still, from, delay]);
   return (
-    <View accessible accessibilityLabel={`Rank: ${r.name}. ${r.next ? `${r.left.toLocaleString("en-US")} points to ${r.next}.` : ""}`} style={{ width }}>
+    <View accessible accessibilityLabel={`Rank: ${r.name}. ${r.next ? `${commas(r.left)} points to ${r.next}.` : ""}`} style={{ width }}>
       <View style={styles.row}>
         <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[sciFi(loaded, 1), { color: N.hue.sky, fontSize: 13 }]}>
           {r.name.toUpperCase()}
         </Text>
         <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={1} style={styles.left}>
-          {r.next ? `${r.left.toLocaleString("en-US")} to ${r.next}` : "Top rank"}
+          {r.next ? `${commas(r.left)} to ${r.next}` : "Top rank"}
         </Text>
       </View>
       <View style={styles.track}>

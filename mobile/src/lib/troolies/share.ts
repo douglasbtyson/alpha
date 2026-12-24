@@ -13,10 +13,13 @@ export function spheresText(lit: number): string {
   return SPHERE.map((s, i) => (i < lit ? s : "⚫")).join("");
 }
 
-const points = (n: number) => n.toLocaleString("en-US");
+/** 4230 as "4,230": worked out here, since the iPhone's own way is too slow for a score counting up on every frame. */
+export function commas(n: number): string {
+  return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ",");
+}
 
 export function flightText(day: string, r: DayResult, streak: number): string {
-  const lines = [`Troolies flight ${flightNumber(day)} · ${points(r.score)} points`, r.grid, `Spheres ${spheresText(r.lit)}`];
+  const lines = [`Troolies flight ${flightNumber(day)} · ${commas(r.score)} points`, r.grid, `Spheres ${spheresText(r.lit)}`];
   if (streak > 1) lines.push(`${streak} days in a row`);
   return lines.join("\n");
 }

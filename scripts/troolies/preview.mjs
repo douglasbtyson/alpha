@@ -4,15 +4,17 @@
  *
  *   node scripts/troolies/preview.mjs <folder> [--debug]
  *
- * It writes index.html and app.js there. `--debug` keeps the code readable, for looking into a
- * problem. The iPhone's own parts (haptics, the sound player, the Keychain) have small stand-ins
- * below; everything else is the app's code. It takes under a second, so it's also the quickest way
- * to look at a change: robot.mjs, beside this, flies whole flights in it.
+ * It writes index.html and app.js there. `--debug` keeps the code readable, and reports in the
+ * console whatever an iPhone would draw differently (iphone.mjs, beside this). The iPhone's own parts
+ * (haptics, the sound player, the Keychain) have small stand-ins below; everything else is the app's
+ * code. It takes a second or two, so it's also the quickest way to look at a change: robot.mjs,
+ * beside this, flies whole flights in it.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { IPHONE_RULES, reactNativeForIos } from "./iphone.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
@@ -83,6 +85,7 @@ const PACKAGES = {
     export const useColorScheme = () => "dark";
     export const Share = { share: async ({ message }) => { await navigator.clipboard.writeText(message); window.dispatchEvent(new CustomEvent("troolies-copied")); } };`,
 };
+if (debug) PACKAGES["react-native"] += IPHONE_RULES;
 /** The app's own files that reach the server or the rest of the app. */
 const FILES = {
   [join(app, "src/lib/settings.tsx")]: `const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches; export const useSettings = () => ({ reduceMotion: still, client: null, server: null });`,
@@ -114,7 +117,7 @@ const { metafile } = await esbuild.build({
   // The hum and the pulse (.m4a) belong to the app around the game: they're left out.
   loader: { ".js": "jsx", ".ttf": "dataurl", ".wav": "dataurl", ".m4a": "empty" },
   define: { "process.env.NODE_ENV": debug ? '"development"' : '"production"', "process.env.EXPO_OS": '"web"', __DEV__: "false", global: "window" },
-  plugins: [standIns],
+  plugins: debug ? [reactNativeForIos(app), standIns] : [standIns],
   logLevel: "warning",
   metafile: true,
 });
