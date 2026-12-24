@@ -7,7 +7,7 @@ import { NewReviewNotice } from "../NewReviewNotice";
 import { useSettings } from "../../lib/settings";
 import { setGameSounds } from "../../lib/sound";
 import { sampled } from "../../lib/travel";
-import { FLY, appOpacity, appScale, closeTroolies, gameOpacity } from "../../lib/troolies/panel";
+import { FLY, appOpacity, appScale, closeTroolies, closesOn, gameOpacity } from "../../lib/troolies/panel";
 import { useFresh } from "../../lib/troolies/useFresh";
 import { useTrooliesOpen } from "../../lib/troolies/useOpen";
 import { feel } from "./feel";
@@ -53,11 +53,10 @@ export function WithTroolies({ children }: { children: ReactNode }) {
     return () => move.stop();
   }, [open, reduceMotion, t]);
 
-  // (A link that opens the game comes through a page of its own, which gives way to the one under it: app/troolies.tsx.)
   const openedOn = useRef(path);
   useEffect(() => {
-    if (!open || openedOn.current === "/troolies") openedOn.current = path;
-    else if (openedOn.current !== path) closeTroolies();
+    if (open && closesOn(openedOn.current, path)) closeTroolies();
+    openedOn.current = path;
   }, [open, path]);
 
   const [curves] = useState(() => ({

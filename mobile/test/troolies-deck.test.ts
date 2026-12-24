@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { BUILT_IN, storiesOf } from "../src/lib/troolies/deck";
+import { dailyFlight, FIRST_DAY, ROUTE } from "../src/lib/troolies/flight";
+import { canRush } from "../src/lib/troolies/game";
+import { TOPIC_IDS, TRICK_IDS } from "../src/lib/troolies/tricks";
+import type { Claim, Story } from "../src/lib/troolies/types";
+
+/** Every line of a story that's read on screen, with the most letters it has room for (docs/troolies.md). */
+function lines(s: Story): [string, string, number][] {
+  const all: [string, string, number][] = [["punch", s.punch, 48], ["story", s.story, s.kind === "boss" ? 260 : 170], ["source", s.source.name, 32]];
+  if (s.kind === "claim" || s.kind === "warp") all.push(["say", s.say, 90]);
+  else all.push(["title", s.title, 30]);
+  if (s.kind === "trio") s.says.forEach((x) => all.push(["statement", x.text, 72]));
+  if (s.kind === "boss") {
+    all.push(["intro", s.intro, 130]);
+    for (const x of s.steps) all.push(["question", x.ask, 90], ["option", x.options[0], 34], ["option", x.options[1], 34], ["answer", x.because, 130]);
+  }
+  return all;
+}
+
+const stories = storiesOf(BUILT_IN);
+const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+/** Which stories break a rule, by name, so a failure says which one to fix. */
+const broken = (bad: (s: Story) => unknown) => stories.filter((s) => bad(s)).map((s) => s.id);
+
+describe("Troolies' built-in stories", () => {
+  it("each has a name of its own, one emoji, a topic and a page to read", () => {
+    expect(new Set(stories.map((s) => s.id)).size).toBe(stories.length);
+    expect(broken((s) => !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s.id))).toEqual([]);
+    const pictures = (t: string) => [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(t)].length;
+    expect(broken((s) => pictures(s.emoji) !== 1 || !/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(s.emoji))).toEqual([]);
+    expect(broken((s) => !TOPIC_IDS.includes(s.topic))).toEqual([]);
+    expect(broken((s) => !/^https:\/\/[^\s]+\.[^\s]+/.test(s.source.url))).toEqual([]);
+    expect(broken((s) => s.months && (!s.months.length || s.months.some((m) => m < 1 || m > 12)))).toEqual([]);
+  });
+
+  it("fits the screen", () => {
+    const long = stories.flatMap((s) => lines(s).filter(([, t, most]) => [...t].length > most || !t.trim() || t !== t.trim()).map(([what, t]) => `${s.id} ${what}: ${t}`));
+    expect(long).toEqual([]);
+  });
+
+  it("reads like troonooz: American spelling, typeset quotes, no long dashes, and none of the words the owner doesn't want", () => {
+    const wrong = /\bviral|\bscoops?\b|debunk|[—–"']|\b(colour|favour|centre|metre|kilometre|grey|theatre|organis|realis|recognis|analyse)/i;
+    expect(stories.flatMap((s) => lines(s).filter(([, t]) => wrong.test(t)).map(([what, t]) => `${s.id} ${what}: ${t}`))).toEqual([]);
+    const odd = (t: string) => (t.match(/“/g) ?? []).length !== (t.match(/”/g) ?? []).length;
+    expect(stories.flatMap((s) => lines(s).filter(([, t]) => odd(t)).map(([what, t]) => `${s.id} ${what}: ${t}`))).toEqual([]);
+  });
+
+  it("can be played: a trick on every lie, one lie in three, a year on the dial, a right answer to every question", () => {
+    expect(BUILT_IN.claims.filter((s) => (s.troo ? s.trick !== undefined : !TRICK_IDS.includes(s.trick!)) || ![1, 2, 3].includes(s.level)).map((s) => s.id)).toEqual([]);
+    expect(BUILT_IN.trios.filter((s) => s.says.length !== 3 || s.says.filter((x) => x.lie).length !== 1 || !TRICK_IDS.includes(s.trick) || ![1, 2, 3].includes(s.level)).map((s) => s.id)).toEqual([]);
+    expect(BUILT_IN.warps.filter((s) => !(s.from < s.year && s.year < s.to) || s.to - s.from < 15 || s.to - s.from > 130 || s.to > 2026 || s.say.includes(String(s.year))).map((s) => s.id)).toEqual([]);
+    expect(BUILT_IN.bosses.filter((s) => s.steps.length !== 3 || s.steps.some((x) => x.options.length !== 2 || x.options[0] === x.options[1] || ![0, 1].includes(x.right))).map((s) => s.id)).toEqual([]);
+    expect(canRush(BUILT_IN)).toBe(true);
+  });
+
+  it("doesn't put the answer in the same place every time", () => {
+    const share = (n: number, of: number) => n / of;
+    expect(share(BUILT_IN.claims.filter((s) => s.troo).length, BUILT_IN.claims.length)).toBeGreaterThan(0.4);
+    expect(share(BUILT_IN.claims.filter((s) => s.troo).length, BUILT_IN.claims.length)).toBeLessThan(0.6);
+    const right = BUILT_IN.bosses.flatMap((s) => s.steps.map((x) => x.right));
+    expect(share(right.filter(Boolean).length, right.length)).toBeGreaterThan(0.35);
+    expect(share(right.filter(Boolean).length, right.length)).toBeLessThan(0.65);
+  });
+});
+
+describe("the flights the built-in stories make", () => {
+  const days = Array.from({ length: 24 }, (_, n) => dailyFlight(BUILT_IN, addDays(FIRST_DAY, n)));
+
+  it("has every stop, every day", () => {
+    for (const f of days) expect(f.map((s) => s.kind)).toEqual([...ROUTE]);
+  });
+  it("never tells a story twice in the first weeks, and never has two claims on one topic in a day", () => {
+    const told = days.flat().map((s) => s.id);
+    // A story for the season may come by again on the days around it, for whoever missed it.
+    const again = told.filter((id, i) => told.indexOf(id) !== i && !stories.find((s) => s.id === id)?.months);
+    expect(again).toEqual([]);
+    const crowded = days.map((f, n) => ({ n, topics: f.filter((s): s is Claim => s.kind === "claim" && !s.months).map((s) => s.topic) })).filter(({ topics }) => new Set(topics).size < topics.length);
+    expect(crowded).toEqual([]);
+  });
+  it("mixes true and untrue every day, and starts with the easiest", () => {
+    for (const f of days) {
+      const claims = f.filter((s): s is Claim => s.kind === "claim");
+      expect(claims.filter((s) => s.troo).length).toBeGreaterThanOrEqual(1);
+      expect(claims.filter((s) => !s.troo).length).toBeGreaterThanOrEqual(1);
+      expect(claims[0]!.level).toBeLessThanOrEqual(claims[3]!.level);
+    }
+  });
+  it("is all about the season on Christmas Eve", () => {
+    const eve = days[0]!;
+    const seasonal = (f: Story[]) => f.filter((s) => s.months?.includes(12)).map((s) => s.kind).sort();
+    expect(seasonal(eve)).toEqual(["boss", "claim", "trio", "warp"]);
+    expect(eve[7]!.months).toEqual([12]);
+    // Christmas Day has others, and whoever flew the day before gets a regular last stop: there's one boss for the season.
+    const day = dailyFlight(BUILT_IN, "2026-12-25", null, Object.fromEntries(eve.map((s) => [s.id, { n: 1, ok: 1, last: "2026-12-24" }])));
+    expect(seasonal(day)).toEqual(["claim", "trio", "warp"]);
+    expect(day.some((s) => eve.includes(s))).toBe(false);
+  });
+});

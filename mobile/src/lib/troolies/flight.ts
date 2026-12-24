@@ -49,20 +49,21 @@ export function seedOf(text: string): number {
 
 /**
  * `count` stories for day number `n` (0 the first day), going through the whole list before any
- * comes round again; each time round is in a new order.
+ * comes round again. The first time through, they come in the order the deck has them: it's put
+ * together so the best come early and nothing gives away what's next to it (docs/troolies.md), and
+ * stories added at its end leave the days already dealt as they were. After that, each time round is
+ * in a new order.
  */
 export function dealt<T extends { id: string }>(list: readonly T[], n: number, count: number, salt: string): T[] {
   if (!list.length) return [];
-  // In one fixed order first, so where a story sits in the file doesn't matter.
-  const sorted = [...list].sort((a, b) => (a.id < b.id ? -1 : 1));
   const out: T[] = [];
   for (let k = 0; k < count; k++) {
     const at = n * count + k;
-    const round = Math.floor(at / sorted.length);
-    const order = shuffled(sorted, seeded(seedOf(`${salt}:${round}`)));
-    let pick = order[at % sorted.length]!;
+    const round = Math.floor(at / list.length);
+    const order = round === 0 ? list : shuffled([...list].sort((a, b) => (a.id < b.id ? -1 : 1)), seeded(seedOf(`${salt}:${round}`)));
+    let pick = order[at % list.length]!;
     // Where one round meets the next, the same story could come twice in a day.
-    if (out.includes(pick) && sorted.length > count) pick = order.find((s) => !out.includes(s))!;
+    if (out.includes(pick) && list.length > count) pick = order.find((s) => !out.includes(s))!;
     out.push(pick);
   }
   return out;
@@ -115,6 +116,9 @@ const SEASON: Record<StopKind, (n: number) => boolean> = {
   boss: (n) => n % 3 === 2,
 };
 
+/** Christmas Eve and Christmas Day, when every kind of stop has one for the season. */
+const isChristmas = (day: string) => day.endsWith("-12-24") || day.endsWith("-12-25");
+
 /**
  * The day's flight. `fresh` is what your troonooz server found this week (possibly nothing), the
  * newest first: up to two of its claims and one of its trios fly along, never one you've already
@@ -125,7 +129,8 @@ export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims"
   const month = Number(day.slice(5, 7));
   const turn = <T extends Story>(list: readonly T[], kind: StopKind): T[] => {
     const picks = dealt(list.filter((s) => !s.months), n, need(kind), kind);
-    const [season] = SEASON[kind](n) ? dealt(list.filter((s) => s.months?.includes(month)), Math.floor(n / (kind === "claim" ? 2 : 3)), 1, `season:${kind}`) : [];
+    const turnOf = isChristmas(day) ? n : Math.floor(n / (kind === "claim" ? 2 : 3));
+    const [season] = isChristmas(day) || SEASON[kind](n) ? dealt(list.filter((s) => s.months?.includes(month)), turnOf, 1, `season:${kind}`) : [];
     if (season && picks.length && isNew(season, met, day)) picks[picks.length - 1] = season;
     return picks;
   };

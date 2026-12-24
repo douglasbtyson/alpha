@@ -4,6 +4,7 @@
  * the built-in ones. The game never waits for them: without them, or without a server, it plays
  * with its own. No React Native imports, so it is unit-tested.
  */
+import { curly } from "./quotes";
 import { TOPIC_IDS, TRICK_IDS } from "./tricks";
 import type { Claim, Deck, Story, Topic, Trick, Trio } from "./types";
 
@@ -14,6 +15,11 @@ export const NO_FRESH: Fresh = { claims: [], trios: [] };
 export const FRESH = { days: 9, askMs: 3 * 3600_000, pollMs: 8000, polls: 40 } as const;
 
 const text = (v: unknown, most: number): string | null => (typeof v === "string" && v.trim() && v.trim().length <= most ? v.trim() : null);
+/** A line to read on screen, with a typesetter's quotes. */
+const line = (v: unknown, most: number): string | null => {
+  const s = text(v, most);
+  return s && curly(s);
+};
 const one = <T extends string>(v: unknown, of: readonly T[]): T | null => (of.includes(v as T) ? (v as T) : null);
 const level = (v: unknown): 1 | 2 | 3 => (v === 1 || v === 3 ? v : 2);
 
@@ -22,9 +28,9 @@ function told(d: Record<string, unknown>) {
   const src = d.source as Record<string, unknown> | undefined;
   const id = text(d.id, 60);
   const topic = one<Topic>(d.topic, TOPIC_IDS);
-  const punch = text(d.punch, 60);
-  const story = text(d.story, 220);
-  const name = text(src?.name, 40);
+  const punch = line(d.punch, 60);
+  const story = line(d.story, 220);
+  const name = line(src?.name, 40);
   const url = text(src?.url, 600);
   if (!id || !topic || !punch || !story || !name || !url || !/^https:\/\//.test(url)) return null;
   return { id, topic, punch, story, emoji: text(d.emoji, 12) ?? "🛰️", source: { name, url }, fresh: true as const };
@@ -37,15 +43,15 @@ export function parseFresh(data: unknown): Fresh {
   return {
     claims: each<Claim>(d.claims, (r) => {
       const base = told(r);
-      const say = text(r.say, 110);
+      const say = line(r.say, 110);
       if (!base || !say || typeof r.troo !== "boolean") return null;
       const trick = one<Trick>(r.trick, TRICK_IDS);
       return { ...base, kind: "claim", say, troo: r.troo, level: level(r.level), ...(trick && !r.troo ? { trick } : {}) };
     }),
     trios: each<Trio>(d.trios, (r) => {
       const base = told(r);
-      const title = text(r.title, 40);
-      const says = Array.isArray(r.says) ? r.says.map((s) => ({ text: text((s as Record<string, unknown>)?.text, 90), lie: (s as Record<string, unknown>)?.lie === true })) : [];
+      const title = line(r.title, 40);
+      const says = Array.isArray(r.says) ? r.says.map((s) => ({ text: line((s as Record<string, unknown>)?.text, 90), lie: (s as Record<string, unknown>)?.lie === true })) : [];
       if (!base || !title || says.length !== 3 || says.some((s) => !s.text) || says.filter((s) => s.lie).length !== 1) return null;
       return { ...base, kind: "trio", title, says: says.map((s) => (s.lie ? { text: s.text!, lie: true } : { text: s.text! })), trick: one<Trick>(r.trick, TRICK_IDS) ?? "madeup", level: level(r.level) };
     }),

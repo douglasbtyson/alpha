@@ -3,7 +3,7 @@ import { storiesOf, storyOf, withKinds } from "../src/lib/troolies/deck";
 import { FIRST_DAY, ROUTE, dailyFlight, dayOf, daysBetween, dealt, flightNumber, freeFlight, inPlayOrder, rushClaims, seedOf, shuffled, unstreaked, type Met } from "../src/lib/troolies/flight";
 import { RUSH, SCORE, answer, canRush, finalScore, landed, multiplier, quickness, rushAnswer, rushOver, spheresLit, startRun, startRush, stopDone, verdictOn, warpClose, warpPoints, type Run } from "../src/lib/troolies/game";
 import { layoutFor, trioTops, claimSize, COLUMN } from "../src/lib/troolies/layout";
-import { appOpacity, appScale, closeTroolies, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
+import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
 import { EMPTY, afterFlight, afterRush, afterStop, gridOf, habits, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen } from "../src/lib/troolies/progress";
 import { flightText, spheresText, storyText } from "../src/lib/troolies/share";
 import { GLOBE, NEAR_AT, WARP, constellation, cornerOf, cornerPose, flickSide, labeledYears, leanOf, makeShards, makeShells, nearness, overTurn, pointsPerYear, rolled, shellOpacity, starAt, starNear, starSpot, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
@@ -37,9 +37,17 @@ describe("picking a Troolies flight", () => {
     const a = dailyFlight(deck, "2027-01-05");
     expect(a.map((s) => s.kind)).toEqual([...ROUTE]);
     expect(dailyFlight(deck, "2027-01-05").map((s) => s.id)).toEqual(a.map((s) => s.id));
-    expect(dailyFlight({ ...deck, claims: [...deck.claims].reverse() }, "2027-01-05").map((s) => s.id)).toEqual(a.map((s) => s.id));
     expect(dailyFlight(deck, "2027-01-06").map((s) => s.id)).not.toEqual(a.map((s) => s.id));
     expect(new Set(a.map((s) => s.id)).size).toBe(8);
+  });
+  it("deals the stories in the deck's order the first time through, so new ones added at its end change nothing before them", () => {
+    const list = many(10, (i) => ({ id: `x${i}` }));
+    expect(many(3, (n) => dealt(list, n, 3, "s").map((s) => s.id)).flat()).toEqual(["x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8"]);
+    const longer = [...list, { id: "a-new-one" }, { id: "another" }];
+    for (let n = 0; n < 3; n++) expect(dealt(longer, n, 3, "s")).toEqual(dealt(list, n, 3, "s"));
+    // The second time through, the order is new, and doesn't depend on the deck's.
+    expect(dealt(list, 1, 10, "s")).not.toEqual(list);
+    expect(dealt([...list].reverse(), 1, 10, "s")).toEqual(dealt(list, 1, 10, "s"));
   });
   it("goes through every story before one comes round again", () => {
     const list = many(12, (i) => ({ id: `x${i}` }));
@@ -407,6 +415,14 @@ describe("flying into Troolies and back out", () => {
     openTroolies();
     closeTroolies();
     expect(told).toBe(2);
+  });
+  it("closes when you go to another page, but not as the app itself opens", () => {
+    expect(closesOn("/history", "/report/[id]")).toBe(true);
+    expect(closesOn("/", "/scan")).toBe(true);
+    // A link to the game: its page gives way to the main screen, and that to HQ.
+    expect([closesOn("/troolies", "/"), closesOn("/", "/history"), closesOn("/history", "/history")]).toEqual([false, false, false]);
+    // The link again, with the game open already.
+    expect([closesOn("/history", "/troolies"), closesOn("/troolies", "/history")]).toEqual([false, false]);
   });
   it("has the app rush past before the game shows", () => {
     expect([appOpacity(0), appOpacity(1)]).toEqual([1, 0]);

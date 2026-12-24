@@ -3,6 +3,7 @@ import { cleanWeek, demoWeek, TOPICS, TRICKS, TROOLIES_LIMITS } from "../../src/
 import { withKinds } from "../src/lib/troolies/deck";
 import { comingUp, dailyFlight, FIRST_DAY, freeFlight } from "../src/lib/troolies/flight";
 import { parseFresh, sameStory, untold, withFresh, wordsOf } from "../src/lib/troolies/fresh";
+import { curly } from "../src/lib/troolies/quotes";
 import { TOPIC_IDS, TRICK_IDS } from "../src/lib/troolies/tricks";
 import type { Claim, Deck, Trio } from "../src/lib/troolies/types";
 
@@ -15,7 +16,7 @@ describe("Troolies' stories from the server", () => {
   it("takes every round as the server sends it", () => {
     const week = demoWeek("2026-12-24");
     const got = parseFresh(JSON.parse(JSON.stringify(week)));
-    expect(got.claims.map((c) => [c.say, c.troo])).toEqual(week.claims.map((c) => [c.say, c.troo]));
+    expect(got.claims.map((c) => [c.say, c.troo])).toEqual(week.claims.map((c) => [curly(c.say), c.troo]));
     expect(got.trios[0]!.says).toEqual(week.trios[0]!.says);
     expect([...got.claims, ...got.trios].every((s) => s.fresh)).toBe(true);
     // The two sides name the same tricks and topics, and the server's longest lines fit the app's.
@@ -46,6 +47,14 @@ describe("Troolies' stories from the server", () => {
     const read = parseFresh(longest);
     expect(read.claims).toHaveLength(1);
     expect(read.trios).toHaveLength(1);
+  });
+
+  it("sets its lines with a typesetter's quotes", () => {
+    expect(curly(`"Wait," she said, "that's the '80s one."`)).toBe("“Wait,” she said, “that’s the ’80s one.”");
+    expect(curly(`He called it "the 'good' one" (it's "fine").`)).toBe("He called it “the ‘good’ one” (it’s “fine”).");
+    expect(curly("Gotta map 'em all.")).toBe("Gotta map ’em all.");
+    expect(curly(curly(`"Don't."`))).toBe("“Don’t.”");
+    expect(parseFresh({ claims: [bare("a", { say: `It's "real."` })] }).claims[0]!.say).toBe("It’s “real.”");
   });
 
   it("leaves out anything that isn't a whole story, and shrugs off nonsense", () => {

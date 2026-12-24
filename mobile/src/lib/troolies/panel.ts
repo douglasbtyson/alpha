@@ -39,6 +39,16 @@ export function onTroolies(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/**
+ * Whether going from one page to another under the open game closes it: a notification tapped or a
+ * review shared does. The app's own steps as it opens don't: a link to the game giving way to the main
+ * screen (app/troolies.tsx), and the main screen to HQ (app/index.tsx).
+ */
+export function closesOn(from: string, to: string): boolean {
+  if (from === to || from === "/troolies" || to === "/troolies") return false;
+  return !(from === "/" && to === "/history");
+}
+
 /** How visible the app is `t` of the way in (0: the app as usual, 1: in the game): it has passed you before the game appears. */
 export function appOpacity(t: number): number {
   return Math.max(0, Math.min(1, 1 - (t - 0.12) / 0.38));
