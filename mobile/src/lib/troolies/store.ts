@@ -39,7 +39,9 @@ export function keepProgress(change: (p: Progress) => Progress): void {
     void loadProgress().then(() => keepProgress(change));
     return;
   }
-  progress = change(progress);
+  const next = change(progress);
+  if (next === progress) return;
+  progress = next;
   tell();
   AsyncStorage.setItem(KEY, JSON.stringify(progress)).catch(() => {});
 }

@@ -60,6 +60,7 @@ import {
   type Trip,
 } from "../lib/travel";
 import { scoopKind } from "../lib/tree";
+import { trooliesOpen } from "../lib/troolies/panel";
 import type { FeedAnswer, FeedStory, RecordSummary } from "../lib/types";
 
 /** How long after the last letter typed HQ asks your troonooz server to search (ms). */
@@ -478,6 +479,8 @@ export default function History() {
     if (!row || !arrival || moveNow.current || landable.some((r) => r.id === row.id)) return;
     const landing = { id: arrival.id, reportId: arrival.id, held: arrival.held, at: Date.now() };
     endArrival();
+    // (Playing Troolies, the notice over the game names it already: opening it would end the game.)
+    if (trooliesOpen()) return;
     if (focusedNow.current && !moving.current && !openedNow.current) void openScoopNow.current(row.id, null);
     else announceFinished(landing, client);
   }, [arrival, reports, landable, client, endArrival]);
@@ -695,7 +698,7 @@ export default function History() {
     if (!row || !focusedNow.current) return;
     homeFor.current = null;
     // With Reduce Motion nothing moves into the list: the finished review just opens.
-    if (reduceMotion && !moving.current) void openScoopNow.current(row.id, null);
+    if (reduceMotion && !moving.current && !trooliesOpen()) void openScoopNow.current(row.id, null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reports, focusTick]);
 
@@ -746,10 +749,11 @@ export default function History() {
     [client, leaveFor, reduceMotion, setViewing, endArrival],
   );
   // The review that has just landed on its row opens: only if HQ is still showing it there, with
-  // nothing else under way (you didn't leave, change section, open a story or start typing).
+  // nothing else under way (you didn't leave, change section, open a story or start typing), and
+  // never under Troolies: the notice over the game names it, and a tap on that opens it.
   openScoopNow.current = openScoop;
   openLanded.current = (id) => {
-    if (!focusedNow.current || moving.current || moveNow.current || openedNow.current || searching) return;
+    if (!focusedNow.current || moving.current || moveNow.current || openedNow.current || searching || trooliesOpen()) return;
     if (!landableNow.current.some((r) => r.id === id)) return;
     void openScoop(id, rowViews.get(id) ?? null);
   };

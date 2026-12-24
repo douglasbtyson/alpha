@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { storiesOf, storyOf, withKinds } from "../src/lib/troolies/deck";
 import { FIRST_DAY, ROUTE, dailyFlight, dayOf, daysBetween, dealt, flightNumber, freeFlight, inPlayOrder, rushClaims, seedOf, shuffled, unstreaked, type Met } from "../src/lib/troolies/flight";
-import { RUSH, SCORE, answer, canRush, finalScore, landed, multiplier, quickness, rushAnswer, rushOver, spheresLit, startRun, startRush, stopDone, verdictOn, warpClose, warpPoints, type Run } from "../src/lib/troolies/game";
+import { RUSH, SCORE, afterAnswer, answer, canRush, finalScore, landed, multiplier, perfect, quickness, rushAnswer, rushOver, spheresLit, startRun, startRush, stopDone, verdictOn, warpClose, warpPoints, type Run } from "../src/lib/troolies/game";
 import { layoutFor, trioTops, claimSize, COLUMN } from "../src/lib/troolies/layout";
 import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
-import { EMPTY, afterFlight, afterRush, afterStop, gridOf, habits, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen } from "../src/lib/troolies/progress";
+import { EMPTY, afterFlight, afterRush, afterStop, gridOf, habits, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen } from "../src/lib/troolies/progress";
 import { flightText, spheresText, storyText } from "../src/lib/troolies/share";
 import { GLOBE, NEAR_AT, WARP, constellation, cornerOf, cornerPose, flickSide, labeledYears, leanOf, makeShards, makeShells, nearness, overTurn, pointsPerYear, rolled, shellOpacity, starAt, starNear, starSpot, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
@@ -151,6 +151,40 @@ describe("Troolies' rules", () => {
     expect(finalScore(r)).toBe(100 + 3 * SCORE.sphere);
     expect(verdictOn(r)).toMatch(/Perfect/);
   });
+  it("is past a stop, as it's kept, the moment that stop is answered", () => {
+    let r = run();
+    const o = answer(r, false, 0);
+    const next = afterAnswer(o.run, false, o.points);
+    expect(next).toMatchObject({ at: 1, lit: [true, true, false], marks: [{ id: r.stops[0]!.id, kind: "claim", ok: false, points: 0 }] });
+    r = { ...r, at: 4 };
+    expect(afterAnswer(answer(r, true, 300).run, true, 300, -2).marks[0]).toEqual({ id: r.stops[4]!.id, kind: "warp", ok: true, points: 300, off: -2 });
+  });
+  it("keeps The Big One where it is until its third question, and then with all it earned", () => {
+    const start: Run = { ...run(), at: 7 };
+    const play = (...said: boolean[]) =>
+      said.reduce<{ shown: Run; kept: Run }>(({ shown }, ok) => {
+        const o = answer(shown, ok, ok ? SCORE.boss : 0);
+        return { shown: o.run, kept: afterAnswer(o.run, ok, o.points) };
+      }, { shown: start, kept: start });
+    expect(play(true).kept).toMatchObject({ at: 7, marks: [], part: { asked: 1, hits: 1, points: 150 } });
+    expect(play(true, false).kept).toMatchObject({ at: 7, part: { asked: 2, hits: 1, points: 150 } });
+    const two = play(true, false, true).kept;
+    expect(landed(two)).toBe(true);
+    expect(two).toMatchObject({ part: null, score: 300, marks: [{ kind: "boss", ok: true, hits: 2, points: 300 }] });
+    // All three: the bonus is in what's kept, before the blast that shows it.
+    const all = play(true, true, true);
+    expect(all.kept.score).toBe(all.shown.score + SCORE.bossAll);
+    expect(all.kept.marks[0]).toMatchObject({ hits: 3, points: 150 + 300 + 300 + SCORE.bossAll });
+    expect(play(false, true, false).kept.marks[0]).toMatchObject({ ok: false, hits: 1 });
+  });
+  it("is perfect only when nothing at all got past, not even one question of The Big One", () => {
+    const right = many(7, (i) => ({ id: `s${i}`, kind: "claim" as const, ok: true, points: 1 }));
+    const boss = (hits: number) => ({ id: "b", kind: "boss" as const, ok: hits > 1, points: 1, hits });
+    expect(perfect({ marks: [...right, boss(3)] })).toBe(true);
+    expect(perfect({ marks: [...right, boss(2)] })).toBe(false);
+    expect(perfect({ marks: [{ ...right[0]!, ok: false }, boss(3)] })).toBe(false);
+    expect(verdictOn({ ...run(), lit: [true, true, false], marks: [...right, boss(2)] })).toMatch(/Strong flight/);
+  });
   it("lets the quickness bonus drain only after there was time to read", () => {
     expect(quickness(0)).toBe(1);
     expect(quickness(SCORE.readMs)).toBe(1);
@@ -265,15 +299,45 @@ describe("what Troolies keeps", () => {
     expect(resumed(p, "daily", "2027-01-06", find)).toBeNull();
     expect(resumed(p, "daily", "2027-01-05", (id) => (id === r.stops[5]!.id ? null : find(id)))).toBeNull();
     while (!landed(r)) r = stopDone(answer(r, true, 1).run, { ok: true, points: 1 });
-    expect(withOpen(p, r).open).toEqual({});
+    expect(resumed(withOpen(p, r), "daily", "2027-01-05", find)).toBeNull();
     // Its landing can be looked at again that day.
     const after = readProgress(JSON.stringify(afterFlight(withOpen(p, r), r)));
+    expect(after.open).toEqual({});
     expect(landedOn(after, "2027-01-05", find)).toEqual(r);
     expect(landedOn(after, "2027-01-06", find)).toBeNull();
     expect(readProgress('{"open":{"daily":{"day":"2027-01-05","ids":["a"],"at":4,"lit":[1,1,1],"marks":[]},"free":7}}').open).toEqual({});
     // A free flight can wait until another day.
     const free = withOpen(EMPTY, { ...startRun("free", "2027-01-05", dailyFlight(deck, "2027-01-05")), at: 1, marks: [{ id: "x", kind: "claim", ok: true, points: 1 }] });
     expect(resumed(free, "free", "2027-01-09", find)?.at).toBe(1);
+  });
+  it("picks The Big One up at the question it was left at", () => {
+    const find = (id: string) => storyOf(deck, id);
+    let r = startRun("daily", "2027-01-05", dailyFlight(deck, "2027-01-05"));
+    while (r.at < 7) r = stopDone(answer(r, true, 1).run, { ok: true, points: 1 });
+    const o = answer(r, true, SCORE.boss);
+    const kept = readProgress(JSON.stringify(withOpen(EMPTY, afterAnswer(o.run, true, o.points))));
+    expect(resumed(kept, "daily", "2027-01-05", find)).toMatchObject({ at: 7, part: { asked: 1, hits: 1, points: o.points } });
+    // One that makes no sense is left out: it starts over with its first question.
+    for (const part of [{ asked: 3, hits: 3, points: 9 }, { asked: 0, hits: 0, points: 0 }, "x", { asked: 1.5 }]) {
+      const odd = readProgress(JSON.stringify({ ...kept, open: { daily: { ...kept.open.daily, part } } }));
+      expect(odd.open.daily).toMatchObject({ at: 7, part: null });
+    }
+  });
+  it("lands a flight that was left with everything answered, once", () => {
+    const find = (id: string) => storyOf(deck, id);
+    const r = landedRun("2027-01-05");
+    const left = readProgress(JSON.stringify(withOpen(EMPTY, r)));
+    expect(left.open.daily?.at).toBe(8);
+    // Also the day after: it was flown on its own day.
+    const p = landLeft(left, find);
+    expect(p).toEqual(afterFlight(EMPTY, r));
+    expect(p.streak.last).toBe("2027-01-05");
+    expect(landLeft(p, find)).toBe(p);
+    // One of its stories gone in an update: it's let go.
+    expect(landLeft(left, () => null)).toEqual(EMPTY);
+    // One still under way stays as it is.
+    const half = withOpen(EMPTY, { ...r, at: 3, marks: r.marks.slice(0, 3) });
+    expect(landLeft(half, find)).toBe(half);
   });
   it("ranks by points over time", () => {
     expect(rankOf(0)).toMatchObject({ name: "Rookie", next: "Spotter", share: 0 });

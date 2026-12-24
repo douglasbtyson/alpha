@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
-import { answer, extra, landed, stopDone, type Mark, type Run } from "../../lib/troolies/game";
+import { afterAnswer, answer, extra, landed, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import type { StopKind, Story } from "../../lib/troolies/types";
 import { ACT, Act } from "./Act";
@@ -16,15 +16,15 @@ import { WarpRound } from "./WarpRound";
 
 /**
  * A flight: eight stops, one after another, with the stars rushing by between them. The rounds say
- * what was answered; the rules (lib/troolies/game.ts) say what it's worth; this shows it and keeps it.
+ * what was answered; the rules (lib/troolies/game.ts) say what it's worth; this shows it, and keeps it
+ * the moment it's answered.
  */
 export function Flight({
   l,
   first,
   still,
   hints,
-  onRun,
-  onStop,
+  onKeep,
   onHop,
   onShake,
   onLand,
@@ -36,9 +36,8 @@ export function Flight({
   still: boolean;
   /** Kinds of stop met before: only new ones show how they're played. */
   hints: Record<string, boolean>;
-  /** The run after each stop, to pick it up again if it's left. */
-  onRun(run: Run): void;
-  onStop(story: Story, ok: boolean): void;
+  /** The run after each answer, to pick it up again if it's left; `told`: the story it uncovered, once its stop is answered. */
+  onKeep(run: Run, told: { story: Story; ok: boolean } | null): void;
   onHop(kind: StopKind | null): void;
   onShake(): void;
   onLand(run: Run): void;
@@ -50,6 +49,8 @@ export function Flight({
   const [fly, setFly] = useState<{ n: number; points: number; times: number; x: number; y: number }[]>([]);
   const later = useLater();
   const met = useRef(hints);
+  // The run past the stop it's at, once that has been answered: it's kept already, and flown on to when its story has been read.
+  const past = useRef<Run | null>(null);
   const keep = (r: Run) => {
     live.current = r;
     setRun(r);
@@ -67,10 +68,15 @@ export function Flight({
       l,
       still,
       last: run.at === run.stops.length - 1,
-      onAnswer: (ok: boolean, worth: number, at: { x: number; y: number }) => {
+      onAnswer: (ok: boolean, worth: number, at: { x: number; y: number }, off?: number) => {
+        const s = live.current.stops[live.current.at];
         const out = answer(live.current, ok, worth);
         keep(out.run);
         flyPoints(out.points, out.times, at);
+        const next = afterAnswer(out.run, ok, out.points, off);
+        const mark = next.marks[out.run.at];
+        past.current = mark ? next : null;
+        onKeep(next, s && mark ? { story: s, ok: mark.ok } : null);
         return out;
       },
       onExtra: (points: number, at: { x: number; y: number }) => {
@@ -78,12 +84,11 @@ export function Flight({
         flyPoints(points, 1, at);
       },
       onShake,
-      onDone: (mark: Omit<Mark, "id" | "kind">) => {
+      onDone: () => {
         const s = live.current.stops[live.current.at];
-        if (!s) return;
-        const next = stopDone(live.current, mark);
-        onStop(s, mark.ok);
-        onRun(next);
+        const next = past.current;
+        if (!s || !next) return;
+        past.current = null;
         met.current = { ...met.current, [s.kind]: true };
         setLeaving(true);
         feel.hop();
@@ -106,7 +111,7 @@ export function Flight({
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       {story ? (
         <Act key={story.id} l={l} leaving={leaving} still={still}>
-          <Round story={story} hint={!met.current[story.kind]} {...props} />
+          <Round story={story} hint={!met.current[story.kind]} part={first.at === run.at ? first.part : null} {...props} />
         </Act>
       ) : null}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: top }]} pointerEvents="box-none">

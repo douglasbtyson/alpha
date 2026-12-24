@@ -197,7 +197,7 @@ export function ClaimRound({ story, l, still, hint, last, onAnswer, onShake, onD
         struck={!story.troo}
         trick={story.trick ?? null}
         next={last ? "LAND" : "FLY ON"}
-        onNext={() => onDone({ ok: result.ok, points: result.out.points })}
+        onNext={onDone}
       />
     );
   }

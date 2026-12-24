@@ -20,6 +20,9 @@ export const SCORE = {
   /** The Big One: each question, and all three. */
   boss: 150,
   bossAll: 300,
+  /** The Big One's questions, and how many right answers blow it apart. */
+  bossAsks: 3,
+  bossEnough: 2,
   /** Each sphere still lit at the end. */
   sphere: 100,
   /** This many right in a row lights a sphere again. */
@@ -67,6 +70,13 @@ export interface Mark {
 
 export type Mode = "daily" | "free";
 
+/** The Big One under way: how many of its questions were answered, how many right, and what they earned. */
+export interface Part {
+  asked: number;
+  hits: number;
+  points: number;
+}
+
 /** A flight under way. */
 export interface Run {
   mode: Mode;
@@ -83,10 +93,12 @@ export interface Run {
   charge: number;
   score: number;
   marks: Mark[];
+  /** The Big One, while it's under way. */
+  part: Part | null;
 }
 
 export function startRun(mode: Mode, day: string, stops: Story[]): Run {
-  return { mode, day, stops, at: 0, lit: [true, true, true], streak: 0, longest: 0, charge: 0, score: 0, marks: [] };
+  return { mode, day, stops, at: 0, lit: [true, true, true], streak: 0, longest: 0, charge: 0, score: 0, marks: [], part: null };
 }
 
 /** What an answer did, for the screen to show. */
@@ -110,6 +122,13 @@ function nextLit(lit: Run["lit"]): number | null {
   return i < 0 ? null : i;
 }
 
+/** The Big One with one more of its questions answered; the other stops have only one. */
+function partAfter(run: Run, ok: boolean, points: number): Part | null {
+  if (run.stops[run.at]?.kind !== "boss") return null;
+  const p = run.part ?? { asked: 0, hits: 0, points: 0 };
+  return { asked: p.asked + 1, hits: p.hits + (ok ? 1 : 0), points: p.points + points };
+}
+
 /** One right or wrong answer's effect on the streak, the spheres and the score. `worth`: its points before the multiplier. */
 export function answer(run: Run, ok: boolean, worth: number): Outcome {
   if (!ok) {
@@ -117,7 +136,7 @@ export function answer(run: Run, ok: boolean, worth: number): Outcome {
     const lit = run.lit.map((v, i) => v && i !== lost) as Run["lit"];
     // A near miss on Time Warp still earns what it's worth, with no multiplier.
     const points = Math.round(worth);
-    return { run: { ...run, lit, streak: 0, charge: 0, score: run.score + points }, points, times: 1, lost, relit: null };
+    return { run: { ...run, lit, streak: 0, charge: 0, score: run.score + points, part: partAfter(run, false, points) }, points, times: 1, lost, relit: null };
   }
   const times = multiplier(run.streak + 1);
   const points = Math.round(worth * times);
@@ -132,7 +151,7 @@ export function answer(run: Run, ok: boolean, worth: number): Outcome {
       charge = 0;
     }
   }
-  return { run: { ...run, lit, streak, charge, longest: Math.max(run.longest, streak), score: run.score + points }, points, times, lost: null, relit };
+  return { run: { ...run, lit, streak, charge, longest: Math.max(run.longest, streak), score: run.score + points, part: partAfter(run, true, points) }, points, times, lost: null, relit };
 }
 
 /** Points on top, with no multiplier (all three of The Big One). */
@@ -144,7 +163,21 @@ export function extra(run: Run, points: number): Run {
 export function stopDone(run: Run, mark: Omit<Mark, "id" | "kind">): Run {
   const s = run.stops[run.at];
   if (!s) return run;
-  return { ...run, at: run.at + 1, marks: [...run.marks, { id: s.id, kind: s.kind, ...mark }] };
+  return { ...run, at: run.at + 1, marks: [...run.marks, { id: s.id, kind: s.kind, ...mark }], part: null };
+}
+
+/**
+ * The run to keep the moment an answer is given (`run`: what `answer` made of it): already past this
+ * stop, so leaving before flying on loses nothing, and an answer that's been seen can't be given
+ * again. The Big One has three questions: until the last of them it's kept where it is, partway.
+ * `off`: for Time Warp, how many years off.
+ */
+export function afterAnswer(run: Run, ok: boolean, points: number, off?: number): Run {
+  if (run.stops[run.at]?.kind !== "boss") return stopDone(run, off === undefined ? { ok, points } : { ok, points, off });
+  const p = run.part;
+  if (!p || p.asked < SCORE.bossAsks) return run;
+  const all = p.hits === SCORE.bossAsks ? SCORE.bossAll : 0;
+  return stopDone(extra(run, all), { ok: p.hits >= SCORE.bossEnough, points: p.points + all, hits: p.hits });
 }
 
 export const landed = (run: Run) => run.at >= run.stops.length;
@@ -161,11 +194,15 @@ export function finalScore(run: Run): number {
   return run.score + sphereBonus(run);
 }
 
+/** Whether nothing at all got past you: every stop right, and every question of The Big One. */
+export function perfect(run: Pick<Run, "marks">): boolean {
+  return run.marks.every((m) => m.ok && (m.hits === undefined || m.hits === SCORE.bossAsks));
+}
+
 /** One line on how the flight went, warm however it went. */
 export function verdictOn(run: Run): string {
   const lit = spheresLit(run);
-  const missed = run.marks.filter((m) => !m.ok).length;
-  if (!missed) return "Perfect flight. Nothing got past you.";
+  if (perfect(run)) return "Perfect flight. Nothing got past you.";
   if (lit === 3) return "All three spheres lit. Smooth landing.";
   if (lit === 2) return "Strong flight. The lies are nervous.";
   if (lit === 1) return "A bumpy ride, and you landed it.";

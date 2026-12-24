@@ -91,7 +91,7 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
         struck
         trick={story.trick}
         next={last ? "LAND" : "FLY ON"}
-        onNext={() => onDone({ ok, points: out.points })}
+        onNext={onDone}
       />
     );
   }

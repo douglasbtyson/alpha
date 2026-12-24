@@ -1,5 +1,5 @@
 import type { Layout } from "../../lib/troolies/layout";
-import type { Mark, Outcome } from "../../lib/troolies/game";
+import type { Outcome, Part } from "../../lib/troolies/game";
 import type { Story } from "../../lib/troolies/types";
 
 /** What every kind of stop is given, and tells the game. */
@@ -11,14 +11,20 @@ export interface RoundProps<S extends Story> {
   hint: boolean;
   /** The last stop of the flight. */
   last: boolean;
-  /** An answer, and what it's worth before the streak: the score, the spheres and the streak follow. `at`: where on the screen it happened, for the points to fly from. */
-  onAnswer(ok: boolean, worth: number, at: { x: number; y: number }): Outcome;
+  /** The Big One, left partway and picked up again. */
+  part: Part | null;
+  /**
+   * An answer, and what it's worth before the streak: the score, the spheres and the streak follow,
+   * and it's kept at once. `at`: where on the screen it happened, for the points to fly from. `off`:
+   * for Time Warp, how many years off.
+   */
+  onAnswer(ok: boolean, worth: number, at: { x: number; y: number }, off?: number): Outcome;
   /** Points on top, with no multiplier. */
   onExtra(points: number, at: { x: number; y: number }): void;
   /** The whole screen shakes: something hit it. */
   onShake(): void;
   /** Read, and flying on. */
-  onDone(mark: Omit<Mark, "id" | "kind">): void;
+  onDone(): void;
 }
 
 const pick = (list: readonly string[], seed: number) => list[seed % list.length]!;

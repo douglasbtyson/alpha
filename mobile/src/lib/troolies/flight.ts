@@ -57,10 +57,14 @@ export function seedOf(text: string): number {
 export function dealt<T extends { id: string }>(list: readonly T[], n: number, count: number, salt: string): T[] {
   if (!list.length) return [];
   const out: T[] = [];
+  let order: readonly T[] = list;
+  let of = 0;
   for (let k = 0; k < count; k++) {
     const at = n * count + k;
     const round = Math.floor(at / list.length);
-    const order = round === 0 ? list : shuffled([...list].sort((a, b) => (a.id < b.id ? -1 : 1)), seeded(seedOf(`${salt}:${round}`)));
+    // (Worked out once for each time round, not for each story.)
+    if (round !== of) order = shuffled([...list].sort((a, b) => (a.id < b.id ? -1 : 1)), seeded(seedOf(`${salt}:${round}`)));
+    of = round;
     let pick = order[at % list.length]!;
     // Where one round meets the next, the same story could come twice in a day.
     if (out.includes(pick) && list.length > count) pick = order.find((s) => !out.includes(s))!;
@@ -77,10 +81,10 @@ export function inSeason(s: { months?: number[] }, month: number): boolean {
 /** Easier ones first. */
 const byLevel = (a: Claim, b: Claim) => a.level - b.level;
 
-/** Four claims all with the same answer would give themselves away: one of the last is swapped for one that isn't. */
-function mixed(claims: Claim[], spare: readonly Claim[]): Claim[] {
+/** Four claims all with the same answer would give themselves away: one of the last is swapped for one that isn't (`spare`: where it's taken from, worked out only when it's needed). */
+function mixed(claims: Claim[], spare: () => readonly Claim[]): Claim[] {
   if (claims.length < 3 || !claims.every((s) => s.troo === claims[0]!.troo)) return claims;
-  const other = spare.find((s) => s.troo !== claims[0]!.troo && !claims.includes(s));
+  const other = spare().find((s) => s.troo !== claims[0]!.troo && !claims.includes(s));
   return other ? [...claims.slice(0, -1), other] : claims;
 }
 
@@ -135,8 +139,10 @@ export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims"
     return picks;
   };
   const news = (fresh?.claims ?? []).filter((s) => isNew(s, met, day)).slice(0, FRESH_CLAIMS);
-  const always = deck.claims.filter((s) => !s.months);
-  const claims = mixed([...news, ...turn(deck.claims, "claim").slice(news.length)], dealt(always, n, always.length, "spare"));
+  const claims = mixed([...news, ...turn(deck.claims, "claim").slice(news.length)], () => {
+    const always = deck.claims.filter((s) => !s.months);
+    return dealt(always, n, always.length, "spare");
+  });
   const trios = turn(deck.trios, "trio");
   const newTrio = fresh?.trios.find((s) => isNew(s, met, day));
   if (newTrio && trios.length) trios[0] = newTrio;
@@ -178,8 +184,8 @@ export function freeFlight(deck: Deck, met: Record<string, Met | undefined>, mon
     const ok = list.filter((s) => inSeason(s, month) && !avoid.has(s.id));
     return inPlayOrder(ok.length >= need(kind) ? ok : list, met, rand).slice(0, need(kind));
   };
-  const order = inPlayOrder(deck.claims.filter((s) => inSeason(s, month) && !avoid.has(s.id)), met, rand);
-  return routed({ claim: mixed(pick(deck.claims, "claim"), order).sort((a, b) => byLevel(a as Claim, b as Claim)), trio: pick(deck.trios, "trio"), warp: pick(deck.warps, "warp"), boss: pick(deck.bosses, "boss") });
+  const spare = () => inPlayOrder(deck.claims.filter((s) => inSeason(s, month) && !avoid.has(s.id)), met, rand);
+  return routed({ claim: mixed(pick(deck.claims, "claim"), spare).sort((a, b) => byLevel(a as Claim, b as Claim)), trio: pick(deck.trios, "trio"), warp: pick(deck.warps, "warp"), boss: pick(deck.bosses, "boss") });
 }
 
 /** The claims for a Rush: short ones, the ones you haven't met first within each step up in difficulty. */

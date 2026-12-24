@@ -27,6 +27,13 @@ export function Rush({ l, still, claims, best, onHop, onShake, onOver, onAgain, 
   const [end, setEnd] = useState<RushRun | null>(null);
   // The best so far, before this one counted.
   const was = useRef(best).current;
+  // It counts once: when it's over, or when it's left with something answered.
+  const counted = useRef(false);
+  const count = (r: RushRun) => {
+    if (counted.current || !r.answered.length) return;
+    counted.current = true;
+    onOver(r);
+  };
   if (stage === "over" && end) return <Over l={l} still={still} run={end} best={was} onAgain={onAgain} onHome={onHome} find={find} />;
   if (stage === "ready")
     return (
@@ -46,11 +53,14 @@ export function Rush({ l, still, claims, best, onHop, onShake, onOver, onAgain, 
       still={still}
       claims={claims}
       onShake={onShake}
-      onHome={onHome}
+      onLeave={(r) => {
+        count(r);
+        onHome();
+      }}
       onOver={(r) => {
         setEnd(r);
         setStage("over");
-        onOver(r);
+        count(r);
         onHop();
       }}
     />
@@ -78,7 +88,7 @@ function Ready({ l, still, onGo, onHome }: { l: Layout; still: boolean; onGo(): 
         <Oo size={l.small ? 54 : 70} still={still} mood="wow" />
         <BigType text="RUSH" size={l.small ? 50 : 62} color={N.hue.sky} style={{ marginTop: 18 }} />
         {count ? (
-          <Count key={count} n={count} />
+          <Count key={count} n={count} still={still} />
         ) : (
           <View style={{ marginTop: 16, alignSelf: "stretch" }}>
             <Pane color={N.hue.sky} pad={20}>
@@ -109,10 +119,10 @@ function Ready({ l, still, onGo, onHome }: { l: Layout; still: boolean; onGo(): 
   );
 }
 
-function Count({ n }: { n: number }) {
-  const v = useArrive(false, 0, 560);
+function Count({ n, still }: { n: number; still: boolean }) {
+  const v = useArrive(still, 0, 560);
   return (
-    <Animated.View style={{ marginTop: 40, opacity: v.interpolate({ inputRange: [0, 0.2, 0.75, 1], outputRange: [0, 1, 1, 0.2] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [2.4, 0.8] }) }] }}>
+    <Animated.View style={still ? { marginTop: 40 } : { marginTop: 40, opacity: v.interpolate({ inputRange: [0, 0.2, 0.75, 1], outputRange: [0, 1, 1, 0.2] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [2.4, 0.8] }) }] }}>
       <BigType text={String(n)} size={96} color={GOLD} />
     </Animated.View>
   );
@@ -125,7 +135,7 @@ interface Said {
   text: string;
 }
 
-function Going({ l, still, claims, onShake, onOver, onHome }: { l: Layout; still: boolean; claims: Claim[]; onShake(): void; onOver(r: RushRun): void; onHome(): void }) {
+function Going({ l, still, claims, onShake, onOver, onLeave }: { l: Layout; still: boolean; claims: Claim[]; onShake(): void; onOver(r: RushRun): void; /** Left before it was over: what was answered still counts. */ onLeave(r: RushRun): void }) {
   const loaded = useSciFi();
   const [run, setRun] = useState(startRush);
   const live = useRef(run);
@@ -134,7 +144,10 @@ function Going({ l, still, claims, onShake, onOver, onHome }: { l: Layout; still
   const [said, setSaid] = useState<Said | null>(null);
   const [gone, setGone] = useState<{ n: number; claim: Claim; side: -1 | 1; ok: boolean; x: number }[]>([]);
   const [mood, setMood] = useState<OoMood>("calm");
+  // No more answers: the time or the misses ran out (`ended`, which says so on screen), or it's being left (`left`).
   const over = useRef(false);
+  const left = useRef(false);
+  const [ended, setEnded] = useState(false);
   const later = useLater();
   const lean = useRef(new Animated.Value(0)).current;
   const x = useRef(new Animated.Value(0)).current;
@@ -148,9 +161,12 @@ function Going({ l, still, claims, onShake, onOver, onHome }: { l: Layout; still
   const finish = () => {
     if (over.current) return;
     over.current = true;
+    setEnded(true);
     if (timer.current) clearTimeout(timer.current);
     feel.burst();
-    later(() => onOver(live.current), 650);
+    later(() => {
+      if (!left.current) onOver(live.current);
+    }, 900);
   };
   const wind = (by = 0) => {
     ends.current = Math.min(Date.now() + RUSH.ms, ends.current + by);
@@ -258,9 +274,19 @@ function Going({ l, still, claims, onShake, onOver, onHome }: { l: Layout; still
         />
       ))}
       <View {...pan.panHandlers} style={StyleSheet.absoluteFill} />
-      <Close l={l} label="Leave Rush" onPress={onHome} />
+      <Close
+        l={l}
+        label="Leave Rush"
+        onPress={() => {
+          left.current = true;
+          over.current = true;
+          if (timer.current) clearTimeout(timer.current);
+          clock.stopAnimation();
+          onLeave(live.current);
+        }}
+      />
       <View pointerEvents="none" style={{ position: "absolute", left: l.left, width: l.cw, top: l.hud.y, height: l.hud.h }}>
-        <View accessible accessibilityLabel={`${lit} misses left`} style={{ ...StyleSheet.absoluteFill, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 13 }}>
+        <View accessible accessibilityLabel={`${lit} ${lit === 1 ? "miss" : "misses"} left`} style={{ ...StyleSheet.absoluteFill, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 13 }}>
           {SPHERE_COLORS.map((c, i) => (
             <Orb key={c} color={c} on={i < lit} still={still} />
           ))}
@@ -279,7 +305,8 @@ function Going({ l, still, claims, onShake, onOver, onHome }: { l: Layout; still
         <Oo size={eye} still={still} mood={mood} look={{ x: lean, y: lookDown }} />
       </View>
 
-      {claim ? (
+      {/* (Not once it's over: the words that say so take its place.) */}
+      {claim && !ended ? (
         <Card key={claim.id} claim={claim} top={cardTop} height={cardH} l={l} still={still} x={x} lean={lean} />
       ) : null}
       {gone.map((g) => (
@@ -292,9 +319,9 @@ function Going({ l, still, claims, onShake, onOver, onHome }: { l: Layout; still
         <Side side={-1} onPress={() => reply(-1)} />
         <Side side={1} onPress={() => reply(1)} />
       </View>
-      {over.current ? (
+      {ended ? (
         <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: cardTop + cardH / 2 - 40, alignItems: "center" }}>
-          <Count2 text={rushOver(run) ? "3 MISSES" : "TIME"} />
+          <Count2 text={rushOver(run) ? "3 MISSES" : "TIME"} still={still} />
         </View>
       ) : null}
     </View>
@@ -303,8 +330,8 @@ function Going({ l, still, claims, onShake, onOver, onHome }: { l: Layout; still
 
 const lookDown = new Animated.Value(0.9);
 
-function Count2({ text }: { text: string }) {
-  const v = useArrive(false, 0, 300, true);
+function Count2({ text, still }: { text: string; still: boolean }) {
+  const v = useArrive(still, 0, 300, true);
   return (
     <Animated.View style={{ transform: [{ scale: from01(v, 2.6, 1, true) }], opacity: from01(v, 0, 1) }}>
       <BigType text={text} size={54} color={LIE} />
@@ -344,6 +371,9 @@ function GoneCard({ claim, side, ok, x, top, height, l, still }: { claim: Claim;
     <>
       <Animated.View
         pointerEvents="none"
+        // (It stays, see-through, until the next one goes: VoiceOver has the new card to read.)
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
         style={{
           position: "absolute",
           left: l.left + 24,

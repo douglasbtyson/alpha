@@ -314,8 +314,12 @@ export function checkParams(config: Config, statements: readonly Statement[], no
   });
 }
 
-/** The rounds both looks agree on, every statement of them, and why each of the others was left out. */
-export function agreedWeek(week: Week, statements: readonly Statement[], input: unknown): { week: Week; dropped: string[] } {
+/**
+ * The rounds both looks agree on, every statement of them; why each of the others was left out
+ * (`dropped`, for the log); and what those were, so they aren't written again (`rejected`: only what
+ * the second look spoke against, not what it said nothing about).
+ */
+export function agreedWeek(week: Week, statements: readonly Statement[], input: unknown): { week: Week; dropped: string[]; rejected: string[] } {
   const list = (input && typeof input === "object" ? (input as { verdicts?: unknown }).verdicts : null) as unknown;
   const verdicts = new Map<number, z.infer<typeof VerdictInput>>();
   for (const v of Array.isArray(list) ? list : []) {
@@ -324,20 +328,28 @@ export function agreedWeek(week: Week, statements: readonly Statement[], input: 
   }
   const dropped: string[] = [];
   const out = new Set<string>();
+  const against = new Set<string>();
   statements.forEach((s, i) => {
     const v = verdicts.get(i + 1);
     const agrees = v?.verdict === (s.troo ? "true" : "false");
     if (agrees && v?.fits) return;
     out.add(s.id);
+    if (v) against.add(s.id);
     dropped.push(`"${s.text}" (${!v ? "no verdict" : !agrees ? `written as ${s.troo}, found ${v.verdict}: ${v.because}` : "doesn't fit the game"})`);
   });
-  return { week: { claims: week.claims.filter((c) => !out.has(c.id)), trios: week.trios.filter((t) => !out.has(t.id)) }, dropped };
+  return {
+    week: { claims: week.claims.filter((c) => !out.has(c.id)), trios: week.trios.filter((t) => !out.has(t.id)) },
+    dropped,
+    rejected: [...week.claims.filter((c) => against.has(c.id)).map((c) => c.say), ...week.trios.filter((t) => against.has(t.id)).map((t) => t.title)],
+  };
 }
 
 export interface FoundWeek {
   week: Week;
   /** The rounds the second look kept out, in words, for the server's log. */
   dropped: string[];
+  /** What it spoke against, as the next look-up is told not to write it again: a statement, or a trio's title. */
+  rejected: string[];
   searches: number;
 }
 
@@ -346,10 +358,10 @@ export async function findWeek(config: Config, streamer: Streamer, have: readonl
   const first = await runFind(weekParams(config, now, have), TROOLIES_TOOL, streamer, signal);
   const written = cleanWeek(first.input, first.ledger, now.toISOString().slice(0, 10), have);
   const statements = statementsOf(written);
-  if (!statements.length) return { week: written, dropped: [], searches: first.ledger.queries.length };
+  if (!statements.length) return { week: written, dropped: [], rejected: [], searches: first.ledger.queries.length };
   const second = await runFind(checkParams(config, statements, now), CHECK_TOOL, streamer, signal);
-  const { week, dropped } = agreedWeek(written, statements, second.input);
-  return { week, dropped, searches: first.ledger.queries.length + second.ledger.queries.length };
+  const { week, dropped, rejected } = agreedWeek(written, statements, second.input);
+  return { week, dropped, rejected, searches: first.ledger.queries.length + second.ledger.queries.length };
 }
 
 /** Sample rounds for demo mode: always true, whatever the week. */

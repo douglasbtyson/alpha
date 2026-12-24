@@ -5,7 +5,7 @@
  */
 import { daysBetween, type Met } from "./flight";
 import { parseFresh } from "./fresh";
-import { finalScore, landed, spheresLit, trickOf, type Mark, type Mode, type Run, type RushRun } from "./game";
+import { SCORE, finalScore, spheresLit, trickOf, type Mark, type Mode, type Part, type Run, type RushRun } from "./game";
 import { TRICK_IDS } from "./tricks";
 import type { Story, Trick } from "./types";
 
@@ -119,12 +119,18 @@ function flightFrom(mode: Mode, o: OpenFlight | null | undefined): OpenFlight | 
   const marks = Array.isArray(o.marks) && o.marks.length === o.at && o.marks.every((m) => m && typeof m.id === "string" && typeof m.kind === "string");
   const lit = Array.isArray(o.lit) && o.lit.length === 3;
   if (!strings || !marks || !lit || !(o.at > 0 && o.at <= o.ids.length)) return null;
-  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks };
+  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part) };
+}
+
+/** The Big One left partway, if it was: at least one of its questions answered, and not all. */
+function partFrom(p: Part | null | undefined): Part | null {
+  const asked = p && typeof p === "object" ? num(p.asked) : 0;
+  return p && Number.isInteger(asked) && asked > 0 && asked < SCORE.bossAsks ? { asked, hits: Math.min(asked, num(p.hits)), points: num(p.points) } : null;
 }
 
 function openFrom(mode: Mode, o: OpenFlight | undefined): Partial<Record<Mode, OpenFlight>> {
   const f = flightFrom(mode, o);
-  return f && f.at < f.ids.length ? { [mode]: f } : {};
+  return f ? { [mode]: f } : {};
 }
 
 /** A flight without its stories, only their ids: what's kept of it. */
@@ -141,18 +147,39 @@ function unpacked(o: OpenFlight, find: (id: string) => Story | null): Run | null
   return { ...rest, stops: stops as Story[] };
 }
 
-/** Keeps where a flight has got to; once it has landed, there's nothing left to keep. */
-export function withOpen(p: Progress, run: Run): Progress {
-  const open = { ...p.open };
-  if (landed(run) || run.at === 0) delete open[run.mode];
-  else open[run.mode] = packed(run);
-  return { ...p, open };
+function without(open: Progress["open"], mode: Mode): Progress["open"] {
+  const { [mode]: _gone, ...rest } = open;
+  return rest;
 }
+
+/** Keeps where a flight has got to, as each of its questions is answered, until it lands (`afterFlight`). */
+export function withOpen(p: Progress, run: Run): Progress {
+  return { ...p, open: run.at === 0 ? without(p.open, run.mode) : { ...p.open, [run.mode]: packed(run) } };
+}
+
+/** Whether every stop of a kept flight has been answered: there's only its landing left. */
+const answered = (o: OpenFlight) => o.at >= o.ids.length;
 
 /** The flight left partway, ready to go on: today's only on its day, and only while every one of its stories is still here. */
 export function resumed(p: Progress, mode: Mode, day: string, find: (id: string) => Story | null): Run | null {
   const o = p.open[mode];
-  return !o || (mode === "daily" && o.day !== day) ? null : unpacked(o, find);
+  return !o || answered(o) || (mode === "daily" && o.day !== day) ? null : unpacked(o, find);
+}
+
+/**
+ * Lands the flights whose every stop was answered but that were left before their landing (the ✕ on
+ * the last story, or the iPhone closing the app there): the points, the day and the streak still
+ * count. The same progress when there are none.
+ */
+export function landLeft(p: Progress, find: (id: string) => Story | null): Progress {
+  let next = p;
+  for (const mode of ["daily", "free"] as const) {
+    const o = next.open[mode];
+    if (!o || !answered(o)) continue;
+    const run = unpacked(o, find);
+    next = run ? afterFlight(next, run) : { ...next, open: without(next.open, mode) };
+  }
+  return next;
 }
 
 /** Today's flight once it has landed, to look at its landing again. */
@@ -179,7 +206,7 @@ function withTrick(tricks: Progress["tricks"], story: Story | undefined, ok: boo
   return { ...tricks, [t]: ok ? [caught + 1, missed] : [caught, missed + 1] };
 }
 
-/** A stop's story has been told: it's a star in My Sky from now on, whether or not the answer was right. */
+/** A stop's question has been answered, and its story told: it's a star in My Sky from now on, whether or not the answer was right. */
 export function afterStop(p: Progress, story: Story, ok: boolean, day: string): Progress {
   const kept = story.fresh && !p.kept.some((s) => s.id === story.id) ? [...p.kept, story].slice(-MAX_KEPT) : p.kept;
   return { ...p, met: withMet(p, story.id, ok, day), tricks: withTrick(p.tricks, story, ok), kept };
@@ -202,6 +229,7 @@ export function afterFlight(p: Progress, run: Run): Progress {
     best: { ...p.best, flight: Math.max(p.best.flight, score) },
     flights: p.flights + 1,
     last: first ? packed(run) : p.last,
+    open: without(p.open, run.mode),
   };
 }
 

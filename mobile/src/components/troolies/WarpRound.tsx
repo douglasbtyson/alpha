@@ -95,7 +95,7 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
     later(
       () => {
         const close = warpClose(off, span);
-        const o = onAnswer(close, warpPoints(off, span), { x: l.cx, y: mid });
+        const o = onAnswer(close, warpPoints(off, span), { x: l.cx, y: mid }, off);
         setYear(story.year);
         setOut(o);
         setPhase("there");
@@ -135,7 +135,7 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
         times={out.times}
         said={story.say}
         next={last ? "LAND" : "FLY ON"}
-        onNext={() => onDone({ ok: close, points: out.points, off: Math.abs(off) })}
+        onNext={onDone}
       />
     );
   }

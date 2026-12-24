@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import { useSettings } from "../settings";
-import { FRESH, NO_FRESH, parseFresh, type Fresh } from "./fresh";
+import { FRESH, NO_FRESH, parseFresh, sameFresh, type Fresh } from "./fresh";
 
 /** This week's stories as last fetched, kept on the iPhone so the game opens with them at once. */
 const KEY = "troonooz.troolies.fresh";
@@ -39,8 +39,10 @@ export function useFresh(open: boolean): Fresh {
         if (!on) return;
         const got = parseFresh(a.stories);
         if (got.claims.length + got.trios.length > 0) {
-          kept = { at: Date.parse(a.found_at ?? "") || Date.now(), asked: Date.now(), fresh: got };
-          setFresh(got);
+          // While new ones are still being found this isn't the answer yet: closed now, the game asks again when it's next opened.
+          const asked = a.finding ? (kept?.asked ?? 0) : Date.now();
+          kept = { at: Date.parse(a.found_at ?? "") || Date.now(), asked, fresh: got };
+          setFresh((had) => (sameFresh(had, got) ? had : got));
           void AsyncStorage.setItem(KEY, JSON.stringify(kept)).catch(() => {});
         }
         if (a.finding && tries < FRESH.polls) timer = setTimeout(() => void ask(tries + 1), FRESH.pollMs);
@@ -50,7 +52,7 @@ export function useFresh(open: boolean): Fresh {
     };
     void readKept().then((k) => {
       if (!on) return;
-      if (k) setFresh(k.fresh);
+      if (k) setFresh((had) => (sameFresh(had, k.fresh) ? had : k.fresh));
       if (!k || Date.now() - k.asked > FRESH.askMs) void ask(0);
     });
     return () => {

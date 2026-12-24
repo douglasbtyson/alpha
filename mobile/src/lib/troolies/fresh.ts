@@ -66,6 +66,17 @@ export function wordsOf(text: string): Set<string> {
   return new Set(all.filter((w) => (w.length > 3 || /\d/.test(w)) && !LITTLE.has(w)).map((w) => w.replace(/(?<=[a-z]{3})(es|s)$/, "")));
 }
 
+/** What a story's words are, worked out once for each: every one of the server's is held against every one the game comes with. */
+const said = new WeakMap<Story, { asks: Set<string>; whole: Set<string> }>();
+function sayings(s: Story): { asks: Set<string>; whole: Set<string> } {
+  let w = said.get(s);
+  if (!w) {
+    w = { asks: wordsOf(asked(s)), whole: wordsOf(`${asked(s)} ${s.punch} ${s.story}`) };
+    said.set(s, w);
+  }
+  return w;
+}
+
 const asked = (s: Story) => (s.kind === "claim" || s.kind === "warp" ? s.say : s.kind === "trio" ? [s.title, ...s.says.map((x) => x.text)].join(" ") : `${s.title} ${s.intro}`);
 
 /**
@@ -74,8 +85,8 @@ const asked = (s: Story) => (s.kind === "claim" || s.kind === "warp" ? s.say : s
  * again is left out.
  */
 export function sameStory(a: Story, b: Story): boolean {
-  const mine = wordsOf(asked(a));
-  const theirs = wordsOf(`${asked(b)} ${b.punch} ${b.story}`);
+  const mine = sayings(a).asks;
+  const theirs = sayings(b).whole;
   const shared = [...mine].filter((w) => theirs.has(w)).length;
   return shared >= 3 && shared >= mine.size * 0.6;
 }
@@ -85,6 +96,11 @@ export function untold(deck: Deck, fresh: Fresh): Fresh {
   const told: Story[] = [...deck.claims, ...deck.trios, ...deck.warps, ...deck.bosses];
   const isNew = (s: Story) => !told.some((t) => t.id === s.id || sameStory(s, t));
   return { claims: fresh.claims.filter(isNew), trios: fresh.trios.filter(isNew) };
+}
+
+/** Whether two lots of the week's stories are the same ones, so nothing is worked out again for them. */
+export function sameFresh(a: Fresh, b: Fresh): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /** The built-in stories with the week's, and the ones from earlier weeks you uncovered (`kept`), which stay in your sky. */

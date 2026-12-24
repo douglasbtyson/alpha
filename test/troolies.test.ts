@@ -187,10 +187,12 @@ describe("Troolies' stories of the week", () => {
     expect(some.week.claims.map((c) => c.id)).toEqual([week.claims[0]!.id]);
     expect(some.week.trios).toEqual([]);
     expect(some.dropped).toHaveLength(2);
+    expect(some.rejected).toEqual([week.claims[1]!.say, week.trios[0]!.title]);
     expect(some.dropped[0]).toContain("written as false, found true");
     // Right, but not for a light game; and one with no verdict at all.
     expect(agreedWeek(week, statements, say(["true", false], ["false"])).week).toEqual({ claims: [week.claims[1]], trios: [] });
-    expect(agreedWeek(week, statements, "nothing useful").week).toEqual({ claims: [], trios: [] });
+    // With no verdict at all, nothing is kept, and nothing is held against it either.
+    expect(agreedWeek(week, statements, "nothing useful")).toMatchObject({ week: { claims: [], trios: [] }, rejected: [] });
   });
 
   it("finds the week in two looks, the second knowing nothing of the first", async () => {
@@ -291,32 +293,51 @@ describe("keeping the stories of the week", () => {
     expect(calls).toHaveLength(4);
   });
 
-  it("rests after a look-up that failed or found nothing, and plays on with what it has", async () => {
+  it("waits longer after each look-up that fails, also across a restart, and plays on with what it has", async () => {
     let now = Date.parse("2026-12-24T12:00:00Z");
     const logs: string[] = [];
-    const { streamer, calls } = scripted([
-      () => {
-        throw new Error("overloaded");
-      },
-      listed([claim()]),
-      verdicts(["unclear"]),
-      listed([claim()]),
-      verdicts(["true"]),
-    ]);
-    const keeper = keep({ config: testConfig({ dataDir: dir }), streamer, log: (m) => logs.push(m), now: () => now });
-    await keeper.get();
-    await keeper.settled();
+    const overloaded = () => {
+      throw new Error("overloaded");
+    };
+    const { streamer, calls } = scripted([overloaded, overloaded, listed([claim()]), verdicts(["true"])]);
+    const make = () => keep({ config: testConfig({ dataDir: dir }), streamer, log: (m) => logs.push(m), now: () => now });
+    let keeper = make();
+    /** Opened again `ms` later, on a server that has restarted since: whether it looked. */
+    const looks = async (ms: number) => {
+      now += ms;
+      const before = calls.length;
+      keeper = make();
+      await keeper.get();
+      await keeper.settled();
+      return calls.length - before;
+    };
+    expect(await looks(0)).toBe(1);
     expect(logs.join("\n")).toContain("overloaded");
-    expect((await keeper.get()).finding).toBe(false);
-    now += TROOLIES_KEPT.retryMs + 1;
-    await keeper.get();
-    await keeper.settled();
-    expect(calls).toHaveLength(3);
-    expect((await keeper.get()).finding).toBe(false);
-    now += TROOLIES_KEPT.retryMs + 1;
-    await keeper.get();
-    await keeper.settled();
+    expect(await looks(TROOLIES_KEPT.retryMs - 1)).toBe(0);
+    expect(await looks(1)).toBe(1);
+    // Failed twice: twice the wait.
+    expect(await looks(TROOLIES_KEPT.retryMs + 1)).toBe(0);
+    expect(await looks(TROOLIES_KEPT.retryMs)).toBe(2);
     expect((await keeper.get()).stories.claims).toHaveLength(1);
+    // And once one works, the next is a day away again.
+    expect(await looks(19 * HOUR)).toBe(0);
+  });
+
+  it("counts a look-up that found nothing that holds up as the day's, and doesn't have it written again", async () => {
+    let now = Date.parse("2026-12-24T12:00:00Z");
+    const { streamer, calls } = scripted([listed([claim(), lie()], [trio()]), verdicts(["unclear"], ["false", false], ["true"], ["true"], ["true"]), listed([]), listed([])]);
+    const keeper = keep({ config: testConfig({ dataDir: dir }), streamer, log: () => {}, now: () => now });
+    await keeper.get();
+    await keeper.settled();
+    expect(calls).toHaveLength(2);
+    expect(await keeper.get()).toMatchObject({ stories: { claims: [], trios: [] }, found_at: null, finding: false });
+    now += 19 * HOUR;
+    expect((await keeper.get()).finding).toBe(false);
+    now += HOUR;
+    expect((await keeper.get()).finding).toBe(true);
+    await keeper.settled();
+    const told = String(calls[2]!.messages[0]!.content);
+    for (const past of [claim().say, lie().say, trio().title]) expect(told).toContain(`- ${past}`);
   });
 
   it("finds nothing when it's turned off, and gives samples in demo mode", async () => {

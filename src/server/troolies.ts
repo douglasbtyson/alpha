@@ -4,8 +4,10 @@
  * everyone on this troonooz, and found only for people who play: when the game is opened, and also
  * when HQ is, for the few days after someone played, so the day's new stories are ready before the
  * game is. At most one look-up every TROONOOZ_TROOLIES_HOURS (20 by default, so playing at about the
- * same time each day always finds new ones; 0 turns it off). A look-up costs up to about 12 cents,
- * nearly all of it web searches. The stories stay in the game for nine days, the newest first.
+ * same time each day always finds new ones; 0 turns it off), whether or not it finds anything that
+ * holds up; one that fails is tried again sooner, each time after a longer wait. A look-up costs up to
+ * about 12 cents, nearly all of it web searches. The stories stay in the game for nine days, the
+ * newest first.
  */
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -20,12 +22,12 @@ export const TROOLIES_KEPT = {
   storyMs: 9 * DAY_MS,
   /** How long someone counts as playing: HQ opening finds new stories only while someone does. */
   playingMs: 3 * DAY_MS,
-  /** After a look-up fails, or finds nothing that holds up, the next waits this long. */
+  /** After a look-up fails (Claude can't be reached, say) the next waits this long; after each more in a row, twice as long, up to TROONOOZ_TROOLIES_HOURS. */
   retryMs: 30 * 60_000,
   /** The most stories of each kind at once (the newest). */
   claims: 40,
   trios: 12,
-  /** How many past stories Claude is told not to repeat. */
+  /** How many past stories Claude is told not to repeat, the ones that didn't hold up included. */
   past: 90,
 } as const;
 
@@ -36,13 +38,16 @@ interface Kept {
   trios: (WeekTrio & Added)[];
   /** When the last look-up that added something finished. */
   found_at: string | null;
+  /** When the last look-up started, whatever came of it, and how many in a row have failed: kept, so a restart doesn't pay for another. */
+  looked_at: string | null;
+  failures: number;
   /** When someone last opened the game. */
   played_at: string | null;
-  /** What the game has had lately, newest first, so nothing comes round again. */
+  /** What the game has had lately and what didn't hold up, newest first, so nothing comes round again. */
   past: string[];
 }
 
-const NONE: Kept = { claims: [], trios: [], found_at: null, played_at: null, past: [] };
+const NONE: Kept = { claims: [], trios: [], found_at: null, looked_at: null, failures: 0, played_at: null, past: [] };
 
 /** What the app gets. */
 export interface TrooliesView {
@@ -65,7 +70,6 @@ export class TrooliesKeeper {
   private loaded: Promise<void> | null = null;
   private writing: Promise<void> = Promise.resolve();
   private finding: Promise<void> | null = null;
-  private failedAt: number | null = null;
 
   constructor(private deps: TrooliesDeps) {
     this.file = join(deps.config.dataDir, "troolies.json");
@@ -80,7 +84,7 @@ export class TrooliesKeeper {
       try {
         const d = JSON.parse(await readFile(this.file, "utf8")) as Partial<Kept> | null;
         const list = <T>(l: unknown) => (Array.isArray(l) ? (l as T[]) : []);
-        if (d && typeof d === "object") this.kept = { claims: list(d.claims), trios: list(d.trios), found_at: d.found_at ?? null, played_at: d.played_at ?? null, past: list(d.past) };
+        if (d && typeof d === "object") this.kept = { claims: list(d.claims), trios: list(d.trios), found_at: d.found_at ?? null, looked_at: d.looked_at ?? null, failures: Number(d.failures) || 0, played_at: d.played_at ?? null, past: list(d.past) };
       } catch {
         // Nothing kept yet.
       }
@@ -129,28 +133,30 @@ export class TrooliesKeeper {
 
   private lookIfDue(): void {
     if (!this.canFind() || this.finding) return;
-    if (this.failedAt !== null && this.now() - this.failedAt < TROOLIES_KEPT.retryMs) return;
-    if (this.kept.found_at && this.now() - Date.parse(this.kept.found_at) < this.deps.config.trooliesHours * 3_600_000) return;
+    const { looked_at, failures } = this.kept;
+    const most = this.deps.config.trooliesHours * 3_600_000;
+    const wait = failures ? Math.min(most, TROOLIES_KEPT.retryMs * 2 ** (failures - 1)) : most;
+    if (looked_at && this.now() - Date.parse(looked_at) < wait) return;
     this.finding = this.look().finally(() => (this.finding = null));
   }
 
   private async look(): Promise<void> {
     const started = this.now();
+    // Counted as a failure until it has an answer, and kept before it's paid for: should the server stop partway, it isn't done over at once.
+    this.kept = { ...this.kept, looked_at: new Date(started).toISOString(), failures: this.kept.failures + 1 };
+    void this.write();
     try {
       let week: Week;
+      let rejected: string[] = [];
       if (this.deps.config.demo || !this.deps.streamer) week = demoWeek(new Date(started).toISOString().slice(0, 10));
       else {
         const found = await findWeek(this.deps.config, this.deps.streamer, this.kept.past, new Date(started));
         week = found.week;
+        rejected = found.rejected;
         this.deps.log(
           `[troonooz] Troolies: ${week.claims.length} new statements and ${week.trios.length} trios in ${((this.now() - started) / 1000).toFixed(1)}s (${found.searches} searches)` +
             (found.dropped.length ? `; the second look kept out: ${found.dropped.join("; ")}` : ""),
         );
-      }
-      // What didn't hold up isn't tried again either.
-      if (!week.claims.length && !week.trios.length) {
-        this.failedAt = this.now();
-        return;
       }
       const added_at = new Date(this.now()).toISOString();
       const join = <T extends { id: string } & Added>(fresh: T[], old: T[], most: number) => [...fresh, ...old.filter((o) => !fresh.some((f) => f.id === o.id))].slice(0, most);
@@ -158,13 +164,13 @@ export class TrooliesKeeper {
         ...this.kept,
         claims: join(week.claims.map((s) => ({ ...s, added_at })), this.kept.claims, TROOLIES_KEPT.claims),
         trios: join(week.trios.map((s) => ({ ...s, added_at })), this.kept.trios, TROOLIES_KEPT.trios),
-        found_at: added_at,
-        past: [...week.claims.map((s) => s.say), ...week.trios.map((s) => s.title), ...this.kept.past].slice(0, TROOLIES_KEPT.past),
+        found_at: week.claims.length + week.trios.length ? added_at : this.kept.found_at,
+        failures: 0,
+        // What didn't hold up isn't tried again either.
+        past: [...week.claims.map((s) => s.say), ...week.trios.map((s) => s.title), ...rejected, ...this.kept.past].slice(0, TROOLIES_KEPT.past),
       };
-      this.failedAt = null;
       await this.write();
     } catch (err) {
-      this.failedAt = this.now();
       this.deps.log(`[troonooz] Finding this week's stories for Troolies failed: ${(err as Error).message}`);
     }
   }

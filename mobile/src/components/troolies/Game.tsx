@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
-import { untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
+import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
 import { comingUp, dailyFlight, dayOf, freeFlight, rushClaims } from "../../lib/troolies/flight";
 import { canRush, startRun, type Run, type RushRun } from "../../lib/troolies/game";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
-import { afterFlight, afterRush, afterStop, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
-import { currentProgress, keepProgress, useProgress } from "../../lib/troolies/store";
+import { afterFlight, afterRush, afterStop, landLeft, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
+import { currentProgress, keepProgress, loadProgress, useProgress } from "../../lib/troolies/store";
 import type { Claim, Deck, Story } from "../../lib/troolies/types";
 import { ACT, Act } from "./Act";
 import { feel } from "./feel";
@@ -129,8 +129,12 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
           first={place.run}
           still={still}
           hints={progress.hints}
-          onRun={(run) => keepProgress((p) => withOpen(p, run))}
-          onStop={(story, ok) => keepProgress((p) => ({ ...afterStop(p, story, ok, today), hints: { ...p.hints, [story.kind]: true } }))}
+          onKeep={(run, told) =>
+            keepProgress((p) => {
+              const next = withOpen(p, run);
+              return told ? { ...afterStop(next, told.story, told.ok, today), hints: { ...p.hints, [told.story.kind]: true } } : next;
+            })
+          }
           onHop={(kind) => {
             sky.current?.hop();
             setMood(kind ?? "landing");
@@ -142,7 +146,11 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
             setPlace({ name: "landing", run, before });
             setN((k) => k + 1);
           }}
-          onLeave={home}
+          onLeave={() => {
+            // Left on the last story, with everything answered: it has landed all the same.
+            keepProgress((p) => landLeft(p, find));
+            home();
+          }}
         />
       ) : place.name === "landing" ? (
         <Landing l={l} still={still} run={place.run} before={place.before} progress={progress} again={place.again} onAgain={flyFree} onHome={home} />
@@ -164,6 +172,11 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
       )}
     </Act>
   );
+
+  // A flight the iPhone closed the app on, with only its landing left, lands now.
+  useEffect(() => {
+    void loadProgress().then(() => keepProgress((p) => landLeft(p, (id) => storyOf(withFresh(BUILT_IN, NO_FRESH, p.kept), id))));
+  }, []);
 
   // The first time in, the stars are already moving.
   useEffect(() => {

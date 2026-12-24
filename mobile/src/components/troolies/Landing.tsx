@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
-import { SCORE, finalScore, spheresLit, verdictOn, type Run } from "../../lib/troolies/game";
+import { SCORE, finalScore, perfect, spheresLit, verdictOn, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { gridOf, habits, rankOf, streakNow, type Progress } from "../../lib/troolies/progress";
 import { flightText } from "../../lib/troolies/share";
@@ -33,6 +33,7 @@ export function Landing({ l, still: calm, run, before, progress, again, onAgain,
   const [paid, setPaid] = useState(still ? lit : 0);
   const score = useRolling(run.score + paid * SCORE.sphere, still, 420);
   const missed = run.marks.filter((m) => !m.ok).length;
+  const flawless = perfect(run);
   const best = total > before.best.flight && before.flights > 0;
   const was = rankOf(before.points);
   const now = rankOf(progress.points);
@@ -64,7 +65,7 @@ export function Landing({ l, still: calm, run, before, progress, again, onAgain,
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <ScrollView style={StyleSheet.absoluteFill} contentContainerStyle={{ paddingTop: headY, paddingBottom: Math.max(l.bottom, 14) + 26, paddingLeft: l.left + 24, width: l.left + 24 + wide }} showsVerticalScrollIndicator={false}>
         <View style={{ alignItems: "center" }}>
-          <BigType text={missed ? "LANDED" : "PERFECT"} size={l.small ? 38 : 46} color={missed ? N.accent : GOLD} />
+          <BigType text={flawless ? "PERFECT" : "LANDED"} size={l.small ? 38 : 46} color={flawless ? GOLD : N.accent} />
           <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.verdict}>
             {verdictOn(run)}
           </Text>
@@ -88,7 +89,7 @@ export function Landing({ l, still: calm, run, before, progress, again, onAgain,
           <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: best ? GOLD : N.text2, fontSize: 15, fontWeight: "700" }}>
             {best ? "Your best flight yet" : `${run.stops.length - missed} of ${run.stops.length} right${run.longest > 2 ? ` · ${run.longest} in a row` : ""}`}
           </Text>
-          {cheer && (best || !missed || up) && !still ? <Burst x={wide / 2} y={l.small ? 150 : 190} reach={wide * 0.6} color={GOLD} count={34} rings={2} still={still} seed={total} ms={1600} /> : null}
+          {cheer && (best || flawless || up) && !still ? <Burst x={wide / 2} y={l.small ? 150 : 190} reach={wide * 0.6} color={GOLD} count={34} rings={2} still={still} seed={total} ms={1600} /> : null}
         </View>
 
         <Animated.View style={{ opacity: more, transform: [{ translateY: from01(more, 30, 0) }] }}>

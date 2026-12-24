@@ -20,13 +20,14 @@ import type { RoundProps } from "./round";
  * Three questions about it: each right answer has Oo's eyes crack it open a little more, and two are
  * enough to blow it apart. If it gets away, its true story is still told.
  */
-export function BossRound({ story, l, still, last, onAnswer, onExtra, onShake, onDone }: RoundProps<Boss>) {
+export function BossRound({ story, l, still, last, part, onAnswer, onExtra, onShake, onDone }: RoundProps<Boss>) {
   const loaded = useSciFi();
   const later = useLater();
-  const [step, setStep] = useState(-1);
+  // Left partway, it goes on with the next question, with the hits it had.
+  const [step, setStep] = useState(part ? part.asked : -1);
   const [chosen, setChosen] = useState<0 | 1 | null>(null);
-  const [hits, setHits] = useState(0);
-  const [earned, setEarned] = useState(0);
+  const [hits, setHits] = useState(part?.hits ?? 0);
+  const [earned, setEarned] = useState(part?.points ?? 0);
   const [shots, setShots] = useState(0);
   const [end, setEnd] = useState<"boom" | "away" | null>(null);
   const [told, setTold] = useState(false);
@@ -84,7 +85,7 @@ export function BossRound({ story, l, still, last, onAnswer, onExtra, onShake, o
       setStep(step + 1);
       return;
     }
-    const boom = hits >= 2;
+    const boom = hits >= SCORE.bossEnough;
     setEnd(boom ? "boom" : "away");
     if (boom) {
       setShots((n) => n + 1);
@@ -93,7 +94,7 @@ export function BossRound({ story, l, still, last, onAnswer, onExtra, onShake, o
         () => {
           feel.burst();
           onShake();
-          if (hits === 3) {
+          if (hits === SCORE.bossAsks) {
             onExtra(SCORE.bossAll, orb);
             setEarned((n) => n + SCORE.bossAll);
           }
@@ -119,7 +120,7 @@ export function BossRound({ story, l, still, last, onAnswer, onExtra, onShake, o
   );
 
   if (told) {
-    const won = hits >= 2;
+    const won = hits >= SCORE.bossEnough;
     return (
       <Reveal
         l={l}
@@ -130,7 +131,7 @@ export function BossRound({ story, l, still, last, onAnswer, onExtra, onShake, o
         word={hits === 3 ? "All three. It never had a chance." : won ? `${hits} of 3. That did it.` : "It got away. Its true story didn't."}
         points={earned}
         next={last ? "LAND" : "FLY ON"}
-        onNext={() => onDone({ ok: won, points: earned, hits })}
+        onNext={onDone}
       />
     );
   }
