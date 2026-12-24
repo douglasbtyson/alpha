@@ -1,0 +1,169 @@
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSciFi } from "../../lib/fonts";
+import { mix, withAlpha } from "../../lib/glass";
+import type { Layout } from "../../lib/troolies/layout";
+import { LOOKS, fitted, inItsDays, lookOf, lookProgress, toEarn, wornOn, type Look, type LookId } from "../../lib/troolies/looks";
+import type { Progress } from "../../lib/troolies/progress";
+import { TRICKS, trickInLine } from "../../lib/troolies/tricks";
+import { BigType } from "./BigType";
+import { feel } from "./feel";
+import { Close } from "./Hud";
+import { GOLD, LOCKED, MAX_TEXT, N, sciFi } from "./look";
+import { useFloat, useLater } from "./motion";
+import { Dots } from "./NewLooks";
+import { Oo, ooWidth, type OoMood } from "./Oo";
+
+/** Across, and between them. */
+const ACROSS = 4;
+const GAP = 9;
+
+/**
+ * Oo's looks: Oo on a stage, and everything it can wear under it. Tap one you've earned and Oo puts
+ * it on; tap one you haven't, only a shape yet, to see what it takes. Each trick has one, so this is
+ * also where to read how all ten of them work.
+ */
+export function Looks({ l, still, progress, today, onWear, onSeen, onHome }: { l: Layout; still: boolean; progress: Progress; today: string; /** Puts one on; "none": nothing, by choice; null: whatever the season brings. */ onWear(id: LookId | "none" | null): void; onSeen(): void; onHome(): void }) {
+  const loaded = useSciFi();
+  const later = useLater();
+  const worn = wornOn(progress, today);
+  const [at, setAt] = useState<LookId | null>(worn);
+  const [mood, setMood] = useState<OoMood>("calm");
+  const float = useFloat(still, 3200);
+  // They've been looked at: the ones that come from now on are new.
+  useEffect(onSeen, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const s = l.small;
+  const look = at ? lookOf(at) : null;
+  const p = look ? lookProgress(look, progress) : null;
+  // The season's is there to wear, too, before it's earned.
+  const has = !look || p!.earned || inItsDays(look, today);
+  const eye = s ? 58 : 84;
+  const room = s ? 46 : 70;
+  const fit = fitted(eye, look?.up ?? 0, room);
+  const top = l.hud.y + l.hud.h + (s ? 2 : 10);
+  const feet = top + room + eye;
+  const words = feet + (s ? 26 : 40);
+  const wordsH = s ? 92 : 112;
+  const grid = l.left + 16;
+  const tile = Math.floor((l.cw - 32 - GAP * (ACROSS - 1)) / ACROSS);
+
+  const pick = useCallback(
+    (id: LookId | null, earned: boolean, here: boolean) => {
+      feel.tap();
+      setAt(id);
+      if (!here) {
+        setMood("calm");
+        return;
+      }
+      onWear(id === null ? "none" : earned ? id : null);
+      setMood("wow");
+      later(() => setMood("calm"), 900);
+    },
+    [later, onWear],
+  );
+  const tiles = useMemo(() => [null, ...LOOKS], []);
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      <Close l={l} label="Back to the start" onPress={onHome} />
+      <View pointerEvents="none" style={{ position: "absolute", left: l.left + 60, width: l.cw - 120, top: l.hud.y, height: l.hud.h, alignItems: "center", justifyContent: "center" }}>
+        <Text accessibilityRole="header" allowFontScaling={false} style={[sciFi(loaded, 2), { color: "#ffffff", fontSize: 17 }]}>
+          OO’S LOOKS
+        </Text>
+        <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: 13.5, marginTop: 2 }}>
+          {progress.looks.length} of {LOOKS.length} earned
+        </Text>
+      </View>
+
+      <Stage x={l.cx} y={feet + (s ? 7 : 11)} wide={eye * 2.9} color={!has ? LOCKED.oo : look?.trick ? N.hue.violet : look ? GOLD : N.accent} />
+      <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.cx - ooWidth(fit.eye) / 2, top: feet - fit.eye, transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [-3.5, 3.5] }) }] }}>
+        <Oo size={fit.eye} still={still} mood={mood} wear={at} color={has ? undefined : LOCKED.oo} ink={has ? null : LOCKED.ink} />
+      </Animated.View>
+
+      <View pointerEvents="none" accessible accessibilityLiveRegion="polite" style={{ position: "absolute", left: l.left + 22, width: l.cw - 44, top: words, height: wordsH, alignItems: "center" }}>
+        <BigType text={(look?.name ?? "Just Oo").toUpperCase()} size={s ? 17 : 20} color={!has ? "#8fa0c8" : look ? GOLD : N.accent} glow={has} silent />
+        {look && p && !has ? (
+          <>
+            <Text maxFontSizeMultiplier={1.15} style={[styles.line, { color: "#ffffff" }]}>
+              {toEarn(look, progress)}
+            </Text>
+            {look.trick ? <Text maxFontSizeMultiplier={1.15} style={styles.tip}>{TRICKS[look.trick].tip}</Text> : p.goal > 1 ? <View style={{ marginTop: 9 }}><Dots have={p.have} goal={p.goal} /></View> : null}
+          </>
+        ) : (
+          <>
+            <Text maxFontSizeMultiplier={1.15} style={[styles.line, { color: "#ffffff" }]}>
+              {look?.line ?? "A classic. Goes with everything."}
+            </Text>
+            {look?.trick ? (
+              <Text maxFontSizeMultiplier={1.15} style={styles.tip}>
+                <Text style={{ color: mix(N.hue.violet, "#ffffff", 0.45), fontWeight: "800" }}>{TRICKS[look.trick].name}: </Text>
+                {TRICKS[look.trick].tip}
+              </Text>
+            ) : look ? (
+              <Text maxFontSizeMultiplier={1.15} style={styles.tip}>
+                {look.how}
+              </Text>
+            ) : null}
+          </>
+        )}
+      </View>
+
+      <ScrollView style={{ position: "absolute", left: 0, right: 0, top: words + wordsH, bottom: 0 }} contentContainerStyle={{ paddingLeft: grid, paddingTop: 8, paddingBottom: Math.max(l.bottom, 14) + 14, flexDirection: "row", flexWrap: "wrap", gap: GAP, width: grid + (tile + GAP) * ACROSS }} showsVerticalScrollIndicator={false}>
+        {tiles.map((k) => {
+          const q = k ? lookProgress(k, progress) : null;
+          return <Tile key={k?.id ?? "none"} look={k} size={tile} earned={!q || q.earned} here={!k || !q || q.earned || inItsDays(k, today)} have={q?.have ?? 0} goal={q?.goal ?? 0} on={(k?.id ?? null) === worn} picked={(k?.id ?? null) === at} onPick={pick} />;
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** Where Oo stands: a flat disc of light, seen from a little above. */
+function Stage({ x, y, wide, color }: { x: number; y: number; wide: number; color: string }) {
+  const disc = (w: number, alpha: number, fill: number) => <View key={w} style={{ position: "absolute", left: -w / 2, top: -w / 2, width: w, height: w, borderRadius: w / 2, borderWidth: 2, borderColor: withAlpha(color, alpha), backgroundColor: withAlpha(color, fill), transform: [{ scaleY: 0.2 }] }} />;
+  return (
+    <View pointerEvents="none" style={{ position: "absolute", left: x, top: y, width: 0, height: 0 }}>
+      <View style={{ position: "absolute", left: -wide * 0.6, top: -wide * 0.6, width: wide * 1.2, height: wide * 1.2, transform: [{ scaleY: 0.34 }], backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha(color, 0.5)} 0%, ${withAlpha(color, 0)} 68%)` }} />
+      {disc(wide, 0.55, 0.06)}
+      {disc(wide * 0.76, 0.85, 0.14)}
+    </View>
+  );
+}
+
+/** One of them, small: worn (✓), there to wear, or only its shape with how far along it is. */
+const Tile = memo(function Tile({ look, size, earned, here, have, goal, on, picked, onPick }: { look: Look | null; size: number; earned: boolean; /** Earned, or this season's. */ here: boolean; have: number; goal: number; on: boolean; picked: boolean; onPick(id: LookId | null, earned: boolean, here: boolean): void }) {
+  const eye = size * 0.36;
+  const fit = fitted(eye, look?.up ?? 0, size * 0.27);
+  const color = on ? GOLD : picked ? "#ffffff" : here ? N.hue.sky : LOCKED.oo;
+  const name = look?.name ?? "Just Oo";
+  return (
+    <Pressable
+      onPress={() => onPick(look?.id ?? null, earned, here)}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      accessibilityLabel={here ? `${name}${on ? ", on Oo now" : ""}` : `${name}, not earned yet${look?.trick ? `, for ${trickInLine(look.trick)}` : ""}${goal > 1 ? `: ${have} of ${goal}` : ""}`}
+      style={({ pressed }) => [styles.tile, { width: size, height: size, borderColor: withAlpha(color, on || picked ? 1 : here ? 0.55 : 0.4), backgroundColor: withAlpha(mix("#0b1220", color, on ? 0.22 : here ? 0.12 : 0.06), 0.74), boxShadow: on || picked ? `0px 0px 12px ${withAlpha(color, 0.45)}` : undefined, transform: [{ scale: pressed ? 0.95 : 1 }] }]}
+    >
+      <View pointerEvents="none" style={{ position: "absolute", left: (size - ooWidth(fit.eye)) / 2 - 1.2, top: size * 0.33 + fit.down }}>
+        <Oo size={fit.eye} still wear={look?.id ?? null} thick={false} color={here ? undefined : LOCKED.oo} ink={here ? null : LOCKED.ink} />
+      </View>
+      {here ? null : (
+        <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 7, alignItems: "center" }}>
+          {goal > 1 ? <Dots have={have} goal={goal} size={goal > 7 ? 4 : 5.5} /> : null}
+        </View>
+      )}
+      {on ? (
+        <Text allowFontScaling={false} style={styles.on}>
+          ✓
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+});
+
+const styles = StyleSheet.create({
+  line: { fontSize: 16, lineHeight: 21, fontWeight: "700", textAlign: "center", marginTop: 7 },
+  tip: { color: N.text2, fontSize: 14.5, lineHeight: 19.5, textAlign: "center", marginTop: 5 },
+  tile: { borderWidth: 1.2, borderRadius: 16, overflow: "hidden" },
+  on: { position: "absolute", right: 7, top: 4, color: GOLD, fontSize: 13, fontWeight: "900" },
+});

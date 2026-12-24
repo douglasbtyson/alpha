@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
+import { dayOf } from "../../lib/troolies/flight";
 import { afterAnswer, answer, extra, landed, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
+import { newLooks, wornOn, type LookId } from "../../lib/troolies/looks";
+import { commas } from "../../lib/troolies/share";
+import { currentProgress } from "../../lib/troolies/store";
 import type { StopKind, Story } from "../../lib/troolies/types";
 import { ACT, Act } from "./Act";
 import { BossRound } from "./BossRound";
@@ -11,8 +15,12 @@ import { feel } from "./feel";
 import { Hud } from "./Hud";
 import { GOLD, glowText, sciFi } from "./look";
 import { glide, useArrive, useLater } from "./motion";
+import { OoDressing } from "./Oo";
 import { TrioRound } from "./TrioRound";
 import { WarpRound } from "./WarpRound";
+
+/** What Oo has on as a stop begins, and none of it earned there yet. */
+const dressed = (): { on: LookId | null; won: readonly LookId[] } => ({ on: wornOn(currentProgress(), dayOf(new Date())), won: [] });
 
 /**
  * A flight: eight stops, one after another, with the stars rushing by between them. The rounds say
@@ -36,8 +44,8 @@ export function Flight({
   still: boolean;
   /** Kinds of stop met before: only new ones show how they're played. */
   hints: Record<string, boolean>;
-  /** The run after each answer, to pick it up again if it's left; `told`: the story it uncovered, once its stop is answered. */
-  onKeep(run: Run, told: { story: Story; ok: boolean } | null): void;
+  /** The run after each answer, to pick it up again if it's left; `told`: the story it uncovered, once its stop is answered (`off`: for Time Warp, how many years off). */
+  onKeep(run: Run, told: { story: Story; ok: boolean; off?: number } | null): void;
   onHop(kind: StopKind | null): void;
   onShake(): void;
   onLand(run: Run): void;
@@ -49,6 +57,8 @@ export function Flight({
   const [fly, setFly] = useState<{ n: number; points: number; times: number; x: number; y: number }[]>([]);
   const later = useLater();
   const met = useRef(hints);
+  // Oo keeps on what it had as the stop began, until its story is told: a look just earned is put on there, to be seen.
+  const [dressing, setDressing] = useState(dressed);
   // The run past the stop it's at, once that has been answered: it's kept already, and flown on to when its story has been read.
   const past = useRef<Run | null>(null);
   // Left with the ✕, perhaps while flying on from a stop: nothing more lands or counts.
@@ -78,7 +88,10 @@ export function Flight({
         const next = afterAnswer(out.run, ok, out.points, off);
         const mark = next.marks[out.run.at];
         past.current = mark ? next : null;
-        onKeep(next, s && mark ? { story: s, ok: mark.ok } : null);
+        const before = currentProgress();
+        onKeep(next, s && mark ? { story: s, ok: mark.ok, off: mark.off } : null);
+        const won = newLooks(before, currentProgress());
+        if (won.length) setDressing((d) => ({ ...d, won: [...d.won, ...won] }));
         return out;
       },
       onExtra: (points: number, at: { x: number; y: number }) => {
@@ -100,6 +113,7 @@ export function Flight({
           () => {
             if (left.current) return;
             keep(next);
+            setDressing(dressed());
             setLeaving(false);
             if (landed(next)) onLand(next);
           },
@@ -113,9 +127,11 @@ export function Flight({
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       {story ? (
-        <Act key={story.id} l={l} leaving={leaving} still={still}>
-          <Round story={story} hint={!met.current[story.kind]} part={first.at === run.at ? first.part : null} {...props} />
-        </Act>
+        <OoDressing.Provider value={dressing}>
+          <Act key={story.id} l={l} leaving={leaving} still={still}>
+            <Round story={story} hint={!met.current[story.kind]} part={first.at === run.at ? first.part : null} {...props} />
+          </Act>
+        </OoDressing.Provider>
       ) : null}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: top }]} pointerEvents="box-none">
         <Hud
@@ -171,7 +187,7 @@ export function Points({ points, times, x, y, to, still }: { points: number; tim
       }}
     >
       <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 27 }, glowText("#000000", 8, 0.9, { down: 2 })]}>
-        +{points}
+        +{commas(points)}
       </Text>
       {times > 1 ? (
         <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: "#ffffff", fontSize: 13 }, glowText("#000000", 6, 0.9, { down: 1, top: 2 })]}>

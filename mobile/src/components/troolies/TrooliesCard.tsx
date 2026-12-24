@@ -11,7 +11,8 @@ import { useProgress } from "../../lib/troolies/store";
 import { commas } from "../../lib/troolies/share";
 import { feel } from "./feel";
 import { MAX_TEXT, N, SPHERE_COLORS, ball, sciFi } from "./look";
-import { Title, titleWidth } from "./Title";
+import { upOf, useWorn } from "./Oo";
+import { Title, ooDown, titleWidth } from "./Title";
 
 const STARS = (() => {
   const rand = seeded(23);
@@ -33,6 +34,8 @@ export function TrooliesCard({ style }: { style?: StyleProp<ViewStyle> }) {
   const streak = streakNow(progress, today);
   const line = done ? `Flown today: ${commas(done.score)} points` : streak ? `Day ${streak + 1} of your streak is ready` : "The truth is weirder.";
   const size = w ? Math.min(46, (w - 36) / (titleWidth(100) / 100)) : 0;
+  // Room over Oo for its hat.
+  const over = Math.max(20, 9 + upOf(useWorn()) * size * 0.94 - ooDown(size));
   const stars = useMemo(() => STARS.map((s, i) => <View key={i} style={{ position: "absolute", left: `${s.x * 100}%`, top: `${s.y * 100}%`, width: s.size, height: s.size, borderRadius: 2, backgroundColor: withAlpha("#ffffff", s.alpha) }} />), []);
   return (
     <Pressable
@@ -49,7 +52,7 @@ export function TrooliesCard({ style }: { style?: StyleProp<ViewStyle> }) {
         <View style={styles.wrap}>
           {/* Its thickness, showing under it. */}
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.face, { top: 7, backgroundColor: mix(N.accent, "#000000", 0.66), borderWidth: 1, borderColor: withAlpha(mix(N.accent, "#000000", 0.3), 0.9) }]} />
-          <View style={[styles.face, styles.sky, { transform: [{ translateY: pressed ? 5 : 0 }] }]}>
+          <View style={[styles.face, styles.sky, { paddingTop: over, transform: [{ translateY: pressed ? 5 : 0 }] }]}>
             {stars}
             {size ? <Title size={size} still={reduceMotion} arrive={false} /> : <View style={{ height: 60 }} />}
             <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.line}>
@@ -76,7 +79,6 @@ const styles = StyleSheet.create({
   sky: {
     overflow: "hidden",
     alignItems: "center",
-    paddingTop: 20,
     paddingBottom: 16,
     borderWidth: 1.5,
     borderColor: withAlpha(N.accent, 0.9),

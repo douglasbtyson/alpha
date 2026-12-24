@@ -1,11 +1,12 @@
 /**
  * What Troolies keeps on the iPhone: the stories you've uncovered (each a star in My Sky), your
- * daily streak, points and rank, best scores, and which tricks catch you (docs/troolies.md). No React
- * Native imports, so it is unit-tested; store.ts reads and writes it.
+ * daily streak, points and rank, best scores, which tricks catch you, and Oo's looks
+ * (docs/troolies.md). No React Native imports, so it is unit-tested; store.ts reads and writes it.
  */
 import { daysBetween, type Met } from "./flight";
 import { parseFresh } from "./fresh";
-import { SCORE, finalScore, spheresLit, trickOf, type Mark, type Mode, type Part, type Run, type RushRun } from "./game";
+import { SCORE, finalScore, perfect, spheresLit, trickOf, type Mark, type Mode, type Part, type Run, type RushRun } from "./game";
+import { isLook, withLooks, type LookId } from "./looks";
 import { TRICK_IDS } from "./tricks";
 import type { Story, Trick } from "./types";
 
@@ -30,7 +31,10 @@ export interface Progress {
   /** All the points ever earned: what the rank goes by. */
   points: number;
   best: { flight: number; rush: number; rushRight: number };
+  /** Flights landed, how many of them were perfect, and how many Time Warps hit the exact year. */
   flights: number;
+  perfects: number;
+  exacts: number;
   /** For each trick, how many times it was caught and how many times it got through. */
   tricks: Partial<Record<Trick, [caught: number, missed: number]>>;
   /** Which hints have been seen: a kind of stop shows how it's played the first time it's met. */
@@ -41,6 +45,10 @@ export interface Progress {
   last: OpenFlight | null;
   /** Your server's own stories that you uncovered, in full: they stay in your sky once their week is over. */
   kept: Story[];
+  /** Oo's looks you've earned, in the order they came (looks.ts); the one it has on ("none": nothing, by choice; null: nothing chosen yet), and how many there were when you last looked at them. */
+  looks: LookId[];
+  wear: LookId | "none" | null;
+  seen: number;
 }
 
 /** At most this many of the server's stories are kept: the newest. */
@@ -54,11 +62,16 @@ export const EMPTY: Progress = {
   points: 0,
   best: { flight: 0, rush: 0, rushRight: 0 },
   flights: 0,
+  perfects: 0,
+  exacts: 0,
   tricks: {},
   hints: {},
   open: {},
   last: null,
   kept: [],
+  looks: [],
+  wear: null,
+  seen: 0,
 };
 
 const num = (v: unknown, least = 0) => (typeof v === "number" && Number.isFinite(v) ? Math.max(least, v) : least);
@@ -88,7 +101,9 @@ export function readProgress(text: string | null | undefined): Progress {
     if (Array.isArray(c)) tricks[t] = [num(c[0]), num(c[1])];
   }
   const last = d.streak?.last;
-  return {
+  const looks = Array.isArray(d.looks) ? [...new Set(d.looks.filter(isLook))] : [];
+  // Kept before there were looks, or before one of them was added: what was already done counts.
+  return withLooks({
     v: 1,
     met,
     days,
@@ -96,12 +111,17 @@ export function readProgress(text: string | null | undefined): Progress {
     points: num(d.points),
     best: { flight: num(d.best?.flight), rush: num(d.best?.rush), rushRight: num(d.best?.rushRight) },
     flights: num(d.flights),
+    perfects: num(d.perfects),
+    exacts: num(d.exacts),
     tricks,
     hints: d.hints && typeof d.hints === "object" ? d.hints : {},
     open: { ...openFrom("daily", d.open?.daily), ...openFrom("free", d.open?.free) },
     last: d.last && d.last.at === d.last.ids?.length ? flightFrom("daily", d.last) : null,
     kept: keptFrom(d.kept),
-  };
+    looks,
+    wear: d.wear === "none" || (isLook(d.wear) && looks.includes(d.wear)) ? d.wear : null,
+    seen: Math.min(looks.length, num(d.seen)),
+  });
 }
 
 /** The server's stories you uncovered, checked like new ones. */
@@ -206,10 +226,11 @@ function withTrick(tricks: Progress["tricks"], story: Story | undefined, ok: boo
   return { ...tricks, [t]: ok ? [caught + 1, missed] : [caught, missed + 1] };
 }
 
-/** A stop's question has been answered, and its story told: it's a star in My Sky from now on, whether or not the answer was right. */
-export function afterStop(p: Progress, story: Story, ok: boolean, day: string): Progress {
+/** A stop's question has been answered, and its story told: it's a star in My Sky from now on, whether or not the answer was right. A trick caught often enough earns Oo a look. `off`: for Time Warp, how many years off. */
+export function afterStop(p: Progress, story: Story, ok: boolean, day: string, off?: number): Progress {
   const kept = story.fresh && !p.kept.some((s) => s.id === story.id) ? [...p.kept, story].slice(-MAX_KEPT) : p.kept;
-  return { ...p, met: withMet(p, story.id, ok, day), tricks: withTrick(p.tricks, story, ok), kept };
+  const exacts = p.exacts + (story.kind === "warp" && off === 0 ? 1 : 0);
+  return withLooks({ ...p, met: withMet(p, story.id, ok, day), tricks: withTrick(p.tricks, story, ok), kept, exacts });
 }
 
 /** The flight has landed. The day's flight counts for the streak and keeps its first score; flown again, it's only for fun. */
@@ -221,16 +242,20 @@ export function afterFlight(p: Progress, run: Run): Progress {
     const n = streak.last && daysBetween(streak.last, run.day) === 1 ? streak.n + 1 : streak.last === run.day ? streak.n : 1;
     streak = { n, last: run.day, best: Math.max(streak.best, n) };
   }
-  return {
-    ...p,
-    streak,
-    days: first ? { ...p.days, [run.day]: { score, lit: spheresLit(run), grid: gridOf(run.marks) } } : p.days,
-    points: p.points + score,
-    best: { ...p.best, flight: Math.max(p.best.flight, score) },
-    flights: p.flights + 1,
-    last: first ? packed(run) : p.last,
-    open: without(p.open, run.mode),
-  };
+  return withLooks(
+    {
+      ...p,
+      streak,
+      days: first ? { ...p.days, [run.day]: { score, lit: spheresLit(run), grid: gridOf(run.marks) } } : p.days,
+      points: p.points + score,
+      best: { ...p.best, flight: Math.max(p.best.flight, score) },
+      flights: p.flights + 1,
+      perfects: p.perfects + (perfect(run) ? 1 : 0),
+      last: first ? packed(run) : p.last,
+      open: without(p.open, run.mode),
+    },
+    run.day,
+  );
 }
 
 /** A Rush is over: its stories met, its score kept if it's the best. */
@@ -240,7 +265,7 @@ export function afterRush(p: Progress, r: RushRun, storyFor: (id: string) => Sto
     const s = storyFor(a.id);
     if (s) next = afterStop(next, s, a.ok, day);
   }
-  return { ...next, points: next.points + r.score, best: { ...next.best, rush: Math.max(next.best.rush, r.score), rushRight: Math.max(next.best.rushRight, r.right) } };
+  return withLooks({ ...next, points: next.points + r.score, best: { ...next.best, rush: Math.max(next.best.rush, r.score), rushRight: Math.max(next.best.rushRight, r.right) } });
 }
 
 /** The ranks, by points over time. */

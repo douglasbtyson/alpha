@@ -1,7 +1,12 @@
-import { useEffect, useMemo, useRef } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
+import { dayOf } from "../../lib/troolies/flight";
+import { lookOf, wornOn, type LookId } from "../../lib/troolies/looks";
+import { useProgress } from "../../lib/troolies/store";
 import { OO } from "./look";
+import { bounce } from "./motion";
+import { Wear } from "./Wear";
 
 export type OoMood = "calm" | "wink" | "oops" | "wow";
 /** Something Animated moves: a value, or one worked out from it. */
@@ -14,10 +19,31 @@ export const OO_SHAPE = { apart: 0.76, stroke: 0.155, pupil: 0.27, reach: 0.17 }
 export const ooWidth = (size: number) => size * (1 + OO_SHAPE.apart);
 
 /**
+ * During a stop of a flight: what Oo had on as it began, and the looks its answer has just earned. Oo
+ * keeps the one on until the story's screen puts the others on it (Reveal.tsx). Null anywhere else.
+ */
+export const OoDressing = createContext<{ on: LookId | null; won: readonly LookId[] } | null>(null);
+
+/** What Oo has on: the look chosen, or the season's (looks.ts). */
+export function useWorn(): LookId | null {
+  const stop = useContext(OoDressing);
+  const kept = wornOn(useProgress(), dayOf(new Date()));
+  return stop ? stop.on : kept;
+}
+
+/** How far what it has on reaches above Oo, in shares of an eye's height. */
+export const upOf = (id: LookId | null) => (id ? lookOf(id).up : 0);
+/** And how far it hangs down under Oo. */
+export const hangOf = (id: LookId | null) => Math.max(0, ((id ? lookOf(id).show : 0) ?? 0) - 1);
+
+/**
  * Oo: the troonooz logo's two rings, alive (docs/troolies.md). A pair of goggles that looks where you're
  * looking (`look`, each -1 to 1), blinks now and then, widens its eyes at a surprise (`wow`), droops
  * when something got past you (`oops`), and winks when you're right: the right eye becomes the logo's
  * check. It's also the double O in the game's name. Drawn flat, in layers, like the logo.
+ *
+ * It has on whatever you chose for it (Wear.tsx), unless told what to wear: a look put on while it's
+ * on screen drops onto its head. `ink`: one not earned yet, only its shape, in this color.
  */
 export function Oo({
   size,
@@ -26,6 +52,8 @@ export function Oo({
   still,
   color = OO,
   thick = true,
+  wear,
+  ink = null,
 }: {
   size: number;
   mood?: OoMood;
@@ -33,7 +61,11 @@ export function Oo({
   still: boolean;
   color?: string;
   thick?: boolean;
+  wear?: LookId | null;
+  ink?: string | null;
 }) {
+  const worn = useWorn();
+  const on = wear === undefined ? worn : wear;
   const lid = useRef(new Animated.Value(1)).current;
   const hop = useRef(new Animated.Value(0)).current;
   const shake = useRef(new Animated.Value(0)).current;
@@ -87,6 +119,17 @@ export function Oo({
     }
   }, [mood, still, hop, shake, wide, wink]);
 
+  // A look put on while it's here comes down from above.
+  const drop = useRef(new Animated.Value(0)).current;
+  const had = useRef(on);
+  useEffect(() => {
+    if (had.current === on) return;
+    had.current = on;
+    if (still || !on) return;
+    drop.setValue(1);
+    bounce(drop, 0, 5, 70).start();
+  }, [on, still, drop]);
+
   const stroke = size * OO_SHAPE.stroke;
   const apart = size * OO_SHAPE.apart;
   const depth = thick ? Math.max(2, size * 0.1) : 0;
@@ -106,14 +149,19 @@ export function Oo({
         transform: [
           { translateX: shake.interpolate({ inputRange: [-1, 1], outputRange: [-size * 0.16, size * 0.16] }) },
           { translateY: hop.interpolate({ inputRange: [-1, 1], outputRange: [size * 0.3, -size * 0.3] }) },
-          { scaleY: lid },
         ],
+      },
+      lids: { transform: [{ scaleY: lid }] },
+      // It lifts a little off Oo's head as Oo hops.
+      worn: {
+        opacity: drop.interpolate({ inputRange: [0, 0.75, 1], outputRange: [1, 1, 0], extrapolate: "clamp" }),
+        transform: [{ translateY: Animated.add(hop.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 0, -size * 0.13] }), drop.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 1.7] })) }],
       },
       gaze: { transform: [{ translateX: span(at.x) }, { translateY: Animated.add(span(at.y), wide.interpolate({ inputRange: [-1, 0, 1], outputRange: [reach * 0.8, 0, 0] })) }, { scale: wide.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.8, 1, 1.4] }) }] },
       open: wink.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0, 0] }),
       check: { opacity: wink.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }), transform: [{ scale: wink.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }] },
     };
-  }, [at.x, at.y, shake, hop, lid, wide, wink, reach, size]);
+  }, [at.x, at.y, shake, hop, lid, wide, wink, drop, reach, size]);
 
   // The logo's check, drawn in the right ring's own space: 15.6 of the logo's units are one ring.
   const k = size / 15.6;
@@ -137,36 +185,46 @@ export function Oo({
       />
     );
   };
-  const eye = (left: number, isRight: boolean) => (
-    <View key={isRight ? "r" : "l"} style={{ position: "absolute", left, top: 0, width: size, height: size }}>
-      <Animated.View style={[styles.center, isRight ? { opacity: parts.open } : null]}>
-        <Animated.View style={[{ width: pupil, height: pupil, borderRadius: pupil / 2, backgroundColor: "#f0fdfa", boxShadow: `0px 0px ${Math.round(size * 0.22)}px ${withAlpha(color, 0.95)}` }, parts.gaze]} />
-      </Animated.View>
-      {isRight ? (
-        <Animated.View style={[StyleSheet.absoluteFill, parts.check]}>
-          {line([-3.1, 0.3], [-0.9, 2.5], "a")}
-          {line([-0.9, 2.5], [3.3, -2.2], "b")}
+  const eye = (left: number, isRight: boolean) => {
+    // The eye behind the detective's magnifying glass is bigger.
+    const d = isRight && on === "sleuth" && !ink ? pupil * 1.7 : pupil;
+    return (
+      <View key={isRight ? "r" : "l"} style={{ position: "absolute", left, top: 0, width: size, height: size }}>
+        <Animated.View style={[styles.center, isRight ? { opacity: parts.open } : null]}>
+          <Animated.View style={[{ width: d, height: d, borderRadius: d / 2, backgroundColor: ink ? mix(color, "#ffffff", 0.2) : "#f0fdfa", boxShadow: ink ? undefined : `0px 0px ${Math.round(size * 0.22)}px ${withAlpha(color, 0.95)}` }, parts.gaze]} />
         </Animated.View>
-      ) : null}
-    </View>
-  );
+        {isRight ? (
+          <Animated.View style={[StyleSheet.absoluteFill, parts.check]}>
+            {line([-3.1, 0.3], [-0.9, 2.5], "a")}
+            {line([-0.9, 2.5], [3.3, -2.2], "b")}
+          </Animated.View>
+        ) : null}
+      </View>
+    );
+  };
+  const piece = (layer: "back" | "eyes" | "front") => (on ? <Wear id={on} layer={layer} s={size} ink={ink} still={still} gaze={parts.gaze} oo={color} /> : null);
   return (
     <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[{ width: ooWidth(size), height: size }, parts.whole]}>
-      {/* Dark glass in the goggles, so they read against the stars. */}
-      {[0, apart].map((left) => (
-        <View key={left} style={{ position: "absolute", left: left + 1, top: 1, width: size - 2, height: size - 2, borderRadius: size / 2, backgroundColor: withAlpha("#041016", 0.78), boxShadow: `0px 0px ${Math.round(size * 0.5)}px ${withAlpha(color, 0.45)}` }} />
-      ))}
-      {Array.from({ length: layers }, (_, i) => {
-        const f = (layers - i) / layers;
-        return [ring(f * depth * 0.55, f * depth, mix(under, color, (1 - f) * 0.3), `l${i}`), ring(apart + f * depth * 0.55, f * depth, mix(under, color, (1 - f) * 0.3), `r${i}`)];
-      })}
-      {ring(0, 0, face, "lf")}
-      {ring(apart, 0, face, "rf")}
-      {/* Light along the top left of each ring. */}
-      <View style={[styles.shine, { left: size * 0.1, top: size * 0.05, width: size * 0.34, height: size * 0.2, borderRadius: size * 0.17 }]} />
-      <View style={[styles.shine, { left: apart + size * 0.1, top: size * 0.05, width: size * 0.34, height: size * 0.2, borderRadius: size * 0.17 }]} />
-      {eye(0, false)}
-      {eye(apart, true)}
+      {on ? <Animated.View style={[StyleSheet.absoluteFill, parts.worn]}>{piece("back")}</Animated.View> : null}
+      <Animated.View style={[StyleSheet.absoluteFill, parts.lids]}>
+        {/* Dark glass in the goggles, so they read against the stars. */}
+        {[0, apart].map((left) => (
+          <View key={left} style={{ position: "absolute", left: left + 1, top: 1, width: size - 2, height: size - 2, borderRadius: size / 2, backgroundColor: withAlpha("#041016", 0.78), boxShadow: ink ? undefined : `0px 0px ${Math.round(size * 0.5)}px ${withAlpha(color, 0.45)}` }} />
+        ))}
+        {Array.from({ length: layers }, (_, i) => {
+          const f = (layers - i) / layers;
+          return [ring(f * depth * 0.55, f * depth, mix(under, color, (1 - f) * 0.3), `l${i}`), ring(apart + f * depth * 0.55, f * depth, mix(under, color, (1 - f) * 0.3), `r${i}`)];
+        })}
+        {ring(0, 0, face, "lf")}
+        {ring(apart, 0, face, "rf")}
+        {/* Light along the top left of each ring. */}
+        <View style={[styles.shine, { left: size * 0.1, top: size * 0.05, width: size * 0.34, height: size * 0.2, borderRadius: size * 0.17 }]} />
+        <View style={[styles.shine, { left: apart + size * 0.1, top: size * 0.05, width: size * 0.34, height: size * 0.2, borderRadius: size * 0.17 }]} />
+        {eye(0, false)}
+        {eye(apart, true)}
+        {piece("eyes")}
+      </Animated.View>
+      {on ? <Animated.View style={[StyleSheet.absoluteFill, parts.worn]}>{piece("front")}</Animated.View> : null}
     </Animated.View>
   );
 }

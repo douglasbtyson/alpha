@@ -4,6 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { SCORE, quickness, type Outcome } from "../../lib/troolies/game";
 import { trioTops } from "../../lib/troolies/layout";
+import { fitted } from "../../lib/troolies/looks";
 import type { Trio } from "../../lib/troolies/types";
 import { Beams } from "./Beams";
 import { Bubble } from "./Bubble";
@@ -12,7 +13,7 @@ import { feel } from "./feel";
 import { Pane } from "./Glass";
 import { CAPSULE_COLORS, GOLD, LIE, MAX_TEXT, N, TROO, ball, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
-import { OO_SHAPE, Oo, ooWidth, type OoMood } from "./Oo";
+import { OO_SHAPE, Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { Reveal } from "./Reveal";
 import { seedOfId, wordOn, type RoundProps } from "./round";
 
@@ -34,9 +35,12 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
   const lie = Math.max(0, story.says.findIndex((s) => s.lie));
   const ok = shot === lie;
 
-  const eye = l.small ? 44 : 54;
-  const ooY = l.route + (l.small ? 12 : 20);
-  const headTop = ooY + eye + (l.small ? 8 : 12);
+  const full = l.small ? 44 : 54;
+  const ooTop = l.route + (l.small ? 12 : 20);
+  const headTop = ooTop + full + (l.small ? 8 : 12);
+  // In a hat Oo is a little smaller, to fit under the route.
+  const { eye, down } = fitted(full, upOf(useWorn()), l.small ? 4 : 11);
+  const ooY = ooTop + down;
   const headH = l.small ? 50 : 58;
   // A long title is set smaller, to stay on its one line.
   const titleSize = Math.min(l.small ? 20 : 23, (l.cw - 40 - headH - 8) / (story.title.length * 0.56));

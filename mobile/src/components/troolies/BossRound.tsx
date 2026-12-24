@@ -4,6 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { seeded } from "../../lib/stars";
 import { SCORE } from "../../lib/troolies/game";
+import { fitted } from "../../lib/troolies/looks";
 import type { Boss } from "../../lib/troolies/types";
 import { Beams } from "./Beams";
 import { Burst } from "./Burst";
@@ -11,7 +12,7 @@ import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
 import { GOLD, LIE, MAX_TEXT, N, TROO, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater, useTurn } from "./motion";
-import { OO_SHAPE, Oo, ooWidth, type OoMood } from "./Oo";
+import { OO_SHAPE, Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { Reveal } from "./Reveal";
 import type { RoundProps } from "./round";
 
@@ -39,8 +40,8 @@ export function BossRound({ story, l, still, last, part, onAnswer, onExtra, onSh
   const size = l.small ? 118 : 158;
   const top = l.route + (l.small ? 12 : 22);
   const orb = { x: l.cx + (l.small ? 38 : 44), y: top + size / 2 };
-  const eye = l.small ? 40 : 50;
-  const oo = { x: l.left + 22, y: orb.y - eye / 2 + 6 };
+  const { eye, down } = fitted(l.small ? 40 : 50, upOf(useWorn()), l.small ? 46 : 70);
+  const oo = { x: l.left + 22, y: orb.y - (eye + down) / 2 + 6 + down };
   const eyes = { x: oo.x + eye / 2, y: oo.y + eye / 2, apart: eye * OO_SHAPE.apart };
   const q = story.steps[step];
   const right = chosen !== null && q ? chosen === q.right : null;

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
 import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
 import { comingUp, dailyFlight, dayOf, freeFlight, rushClaims } from "../../lib/troolies/flight";
 import { canRush, startRun, type Run, type RushRun } from "../../lib/troolies/game";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
+import type { LookId } from "../../lib/troolies/looks";
 import { afterFlight, afterRush, afterStop, landLeft, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
 import { currentProgress, keepProgress, loadProgress, useProgress } from "../../lib/troolies/store";
 import type { Claim, Deck, Story } from "../../lib/troolies/types";
@@ -14,6 +15,7 @@ import { Flight } from "./Flight";
 import { Home } from "./Home";
 import { Landing } from "./Landing";
 import type { Mood } from "./look";
+import { Looks } from "./Looks";
 import { useLater } from "./motion";
 import { MySky } from "./MySky";
 import { Rush } from "./Rush";
@@ -25,7 +27,8 @@ type Place =
   | { name: "flight"; run: Run }
   | { name: "landing"; run: Run; before: Progress; again?: boolean }
   | { name: "rush"; claims: Claim[] }
-  | { name: "sky" };
+  | { name: "sky" }
+  | { name: "looks" };
 
 /** Stories without some of them: the days' flights aren't spoiled by a Rush or a free flight before them. */
 function without(deck: Deck, ids: ReadonlySet<string>): Deck {
@@ -90,6 +93,8 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
     );
   };
   const home = () => go({ name: "home" });
+  const looks = () => go({ name: "looks" });
+  const wear = useCallback((id: LookId | "none" | null) => keepProgress((p) => (p.wear === id ? p : { ...p, wear: id })), []);
 
   const flyDaily = () => {
     if (flown) {
@@ -121,6 +126,7 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
           onFree={flyFree}
           onRush={rush}
           onSky={() => go({ name: "sky" })}
+          onLooks={looks}
           onClose={onClose}
         />
       ) : place.name === "flight" ? (
@@ -132,7 +138,7 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
           onKeep={(run, told) =>
             keepProgress((p) => {
               const next = withOpen(p, run);
-              return told ? { ...afterStop(next, told.story, told.ok, today), hints: { ...p.hints, [told.story.kind]: true } } : next;
+              return told ? { ...afterStop(next, told.story, told.ok, today, told.off), hints: { ...p.hints, [told.story.kind]: true } } : next;
             })
           }
           onHop={(kind) => {
@@ -153,7 +159,7 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
           }}
         />
       ) : place.name === "landing" ? (
-        <Landing l={l} still={still} run={place.run} before={place.before} progress={progress} again={place.again} onAgain={flyFree} onHome={home} />
+        <Landing l={l} still={still} run={place.run} before={place.before} progress={progress} again={place.again} onAgain={flyFree} onLooks={looks} onHome={home} />
       ) : place.name === "rush" ? (
         <Rush
           l={l}
@@ -164,9 +170,12 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
           onShake={jolt}
           onOver={(r: RushRun) => keepProgress((p) => afterRush(p, r, find, today))}
           onAgain={rush}
+          onLooks={looks}
           onHome={home}
           find={find}
         />
+      ) : place.name === "looks" ? (
+        <Looks l={l} still={still} progress={progress} today={today} onWear={wear} onSeen={() => keepProgress((p) => (p.seen === p.looks.length ? p : { ...p, seen: p.looks.length }))} onHome={home} />
       ) : (
         <MySky l={l} still={still} stories={storiesOf(deck)} progress={progress} onHome={home} onFly={flyFree} />
       )}

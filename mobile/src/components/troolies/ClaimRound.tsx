@@ -4,6 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { SCORE, quickness, type Outcome } from "../../lib/troolies/game";
 import { claimSize } from "../../lib/troolies/layout";
+import { PEEK, lookOf } from "../../lib/troolies/looks";
 import { flickSide, leanOf } from "../../lib/troolies/space";
 import { TOPICS } from "../../lib/troolies/tricks";
 import type { Claim } from "../../lib/troolies/types";
@@ -13,7 +14,7 @@ import { feel } from "./feel";
 import { Pane } from "./Glass";
 import { GOLD, LIE, MAX_TEXT, N, SPHERE_COLORS, TROO, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
-import { Oo, ooWidth } from "./Oo";
+import { Oo, ooWidth, useWorn } from "./Oo";
 import { Portal } from "./Portal";
 import { Reveal } from "./Reveal";
 import { seedOfId, wordOn, type RoundProps } from "./round";
@@ -181,6 +182,12 @@ export function ClaimRound({ story, l, still, hint, last, onAnswer, onShake, onD
 
   const letters = claimSize(story.say.length, l.small);
   const eye = l.small ? 38 : 46;
+  // Room over Oo for its hat, also as it hops, and enough of Oo showing for what it wears; the glass stays where it was.
+  const worn = useWorn();
+  const look = worn ? lookOf(worn) : null;
+  const over = 18 + (look ? (look.up + 0.15) * eye : 0);
+  const shows = (look?.show ?? PEEK) * eye;
+  const lift = over - 18 + shows - PEEK * eye;
 
   if (phase === "told" && result) {
     return (
@@ -247,7 +254,7 @@ export function ClaimRound({ story, l, still, hint, last, onAnswer, onShake, onD
       <View pointerEvents="none" style={{ position: "absolute", left: l.left + 18, width: l.cw - 36, top: l.claim.y - 40, height: l.claim.h + 40, justifyContent: "center" }}>
         <Animated.View style={{ transform: [{ scaleX: from01(turned, 1, 0.02) }] }}>
           {/* Oo, peeking over the glass. */}
-          <View style={{ alignSelf: "center", width: ooWidth(eye) + 60, height: eye * 0.84 + 18, marginBottom: -1, alignItems: "center", overflow: "hidden", paddingTop: 18 }}>
+          <View style={{ alignSelf: "center", width: ooWidth(eye) + 60, height: shows + over, marginTop: -lift, marginBottom: -1, alignItems: "center", overflow: "hidden", paddingTop: over }}>
             <Oo size={eye} still={still} look={parts.look} mood={result ? (result.ok ? "wink" : "oops") : "calm"} />
           </View>
           <Pane color={result ? (result.ok ? TROO : LIE) : N.hue.sky} lean={lean} pad={l.small ? 16 : 20}>

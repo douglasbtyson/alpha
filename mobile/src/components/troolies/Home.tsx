@@ -5,6 +5,7 @@ import { withAlpha } from "../../lib/glass";
 import { flightNumber } from "../../lib/troolies/flight";
 import type { Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
+import { LOOKS } from "../../lib/troolies/looks";
 import { streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas, flightText, spheresText } from "../../lib/troolies/share";
 import type { Story } from "../../lib/troolies/types";
@@ -13,9 +14,10 @@ import { GlassButton } from "./Glass";
 import { Close } from "./Hud";
 import { GOLD, KIND_COLOR, LIE, MAX_TEXT, N, SPHERE_COLORS, TROO, ball, glowText, sciFi } from "./look";
 import { from01, useArrive, useFloat } from "./motion";
+import { Oo, hangOf, useWorn } from "./Oo";
 import { Planet } from "./Planet";
 import { RankBar } from "./RankBar";
-import { Title } from "./Title";
+import { Title, ooDown } from "./Title";
 
 /** How long until the next day's flight, in words. */
 export function untilTomorrow(now: Date): string {
@@ -27,7 +29,8 @@ export function untilTomorrow(now: Date): string {
 
 /**
  * The title screen: the game's name with Oo in the middle, today's flight as a ringed planet to tap,
- * and three spheres under it, as at the top of troonooz's pages: Rush, a free flight, and My Sky.
+ * and three spheres under it, as at the top of troonooz's pages: Rush, a free flight, and My Sky. Oo,
+ * and the pill at the top right, lead to everything Oo can wear.
  */
 export function Home({
   l,
@@ -44,6 +47,7 @@ export function Home({
   onFree,
   onRush,
   onSky,
+  onLooks,
   onClose,
 }: {
   l: Layout;
@@ -62,6 +66,7 @@ export function Home({
   onFree(): void;
   onRush(): void;
   onSky(): void;
+  onLooks(): void;
   onClose(): void;
 }) {
   const loaded = useSciFi();
@@ -89,9 +94,11 @@ export function Home({
   const gap = Math.max(6, Math.min(34, (room - used) / 7));
   // On an iPad there's room to spare: it all sits lower.
   const y0 = l.hud.y + (s ? 34 : 40) + gap * 0.5 + Math.max(0, room - used - gap * 7) * 0.4;
+  const hang = hangOf(useWorn()) * title * 0.94;
   const y = {
     title: y0,
-    tag: y0 + title * 1.34,
+    // (Lower for what hangs down under Oo: a mustache, a helmet's collar.)
+    tag: y0 + title * 1.34 + Math.max(0, hang - 4),
     planet: y0 + title * 1.34 + 26 + gap * 1.2,
   };
   const yButton = y.planet + planet + planet * 0.12 + gap * 1.1;
@@ -100,18 +107,31 @@ export function Home({
 
   const n = flightNumber(today);
   const under = done ? `Next flight in ${left}` : open ? `You're at stop ${open.at + 1} of ${open.stops.length}` : progress.flights ? (streak ? `Day ${streak + 1} of your streak` : "8 stops. A new flight every day.") : "8 stories. Some troo, some lies.";
+  const inRow = done && streak > 1 ? `${streak} days in a row. ` : "";
+  const fresh = progress.looks.length > progress.seen;
+  const looks = () => {
+    feel.tap();
+    onLooks();
+  };
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Close l={l} label="Leave Troolies" onPress={onClose} />
-      {streak > 0 ? (
-        <View pointerEvents="none" accessible accessibilityLabel={`${streak} ${streak === 1 ? "day" : "days"} in a row`} style={[styles.streak, { right: l.w - l.left - l.cw + 16, top: l.hud.y + 7 }]}>
-          <Text allowFontScaling={false} style={[sciFi(loaded, 0.8), { color: GOLD, fontSize: 13 }]}>
-            {streak} DAY{streak === 1 ? "" : "S"}
+      <Animated.View style={{ position: "absolute", right: l.w - l.left - l.cw + 16, top: l.hud.y + 7, opacity: low }}>
+        <Pressable
+          onPress={looks}
+          accessibilityRole="button"
+          accessibilityLabel={`Oo's looks: ${progress.looks.length} of ${LOOKS.length} earned${fresh ? ", one of them new" : ""}`}
+          hitSlop={10}
+          style={({ pressed }) => [styles.pill, { borderColor: withAlpha(fresh ? GOLD : N.accent, fresh ? 1 : 0.6), boxShadow: fresh ? `0px 0px 14px ${withAlpha(GOLD, 0.5)}` : undefined, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Oo size={13} still thick={false} wear={null} color={fresh ? GOLD : undefined} />
+          <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), { color: fresh ? GOLD : N.text, fontSize: 11.5 }]}>
+            {fresh ? "NEW LOOK" : `LOOKS ${progress.looks.length}/${LOOKS.length}`}
           </Text>
-        </View>
-      ) : null}
-      <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: y.title }}>
-        <Title size={title} still={still} />
+        </Pressable>
+      </Animated.View>
+      <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, top: y.title }}>
+        <Title size={title} still={still} room={y.title + ooDown(title) - l.top - 2} onOo={looks} />
       </View>
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: y.tag, alignItems: "center", opacity: rise }}>
         <Text maxFontSizeMultiplier={1.15} style={styles.tag}>
@@ -158,6 +178,7 @@ export function Home({
       </Animated.View>
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: yUnder, alignItems: "center", opacity: low }}>
         <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.under}>
+          {inRow ? <Text style={{ color: GOLD }}>{inRow}</Text> : null}
           {under}
         </Text>
       </Animated.View>
@@ -212,7 +233,7 @@ function MenuOrb({ i, color, mark, title, sub, label, small, width, still, disab
 }
 
 const styles = StyleSheet.create({
-  streak: { position: "absolute", height: 30, borderRadius: 15, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderWidth: 1.2, borderColor: withAlpha(GOLD, 0.6), backgroundColor: withAlpha("#0b1220", 0.6) },
+  pill: { flexDirection: "row", gap: 9, height: 30, borderRadius: 15, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderWidth: 1.2, backgroundColor: withAlpha("#0b1220", 0.6) },
   tag: { color: N.text2, fontSize: 16.5, fontWeight: "600" },
   on: { color: withAlpha("#ffffff", 0.92), ...glowText("#000000", 7, 0.75, { down: 1 }) },
   under: { color: N.text2, fontSize: 15, fontWeight: "600" },

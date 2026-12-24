@@ -4,9 +4,10 @@ import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { SCORE, finalScore, perfect, spheresLit, verdictOn, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
+import { newLooks } from "../../lib/troolies/looks";
 import { gridOf, habits, rankOf, streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas, flightText } from "../../lib/troolies/share";
-import { TRICKS } from "../../lib/troolies/tricks";
+import { TRICKS, trickInLine } from "../../lib/troolies/tricks";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
@@ -14,6 +15,7 @@ import { GlassButton, Pane } from "./Glass";
 import { Close } from "./Hud";
 import { GOLD, MAX_TEXT, N, SPHERE_COLORS, ball, glowText, sciFi } from "./look";
 import { from01, useArrive, useLater, useRolling } from "./motion";
+import { NewLooks } from "./NewLooks";
 import { RankBar } from "./RankBar";
 import { StoryRow } from "./StoryRow";
 
@@ -24,7 +26,7 @@ const PAY = { first: 900, apart: 330 };
  * The landing: how the flight went. The spheres still lit pay out one by one, the score settles, the
  * rank fills, and every story flown past is there to read again.
  */
-export function Landing({ l, still: calm, run, before, progress, again, onAgain, onHome }: { l: Layout; still: boolean; run: Run; before: Progress; progress: Progress; /** Looked at again later: everything's there at once. */ again?: boolean; onAgain(): void; onHome(): void }) {
+export function Landing({ l, still: calm, run, before, progress, again, onAgain, onLooks, onHome }: { l: Layout; still: boolean; run: Run; before: Progress; progress: Progress; /** Looked at again later: everything's there at once. */ again?: boolean; onAgain(): void; onLooks(): void; onHome(): void }) {
   const loaded = useSciFi();
   const still = calm || Boolean(again);
   const later = useLater();
@@ -42,6 +44,7 @@ export function Landing({ l, still: calm, run, before, progress, again, onAgain,
   const more = useArrive(still, PAY.first + lit * PAY.apart + 200, 600);
   const streak = streakNow(progress, run.day);
   const { weak, strong } = useMemo(() => habits(progress), [progress]);
+  const looks = useMemo(() => newLooks(before, progress), []); // eslint-disable-line react-hooks/exhaustive-deps
   const seen = useRef(false);
 
   useEffect(() => {
@@ -104,6 +107,11 @@ export function Landing({ l, still: calm, run, before, progress, again, onAgain,
             ) : null}
             <RankBar points={progress.points} from={before.points} width={wide} still={still} delay={PAY.first + lit * PAY.apart + 500} />
           </View>
+          {looks.length ? (
+            <View style={{ marginTop: 20 }}>
+              <NewLooks looks={looks} still={still} delay={PAY.first + lit * PAY.apart + 900} onAll={onLooks} />
+            </View>
+          ) : null}
           <View style={{ flexDirection: "row", gap: 12, marginTop: 22 }}>
             <GlassButton title="SHARE" color={GOLD} quiet onPress={share} style={{ flex: 1 }} />
             <GlassButton
@@ -124,7 +132,7 @@ export function Landing({ l, still: calm, run, before, progress, again, onAgain,
           {weak || strong ? (
             <Pane color={N.hue.violet} pad={16} depth={20} style={{ marginTop: 18 }}>
               <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: "#ffffff", fontSize: 16.5, lineHeight: 22, fontWeight: "800" }}>
-                {weak ? `What gets past you: ${TRICKS[weak].name.toLowerCase()}` : `You always catch: ${TRICKS[strong!].name.toLowerCase()}`}
+                {weak ? `What gets past you: ${trickInLine(weak)}` : `You always catch: ${trickInLine(strong!)}`}
               </Text>
               <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.text2, fontSize: 15, lineHeight: 21, marginTop: 4 }}>
                 {weak ? TRICKS[weak].tip : "That trick doesn't work on you anymore."}

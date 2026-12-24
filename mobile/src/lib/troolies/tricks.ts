@@ -20,6 +20,9 @@ export const TRICKS: Record<Trick, { name: string; tip: string }> = {
 
 export const TRICK_IDS = Object.keys(TRICKS) as Trick[];
 
+/** A trick's name inside a sentence: "made with AI". */
+export const trickInLine = (t: Trick) => TRICKS[t].name.toLowerCase().replace(/\bai\b/g, "AI");
+
 /** The topics: what each is called, and its corner of My Sky. */
 export const TOPICS: Record<Topic, { name: string; sky: string }> = {
   ai: { name: "AI", sky: "The Machine" },

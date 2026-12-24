@@ -18,8 +18,11 @@ export const SPHERE_COLORS = [N.hue.blue, N.hue.green, N.hue.violet] as const;
 /** The three capsules of Pop the Lie: the loading spheres' blue, sky and violet. Not green, which would look like a hint. */
 export const CAPSULE_COLORS = [N.hue.blue, N.hue.sky, N.hue.violet] as const;
 
+/** Oo, and what it wears, while a look isn't earned yet: only their shapes. */
+export const LOCKED = { oo: "#51628a", ink: "#2c3b62" };
+
 /** The sky's glow at each kind of stop: two colors for its far clouds. */
-export type Mood = "home" | StopKind | "rush" | "sky" | "landing";
+export type Mood = "home" | StopKind | "rush" | "sky" | "looks" | "landing";
 export const MOODS: Record<Mood, [string, string]> = {
   home: ["#1d4ed8", "#0f766e"],
   claim: ["#0e7490", "#1d4ed8"],
@@ -28,6 +31,7 @@ export const MOODS: Record<Mood, [string, string]> = {
   boss: ["#be123c", "#6d28d9"],
   rush: ["#0369a1", "#be185d"],
   sky: ["#312e81", "#155e75"],
+  looks: ["#86198f", "#0f766e"],
   landing: ["#0f766e", "#6d28d9"],
 };
 

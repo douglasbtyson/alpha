@@ -1,0 +1,138 @@
+import { useEffect, useRef } from "react";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { useSciFi } from "../../lib/fonts";
+import { withAlpha } from "../../lib/glass";
+import { lookOf, lookFor, lookProgress, type LookId } from "../../lib/troolies/looks";
+import type { Layout } from "../../lib/troolies/layout";
+import { useProgress } from "../../lib/troolies/store";
+import type { Trick } from "../../lib/troolies/types";
+import { feel } from "./feel";
+import { Pane } from "./Glass";
+import { GOLD, LOCKED, MAX_TEXT, N, sciFi } from "./look";
+import { bounce, from01, useArrive } from "./motion";
+import { Oo, ooWidth, upOf } from "./Oo";
+
+/** How far along a look is, a dot for each one caught; past ten, in numbers. `last`: how the newest of them comes in. */
+export function Dots({ have, goal, size = 7, color = GOLD, last }: { have: number; goal: number; size?: number; color?: string; last?: Animated.Value }) {
+  if (goal > 10)
+    return (
+      <Text allowFontScaling={false} style={{ color: have ? color : N.text3, fontSize: size * 1.9, fontWeight: "800" }}>
+        {have}/{goal}
+      </Text>
+    );
+  return (
+    <View style={{ flexDirection: "row", gap: size * 0.62 }}>
+      {Array.from({ length: goal }, (_, i) => (
+        <View key={i} style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 1, borderColor: withAlpha(color, 0.45) }}>
+          {i < have ? <Animated.View style={[{ margin: -1, width: size, height: size, borderRadius: size / 2, backgroundColor: color, boxShadow: `0px 0px ${size}px ${withAlpha(color, 0.7)}` }, last && i === have - 1 ? { opacity: from01(last, 0, 1), transform: [{ scale: from01(last, 3.4, 1, true) }] } : null]} /> : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Next to a trick's name once a story is told: how many of its lies you've caught toward the look it
+ * earns, and that look, only a shape until it's yours. `caught`: this one counted, and its dot comes
+ * down last. `soon`: the look was just earned, and is about to be put on.
+ */
+export function TowardLook({ trick, caught, soon, still }: { trick: Trick; caught: boolean; soon: boolean; still: boolean }) {
+  const progress = useProgress();
+  const land = useArrive(still, caught ? 780 : 0, 400, true);
+  const look = lookFor(trick);
+  const { have, goal, earned } = lookProgress(look, progress);
+  const shown = earned && !soon;
+  const eye = 17;
+  return (
+    <View accessible accessibilityLabel={shown ? `Oo's look for this trick: ${look.name}` : `${have} of ${goal} caught, for Oo's next look`} style={{ flexDirection: "row", alignItems: "flex-end", gap: 11, height: 32, marginTop: -10 }}>
+      {shown ? null : (
+        <View style={{ paddingBottom: 6 }}>
+          <Dots have={have} goal={goal} last={caught ? land : undefined} />
+        </View>
+      )}
+      <View style={{ width: ooWidth(eye), marginRight: 4 }}>
+        <Oo size={eye} still wear={look.id} thick={false} color={shown ? undefined : LOCKED.oo} ink={shown ? null : LOCKED.ink} />
+      </View>
+    </View>
+  );
+}
+
+/** A gold plate that says Oo has a new look, over the top edge of the true story's glass. */
+export function NewLookPlate({ id, l, top, still }: { id: LookId; l: Layout; top: number; still: boolean }) {
+  const loaded = useSciFi();
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => bounce(v, 1, 5, 80).start(), [v]);
+  return (
+    <Animated.View pointerEvents="none" accessibilityLiveRegion="polite" accessible accessibilityLabel={`New look for Oo: ${lookOf(id).name}`} style={[styles.plate, { top: top - (l.small ? 9 : 14), right: l.w - l.left - l.cw + 30, opacity: from01(v, 0, 1), transform: still ? [] : [{ scale: from01(v, 0.3, 1, true) }] }]}>
+      <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 0.7), { color: GOLD, fontSize: 11 }]}>
+        NEW LOOK <Text style={{ color: "#ffffff" }}>{lookOf(id).name.toUpperCase()}</Text>
+      </Text>
+    </Animated.View>
+  );
+}
+
+/** Oo's new looks, once a flight or a Rush is over: each one on, and its name; one by itself with what Oo has to say about it, several side by side. */
+export function NewLooks({ looks, still, delay = 0, onAll }: { looks: readonly LookId[]; still: boolean; delay?: number; onAll?(): void }) {
+  const loaded = useSciFi();
+  const v = useArrive(still, delay, 620, true);
+  const several = looks.length > 1;
+  const eye = several ? 32 : 38;
+  // Room over them all for the tallest.
+  const over = Math.max(4, ...looks.map((id) => upOf(id) * eye));
+  return (
+    <Animated.View style={{ opacity: from01(v, 0, 1), transform: still ? [] : [{ scale: from01(v, 0.86, 1, true) }] }}>
+      <Pane color={GOLD} pad={16} depth={20}>
+        <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" style={[sciFi(loaded, 1.2), { color: GOLD, fontSize: 12 }]}>
+          {several ? "NEW LOOKS FOR OO" : "A NEW LOOK FOR OO"}
+        </Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-evenly", rowGap: 6, marginTop: 10 }}>
+          {looks.map((id) =>
+            several ? (
+              <View key={id} style={{ width: "33%", alignItems: "center" }}>
+                <View style={{ paddingTop: over, paddingBottom: 11 }}>
+                  <Oo size={eye} still={still} wear={id} />
+                </View>
+                <Text maxFontSizeMultiplier={1.15} numberOfLines={2} style={{ color: "#ffffff", fontSize: 14, lineHeight: 18, fontWeight: "800", textAlign: "center" }}>
+                  {lookOf(id).name}
+                </Text>
+              </View>
+            ) : (
+              <View key={id} style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 20 }}>
+                <View style={{ width: ooWidth(eye), marginLeft: 10, paddingTop: over, paddingBottom: 8 }}>
+                  <Oo size={eye} still={still} wear={id} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: "#ffffff", fontSize: 18, lineHeight: 23, fontWeight: "800" }}>
+                    {lookOf(id).name}
+                  </Text>
+                  <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.text2, fontSize: 15, lineHeight: 20.5, marginTop: 2 }}>
+                    {lookOf(id).line}
+                  </Text>
+                </View>
+              </View>
+            ),
+          )}
+        </View>
+        {onAll ? (
+          <Pressable
+            onPress={() => {
+              feel.tap();
+              onAll();
+            }}
+            accessibilityRole="button"
+            hitSlop={10}
+            style={({ pressed }) => ({ alignSelf: "flex-end", marginTop: 10, opacity: pressed ? 0.6 : 1 })}
+          >
+            <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.link, fontSize: 15, fontWeight: "600" }}>
+              See all of Oo’s looks ›
+            </Text>
+          </Pressable>
+        ) : null}
+      </Pane>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  plate: { position: "absolute", height: 28, borderRadius: 14, paddingHorizontal: 13, alignItems: "center", justifyContent: "center", borderWidth: 1.4, borderColor: GOLD, backgroundColor: "#1c1708", boxShadow: `0px 0px 16px ${withAlpha(GOLD, 0.55)}` },
+});

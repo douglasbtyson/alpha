@@ -138,7 +138,7 @@ function Route({ l, run, still }: { l: Layout; run: Run; still: boolean }) {
       })}
       <Animated.View style={{ position: "absolute", left: -ooWidth(eye) / 2, top: 7 - eye / 2, transform: [{ translateX: go.interpolate({ inputRange: [0, n - 1 || 1], outputRange: [0, wide] }) }] }}>
         <Animated.View style={{ position: "absolute", left: ooWidth(eye) / 2 - 13, top: eye / 2 - 13, width: 26, height: 26, borderRadius: 13, backgroundColor: withAlpha(N.accent, 0.35), opacity: glow.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.15, 0.7, 0.15] }) }} />
-        <Oo size={eye} still thick={false} />
+        <Oo size={eye} still thick={false} wear={null} />
       </Animated.View>
     </View>
   );
