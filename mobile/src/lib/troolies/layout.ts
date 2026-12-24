@@ -69,6 +69,13 @@ export function layoutFor(f: Frame): Layout {
   };
 }
 
+/** The Big One: its planet's middle and size, with room on its left for Oo; where what's said starts under it; and where it hangs for the last throw. */
+export function bossSpots(l: Layout) {
+  const size = l.small ? 136 : Math.round(Math.min(196, l.h * 0.232));
+  const y = l.route + (l.small ? 12 : 20) + size / 2;
+  return { size, x: l.cx + Math.round(size * 0.29), y, below: y + size / 2 + (l.small ? 9 : 15), last: { x: l.cx, y: Math.round(l.h * (l.small ? 0.37 : 0.39)) } };
+}
+
 /** The size of a claim's lettering: smaller when it's long, or the screen is small. */
 export function claimSize(letters: number, small: boolean): number {
   const base = letters > 74 ? 21.5 : letters > 52 ? 23.5 : 26;

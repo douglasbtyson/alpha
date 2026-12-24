@@ -20,7 +20,7 @@ export const SCORE = {
   /** The Big One: each question, and all three. */
   boss: 150,
   bossAll: 300,
-  /** The Big One's questions, and how many right answers blow it apart. */
+  /** The Big One's questions, and how many right answers it takes to burst it. */
   bossAsks: 3,
   bossEnough: 2,
   /** The gold star, put on an answer before it's given: right, it adds this, whatever the streak; wrong, it burns. */

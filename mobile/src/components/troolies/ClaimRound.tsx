@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { SCORE, quickness, type Outcome } from "../../lib/troolies/game";
 import { claimSize } from "../../lib/troolies/layout";
 import { PEEK, lookOf } from "../../lib/troolies/looks";
-import { flickSide, leanOf } from "../../lib/troolies/space";
 import type { Claim } from "../../lib/troolies/types";
 import { Bubble } from "./Bubble";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
+import { THROW, useFlick } from "./flick";
 import { Pane } from "./Glass";
-import { GoldStar } from "./GoldStar";
-import { Flames, HEAT, Tail, useTail } from "./Heat";
+import { Twinkles } from "./GoldStar";
+import { Flames, HEAT, Tail } from "./Heat";
 import { GOLD, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, TROO, WON, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { Lamp } from "./Night";
@@ -49,18 +49,10 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, onStar
     setPhase(p);
   };
 
-  const x = useRef(new Animated.Value(0)).current;
-  const y = useRef(new Animated.Value(0)).current;
-  const lean = useRef(new Animated.Value(0)).current;
-  const held = useRef(new Animated.Value(0)).current;
-  const gone = useRef(new Animated.Value(0)).current;
   const drain = useRef(new Animated.Value(0)).current;
   const turned = useRef(new Animated.Value(0)).current;
   const after = useRef(new Animated.Value(0)).current;
   const chew = useRef(new Animated.Value(0)).current;
-  const tumble = useRef(new Animated.Value(0)).current;
-  const tail = useTail(heat >= HEAT.tail && !still);
-  const bob = useFloat(still, 2400);
   const portalsIn = useArrive(still, 420, 600, true);
   const bubbleIn = useArrive(still, 560, 600, true);
   const shownAt = useRef(Date.now());
@@ -86,14 +78,8 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, onStar
     const quick = quickness(Date.now() - shownAt.current, story.say.length);
     const worth = SCORE.claim + Math.round((SCORE.claimQuick * quick) / 10) * 10;
     const to = portals[side];
-    const ms = still ? 1 : 360;
-    Animated.parallel([
-      glide(x, to.x - l.bubble.x, ms, Easing.out(Easing.quad)),
-      glide(y, to.y - l.bubble.y, ms, Easing.inOut(Easing.quad)),
-      glide(gone, 1, ms, Easing.in(Easing.cubic)),
-      glide(lean, side, ms * 0.6),
-    ]).start();
-    tail.send(to.x - l.bubble.x, to.y - l.bubble.y, ms);
+    const ms = still ? 1 : THROW.flyMs;
+    ball.fly(to, side, ms);
     later(() => {
       const out = onAnswer(ok, ok ? worth : 0, to);
       setResult({ side, ok, out });
@@ -114,98 +100,17 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, onStar
           onShake();
           bounce(chew, 0, 3, 180).start();
           glide(after, 1, 420).start();
-          Animated.parallel([
-            glide(gone, 0, 140),
-            glide(x, 0, SPIT.flyMs, Easing.linear),
-            glide(y, 0, SPIT.flyMs, Easing.in(Easing.quad)),
-            glide(tumble, side, SPIT.flyMs, Easing.linear),
-            bounce(lean, 0, 5, 60),
-          ]).start();
-          later(() => {
-            feel.grab();
-            y.setValue(9);
-            bounce(y, 0, 3, 130).start();
-          }, SPIT.flyMs);
+          ball.back(side);
         }, SPIT.chewMs + 60);
       }
       later(() => {
         glide(turned, 1, still ? 1 : 200, Easing.in(Easing.quad)).start();
         later(() => go("told"), still ? 20 : 190);
-      }, ok ? 620 : still ? 900 : SPIT.chewMs + SPIT.flyMs + 420);
+      }, ok ? 620 : still ? 900 : SPIT.chewMs + THROW.backMs + 420);
     }, ms);
   };
-  const sendRef = useRef(send);
-  sendRef.current = send;
-
-  const home = () => {
-    Animated.parallel([bounce(x, 0, 6, 80), bounce(y, 0, 6, 80), bounce(lean, 0, 6, 80), glide(held, 0, 200)]).start();
-    tail.home();
-  };
-  const homeRef = useRef(home);
-  homeRef.current = home;
-
-  const pan = useMemo(() => {
-    let side = 0;
-    let quiet: ReturnType<typeof setTimeout> | null = null;
-    let over = false;
-    // Where the finger came down, against the bubble: its words beside it can be tapped too.
-    let down = { x: 0, y: 99 };
-    const wait = () => {
-      if (quiet) clearTimeout(quiet);
-      // Should the iPhone never say the finger was lifted, the bubble goes back by itself.
-      quiet = setTimeout(() => {
-        over = true;
-        homeRef.current();
-      }, 6000);
-    };
-    const stop = () => {
-      if (quiet) clearTimeout(quiet);
-      quiet = null;
-    };
-    return PanResponder.create({
-      onStartShouldSetPanResponder: () => phaseRef.current === "ask",
-      onMoveShouldSetPanResponder: (_e, g) => phaseRef.current === "ask" && Math.abs(g.dx) + Math.abs(g.dy) > 6,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: (e) => {
-        over = false;
-        side = 0;
-        down = { x: e.nativeEvent.locationX - l.bubble.x, y: e.nativeEvent.locationY + l.portal.y + l.portal.size / 2 - l.bubble.y };
-        tail.grab();
-        x.stopAnimation();
-        y.stopAnimation();
-        lean.stopAnimation();
-        glide(held, 1, 140).start();
-        feel.grab();
-        wait();
-      },
-      onPanResponderMove: (_e, g) => {
-        if (over || phaseRef.current !== "ask") return;
-        x.setValue(g.dx);
-        y.setValue(g.dy);
-        tail.move(g.dx, g.dy);
-        lean.setValue(leanOf(g.dx));
-        const now = Math.abs(g.dx) >= 46 ? Math.sign(g.dx) : 0;
-        if (now !== side) {
-          side = now;
-          if (now) feel.tick();
-        }
-        wait();
-      },
-      onPanResponderRelease: (_e, g) => {
-        stop();
-        if (over || phaseRef.current !== "ask") return;
-        const beside = Math.abs(down.x) - l.bubble.size / 2;
-        const word = Math.abs(g.dx) + Math.abs(g.dy) < 12 && Math.abs(down.y) < 32 && beside > 12 && beside < 96 ? (down.x < 0 ? -1 : 1) : 0;
-        const to = word || flickSide(g.dx, g.dy, g.vx, g.vy);
-        if (to) sendRef.current(to);
-        else homeRef.current();
-      },
-      onPanResponderTerminate: () => {
-        stop();
-        if (phaseRef.current === "ask") homeRef.current();
-      },
-    });
-  }, [x, y, lean, held, tail, l]);
+  const ball = useFlick({ l, still, zone: l.portal.y + l.portal.size / 2, ready: () => phaseRef.current === "ask", onThrow: send, words: true, burning: heat >= HEAT.tail });
+  const { lean, y } = ball;
 
   const p = l.portal;
   const b = l.bubble;
@@ -216,19 +121,9 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, onStar
       lie: awake(-1),
       troo: awake(1),
       look: { x: lean, y: y.interpolate({ inputRange: [rise, 0], outputRange: [-0.8, 0.45], extrapolate: "clamp" }) },
-      bubble: {
-        opacity: gone.interpolate({ inputRange: [0, 0.96, 1], outputRange: [1, 1, 0] }),
-        transform: [
-          { translateX: x },
-          { translateY: Animated.add(y, bob.interpolate({ inputRange: [0, 1], outputRange: [-3.5, 3.5] })) },
-          { rotate: x.interpolate({ inputRange: [-200, 200], outputRange: ["-26deg", "26deg"] }) },
-          { rotate: tumble.interpolate({ inputRange: [-1, 1], outputRange: ["720deg", "-720deg"] }) },
-          { scale: Animated.multiply(gone.interpolate({ inputRange: [0, 1], outputRange: [1, 0.2] }), held.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] })) },
-        ],
-      },
-      dock: { opacity: Animated.multiply(from01(bubbleIn, 0, 1), from01(gone, 1, 0)) },
+      dock: { opacity: Animated.multiply(from01(bubbleIn, 0, 1), from01(ball.gone, 1, 0)) },
     };
-  }, [lean, x, y, gone, bob, held, tumble, bubbleIn, p.y, b.y]);
+  }, [lean, y, ball.gone, bubbleIn, p.y, b.y]);
 
   const letters = claimSize(story.say.length, l.small);
   const eye = l.small ? 38 : 46;
@@ -316,7 +211,7 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, onStar
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       {/* Anywhere below the portals, the bubble follows your finger. */}
-      <View {...pan.panHandlers} style={{ position: "absolute", left: 0, right: 0, top: p.y + p.size / 2, bottom: 0 }} />
+      <View {...ball.handlers} style={{ position: "absolute", left: 0, right: 0, top: p.y + p.size / 2, bottom: 0 }} />
       {portal(-1)}
       {portal(1)}
 
@@ -370,11 +265,11 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, onStar
           </Text>
         ) : null}
       </Animated.View>
-      <Tail tail={tail} x={b.x} y={b.y} size={b.size} heat={heat} />
+      <Tail tail={ball.tail} x={b.x} y={b.y} size={b.size} heat={heat} />
       <Animated.View pointerEvents="none" style={[{ position: "absolute", left: b.x - b.size / 2, top: b.y - b.size / 2, opacity: from01(bubbleIn, 0, 1) }]}>
         <Animated.View style={{ transform: [{ translateY: from01(bubbleIn, 90, 0, true) }] }}>
-          <Nudge on={hint && !still && phase === "ask"} held={held}>
-            <Animated.View style={parts.bubble}>
+          <Nudge on={hint && !still && phase === "ask"} held={ball.held}>
+            <Animated.View style={ball.style}>
               {result ? null : <Flames size={b.size} heat={heat} still={still} />}
               <Bubble size={b.size} emoji={story.emoji} color={spat ? LOST : golden ? GOLD : SPHERE_COLORS[0]} />
             </Animated.View>
@@ -390,8 +285,8 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, onStar
   );
 }
 
-/** How a wrong answer's portal chews on the bubble, then throws it back (ms). */
-const SPIT = { chewMs: 170, flyMs: 430 };
+/** How long a wrong answer's portal chews on the bubble before it throws it back (ms). */
+const SPIT = { chewMs: 170 };
 
 /** How many lights the dock has. */
 const LIGHTS = 30;
@@ -412,31 +307,6 @@ function Dock({ x, y, size, drain, golden }: { x: number; y: number; size: numbe
             <View style={[StyleSheet.absoluteFill, { borderRadius: 1.5, backgroundColor: withAlpha("#ffffff", 0.13) }]} />
             <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: 1.5, backgroundColor: color, boxShadow: `0px 0px 5px ${withAlpha(color, 0.8)}`, opacity: drain.interpolate({ inputRange: [from, from + 1 / LIGHTS], outputRange: [1, 0], extrapolate: "clamp" }) }]} />
           </View>
-        );
-      })}
-    </View>
-  );
-}
-
-/** Where the starred bubble's little stars are round it (degrees, 0 to the right, down is positive): clear of the words beside it and the line under it. Then how big each is. */
-const STARS: readonly [angle: number, size: number][] = [
-  [-146, 15],
-  [-62, 12],
-  [32, 11],
-  [150, 9],
-];
-
-/** Small stars round the bubble your gold star is on, twinkling by turns. */
-function Twinkles({ x, y, r, still }: { x: number; y: number; r: number; still: boolean }) {
-  const beat = useFloat(still, 1300);
-  return (
-    <View style={{ position: "absolute", left: x, top: y, width: 0, height: 0 }}>
-      {STARS.map(([angle, size], i) => {
-        const a = (angle * Math.PI) / 180;
-        return (
-          <Animated.View key={angle} style={{ position: "absolute", left: Math.cos(a) * r - size / 2, top: Math.sin(a) * r - size / 2, opacity: beat.interpolate({ inputRange: [0, 1], outputRange: i % 2 ? [1, 0.3] : [0.3, 1] }), transform: [{ scale: beat.interpolate({ inputRange: [0, 1], outputRange: i % 2 ? [1.1, 0.6] : [0.6, 1.1] }) }] }}>
-            <GoldStar size={size} color="#fff1c2" />
-          </Animated.View>
         );
       })}
     </View>

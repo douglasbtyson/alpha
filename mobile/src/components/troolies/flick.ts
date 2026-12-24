@@ -1,0 +1,175 @@
+import { useMemo, useRef } from "react";
+import { Animated, Easing, PanResponder } from "react-native";
+import type { Layout } from "../../lib/troolies/layout";
+import { flickSide, leanOf } from "../../lib/troolies/space";
+import { feel } from "./feel";
+import { useTail } from "./Heat";
+import { bounce, from01, glide, useFloat, useLater } from "./motion";
+
+/** How long the bubble flies to where it's thrown, and back when it's thrown back (ms). */
+export const THROW = { flyMs: 360, backMs: 430 };
+
+interface Throwing {
+  l: Layout;
+  still: boolean;
+  /** Where the room it can be dragged from starts: down to the bottom of the screen, all of it. */
+  zone: number;
+  /** Whether it can be picked up now. */
+  ready(): boolean;
+  /** Thrown: at the left (-1) or the right (1). */
+  onThrow(side: -1 | 1): void;
+  /** The words on either side of it can be tapped as well. */
+  words?: boolean;
+  /** Which way letting go throws it, 0 for not at all. */
+  pick?(dx: number, dy: number, vx: number, vy: number): -1 | 0 | 1;
+  /** Hot enough for a tail of light behind it. */
+  burning: boolean;
+}
+
+/**
+ * The bubble in its dock, and the throwing of it: it follows your finger, and a flick sends it off
+ * (docs/troolies.md). `handlers` go on the view it can be dragged from, `style` on the bubble. It can
+ * be sent somewhere (`fly`), thrown back head over heels (`back`), and put in its dock anew (`fresh`).
+ */
+export function useFlick(how: Throwing) {
+  const now = useRef(how);
+  now.current = how;
+  const later = useLater();
+  const x = useRef(new Animated.Value(0)).current;
+  const y = useRef(new Animated.Value(0)).current;
+  /** How far it leans toward a side, -1 to 1. */
+  const lean = useRef(new Animated.Value(0)).current;
+  const held = useRef(new Animated.Value(0)).current;
+  const gone = useRef(new Animated.Value(0)).current;
+  const tumble = useRef(new Animated.Value(0)).current;
+  const tail = useTail(how.burning && !how.still);
+  const bob = useFloat(how.still, 2400);
+  const trail = useRef(tail);
+  trail.current = tail;
+
+  const moves = useMemo(() => {
+    const home = () => {
+      Animated.parallel([bounce(x, 0, 6, 80), bounce(y, 0, 6, 80), bounce(lean, 0, 6, 80), glide(held, 0, 200)]).start();
+      trail.current.home();
+    };
+    return {
+      home,
+      /** Off to (`to`) on the screen, shrinking into it; `side`: which way everything leans. */
+      fly(to: { x: number; y: number }, side: number, ms: number) {
+        const { bubble } = now.current.l;
+        const [dx, dy] = [to.x - bubble.x, to.y - bubble.y];
+        Animated.parallel([
+          glide(x, dx, ms, Easing.out(Easing.quad)),
+          glide(y, dy, ms, Easing.inOut(Easing.quad)),
+          glide(gone, 1, ms, Easing.in(Easing.cubic)),
+          glide(lean, side, ms * 0.6),
+        ]).start();
+        trail.current.send(dx, dy, ms);
+      },
+      /** Thrown back to its dock from wherever it is, where it lands with a bounce. */
+      back(side: number) {
+        Animated.parallel([
+          glide(gone, 0, 140),
+          glide(x, 0, THROW.backMs, Easing.linear),
+          glide(y, 0, THROW.backMs, Easing.in(Easing.quad)),
+          glide(tumble, side, THROW.backMs, Easing.linear),
+          glide(held, 0, 200),
+          bounce(lean, 0, 5, 60),
+        ]).start();
+        later(() => {
+          feel.grab();
+          y.setValue(9);
+          bounce(y, 0, 3, 130).start();
+        }, THROW.backMs);
+      },
+      /** In its dock, as if nothing had happened. */
+      fresh() {
+        for (const v of [x, y, lean, held, gone, tumble]) {
+          v.stopAnimation();
+          v.setValue(0);
+        }
+      },
+    };
+  }, [x, y, lean, held, gone, tumble, later]);
+
+  const handlers = useMemo(() => {
+    let side = 0;
+    let quiet: ReturnType<typeof setTimeout> | null = null;
+    let over = false;
+    // Where the finger came down, against the bubble: its words beside it can be tapped too.
+    let down = { x: 0, y: 99 };
+    const wait = () => {
+      if (quiet) clearTimeout(quiet);
+      // Should the iPhone never say the finger was lifted, the bubble goes back by itself.
+      quiet = setTimeout(() => {
+        over = true;
+        if (now.current.ready()) moves.home();
+      }, 6000);
+    };
+    const stop = () => {
+      if (quiet) clearTimeout(quiet);
+      quiet = null;
+    };
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => now.current.ready(),
+      onMoveShouldSetPanResponder: (_e, g) => now.current.ready() && Math.abs(g.dx) + Math.abs(g.dy) > 6,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: (e) => {
+        const { bubble } = now.current.l;
+        over = false;
+        side = 0;
+        down = { x: e.nativeEvent.locationX - bubble.x, y: e.nativeEvent.locationY + now.current.zone - bubble.y };
+        trail.current.grab();
+        x.stopAnimation();
+        y.stopAnimation();
+        lean.stopAnimation();
+        glide(held, 1, 140).start();
+        feel.grab();
+        wait();
+      },
+      onPanResponderMove: (_e, g) => {
+        if (over || !now.current.ready()) return;
+        x.setValue(g.dx);
+        y.setValue(g.dy);
+        trail.current.move(g.dx, g.dy);
+        lean.setValue(leanOf(g.dx));
+        const at = Math.abs(g.dx) >= 46 ? Math.sign(g.dx) : 0;
+        if (at !== side) {
+          side = at;
+          if (at) feel.tick();
+        }
+        wait();
+      },
+      onPanResponderRelease: (_e, g) => {
+        stop();
+        if (over || !now.current.ready()) return;
+        const { l, words, pick = flickSide } = now.current;
+        const beside = Math.abs(down.x) - l.bubble.size / 2;
+        const word = words && Math.abs(g.dx) + Math.abs(g.dy) < 12 && Math.abs(down.y) < 32 && beside > 12 && beside < 96 ? (down.x < 0 ? -1 : 1) : 0;
+        const to = word || pick(g.dx, g.dy, g.vx, g.vy);
+        if (to) now.current.onThrow(to);
+        else moves.home();
+      },
+      onPanResponderTerminate: () => {
+        stop();
+        if (now.current.ready()) moves.home();
+      },
+    }).panHandlers;
+  }, [x, y, lean, held, moves]);
+
+  const style = useMemo(
+    () => ({
+      opacity: gone.interpolate({ inputRange: [0, 0.96, 1], outputRange: [1, 1, 0] }),
+      transform: [
+        { translateX: x },
+        { translateY: Animated.add(y, bob.interpolate({ inputRange: [0, 1], outputRange: [-3.5, 3.5] })) },
+        { rotate: x.interpolate({ inputRange: [-200, 200], outputRange: ["-26deg", "26deg"] }) },
+        { rotate: tumble.interpolate({ inputRange: [-1, 1], outputRange: ["720deg", "-720deg"] }) },
+        { scale: Animated.multiply(gone.interpolate({ inputRange: [0, 1], outputRange: [1, 0.2] }), from01(held, 1, 1.1)) },
+      ],
+    }),
+    [x, y, gone, bob, held, tumble],
+  );
+
+  return { x, y, lean, held, gone, tail, handlers, style, ...moves };
+}

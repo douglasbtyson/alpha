@@ -1,6 +1,7 @@
 /**
  * Plays whole flights of Troolies in a browser, as a check after a change (docs/troolies.md): it
- * flies in from Settings, answers every stop, and takes a picture of each kind of screen on the way.
+ * flies in from Settings, answers every stop (some with a tap, some with a flick of the bubble), and
+ * takes a picture of each kind of screen on the way.
  *
  *   node scripts/troolies/preview.mjs <folder> --debug
  *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--still]
@@ -25,7 +26,9 @@ const shots = join(folder, "shots");
 mkdirSync(shots, { recursive: true });
 
 const browser = await chromium.launch();
-const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: process.argv.includes("--still") ? "reduce" : "no-preference" })).newPage();
+const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: process.argv.includes("--still") ? "reduce" : "no-preference" });
+const page = await context.newPage();
+const fingers = await context.newCDPSession(page);
 let problems = 0;
 const problem = (...words) => {
   problems++;
@@ -46,6 +49,18 @@ const shot = async (name) => {
 };
 const wait = (ms) => page.waitForTimeout(ms);
 const tap = (label) => page.getByLabel(label, { exact: typeof label === "string" }).last().tap({ force: true, timeout: 3000 });
+/** The bubble holding `emoji`, flicked up and to the left (-1), the right (1) or straight up (0). */
+const flick = async (emoji, side) => {
+  const at = await page.getByText(emoji, { exact: true }).last().boundingBox({ timeout: 3000 });
+  if (!at) throw new Error(`no bubble with ${emoji} in it`);
+  const touch = (type, dx, dy) => fingers.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: at.x + at.width / 2 + dx, y: at.y + at.height / 2 + dy, id: 1 }] });
+  await touch("touchStart", 0, 0);
+  for (let i = 1; i <= 8; i++) {
+    await touch("touchMove", (side * 100 * i) / 8, (-140 * i) / 8);
+    await wait(16);
+  }
+  await touch("touchEnd");
+};
 const words = async () => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, " ");
 // The same answers every time, so two runs can be compared.
 let seed = 11;
@@ -66,8 +81,10 @@ function onScreen(text) {
 }
 
 const play = {
-  async claim(s) {
-    await tap((right() ? s.troo : !s.troo) ? "Troo" : "Lie");
+  async claim(s, stop) {
+    const says = right() ? s.troo : !s.troo;
+    if (stop % 2) await flick(s.emoji, says ? 1 : -1);
+    else await tap(says ? "Troo" : "Lie");
     await wait(500);
     await shot("claim-hit");
     await wait(1500);
@@ -85,15 +102,29 @@ const play = {
   },
   async boss(s) {
     await tap("TAKE IT ON");
-    await wait(650);
+    await wait(900);
+    let hits = 0;
     for (const [i, step] of s.steps.entries()) {
       await shot(`boss-question-${i + 1}`);
-      await tap(step.options[right() ? step.right : 1 - step.right]);
-      await wait(700);
-      await tap(/^(NEXT QUESTION|FINISH IT|FINISH)$/);
-      await wait(650);
+      const ok = right();
+      if (ok) hits++;
+      const says = ok ? step.right : 1 - step.right;
+      if (i === 1) await tap(step.options[says]);
+      else await flick("🔍", says ? 1 : -1);
+      await wait(1700);
+      await shot(`boss-answer-${i + 1}`);
+      await tap(/^(Next question|Go on)$/);
+      await wait(900);
     }
-    await wait(2600);
+    // Two are enough: then the last throw is yours.
+    if (hits >= 2) {
+      await wait(400);
+      await shot("boss-last-throw");
+      await flick("💣", 0);
+      await wait(900);
+      await shot("boss-burst");
+    }
+    await wait(2900);
   },
 };
 
@@ -119,7 +150,7 @@ for (let flight = 1; flight <= Number(option("flights", "1")); flight++) {
     flown.push(at.kind);
     await shot(at.kind);
     try {
-      await play[at.kind](at.story);
+      await play[at.kind](at.story, flown.length);
       await shot(`${at.kind}-told`);
       await tap(/^(FLY ON|LAND|LAND IT|FLY TO THE BIG ONE)$/);
     } catch (e) {

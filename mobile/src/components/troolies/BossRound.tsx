@@ -1,265 +1,493 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { seeded } from "../../lib/stars";
-import { SCORE } from "../../lib/troolies/game";
+import { SCORE, multiplier, spheresLit } from "../../lib/troolies/game";
+import { bossSpots } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
+import { flickSide, flickUp } from "../../lib/troolies/space";
 import type { Boss } from "../../lib/troolies/types";
 import { Beams } from "./Beams";
+import { BigType } from "./BigType";
+import { Bubble } from "./Bubble";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
+import { THROW, useFlick } from "./flick";
 import { GlassButton, Pane } from "./Glass";
-import { GOLD, LIE, MAX_TEXT, N, TROO, sciFi } from "./look";
+import { Twinkles } from "./GoldStar";
+import { Flames, HEAT, Tail } from "./Heat";
+import { GOLD, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater, useTurn } from "./motion";
+import { Lamp } from "./Night";
 import { OO_SHAPE, Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { Reveal } from "./Reveal";
 import type { RoundProps } from "./round";
 
 /**
- * The Big One: the flight's last stop, a famous story nearly everyone has wrong, as a huge dark sphere.
- * Three questions about it: each right answer has Oo's eyes crack it open a little more, and two are
- * enough to blow it apart. If it gets away, its true story is still told.
+ * intro: what it is. ask: a question, and the bubble to throw at an answer. fly, hit: it's thrown, and
+ * what comes of it. told: why, until you tap. last: enough hits, and the last throw is yours. strike,
+ * boom: it's thrown at the planet itself, which bursts. away: too few, and it gets away. over: its story.
  */
-export function BossRound({ story, l, still, last, part, onAnswer, onExtra, onShake, onDone }: RoundProps<Boss>) {
+type Phase = "intro" | "ask" | "fly" | "hit" | "told" | "last" | "strike" | "boom" | "away" | "over";
+
+/** What the bubble holds: something to look into it with, and for the last throw, the truth bomb. */
+const HOLDS = { ask: "🔍", last: "💣" };
+
+/**
+ * The Big One: the flight's last stop, a famous story nearly everyone has wrong, as a huge dark
+ * planet with the truth shut up inside. Three questions about it, two answers to each: throw the
+ * bubble at one. A right one has Oo's eyes crack the planet open a little more; a wrong one has it
+ * lunge and throw the bubble back. Two are enough: then you get to throw the truth bomb, and it
+ * bursts. If it gets away, its true story is still told.
+ */
+export function BossRound({ story, l, still, hint, last, part, heat, dark, onAnswer, onExtra, onShake, onDone }: RoundProps<Boss>) {
   const loaded = useSciFi();
   const later = useLater();
   // Left partway, it goes on with the next question, with the hits it had.
   const [step, setStep] = useState(part ? part.asked : -1);
-  const [chosen, setChosen] = useState<0 | 1 | null>(null);
-  const [hits, setHits] = useState(part?.hits ?? 0);
+  const [phase, setPhase] = useState<Phase>(part ? "ask" : "intro");
+  const phaseRef = useRef(phase);
+  const go = (p: Phase) => {
+    phaseRef.current = p;
+    setPhase(p);
+  };
+  const [marks, setMarks] = useState<boolean[]>(() => Array.from({ length: part?.asked ?? 0 }, (_, i) => i < (part?.hits ?? 0)));
+  const [picked, setPicked] = useState<0 | 1 | null>(null);
   const [earned, setEarned] = useState(part?.points ?? 0);
   const [shots, setShots] = useState(0);
-  const [end, setEnd] = useState<"boom" | "away" | null>(null);
-  const [told, setTold] = useState(false);
+  // How hot the streak is, and whether every sphere is out: both change from one question to the next.
+  const [sky, setSky] = useState({ heat, dark });
+  const hits = marks.filter(Boolean).length;
+  const enough = hits >= SCORE.bossEnough;
+  const q = story.steps[step];
+  const right = picked !== null && q ? picked === q.right : null;
+
   const jolt = useRef(new Animated.Value(0)).current;
-  const flare = useRef(new Animated.Value(0)).current;
+  const lunge = useRef(new Animated.Value(0)).current;
+  const flash = useRef(new Animated.Value(0)).current;
+  const final = useRef(new Animated.Value(0)).current;
   const leave = useRef(new Animated.Value(0)).current;
+  const dock = useRef(new Animated.Value(0)).current;
+  const fold = useRef(new Animated.Value(0)).current;
   const float = useFloat(still, 3600);
 
-  const size = l.small ? 118 : 158;
-  const top = l.route + (l.small ? 12 : 22);
-  const orb = { x: l.cx + (l.small ? 38 : 44), y: top + size / 2 };
+  const at = bossSpots(l);
+  const orb = { x: at.x, y: at.y };
   const { eye, down } = fitted(l.small ? 40 : 50, upOf(useWorn()), l.small ? 46 : 70);
-  const oo = { x: l.left + 22, y: orb.y - (eye + down) / 2 + 6 + down };
+  const oo = { x: l.left + 18, y: orb.y - (eye + down) / 2 + 6 + down };
   const eyes = { x: oo.x + eye / 2, y: oo.y + eye / 2, apart: eye * OO_SHAPE.apart };
-  const q = story.steps[step];
-  const right = chosen !== null && q ? chosen === q.right : null;
-  const paneTop = top + size + (l.small ? 8 : 16);
-  const look = useRef({ x: new Animated.Value(1), y: new Animated.Value(0) }).current;
-  const page = useRef<ScrollViewInstance>(null);
+
+  // The question and its answers: as tall as their words need, and up over the planet's lower edge rather than down onto the bubble.
+  const [tall, setTall] = useState(0);
+  const [row, setRow] = useState({ y: 130, h: 86 });
+  const asking = phase === "ask" || phase === "fly" || phase === "hit";
+  const floor = asking ? l.bubble.y - l.bubble.size / 2 - (l.small ? 16 : 22) : l.h - Math.max(l.bottom, 12) - (l.small ? 24 : 34);
+  const top = Math.min(at.below, floor - tall);
+  const wide = (l.cw - 36 - GAP) / 2;
+  const spot = (i: 0 | 1) => ({ x: l.left + 18 + wide / 2 + i * (wide + GAP), y: top + row.y + row.h / 2 });
 
   const choose = (i: 0 | 1) => {
-    if (chosen !== null || !q) return;
-    setChosen(i);
-    const ok = i === q.right;
-    const o = onAnswer(ok, ok ? SCORE.boss : 0, orb);
-    setEarned((n) => n + o.points);
-    if (ok) {
-      setHits((n) => n + 1);
-      setShots((n) => n + 1);
-      feel.beam();
-      later(
-        () => {
-          feel.right(o.times);
+    if (phaseRef.current !== "ask" || !q) return;
+    go("fly");
+    const to = spot(i);
+    const ms = still ? 1 : THROW.flyMs - 40;
+    ball.fly(to, i ? 1 : -1, ms);
+    later(() => {
+      const ok = i === q.right;
+      const o = onAnswer(ok, ok ? SCORE.boss : 0, to);
+      setEarned((n) => n + o.points);
+      setPicked(i);
+      setMarks((m) => [...m, ok]);
+      go("hit");
+      if (ok) crack(o.times);
+      else swat(i ? 1 : -1);
+      later(() => {
+        setSky({ heat: multiplier(o.run.streak + 1), dark: spheresLit(o.run) === 0 });
+        go("told");
+        glide(dock, 0, 220).start();
+        if (Platform.OS !== "web") AccessibilityInfo.announceForAccessibility(`${ok ? "Right." : "Not quite."} ${q.because}`);
+      }, still ? 250 : ok ? 800 : THROW.backMs + 380);
+    }, ms);
+  };
+
+  /** Oo's eyes light up and burn into it: it stands still for a beat, then everything gives. */
+  const crack = (times: number) => {
+    setShots((n) => n + 1);
+    feel.beam();
+    later(
+      () => {
+        feel.right(times);
+        flash.setValue(1);
+        glide(flash, 0, still ? 500 : 380, Easing.in(Easing.quad)).start();
+        if (still) return;
+        later(() => {
           onShake();
-          if (still) return;
           jolt.setValue(1);
           bounce(jolt, 0, 3, 200).start();
-        },
-        still ? 0 : 310,
-      );
-    } else {
-      feel.wrong();
-      onShake();
-      if (!still) {
-        flare.setValue(0);
-        glide(flare, 1, 800).start();
-      }
-    }
+        }, 90);
+      },
+      still ? 0 : 310,
+    );
+  };
+
+  /** It lunges at you and throws the bubble back. */
+  const swat = (side: -1 | 1) => {
+    feel.wrong();
+    onShake();
+    if (still) return;
+    glide(lunge, 1, 120).start(() => bounce(lunge, 0, 4, 70).start());
+    ball.back(side);
   };
 
   const next = () => {
+    if (phaseRef.current !== "told") return;
     feel.tap();
-    if (step < 2) {
-      setChosen(null);
+    if (step < SCORE.bossAsks - 1) {
+      setPicked(null);
       setStep(step + 1);
-      return;
+      go("ask");
+    } else if (enough) {
+      go("last");
+      glide(final, 1, still ? 1 : 720, Easing.inOut(Easing.cubic)).start();
+    } else {
+      go("away");
+      glide(leave, 1, still ? 1 : 1300, Easing.in(Easing.cubic)).start();
+      later(() => go("over"), still ? 300 : 1300);
     }
-    const boom = hits >= SCORE.bossEnough;
-    setEnd(boom ? "boom" : "away");
-    if (boom) {
-      setShots((n) => n + 1);
-      feel.beam();
+  };
+
+  const strike = () => {
+    if (phaseRef.current !== "last") return;
+    go("strike");
+    const ms = still ? 1 : 380;
+    ball.fly(at.last, 0, ms);
+    later(() => {
+      flash.setValue(1);
+      feel.stamp();
+      // A beat with nothing but its flash; then it goes.
       later(
         () => {
+          go("boom");
           feel.burst();
           onShake();
           if (hits === SCORE.bossAsks) {
-            onExtra(SCORE.bossAll, orb);
+            onExtra(SCORE.bossAll, at.last);
             setEarned((n) => n + SCORE.bossAll);
           }
-          glide(leave, 1, still ? 1 : 120).start();
-          later(() => feel.win(), 260);
+          glide(flash, 0, 300).start();
+          glide(leave, 1, still ? 1 : 420, Easing.out(Easing.quad)).start();
+          later(() => feel.win(), 280);
+          // What was inside goes into the glass its story comes up on.
+          later(() => glide(fold, 1, 240, Easing.in(Easing.quad)).start(), still ? 660 : 1760);
+          later(() => go("over"), still ? 900 : 1990);
         },
-        still ? 0 : 320,
+        still ? 1 : 130,
       );
-    } else glide(leave, 1, still ? 1 : 1300, Easing.in(Easing.cubic)).start();
-    later(() => setTold(true), still ? 300 : boom ? 1650 : 1300);
+    }, ms);
   };
 
-  const body = useMemo(
-    () => ({
-      opacity: end === "boom" ? from01(leave, 1, 0) : end === "away" ? leave.interpolate({ inputRange: [0, 0.8, 1], outputRange: [1, 1, 0] }) : 1,
-      transform: [
-        { translateX: jolt.interpolate({ inputRange: [-1, 1], outputRange: [-16, 16] }) },
-        { translateY: Animated.add(float.interpolate({ inputRange: [0, 1], outputRange: [-5, 5] }), end === "away" ? from01(leave, 0, -l.h * 0.45) : 0) },
-        { scale: end === "boom" ? from01(leave, 1, 1.35) : end === "away" ? from01(leave, 1, 0.12) : 1 },
-      ],
-    }),
-    [end, leave, jolt, float, l.h],
-  );
+  const ball = useFlick({
+    l,
+    still,
+    zone: phase === "last" ? 0 : top + row.y + row.h,
+    ready: () => phaseRef.current === "ask" || phaseRef.current === "last",
+    onThrow: (side) => (phaseRef.current === "last" ? strike() : choose(side < 0 ? 0 : 1)),
+    pick: (dx, dy, vx, vy) => (phaseRef.current === "last" ? (flickUp(dx, dy, vx, vy) ? 1 : 0) : flickSide(dx, dy, vx, vy)),
+    burning: sky.heat >= HEAT.tail,
+  });
+  const { fresh, lean, held } = ball;
 
-  if (told) {
-    const won = hits >= SCORE.bossEnough;
+  // A bubble comes up for each question, and for the last throw.
+  const loads = phase === "ask" ? step : phase === "last" ? 9 : null;
+  useEffect(() => {
+    if (loads === null) return;
+    fresh();
+    dock.setValue(0);
+    glide(dock, 1, still ? 160 : 420, undefined, still ? 0 : loads === 9 ? 520 : 260).start();
+  }, [loads, fresh, dock, still]);
+
+  const parts = useMemo(() => {
+    const far = { x: l.far.x - at.x, y: l.far.y - l.h * 0.3 - at.y };
+    const away = phase === "away";
+    return {
+      planet: {
+        opacity: away ? leave.interpolate({ inputRange: [0, 0.82, 1], outputRange: [1, 1, 0] }) : from01(fold, 1, 0),
+        transform: [
+          { translateX: Animated.add(from01(jolt, 0, 16, true), Animated.add(from01(final, 0, at.last.x - at.x), away ? from01(leave, 0, far.x) : 0)) },
+          { translateY: Animated.add(Animated.add(from01(float, -5, 5), from01(lunge, 0, 20, true)), Animated.add(from01(final, 0, at.last.y - at.y), away ? from01(leave, 0, far.y) : 0)) },
+          { scale: Animated.multiply(Animated.multiply(from01(final, 1, 1.22), from01(lunge, 1, 1.17, true)), away ? from01(leave, 1, 0.05) : from01(fold, 1, 0.4)) },
+        ],
+      },
+      // Oo has its eyes on the planet, until you pick up the bubble.
+      look: { x: Animated.add(from01(held, 1, 0), Animated.multiply(held, lean)), y: from01(held, 0, 0.8) },
+      aim: [lean.interpolate({ inputRange: [-1, 0], outputRange: [1, 0], extrapolate: "clamp" as const }), from01(lean, 0, 1)] as const,
+      dock: Animated.multiply(dock, from01(ball.gone, 1, 0)),
+    };
+  }, [phase, l, at.x, at.y, at.last.x, at.last.y, jolt, float, lunge, final, leave, fold, held, lean, dock, ball.gone]);
+
+  if (phase === "over")
     return (
       <Reveal
         l={l}
         still={still}
         story={story}
-        stamp={won ? "CRACKED IT" : "GOT AWAY"}
-        ok={won}
-        word={hits === 3 ? "All three. It never had a chance." : won ? `${hits} of 3. That did it.` : "It got away. Its true story didn't."}
+        stamp={enough ? "SOLVED" : "GOT AWAY"}
+        ok={enough}
+        word={hits === SCORE.bossAsks ? "All three. It never had a chance." : enough ? "Two of three. That did it." : "It got away. Its true story didn’t."}
         points={earned}
         next={last ? "LAND" : "FLY ON"}
         onNext={onDone}
       />
     );
-  }
-  const mood: OoMood = end === "boom" ? "wow" : right === false ? "oops" : right ? "wink" : "calm";
+
+  const b = l.bubble;
+  const bomb = phase === "last" || phase === "strike" || phase === "boom";
+  const mood: OoMood = bomb ? "wow" : phase === "away" ? "oops" : right === false ? "dizzy" : right ? "wink" : "calm";
+  const words = phase === "intro" || (q && !bomb && phase !== "away");
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      {/* From under the answers down, the bubble follows your finger; for the last throw, from anywhere. */}
+      {phase === "last" ? (
+        <View {...ball.handlers} accessible accessibilityRole="button" accessibilityLabel="Finish it" accessibilityHint="Throws the truth bomb at it" onAccessibilityTap={strike} style={StyleSheet.absoluteFill} />
+      ) : (
+        <View {...ball.handlers} style={{ position: "absolute", left: 0, right: 0, top: top + row.y + row.h, bottom: 0 }} />
+      )}
+      {sky.dark && words ? <Lamp l={l} y={top} h={Math.max(120, tall)} /> : null}
       <View pointerEvents="none" style={{ position: "absolute", left: oo.x, top: oo.y, width: ooWidth(eye) }}>
-        <Oo size={eye} still={still} mood={mood} look={look} />
+        <Oo size={eye} still={still} mood={mood} look={parts.look} />
       </View>
-      <Animated.View pointerEvents="none" style={[{ position: "absolute", left: orb.x - size / 2, top: orb.y - size / 2 }, body]}>
-        <Whopper size={size} emoji={story.emoji} hits={hits} still={still} seed={story.id.length * 7 + story.title.length} />
+      <Animated.View pointerEvents="none" style={[{ position: "absolute", left: orb.x - at.size / 2, top: orb.y - at.size / 2 }, parts.planet]}>
+        <Whopper size={at.size} emoji={story.emoji} hits={hits} flash={flash} burst={phase === "boom" ? leave : null} shaking={bomb} still={still} seed={story.id.length * 7 + story.title.length} />
       </Animated.View>
-      {right === false && !still ? (
-        <Animated.View pointerEvents="none" style={{ position: "absolute", left: orb.x - size, top: orb.y - size, width: size * 2, height: size * 2, borderRadius: size, borderWidth: 3, borderColor: LIE, opacity: from01(flare, 0.9, 0), transform: [{ scale: from01(flare, 0.4, 1.5) }] }} />
-      ) : null}
-      {shots ? <Beams key={shots} from={eyes} to={orb} color={N.accent} still={still} holdMs={end === "boom" ? 420 : 220} /> : null}
-      {shots ? <DelayedBurst key={`b${shots}`} x={orb.x} y={orb.y} big={end === "boom"} still={still} /> : null}
 
-      {end ? null : (
-        <View style={{ position: "absolute", left: l.left + 18, width: l.cw - 36, top: paneTop }} pointerEvents="box-none">
-          <Turn key={step} still={still}>
-            <Pane color={right === null ? N.hue.rose : right ? TROO : LIE} pad={0} solid={0.84}>
-              <ScrollView
-                ref={page}
-                style={{ maxHeight: l.next.y - paneTop - (step < 0 || chosen !== null ? 18 : -30) }}
-                contentContainerStyle={{ padding: l.small ? 15 : 19 }}
-                bounces={false}
-                indicatorStyle="white"
-                // With the iPhone's larger text it can be taller than its glass: the answer still comes into view.
-                onContentSizeChange={() => (chosen !== null ? page.current?.scrollToEnd({ animated: !still }) : page.current?.flashScrollIndicators?.())}
-              >
-                <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4)]}>
-                  {step < 0 ? "THE BIG ONE" : `THE BIG ONE   ${step + 1} OF 3`}
-                </Text>
-                {q ? (
-                  <>
-                    <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityRole="header" style={[styles.ask, l.small ? { fontSize: 18.5, lineHeight: 24 } : null]}>
-                      {q.ask}
-                    </Text>
-                    {q.options.map((o, i) => (
-                      <Option key={i} text={o} small={l.small} state={chosen === null ? "wait" : i === q.right ? "right" : i === chosen ? "wrong" : "off"} onPress={() => choose(i as 0 | 1)} />
-                    ))}
-                    {chosen !== null ? (
-                      <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.because, l.small ? { fontSize: 15.5, lineHeight: 21 } : null]}>
-                        <Text style={{ fontWeight: "800", color: right ? TROO : LIE }}>{right ? "Right. " : "Not quite. "}</Text>
-                        {q.because}
-                      </Text>
-                    ) : null}
-                  </>
-                ) : (
-                  <>
-                    <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityRole="header" style={[styles.title, l.small ? { fontSize: 23, lineHeight: 28 } : null]}>
-                      {story.title}
-                    </Text>
-                    <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.intro, l.small ? { fontSize: 16, lineHeight: 22 } : null]}>
-                      {story.intro}
-                    </Text>
-                    <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.rule}>
-                      Get two of three right to blow it apart.
-                    </Text>
-                  </>
-                )}
-              </ScrollView>
+      {words ? (
+        <View key={`page${step}`} onLayout={(e: LayoutChangeEvent) => setTall(e.nativeEvent.layout.height)} style={{ position: "absolute", left: l.left + 18, width: l.cw - 36, top }} pointerEvents="box-none">
+          <Turn still={still}>
+            <Pane color={N.hue.rose} pad={0} solid={0.84}>
+              {q ? (
+                <View style={{ padding: l.small ? 14 : 18 }}>
+                  <Head marks={marks} step={step} loaded={loaded} />
+                  <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityRole="header" style={[styles.ask, l.small ? { fontSize: 18.5, lineHeight: 24 } : null]}>
+                    {q.ask}
+                  </Text>
+                </View>
+              ) : (
+                <ScrollView
+                  style={{ maxHeight: l.next.y - at.below - 18 }}
+                  contentContainerStyle={{ padding: l.small ? 15 : 19 }}
+                  bounces={false}
+                  indicatorStyle="white"
+                >
+                  <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4)]}>
+                    THE BIG ONE
+                  </Text>
+                  <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityRole="header" style={[styles.title, l.small ? { fontSize: 23, lineHeight: 28 } : null]}>
+                    {story.title}
+                  </Text>
+                  <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.intro, l.small ? { fontSize: 16, lineHeight: 22 } : null]}>
+                    {story.intro}
+                  </Text>
+                  <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.rule}>
+                    Crack it open: get 2 of 3 right.
+                  </Text>
+                </ScrollView>
+              )}
             </Pane>
           </Turn>
+          {q ? (
+            <View
+              style={{ flexDirection: "row", gap: GAP, marginTop: l.small ? 13 : 17 }}
+              onLayout={(e: LayoutChangeEvent) => setRow({ y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height })}
+            >
+              {q.options.map((o, i) => (
+                <Target key={i} text={o} left={i === 0} small={l.small} still={still} aim={parts.aim[i]!} state={picked === null ? "wait" : i === q.right ? "right" : i === picked ? "wrong" : "off"} onPress={() => choose(i as 0 | 1)} />
+              ))}
+            </View>
+          ) : null}
+          {q && phase === "told" ? (
+            <Because still={still}>
+              <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.because, l.small ? { fontSize: 15.5, lineHeight: 21, marginTop: 15 } : null]}>
+                <Text style={{ fontWeight: "800", color: right ? WON : LOST }}>{right ? "Right. " : "Not quite. "}</Text>
+                {q.because}
+              </Text>
+            </Because>
+          ) : null}
         </View>
-      )}
-      {!end && (step < 0 || chosen !== null) ? (
-        <Next key={`n${step}`} l={l} still={still} title={step < 0 ? "TAKE IT ON" : step < 2 ? "NEXT QUESTION" : hits >= 2 ? "FINISH IT" : "FINISH"} onPress={next} />
+      ) : null}
+
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: parts.dock }]}>
+        <View style={{ position: "absolute", left: b.x - b.size / 2 - 13, top: b.y - b.size / 2 - 13, width: b.size + 26, height: b.size + 26, borderRadius: b.size, borderWidth: 2, borderColor: withAlpha(bomb ? GOLD : N.hue.sky, 0.4) }} />
+        {bomb ? <Twinkles x={b.x} y={b.y} r={b.size / 2 + 27} still={still} /> : null}
+        {bomb || (hint && step === 0) ? (
+          <Text maxFontSizeMultiplier={1.15} style={[styles.hint, l.small ? { fontSize: 14 } : null, { top: b.y + b.size / 2 + (l.small ? 17 : 20), left: l.left, width: l.cw }, bomb ? { color: GOLD } : null]}>
+            {bomb ? "Flick it up!" : "Flick the bubble at your answer, or tap it"}
+          </Text>
+        ) : null}
+      </Animated.View>
+      {bomb ? (
+        <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: b.y - b.size / 2 - (l.small ? 96 : 128), alignItems: "center", opacity: parts.dock }}>
+          <BigType text="TRUTH BOMB" size={l.small ? 27 : 33} color={GOLD} />
+        </Animated.View>
+      ) : null}
+      <Tail tail={ball.tail} x={b.x} y={b.y} size={b.size} heat={bomb ? HEAT.gold : sky.heat} />
+      <Animated.View pointerEvents="none" style={{ position: "absolute", left: b.x - b.size / 2, top: b.y - b.size / 2, opacity: dock, transform: [{ translateY: from01(dock, 60, 0) }] }}>
+        <Animated.View style={ball.style}>
+          <Flames size={b.size} heat={bomb ? HEAT.gold : sky.heat} still={still} />
+          <Bubble size={b.size} emoji={bomb ? HOLDS.last : HOLDS.ask} color={bomb ? GOLD : SPHERE_COLORS[0]} />
+        </Animated.View>
+      </Animated.View>
+
+      {picked !== null && phase === "hit" ? <Burst key={`thrown${step}`} {...spot(picked)} reach={right ? 95 : 110} color={right ? WON : "#94a3b8"} count={right ? 9 : 14} rings={1} still={still} seed={step + 5} /> : null}
+      {shots ? <Beams key={`beams${shots}`} from={eyes} to={orb} color={N.accent} still={still} holdMs={200} /> : null}
+      {shots ? <Hit key={`hit${shots}`} x={orb.x} y={orb.y} reach={at.size * 0.62} still={still} /> : null}
+      {phase === "boom" ? (
+        <>
+          <Burst x={at.last.x} y={at.last.y} reach={l.small ? 210 : 270} color={SHELL} count={22} rings={1} still={still} seed={31} ms={1700} />
+          <Burst x={at.last.x} y={at.last.y} reach={l.small ? 240 : 310} color={GOLD} count={40} rings={3} still={still} seed={77} ms={1500} />
+        </>
+      ) : null}
+
+      {phase === "intro" ? (
+        <Up l={l} still={still}>
+          <GlassButton
+            title="TAKE IT ON"
+            color={N.hue.rose}
+            onPress={() => {
+              feel.tap();
+              setStep(0);
+              go("ask");
+            }}
+          />
+        </Up>
+      ) : null}
+      {phase === "told" ? (
+        <Pressable onPress={next} accessibilityRole="button" accessibilityLabel={step < SCORE.bossAsks - 1 ? "Next question" : "Go on"} style={StyleSheet.absoluteFill}>
+          <GoOn l={l} loaded={loaded} still={still} />
+        </Pressable>
       ) : null}
     </View>
   );
 }
 
-function Next({ l, still, title, onPress }: { l: RoundProps<Boss>["l"]; still: boolean; title: string; onPress(): void }) {
+/** Between the two answers. */
+const GAP = 12;
+/** The dark shell of what everyone gets wrong, as it flies off. */
+const SHELL = "#7c4a86";
+
+/** Coming up along the bottom. */
+function Up({ l, still, children }: { l: RoundProps<Boss>["l"]; still: boolean; children: ReactNode }) {
   const v = useArrive(still, 260, 420);
+  return <Animated.View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y, opacity: v, transform: [{ translateY: from01(v, 24, 0) }] }}>{children}</Animated.View>;
+}
+
+/** That a tap anywhere goes on, once there has been time to read. */
+function GoOn({ l, loaded, still }: { l: RoundProps<Boss>["l"]; loaded: boolean; still: boolean }) {
+  const v = useArrive(still, 700, 500);
   return (
-    <Animated.View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y, opacity: v, transform: [{ translateY: from01(v, 24, 0) }] }}>
-      <GlassButton title={title} color={N.hue.rose} onPress={onPress} />
+    <Animated.View style={{ position: "absolute", left: l.left, width: l.cw, bottom: Math.max(l.bottom, 12) + 2, opacity: v }}>
+      <Text allowFontScaling={false} style={[styles.go, sciFi(loaded, 1.8)]}>
+        TAP TO GO ON
+      </Text>
     </Animated.View>
   );
 }
 
 /** A page of the pane turning over to the next. */
-function Turn({ still, children }: { still: boolean; children: React.ReactNode }) {
+function Turn({ still, children }: { still: boolean; children: ReactNode }) {
   const v = useArrive(still, 0, 380);
   return <Animated.View style={{ opacity: from01(v, 0.2, 1), transform: [{ scaleX: from01(v, 0.05, 1) }] }}>{children}</Animated.View>;
 }
 
-function Option({ text, state, small, onPress }: { text: string; state: "wait" | "right" | "wrong" | "off"; small: boolean; onPress(): void }) {
-  const color = state === "right" ? TROO : state === "wrong" ? LIE : N.hue.sky;
+/** Why, coming up under the answers. */
+function Because({ still, children }: { still: boolean; children: ReactNode }) {
+  const v = useArrive(still, 60, 420);
+  return <Animated.View style={{ opacity: v, transform: [{ translateY: from01(v, 14, 0) }] }}>{children}</Animated.View>;
+}
+
+/** Which of its questions this is: a light for each, gold where you hit it and violet where it threw you off. */
+function Head({ marks, step, loaded }: { marks: readonly boolean[]; step: number; loaded: boolean }) {
   return (
-    <Pressable onPress={onPress} disabled={state !== "wait"} accessibilityRole="button" accessibilityLabel={state === "right" ? `${text}, right` : state === "wrong" ? `${text}, not right` : text} style={{ marginTop: small ? 9 : 12, opacity: state === "off" ? 0.42 : 1 }}>
-      {({ pressed }) => (
-        <View
-          style={[
-            styles.option,
-            {
-              minHeight: small ? 46 : 52,
-              borderColor: withAlpha(color, state === "wait" ? 0.75 : 1),
-              backgroundColor: mix("#0b1220", color, state === "wait" ? (pressed ? 0.34 : 0.17) : 0.3),
-              boxShadow: `0px ${pressed ? 1 : 4}px 0px ${mix(color, "#000000", 0.62)}, 0px 0px 14px ${withAlpha(color, state === "wait" ? 0.16 : 0.5)}`,
-              transform: [{ translateY: pressed ? 3 : 0 }],
-            },
-          ]}
-        >
-          <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.optionText, small ? { fontSize: 16 } : null]}>
-            {text}
-          </Text>
-          {state === "right" || state === "wrong" ? <Text style={{ color, fontSize: 18, fontWeight: "900" }}>{state === "right" ? "✓" : "✕"}</Text> : null}
-        </View>
-      )}
-    </Pressable>
+    <View accessible accessibilityLabel={`The Big One, question ${step + 1} of ${SCORE.bossAsks}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+      <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4), { marginBottom: 0 }]}>
+        THE BIG ONE
+      </Text>
+      <View style={{ flexDirection: "row", gap: 7 }}>
+        {Array.from({ length: SCORE.bossAsks }, (_, i) => {
+          const ok = marks[i];
+          const color = ok === undefined ? (i === step ? "#ffffff" : N.text3) : ok ? WON : LOST;
+          return <View key={i} style={{ width: 11, height: 11, borderRadius: 5.5, borderWidth: 1.6, borderColor: withAlpha(color, ok === undefined && i !== step ? 0.6 : 1), backgroundColor: ok === undefined ? "transparent" : color, boxShadow: ok === undefined ? undefined : `0px 0px 8px ${withAlpha(color, 0.8)}` }} />;
+        })}
+      </View>
+    </View>
   );
 }
 
-function DelayedBurst({ x, y, big, still }: { x: number; y: number; big: boolean; still: boolean }) {
+/** An answer to throw at: glass, turned a little toward the middle, brighter as the bubble leans its way (`aim`). A tap on it does as well. */
+function Target({ text, left, state, aim, small, still, onPress }: { text: string; left: boolean; state: "wait" | "right" | "wrong" | "off"; aim: Animated.AnimatedInterpolation<number>; small: boolean; still: boolean; onPress(): void }) {
+  const v = useArrive(still, left ? 160 : 250, 520, true);
+  const color = state === "right" ? WON : state === "wrong" ? LOST : N.hue.sky;
+  const lit = state === "right" || state === "wrong";
+  return (
+    <Animated.View style={{ flex: 1, opacity: Animated.multiply(from01(v, 0, 1), state === "off" ? 0.32 : 1), transform: [{ translateY: from01(v, 46, 0, true) }, { skewY: left ? "2.4deg" : "-2.4deg" }, { scale: state === "wait" ? from01(aim, 1, 1.07) : 1 }] }}>
+      <Pressable onPress={onPress} disabled={state !== "wait"} accessibilityRole="button" accessibilityLabel={state === "right" ? `${text}, right` : state === "wrong" ? `${text}, not right` : text} style={{ flexGrow: 1 }}>
+        {({ pressed }) => (
+          <>
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.target, { top: 6, bottom: -6, backgroundColor: mix(color, "#000000", 0.7), borderColor: withAlpha(mix(color, "#000000", 0.4), 0.9) }]} />
+            <View
+              style={[
+                styles.target,
+                styles.face,
+                {
+                  minHeight: small ? 68 : 84,
+                  borderColor: withAlpha(color, lit ? 1 : 0.8),
+                  backgroundColor: mix("#0b1220", color, lit ? 0.34 : 0.2),
+                  boxShadow: `0px 0px ${lit ? 26 : 14}px ${withAlpha(color, lit ? 0.6 : 0.25)}`,
+                  transform: [{ translateY: pressed ? 4 : 0 }],
+                },
+              ]}
+            >
+              <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.targetText, small ? { fontSize: 16, lineHeight: 20 } : null]}>
+                {text}
+              </Text>
+            </View>
+            {state === "wait" ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.target, { opacity: aim, borderColor: "#ffffff", backgroundColor: withAlpha(color, 0.24), boxShadow: `0px 0px 24px ${withAlpha(color, 0.9)}` }]} /> : null}
+          </>
+        )}
+      </Pressable>
+      {lit ? (
+        <View pointerEvents="none" style={[styles.mark, { backgroundColor: color }]}>
+          <Text allowFontScaling={false} style={{ color: "#1c1230", fontSize: 14, fontWeight: "900" }}>
+            {state === "right" ? "✓" : "✕"}
+          </Text>
+        </View>
+      ) : null}
+    </Animated.View>
+  );
+}
+
+/** Where the beams hit it, as they do. */
+function Hit({ x, y, reach, still }: { x: number; y: number; reach: number; still: boolean }) {
   const later = useLater();
   const [go, setGo] = useState(false);
   useEffect(() => later(() => setGo(true), still ? 0 : 310), [later, still]);
-  return go ? <Burst x={x} y={y} reach={big ? 290 : 90} color={GOLD} count={big ? 44 : 9} rings={big ? 3 : 1} still={still} seed={big ? 77 : 12} ms={big ? 1500 : 620} /> : null;
+  return go ? (
+    <>
+      <Burst x={x} y={y} reach={reach * 1.15} color={SHELL} count={10} rings={0} still={still} seed={41} ms={900} />
+      <Burst x={x} y={y} reach={reach} color={GOLD} count={10} rings={1} still={still} seed={12} ms={700} />
+    </>
+  ) : null;
 }
 
-/** The huge dark sphere: a planet of a lie, lit from one side, its story's picture in it, cracking open with light as it's hit. */
-function Whopper({ size, emoji, hits, still, seed }: { size: number; emoji: string; hits: number; still: boolean; seed: number }) {
+/**
+ * The huge dark planet: a shell of what everyone gets wrong, lit from one side, with the truth shut up
+ * inside, showing more through each crack. `burst` (0 to 1): the shell flying off, and what was in it
+ * hanging there in its own light.
+ */
+function Whopper({ size, emoji, hits, flash, burst, shaking, still, seed }: { size: number; emoji: string; hits: number; flash: Animated.Value; burst: Animated.Value | null; shaking: boolean; still: boolean; seed: number }) {
   const turn = useTurn(still, 14_000);
   const cracks = useMemo(() => makeCracks(size, seed), [size, seed]);
+  const shiver = useShiver(still || burst ? 0 : shaking ? 3.4 : hits * 0.9, shaking ? 40 : 900 - hits * 200);
   const ring = (tilt: string, squeeze: number, color: string, back: boolean) => (
     <View pointerEvents="none" style={{ position: "absolute", left: -size * 0.24, top: -size * 0.24, width: size * 1.48, height: size * 1.48, transform: [{ rotate: tilt }, { scaleY: squeeze }] }}>
       <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: back ? ["0deg", "360deg"] : ["360deg", "0deg"] }) }] }]}>
@@ -267,22 +495,64 @@ function Whopper({ size, emoji, hits, still, seed }: { size: number; emoji: stri
       </Animated.View>
     </View>
   );
+  const shell = burst ? { opacity: from01(burst, 1, 0), transform: [{ scale: from01(burst, 1, 1.5) }] } : null;
+  const heart = Math.min(78, size * 0.4);
   return (
-    <View style={{ width: size, height: size }}>
-      {ring("-24deg", 0.34, N.hue.rose, true)}
-      <View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, backgroundColor: "#140a1d", backgroundImage: "radial-gradient(circle at 30% 24%, #7c4a86 0%, #3b1d4a 34%, #170b22 68%, #0a0511 100%)", boxShadow: `0px 0px ${Math.round(size * 0.3)}px ${withAlpha(LIE, 0.5)}, inset 0px 0px ${Math.round(size * 0.16)}px ${withAlpha("#000000", 0.7)}` }]} />
-      {/* Light from inside, brighter with each crack. */}
-      <View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, opacity: hits * 0.3, backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha(GOLD, 0.9)} 0%, ${withAlpha(GOLD, 0)} 62%)` }]} />
+    <Animated.View style={{ width: size, height: size, transform: [{ translateX: shiver }] }}>
+      <Animated.View style={[StyleSheet.absoluteFill, shell]}>
+        {ring("-24deg", 0.34, N.hue.rose, true)}
+        <View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, backgroundColor: "#140a1d", backgroundImage: "radial-gradient(circle at 30% 24%, #7c4a86 0%, #3b1d4a 34%, #170b22 68%, #0a0511 100%)", boxShadow: `0px 0px ${Math.round(size * 0.3)}px ${withAlpha(LIE, 0.5)}, inset 0px 0px ${Math.round(size * 0.16)}px ${withAlpha("#000000", 0.7)}` }]} />
+        {/* Light from inside, brighter with each crack. */}
+        <View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, opacity: hits * 0.3, backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha(GOLD, 0.9)} 0%, ${withAlpha(GOLD, 0)} 62%)` }]} />
+      </Animated.View>
+      {burst ? <Glory v={burst} size={size} still={still} /> : null}
       <View style={{ ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" }}>
-        <Text allowFontScaling={false} style={{ fontSize: size * 0.4, lineHeight: size * 0.52, opacity: 0.95 }}>
-          {emoji}
-        </Text>
+        <Animated.View style={burst ? { transform: [{ scale: from01(burst, 1, 1.24) }] } : { opacity: 0.5 + hits * 0.16 }}>
+          <Text allowFontScaling={false} style={{ fontSize: heart, lineHeight: heart * 1.3 }}>
+            {emoji}
+          </Text>
+        </Animated.View>
       </View>
-      {cracks.slice(0, hits).map((lines, i) => (
-        <Crack key={i} lines={lines} still={still} />
-      ))}
-      {ring("18deg", 0.3, N.hue.violet, false)}
-    </View>
+      <Animated.View style={[StyleSheet.absoluteFill, shell]}>
+        {cracks.slice(0, hits).map((lines, i) => (
+          <Crack key={i} lines={lines} still={still} />
+        ))}
+        {ring("18deg", 0.3, N.hue.violet, false)}
+      </Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, opacity: flash, backgroundColor: "#ffffff", boxShadow: "0px 0px 40px #ffffff" }]} />
+    </Animated.View>
+  );
+}
+
+/** Shaking on the spot, `by` points either way, with a rest in between; not at all at 0. */
+function useShiver(by: number, rest: number): Animated.Value {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!by) {
+      v.setValue(0);
+      return;
+    }
+    const to = (n: number, ms: number) => glide(v, n, ms, Easing.linear);
+    const loop = Animated.loop(Animated.sequence([to(by, 34), to(-by, 60), to(by * 0.7, 52), to(-by * 0.5, 46), to(0, 34), Animated.delay(rest)]));
+    loop.start();
+    return () => loop.stop();
+  }, [by, rest, v]);
+  return v;
+}
+
+/** What was inside, in its own golden light: a glow, and rays slowly turning. */
+function Glory({ v, size, still }: { v: Animated.Value; size: number; still: boolean }) {
+  const turn = useTurn(still, 15_000);
+  const r = size * 1.05;
+  return (
+    <Animated.View style={{ position: "absolute", left: size / 2 - r, top: size / 2 - r, width: r * 2, height: r * 2, opacity: v, transform: [{ scale: from01(v, 0.5, 1) }] }}>
+      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }]}>
+        {[20, 12, 17, 11, 19, 13].map((w, i) => (
+          <View key={i} style={{ position: "absolute", left: r - w / 2, top: 0, width: w, height: r * 2, transform: [{ rotate: `${i * 30}deg` }], backgroundImage: `linear-gradient(180deg, ${withAlpha(GOLD, 0)} 4%, ${withAlpha(GOLD, 0.42)} 40%, ${withAlpha(GOLD, 0.42)} 60%, ${withAlpha(GOLD, 0)} 96%)` }} />
+        ))}
+      </Animated.View>
+      <View style={[StyleSheet.absoluteFill, { borderRadius: r, backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha("#fff7d6", 0.95)} 0%, ${withAlpha(GOLD, 0.62)} 24%, ${withAlpha(GOLD, 0)} 66%)` }]} />
+    </Animated.View>
   );
 }
 
@@ -337,9 +607,13 @@ const styles = StyleSheet.create({
   kicker: { color: N.hue.rose, fontSize: 11.5, marginBottom: 7 },
   title: { color: "#ffffff", fontSize: 26, lineHeight: 32, fontWeight: "800" },
   intro: { color: N.text, fontSize: 17.5, lineHeight: 25, marginTop: 8 },
-  rule: { color: N.text2, fontSize: 15, lineHeight: 21, marginTop: 12 },
+  rule: { color: GOLD, fontSize: 15.5, lineHeight: 21, marginTop: 12, fontWeight: "700" },
   ask: { color: "#ffffff", fontSize: 21, lineHeight: 27, fontWeight: "800" },
-  option: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, borderWidth: 1.5, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 9 },
-  optionText: { flex: 1, color: "#ffffff", fontSize: 17, fontWeight: "700" },
-  because: { color: N.text, fontSize: 16.5, lineHeight: 23, marginTop: 15 },
+  target: { borderRadius: 18, borderWidth: 1.5 },
+  face: { flexGrow: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 11, paddingVertical: 9, backgroundImage: "linear-gradient(172deg, rgba(255, 255, 255, 0.24) 0px, rgba(255, 255, 255, 0.05) 30px, rgba(255, 255, 255, 0) 60px)" },
+  targetText: { color: "#ffffff", fontSize: 17.5, lineHeight: 22, fontWeight: "800", textAlign: "center" },
+  mark: { position: "absolute", right: -5, top: -9, width: 25, height: 25, borderRadius: 12.5, alignItems: "center", justifyContent: "center" },
+  because: { color: N.text, fontSize: 17, lineHeight: 24, marginTop: 21, textAlign: "center" },
+  hint: { position: "absolute", textAlign: "center", color: N.text2, fontSize: 15, fontWeight: "600" },
+  go: { color: N.text2, fontSize: 12, textAlign: "center" },
 });

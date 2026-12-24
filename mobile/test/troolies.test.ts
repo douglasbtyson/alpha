@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { storiesOf, storyOf, withKinds } from "../src/lib/troolies/deck";
 import { FIRST_DAY, ROUTE, dailyFlight, dayOf, daysBetween, dealt, flightNumber, freeFlight, inPlayOrder, rushClaims, seedOf, shuffled, unstreaked, type Met } from "../src/lib/troolies/flight";
 import { RUSH, SCORE, afterAnswer, answer, canRush, finalScore, canStar, inARow, jokeMs, landed, lastStar, multiplier, perfect, quickness, rushAnswer, rushOver, spheresLit, startRun, startRush, stopDone, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
-import { layoutFor, trioTops, claimSize, COLUMN } from "../src/lib/troolies/layout";
+import { bossSpots, layoutFor, trioTops, claimSize, COLUMN } from "../src/lib/troolies/layout";
 import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
 import { EMPTY, afterFlight, afterRush, afterStop, gridOf, habits, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen } from "../src/lib/troolies/progress";
 import { commas, flightText, rushText, spheresText, storyText } from "../src/lib/troolies/share";
-import { GLOBE, NEAR_AT, WARP, constellation, cornerOf, cornerPose, flickSide, labeledYears, leanOf, makeShards, makeShells, nearness, outOfStep, overTurn, pointsPerYear, rolled, shellOpacity, starAt, starNear, starSpot, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
+import { GLOBE, NEAR_AT, WARP, constellation, cornerOf, cornerPose, flickSide, flickUp, labeledYears, leanOf, makeShards, makeShells, nearness, outOfStep, overTurn, pointsPerYear, rolled, shellOpacity, starAt, starNear, starSpot, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
 import { DAY_LINES, TAGLINES, tagline } from "../src/lib/troolies/taglines";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
 import type { Claim, Deck, Trio } from "../src/lib/troolies/types";
@@ -493,6 +493,12 @@ describe("Troolies' sky", () => {
     expect(flickSide(5, -160, 0, -1)).toBe(0);
     expect(flickSide(20, 5, 0, 0)).toBe(0);
     expect(flickSide(60, 160, 0, 0.2)).toBe(0);
+    // The last throw at The Big One goes up: flicked, dragged, or just tapped, but not pulled down or aside.
+    expect(flickUp(6, -120, 0, 0)).toBe(true);
+    expect(flickUp(3, -20, 0, -1.1)).toBe(true);
+    expect(flickUp(2, 3, 0, 0)).toBe(true);
+    expect(flickUp(0, 70, 0, 0.4)).toBe(false);
+    expect(flickUp(80, -10, 0, 0)).toBe(false);
     expect(leanOf(-500)).toBe(-1);
     expect(leanOf(0)).toBe(0);
   });
@@ -573,6 +579,14 @@ describe("Troolies' sky", () => {
       const tops = trioTops(l, l.route + 120, 96);
       expect(tops[2]! + 96).toBeLessThanOrEqual(l.next.y + l.next.h);
       expect(tops[1]! - tops[0]!).toBeGreaterThanOrEqual(96 + 8);
+      // The Big One: its planet is under the route and on the screen, Oo has room at its left, and there's room under it for a question, two answers and the bubble; the last time, it hangs clear of the bubble.
+      const big = bossSpots(l);
+      expect(big.y - big.size / 2).toBeGreaterThan(l.route);
+      expect(big.x + big.size / 2).toBeLessThanOrEqual(l.left + l.cw);
+      expect(big.x - big.size / 2 - l.left).toBeGreaterThan(l.small ? 95 : 110);
+      expect(l.bubble.y - l.bubble.size / 2 - big.below).toBeGreaterThan(250);
+      expect(big.last.y + big.size * 0.61).toBeLessThan(l.bubble.y - l.bubble.size / 2 - 60);
+      expect(big.last.y - big.size * 0.61).toBeGreaterThan(l.route);
     }
     expect(claimSize(88, false)).toBeLessThan(claimSize(30, false));
   });

@@ -88,6 +88,12 @@ export function flickSide(dx: number, dy: number, vx: number, vy: number): -1 | 
   return x < 0 ? -1 : 1;
 }
 
+/** Whether letting go throws it up, at something overhead: a flick or a drag that way, or just a tap. */
+export function flickUp(dx: number, dy: number, _vx: number, vy: number): boolean {
+  if (Math.abs(dx) + Math.abs(dy) < 12) return true;
+  return dy + vy * FLICK.ahead < -FLICK.side;
+}
+
 /** How far a drag leans toward a side (-1 to 1). */
 export function leanOf(dx: number): number {
   return Math.max(-1, Math.min(1, dx / FLICK.lean));
