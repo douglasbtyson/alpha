@@ -257,7 +257,7 @@ export interface Picking {
   soon?: ReadonlyMap<string, number>;
 }
 
-const spoils = (s: Story, soon: Picking["soon"]) => (soon?.get(s.id) ?? AHEAD) < AHEAD;
+export const spoils = (s: Story, soon: Picking["soon"]) => (soon?.get(s.id) ?? AHEAD) < AHEAD;
 
 /**
  * `list` in the order to play it: stories you haven't met first (those still to come in the days'

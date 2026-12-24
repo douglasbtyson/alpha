@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
-import { withAlpha } from "../../lib/glass";
+import { mix, withAlpha } from "../../lib/glass";
 import { planetOf } from "../../lib/troolies/days";
 import { flightNumber, shortDay } from "../../lib/troolies/flight";
 import type { Run } from "../../lib/troolies/game";
@@ -15,7 +15,7 @@ import { Coming, type Next } from "./Coming";
 import { feel } from "./feel";
 import { GlassButton } from "./Glass";
 import { Close } from "./Hud";
-import { GOLD, KIND_COLOR, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, ball, glowText, sciFi } from "./look";
+import { GOLD, KIND_COLOR, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, ball, glowText, sciFi } from "./look";
 import { from01, useArrive, useFloat } from "./motion";
 import { Oo, hangOf, useWorn } from "./Oo";
 import { Planet, skinOf } from "./Planet";
@@ -37,7 +37,8 @@ export function untilTomorrow(now: Date): string {
  * The title screen: the game's name with Oo in the middle, today's flight as the day's own ringed
  * planet to tap (days.ts), and three spheres under it, as at the top of troonooz's pages: Rush, a free
  * flight, and My Sky. Once today's is flown, the planet shows how it went, and what's under it is
- * tomorrow's, with how long until then. Oo, and the pill at the top right, lead to everything Oo can wear.
+ * tomorrow's, with how long until then. Under it all, for when there's company, is Lie to the Table. Oo,
+ * and the pill at the top right, lead to everything Oo can wear.
  */
 export function Home({
   l,
@@ -55,6 +56,7 @@ export function Home({
   onFree,
   onRush,
   onSky,
+  onTable,
   onLooks,
   onClose,
 }: {
@@ -76,6 +78,7 @@ export function Home({
   onFree(): void;
   onRush(): void;
   onSky(): void;
+  onTable(): void;
   onLooks(): void;
   onClose(): void;
 }) {
@@ -109,7 +112,9 @@ export function Home({
   // The planet's small words.
   const small = Math.max(10.5, planet * 0.066);
   // From the top down, sharing out what room is left.
-  const used = 44 + title * 1.3 + 30 + planet * 1.18 + 55 + 24 + 118 + 40;
+  // (The round for a room full of people comes once you've flown: the first time there's enough here.)
+  const company = progress.flights > 0;
+  const used = 44 + title * 1.3 + 30 + planet * 1.18 + 55 + 24 + 118 + 40 + (company ? TABLE_H + 8 : 0);
   const gap = Math.max(6, Math.min(34, (room - used) / 7));
   // On an iPad there's room to spare: it all sits lower.
   const y0 = l.hud.y + (s ? 34 : 40) + gap * 0.5 + Math.max(0, room - used - gap * 7) * 0.4;
@@ -123,6 +128,9 @@ export function Home({
   const yButton = y.planet + planet + planet * 0.12 + gap * 1.1;
   const yUnder = yButton + 60;
   const yMenu = yUnder + 26 + gap * 1.1;
+  // Halfway between what's written under the spheres and the rank.
+  const menuEnd = yMenu + (s ? 98 : 111);
+  const yTable = menuEnd + (l.h - Math.max(l.bottom, 14) - (s ? 36 : 44) - menuEnd - TABLE_H) / 2;
 
   const n = flightNumber(today);
   // The day's planet comes with the second flight: the first has enough to take in.
@@ -211,12 +219,39 @@ export function Home({
         <MenuOrb i={1} color={SPHERE_COLORS[1]} mark="∞" title="FREE FLIGHT" sub={openFree ? `At stop ${openFree.at + 1}` : "More stories"} label={openFree ? "Go on with your free flight" : "Free flight: more stories, any time"} small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} onPress={onFree} />
         <MenuOrb i={2} color={SPHERE_COLORS[2]} mark="✦" title="MY SKY" sub={uncovered ? `${uncovered} of ${total} found` : "Your stories"} label={`My Sky: ${uncovered} of ${total} true stories uncovered`} small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} onPress={onSky} />
       </View>
+      {company ? (
+        <Animated.View pointerEvents="box-none" style={{ position: "absolute", left: l.left, width: l.cw, top: yTable, alignItems: "center", opacity: low }}>
+          <Pressable
+            onPress={() => {
+              feel.tap();
+              onTable();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Lie to the Table: a round for two to eight people and one phone"
+            hitSlop={8}
+            style={({ pressed }) => [styles.pill, { height: TABLE_H, borderRadius: TABLE_H / 2, paddingHorizontal: 15, borderColor: withAlpha(LIE, 0.75), backgroundColor: withAlpha(mix("#0b1220", LIE, 0.12), 0.75), opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Text allowFontScaling={false} style={{ fontSize: 16 }}>
+              🤥
+            </Text>
+            <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), { color: "#ffffff", fontSize: 11.5 }]}>
+              LIE TO THE TABLE
+            </Text>
+            <Text allowFontScaling={false} style={{ color: N.text2, fontSize: 13, fontWeight: "600" }}>
+              2 to 8 people
+            </Text>
+          </Pressable>
+        </Animated.View>
+      ) : null}
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 34, bottom: Math.max(l.bottom, 14) + (s ? 0 : 8), opacity: low }}>
         <RankBar points={progress.points} width={l.cw - 68} still={still} />
       </Animated.View>
     </View>
   );
 }
+
+/** How tall the way to Lie to the Table is. */
+const TABLE_H = 34;
 
 /** One of the three spheres under the planet: where it goes is written in it and under it. */
 function MenuOrb({ i, color, mark, title, sub, label, small, width, still, disabled, onPress }: { i: number; color: string; mark: string; title: string; sub: string; label: string; small: boolean; width: number; still: boolean; disabled?: boolean; onPress(): void }) {

@@ -126,6 +126,12 @@ export function lineWidth(text: string): number {
   return [...text].reduce((n, c) => n + (c === " " ? 0.27 : /[.,:;’'!|]/.test(c) ? 0.32 : /[A-Z×]/.test(c) ? 0.76 : 0.61), 0);
 }
 
+/** The largest of `sizes` at which `text`, in heavy lettering with lines `lead` times as far apart, fits a box: a word that doesn't fit on a line goes to the next, so a line is taken to hold a little less than its width. */
+export function sizeIn(text: string, width: number, height: number, sizes: readonly number[], lead = 1.31): number {
+  const fits = (size: number) => Math.ceil((lineWidth(text) * size) / (width * 0.92)) * size * lead <= height;
+  return sizes.find(fits) ?? sizes[sizes.length - 1]!;
+}
+
 /** The size of a note at the top of a flight, on one line `width` points wide. */
 export const noteSize = (text: string, width: number) => Math.max(NOTE.least, Math.min(NOTE.size, width / lineWidth(text)));
 export const NOTE = { size: 14.5, least: 11 };

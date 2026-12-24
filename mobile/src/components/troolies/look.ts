@@ -29,7 +29,7 @@ export const CAPSULE_COLORS = [N.hue.blue, N.hue.sky, N.hue.violet] as const;
 export const LOCKED = { oo: "#51628a", ink: "#2c3b62" };
 
 /** The sky's glow at each kind of stop: two colors for its far clouds. */
-export type Mood = "home" | StopKind | "rush" | "sky" | "looks" | "landing";
+export type Mood = "home" | StopKind | "rush" | "table" | "sky" | "looks" | "landing";
 export const MOODS: Record<Mood, [string, string]> = {
   home: ["#1d4ed8", "#0f766e"],
   claim: ["#0e7490", "#1d4ed8"],
@@ -37,6 +37,7 @@ export const MOODS: Record<Mood, [string, string]> = {
   warp: ["#b45309", "#7c3aed"],
   boss: ["#be123c", "#6d28d9"],
   rush: ["#0369a1", "#be185d"],
+  table: ["#9d174d", "#4c1d95"],
   sky: ["#312e81", "#155e75"],
   looks: ["#86198f", "#0f766e"],
   landing: ["#0f766e", "#6d28d9"],

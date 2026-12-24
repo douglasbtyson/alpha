@@ -75,6 +75,7 @@ export function Reveal({
   tip,
   ours,
   oo,
+  party,
   next,
   onNext,
   extra,
@@ -103,6 +104,8 @@ export function Reveal({
   ours?: boolean;
   /** What Oo has to say about it. */
   oo?: string;
+  /** Told to a room full of people (Table.tsx): nothing about your own looks, or for one friend. */
+  party?: boolean;
   next: string;
   onNext(): void;
   /** What else the stop has to tell, under the story, in words of this size. */
@@ -317,7 +320,7 @@ export function Reveal({
                         {ours ? "Oo MADE IT UP" : TRICKS[trick].name.toUpperCase()}
                       </Text>
                     </View>
-                    {collecting || won.length ? <TowardLook trick={trick} caught={ok} still={still} soon={won.indexOf(lookFor(trick).id) >= put} /> : null}
+                    {!party && (collecting || won.length) ? <TowardLook trick={trick} caught={ok} still={still} soon={won.indexOf(lookFor(trick).id) >= put} /> : null}
                   </View>
                   {tip ? (
                     <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.tip, line(words.said, 1.34)]}>
@@ -333,7 +336,7 @@ export function Reveal({
                     {story.source.name} ›
                   </Text>
                 </Pressable>
-                <Stump key={story.id} story={story} style={styles.friend} word={styles.friendWord} max={1.15} />
+                {party ? null : <Stump key={story.id} story={story} style={styles.friend} word={styles.friendWord} max={1.15} />}
               </View>
             </Animated.View>
           </ScrollView>

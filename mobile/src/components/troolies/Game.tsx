@@ -10,6 +10,7 @@ import { layoutFor, type Frame } from "../../lib/troolies/layout";
 import { dressed, type LookId } from "../../lib/troolies/looks";
 import { afterFlight, afterRush, afterStop, givenUp, landLeft, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
 import { currentProgress, keepProgress, loadProgress, useProgress } from "../../lib/troolies/store";
+import { dealTable, withHeard } from "../../lib/troolies/table";
 import type { Claim, Story, Topic, Trick } from "../../lib/troolies/types";
 import { ACT, Act } from "./Act";
 import type { Next } from "./Coming";
@@ -22,6 +23,7 @@ import { Looks } from "./Looks";
 import { useLater } from "./motion";
 import { MySky } from "./MySky";
 import { Rush } from "./Rush";
+import { Table } from "./Table";
 import { WarpSky, type SkyHandle } from "./WarpSky";
 
 /** The places in the game, all in the one sky. */
@@ -30,6 +32,7 @@ type Place =
   | { name: "flight"; run: Run }
   | { name: "landing"; run: Run; before: Progress; again?: boolean }
   | { name: "rush"; claims: Claim[]; hint: boolean }
+  | { name: "table" }
   | { name: "sky" }
   | { name: "looks" };
 
@@ -184,6 +187,7 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
           onFree={flyFree}
           onRush={rush}
           onSky={() => go({ name: "sky" })}
+          onTable={() => go({ name: "table" }, 1.6)}
           onLooks={looks}
           onClose={onClose}
         />
@@ -232,6 +236,17 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
           onLooks={looks}
           onHome={home}
           find={find}
+        />
+      ) : place.name === "table" ? (
+        <Table
+          l={l}
+          still={still}
+          today={today}
+          deal={(people, laps) => dealTable(deck, people, laps, { met: currentProgress().met, month, rand: Math.random, soon: soon() })}
+          onHeard={(claims) => keepProgress((p) => withHeard(p, claims, today))}
+          onHop={(times) => sky.current?.hop(times)}
+          onShake={jolt}
+          onHome={home}
         />
       ) : place.name === "looks" ? (
         <Looks l={l} still={still} progress={progress} today={today} onHunt={hunt} onWear={wear} onSeen={() => keepProgress((p) => (p.seen === p.looks.length ? p : { ...p, seen: p.looks.length }))} onHome={home} />

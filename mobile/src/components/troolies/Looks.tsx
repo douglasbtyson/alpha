@@ -73,7 +73,7 @@ export function Looks({ l, still, progress, today, onHunt, onWear, onSeen, onHom
       <Close l={l} label="Back to the start" onPress={onHome} />
       <View pointerEvents="none" style={{ position: "absolute", left: l.left + 60, width: l.cw - 120, top: l.hud.y, height: l.hud.h, alignItems: "center", justifyContent: "center" }}>
         <Text accessibilityRole="header" allowFontScaling={false} style={[sciFi(loaded, 2), { color: "#ffffff", fontSize: 17 }]}>
-          OO’S LOOKS
+          LOOKS FOR Oo
         </Text>
         <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: 13.5, marginTop: 2 }}>
           {progress.looks.length} of {LOOKS.length} earned
@@ -132,7 +132,7 @@ export function Looks({ l, still, progress, today, onHunt, onWear, onSeen, onHom
 }
 
 /** Where Oo stands: a flat disc of light, seen from a little above. */
-function Stage({ x, y, wide, color }: { x: number; y: number; wide: number; color: string }) {
+export function Stage({ x, y, wide, color }: { x: number; y: number; wide: number; color: string }) {
   const disc = (w: number, alpha: number, fill: number) => <View key={w} style={{ position: "absolute", left: -w / 2, top: -w / 2, width: w, height: w, borderRadius: w / 2, borderWidth: 2, borderColor: withAlpha(color, alpha), backgroundColor: withAlpha(color, fill), transform: [{ scaleY: 0.2 }] }} />;
   return (
     <View pointerEvents="none" style={{ position: "absolute", left: x, top: y, width: 0, height: 0 }}>

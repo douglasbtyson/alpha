@@ -91,6 +91,7 @@ export function Pane({
 export function GlassButton({
   title,
   onPress,
+  onHold,
   color = N.accent,
   hint,
   label,
@@ -101,6 +102,8 @@ export function GlassButton({
 }: {
   title: string;
   onPress(): void;
+  /** Told as a finger comes down on it and as it's lifted, for one that does something while it's held. */
+  onHold?(down: boolean): void;
   color?: string;
   hint?: string;
   label?: string;
@@ -112,7 +115,7 @@ export function GlassButton({
 }) {
   const loaded = useSciFi();
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label ?? title} accessibilityHint={hint} accessibilityState={{ disabled: Boolean(disabled) }} style={[styles.button, style, disabled ? { opacity: 0.45 } : null]}>
+    <Pressable onPress={onPress} onPressIn={onHold ? () => onHold(true) : undefined} onPressOut={onHold ? () => onHold(false) : undefined} disabled={disabled} accessibilityRole="button" accessibilityLabel={label ?? title} accessibilityHint={hint} accessibilityState={{ disabled: Boolean(disabled) }} style={[styles.button, style, disabled ? { opacity: 0.45 } : null]}>
       {({ pressed }) => (
         <>
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.face, { top: 5, bottom: -5, backgroundColor: mix(color, "#000000", quiet ? 0.8 : 0.62), borderWidth: 1, borderColor: withAlpha(mix(color, "#000000", 0.35), 0.9) }]} />
