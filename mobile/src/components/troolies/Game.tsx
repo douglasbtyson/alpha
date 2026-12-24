@@ -5,10 +5,10 @@ import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
 import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
 import { planetOf, type PlanetId } from "../../lib/troolies/days";
 import { comingUp, dailyFlight, dayOf, fliesOn, freeFlight, freePlanet, gently, nextFlight, quarry, rushClaims, seedOf, steered, whoseFlight } from "../../lib/troolies/flight";
-import { aboard, canRush, startRun, tipsFor, type Run, type RushRun } from "../../lib/troolies/game";
+import { canRush, startRun, tipsFor, type Mode, type Run, type RushRun } from "../../lib/troolies/game";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
 import { dressed, type LookId } from "../../lib/troolies/looks";
-import { afterFlight, afterRush, afterStop, landLeft, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
+import { afterFlight, afterRush, afterStop, givenUp, landLeft, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
 import { currentProgress, keepProgress, loadProgress, useProgress } from "../../lib/troolies/store";
 import type { Claim, Story, Topic, Trick } from "../../lib/troolies/types";
 import { ACT, Act } from "./Act";
@@ -101,7 +101,7 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
       else flyFree();
       return;
     }
-    fly(open ?? firstEver() ?? onDay());
+    fly(open ?? depart("daily", daily, planetOf(today).id, seeded(seedOf(`tips:${today}`))));
   };
   /** Off on a flight. (Where it goes is remembered, so the next free one goes somewhere else.) */
   const been = useRef<PlanetId | null | undefined>(undefined);
@@ -109,12 +109,15 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
     been.current = run.planet;
     go({ name: "flight", run }, 1.6);
   };
-  /** The very first flight is the game at its plainest: nothing's different on the day's planet yet, and Oo whispers nothing. */
-  const firstEver = () => (progress.flights ? null : startRun("daily", today, gently(daily)));
-  /** The day's flight on the day's planet, with the same tips from Oo for everyone. */
-  const onDay = () => {
-    const planet = planetOf(today).id;
-    return startRun("daily", today, daily, planet, tipsFor(daily, planet, seeded(seedOf(`tips:${today}`))));
+  /**
+   * A flight about to leave, with Oo's tips on it (`rand` settles where: for the day's, the same for
+   * everyone). The very first is the game at its plainest: no gold star yet, nothing different about
+   * the planet, and Oo's one tip is a bluff.
+   */
+  const depart = (mode: Mode, stops: Story[], planet: PlanetId | null, rand: () => number): Run => {
+    if (currentProgress().flights) return startRun(mode, today, stops, planet, tipsFor(stops, planet, rand));
+    const plain = gently(stops);
+    return startRun(mode, today, plain, null, tipsFor(plain, null, rand, true), 0);
   };
   /** The next flight, after the one of `flown`: tomorrow's, or today's when that one landed past midnight. */
   const coming = (flown: string): Next => {
@@ -124,12 +127,16 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
   };
   /** A free flight: back to a planet you've flown on its day, or into open space. `hidden`: a story you're after, somewhere along the way. */
   const free = (hidden?: Story) => {
-    const { days, met, flights } = currentProgress();
+    const { days, met } = currentProgress();
     const planet = freePlanet(days, Math.random, been.current);
-    const stops = freeFlight(deck, { met, month, rand: Math.random, soon: soon(), planet, day: today, hidden });
-    return startRun("free", today, stops, planet, flights ? tipsFor(stops, planet, Math.random) : []);
+    return depart("free", freeFlight(deck, { met, month, rand: Math.random, soon: soon(), planet, day: today, hidden }), planet, Math.random);
   };
   const flyFree = () => fly(openFree ?? free());
+  /** Off on a new free flight, always from its start: one left partway is given up for it, though what that had earned still counts. */
+  const flyNew = (run: Run) => {
+    keepProgress(givenUp);
+    fly(run);
+  };
   /** Whose flight a story you haven't met is on this week, if it's on one of them; and off to find it. */
   const whose = (story: Story): string | null => {
     const day = !flown && daily.some((s) => s.id === story.id) ? today : fliesOn(BUILT_IN, story.id, today, currentProgress().met);
@@ -139,19 +146,16 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
     if (!flown && daily.some((s) => s.id === story.id)) flyDaily();
     else flyThere(story.topic, story);
   };
-  /** Off to one corner of the sky: a flight all about it, as far as there are stories, with `story` on it if you're out to find that one. A free flight under way turns that way, with its score. */
+  /** Off to one corner of the sky: a flight all about it, as far as there are stories, with `story` on it if you're out to find that one. */
   const flyThere = (topic: Topic, story?: Story) => {
-    const { met, flights } = currentProgress();
-    const how = { met, month, rand: Math.random, soon: soon() };
-    const run = openFree ?? startRun("free", today, freeFlight(deck, how));
-    const stops = steered(run.stops, run.at + (run.part ? 1 : 0), deck, topic, how);
-    const turned = { ...run, stops, tips: openFree ? run.tips : flights ? tipsFor(stops, null, Math.random) : [] };
-    fly({ ...(story ? aboard(turned, story) : turned), topic });
+    const how = { met: currentProgress().met, month, rand: Math.random, soon: soon() };
+    const stops = steered(freeFlight(deck, { ...how, hidden: story }), deck, topic, how);
+    flyNew({ ...depart("free", stops, null, Math.random), topic });
   };
   /** Off after one more lie of a kind, for the look it earns: on a flight with one hidden on it. Null when there's none to find. */
   const hunt = (trick: Trick): (() => void) | null => {
-    const story = quarry(deck, trick, { met: progress.met, month, rand: Math.random, soon: soon() }, openFree?.stops.slice(0, openFree.at));
-    return story && (() => fly({ ...(openFree ? aboard(openFree, story, Math.random) : free(story)), hunt: trick }));
+    const story = quarry(deck, trick, { met: progress.met, month, rand: Math.random, soon: soon() });
+    return story && (() => flyNew({ ...free(story), hunt: trick }));
   };
   const rush = () => go({ name: "rush", hint: !currentProgress().hints.rush, claims: rushClaims(deck, { met: currentProgress().met, month, rand: Math.random, soon: soon() }) }, 1.6);
 

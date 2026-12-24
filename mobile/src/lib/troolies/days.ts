@@ -3,7 +3,7 @@
  * that's different there (docs/troolies.md). A free flight goes back to one you've flown on its day,
  * or out into open space. No React Native imports, so it is unit-tested.
  */
-import type { StopKind, Story } from "./types";
+import type { StopKind } from "./types";
 
 export type PlanetId = "sun" | "moon" | "mars" | "mercury" | "jupiter" | "venus" | "saturn";
 
@@ -22,12 +22,12 @@ export interface DayPlanet {
 /** Sunday first, the way a Date counts them. */
 export const DAY_PLANETS: readonly [DayPlanet, DayPlanet, DayPlanet, DayPlanet, DayPlanet, DayPlanet, DayPlanet] = [
   { id: "sun", name: "SUN DAY", place: "THE SUN", rule: "Oo’s sunstruck. Watch its eyes.", why: "Sunday really is the Sun’s day." },
-  { id: "moon", name: "MOON DAY", place: "THE MOON", rule: "The dark side. Streaks count double.", why: "Monday really is the Moon’s day." },
-  { id: "mars", name: "TROOSDAY", place: "MARS", rule: "Every TROO you call right pays double.", why: "Mars’s day. Just ask a mardi." },
-  { id: "mercury", name: "WHENSDAY", place: "MERCURY", rule: "Two Time Warps, both pay double.", why: "Mercury’s day. Ask a mercredi." },
+  { id: "moon", name: "MOON DAY", place: "THE MOON", rule: "It’s dark. Get one right, get a light.", why: "Monday really is the Moon’s day." },
+  { id: "mars", name: "TROOSDAY", place: "MARS", rule: "Oo can’t tell a lie today. Trust it.", why: "Tuesday = martes = Mars." },
+  { id: "mercury", name: "WHENSDAY", place: "MERCURY", rule: "Two Time Warps. Bring a watch.", why: "Wednesday = miércoles = Mercury." },
   { id: "jupiter", name: "THOR’S DAY", place: "JUPITER", rule: "Lightning strikes twice: two Big Ones.", why: "Thursday really is Thor’s day." },
-  { id: "venus", name: "LIE-DAY", place: "VENUS", rule: "Every lie you catch pays double.", why: "Venus’s day. Ask a vendredi." },
-  { id: "saturn", name: "SATURN DAY", place: "SATURN", rule: "Your gold star pays double.", why: "Saturday really is Saturn’s day." },
+  { id: "venus", name: "LIE-DAY", place: "VENUS", rule: "Oo only lies today. Don’t believe a word.", why: "Friday = viernes = Venus." },
+  { id: "saturn", name: "SATURN DAY", place: "SATURN", rule: "Two gold stars today. Spend them well.", why: "Saturday really is Saturn’s day." },
 ];
 
 /** The stops of a flight in open space, in order: something quick first, the big story last. */
@@ -55,22 +55,15 @@ export const weekday = (day: string): number => new Date(`${day}T12:00:00Z`).get
 export const planetOf = (day: string): DayPlanet => DAY_PLANETS[weekday(day)]!;
 export const planetBy = (id: PlanetId): DayPlanet => DAY_PLANETS.find((p) => p.id === id)!;
 
-/** What's said as a stop begins: the planet's rule on the first (`free`: it isn't its day), and that this is what it's about at a Time Warp or the second Big One. */
-export function ruleAt(planet: PlanetId | null, at: number, kind: StopKind, free = false): string | null {
+/** What's said as a stop begins: the planet's rule on the first (`free`: it isn't its day), and a word as the second Time Warp or the second Big One comes up. */
+export function ruleAt(planet: PlanetId | null, at: number, stops: readonly { kind: StopKind }[], free = false): string | null {
   if (!planet) return null;
   const { name, place, rule } = planetBy(planet);
-  if (at === 0) return free ? `OFF TO ${place}! ${rule}` : `${name}! ${rule}`;
-  if (planet === "mercury" && kind === "warp") return "This one pays double.";
-  return planet === "jupiter" && kind === "boss" && at === ROUTES.jupiter.length - 1 ? "And the second strike." : null;
-}
-
-/** How many times over the planet pays for a right answer to `story`: 1 when it's not its kind of thing. */
-export function paysOn(planet: PlanetId | null, story: Story | undefined): number {
-  if (!story) return 1;
-  if (planet === "mars") return story.kind === "claim" && story.troo ? 2 : 1;
-  if (planet === "venus") return (story.kind === "claim" && !story.troo) || story.kind === "trio" ? 2 : 1;
-  if (planet === "mercury") return story.kind === "warp" ? 2 : 1;
-  return 1;
+  if (at === 0) return free ? `OFF TO ${place}! ${rule.replace("today", "here")}` : `${name}! ${rule}`;
+  const kind = stops[at]?.kind;
+  const again = stops.slice(0, at).some((s) => s.kind === kind);
+  if (planet === "mercury" && kind === "warp" && again) return "Here we go again.";
+  return planet === "jupiter" && kind === "boss" && again ? "And the second strike." : null;
 }
 
 /** The planets you've flown on their day. */

@@ -117,7 +117,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
       if (ok) crack(o.times);
       else swat(i ? 1 : -1);
       later(() => {
-        setSky({ heat: multiplier(o.run.streak + 1, planet), dark: isDark(o.run) });
+        setSky({ heat: multiplier(o.run.streak + 1), dark: isDark(o.run) });
         go("told");
         glide(dock, 0, 220).start();
         if (Platform.OS !== "web") AccessibilityInfo.announceForAccessibility(`${ok ? "Right." : "Not quite."} ${q.because}`);

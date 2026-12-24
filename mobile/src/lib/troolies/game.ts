@@ -2,19 +2,17 @@
  * Troolies' rules: points, the streak, the three spheres, and how far a flight has got
  * (docs/troolies.md). No React Native imports, so it is unit-tested.
  */
-import { paysOn, type PlanetId } from "./days";
+import type { PlanetId } from "./days";
 import { storiesOf } from "./deck";
 import type { Claim, Deck, StopKind, Story, Topic, Trick } from "./types";
 
 export const SPHERES = 3;
 
 export const SCORE = {
-  /** Troo or Lie: right, and the most a quick answer adds. */
+  /** Troo or Lie. */
   claim: 100,
-  claimQuick: 50,
   /** Pop the Lie. */
   trio: 200,
-  trioQuick: 100,
   /** Time Warp: the most for being close, and for the exact year. */
   warp: 300,
   warpExact: 500,
@@ -24,29 +22,26 @@ export const SCORE = {
   bombAll: 900,
   /** The Big One's questions. The first two both right, and the bomb can be thrown without the last. */
   bossAsks: 3,
-  /** The gold star, by how many Troo or Lies you've held it past: right, it adds this, whatever the streak; wrong, it burns. */
+  /** A gold star, by how many Troo or Lies you've held it past: right, it adds this, whatever the streak; wrong, it burns. */
   star: [400, 700, 1000, 1500],
   /** Seeing through one of Oo's bluffs. */
   bluff: 300,
   /** Each sphere still lit at the end. */
   sphere: 500,
-  /** This many right in a row lights a sphere again. */
+  /** This many right in a row lights a sphere again; on the Moon, one is enough. */
   relight: 3,
-  /** The quickness bonus starts to drain after a moment to read (ms), and is gone this long after that. */
-  readMs: 2600,
-  drainMs: 11_000,
 } as const;
 
-/** What a streak multiplies points by: ×1, then ×2 from two in a row, up to ×5. On the Moon it climbs twice as fast. */
-export function multiplier(streak: number, planet: PlanetId | null = null): number {
-  return Math.min(5, 1 + Math.floor(Math.max(0, streak) / (planet === "moon" ? 1 : 2)));
+/** What a streak multiplies points by: ×1, then ×2 from two in a row, up to ×5. */
+export function multiplier(streak: number): number {
+  return Math.min(5, 1 + Math.floor(Math.max(0, streak) / 2));
 }
 
-/** How much of the quickness bonus is left (1-0) `ms` after the question could be read. Longer questions get longer to read. */
-export function quickness(ms: number, letters = 60): number {
-  const read = SCORE.readMs + Math.max(0, letters - 60) * 28;
-  return Math.max(0, Math.min(1, 1 - (ms - read) / SCORE.drainMs));
-}
+/** How many right in a row light a sphere again. */
+export const relightAfter = (planet: PlanetId | null): number => (planet === "moon" ? 1 : SCORE.relight);
+
+/** How many gold stars a flight has: one, and on Saturn two. (Your very first has none: it's started without.) */
+export const starsOn = (planet: PlanetId | null): number => (planet === "saturn" ? 2 : 1);
 
 /** Points for a Time Warp guess `off` years from the answer on a dial `span` years wide. */
 export function warpPoints(off: number, span: number): number {
@@ -76,7 +71,7 @@ export interface Mark {
   hits?: number;
   /** For Time Warp, how many years off. */
   off?: number;
-  /** The gold star was on it. */
+  /** A gold star was on it. */
   gold?: boolean;
 }
 
@@ -113,8 +108,9 @@ export interface Run {
   marks: Mark[];
   /** The Big One, while it's under way. */
   part: Part | null;
-  /** The stop the gold star was put on; null while it's still in hand. */
-  star: number | null;
+  /** The gold stars still in hand, and the stops the others were put on. */
+  stars: number;
+  starred: number[];
   /** The planet it's on, with what's different there (days.ts); null on the very first flight, which has nothing extra. */
   planet: PlanetId | null;
   /** Oo's tips. */
@@ -124,24 +120,30 @@ export interface Run {
   topic?: Topic;
 }
 
-export function startRun(mode: Mode, day: string, stops: Story[], planet: PlanetId | null = null, tips: Tip[] = []): Run {
-  return { mode, day, stops, at: 0, lit: [true, true, true], streak: 0, longest: 0, charge: 0, score: 0, marks: [], part: null, star: null, planet, tips };
+export function startRun(mode: Mode, day: string, stops: Story[], planet: PlanetId | null = null, tips: Tip[] = [], stars = starsOn(planet)): Run {
+  // (The Moon's flight starts in the dark, and lights up as you go.)
+  const on = planet !== "moon";
+  return { mode, day, stops, at: 0, lit: [on, on, on], streak: 0, longest: 0, charge: 0, score: 0, marks: [], part: null, stars, starred: [], planet, tips };
 }
 
-/** The dark: every sphere is out, or it's the dark side of the Moon. */
-export const isDark = (run: Pick<Run, "lit" | "planet">): boolean => run.planet === "moon" || !run.lit.some(Boolean);
+/** The dark: every sphere is out. */
+export const isDark = (run: Pick<Run, "lit">): boolean => !run.lit.some(Boolean);
 
 /**
- * Oo's tips for a flight: one, on a Troo or Lie after the first, as likely a bluff as not. On the Sun
- * there's one on every Troo or Lie, some of them bluffs and some not. `rand` decides: from the date,
- * so everyone's day has the same ones.
+ * Oo's tips for a flight: one, on a Troo or Lie after the first, as likely a bluff as not; on Mars two,
+ * both true, and on Venus two, both bluffs. On the Sun there's one on every Troo or Lie, some of them
+ * bluffs and some not. `rand` decides: from the date, so everyone's day has the same ones. `first`: on
+ * your very first flight the one there is is a bluff, which is how you get to know Oo.
  */
-export function tipsFor(stops: readonly Story[], planet: PlanetId | null, rand: () => number): Tip[] {
+export function tipsFor(stops: readonly Story[], planet: PlanetId | null, rand: () => number, first = false): Tip[] {
   const claims = stops.flatMap((s, i) => (s.kind === "claim" ? [i] : []));
   if (planet !== "sun") {
     const later = claims.slice(1);
-    const at = later[Math.floor(rand() * later.length)];
-    return at === undefined ? [] : [{ at, bluff: rand() < 0.5 }];
+    const sure = first || planet === "venus" ? true : planet === "mars" ? false : null;
+    const count = planet === "mars" || planet === "venus" ? 2 : 1;
+    const tips: Tip[] = [];
+    while (tips.length < count && later.length) tips.push({ at: later.splice(Math.floor(rand() * later.length), 1)[0]!, bluff: sure ?? rand() < 0.5 });
+    return tips.sort((a, b) => a.at - b.at);
   }
   const tips = claims.map((at) => ({ at, bluff: rand() < 0.5 }));
   const odd = tips.length > 1 && tips.every((t) => t.bluff === tips[0]!.bluff) ? Math.floor(rand() * tips.length) : -1;
@@ -151,15 +153,15 @@ export function tipsFor(stops: readonly Story[], planet: PlanetId | null, rand: 
 /** Oo's tip on the stop you're at, if there's one. */
 export const tipOn = (run: Pick<Run, "tips" | "at">): Tip | null => run.tips.find((t) => t.at === run.at) ?? null;
 
-type Held = Pick<Run, "planet" | "stops" | "at">;
+type Held = Pick<Run, "stops" | "at">;
 const heldPast = (run: Held) => run.stops.slice(0, run.at).filter((s) => s.kind === "claim").length;
-const starAfter = (run: Held, past: number) => SCORE.star[Math.max(0, Math.min(past, SCORE.star.length - 1))]! * (run.planet === "saturn" ? 2 : 1);
+const starAfter = (past: number) => SCORE.star[Math.max(0, Math.min(past, SCORE.star.length - 1))]!;
 
-/** What the gold star adds where you're at: more for every Troo or Lie it was held past, and twice as much on Saturn. */
-export const starWorth = (run: Held): number => starAfter(run, heldPast(run));
+/** What a gold star adds where you're at: more for every Troo or Lie it was held past. */
+export const starWorth = (run: Held): number => starAfter(heldPast(run));
 
 /** What it added at the Troo or Lie before (at the first, the same): it can be seen to grow. */
-export const starWas = (run: Held): number => starAfter(run, heldPast(run) - 1);
+export const starWas = (run: Held): number => starAfter(heldPast(run) - 1);
 
 /** Whether the truth bomb is armed: The Big One's first two are both right. It can be thrown now, or kept for one more. */
 export const armed = (run: Pick<Run, "part">): boolean => run.part?.asked === SCORE.bossAsks - 1 && run.part.hits === run.part.asked;
@@ -167,33 +169,19 @@ export const armed = (run: Pick<Run, "part">): boolean => run.part?.asked === SC
 /** What the truth bomb adds as it goes off, with `hits` of The Big One's questions right. */
 export const bombPays = (hits: number): number => (hits === SCORE.bossAsks ? SCORE.bombAll : SCORE.bomb);
 
-/**
- * A flight under way with a story you're out to find on board: in place of the next of its kind still
- * to come, or as one stop more. (The Big One, once begun, is finished first.) With `rand` it's hidden:
- * in place of one of those after the next, if there are any.
- */
-export function aboard(run: Run, story: Story, rand?: () => number): Run {
-  if (run.stops.some((s, i) => i >= run.at && s.id === story.id)) return run;
-  const from = run.at + (run.part ? 1 : 0);
-  const spots = run.stops.flatMap((s, i) => (i >= from && s.kind === story.kind ? [i] : []));
-  const at = (rand && spots.length > 1 ? spots[1 + Math.floor(rand() * (spots.length - 1))] : spots[0]) ?? -1;
-  if (at >= 0) return { ...run, stops: run.stops.map((s, i) => (i === at ? story : s)) };
-  return { ...run, stops: [...run.stops.slice(0, from), story, ...run.stops.slice(from)], tips: run.tips.map((t) => (t.at < from ? t : { ...t, at: t.at + 1 })) };
-}
+/** Whether a gold star is on the stop you're at. */
+export const isStarred = (run: Pick<Run, "starred" | "at">): boolean => run.starred.includes(run.at);
 
-/**
- * The gold star: one a flight, to put on the Troo or Lie you're surest of before you answer it. This
- * says whether it can go on the stop you're at.
- */
-export const canStar = (run: Run) => run.star === null && run.stops[run.at]?.kind === "claim";
+/** Whether a star can go on the stop you're at: they're for the Troo or Lies you're surest of, one on each at most, put there before you answer. */
+export const canStar = (run: Run) => run.stars > 0 && !isStarred(run) && run.stops[run.at]?.kind === "claim";
 
-/** Whether no later stop could have the star: it's now or never. */
-export const lastStar = (run: Run) => !run.stops.some((s, i) => i > run.at && s.kind === "claim");
+/** Whether there are too few later stops for the stars in hand: it's now or never. */
+export const lastStar = (run: Run) => run.stops.filter((s, i) => i > run.at && s.kind === "claim").length < run.stars;
 
-/** The star put on the stop you're at, or taken back while that one isn't answered. */
+/** A star put on the stop you're at, or taken back while that one isn't answered. */
 export function withStar(run: Run, on: boolean): Run {
-  if (on) return canStar(run) ? { ...run, star: run.at } : run;
-  return run.star === run.at && run.marks.length <= run.at ? { ...run, star: null } : run;
+  if (on) return canStar(run) ? { ...run, stars: run.stars - 1, starred: [...run.starred, run.at] } : run;
+  return isStarred(run) && run.marks.length <= run.at ? { ...run, stars: run.stars + 1, starred: run.starred.filter((at) => at !== run.at) } : run;
 }
 
 /** What an answer did, for the screen to show. */
@@ -202,9 +190,7 @@ export interface Outcome {
   /** All it earned: the multiplier and the star's points included. */
   points: number;
   times: number;
-  /** How many times over the day's planet paid for it: 1 when it wasn't its kind of thing. */
-  pays: number;
-  /** The gold star was on it. */
+  /** A gold star was on it. */
   gold: boolean;
   /** Right, against what Oo whispered: its bluff called. */
   called: boolean;
@@ -235,28 +221,27 @@ function partAfter(run: Run, ok: boolean, points: number): Part | null {
 
 /** One right or wrong answer's effect on the streak, the spheres and the score. `worth`: its points before the multiplier. A wrong one earns nothing. */
 export function answer(run: Run, ok: boolean, worth: number): Outcome {
-  const gold = run.star === run.at;
+  const gold = isStarred(run);
   if (!ok) {
     const lost = nextOut(run.lit);
     const lit = run.lit.map((v, i) => v && i !== lost) as Run["lit"];
-    return { run: { ...run, lit, streak: 0, charge: 0, part: partAfter(run, false, 0) }, points: 0, times: 1, pays: 1, gold, called: false, lost, relit: null };
+    return { run: { ...run, lit, streak: 0, charge: 0, part: partAfter(run, false, 0) }, points: 0, times: 1, gold, called: false, lost, relit: null };
   }
-  const times = multiplier(run.streak + 1, run.planet);
-  const pays = paysOn(run.planet, run.stops[run.at]);
+  const times = multiplier(run.streak + 1);
   const called = !!tipOn(run)?.bluff;
-  const points = Math.round(worth * times * pays) + (gold ? starWorth(run) : 0) + (called ? SCORE.bluff : 0);
+  const points = Math.round(worth * times) + (gold ? starWorth(run) : 0) + (called ? SCORE.bluff : 0);
   const streak = run.streak + 1;
   let charge = run.charge + 1;
   let relit: number | null = null;
   let lit = run.lit;
-  if (charge >= SCORE.relight) {
+  if (charge >= relightAfter(run.planet)) {
     relit = nextLit(lit);
     if (relit !== null) {
       lit = litAgain(lit, relit);
       charge = 0;
     }
   }
-  return { run: { ...run, lit, streak, charge, longest: Math.max(run.longest, streak), score: run.score + points, part: partAfter(run, true, points) }, points, times, pays, gold, called, lost: null, relit };
+  return { run: { ...run, lit, streak, charge, longest: Math.max(run.longest, streak), score: run.score + points, part: partAfter(run, true, points) }, points, times, gold, called, lost: null, relit };
 }
 
 /** The truth bomb goes off: what it adds, with no multiplier, and a sphere lit again whatever the streak, so nobody who cracks The Big One crashes. */
@@ -276,7 +261,7 @@ export function blown(run: Run): Run {
 export function stopDone(run: Run, mark: Omit<Mark, "id" | "kind">): Run {
   const s = run.stops[run.at];
   if (!s) return run;
-  const gold = run.star === run.at ? { gold: true } : null;
+  const gold = isStarred(run) ? { gold: true } : null;
   return { ...run, at: run.at + 1, marks: [...run.marks, { id: s.id, kind: s.kind, ...mark, ...gold }], part: null };
 }
 
@@ -328,7 +313,7 @@ export function perfect(run: Pick<Run, "marks">): boolean {
 export function verdictOn(run: Run): string {
   const lit = spheresLit(run);
   if (perfect(run)) return "Perfect flight. Nothing got past you.";
-  if (lit === 3) return "All three spheres lit. Smooth landing.";
+  if (lit === 3) return "All three lights on. Smooth landing.";
   if (lit === 2) return "Strong flight. The lies are nervous.";
   if (lit === 1) return "A bumpy ride, and you landed it.";
   return "The lies flew well today. Now you know their moves.";

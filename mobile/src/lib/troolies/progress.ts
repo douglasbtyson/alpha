@@ -150,7 +150,7 @@ function flightFrom(mode: Mode, o: OpenFlight | null | undefined): OpenFlight | 
   const marks = Array.isArray(o.marks) && o.marks.length === o.at && o.marks.every((m) => m && typeof m.id === "string" && typeof m.kind === "string");
   const lit = Array.isArray(o.lit) && o.lit.length === 3;
   if (!strings || !marks || !lit || !(o.at > 0 && o.at <= o.ids.length)) return null;
-  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part), star: starFrom(o), planet: DAY_PLANETS.find((x) => x.id === o.planet)?.id ?? null, tips: tipsFrom(o.tips) };
+  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part), ...starsFrom(o), planet: DAY_PLANETS.find((x) => x.id === o.planet)?.id ?? null, tips: tipsFrom(o.tips) };
 }
 
 /** Oo's tips on a flight. (One left before there were any has none.) */
@@ -158,10 +158,10 @@ function tipsFrom(list: Tip[] | undefined): Tip[] {
   return Array.isArray(list) ? list.filter((t) => t && Number.isInteger(t.at)).map((t) => ({ at: t.at, bluff: t.bluff === true })) : [];
 }
 
-/** Where the gold star was put. A flight left before there was one to put has it where its golden bubble was, if that has been played. */
-function starFrom(o: OpenFlight): number | null {
-  const at = Number.isInteger(o.star) ? o.star! : o.marks.findIndex((m) => m.gold);
-  return at >= 0 && at < o.at ? at : null;
+/** Its gold stars: the stops they were put on, and those still in hand. */
+function starsFrom(o: OpenFlight): Pick<Run, "stars" | "starred"> {
+  const starred = Array.isArray(o.starred) ? o.starred.filter((at) => Number.isInteger(at) && at >= 0 && at < o.at) : [];
+  return { starred, stars: Math.min(2, num(o.stars)) };
 }
 
 /** The Big One left partway, if it was: at least one of its questions answered, and not all. */
@@ -197,6 +197,12 @@ function without(open: Progress["open"], mode: Mode): Progress["open"] {
 /** Keeps where a flight has got to, as each of its questions is answered, until it lands (`afterFlight`). */
 export function withOpen(p: Progress, run: Run): Progress {
   return { ...p, open: run.at === 0 ? without(p.open, run.mode) : { ...p.open, [run.mode]: packed(run) } };
+}
+
+/** A free flight left partway, given up for another one: what it had earned so far still counts. */
+export function givenUp(p: Progress): Progress {
+  const o = p.open.free;
+  return o ? { ...p, points: p.points + o.score, open: without(p.open, "free") } : p;
 }
 
 /** Whether every stop of a kept flight has been answered: there's only its landing left. */

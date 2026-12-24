@@ -122,10 +122,11 @@ export function routed(picks: Record<StopKind, Story[]>, planet: PlanetId | null
     .filter((s): s is Story => Boolean(s));
 }
 
-/** A flight's stops for someone's very first: the same ones, opening with a Troo or Lie, which is what the game is. */
+/** A flight's stops for someone's very first: the same ones, but opening with a Troo or Lie, which is what the game is, and with no Big One but the last. */
 export function gently(stops: readonly Story[]): Story[] {
   const first = stops.find((s) => s.kind === "claim");
-  return first ? [first, ...stops.filter((s) => s !== first)] : [...stops];
+  const rest = stops.filter((s, i) => s !== first && (s.kind !== "boss" || i === stops.length - 1));
+  return first ? [first, ...rest] : rest;
 }
 
 /** What's known about a story you've met: how many times, how many times right, and the last day. */
@@ -309,17 +310,17 @@ export function freeFlight(deck: Deck, { planet = null, day, hidden, ...how }: P
 }
 
 /**
- * A flight's stops turned toward one corner of the sky, from stop `from` on: each becomes a story about
- * `topic`, of the same kind, one you haven't met if there's one left. A Troo or Lie becomes one with
- * the same answer where it can, so the flight stays as mixed as it was dealt; where there's nothing
- * more about the topic, the stop stays as it is.
+ * A flight's stops turned toward one corner of the sky: each becomes a story about `topic`, of the
+ * same kind, one you haven't met if there's one left. A Troo or Lie becomes one with the same answer
+ * where it can, so the flight stays as mixed as it was dealt; where there's nothing more about the
+ * topic, the stop stays as it is.
  */
-export function steered(stops: readonly Story[], from: number, deck: Deck, topic: Topic, how: Picking): Story[] {
+export function steered(stops: readonly Story[], deck: Deck, topic: Topic, how: Picking): Story[] {
   const aboard = new Set(stops.map((s) => s.id));
   const about: Story[] = [...deck.claims, ...deck.trios, ...deck.warps, ...deck.bosses].filter((s) => s.topic === topic && !aboard.has(s.id) && inSeason(s, how.month) && !spoils(s, how.soon));
   let left = inPlayOrder(about, how);
-  return stops.map((s, i) => {
-    if (i < from || s.topic === topic) return s;
+  return stops.map((s) => {
+    if (s.topic === topic) return s;
     const kind = left.filter((x) => x.kind === s.kind);
     const unmet = kind.filter((x) => !how.met[x.id]);
     const of = unmet.length ? unmet : kind;
@@ -329,18 +330,32 @@ export function steered(stops: readonly Story[], from: number, deck: Deck, topic
   });
 }
 
-/** A lie of one kind to go after, for the look it earns: one you haven't met if there's one left, and none that's on the next week's flights or among those `told` on the flight it would join. Null when there's none. */
-export function quarry(deck: Deck, trick: Trick, how: Picking, told: readonly Story[] = []): Story | null {
-  const of = [...deck.claims, ...deck.trios].filter((s) => s.trick === trick && inSeason(s, how.month) && !spoils(s, how.soon) && !told.some((t) => t.id === s.id));
+/** A lie of one kind to go after, for the look it earns: one you haven't met if there's one left, and none that's on the next week's flights. Null when there's none. */
+export function quarry(deck: Deck, trick: Trick, how: Picking): Story | null {
+  const of = [...deck.claims, ...deck.trios].filter((s) => s.trick === trick && inSeason(s, how.month) && !spoils(s, how.soon));
   return inPlayOrder<Claim | Trio>(of, how)[0] ?? null;
 }
 
-/** The claims for a Rush: short ones, the ones you haven't met first within each step up in difficulty. */
+/** In a Rush, one claim in this many is new to you, as long as there are enough you've met. */
+export const RUSH_NEW = 4;
+
+/**
+ * The claims for a Rush: short ones, and as far as there are any, ones you've met. It's about how much
+ * of them stuck, and so it doesn't use up the stories the flights live on: only one in four is new. Of
+ * those you've met, the ones that fooled you come first, then the ones from longest ago. With nothing
+ * met yet it starts with a few easy ones.
+ */
 export function rushClaims(deck: Deck, how: Picking, longest = 82): Claim[] {
   const ok = inPlayOrder(deck.claims.filter((s) => s.say.length <= longest && inSeason(s, how.month) && !spoils(s, how.soon)), how);
-  // A warm-up of easy ones, then a mix.
-  const easy = ok.filter((s) => s.level === 1).slice(0, 3);
-  return unstreaked([...easy, ...ok.filter((s) => !easy.includes(s))]);
+  const met = ok.filter((s) => how.met[s.id]);
+  const easy = ok.filter((s) => !how.met[s.id] && s.level === 1).slice(0, 3);
+  const fresh = [...easy, ...ok.filter((s) => !how.met[s.id] && !easy.includes(s))];
+  const out: Claim[] = [];
+  while (met.length || fresh.length) {
+    const [first, second] = out.length % RUSH_NEW === RUSH_NEW - 1 ? [fresh, met] : [met, fresh];
+    out.push((first.shift() ?? second.shift())!);
+  }
+  return unstreaked(out);
 }
 
 /** Never more than three of the same answer in a row, where the list allows it. */

@@ -39,11 +39,12 @@ export function Close({ l, label, onPress }: { l: Layout; label: string; onPress
 }
 
 /**
- * The top of the screen during a flight: the way out on the left, the three spheres in the middle
- * (one goes out for each miss, and lights again after three in a row), the score and the streak on the
- * right, and under them the route, with Oo flying along it from stop to stop.
+ * The top of the screen during a flight: the way out on the left, the three lights in the middle
+ * (one goes out for each miss, and comes back on after three in a row), the score and what the next
+ * right answer is multiplied by on the right, and under them the route, with Oo flying along it from
+ * stop to stop. `answered`: the stop it's at has been.
  */
-export function Hud({ l, run, note, still, onClose }: { l: Layout; run: Run; note: Note | null; still: boolean; onClose(): void }) {
+export function Hud({ l, run, answered, note, still, onClose }: { l: Layout; run: Run; answered: boolean; note: Note | null; still: boolean; onClose(): void }) {
   const lit = run.lit.filter(Boolean).length;
   // While something's being said there, the route makes way.
   const talk = useRef(new Animated.Value(0)).current;
@@ -56,7 +57,7 @@ export function Hud({ l, run, note, still, onClose }: { l: Layout; run: Run; not
       <View
         pointerEvents="none"
         accessible
-        accessibilityLabel={`${lit} of 3 spheres lit. ${run.score} points.${run.streak > 1 ? ` ${run.streak} in a row.` : ""}`}
+        accessibilityLabel={`${lit} of 3 lights on. ${run.score} points.${run.streak > 1 ? ` ${run.streak} in a row.` : ""}`}
         style={{ position: "absolute", left: l.left, width: l.cw, top: l.hud.y, height: l.hud.h }}
       >
         <View style={styles.spheres}>
@@ -64,7 +65,7 @@ export function Hud({ l, run, note, still, onClose }: { l: Layout; run: Run; not
             <Orb key={i} color={SPHERE_COLORS[i]!} on={on} still={still} />
           ))}
         </View>
-        <Score score={run.score} times={multiplier(run.streak + 1, run.planet)} still={still} />
+        <Score score={run.score} times={multiplier(run.streak + 1)} next={answered} still={still} />
       </View>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: from01(talk, 1, 0) }]}>
         <Route l={l} run={run} still={still} />
@@ -75,7 +76,7 @@ export function Hud({ l, run, note, still, onClose }: { l: Layout; run: Run; not
 }
 
 /** The score at the top right (once there is one; in the iPhone's own figures, since the raised lettering's sevens and zeros are hard to read this small), and under it what the next right answer is multiplied by: it jumps as it goes up, and a miss breaks it to pieces. */
-export function Score({ score, times, still, ms }: { score: number; times: number; still: boolean; ms?: number }) {
+export function Score({ score, times, next, still, ms }: { score: number; times: number; /** What's here has been answered: it's what comes next that pays so much. */ next?: boolean; still: boolean; ms?: number }) {
   const loaded = useSciFi();
   const shown = useRolling(score, still, ms);
   const pulse = useRef(new Animated.Value(0)).current;
@@ -104,7 +105,7 @@ export function Score({ score, times, still, ms }: { score: number; times: numbe
       </Animated.View>
       <Animated.View style={{ alignItems: "flex-end", opacity: times > 1 ? 1 : 0, transform: [{ translateX: from01(up, 0, -22, true) }, { scale: from01(up, 1, 1.75, true) }] }}>
         <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 11, marginTop: 1 }]}>
-          {`×${times} POINTS`}
+          {next ? `NEXT ONE ×${times}` : `×${times} POINTS`}
         </Text>
       </Animated.View>
       {broke ? <Pieces key={broke.n} text={`×${broke.times} POINTS`} /> : null}
@@ -229,7 +230,7 @@ function Route({ l, run, still }: { l: Layout; run: Run; still: boolean }) {
       <Animated.View style={{ position: "absolute", left: 0, top: 6, width: wide, height: 1.8, borderRadius: 1, backgroundColor: withAlpha(N.accent, 0.8), transform: [{ translateX: go.interpolate({ inputRange: [0, n - 1 || 1], outputRange: [-wide / 2, 0] }) }, { scaleX: go.interpolate({ inputRange: [0, n - 1 || 1], outputRange: [0.0001, 1] }) }] }} />
       {run.stops.map((s, i) => {
         const mark = run.marks[i];
-        if (i === run.star && mark?.ok !== false) {
+        if (run.starred.includes(i) && mark?.ok !== false) {
           return (
             <View key={s.id} style={{ position: "absolute", left: i * step - 7, top: 0 }}>
               <GoldStar size={14} />

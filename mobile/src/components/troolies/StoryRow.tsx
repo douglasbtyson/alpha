@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
-import { storyText } from "../../lib/troolies/share";
 import { asSentence, headlineOf, type Story } from "../../lib/troolies/types";
 import { feel } from "./feel";
 import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, WON, girth } from "./look";
 import { StoryPicture } from "./RealPicture";
+import { Stump } from "./Stump";
 import { Truths } from "./TrioRound";
 
 /** What a story turned out to be, in a word: for its row and its card. */
@@ -43,11 +43,7 @@ export function StoryBody({ story, bare }: { story: Story; bare?: boolean }) {
             {story.source.name} ›
           </Text>
         </Pressable>
-        <Pressable onPress={() => void Share.share({ message: storyText(story) }).catch(() => {})} accessibilityRole="button" accessibilityLabel="Stump a friend with this one" hitSlop={8} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-          <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.tell}>
-            Stump a friend
-          </Text>
-        </Pressable>
+        <Stump key={story.id} story={story} word={styles.tell} max={MAX_TEXT} />
       </View>
     </View>
   );

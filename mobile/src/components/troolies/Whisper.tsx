@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { AccessibilityInfo, Animated, Platform, StyleSheet, Text, View } from "react-native";
 import { withAlpha } from "../../lib/glass";
+import type { PlanetId } from "../../lib/troolies/days";
 import { feel } from "./feel";
 import { N, OO } from "./look";
 import { bounce, from01, glide } from "./motion";
@@ -10,8 +11,19 @@ export const WHISPER = { after: 1900, tell: 640, awayMs: 560, again: [2600, 3300
 /** How tall its bubble is (points). */
 export const WHISPER_H = 46;
 
+/** A tip of Oo's: whether it says that the claim is troo, whether it's having you on, and what it swears by: on Mars it can't lie and on Venus it does nothing else, and it lets you know which day it is. */
+export interface Told {
+  troo: boolean;
+  bluff: boolean;
+  oath: string;
+}
+
+/** What Oo swears by, on a planet, on its day or on a free flight there. */
+export const oathOn = (planet: PlanetId | null, free: boolean): string => (planet === "mars" ? `I can’t lie ${free ? "here" : "today"}.` : planet === "venus" ? `Would I lie? ${free ? "Here" : "Today"}?` : "Would I lie to you?");
+
 /** What Oo says about a tip once the claim is answered: whether it was a bluff, and whether you got it right. How to tell a bluff is only ever let slip here. */
-export function oosWord(tip: { troo: boolean; bluff: boolean }, ok: boolean): string {
+export function oosWord(tip: Told, ok: boolean, planet: PlanetId | null = null): string {
+  if (tip.bluff && planet === "venus") return ok ? "You’re onto me." : "On this planet? I only lie.";
   if (tip.bluff) return ok ? "How did you know? My eyes?" : "Never trust shifty eyes.";
   return ok ? "See? I can be honest." : `I told you it was ${tip.troo ? "troo" : "a lie"}!`;
 }
@@ -47,7 +59,7 @@ export function useShifty({ on, bluff, truth, still }: { on: boolean; bluff: boo
 }
 
 /** Oo's tip, in a little speech bubble at its left. `right`, `top`: where it ends and starts, in the box it's in. */
-export function Whisper({ tip, right, top, still }: { tip: { troo: boolean; bluff: boolean }; right: number; top: number; still: boolean }) {
+export function Whisper({ tip, right, top, still }: { tip: Told; right: number; top: number; still: boolean }) {
   const come = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     feel.hop();
@@ -67,7 +79,7 @@ export function Whisper({ tip, right, top, still }: { tip: { troo: boolean; bluf
           Psst. It’s {tip.troo ? "troo" : "a lie"}.
         </Text>
         <Text allowFontScaling={false} numberOfLines={1} style={styles.oath}>
-          Would I lie to you?
+          {tip.oath}
         </Text>
       </View>
     </Animated.View>

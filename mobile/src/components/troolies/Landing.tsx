@@ -6,7 +6,7 @@ import type { DayPlanet } from "../../lib/troolies/days";
 import { SCORE, finalScore, inARow, perfect, spheresLit, trickOf, verdictOn, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { lookProgress, newLooks, nextLook, toEarn } from "../../lib/troolies/looks";
-import { gridOf, habits, rankOf, rowOf, streakNow, type Progress } from "../../lib/troolies/progress";
+import { habits, rankOf, streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas, flightText } from "../../lib/troolies/share";
 import { TRICKS } from "../../lib/troolies/tricks";
 import { asSentence, headlineOf, type Story, type Trick } from "../../lib/troolies/types";
@@ -134,7 +134,7 @@ export function Landing({
       );
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const share = () => void Share.share({ message: flightText(run.day, { score: total, lit, grid: gridOf(run.marks), row: rowOf(run) }, run.mode === "daily" ? streak : 0, run.marks.flatMap((m, i) => (m.ok ? [] : (run.stops[i]?.emoji ?? [])))) }).catch(() => {});
+  const share = () => void Share.share({ message: flightText(run, total, run.mode === "daily" ? streak : 0) }).catch(() => {});
   const orb = l.small ? 46 : 56;
   const wide = l.cw - 48;
   // Oo stands on the word, with room for a hat under the iPhone's own corner of the screen.

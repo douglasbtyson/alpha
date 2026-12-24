@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
-import { SCORE, quickness, type Outcome } from "../../lib/troolies/game";
+import { SCORE, type Outcome } from "../../lib/troolies/game";
 import { claimSize } from "../../lib/troolies/layout";
 import { nextOf, stampFor, truthOf } from "../../lib/troolies/lines";
 import { PEEK, lookOf } from "../../lib/troolies/looks";
@@ -31,20 +31,18 @@ type Phase = "ask" | "fly" | "hit" | "told";
 /**
  * Troo or Lie: a claim floats up on glass with Oo peeking over it, and a bubble waits in its dock
  * below. Flick the bubble into the portal on the left (LIE) or the right (TROO); the glass leans, the
- * portal wakes and Oo's eyes follow as you drag, and a tap on a portal works too. The lights round the
- * dock go out one by one: the quicker the answer, the more points. The hotter your streak, the more the
- * bubble burns. Once a flight you can put your gold star on it first, and now and then Oo whispers a tip,
- * which may be a bluff (Whisper.tsx). Get it wrong and the portal spits the bubble back.
+ * portal wakes and Oo's eyes follow as you drag, and a tap on a portal works too. There's no clock. The
+ * hotter your streak, the more the bubble burns. Once a flight you can put your gold star on it first,
+ * and now and then Oo whispers a tip, which may be a bluff (Whisper.tsx). Get it wrong and the portal
+ * spits the bubble back.
  */
-export function ClaimRound({ story, l, still, hint, last, star, lastStar, starPays, starWas, onStar, heat, planet, dark, early, rematch: again, tip, knows, onAnswer, onShake, onDone }: RoundProps<Claim>) {
+export function ClaimRound({ story, l, still, hint, last, star, newStar, lastStar, starPays, starWas, onStar, heat, planet, dark, early, rematch: again, tip, knows, onAnswer, onShake, onDone }: RoundProps<Claim>) {
   const loaded = useSciFi();
   const later = useLater();
   const [phase, setPhase] = useState<Phase>("ask");
   const [result, setResult] = useState<{ side: -1 | 1; ok: boolean; out: Outcome; stamp: string; word?: string } | null>(null);
   // Wrong: it has been spat back.
   const [spat, setSpat] = useState(false);
-  // Nobody answered while the lights were on: on a first flight, that it doesn't matter is said.
-  const [spent, setSpent] = useState(false);
   // (As it was when the claim came up: answered right, it's won back.)
   const [rematch] = useState(again);
   const golden = star === "on" || !!result?.out.gold;
@@ -58,40 +56,24 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, starPa
     setPhase(p);
   };
 
-  const drain = useRef(new Animated.Value(0)).current;
   const turned = useRef(new Animated.Value(0)).current;
   const after = useRef(new Animated.Value(0)).current;
   const chew = useRef(new Animated.Value(0)).current;
   const portalsIn = useArrive(still, 420, 600, true);
   const bubbleIn = useArrive(still, 560, 600, true);
-  const shownAt = useRef(Date.now());
-
-  useEffect(() => {
-    // The clock starts once the claim can be read: when it has flown up.
-    shownAt.current = Date.now() + (still ? 200 : 700);
-    const read = SCORE.readMs + Math.max(0, story.say.length - 60) * 28;
-    const a = glide(drain, 1, SCORE.drainMs, Easing.linear, read + (still ? 200 : 700));
-    a.start(({ finished }) => {
-      if (finished) setSpent(true);
-    });
-    return () => a.stop();
-  }, [drain, story, still]);
 
   const portals = { [-1]: { x: l.portal.lie, y: l.portal.y }, [1]: { x: l.portal.troo, y: l.portal.y } };
 
   const send = (side: -1 | 1) => {
     if (phaseRef.current !== "ask") return;
     go("fly");
-    drain.stopAnimation();
     const ok = (side === 1) === story.troo;
-    const quick = quickness(Date.now() - shownAt.current, story.say.length);
-    const worth = SCORE.claim + Math.round((SCORE.claimQuick * quick) / 10) * 10;
     const to = portals[side];
     const ms = still ? 1 : THROW.flyMs;
     ball.fly(to, side, ms);
     later(() => {
       // (Its points come up under the portal, clear of its word.)
-      const out = onAnswer(ok, ok ? worth : 0, { x: to.x, y: p.y + p.size / 2 + (l.small ? 34 : 42) });
+      const out = onAnswer(ok, ok ? SCORE.claim : 0, { x: to.x, y: p.y + p.size / 2 + (l.small ? 34 : 42) });
       const word = ok ? (rematch ? (story.troo ? "It forgives you." : "It had this coming.") : nextOf(story.troo ? "knew" : "caught")) : out.gold && !l.small ? "Bye, star." : undefined;
       setResult({ side, ok, out, word, stamp: stampFor({ ok, troo: story.troo, golden: out.gold, rematch, bluff: !!tip?.bluff }) });
       go("hit");
@@ -145,14 +127,15 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, starPa
   const shows = (look?.show ?? PEEK) * eye;
   const lift = over - 18 + shows - PEEK * eye;
 
-  // The line under the bubble: how to play the first time, then what the star does. With nothing to say, what being quick still adds.
+  // The line under the bubble, when there's something to say: how to play the first time, then what the star does.
   const line = (text: string, gold = false) => ({ text, gold });
   const says = (() => {
     if (hint) return line("Tap LIE or TROO, or flick the bubble");
-    if (star === "on") return line(`Right: ${commas(starPays)} extra. Wrong: you only lose the star.`, true);
+    if (star === "on") return line(`Right: ${commas(starPays)} extra. Wrong: it burns up.`, true);
     if (rematch) return line("This one got you last time.");
+    if (star && newStar) return line("New: a gold star. Put it on the answer you’re surest of.", true);
     if (star && lastStar) return line("Last chance to use your star", true);
-    return star && early && !spent ? line(starPays > starWas ? "Your star just grew. Use it when you’re sure." : "Sure about this one? Put your star on it.", true) : null;
+    return star && early ? line(starPays > starWas ? "Your star just grew. Use it when you’re sure." : "Sure about this one? Put your star on it.", true) : null;
   })();
 
   if (phase === "told" && result) {
@@ -170,7 +153,7 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, starPa
         said={result.ok ? undefined : story.say}
         trick={story.trick ?? null}
         tip={!result.ok || (story.trick != null && !knows(story.trick))}
-        oo={tip ? oosWord(tip, result.ok) : undefined}
+        oo={tip ? oosWord(tip, result.ok, planet) : undefined}
         next={last ? "LAND" : "FLY ON"}
         onNext={onDone}
       />
@@ -208,7 +191,7 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, starPa
           accessibilityLabel={right ? "Troo" : "Lie"}
           accessibilityHint={right ? "Says the claim is true" : "Says the claim is a lie"}
         >
-          <Portal size={p.size} color={right ? TROO : LIE} word={right ? "TROO" : "LIE"} mark={right ? "✓" : "✕"} side={side} awake={right ? parts.troo : parts.lie} gold={heat >= HEAT.gold} pays={planet === (right ? "mars" : "venus") ? 2 : 1} won={chosen && !!result?.ok} still={still} />
+          <Portal size={p.size} color={right ? TROO : LIE} word={right ? "TROO" : "LIE"} mark={right ? "✓" : "✕"} side={side} awake={right ? parts.troo : parts.lie} gold={heat >= HEAT.gold} won={chosen && !!result?.ok} still={still} />
         </Pressable>
       </Animated.View>
     );
@@ -256,9 +239,9 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, starPa
         </Animated.View>
       </View>
 
-      {/* The dock, its lights going out as the bonus drains; and which way is which. */}
+      {/* The dock, and which way is which. */}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, parts.dock]}>
-        {hint ? null : <Dock x={b.x} y={b.y} size={b.size} drain={drain} golden={golden} />}
+        {hint ? null : <Dock x={b.x} y={b.y} size={b.size} golden={golden} />}
         {golden ? <Twinkles x={b.x} y={b.y} r={b.size / 2 + 27} still={still} /> : null}
         <Text allowFontScaling={false} style={[styles.way, sciFi(loaded, 1.2), { right: l.w - (b.x - b.size / 2 - 26), top: b.y - 9, color: withAlpha(LIE, 0.95) }]}>
           ‹ LIE
@@ -266,13 +249,11 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, starPa
         <Text allowFontScaling={false} style={[styles.way, sciFi(loaded, 1.2), { left: b.x + b.size / 2 + 26, top: b.y - 9, color: withAlpha(TROO, 0.95) }]}>
           TROO ›
         </Text>
-        {phase !== "ask" ? null : says ? (
+        {phase === "ask" && says ? (
           <Text maxFontSizeMultiplier={1.15} style={[styles.hint, l.small ? { fontSize: 14 } : null, { top: b.y + b.size / 2 + (l.small ? 17 : 20), left: l.left, width: l.cw }, says.gold ? { color: GOLD } : null]}>
             {says.text}
           </Text>
-        ) : (
-          <SpeedBonus drain={drain} style={[styles.hint, l.small ? { fontSize: 14 } : null, { top: b.y + b.size / 2 + (l.small ? 17 : 20), left: l.left, width: l.cw }]} />
-        )}
+        ) : null}
       </Animated.View>
       <Tail tail={ball.tail} x={b.x} y={b.y} size={b.size} heat={heat} />
       <Animated.View pointerEvents="none" style={[{ position: "absolute", left: b.x - b.size / 2, top: b.y - b.size / 2, opacity: from01(bubbleIn, 0, 1) }]}>
@@ -297,43 +278,21 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, starPa
 /** How long a wrong answer's portal chews on the bubble before it throws it back (ms). */
 const SPIT = { chewMs: 170 };
 
-/** How many lights the dock has. */
-const LIGHTS = 30;
+/** How many marks the dock's ring has. */
+const MARKS = 30;
 
-/** The bubble's dock: a ring of lights that go out one after another; all gold once the star is on it. */
-function Dock({ x, y, size, drain, golden }: { x: number; y: number; size: number; drain: Animated.Value; golden: boolean }) {
+/** The bubble's dock: a ring of small marks it floats in, all gold once a star is on it. */
+function Dock({ x, y, size, golden }: { x: number; y: number; size: number; golden: boolean }) {
   const r = size / 2 + 13;
+  const color = golden ? GOLD : N.hue.sky;
   return (
     <View style={{ position: "absolute", left: x, top: y, width: 0, height: 0 }}>
-      {Array.from({ length: LIGHTS }, (_, i) => {
-        const a = (i / LIGHTS) * Math.PI * 2 - Math.PI / 2;
-        const color = golden ? GOLD : N.hue.sky;
-        // They go out from the far end back to the top, like a clock running down.
-        const from = (LIGHTS - 1 - i) / LIGHTS;
-        return (
-          <View key={i} style={{ position: "absolute", left: Math.cos(a) * r - 1.5, top: Math.sin(a) * r - 4, width: 3, height: 8, transform: [{ rotate: `${a + Math.PI / 2}rad` }] }}>
-            <View style={[StyleSheet.absoluteFill, { borderRadius: 1.5, backgroundColor: withAlpha("#ffffff", 0.13) }]} />
-            <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: 1.5, backgroundColor: color, boxShadow: `0px 0px 5px ${withAlpha(color, 0.8)}`, opacity: drain.interpolate({ inputRange: [from, from + 1 / LIGHTS], outputRange: [1, 0], extrapolate: "clamp" }) }]} />
-          </View>
-        );
+      {Array.from({ length: MARKS }, (_, i) => {
+        const a = (i / MARKS) * Math.PI * 2 - Math.PI / 2;
+        return <View key={i} style={{ position: "absolute", left: Math.cos(a) * r - 1.25, top: Math.sin(a) * r - 3, width: 2.5, height: 6, borderRadius: 1.25, backgroundColor: withAlpha(color, golden ? 0.95 : 0.5), transform: [{ rotate: `${a + Math.PI / 2}rad` }] }} />;
       })}
     </View>
   );
-}
-
-/** What being quick still adds: it steps down as the lights go out, and is gone with the last of them. Said in words, so the lights aren't taken for a clock that ends anything. */
-function SpeedBonus({ drain, style }: { drain: Animated.Value; style: StyleProp<TextStyle> }) {
-  const steps = SCORE.claimQuick / 10;
-  return Array.from({ length: steps }, (_, i) => {
-    // From where to where it still rounds to this many tens.
-    const from = Math.max(0, (i - 0.5) / steps);
-    const to = (i + 0.5) / steps;
-    return (
-      <Animated.Text key={i} maxFontSizeMultiplier={1.15} accessibilityElementsHidden importantForAccessibility="no" style={[style, { opacity: drain.interpolate({ inputRange: [from, from + 0.004, to, to + 0.004], outputRange: [i ? 0 : 1, 1, 1, 0], extrapolate: "clamp" }) }]}>
-        Speed bonus +{SCORE.claimQuick - i * 10}
-      </Animated.Text>
-    );
-  });
 }
 
 /** The first time: the bubble tugs a little toward one portal, then the other, until it's picked up. */

@@ -88,7 +88,11 @@ const PACKAGES = {
   "react-native": `
     export * from "react-native-web-itself";
     export const useColorScheme = () => "dark";
-    export const Share = { share: async ({ message }) => { const copied = await copy(message); window.dispatchEvent(new CustomEvent("troolies-shared", { detail: { message, copied } })); } };
+    export const Share = {
+      sharedAction: "sharedAction",
+      dismissedAction: "dismissedAction",
+      share: async ({ message }) => { const copied = await copy(message); window.dispatchEvent(new CustomEvent("troolies-shared", { detail: { message, copied } })); return { action: "sharedAction" }; },
+    };
     // Where the page may not use the clipboard, the old way; and if that's refused too, the page shows the words.
     async function copy(words) {
       try { await navigator.clipboard.writeText(words); return true; } catch {}

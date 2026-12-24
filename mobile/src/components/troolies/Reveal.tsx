@@ -1,10 +1,10 @@
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, PanResponder, Pressable, ScrollView, Share, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
+import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import { PRINT, printSize, printSpot, wordWidth, type Layout } from "../../lib/troolies/layout";
 import { fitted, lookFor, type LookId } from "../../lib/troolies/looks";
-import { commas, storyText } from "../../lib/troolies/share";
+import { commas } from "../../lib/troolies/share";
 import { TRICKS } from "../../lib/troolies/tricks";
 import type { Story, Trick } from "../../lib/troolies/types";
 import { useSciFi } from "../../lib/fonts";
@@ -19,6 +19,7 @@ import { Oo, OoDressing, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { usePhoto } from "./photos";
 import { Poke } from "./Poke";
 import { Print, PrintBig, TILT, type PrintAt } from "./RealPicture";
+import { Stump } from "./Stump";
 
 const NONE: readonly LookId[] = [];
 /** The glass of a story you got right: night blue inside its gold edge. */
@@ -329,11 +330,7 @@ export function Reveal({
                     {story.source.name} ›
                   </Text>
                 </Pressable>
-                <Pressable onPress={() => void Share.share({ message: storyText(story) }).catch(() => {})} accessibilityRole="button" accessibilityLabel="Stump a friend with this one" hitSlop={8} style={({ pressed }) => [styles.friend, { opacity: pressed ? 0.6 : 1 }]}>
-                  <Text maxFontSizeMultiplier={1.15} style={styles.friendWord}>
-                    Stump a friend
-                  </Text>
-                </Pressable>
+                <Stump key={story.id} story={story} style={styles.friend} word={styles.friendWord} max={1.15} />
               </View>
             </Animated.View>
           </ScrollView>

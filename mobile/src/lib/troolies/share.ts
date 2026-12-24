@@ -1,11 +1,12 @@
 /**
- * What Troolies hands to the Share sheet: a flight's result, without giving any answer away, or one
- * story to stump a friend with. No React Native imports, so it is unit-tested.
+ * What Troolies hands to the Share sheet: a flight's result or a Rush, each with one of its stories for
+ * your friends to try, or one story to stump a friend with. Whatever goes out is a question and never
+ * has the answer with it, or nobody is stumped: that goes in a message of its own, once they've guessed
+ * (`answerText`). No React Native imports, so it is unit-tested.
  */
-import { planetOf } from "./days";
 import { flightNumber } from "./flight";
-import type { DayResult } from "./progress";
-import { headlineOf, type Claim, type Story } from "./types";
+import type { Run } from "./game";
+import type { Claim, Story } from "./types";
 
 const SPHERE = ["🔵", "🟢", "🟣"];
 
@@ -19,36 +20,58 @@ export function commas(n: number): string {
   return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ",");
 }
 
-/** `fooled`: the pictures of the stories that got you, which give away nothing but where to be careful. */
-export function flightText(day: string, r: DayResult, streak: number, fooled: readonly string[] = []): string {
-  const lines = [`Troolies flight ${flightNumber(day)}, ${planetOf(day).name} · ${commas(r.score)} points`, r.row ?? r.grid, `Spheres ${spheresText(r.lit)}`];
-  if (fooled.length) lines.push(`Fooled by ${fooled.join(" ")}`);
-  if (streak > 1) lines.push(`${streak} days in a row`);
-  lines.push("Beat that.");
+const NO_PEEKING = "Take a guess. No looking it up!";
+
+/** A story as a question, its answer nowhere in it. */
+function question(s: Story): string {
+  switch (s.kind) {
+    case "claim":
+      return `Troo or lie?\n“${s.say}”`;
+    case "warp":
+      return `What year was this?\n“${s.say}”`;
+    case "trio":
+      return `${s.title}: two of these are true and one’s a lie. Which one?\n${s.says.map((x, i) => `${i + 1}. ${x.text}`).join("\n")}`;
+    case "boss":
+      return `${s.intro}\n${s.steps[0].ask}\n${s.steps[0].options.map((x, i) => `${i + 1}. ${x}`).join("\n")}`;
+  }
+}
+
+/** One story to stump a friend with. */
+export function askText(s: Story): string {
+  return `${s.emoji} ${question(s)}\n\n${NO_PEEKING}`;
+}
+
+/** Once they've guessed: the answer, the true story, and the page that settles it. */
+export function answerText(s: Story): string {
+  const [step] = s.kind === "boss" ? s.steps : [];
+  const it = s.kind === "claim" ? (s.troo ? "It’s TROO." : "It’s a LIE.") : s.kind === "warp" ? `It was ${s.year}.` : s.kind === "trio" ? `The lie is number ${s.says.findIndex((x) => x.lie) + 1}.` : `It’s number ${(step?.right ?? 0) + 1}.`;
+  return `${s.emoji} ${it} ${s.punch} ${s.story}\n\n${s.source.name}: ${s.source.url}`;
+}
+
+/** The story of a flight for friends to try: the first Troo or Lie or Time Warp that got you, or the hardest one that didn't. */
+export function dareOf(run: Pick<Run, "stops" | "marks">): { story: Story; got: boolean } | null {
+  const short = run.marks.flatMap((m, i) => {
+    const story = run.stops[i];
+    return story && (story.kind === "claim" || story.kind === "warp") ? [{ story, got: !m.ok }] : [];
+  });
+  const hard = (s: Story) => (s.kind === "claim" ? s.level : 1);
+  return short.find((x) => x.got) ?? short.sort((a, b) => hard(b.story) - hard(a.story))[0] ?? null;
+}
+
+/** A flight's result, for people who may never have heard of the game: how often you were right, what got you, and one to try. `streak`: days in a row. */
+export function flightText(run: Pick<Run, "stops" | "marks" | "mode" | "day">, score: number, streak = 0): string {
+  const { marks, stops } = run;
+  const right = marks.filter((m) => m.ok).length;
+  const fooled = marks.flatMap((m, i) => (m.ok ? [] : (stops[i]?.emoji ?? [])));
+  const flight = ["Troolies", run.mode === "daily" ? `flight ${flightNumber(run.day)}` : null, `${commas(score)} points`, streak > 1 ? `${streak} days in a row` : null].filter(Boolean).join(" · ");
+  const lines = [right === marks.length ? `I told true stories from lies ${right} times out of ${right}. Nothing got past me. 👀` : `I told true stories from lies ${right} times out of ${marks.length}.${fooled.length ? ` ${fooled.join(" ")} got me.` : ""}`, flight];
+  const dare = dareOf(run);
+  if (dare) lines.push("", `${dare.got ? "This one fooled me" : "Now you"}. ${question(dare.story)}`, NO_PEEKING);
   return lines.join("\n");
 }
 
-/** A Rush to beat, and one of its claims to warm up on (with its answer further down, like any story passed on). */
+/** A Rush to beat, and one of its claims to warm up on. */
 export function rushText(right: number, warmUp: Claim | null): string {
-  const dare = `⚡ ${right} right in a 60-second Troolies Rush. Beat me.`;
-  return warmUp ? `${dare}\n\nWarm up on this one. ${storyText(warmUp)}` : dare;
-}
-
-/** Pushes the answer down, out of the way of the question, where the message is short enough to see at once. */
-const FURTHER = "👇\n\n👇\n\n👇";
-
-/**
- * One story to stump a friend with: the question first, and further down the answer, the true story and
- * the page that settles it. The answer always goes along, so a lie is never passed on by itself.
- */
-export function storyText(s: Story): string {
-  const [ask, told] =
-    s.kind === "claim"
-      ? [`Troo or lie?\n“${s.say}”`, s.troo ? "It’s TROO." : "It’s a LIE."]
-      : s.kind === "warp"
-        ? [`What year was this?\n“${s.say}”`, `It was ${s.year}.`]
-        : s.kind === "trio"
-          ? [`${s.title}: two of these are true and one’s a lie. Which one?\n${s.says.map((x, i) => `${i + 1}. ${x.text}`).join("\n")}`, `The lie is number ${s.says.findIndex((x) => x.lie) + 1}.`]
-          : [`${headlineOf(s)}\n${s.intro}`, ""];
-  return `${ask}\n\n${FURTHER}\n\n${told ? `${told} ` : ""}${s.punch} ${s.story}\n\n${s.source.name}: ${s.source.url}`;
+  const dare = `⚡ I told true stories from lies ${right} times in 60 seconds. Beat that. (Troolies Rush)`;
+  return warmUp ? `${dare}\n\nWarm up on this one. ${question(warmUp)}\n${NO_PEEKING}` : dare;
 }

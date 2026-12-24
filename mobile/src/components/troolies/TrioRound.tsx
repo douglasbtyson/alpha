@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
-import { SCORE, quickness, type Outcome } from "../../lib/troolies/game";
+import { SCORE, type Outcome } from "../../lib/troolies/game";
 import { trioTops } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
 import { fitted } from "../../lib/troolies/looks";
@@ -39,7 +39,6 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
   const [out, setOut] = useState<Outcome | null>(null);
   const lookX = useRef(new Animated.Value(0)).current;
   const lookY = useRef(new Animated.Value(0.5)).current;
-  const shownAt = useRef(Date.now() + 700);
   const lie = Math.max(0, story.says.findIndex((s) => s.lie));
   const ok = shot === lie;
 
@@ -63,7 +62,6 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
     if (shot !== null) return;
     setShot(i);
     const right = i === lie;
-    const quick = quickness(Date.now() - shownAt.current, 150);
     const at = { x: orbX, y: tops[i]! + h / 2 };
     if (!still) {
       glide(lookX, -0.7, 150).start();
@@ -72,7 +70,7 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
     feel.beam();
     later(
       () => {
-        const o = onAnswer(right, right ? SCORE.trio + Math.round((SCORE.trioQuick * quick) / 10) * 10 : 0, at);
+        const o = onAnswer(right, right ? SCORE.trio : 0, at);
         setOut(o);
         setHit(true);
         hitAt.current = Date.now();

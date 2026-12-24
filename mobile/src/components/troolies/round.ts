@@ -2,6 +2,7 @@ import type { Layout } from "../../lib/troolies/layout";
 import type { PlanetId } from "../../lib/troolies/days";
 import type { Outcome, Part } from "../../lib/troolies/game";
 import type { Story, Trick } from "../../lib/troolies/types";
+import type { Told } from "./Whisper";
 
 /** Where on the screen points come up, and how long after (ms): as whatever won them hits. */
 export interface Spot {
@@ -19,9 +20,11 @@ export interface RoundProps<S extends Story> {
   hint: boolean;
   /** The last stop of the flight. */
   last: boolean;
-  /** The gold star: `hand` while it can go on this answer, `on` once it's there; null where it can't. */
+  /** A gold star: `hand` while one can go on this answer, `on` once it's there; null where none can. */
   star: "hand" | "on" | null;
-  /** No later stop could have it: it's now or never. */
+  /** The first one you've ever had, at the first stop it could go on: what it is is told. */
+  newStar: boolean;
+  /** Too few later stops for the stars in hand: it's now or never. */
   lastStar: boolean;
   /** What it adds to a right answer, and what it added at the Troo or Lie before. */
   starPays: number;
@@ -29,16 +32,16 @@ export interface RoundProps<S extends Story> {
   onStar(on: boolean): void;
   /** What a right answer here is multiplied by, 1 to 5: how hot your streak is. */
   heat: number;
-  /** The day's planet, when what that one pays more for counts on this flight. */
+  /** The planet it's on, if it's on one. */
   planet: PlanetId | null;
-  /** It's dark as this stop begins, with all three spheres out or on the dark side of the Moon, and Oo lights the way. */
+  /** It's dark as this stop begins, with all three spheres out, and Oo lights the way. */
   dark: boolean;
   /** One of your first flights: what's going on is still explained. */
   early: boolean;
   /** It fooled you on another day, and you haven't won it back. */
   rematch: boolean;
-  /** What Oo whispers about it, if it does: whether that's troo, and whether it's having you on. */
-  tip: { troo: boolean; bluff: boolean } | null;
+  /** What Oo whispers about it, if it does. */
+  tip: Told | null;
   /** The Big One, left partway and picked up again. */
   part: Part | null;
   /**
