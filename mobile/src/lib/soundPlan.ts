@@ -23,7 +23,7 @@ export const SOUND = {
   zap: 0.075,
   warp: 0.09,
   whoosh: 0.105,
-  // Troolies' six (docs/troolies.md): right, wrong, the beams from Oo's eyes, something bursting, a flight well flown, and the golden bubble.
+  // Troolies' six (docs/troolies.md): right, wrong, the beams from Oo's eyes, something bursting, a flight well flown, and the gold star.
   right: 0.1,
   wrong: 0.1,
   beam: 0.085,

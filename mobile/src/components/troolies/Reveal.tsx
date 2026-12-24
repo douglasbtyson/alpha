@@ -16,6 +16,7 @@ import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, WON, ball, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { NewLookPlate, TowardLook } from "./NewLooks";
 import { Oo, OoDressing, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
+import { Poke } from "./Poke";
 
 const NONE: readonly LookId[] = [];
 /** The glass of a story you got right: night blue inside its gold edge. */
@@ -62,7 +63,6 @@ export function Reveal({
   word,
   setup,
   points,
-  times = 1,
   said,
   trick,
   tip,
@@ -84,7 +84,6 @@ export function Reveal({
   /** A word on it. */
   word?: string;
   points: number;
-  times?: number;
   /** The lie the punch line answers, over it, when it was one of several things said. */
   setup?: string;
   /** What was said, to read again under the story. */
@@ -237,14 +236,15 @@ export function Reveal({
             {points > 0 ? (
               <Text maxFontSizeMultiplier={MAX_TEXT} style={[sciFi(loaded, 0.6), { color: GOLD, fontSize: 14 }]}>
                 +{commas(points)}
-                {times > 1 ? `  ×${times}` : ""}
               </Text>
             ) : null}
           </Animated.View>
         </View>
         <Animated.View style={{ width: ooWidth(eye), height: eye, marginRight: 2, alignItems: "center", paddingTop: fit.down, transform: [{ scale: flip.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }], opacity: flip }}>
           {put ? <Burst key={put} x={ooWidth(eye) / 2} y={fit.down} reach={96} color={GOLD} count={20} rings={2} still={still} seed={put + 40} ms={1100} /> : null}
-          <Oo size={fit.eye} mood={mood} still={still} wear={on} />
+          <Poke still={still} size={fit.eye} right>
+            {(poked) => <Oo size={fit.eye} mood={poked ?? mood} still={still} wear={on} />}
+          </Poke>
         </Animated.View>
       </View>
       {still ? null : <LateBurst x={l.left + 20 + size * stamp.length * 0.42} y={top + headH * 0.42} color={color} />}

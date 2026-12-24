@@ -10,8 +10,8 @@ const STEPS = 48;
 
 /**
  * A planet with a ring, turning slowly: today's flight, on the title screen. Its little moons ride the
- * ring, one for each stop, passing behind it and in front again; the one with the golden bubble
- * (`star`) is a gold star. Placed with our own math and drawn flat, like everything on the 3D tree.
+ * ring, one for each stop, passing behind it and in front again; the one your gold star was right on
+ * (`star`) is that star. Placed with our own math and drawn flat, like everything on the 3D tree.
  */
 export function Planet({ size, color, ring, moons = [], star = null, still, children }: { size: number; color: string; ring: string; moons?: string[]; star?: number | null; still: boolean; children?: ReactNode }) {
   const turn = useTurn(still, 46_000);

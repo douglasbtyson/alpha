@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { storiesOf, storyOf, withKinds } from "../src/lib/troolies/deck";
 import { FIRST_DAY, ROUTE, dailyFlight, dayOf, daysBetween, dealt, flightNumber, freeFlight, inPlayOrder, rushClaims, seedOf, shuffled, unstreaked, type Met } from "../src/lib/troolies/flight";
-import { RUSH, SCORE, afterAnswer, answer, canRush, finalScore, goldenAt, landed, multiplier, perfect, quickness, rushAnswer, rushOver, spheresLit, startRun, startRush, stopDone, verdictOn, warpClose, warpPoints, type Run } from "../src/lib/troolies/game";
+import { RUSH, SCORE, afterAnswer, answer, canRush, finalScore, canStar, inARow, landed, lastStar, multiplier, perfect, quickness, rushAnswer, rushOver, spheresLit, startRun, startRush, stopDone, verdictOn, warpClose, warpPoints, warpReach, withStar, type Run } from "../src/lib/troolies/game";
 import { layoutFor, trioTops, claimSize, COLUMN } from "../src/lib/troolies/layout";
 import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
 import { EMPTY, afterFlight, afterRush, afterStop, gridOf, habits, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen } from "../src/lib/troolies/progress";
 import { commas, flightText, spheresText, storyText } from "../src/lib/troolies/share";
-import { GLOBE, NEAR_AT, WARP, constellation, cornerOf, cornerPose, flickSide, labeledYears, leanOf, makeShards, makeShells, nearness, overTurn, pointsPerYear, rolled, shellOpacity, starAt, starNear, starSpot, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
+import { GLOBE, NEAR_AT, WARP, constellation, cornerOf, cornerPose, flickSide, labeledYears, leanOf, makeShards, makeShells, nearness, outOfStep, overTurn, pointsPerYear, rolled, shellOpacity, starAt, starNear, starSpot, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
 import { DAY_LINES, TAGLINES, tagline } from "../src/lib/troolies/taglines";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
 import type { Claim, Deck, Trio } from "../src/lib/troolies/types";
@@ -178,29 +178,37 @@ describe("Troolies' rules", () => {
     expect(all.kept.marks[0]).toMatchObject({ hits: 3, points: 150 + 300 + 300 + SCORE.bossAll });
     expect(play(false, true, false).kept.marks[0]).toMatchObject({ ok: false, hits: 1 });
   });
-  it("has one golden bubble in a flight, worth double, at the same stop for everyone that day", () => {
-    const days = many(60, (i) => addDays(FIRST_DAY, i));
-    const at = days.map((day) => goldenAt(startRun("daily", day, dailyFlight(deck, day)))!);
-    // A Troo or Lie stop every time, never the first, and each of the others gets its turn.
-    expect([...new Set(at)].sort()).toEqual([1, 3, 5]);
-    // The day decides, not the stories: someone's own news doesn't move it.
-    expect(goldenAt({ mode: "daily", day: days[3]!, stops: dailyFlight(deck, days[9]!) })).toBe(at[3]);
-    // In a free flight its stories do, so it's still there when the flight is picked up again on another day.
+  it("has one gold star a flight, to bet on a Troo or Lie: a flat bonus when it's right, gone when it's wrong", () => {
     const stops = freeFlight(deck, {}, 1, seeded(5));
-    const free = goldenAt(startRun("free", days[0]!, stops))!;
-    expect(goldenAt(startRun("free", days[1]!, stops))).toBe(free);
-    expect(goldenAt(startRun("free", days[0]!, [stops[0]!, stops[2]!]))).toBeNull();
-    // Double, before the streak multiplies it; a miss is still nothing, and its mark says it was the one.
-    let r = startRun("free", days[0]!, stops);
-    while (r.at < free) r = stopDone(answer(r, false, 0).run, { ok: false, points: 0 });
-    const o = answer(r, true, 130);
-    expect(o).toMatchObject({ gold: true, points: 260, times: 1 });
-    expect(answer({ ...r, streak: 3 }, true, 130)).toMatchObject({ gold: true, points: 780, times: 3 });
-    expect(answer(r, false, 0)).toMatchObject({ gold: true, points: 0 });
-    const done = afterAnswer(o.run, true, o.points);
-    expect(done.marks[free]).toEqual({ id: stops[free]!.id, kind: "claim", ok: true, points: 260, gold: true });
-    expect(done.marks.filter((m) => m.gold)).toHaveLength(1);
-    expect(gridOf([done.marks[free]!, { ...done.marks[free]!, ok: false }])).toBe("🟡⚫");
+    const claims = stops.flatMap((x, i) => (x.kind === "claim" ? [i] : []));
+    let r = startRun("free", FIRST_DAY, stops);
+    expect(canStar(r)).toBe(true);
+    // It can be taken back until the answer is given.
+    expect(withStar(withStar(r, true), false).star).toBeNull();
+    const bet = withStar(r, true);
+    expect(bet.star).toBe(0);
+    expect(canStar(bet)).toBe(false);
+    // The same bonus whatever the streak: it's for the answer you're surest of, not the one that pays most.
+    expect(answer(bet, true, 130)).toMatchObject({ gold: true, points: 130 + SCORE.star, times: 1 });
+    expect(answer({ ...bet, streak: 3 }, true, 130)).toMatchObject({ gold: true, points: 390 + SCORE.star, times: 3 });
+    expect(answer(bet, false, 130)).toMatchObject({ gold: true, points: 0 });
+    const lost = afterAnswer(answer(bet, false, 0).run, false, 0);
+    expect(lost.marks[0]).toMatchObject({ ok: false, gold: true });
+    expect(canStar({ ...lost, at: claims[1]! })).toBe(false);
+    expect(withStar(lost, false).star).toBe(0);
+    expect(gridOf([{ ...lost.marks[0]!, ok: true }, lost.marks[0]!])).toBe("🟡⚫");
+    // Not on the other kinds of stop, and it says when it's now or never.
+    while (r.at < stops.length) {
+      expect(canStar(r)).toBe(claims.includes(r.at));
+      expect(lastStar(r)).toBe(r.at >= claims.at(-1)!);
+      r = stopDone(answer(r, true, 0).run, { ok: true, points: 0 });
+    }
+    expect(r.marks.some((m) => m.gold)).toBe(false);
+  });
+  it("counts how many stories in a row were right, The Big One as one", () => {
+    const m = (ok: boolean) => ({ ok });
+    expect(inARow([])).toBe(0);
+    expect(inARow([m(true), m(true), m(false), m(true), m(true), m(true)])).toBe(3);
   });
   it("is perfect only when nothing at all got past, not even one question of The Big One", () => {
     const right = many(7, (i) => ({ id: `s${i}`, kind: "claim" as const, ok: true, points: 1 }));
@@ -225,6 +233,8 @@ describe("Troolies' rules", () => {
     expect(warpClose(2, 16)).toBe(true);
     expect(warpClose(3, 16)).toBe(false);
     expect(warpClose(9, 90)).toBe(true);
+    expect(warpReach(16)).toBe(2);
+    expect(warpReach(90)).toBe(9);
   });
   it("ends a Rush after three misses, and keeps what was missed", () => {
     let r = startRush();
@@ -258,8 +268,7 @@ describe("what Troolies keeps", () => {
     let p = afterFlight(EMPTY, landedRun("2027-01-05"), "2027-01-05");
     expect(p.streak).toEqual({ n: 1, last: "2027-01-05", best: 1 });
     const first = p.days["2027-01-05"]!;
-    // (January 5's golden bubble is at the second stop.)
-    expect(first.grid).toBe("🟢🟡💥🟢🎯🟢💥🌟");
+    expect(first.grid).toBe("🟢🟢💥🟢🎯🟢💥🌟");
     p = afterFlight(p, landedRun("2027-01-05"), "2027-01-05");
     expect(p.streak.n).toBe(1);
     expect(p.days["2027-01-05"]).toEqual(first);
@@ -419,6 +428,30 @@ describe("the line under Troolies' title", () => {
 });
 
 describe("Troolies' sky", () => {
+  it("draws the same thing over and over, each at its own moment, from one value", () => {
+    const at = [0, 0.3, 0.62, 1];
+    const values = [0.4, 1, 0.9, 0.4];
+    const read = (xs: readonly number[], ys: readonly number[], x: number) => {
+      const i = Math.max(1, xs.findIndex((v) => v >= x));
+      return ys[i - 1]! + ((ys[i]! - ys[i - 1]!) * (x - xs[i - 1]!)) / (xs[i]! - xs[i - 1]!);
+    };
+    for (const phase of [0, 0.01, 0.3, 0.38, 0.5, 0.7, 0.999, 1.25, -0.25]) {
+      const r = outOfStep(phase, at, values);
+      expect(r.inputRange[0]).toBe(0);
+      expect(r.inputRange.at(-1)).toBe(1);
+      expect(r.outputRange).toHaveLength(r.inputRange.length);
+      for (let i = 1; i < r.inputRange.length; i++) expect(r.inputRange[i]!).toBeGreaterThan(r.inputRange[i - 1]!);
+      for (const t of [0.02, 0.21, 0.44, 0.63, 0.86, 0.97]) {
+        const u = (((t + phase) % 1) + 1) % 1;
+        expect(read(r.inputRange, r.outputRange, t)).toBeCloseTo(read(at, values, u), 2);
+      }
+    }
+    // One that ends elsewhere than it began jumps back, all at once.
+    const jump = outOfStep(0.25, [0, 1], [0, 10]);
+    expect(read(jump.inputRange, jump.outputRange, 0.74)).toBeCloseTo(9.9, 1);
+    expect(read(jump.inputRange, jump.outputRange, 0.76)).toBeCloseTo(0.1, 1);
+  });
+
   it("brings stars from far away to right past you at a steady speed", () => {
     expect(nearness(0)).toBe(1);
     expect(nearness(1)).toBeCloseTo(1 / (1 - WARP.deep));

@@ -272,3 +272,35 @@ export function rolled(a: number, b: number, t: number): number {
   const k = Math.max(0, Math.min(1, t));
   return Math.round(a + (b - a) * (1 - (1 - k) ** 3));
 }
+
+/**
+ * Something that happens over and over, started `phase` (0-1) of the way in, for one shared value going
+ * round from 0 to 1: `values` are where it is at each of `at` (0 to 1, in order). What Animated needs to
+ * draw many things, each at its own moment, from one value.
+ */
+export function outOfStep(phase: number, at: readonly number[], values: readonly number[]): { inputRange: number[]; outputRange: number[] } {
+  const p = ((phase % 1) + 1) % 1;
+  const along = (u: number) => {
+    let i = 0;
+    while (i < at.length - 2 && u > at[i + 1]!) i++;
+    const [a, b] = [at[i]!, at[i + 1]!];
+    return values[i]! + ((values[i + 1]! - values[i]!) * (u - a)) / (b - a || 1);
+  };
+  const eps = 1e-4;
+  const seam = 1 - p;
+  const points: [number, number][] = [[0, along(p)]];
+  for (const [i, u] of at.entries()) {
+    const t = u - p;
+    if (t > eps && t < seam - 2 * eps) points.push([t, values[i]!]);
+  }
+  // From its end straight to its start again.
+  if (p > 2 * eps) {
+    points.push([seam - eps, values.at(-1)!], [seam, values[0]!]);
+    for (const [i, u] of at.entries()) {
+      const t = u + seam;
+      if (t > seam + eps && t < 1 - eps) points.push([t, values[i]!]);
+    }
+    points.push([1, along(p)]);
+  } else points.push([1, values.at(-1)!]);
+  return { inputRange: points.map(([t]) => t), outputRange: points.map(([, v]) => v) };
+}

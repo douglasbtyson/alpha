@@ -3,7 +3,7 @@ import { Animated, Pressable, Share, StyleSheet, Text, View } from "react-native
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { flightNumber } from "../../lib/troolies/flight";
-import { goldenAt, type Run } from "../../lib/troolies/game";
+import type { Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { LOOKS } from "../../lib/troolies/looks";
 import { streakNow, type Progress } from "../../lib/troolies/progress";
@@ -88,12 +88,13 @@ export function Home({
   const { moons, star } = useMemo(() => {
     const marks = done ? [...done.grid] : null;
     const went = daily.map((_s, i) => (marks ? marks[i] !== "⚫" : open && i < open.at ? open.marks[i]?.ok : undefined));
-    const golden = goldenAt({ mode: "daily", day: today, stops: daily });
+    // Where the gold star was put, if it was right.
+    const gold = marks ? marks.indexOf("🟡") : open ? open.marks.findIndex((m) => m.gold && m.ok) : -1;
     return {
       moons: daily.map((s, i) => (went[i] === undefined ? KIND_COLOR[s.kind] : went[i] ? TROO : LIE)),
-      star: golden !== null && went[golden] !== false ? golden : null,
+      star: gold < 0 ? null : gold,
     };
-  }, [daily, done, open, today]);
+  }, [daily, done, open]);
 
   const s = l.small;
   const room = l.h - l.top - l.bottom;

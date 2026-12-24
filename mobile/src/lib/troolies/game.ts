@@ -3,7 +3,6 @@
  * (docs/troolies.md). No React Native imports, so it is unit-tested.
  */
 import { storiesOf } from "./deck";
-import { seedOf } from "./flight";
 import type { Claim, Deck, StopKind, Story, Trick } from "./types";
 
 export const SPHERES = 3;
@@ -24,10 +23,10 @@ export const SCORE = {
   /** The Big One's questions, and how many right answers blow it apart. */
   bossAsks: 3,
   bossEnough: 2,
-  /** What the golden bubble multiplies its points by, before the streak does. */
-  golden: 2,
+  /** The gold star, put on an answer before it's given: right, it adds this, whatever the streak; wrong, it burns. */
+  star: 1000,
   /** Each sphere still lit at the end. */
-  sphere: 100,
+  sphere: 500,
   /** This many right in a row lights a sphere again. */
   relight: 3,
   /** The quickness bonus starts to drain after a moment to read (ms), and is gone this long after that. */
@@ -53,9 +52,14 @@ export function warpPoints(off: number, span: number): number {
   return Math.round((SCORE.warp * Math.max(0, 1 - d / (span * 0.4))) / 10) * 10;
 }
 
-/** How near is near enough to keep the streak and the spheres: within a tenth of the dial, and never less than 2 years. */
+/** How many years off still counts as a hit, on a dial `span` years wide: a tenth of it, and never less than 2. */
+export function warpReach(span: number): number {
+  return Math.max(2, Math.round(span * 0.1));
+}
+
+/** Near enough to keep the streak and the spheres. */
 export function warpClose(off: number, span: number): boolean {
-  return Math.abs(off) <= Math.max(2, Math.round(span * 0.1));
+  return Math.abs(off) <= warpReach(span);
 }
 
 /** One answer on a flight. */
@@ -69,7 +73,7 @@ export interface Mark {
   hits?: number;
   /** For Time Warp, how many years off. */
   off?: number;
-  /** It was the golden bubble. */
+  /** The gold star was on it. */
   gold?: boolean;
 }
 
@@ -100,30 +104,36 @@ export interface Run {
   marks: Mark[];
   /** The Big One, while it's under way. */
   part: Part | null;
+  /** The stop the gold star was put on; null while it's still in hand. */
+  star: number | null;
 }
 
 export function startRun(mode: Mode, day: string, stops: Story[]): Run {
-  return { mode, day, stops, at: 0, lit: [true, true, true], streak: 0, longest: 0, charge: 0, score: 0, marks: [], part: null };
+  return { mode, day, stops, at: 0, lit: [true, true, true], streak: 0, longest: 0, charge: 0, score: 0, marks: [], part: null, star: null };
 }
 
 /**
- * The stop with the golden bubble, worth double: one of a flight's Troo or Lie stops, never the
- * first. In the day's flight it's the same for everyone; in a free one its stories decide, so it's
- * still where it was when the flight is picked up again. Null when there's nowhere for it.
+ * The gold star: one a flight, to put on the Troo or Lie you're surest of before you answer it. This
+ * says whether it can go on the stop you're at.
  */
-export function goldenAt(run: { mode: Mode; day: string; stops: readonly Pick<Story, "id" | "kind">[] }): number | null {
-  const places = run.stops.flatMap((s, i) => (i > 0 && s.kind === "claim" ? [i] : []));
-  if (!places.length) return null;
-  const from = run.mode === "daily" ? run.day : run.stops.map((s) => s.id).join(" ");
-  return places[seedOf(`golden:${from}`) % places.length]!;
+export const canStar = (run: Run) => run.star === null && run.stops[run.at]?.kind === "claim";
+
+/** Whether no later stop could have the star: it's now or never. */
+export const lastStar = (run: Run) => !run.stops.some((s, i) => i > run.at && s.kind === "claim");
+
+/** The star put on the stop you're at, or taken back while that one isn't answered. */
+export function withStar(run: Run, on: boolean): Run {
+  if (on) return canStar(run) ? { ...run, star: run.at } : run;
+  return run.star === run.at && run.marks.length <= run.at ? { ...run, star: null } : run;
 }
 
 /** What an answer did, for the screen to show. */
 export interface Outcome {
   run: Run;
+  /** All it earned: the multiplier and the star's points included. */
   points: number;
   times: number;
-  /** It was the golden bubble: `points` has it doubled. */
+  /** The gold star was on it. */
   gold: boolean;
   /** The sphere it put out or lit again (0-2), if it did. */
   lost: number | null;
@@ -148,18 +158,16 @@ function partAfter(run: Run, ok: boolean, points: number): Part | null {
   return { asked: p.asked + 1, hits: p.hits + (ok ? 1 : 0), points: p.points + points };
 }
 
-/** One right or wrong answer's effect on the streak, the spheres and the score. `worth`: its points before the multiplier, and before the golden bubble doubles them. */
+/** One right or wrong answer's effect on the streak, the spheres and the score. `worth`: its points before the multiplier. A wrong one earns nothing. */
 export function answer(run: Run, ok: boolean, worth: number): Outcome {
-  const gold = goldenAt(run) === run.at;
+  const gold = run.star === run.at;
   if (!ok) {
     const lost = nextOut(run.lit);
     const lit = run.lit.map((v, i) => v && i !== lost) as Run["lit"];
-    // A near miss on Time Warp still earns what it's worth, with no multiplier.
-    const points = Math.round(worth);
-    return { run: { ...run, lit, streak: 0, charge: 0, score: run.score + points, part: partAfter(run, false, points) }, points, times: 1, gold, lost, relit: null };
+    return { run: { ...run, lit, streak: 0, charge: 0, part: partAfter(run, false, 0) }, points: 0, times: 1, gold, lost, relit: null };
   }
   const times = multiplier(run.streak + 1);
-  const points = Math.round(worth * times * (gold ? SCORE.golden : 1));
+  const points = Math.round(worth * times) + (gold ? SCORE.star : 0);
   const streak = run.streak + 1;
   let charge = run.charge + 1;
   let relit: number | null = null;
@@ -183,7 +191,7 @@ export function extra(run: Run, points: number): Run {
 export function stopDone(run: Run, mark: Omit<Mark, "id" | "kind">): Run {
   const s = run.stops[run.at];
   if (!s) return run;
-  const gold = goldenAt(run) === run.at ? { gold: true } : null;
+  const gold = run.star === run.at ? { gold: true } : null;
   return { ...run, at: run.at + 1, marks: [...run.marks, { id: s.id, kind: s.kind, ...mark, ...gold }], part: null };
 }
 
@@ -213,6 +221,17 @@ export function sphereBonus(run: Run): number {
 /** The flight's final score. */
 export function finalScore(run: Run): number {
   return run.score + sphereBonus(run);
+}
+
+/** The most stories right in a row (The Big One is one story, however many questions it asks). */
+export function inARow(marks: readonly Pick<Mark, "ok">[]): number {
+  let n = 0;
+  let most = 0;
+  for (const m of marks) {
+    n = m.ok ? n + 1 : 0;
+    most = Math.max(most, n);
+  }
+  return most;
 }
 
 /** Whether nothing at all got past you: every stop right, and every question of The Big One. */

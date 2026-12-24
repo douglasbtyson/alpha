@@ -1,8 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
-import { goldenAt, multiplier, type Run } from "../../lib/troolies/game";
+import { multiplier, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { commas } from "../../lib/troolies/share";
 import { Burst } from "./Burst";
@@ -13,6 +13,13 @@ import { Oo, ooWidth } from "./Oo";
 
 /** The size of the three spheres in the top row. */
 const ORB = 21;
+
+/** A line said in place of the route for a moment: what just happened to the spheres. `n`: which one, so each comes in anew. */
+export interface Note {
+  n: number;
+  text: string;
+  good: boolean;
+}
 
 /** The ✕ at the top left: a small glass button. */
 export function Close({ l, label, onPress }: { l: Layout; label: string; onPress(): void }) {
@@ -36,7 +43,7 @@ export function Close({ l, label, onPress }: { l: Layout; label: string; onPress
  * (one goes out for each miss, and lights again after three in a row), the score and the streak on the
  * right, and under them the route, with Oo flying along it from stop to stop.
  */
-export function Hud({ l, run, still, onClose }: { l: Layout; run: Run; still: boolean; onClose(): void }) {
+export function Hud({ l, run, note, still, onClose }: { l: Layout; run: Run; note: Note | null; still: boolean; onClose(): void }) {
   const loaded = useSciFi();
   const score = useRolling(run.score, still);
   const times = multiplier(run.streak + 1);
@@ -50,6 +57,21 @@ export function Hud({ l, run, still, onClose }: { l: Layout; run: Run; still: bo
     bounce(pulse, 0, 5, 90).start();
   }, [run.score, pulse, still]);
   const lit = run.lit.filter(Boolean).length;
+  // A miss breaks what the streak had built up: it falls to pieces.
+  const had = useRef(times);
+  const [broke, setBroke] = useState<{ n: number; times: number } | null>(null);
+  useEffect(() => {
+    if (times < had.current && !still) {
+      const was = had.current;
+      setBroke((b) => ({ n: (b?.n ?? 0) + 1, times: was }));
+    }
+    had.current = times;
+  }, [times, still]);
+  // While something's being said there, the route makes way.
+  const talk = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    glide(talk, note ? 1 : 0, 260).start();
+  }, [note, talk]);
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Close l={l} label="Leave this flight" onPress={onClose} />
@@ -71,11 +93,79 @@ export function Hud({ l, run, still, onClose }: { l: Layout; run: Run; still: bo
             </Text>
           </Animated.View>
           <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: times > 1 ? GOLD : N.text3, fontSize: 11, marginTop: 1, opacity: times > 1 ? 1 : 0 }]}>
-            {`×${times} STREAK`}
+            {`×${times} POINTS`}
           </Text>
+          {broke ? <Pieces key={broke.n} text={`×${broke.times} POINTS`} /> : null}
         </View>
       </View>
-      <Route l={l} run={run} still={still} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: from01(talk, 1, 0) }]}>
+        <Route l={l} run={run} still={still} />
+      </Animated.View>
+      {note ? <Said key={note.n} l={l} note={note} talk={talk} /> : null}
+    </View>
+  );
+}
+
+/** What the note says, where the route is. */
+function Said({ l, note, talk }: { l: Layout; note: Note; talk: Animated.Value }) {
+  return (
+    <Animated.View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: "absolute", left: l.left + 10, width: l.cw - 20, top: l.route - 11, opacity: talk, transform: [{ translateY: from01(talk, 8, 0) }] }}>
+      <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.note, { color: note.good ? GOLD : "#ffffff" }]}>
+        {note.text}
+      </Text>
+    </Animated.View>
+  );
+}
+
+/** Which bit of the words each piece shows (from, how much, as shares of their width), and where it falls: across, and how far round it turns (degrees). */
+const PIECES: readonly [number, number, number, number][] = [
+  [0, 0.3, -16, -46],
+  [0.3, 0.38, -2, 24],
+  [0.68, 0.32, 13, 58],
+];
+
+/** Words breaking into pieces that tumble down and fade, right where they stood. */
+function Pieces({ text }: { text: string }) {
+  const loaded = useSciFi();
+  const t = useRef(new Animated.Value(0)).current;
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    glide(t, 1, 1050, Easing.linear).start();
+  }, [t]);
+  const words = (
+    <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 11 }]}>
+      {text}
+    </Text>
+  );
+  return (
+    <View pointerEvents="none" style={{ position: "absolute", right: 0, bottom: 3, height: 14 }}>
+      <View style={{ opacity: 0 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+        {words}
+      </View>
+      {w
+        ? PIECES.map(([from, share, dx, spin]) => (
+            <Animated.View
+              key={from}
+              style={{
+                position: "absolute",
+                left: from * w,
+                top: 0,
+                width: share * w,
+                height: 14,
+                overflow: "hidden",
+                opacity: t.interpolate({ inputRange: [0, 0.6, 1], outputRange: [1, 1, 0] }),
+                // Up a little first, then down, faster and faster.
+                transform: [
+                  { translateX: from01(t, 0, dx) },
+                  { translateY: t.interpolate({ inputRange: [0, 0.15, 0.4, 0.7, 1], outputRange: [0, -5, 8, 44, 104] }) },
+                  { rotate: t.interpolate({ inputRange: [0, 1], outputRange: ["0deg", `${spin}deg`] }) },
+                ],
+              }}
+            >
+              <View style={{ position: "absolute", left: -from * w, top: 0, width: w + 4 }}>{words}</View>
+            </Animated.View>
+          ))
+        : null}
     </View>
   );
 }
@@ -114,13 +204,12 @@ export function Orb({ color, on, still }: { color: string; on: boolean; still: b
   );
 }
 
-/** The route under the top row: a dot for each stop, done ones colored by how they went, a gold star for the golden bubble (until it's missed), and Oo at the one you're at. */
+/** The route under the top row: a dot for each stop, done ones colored by how they went, a gold star where yours was right, and Oo at the one you're at. */
 function Route({ l, run, still }: { l: Layout; run: Run; still: boolean }) {
   const n = run.stops.length;
   const wide = Math.min(l.cw - 120, 250);
   const step = n > 1 ? wide / (n - 1) : 0;
   const at = Math.min(run.at, n - 1);
-  const golden = goldenAt(run);
   const go = useRef(new Animated.Value(at)).current;
   const glow = useTurn(still, 1800);
   useEffect(() => {
@@ -134,7 +223,7 @@ function Route({ l, run, still }: { l: Layout; run: Run; still: boolean }) {
       <Animated.View style={{ position: "absolute", left: 0, top: 6, width: wide, height: 1.8, borderRadius: 1, backgroundColor: withAlpha(N.accent, 0.8), transform: [{ translateX: go.interpolate({ inputRange: [0, n - 1 || 1], outputRange: [-wide / 2, 0] }) }, { scaleX: go.interpolate({ inputRange: [0, n - 1 || 1], outputRange: [0.0001, 1] }) }] }} />
       {run.stops.map((s, i) => {
         const mark = run.marks[i];
-        if (i === golden && mark?.ok !== false) {
+        if (i === run.star && mark?.ok !== false) {
           return (
             <View key={s.id} style={{ position: "absolute", left: i * step - 7, top: 0 }}>
               <GoldStar size={14} />
@@ -156,6 +245,7 @@ function Route({ l, run, still }: { l: Layout; run: Run; still: boolean }) {
 const styles = StyleSheet.create({
   close: { position: "absolute", width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 1.2, borderColor: withAlpha("#ffffff", 0.4), backgroundColor: withAlpha("#0b1220", 0.6) },
   x: { color: N.text, fontSize: 15, fontWeight: "800" },
+  note: { textAlign: "center", fontSize: 14.5, lineHeight: 21, fontWeight: "800" },
   spheres: { ...StyleSheet.absoluteFill, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 13 },
   score: { position: "absolute", right: 16, top: 0, bottom: 0, justifyContent: "center", alignItems: "flex-end" },
 });

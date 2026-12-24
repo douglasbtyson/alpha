@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { dayOf } from "../../lib/troolies/flight";
-import { SCORE, afterAnswer, answer, extra, goldenAt, landed, type Run } from "../../lib/troolies/game";
+import { afterAnswer, answer, canStar, extra, landed, lastStar, multiplier, spheresLit, withStar, type Outcome, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { newLooks, wornOn, type LookId } from "../../lib/troolies/looks";
 import { commas } from "../../lib/troolies/share";
@@ -12,9 +12,10 @@ import { ACT, Act } from "./Act";
 import { BossRound } from "./BossRound";
 import { ClaimRound } from "./ClaimRound";
 import { feel } from "./feel";
-import { Hud } from "./Hud";
+import { Hud, type Note } from "./Hud";
 import { GOLD, glowText, sciFi } from "./look";
 import { glide, useArrive, useLater } from "./motion";
+import { Night } from "./Night";
 import { OoDressing } from "./Oo";
 import { TrioRound } from "./TrioRound";
 import { WarpRound } from "./WarpRound";
@@ -32,6 +33,18 @@ const knownTricks = () => {
     return caught + missed >= KNOWN;
   };
 };
+
+/** How many flights it takes before what the spheres do isn't told anymore. */
+const EARLY = 2;
+/** What just happened to the spheres, in words, where the route is. Going dark is always told: it isn't the end. */
+function noteOn(o: Outcome, early: boolean): Omit<Note, "n"> | null {
+  const lit = spheresLit(o.run);
+  if (o.lost !== null && lit === 0) return { text: "LIGHTS OUT! Three in a row relights one.", good: false };
+  if (o.relit !== null && lit === 1) return { text: "Lights back on. Nice flying.", good: true };
+  if (!early) return null;
+  if (o.lost !== null) return { text: "A light went out. Three in a row relights it.", good: false };
+  return o.relit !== null ? { text: "Three in a row! A light’s back on.", good: true } : null;
+}
 
 /**
  * A flight: eight stops, one after another, with the stars rushing by between them. The rounds say
@@ -68,6 +81,8 @@ export function Flight({
   const [fly, setFly] = useState<{ n: number; points: number; times: number; gold: boolean; x: number; y: number }[]>([]);
   const later = useLater();
   const met = useRef(hints);
+  const [early] = useState(() => currentProgress().flights < EARLY);
+  const [note, setNote] = useState<Note | null>(null);
   // Oo keeps on what it had as the stop began, until its story is told: a look just earned is put on there, to be seen.
   const [dressing, setDressing] = useState(dressed);
   // The run past the stop it's at, once that has been answered: it's kept already, and flown on to when its story has been read.
@@ -86,12 +101,18 @@ export function Flight({
   };
 
   const story = run.stops[run.at];
+  const starred = run.star === run.at;
   const props = useMemo(
     () => ({
       l,
       still,
       last: run.at === run.stops.length - 1,
-      golden: goldenAt(live.current) === run.at,
+      star: starred ? ("on" as const) : canStar(live.current) ? ("hand" as const) : null,
+      lastStar: lastStar(live.current),
+      onStar: (on: boolean) => keep(withStar(live.current, on)),
+      heat: multiplier(live.current.streak + 1),
+      dark: spheresLit(live.current) === 0,
+      early,
       knows: knownTricks(),
       onAnswer: (ok: boolean, worth: number, at: { x: number; y: number }, off?: number) => {
         const s = live.current.stops[live.current.at];
@@ -105,6 +126,12 @@ export function Flight({
         onKeep(next, s && mark ? { story: s, ok: mark.ok, off: mark.off } : null);
         const won = newLooks(before, currentProgress());
         if (won.length) setDressing((d) => ({ ...d, won: [...d.won, ...won] }));
+        const says = noteOn(out, early);
+        if (says) {
+          const n = ++flown.current;
+          setNote({ ...says, n });
+          later(() => setNote((x) => (x?.n === n ? null : x)), 5200);
+        }
         return out;
       },
       onExtra: (points: number, at: { x: number; y: number }) => {
@@ -134,11 +161,12 @@ export function Flight({
         );
       },
     }),
-    [l, still, run.at, run.stops.length], // eslint-disable-line react-hooks/exhaustive-deps
+    [l, still, run.at, run.stops.length, starred], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      <Night on={spheresLit(run) === 0} still={still} />
       {story ? (
         <OoDressing.Provider value={dressing}>
           <Act key={story.id} l={l} leaving={leaving} still={still}>
@@ -150,6 +178,7 @@ export function Flight({
         <Hud
           l={l}
           run={run}
+          note={note}
           still={still}
           onClose={() => {
             left.current = true;
@@ -173,7 +202,7 @@ function Round({ story, ...rest }: RoundCommon & { story: Story }) {
 }
 
 /** Points just earned: they swell up where they were won and fly to the score. */
-export function Points({ points, times, gold, x, y, to, still }: { points: number; times: number; /** Won with the golden bubble. */ gold?: boolean; x: number; y: number; to: { x: number; y: number }; still: boolean }) {
+export function Points({ points, times, gold, x, y, to, still }: { points: number; times: number; /** Won with the gold star on it. */ gold?: boolean; x: number; y: number; to: { x: number; y: number }; still: boolean }) {
   const loaded = useSciFi();
   const t = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -204,12 +233,12 @@ export function Points({ points, times, gold, x, y, to, still }: { points: numbe
       </Text>
       {gold ? (
         <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 13 }, glowText("#000000", 6, 0.9, { down: 1, top: 2 })]}>
-          GOLDEN ×{SCORE.golden}
+          GOLD STAR
         </Text>
       ) : null}
       {times > 1 ? (
         <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: "#ffffff", fontSize: 13 }, glowText("#000000", 6, 0.9, { down: 1, top: 2 })]}>
-          ×{times} STREAK
+          {times === 2 ? "DOUBLE" : times === 3 ? "TRIPLE" : `×${times}`} POINTS
         </Text>
       ) : null}
     </Animated.View>

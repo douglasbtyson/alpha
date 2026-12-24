@@ -143,7 +143,13 @@ function flightFrom(mode: Mode, o: OpenFlight | null | undefined): OpenFlight | 
   const marks = Array.isArray(o.marks) && o.marks.length === o.at && o.marks.every((m) => m && typeof m.id === "string" && typeof m.kind === "string");
   const lit = Array.isArray(o.lit) && o.lit.length === 3;
   if (!strings || !marks || !lit || !(o.at > 0 && o.at <= o.ids.length)) return null;
-  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part) };
+  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part), star: starFrom(o) };
+}
+
+/** Where the gold star was put. A flight left before there was one to put has it where its golden bubble was, if that has been played. */
+function starFrom(o: OpenFlight): number | null {
+  const at = Number.isInteger(o.star) ? o.star! : o.marks.findIndex((m) => m.gold);
+  return at >= 0 && at < o.at ? at : null;
 }
 
 /** The Big One left partway, if it was: at least one of its questions answered, and not all. */
@@ -304,7 +310,7 @@ export function habits(p: Progress): { weak: Trick | null; strong: Trick | null 
   return { weak: weak?.t ?? null, strong: strong?.t ?? null };
 }
 
-/** A flight as a row of little pictures, for sharing: green for right, black for missed; the golden bubble, Time Warp and The Big One have their own. */
+/** A flight as a row of little pictures, for sharing: green for right, black for missed; the gold star, Time Warp and The Big One have their own. */
 export function gridOf(marks: readonly Mark[]): string {
   return marks
     .map((m) => {

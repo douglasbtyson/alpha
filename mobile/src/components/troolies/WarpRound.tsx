@@ -2,23 +2,24 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
-import { warpClose, warpPoints, type Outcome } from "../../lib/troolies/game";
+import { warpClose, warpPoints, warpReach, type Outcome } from "../../lib/troolies/game";
 import { DIAL, NEAR_AT, labeledYears, nearness, pointsPerYear, startYear, yearAfter } from "../../lib/troolies/space";
 import type { Warp } from "../../lib/troolies/types";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
-import { GOLD, MAX_TEXT, N, sciFi } from "./look";
+import { GOLD, LOST, MAX_TEXT, N, WON, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useLater } from "./motion";
 import { Reveal } from "./Reveal";
 import type { RoundProps } from "./round";
 
 /**
  * Time Warp: when did it really happen? You fly through a tunnel of years: drag anywhere, or the ruler
- * at the bottom, and the rings rush at you as the years go forward and fall back as they go back. Lock
- * one in and the ship carries on to the true year, however far that is. Closer is worth more; the
- * exact year is worth the most.
+ * at the bottom, and the rings rush at you as the years go forward and fall back as they go back. The
+ * lit stretch round the needle is how near counts as a hit. Lock a year in and that stretch stays with
+ * it as the ship carries on to the true one, however far that is: still under the needle, it's a hit.
+ * Closer is worth more; the exact year is worth the most.
  */
 export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDone }: RoundProps<Warp>) {
   const loaded = useSciFi();
@@ -26,6 +27,7 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
   const { from, to } = story;
   const span = to - from;
   const per = pointsPerYear(from, to);
+  const reach = warpReach(span);
   const first = useMemo(() => startYear(from, to, story.year), [from, to, story.year]);
   const [year, setYear] = useState(first);
   const [phase, setPhase] = useState<"ask" | "fly" | "there" | "told">("ask");
@@ -35,7 +37,7 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
   const at = useRef<number>(first);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
-  const touched = useRef(false);
+  const [moved, setMoved] = useState(false);
   const arrive = useArrive(still, 380, 620);
   const pop = useRef(new Animated.Value(0)).current;
 
@@ -55,7 +57,7 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
   const settle = (target: number, ms: number) => glide(v, Math.max(from, Math.min(to, Math.round(target))), still ? 1 : ms).start();
   const step = (by: number) => {
     if (phaseRef.current !== "ask") return;
-    touched.current = true;
+    setMoved(true);
     settle(Math.round(at.current) + by, 160);
   };
   const pan = useMemo(() => {
@@ -70,7 +72,7 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
       },
       onPanResponderMove: (_e, g) => {
         if (phaseRef.current !== "ask") return;
-        touched.current = true;
+        setMoved(true);
         v.setValue(yearAfter(start, g.dx, per, from, to));
       },
       onPanResponderRelease: (_e, g) => {
@@ -120,9 +122,10 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
   const rulerY = l.next.y - rulerH - (l.small ? 12 : 22);
   const mid = askTop + (l.small ? 112 : 132) + (rulerY - askTop - (l.small ? 112 : 132)) / 2;
   const off = guess === null ? 0 : guess - story.year;
+  const close = warpClose(off, span);
+  const years = `${Math.abs(off)} ${Math.abs(off) === 1 ? "year" : "years"}`;
 
   if (phase === "told" && out && guess !== null) {
-    const close = warpClose(off, span);
     return (
       <Reveal
         l={l}
@@ -130,9 +133,8 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
         story={story}
         stamp={String(story.year)}
         ok={close}
-        word={off === 0 ? "The exact year!" : `You said ${guess}: ${Math.abs(off)} ${Math.abs(off) === 1 ? "year" : "years"} ${close ? "off. So close." : "off."}`}
+        word={off === 0 ? "The exact year!" : close ? `You said ${guess}. Close enough!` : `You said ${guess}: ${years} off.`}
         points={out.points}
-        times={out.times}
         said={story.say}
         next={last ? "LAND" : "FLY ON"}
         onNext={onDone}
@@ -140,6 +142,7 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
     );
   }
   const flying = phase !== "ask";
+  const there = phase === "there";
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Tunnel v={v} from={from} span={span} x={l.cx} y={mid} still={still} />
@@ -147,10 +150,11 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
 
       <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: mid - 46, alignItems: "center" }}>
         <Animated.View style={{ transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] }) }] }}>
-          <BigType text={String(year)} size={l.small ? 58 : 68} color={phase === "there" ? GOLD : flying ? N.hue.violet : N.accent} depth={7} silent />
+          <BigType text={String(year)} size={l.small ? 58 : 68} color={there ? (close ? WON : LOST) : flying ? N.hue.violet : N.accent} depth={7} silent />
         </Animated.View>
+        {there ? <Verdict text={off === 0 ? "THE EXACT YEAR!" : close ? `${years} off. That counts!` : `${years} off. Too far.`} good={close} still={still} /> : null}
       </View>
-      {phase === "there" && Math.abs(off) <= Math.max(2, span * 0.1) ? <Burst x={l.cx} y={mid} reach={off === 0 ? 240 : 150} color={GOLD} count={off === 0 ? 34 : 14} rings={off === 0 ? 3 : 1} still={still} seed={story.year} ms={1100} /> : null}
+      {there && close ? <Burst x={l.cx} y={mid} reach={off === 0 ? 240 : 150} color={GOLD} count={off === 0 ? 34 : 14} rings={off === 0 ? 3 : 1} still={still} seed={story.year} ms={1100} /> : null}
 
       <View pointerEvents="none" style={{ position: "absolute", left: l.left + 18, width: l.cw - 36, top: askTop }}>
         <Pane color={GOLD} pad={l.small ? 14 : 17} depth={22}>
@@ -169,7 +173,7 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
       </View>
 
       <Animated.View style={{ position: "absolute", left: l.left, width: l.cw, top: rulerY, height: rulerH, opacity: arrive, transform: [{ translateY: from01(arrive, 40, 0) }] }} pointerEvents="box-none">
-        <Ruler v={v} from={from} to={to} per={per} width={l.cw} guess={guess} answer={phase === "there" ? story.year : null} />
+        <Ruler v={v} from={from} to={to} per={per} width={l.cw} reach={reach} guess={guess} answer={there ? story.year : null} close={close} />
         <View
           accessible={!flying}
           accessibilityRole="adjustable"
@@ -188,15 +192,27 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
         )}
       </Animated.View>
 
-      {hint && phase === "ask" ? (
+      {phase === "ask" ? (
         <Text maxFontSizeMultiplier={1.15} pointerEvents="none" style={[styles.hint, { left: l.left, width: l.cw, top: rulerY - 26 }]}>
-          Drag to fly through time
+          {hint && !moved ? "Drag to fly through time" : `Within ${reach} years is a hit`}
         </Text>
       ) : null}
       <Animated.View pointerEvents={flying ? "none" : "auto"} style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y, opacity: flying ? 0 : arrive }}>
         <GlassButton title={`LOCK IN ${year}`} color={GOLD} onPress={lock} />
       </Animated.View>
     </View>
+  );
+}
+
+/** How far off you were, and whether that counts, under the true year. */
+function Verdict({ text, good, still }: { text: string; good: boolean; still: boolean }) {
+  const come = useArrive(still, 120, 260);
+  return (
+    <Animated.View accessibilityLiveRegion="polite" style={[styles.pill, { borderColor: withAlpha(good ? WON : LOST, 0.7), opacity: come, transform: [{ translateY: from01(come, 10, 0) }] }]}>
+      <Text maxFontSizeMultiplier={1.15} style={[styles.verdict, { color: good ? "#fff1b8" : "#e4d5ff" }]}>
+        {text}
+      </Text>
+    </Animated.View>
   );
 }
 
@@ -253,8 +269,8 @@ const Tunnel = memo(function Tunnel({ v, from, span, x, y, still }: { v: Animate
   );
 });
 
-/** The ruler of years, sliding under a needle. Drawn once, like the tunnel. */
-const Ruler = memo(function Ruler({ v, from, to, per, width, guess, answer }: { v: Animated.Value; from: number; to: number; per: number; width: number; guess: number | null; answer: number | null }) {
+/** The ruler of years, sliding under a needle, with the stretch that counts as a hit lit round it. Drawn once, like the tunnel. */
+const Ruler = memo(function Ruler({ v, from, to, per, width, reach, guess, answer, close }: { v: Animated.Value; from: number; to: number; per: number; width: number; reach: number; guess: number | null; answer: number | null; close: boolean }) {
   const loaded = useSciFi();
   const labels = useMemo(() => new Set(labeledYears(from, to)), [from, to]);
   const long = (to - from) * per;
@@ -267,10 +283,16 @@ const Ruler = memo(function Ruler({ v, from, to, per, width, guess, answer }: { 
       <View style={{ width: 2, height: 30, borderRadius: 1, backgroundColor: color, marginTop: 3 }} />
     </View>
   );
+  // Half a year past the last one that counts, so its mark is well inside.
+  const half = (reach + 0.5) * per;
+  const tint = answer === null || close ? GOLD : LOST;
+  const lit = <View style={[styles.lit, { width: half * 2, borderColor: withAlpha(tint, 0.75), backgroundColor: withAlpha(tint, 0.2) }]} />;
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
       <View style={[StyleSheet.absoluteFill, { top: 16, backgroundImage: `linear-gradient(90deg, ${withAlpha(N.accent, 0)} 0%, ${withAlpha(N.accent, 0.13)} 50%, ${withAlpha(N.accent, 0)} 100%)` }]} />
+      {guess === null ? <View style={{ position: "absolute", left: width / 2 - half, top: 0 }}>{lit}</View> : null}
       <Animated.View style={{ position: "absolute", left: width / 2, top: 0, width: long, height: 74, transform: [{ translateX: shift }] }}>
+        {guess === null ? null : <View style={{ position: "absolute", left: (guess - from) * per - half, top: 0 }}>{lit}</View>}
         {Array.from({ length: to - from + 1 }, (_, i) => {
           const y = from + i;
           const big = labels.has(y);
@@ -281,7 +303,7 @@ const Ruler = memo(function Ruler({ v, from, to, per, width, guess, answer }: { 
             {y}
           </Text>
         ))}
-        {guess !== null && guess !== answer ? flag(guess, N.hue.violet, "YOU") : null}
+        {guess !== null && guess !== answer ? flag(guess, answer === null ? "#ffffff" : tint, "YOU") : null}
       </Animated.View>
       <View style={{ position: "absolute", left: width / 2 - 1.5, top: 14, width: 3, height: 34, borderRadius: 1.5, backgroundColor: GOLD, boxShadow: `0px 0px 10px ${withAlpha(GOLD, 0.95)}` }} />
     </View>
@@ -292,6 +314,9 @@ const styles = StyleSheet.create({
   kicker: { color: GOLD, fontSize: 11, marginBottom: 6 },
   say: { flex: 1, color: "#ffffff", fontSize: 20, lineHeight: 25.5, fontWeight: "800" },
   hint: { position: "absolute", textAlign: "center", color: N.text2, fontSize: 15, fontWeight: "600" },
+  pill: { marginTop: 8, borderRadius: 18, borderWidth: 1.4, paddingHorizontal: 16, paddingVertical: 5, backgroundColor: withAlpha("#0b1220", 0.88) },
+  verdict: { textAlign: "center", fontSize: 17, lineHeight: 24, fontWeight: "800" },
+  lit: { position: "absolute", left: 0, top: 16, height: 34, borderRadius: 9, borderWidth: 1.4 },
   nudge: { position: "absolute", top: 18, width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", borderWidth: 1.2, borderColor: withAlpha(N.accent, 0.6), backgroundColor: withAlpha("#0b1220", 0.85) },
   nudgeMark: { color: N.accent, fontSize: 25, lineHeight: 28, fontWeight: "700", marginTop: -2 },
 });

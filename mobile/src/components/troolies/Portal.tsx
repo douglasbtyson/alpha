@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
-import { glowText, sciFi } from "./look";
+import { GOLD, glowText, sciFi } from "./look";
 import type { Moving } from "./Oo";
 
 /** How squeezed a portal is, seen from the side (its disc is turned toward the middle of the screen), and how far it leans. */
@@ -11,10 +11,11 @@ const TILT = 13;
 
 /**
  * A portal: a thick glowing ring turned toward you, light swirling down into it, with its word
- * across it. `awake` (0-1) is how much the bubble leans its way: it brightens and opens wider.
+ * across it. `awake` (0-1) is how much the bubble leans its way: it brightens and opens wider. `gold`:
+ * a gold rim round it, for the hottest streak.
  * Drawn flat: rings squeezed and tilted, swirls of light turning inside them.
  */
-export function Portal({ size, color, word, mark, side, awake, still }: { size: number; color: string; word: string; mark: string; side: -1 | 1; awake: Moving; still: boolean }) {
+export function Portal({ size, color, word, mark, side, awake, gold, still }: { size: number; color: string; word: string; mark: string; side: -1 | 1; awake: Moving; gold?: boolean; still: boolean }) {
   const loaded = useSciFi();
   const spin = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -55,6 +56,7 @@ export function Portal({ size, color, word, mark, side, awake, still }: { size: 
     <Animated.View pointerEvents="none" style={[{ width: size, height: size }, parts.whole]}>
       <View style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${side * TILT}deg` }, { scaleX: SQUEEZE }] }]}>
         <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, boxShadow: `0px 0px ${Math.round(size * 0.42)}px ${withAlpha(color, 0.8)}` }, parts.halo]} />
+        {gold ? <View style={{ position: "absolute", left: -7, top: -6, right: -7, bottom: -6, borderRadius: size, borderWidth: 4, borderColor: "#ffd76a", boxShadow: `0px 0px ${Math.round(size * 0.22)}px ${withAlpha(GOLD, 0.95)}, inset 0px 0px 8px ${withAlpha(GOLD, 0.8)}` }} /> : null}
         {/* The ring's thickness, going back on the side turned away. */}
         {Array.from({ length: slices }, (_, i) => {
           const f = (slices - i) / slices;

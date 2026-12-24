@@ -14,6 +14,7 @@ import { Pane } from "./Glass";
 import { CAPSULE_COLORS, GOLD, LIE, LOST, MAX_TEXT, N, TROO, ball, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { OO_SHAPE, Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
+import { Poke } from "./Poke";
 import { Reveal, Said } from "./Reveal";
 import { seedOfId, wordOn, type RoundProps } from "./round";
 
@@ -98,7 +99,6 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
         you={ok ? undefined : "You popped a true one."}
         word={ok ? wordOn(false, seedOfId(story.id)) : undefined}
         points={out.points}
-        times={out.times}
         setup={story.says[lie]!.text}
         trick={story.trick}
         ours={story.ours}
@@ -111,8 +111,10 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
   const mood: OoMood = hit ? (ok ? "wow" : "oops") : "calm";
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <View pointerEvents="none" style={{ position: "absolute", left: l.cx - ooWidth(eye) / 2, top: ooY }}>
-        <Oo size={eye} still={still} mood={mood} look={{ x: lookX, y: lookY }} />
+      <View pointerEvents="box-none" style={{ position: "absolute", left: l.cx - ooWidth(eye) / 2, top: ooY }}>
+        <Poke still={still} size={eye}>
+          {(poked) => <Oo size={eye} still={still} mood={hit ? mood : (poked ?? mood)} look={{ x: lookX, y: lookY }} />}
+        </Poke>
       </View>
       <View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: headTop, height: headH, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 }}>
         <Bubble size={headH - 4} emoji={story.emoji} color={N.hue.violet} />

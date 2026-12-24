@@ -8,7 +8,7 @@ import { OO } from "./look";
 import { bounce } from "./motion";
 import { Wear } from "./Wear";
 
-export type OoMood = "calm" | "wink" | "oops" | "wow";
+export type OoMood = "calm" | "wink" | "oops" | "wow" | "dizzy";
 /** Something Animated moves: a value, or one worked out from it. */
 export type Moving = Animated.Value | Animated.AnimatedInterpolation<number>;
 
@@ -39,8 +39,8 @@ export const hangOf = (id: LookId | null) => Math.max(0, ((id ? lookOf(id).show 
 /**
  * Oo: the troonooz logo's two rings, alive (docs/troolies.md). A pair of goggles that looks where you're
  * looking (`look`, each -1 to 1), blinks now and then, widens its eyes at a surprise (`wow`), droops
- * when something got past you (`oops`), and winks when you're right: the right eye becomes the logo's
- * check. It's also the double O in the game's name. Drawn flat, in layers, like the logo.
+ * when something got past you (`oops`), goes `dizzy`, its eyes rolling round, when something hits it,
+ * and winks when you're right: the right eye becomes the logo's check. It's also the double O in the game's name. Drawn flat, in layers, like the logo.
  *
  * It has on whatever you chose for it (Wear.tsx), unless told what to wear: a look put on while it's
  * on screen drops onto its head. `ink`: one not earned yet, only its shape, in this color.
@@ -71,6 +71,8 @@ export function Oo({
   const shake = useRef(new Animated.Value(0)).current;
   const wide = useRef(new Animated.Value(0)).current;
   const wink = useRef(new Animated.Value(0)).current;
+  const swirl = useRef(new Animated.Value(0)).current;
+  const round = useRef(new Animated.Value(0)).current;
   // Looking around by itself, when nothing else says where to look.
   const roam = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
 
@@ -108,16 +110,22 @@ export function Oo({
     const to = (v: Animated.Value, toValue: number, duration: number) => Animated.timing(v, { toValue, duration: still ? 0 : duration, easing: Easing.out(Easing.cubic), useNativeDriver: true });
     to(wink, mood === "wink" ? 1 : 0, 220).start();
     to(wide, mood === "wow" ? 1 : mood === "oops" ? -1 : 0, 260).start();
+    to(swirl, mood === "dizzy" ? 1 : 0, 200).start();
     if (still) return;
     if (mood === "wink" || mood === "wow") {
       hop.setValue(0);
       Animated.sequence([Animated.timing(hop, { toValue: 1, duration: 170, easing: Easing.out(Easing.quad), useNativeDriver: true }), Animated.spring(hop, { toValue: 0, friction: 4, tension: 130, useNativeDriver: true })]).start();
     }
-    if (mood === "oops") {
+    if (mood === "oops" || mood === "dizzy") {
       shake.setValue(1);
       Animated.spring(shake, { toValue: 0, friction: 3, tension: 260, useNativeDriver: true }).start();
     }
-  }, [mood, still, hop, shake, wide, wink]);
+    if (mood !== "dizzy") return;
+    round.setValue(0);
+    const rolling = Animated.loop(Animated.timing(round, { toValue: 1, duration: 520, easing: Easing.linear, useNativeDriver: true }));
+    rolling.start();
+    return () => rolling.stop();
+  }, [mood, still, hop, shake, wide, wink, swirl, round]);
 
   // A look put on while it's here comes down from above.
   const drop = useRef(new Animated.Value(0)).current;
@@ -157,11 +165,11 @@ export function Oo({
         opacity: drop.interpolate({ inputRange: [0, 0.75, 1], outputRange: [1, 1, 0], extrapolate: "clamp" }),
         transform: [{ translateY: Animated.add(hop.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 0, -size * 0.13] }), drop.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 1.7] })) }],
       },
-      gaze: { transform: [{ translateX: span(at.x) }, { translateY: Animated.add(span(at.y), wide.interpolate({ inputRange: [-1, 0, 1], outputRange: [reach * 0.8, 0, 0] })) }, { scale: wide.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.8, 1, 1.4] }) }] },
+      gaze: { transform: [{ rotate: round.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }, { translateX: swirl.interpolate({ inputRange: [0, 1], outputRange: [0, reach * 1.05] }) }, { translateX: span(at.x) }, { translateY: Animated.add(span(at.y), wide.interpolate({ inputRange: [-1, 0, 1], outputRange: [reach * 0.8, 0, 0] })) }, { scale: wide.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.8, 1, 1.4] }) }] },
       open: wink.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0, 0] }),
       check: { opacity: wink.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }), transform: [{ scale: wink.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }] },
     };
-  }, [at.x, at.y, shake, hop, lid, wide, wink, drop, reach, size]);
+  }, [at.x, at.y, shake, hop, lid, wide, wink, drop, swirl, round, reach, size]);
 
   // The logo's check, drawn in the right ring's own space: 15.6 of the logo's units are one ring.
   const k = size / 15.6;
