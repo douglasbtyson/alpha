@@ -4,18 +4,18 @@
  */
 import type { Topic, Trick } from "./types";
 
-/** Each trick's name (on the badge once a story is revealed), what a lot of its lies are called, and how it works, in one short line with a wink. */
-export const TRICKS: Record<Trick, { name: string; many: string; tip: string }> = {
-  old: { name: "Old news", many: "old news", tip: "It happened, all right. Just not now. Check the date." },
-  swapped: { name: "Swapped photo", many: "swapped photos", tip: "Real picture, wrong story. Where did it run first?" },
-  ai: { name: "Made with AI", many: "AI fakes", tip: "Nobody else filmed it? Wait for a second angle." },
-  joke: { name: "It was a joke", many: "runaway jokes", tip: "It was a joke. Then somebody took it seriously." },
-  half: { name: "Missing half", many: "half-truths", tip: "Starts out true, then skips the good part." },
-  numbers: { name: "Bent numbers", many: "bent numbers", tip: "A number makes anything sound true. Do the math." },
-  quote: { name: "Fake quote", many: "fake quotes", tip: "Great line. Wrong mouth." },
-  madeup: { name: "Made up", many: "made-up stories", tip: "Everybody heard about it. Nobody saw it." },
-  stretched: { name: "Stretched", many: "stretched stories", tip: "A grain of truth that grew with every telling." },
-  scam: { name: "Scam bait", many: "scam bait", tip: "It rushes you toward a link. Go to the real site yourself." },
+/** Each trick's name (on the badge once a story is revealed), what one of its lies is called, what a lot of them are, and how it works, in one short line with a wink. */
+export const TRICKS: Record<Trick, { name: string; one: string; many: string; tip: string }> = {
+  old: { name: "Old news", one: "piece of old news", many: "old news", tip: "It happened, all right. Just not now. Check the date." },
+  swapped: { name: "Swapped photo", one: "swapped photo", many: "swapped photos", tip: "Real picture, wrong story. Where did it run first?" },
+  ai: { name: "Made with AI", one: "AI fake", many: "AI fakes", tip: "Nobody else filmed it? Wait for a second angle." },
+  joke: { name: "It was a joke", one: "runaway joke", many: "runaway jokes", tip: "It was a joke. Then somebody took it seriously." },
+  half: { name: "Missing half", one: "half-truth", many: "half-truths", tip: "Starts out true, then skips the good part." },
+  numbers: { name: "Bent numbers", one: "bent number", many: "bent numbers", tip: "A number makes anything sound true. Do the math." },
+  quote: { name: "Fake quote", one: "fake quote", many: "fake quotes", tip: "Great line. Wrong mouth." },
+  madeup: { name: "Made up", one: "made-up story", many: "made-up stories", tip: "Everybody heard about it. Nobody saw it." },
+  stretched: { name: "Stretched", one: "stretched story", many: "stretched stories", tip: "A grain of truth that grew with every telling." },
+  scam: { name: "Scam bait", one: "scam", many: "scam bait", tip: "It rushes you toward a link. Go to the real site yourself." },
 };
 
 export const TRICK_IDS = Object.keys(TRICKS) as Trick[];

@@ -119,6 +119,8 @@ export interface Run {
   planet: PlanetId | null;
   /** Oo's tips. */
   tips: Tip[];
+  /** The kind of lie you're after: there's one hidden on it. (Only said as it sets off, so it isn't kept.) */
+  hunt?: Trick;
 }
 
 export function startRun(mode: Mode, day: string, stops: Story[], planet: PlanetId | null = null, tips: Tip[] = []): Run {
@@ -164,11 +166,16 @@ export const armed = (run: Pick<Run, "part">): boolean => run.part?.asked === SC
 /** What the truth bomb adds as it goes off, with `hits` of The Big One's questions right. */
 export const bombPays = (hits: number): number => (hits === SCORE.bossAsks ? SCORE.bombAll : SCORE.bomb);
 
-/** A flight under way with a story you're out to find on board: in place of the next of its kind still to come, or as one stop more. (The Big One, once begun, is finished first.) */
-export function aboard(run: Run, story: Story): Run {
+/**
+ * A flight under way with a story you're out to find on board: in place of the next of its kind still
+ * to come, or as one stop more. (The Big One, once begun, is finished first.) With `rand` it's hidden:
+ * in place of one of those after the next, if there are any.
+ */
+export function aboard(run: Run, story: Story, rand?: () => number): Run {
   if (run.stops.some((s, i) => i >= run.at && s.id === story.id)) return run;
   const from = run.at + (run.part ? 1 : 0);
-  const at = run.stops.findIndex((s, i) => i >= from && s.kind === story.kind);
+  const spots = run.stops.flatMap((s, i) => (i >= from && s.kind === story.kind ? [i] : []));
+  const at = (rand && spots.length > 1 ? spots[1 + Math.floor(rand() * (spots.length - 1))] : spots[0]) ?? -1;
   if (at >= 0) return { ...run, stops: run.stops.map((s, i) => (i === at ? story : s)) };
   return { ...run, stops: [...run.stops.slice(0, from), story, ...run.stops.slice(from)], tips: run.tips.map((t) => (t.at < from ? t : { ...t, at: t.at + 1 })) };
 }

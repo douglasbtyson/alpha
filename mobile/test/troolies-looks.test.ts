@@ -43,7 +43,7 @@ describe("Oo's looks", () => {
   it("knows which look you're nearest to: one you've begun, with the fewest to go", () => {
     // Nothing begun yet: one that takes a single try.
     expect(nextLook(EMPTY)!.left).toBe(1);
-    const p = caught(caught(EMPTY, "quote", 1), "stretched", 1);
+    const p = caught(caught(EMPTY, "quote", lookFor("quote").goal - 1), "stretched", 1);
     expect(nextLook({ ...p, looks: ["cap", "monocle", "crown"] })).toMatchObject({ look: { id: "stache" }, left: 1 });
     // Never the season's, and nothing once they're all yours.
     expect(nextLook({ ...EMPTY, looks: LOOKS.filter((k) => !k.days).map((k) => k.id) })).toBeNull();
@@ -77,7 +77,7 @@ describe("Oo's looks", () => {
     expect(newLooks(almost, all)).toEqual([last.id, "sleuth"]);
     expect(wornOn(all, DAY)).toBe("sleuth");
   });
-  it("gives the others for landing, a perfect flight, an exact year, a hot Rush, a week in a row and a hundred stories", () => {
+  it("gives the others for landing, a perfect flight, an exact year, a hot Rush, days in a row and a sky full of stories", () => {
     const first = afterFlight(EMPTY, run({}, [{}, { ok: false }]), DAY);
     expect(first.looks).toEqual(["cap"]);
     expect(first.perfects).toBe(0);
@@ -94,8 +94,10 @@ describe("Oo's looks", () => {
     const rush = (right: number) => afterRush(first, { score: 1000, right, longest: 3, answered: [], missed: [] } as never, () => null, DAY);
     expect(rush(14).looks).toEqual(["cap"]);
     expect(newLooks(first, rush(15))).toEqual(["flames"]);
+    // One for the third day in a row, and one for a week of them, each on a planet of its own.
     let week = EMPTY;
-    for (let i = 0; i < 7; i++) week = afterFlight(week, run({ day: `2027-03-1${i}` }, [{}, { ok: false }]), `2027-03-1${i}`);
+    const after = [0, 1, 2, 3, 4, 5, 6].map((i) => (week = afterFlight(week, run({ day: `2027-03-1${i}` }, [{}, { ok: false }]), `2027-03-1${i}`)).looks);
+    expect(after.map((x) => x.length)).toEqual([1, 1, 2, 2, 2, 2, 3]);
     expect(week.looks).toEqual(["cap", "moon", "rings"]);
     // All seven days of the week, however long that takes.
     let tour = EMPTY;
@@ -106,10 +108,11 @@ describe("Oo's looks", () => {
     }
     expect(tour.looks).toEqual(["cap", "rings"]);
     let far = EMPTY;
-    for (let i = 0; i < 99; i++) far = afterStop(far, troo(`x${i}`), i % 2 === 0, DAY);
+    const last = lookOf("helmet").goal - 1;
+    for (let i = 0; i < last; i++) far = afterStop(far, troo(`x${i}`), i % 2 === 0, DAY);
     expect(far.looks).toEqual([]);
     expect(afterStop(far, troo("x5"), true, DAY).looks).toEqual([]);
-    expect(afterStop(far, troo("x99"), false, DAY).looks).toEqual(["helmet"]);
+    expect(afterStop(far, troo(`x${last}`), false, DAY).looks).toEqual(["helmet"]);
   });
   it("wears the season's by itself, and keeps it if you fly while it's out", () => {
     expect(seasonLook("2026-12-17")).toBeNull();
@@ -147,20 +150,22 @@ describe("Oo's looks", () => {
       expect(wornOn(dressed(tall, "none"), day)).toBeNull();
     }
     // What you chose stays on, also once something new is earned (its story shows it on Oo for a moment); by itself, Oo puts the newest on.
-    expect(wornOn(caught(dressed(eve, "none"), "quote", 2), DAY)).toBeNull();
-    expect(wornOn(caught(eve, "quote", 2), DAY)).toBe("stache");
+    const quotes = lookFor("quote").goal;
+    expect(wornOn(caught(dressed(eve, "none"), "quote", quotes), DAY)).toBeNull();
+    expect(wornOn(caught(eve, "quote", quotes), DAY)).toBe("stache");
   });
   it("says how far along each one is, and what's left to do", () => {
     const p = caught(EMPTY, "swapped", 1);
-    expect(lookProgress(lookOf("specs"), p)).toEqual({ have: 1, goal: 3, earned: false });
-    expect(toEarn(lookOf("specs"), p)).toBe("Catch 2 more “Swapped photo” lies.");
-    expect(toEarn(lookOf("specs"), caught(p, "swapped", 1, 8))).toBe("Catch 1 more “Swapped photo” lie.");
-    expect(toEarn(lookOf("third"), EMPTY)).toBe("Catch 4 “Made with AI” lies.");
+    expect(lookProgress(lookOf("specs"), p)).toEqual({ have: 1, goal: 4, earned: false });
+    expect(toEarn(lookOf("specs"), p)).toBe("Catch 3 more swapped photos.");
+    expect(toEarn(lookOf("specs"), caught(p, "swapped", 2, 8))).toBe("Catch 1 more swapped photo.");
+    expect(toEarn(lookOf("third"), EMPTY)).toBe("Catch 6 AI fakes.");
+    expect(["paper", "bait"].map((id) => toEarn(lookOf(id as "paper"), EMPTY))).toEqual(["Catch 2 pieces of old news.", "Catch 2 scams."]);
     expect(toEarn(lookOf("flames"), { ...EMPTY, best: { ...EMPTY.best, rushRight: 9 } })).toBe("Get 15 right in one Rush. Best so far: 9.");
-    expect(toEarn(lookOf("helmet"), p)).toBe("Uncover 100 stories. So far: 1.");
+    expect(toEarn(lookOf("helmet"), p)).toBe("Uncover 150 stories. So far: 1.");
     expect(toEarn(lookOf("crown"), p)).toBe("Land a perfect flight.");
     // Past its goal, and earned: full, and no further.
-    expect(lookProgress(lookOf("specs"), caught(EMPTY, "swapped", 6))).toEqual({ have: 3, goal: 3, earned: true });
+    expect(lookProgress(lookOf("specs"), caught(EMPTY, "swapped", 6))).toEqual({ have: 4, goal: 4, earned: true });
   });
   it("is read back with the rest, without anything it doesn't know", () => {
     const p = { ...caught(EMPTY, "scam", 2), seen: 1 };
@@ -171,7 +176,7 @@ describe("Oo's looks", () => {
     expect(readProgress(JSON.stringify({ ...EMPTY, looks: ["crown"], wear: "cap" })).wear).toBeNull();
     expect(readProgress(JSON.stringify({ ...EMPTY, looks: ["crown"], wear: "none" })).wear).toBe("none");
     // Kept before there were looks: what was done already counts.
-    const { looks: _l, lastLook: _d, wear: _w, seen: _s, perfects: _p, exacts: _e, ...older } = { ...EMPTY, flights: 3, tricks: { quote: [2, 1] } };
+    const { looks: _l, lastLook: _d, wear: _w, seen: _s, perfects: _p, exacts: _e, ...older } = { ...EMPTY, flights: 3, tricks: { quote: [3, 1] } };
     const back = readProgress(JSON.stringify(older));
     expect(back).toMatchObject({ looks: ["stache", "cap"], lastLook: null, wear: null, seen: 0, perfects: 0, exacts: 0 });
     expect(wornOn(back, DAY)).toBe("cap");

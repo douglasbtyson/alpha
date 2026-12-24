@@ -1,6 +1,7 @@
 import { mix, withAlpha } from "../../lib/glass";
 import { SCI_FI } from "../../lib/fonts";
 import { nightColors } from "../../lib/theme";
+import { commas } from "../../lib/troolies/share";
 import type { StopKind } from "../../lib/troolies/types";
 
 /** Troolies' colors: troonooz's own, always at night (docs/troolies.md). */
@@ -60,6 +61,9 @@ export function ball(color: string, size: number, glow = 0.55) {
 export function sciFi(loaded: boolean, spacing = 2) {
   return loaded ? { fontFamily: SCI_FI, letterSpacing: spacing } : { fontWeight: "900" as const, letterSpacing: spacing + 0.5 };
 }
+
+/** A number in the game's lettering. Its zero has a slash, and all by itself that reads as a crossed-out box: then it's a plain O (say the number to VoiceOver). */
+export const numerals = (n: number) => (Math.round(n) === 0 ? "O" : commas(n));
 
 /**
  * A soft glow (or a shadow, `down` a little) around lettering, with the room it needs: iOS draws text

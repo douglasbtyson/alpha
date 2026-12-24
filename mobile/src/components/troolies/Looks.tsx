@@ -6,9 +6,11 @@ import type { Layout } from "../../lib/troolies/layout";
 import { LOOKS, fitted, inItsDays, lookOf, lookProgress, toEarn, wornOn, type Look, type LookId } from "../../lib/troolies/looks";
 import type { Progress } from "../../lib/troolies/progress";
 import { TRICKS, trickInLine } from "../../lib/troolies/tricks";
+import type { Trick } from "../../lib/troolies/types";
 import { BigType } from "./BigType";
 import { feel } from "./feel";
 import { Close } from "./Hud";
+import { HuntPill } from "./HuntPill";
 import { GOLD, LOCKED, MAX_TEXT, N, sciFi } from "./look";
 import { useFloat, useLater } from "./motion";
 import { Dots } from "./NewLooks";
@@ -23,7 +25,7 @@ const GAP = 9;
  * it on; tap one you haven't, only a shape yet, to see what it takes. Each trick has one, so this is
  * also where to read how all ten of them work.
  */
-export function Looks({ l, still, progress, today, onWear, onSeen, onHome }: { l: Layout; still: boolean; progress: Progress; today: string; /** Puts one on; "none": nothing, by choice; null: whatever the season brings. */ onWear(id: LookId | "none" | null): void; onSeen(): void; onHome(): void }) {
+export function Looks({ l, still, progress, today, onHunt, onWear, onSeen, onHome }: { l: Layout; still: boolean; progress: Progress; today: string; /** Off after one more lie of a kind; null when there's none to find. */ onHunt(trick: Trick): (() => void) | null; /** Puts one on; "none": nothing, by choice; null: whatever the season brings. */ onWear(id: LookId | "none" | null): void; onSeen(): void; onHome(): void }) {
   const loaded = useSciFi();
   const later = useLater();
   const worn = wornOn(progress, today);
@@ -38,6 +40,8 @@ export function Looks({ l, still, progress, today, onWear, onSeen, onHome }: { l
   const p = look ? lookProgress(look, progress) : null;
   // The season's is there to wear, too, before it's earned.
   const has = !look || p!.earned || inItsDays(look, today);
+  // One you haven't earned, for a kind of lie: there's a hunt for it.
+  const go = useMemo(() => (look?.trick && !has ? onHunt(look.trick) : null), [look?.trick, has]); // eslint-disable-line react-hooks/exhaustive-deps
   const eye = s ? 58 : 84;
   const room = s ? 46 : 70;
   const fit = fitted(eye, look?.up ?? 0, room);
@@ -80,6 +84,12 @@ export function Looks({ l, still, progress, today, onWear, onSeen, onHome }: { l
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.cx - ooWidth(fit.eye) / 2, top: feet - fit.eye, transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [-3.5, 3.5] }) }] }}>
         <Oo size={fit.eye} still={still} mood={mood} wear={at} color={has ? undefined : LOCKED.oo} ink={has ? null : LOCKED.ink} />
       </Animated.View>
+
+      {go && look?.trick ? (
+        <View pointerEvents="box-none" style={{ position: "absolute", right: l.w - l.left - l.cw + 20, top: feet - fit.eye / 2 - 17 }}>
+          <HuntPill trick={look.trick} color={N.hue.violet} onPress={go} />
+        </View>
+      ) : null}
 
       <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, top: words, bottom: 0 }}>
         <View pointerEvents="none" accessible accessibilityLiveRegion="polite" style={{ marginLeft: l.left + 22, width: l.cw - 44, minHeight: wordsH, alignItems: "center" }}>

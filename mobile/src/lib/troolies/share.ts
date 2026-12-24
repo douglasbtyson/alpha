@@ -19,8 +19,10 @@ export function commas(n: number): string {
   return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ",");
 }
 
-export function flightText(day: string, r: DayResult, streak: number): string {
+/** `fooled`: the pictures of the stories that got you, which give away nothing but where to be careful. */
+export function flightText(day: string, r: DayResult, streak: number, fooled: readonly string[] = []): string {
   const lines = [`Troolies flight ${flightNumber(day)}, ${planetOf(day).name} · ${commas(r.score)} points`, r.row ?? r.grid, `Spheres ${spheresText(r.lit)}`];
+  if (fooled.length) lines.push(`Fooled by ${fooled.join(" ")}`);
   if (streak > 1) lines.push(`${streak} days in a row`);
   lines.push("Beat that.");
   return lines.join("\n");

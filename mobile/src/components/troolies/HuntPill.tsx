@@ -1,0 +1,33 @@
+import { Pressable, StyleSheet, Text } from "react-native";
+import { useSciFi } from "../../lib/fonts";
+import { mix, withAlpha } from "../../lib/glass";
+import type { Trick } from "../../lib/troolies/types";
+import { TRICKS } from "../../lib/troolies/tricks";
+import { feel } from "./feel";
+import { sciFi } from "./look";
+
+/** Off after one more lie of a kind, for the look it earns: a flight with one of them hidden on it. */
+export function HuntPill({ trick, color, onPress }: { trick: Trick; color: string; onPress(): void }) {
+  const loaded = useSciFi();
+  return (
+    <Pressable
+      onPress={() => {
+        feel.tap();
+        onPress();
+      }}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel={`Hunt one: ${TRICKS[trick].many}`}
+      accessibilityHint="Starts a flight with one hidden on it"
+      style={({ pressed }) => [styles.pill, { borderColor: color, backgroundColor: mix("#0b1220", color, 0.34), boxShadow: `0px 0px 12px ${withAlpha(color, 0.45)}, 0px 3px 0px ${mix(color, "#000000", 0.6)}`, transform: [{ translateY: pressed ? 2 : 0 }] }]}
+    >
+      <Text allowFontScaling={false} style={[sciFi(loaded, 0.7), { color: "#ffffff", fontSize: 12 }]}>
+        HUNT ONE
+      </Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  pill: { height: 34, borderRadius: 17, borderWidth: 1.4, paddingHorizontal: 13, justifyContent: "center" },
+});

@@ -44,16 +44,21 @@ export const PEEK = 0.84;
 
 const forTrick = (trick: Trick, goal: number, id: LookId, up: number, name: string, line: string, show?: number): Look => ({ id, name, line, trick, goal, have: (p) => p.tricks[trick]?.[0] ?? 0, up, show });
 
-/** One for each trick, in the tricks' own order. The rarer a trick is among the stories, the fewer it takes. */
+/**
+ * One for each trick, in the tricks' own order. The rarer a trick is among the stories, the fewer it
+ * takes, but for the commonest of all, which is there to earn first. Flying a few kinds of players
+ * through the deck, one new look comes about every other day in the first week, and the last of them
+ * after about two months of daily flights (two weeks for someone who plays all day).
+ */
 export const TRICK_LOOKS: readonly Look[] = [
   forTrick("old", 2, "paper", 0.68, "Yesterday’s Paper", "All the news that’s fit to wear."),
-  forTrick("swapped", 3, "specs", 0.02, "3D Specs", "So that’s what was in the picture.", 1.02),
-  forTrick("ai", 4, "third", 0.66, "One Eye Too Many", "AI does love to add extras."),
-  forTrick("joke", 3, "nose", 0, "The Honker", "It was a joke. Honk.", 1),
+  forTrick("swapped", 4, "specs", 0.02, "3D Specs", "So that’s what was in the picture.", 1.02),
+  forTrick("ai", 6, "third", 0.66, "One Eye Too Many", "AI does love to add extras."),
+  forTrick("joke", 4, "nose", 0, "The Honker", "It was a joke. Honk.", 1),
   forTrick("half", 3, "patch", 0.06, "Half the Picture", "There’s always another side.", 0.97),
   forTrick("numbers", 3, "beanie", 0.7, "The Bean Counter", "Does its own math."),
-  forTrick("quote", 2, "stache", 0, "Curly Quotes", "“I never said that.”", 1.22),
-  forTrick("madeup", 5, "lashes", 0.22, "All Made Up", "Woke up like this. Allegedly.", 1.08),
+  forTrick("quote", 3, "stache", 0, "Curly Quotes", "“I never said that.”", 1.22),
+  forTrick("madeup", 2, "lashes", 0.22, "All Made Up", "Woke up like this. Allegedly.", 1.08),
   forTrick("stretched", 5, "tall", 1.3, "The Tall Tale", "Taller every time you tell it."),
   forTrick("scam", 2, "bait", 0.44, "Gone Phishing", "Not biting.", 1.2),
 ];
@@ -64,9 +69,9 @@ export const FEAT_LOOKS: readonly Look[] = [
   { id: "monocle", name: "On the Dot", line: "Precisely, old chap.", how: "Land a Time Warp on the exact year.", goal: 1, have: (p) => p.exacts, up: 0.28, show: 1.24 },
   { id: "flames", name: "Hot Streak", line: "Too fast for the lies.", how: "Get 15 right in one Rush.", best: true, goal: 15, have: (p) => p.best.rushRight, up: 0.95 },
   { id: "crown", name: "Nothing Gets By", line: "Royally hard to fool.", how: "Land a perfect flight.", goal: 1, have: (p) => p.perfects, up: 0.62 },
-  { id: "moon", name: "In Orbit", line: "Always comes back around.", how: "Fly 7 days in a row.", best: true, goal: 7, have: (p) => p.streak.best, up: 0.16 },
+  { id: "moon", name: "In Orbit", line: "Always comes back around.", how: "Fly 3 days in a row.", best: true, goal: 3, have: (p) => p.streak.best, up: 0.16 },
   { id: "rings", name: "Grand Tour", line: "Seven days, seven planets.", how: "Fly on all seven days of the week.", goal: 7, have: (p) => planetsSeen(p.days).size, up: 0.02 },
-  { id: "helmet", name: "Deep Space", line: "There’s a lot of truth out there.", how: "Uncover 100 stories.", goal: 100, have: (p) => Object.keys(p.met).length, up: 0.76, show: 1.2 },
+  { id: "helmet", name: "Deep Space", line: "There’s a lot of truth out there.", how: "Uncover 150 stories.", goal: 150, have: (p) => Object.keys(p.met).length, up: 0.76, show: 1.2 },
   { id: "sleuth", name: "Case Closed", line: "Knows every trick in the book.", how: "Earn the look for all ten tricks.", goal: TRICK_LOOKS.length, have: (p) => TRICK_LOOKS.filter((k) => p.looks.includes(k.id)).length, up: 0.58, show: 1.1 },
   { id: "santa", name: "Checking It Twice", line: "Naughty, nice, or troo?", how: "Land a flight December 18 to 26.", goal: 1, have: (p) => (p.looks.includes("santa") ? 1 : 0), days: ["12-18", "12-26"], up: 0.56 },
   { id: "party", name: "3, 2, Troo!", line: "Same time next year?", how: "Land a flight December 30 to January 2.", goal: 1, have: (p) => (p.looks.includes("party") ? 1 : 0), days: ["12-30", "01-02"], up: 1.15 },
@@ -144,11 +149,14 @@ export function nextLook(p: Counted): { look: Look; left: number } | null {
   return first ? { look: first.look, left: first.left } : null;
 }
 
+/** What `n` lies of a kind are called: "scam", "half-truths", "pieces of old news". */
+const lies = (t: Trick, n: number) => (n === 1 ? TRICKS[t].one : t === "old" ? "pieces of old news" : t === "scam" ? "scams" : TRICKS[t].many);
+
 /** What it still takes, in a line. */
 export function toEarn(k: Look, p: Counted): string {
   const { have, goal } = lookProgress(k, p);
   const left = goal - have;
-  if (k.trick) return `Catch ${left}${have ? " more" : ""} “${TRICKS[k.trick].name}” ${left === 1 ? "lie" : "lies"}.`;
+  if (k.trick) return `Catch ${left}${have ? " more" : ""} ${lies(k.trick, left)}.`;
   return goal > 1 && have ? `${k.how} ${k.best ? "Best so far:" : "So far:"} ${have}.` : k.how!;
 }
 

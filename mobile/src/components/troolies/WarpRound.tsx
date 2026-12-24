@@ -221,10 +221,13 @@ function Verdict({ text, good, still }: { text: string; good: boolean; still: bo
   );
 }
 
+/** How big the arrows at the ruler's ends are, and how far from its edges (points). */
+const NUDGE = { size: 40, edge: 10 };
+
 /** One year back or forward, at the ruler's ends. */
 function Nudge({ side, onPress }: { side: "left" | "right"; onPress(): void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={side === "left" ? "One year earlier" : "One year later"} hitSlop={8} style={({ pressed }) => [styles.nudge, side === "left" ? { left: 10 } : { right: 10 }, { opacity: pressed ? 0.55 : 1 }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={side === "left" ? "One year earlier" : "One year later"} hitSlop={8} style={({ pressed }) => [styles.nudge, side === "left" ? { left: NUDGE.edge } : { right: NUDGE.edge }, { opacity: pressed ? 0.55 : 1 }]}>
       <Text allowFontScaling={false} style={styles.nudgeMark}>
         {side === "left" ? "‹" : "›"}
       </Text>
@@ -290,6 +293,8 @@ const Ruler = memo(function Ruler({ v, from, to, per, width, reach, guess, answe
   );
   // Half a year past the last one that counts, so its mark is well inside.
   const half = (reach + 0.5) * per;
+  // The years between the arrows: each number fades before it would go under one.
+  const clear = (width / 2 - NUDGE.edge - NUDGE.size - 20) / per;
   const tint = answer === null || close ? GOLD : LOST;
   const lit = <View style={[styles.lit, { width: half * 2, borderColor: withAlpha(tint, 0.75), backgroundColor: withAlpha(tint, 0.2) }]} />;
   return (
@@ -304,9 +309,9 @@ const Ruler = memo(function Ruler({ v, from, to, per, width, reach, guess, answe
           return <View key={y} style={{ position: "absolute", left: i * per - 0.75, top: big ? 22 : 30, width: 1.5, height: big ? 22 : 12, borderRadius: 1, backgroundColor: withAlpha(big ? "#ffffff" : N.text2, big ? 0.85 : 0.4) }} />;
         })}
         {[...labels].map((y) => (
-          <Text key={y} allowFontScaling={false} style={[sciFi(loaded, 0.4), { position: "absolute", left: (y - from) * per - 40, top: 51, width: 80, textAlign: "center", color: N.text2, fontSize: 12 }]}>
+          <Animated.Text key={y} allowFontScaling={false} style={[sciFi(loaded, 0.4), { position: "absolute", left: (y - from) * per - 40, top: 51, width: 80, textAlign: "center", color: N.text2, fontSize: 12, opacity: v.interpolate({ inputRange: [y - clear - 1.2, y - clear, y + clear, y + clear + 1.2], outputRange: [0, 1, 1, 0], extrapolate: "clamp" }) }]}>
             {y}
-          </Text>
+          </Animated.Text>
         ))}
         {guess !== null && guess !== answer ? flag(guess, answer === null ? "#ffffff" : tint, "YOU") : null}
       </Animated.View>
@@ -322,6 +327,6 @@ const styles = StyleSheet.create({
   pill: { marginTop: 8, borderRadius: 18, borderWidth: 1.4, paddingHorizontal: 16, paddingVertical: 5, backgroundColor: withAlpha("#0b1220", 0.88) },
   verdict: { textAlign: "center", fontSize: 17, lineHeight: 24, fontWeight: "800" },
   lit: { position: "absolute", left: 0, top: 16, height: 34, borderRadius: 9, borderWidth: 1.4 },
-  nudge: { position: "absolute", top: 18, width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", borderWidth: 1.2, borderColor: withAlpha(N.accent, 0.6), backgroundColor: withAlpha("#0b1220", 0.85) },
+  nudge: { position: "absolute", top: 18, width: NUDGE.size, height: NUDGE.size, borderRadius: NUDGE.size / 2, alignItems: "center", justifyContent: "center", borderWidth: 1.2, borderColor: withAlpha(N.accent, 0.6), backgroundColor: withAlpha("#0b1220", 0.85) },
   nudgeMark: { color: N.accent, fontSize: 25, lineHeight: 28, fontWeight: "700", marginTop: -2 },
 });

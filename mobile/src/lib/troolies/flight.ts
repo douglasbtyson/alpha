@@ -5,7 +5,7 @@
  */
 import { seeded } from "../stars";
 import { DAY_PLANETS, planetOf, planetsSeen, routeOf, stopsOf, weekday, type PlanetId } from "./days";
-import type { Claim, Deck, StopKind, Story, Trio } from "./types";
+import type { Claim, Deck, StopKind, Story, Trick, Trio } from "./types";
 
 /** The day of the first flight: Christmas Eve 2026. */
 export const FIRST_DAY = "2026-12-24";
@@ -284,10 +284,11 @@ export function freePlanet(days: Record<string, unknown>, rand: () => number, la
 /**
  * A free flight, along the route of `planet`, with stories you haven't met first. With `day`, it opens
  * with a rematch: the claim that fooled you longest ago and hasn't been won back. `find`: a story
- * you're out to find, which is on it whatever else is.
+ * you're out to find, which is on it whatever else is; with `hide`, somewhere along the way, and
+ * never the first of its kind if there's another.
  */
-export function freeFlight(deck: Deck, { planet = null, day, find, ...how }: Picking & { planet?: PlanetId | null; day?: string; find?: Story }): Story[] {
-  const { met, month, soon } = how;
+export function freeFlight(deck: Deck, { planet = null, day, find, hide = false, ...how }: Picking & { planet?: PlanetId | null; day?: string; find?: Story; hide?: boolean }): Story[] {
+  const { met, month, rand, soon } = how;
   const free = <T extends Story>(list: readonly T[]) => list.filter((s) => inSeason(s, month) && !spoils(s, soon));
   const pick = <T extends Story>(list: readonly T[], kind: StopKind): T[] => {
     const need = stopsOf(planet, kind);
@@ -295,10 +296,22 @@ export function freeFlight(deck: Deck, { planet = null, day, find, ...how }: Pic
     const picks = inPlayOrder(ok.length >= need ? ok : list, how).slice(0, need);
     return find?.kind === kind ? [find as T, ...picks.filter((s) => s.id !== find.id)].slice(0, Math.max(1, picks.length)) : picks;
   };
-  const [again] = find?.kind === "claim" ? [find] : day ? free(deck.claims).filter((s) => isRematch(met[s.id], day)).sort((a, b) => (met[a.id]!.last < met[b.id]!.last ? -1 : 1)) : [];
+  const [again] = find?.kind === "claim" && !hide ? [find] : day ? free(deck.claims).filter((s) => isRematch(met[s.id], day)).sort((a, b) => (met[a.id]!.last < met[b.id]!.last ? -1 : 1)) : [];
   const picked = pick(deck.claims, "claim");
   const claims = mixed(again ? [again, ...picked.filter((s) => s !== again)].slice(0, picked.length) : picked, () => inPlayOrder(free(deck.claims), how)).sort((a, b) => Number(b === again) - Number(a === again) || byLevel(a, b));
-  return routed({ claim: claims, trio: pick(deck.trios, "trio"), warp: pick(deck.warps, "warp"), boss: pick(deck.bosses, "boss") }, planet);
+  const tucked = <T extends Story>(list: T[]): T[] => {
+    const rest = list.filter((s) => s !== find);
+    if (!hide || rest.length === list.length || !rest.length) return list;
+    rest.splice(1 + Math.floor(rand() * rest.length), 0, find as T);
+    return rest;
+  };
+  return routed({ claim: tucked(claims), trio: tucked(pick(deck.trios, "trio")), warp: pick(deck.warps, "warp"), boss: pick(deck.bosses, "boss") }, planet);
+}
+
+/** A lie of one kind to go after, for the look it earns: one you haven't met if there's one left, and none that's on the next week's flights. Null when there's none. */
+export function quarry(deck: Deck, trick: Trick, how: Picking): Story | null {
+  const of = [...deck.claims, ...deck.trios].filter((s) => s.trick === trick && inSeason(s, how.month) && !spoils(s, how.soon));
+  return inPlayOrder<Claim | Trio>(of, how)[0] ?? null;
 }
 
 /** The claims for a Rush: short ones, the ones you haven't met first within each step up in difficulty. */

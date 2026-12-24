@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, Share, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import type { DayPlanet } from "../../lib/troolies/days";
@@ -9,17 +9,19 @@ import { lookProgress, newLooks, nextLook, toEarn } from "../../lib/troolies/loo
 import { gridOf, habits, rankOf, rowOf, streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas, flightText } from "../../lib/troolies/share";
 import { TRICKS } from "../../lib/troolies/tricks";
-import type { Trick } from "../../lib/troolies/types";
+import { headlineOf, type Story, type Trick } from "../../lib/troolies/types";
 import { ACT } from "./Act";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
 import { Close } from "./Hud";
-import { GOLD, LIE, LOCKED, LOST, MAX_TEXT, N, SPHERE_COLORS, ball, glowText, sciFi } from "./look";
+import { HuntPill } from "./HuntPill";
+import { GOLD, LIE, LOCKED, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, ball, girth, glowText, numerals, sciFi } from "./look";
 import { bounce, from01, useArrive, useLater, useRolling } from "./motion";
 import { Dots, NewLooks } from "./NewLooks";
 import { Oo, ooWidth, upOf } from "./Oo";
+import { Pilot } from "./Pilot";
 import { SmallPlanet, skinOf } from "./Planet";
 import { RankBar } from "./RankBar";
 import { StoryRow } from "./StoryRow";
@@ -36,10 +38,11 @@ export interface Next {
 }
 
 /**
- * The landing: how the flight went, and why to fly again. The spheres still lit pay out one by one and
- * the score settles against your best; then the rank fills, with the look Oo is nearest to under it,
- * and every story flown past to read again. With no sphere left it's a crash. The buttons stay put
- * along the bottom, and tomorrow's planet over them.
+ * The landing: how the flight went, and why to fly again. Oo comes down on the word over it all, and
+ * takes a bow after a perfect flight. The spheres still lit pay out one by one and the score settles
+ * against your best; then the pictures of what you flew past, with the ones that fooled you marked, the
+ * rank, the look Oo is nearest to (with a hunt for what it takes), and every story to read again. With no
+ * sphere left it's a crash. The buttons stay put along the bottom, and tomorrow's planet over them.
  */
 export function Landing({
   l,
@@ -50,6 +53,7 @@ export function Landing({
   again,
   coming,
   onAgain,
+  onHunt,
   onLooks,
   onHome,
 }: {
@@ -63,6 +67,8 @@ export function Landing({
   /** After a day's flight, the next one. */
   coming: Next | null;
   onAgain(): void;
+  /** Off after one more lie of a kind; null when there's none to find. */
+  onHunt(trick: Trick): (() => void) | null;
   onLooks(): void;
   onHome(): void;
 }) {
@@ -93,6 +99,15 @@ export function Landing({
   }, [progress, run]);
   const looks = useMemo(() => newLooks(before, progress), []); // eslint-disable-line react-hooks/exhaustive-deps
   const seen = useRef(false);
+  // A picture tapped goes down to its story, open.
+  const page = useRef<ScrollViewInstance>(null);
+  const [opened, setOpened] = useState<number | null>(null);
+  const tops = useRef<{ list: number; rows: number[] }>({ list: 0, rows: [] });
+  const reread = (i: number) => {
+    feel.tap();
+    setOpened(i);
+    page.current?.scrollTo({ y: Math.max(0, tops.current.list + (tops.current.rows[i] ?? 0) - l.hud.y - l.hud.h - 16), animated: !calm });
+  };
 
   useEffect(() => {
     if (seen.current) return;
@@ -114,15 +129,18 @@ export function Landing({
       );
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const share = () => void Share.share({ message: flightText(run.day, { score: total, lit, grid: gridOf(run.marks), row: rowOf(run) }, run.mode === "daily" ? streak : 0) }).catch(() => {});
+  const share = () => void Share.share({ message: flightText(run.day, { score: total, lit, grid: gridOf(run.marks), row: rowOf(run) }, run.mode === "daily" ? streak : 0, run.marks.flatMap((m, i) => (m.ok ? [] : (run.stops[i]?.emoji ?? [])))) }).catch(() => {});
   const orb = l.small ? 46 : 56;
   const wide = l.cw - 48;
-  const headY = l.hud.y + (l.small ? 34 : 48);
+  // Oo stands on the word, with room for a hat under the iPhone's own corner of the screen.
+  const pilot = l.small ? { eye: 28, room: 16 } : { eye: 40, room: 27 };
+  const headY = l.hud.y + (l.small ? 46 : 64);
   const short = before.best.flight - total;
   const plate = coming ? (l.small ? COMING_H.small : COMING_H.tall) + 16 : 0;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Animated.ScrollView
+        ref={page}
         style={StyleSheet.absoluteFill}
         onScroll={scrolled.onScroll}
         scrollEventThrottle={scrolled.scrollEventThrottle}
@@ -130,6 +148,9 @@ export function Landing({
         showsVerticalScrollIndicator={false}
       >
         <View style={{ alignItems: "center" }}>
+          <View pointerEvents="box-none" style={{ position: "absolute", top: 5 - pilot.eye, left: 0, right: 0 }}>
+            <Pilot how={flawless ? "perfect" : crashed ? "crashed" : "landed"} {...pilot} cheer={cheer || Boolean(again)} still={still} />
+          </View>
           <Down crashed={crashed} still={still}>
             <BigType text={flawless ? "PERFECT" : crashed ? "CRASH-LANDED" : "LANDED"} size={crashed ? (l.small ? 27 : 30) : l.small ? 38 : 46} color={flawless ? GOLD : crashed ? LOST : N.accent} />
           </Down>
@@ -152,21 +173,21 @@ export function Landing({
             })}
           </View>
           <Text allowFontScaling={false} accessibilityLabel={`${total} points`} style={[sciFi(loaded, 1), { color: "#ffffff", fontSize: l.small ? 42 : 52, lineHeight: l.small ? 52 : 64 }, glowText(GOLD, 18, 0.65, { top: crashed ? -14 : 2 })]}>
-            {commas(score)}
+            {numerals(score)}
           </Text>
           <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.right}>
             {`${run.stops.length - missed} of ${run.stops.length} right${row > 2 ? ` · ${row} in a row` : ""}`}
           </Text>
           <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.best, best ? { color: GOLD } : null]}>
-            {before.flights === 0 ? "That’s the score to beat." : best ? "Your best flight yet!" : short ? `${commas(short)} short of your best` : "Level with your best"}
+            {before.flights === 0 ? "That’s the score to beat." : best ? "Your best flight yet!" : flawless ? "Take a bow." : short ? `${commas(short)} short of your best` : "Level with your best"}
           </Text>
           {cheer && (best || flawless || up) && !still ? <Burst x={wide / 2} y={l.small ? 150 : 190} reach={wide * 0.6} color={GOLD} count={34} rings={2} still={still} seed={total} ms={1600} /> : null}
         </View>
 
-        <Animated.View style={{ opacity: more, transform: [{ translateY: from01(more, 30, 0) }] }}>
-          <Text allowFontScaling={false} accessibilityElementsHidden importantForAccessibility="no" style={{ fontSize: 21, letterSpacing: 3, textAlign: "center", marginTop: 10 }}>
-            {rowOf(run)}
-          </Text>
+        <Animated.View style={{ opacity: more, transform: [{ translateY: from01(more, 30, 0) }] }} onLayout={(e) => (tops.current.list = e.nativeEvent.layout.y + headY)}>
+          <View style={{ flexDirection: "row", justifyContent: "center", gap: PAST.gap, marginTop: 13 }}>
+            {run.marks.map((m, i) => (run.stops[i] ? <Past key={m.id} story={run.stops[i]!} ok={m.ok} size={Math.min(PAST.size, (wide - PAST.gap * (run.marks.length - 1)) / run.marks.length)} onPress={() => reread(i)} /> : null))}
+          </View>
           <View style={{ marginTop: 14 }}>
             {up ? (
               <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.up}>
@@ -176,7 +197,7 @@ export function Landing({
             <RankBar points={progress.points} from={before.points} width={wide} still={still} delay={PAY.first + lit * PAY.apart + 500} />
           </View>
           <View style={{ marginTop: 18, gap: 16 }}>
-            {looks.length ? <NewLooks looks={looks} still={still} delay={PAY.first + lit * PAY.apart + 900} onAll={onLooks} /> : <Nearest progress={progress} onOpen={onLooks} />}
+            {looks.length ? <NewLooks looks={looks} still={still} delay={PAY.first + lit * PAY.apart + 900} onAll={onLooks} /> : <Nearest progress={progress} onHunt={onHunt} onOpen={onLooks} />}
             {weak || strong ? (
               <Pane color={N.hue.violet} pad={15} depth={18}>
                 <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.cardTitle}>
@@ -193,7 +214,11 @@ export function Landing({
           </Text>
           {run.marks.map((m, i) => {
             const s = run.stops[i];
-            return s ? <StoryRow key={m.id} story={s} ok={m.ok} /> : null;
+            return s ? (
+              <View key={m.id} onLayout={(e) => (tops.current.rows[i] = e.nativeEvent.layout.y)}>
+                <StoryRow key={opened === i ? "open" : "shut"} story={s} ok={m.ok} open={opened === i} />
+              </View>
+            ) : null;
           })}
           <GlassButton title="BACK TO THE START" quiet color={N.hue.sky} onPress={onHome} style={{ marginTop: 22 }} />
         </Animated.View>
@@ -233,43 +258,71 @@ function Down({ crashed, still, children }: { crashed: boolean; still: boolean; 
   return <Animated.View style={{ opacity: from01(v, 0, 1), transform: [{ translateY: from01(v, crashed ? -120 : -34, 0, true) }, { rotate: crashed ? v.interpolate({ inputRange: [0, 1], outputRange: ["16deg", "-4deg"] }) : "0deg" }] }}>{children}</Animated.View>;
 }
 
-/** The look Oo is nearest to, only its shape until it's yours, and what it still takes. */
-function Nearest({ progress, onOpen }: { progress: Progress; onOpen(): void }) {
+/** The pictures of what was flown past: how big at most, and how far apart (points). */
+const PAST = { size: 37, gap: 7 };
+
+/** One story flown past, as its picture: in gold if you got it, in violet with a ✕ if it got you. Tap it for its story. */
+function Past({ story, ok, size, onPress }: { story: Story; ok: boolean; size: number; onPress(): void }) {
+  const color = ok ? WON : LOST;
+  return (
+    <Pressable onPress={onPress} hitSlop={{ top: 8, bottom: 8, left: PAST.gap / 2, right: PAST.gap / 2 }} accessibilityRole="button" accessibilityLabel={`${headlineOf(story)} ${ok ? "You got it." : "It fooled you."}`} accessibilityHint="Shows its story again" style={({ pressed }) => [{ width: size, height: size, borderRadius: size / 2, alignItems: "center", justifyContent: "center", borderWidth: ok ? 1.2 : 1.8, borderColor: withAlpha(color, ok ? 0.7 : 1), backgroundColor: mix("#0b1220", color, ok ? 0.1 : 0.32), transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
+      <Text allowFontScaling={false} style={[{ fontSize: size * 0.5, lineHeight: size * 0.66, textAlign: "center" }, girth(story)]}>
+        {story.emoji}
+      </Text>
+      {ok ? null : (
+        <View pointerEvents="none" style={[styles.got, { backgroundColor: LOST }]}>
+          <Text allowFontScaling={false} style={styles.gotMark}>
+            ✕
+          </Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+/** The look Oo is nearest to, only its shape until it's yours, what it still takes, and a hunt for that. */
+function Nearest({ progress, onHunt, onOpen }: { progress: Progress; onHunt(trick: Trick): (() => void) | null; onOpen(): void }) {
   const loaded = useSciFi();
   const near = nextLook(progress);
+  const trick = near?.look.trick;
+  // (Which lie it is, is settled once.)
+  const go = useMemo(() => (trick ? onHunt(trick) : null), [trick]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!near) return null;
   const { look, left } = near;
   const eye = 25;
+  const color = left === 1 ? GOLD : N.hue.sky;
   const { have, goal } = lookProgress(look, progress);
   return (
-    <Pressable
-      onPress={() => {
-        feel.tap();
-        onOpen();
-      }}
-      accessibilityRole="button"
-      accessibilityLabel={`Oo’s next look. ${toEarn(look, progress)}`}
-      accessibilityHint="Opens all of Oo’s looks"
-    >
-      <Pane color={left === 1 ? GOLD : N.hue.sky} pad={0} depth={18}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 17, paddingHorizontal: 17, paddingTop: 11 + upOf(look.id) * eye * 0.5, paddingBottom: 13 }}>
+    <Pane color={color} pad={0} depth={18}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 17, paddingRight: 15 }}>
+        <Pressable
+          onPress={() => {
+            feel.tap();
+            onOpen();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={`Oo’s next look. ${toEarn(look, progress)}`}
+          accessibilityHint="Opens all of Oo’s looks"
+          style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 17, paddingTop: 11 + upOf(look.id) * eye * 0.5, paddingBottom: 13, opacity: pressed ? 0.7 : 1 })}
+        >
           <View style={{ width: ooWidth(eye) }}>
             <Oo size={eye} still wear={look.id} thick={false} color={LOCKED.oo} ink={LOCKED.ink} />
           </View>
           <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-              <Text maxFontSizeMultiplier={1.1} style={[sciFi(loaded, 1.2), { color: left === 1 ? GOLD : N.hue.sky, fontSize: 11.5 }]}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <Text maxFontSizeMultiplier={1.1} style={[sciFi(loaded, 1.2), { color, fontSize: 11.5 }]}>
                 {left === 1 ? "ONE TO GO" : "NEXT LOOK"}
               </Text>
-              {goal > 1 ? <Dots have={have} goal={goal} size={6.5} color={left === 1 ? GOLD : N.hue.sky} /> : null}
+              {goal > 1 ? <Dots have={have} goal={goal} size={6.5} color={color} /> : null}
             </View>
             <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.cardTitle, { marginTop: 4 }]}>
               {toEarn(look, progress)}
             </Text>
           </View>
-        </View>
-      </Pane>
-    </Pressable>
+        </Pressable>
+        {go && trick ? <HuntPill trick={trick} color={color} onPress={go} /> : null}
+      </View>
+    </Pane>
   );
 }
 
@@ -326,4 +379,6 @@ const styles = StyleSheet.create({
   nextRule: { color: N.text2, fontSize: 13.5, lineHeight: 18, fontWeight: "600" },
   day: { position: "absolute", right: 14, top: -10, paddingHorizontal: 9, height: 21, borderRadius: 10.5, borderWidth: 1.2, backgroundColor: "#12101f", justifyContent: "center" },
   section: { color: N.text2, fontSize: 12.5, marginTop: 26, marginBottom: 2 },
+  got: { position: "absolute", right: -4, top: -5, width: 16, height: 16, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  gotMark: { color: "#1a1030", fontSize: 9.5, lineHeight: 13, fontWeight: "900" },
 });

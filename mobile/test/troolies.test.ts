@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { storiesOf, storyOf, withKinds } from "../src/lib/troolies/deck";
 import { DAY_PLANETS, ROUTE, ROUTES, paysOn, planetBy, planetOf, planetsSeen, ruleAt, stopsOf, type PlanetId } from "../src/lib/troolies/days";
 import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/lines";
-import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, isRematch, nextFlight, rushClaims, seedOf, shortDay, shuffled, stopsBefore, unstreaked, whoseFlight, type Met } from "../src/lib/troolies/flight";
+import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, isRematch, nextFlight, quarry, rushClaims, seedOf, shortDay, shuffled, stopsBefore, unstreaked, whoseFlight, type Met } from "../src/lib/troolies/flight";
 import { aboard, RUSH, SCORE, afterAnswer, answer, armed, blown, boom, canRush, finalScore, canStar, inARow, isDark, jokeMs, landed, lastStar, multiplier, perfect, quickness, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { bossSpots, layoutFor, trioTops, claimSize, COLUMN, wordWidth } from "../src/lib/troolies/layout";
 import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
@@ -198,6 +198,26 @@ describe("picking a Troolies flight", () => {
       expect(f.filter((x) => x.id === id)).toHaveLength(1);
       expect(new Set(f.map((x) => x.id)).size).toBe(f.length);
     }
+    // What there is to hunt: a lie of that kind, one you haven't met first, never one that's on its way in the days' flights.
+    const lies = storiesOf(deck).filter((x): x is Claim | Trio => (x.kind === "claim" || x.kind === "trio") && x.trick === "madeup");
+    const hunt = (met: Record<string, Met>, soon?: Map<string, number>) => quarry(deck, "madeup", { met, month: 1, rand: seeded(2), soon });
+    expect(lies).toContain(hunt({}));
+    const [left, ...known] = lies;
+    expect(hunt(Object.fromEntries(known.map((x) => [x.id, { n: 1, ok: 1, last: "2026-12-30" }])))).toBe(left);
+    expect(hunt({}, new Map(known.map((x) => [x.id, 1])))).toBe(left);
+    expect(hunt({}, new Map(lies.map((x) => [x.id, 1])))).toBeNull();
+    // A hunted lie is somewhere along the way: never the first of its kind when there's another, and not always in the same place.
+    for (const id of ["c21", "t5"]) {
+      const quarry = storyOf(deck, id)!;
+      const at = [1, 2, 3, 4, 5, 6].map((n) => {
+        const f = freeFlight(deck, { met: {}, month: 1, rand: seeded(n), day: today, find: quarry, hide: true });
+        expect(f.map((x) => x.kind)).toEqual([...ROUTE]);
+        expect(f.filter((x) => x.id === id)).toHaveLength(1);
+        return f.filter((x) => x.kind === quarry.kind).indexOf(quarry);
+      });
+      expect(Math.min(...at), id).toBeGreaterThan(0);
+      if (quarry.kind === "claim") expect(new Set(at).size).toBeGreaterThan(1);
+    }
     // One under way takes it on in place of the next of its kind, or as one stop more; what's been flown stays.
     const run = { ...startRun("free", today, freeFlight(deck, { met: {}, month: 1, rand: seeded(3) })), at: 4 };
     const kinds = (r: Run) => r.stops.map((x) => x.kind);
@@ -207,6 +227,13 @@ describe("picking a Troolies flight", () => {
     expect(kinds(with1)).toEqual([...ROUTE]);
     expect(with1.stops[5]).toBe(other("claim"));
     expect(with1.stops.slice(0, 5)).toEqual(run.stops.slice(0, 5));
+    // Hidden, it isn't simply the next.
+    for (const n of [1, 2, 3]) {
+      const from = { ...run, at: 0 };
+      const f = aboard(from, other("claim"), seeded(n));
+      expect(kinds(f)).toEqual([...ROUTE]);
+      expect(f.stops.filter((x) => x.kind === "claim").indexOf(other("claim") as Claim)).toBeGreaterThan(0);
+    }
     const late = { ...run, at: 7, part: { asked: 1, hits: 1, points: 150 } };
     expect(kinds(aboard(late, other("trio")))).toEqual([...ROUTE, "trio"]);
     expect(kinds(aboard({ ...run, at: 7 }, other("trio")))).toEqual([...ROUTE.slice(0, 7), "trio", "boss"]);
@@ -576,6 +603,8 @@ describe("what Troolies keeps", () => {
     expect([0, 999, 1000, 12345.4, 1234567].map(commas)).toEqual(["0", "999", "1,000", "12,345", "1,234,567"]);
     expect(flightText("2026-12-25", { score: 1840, lit: 3, grid: "🟢⚫" }, 2)).toBe("Troolies flight 2, LIE-DAY · 1,840 points\n🟢⚫\nSpheres 🔵🟢🟣\n2 days in a row\nBeat that.");
     expect(flightText("2026-12-24", { score: 90, lit: 0, grid: "⚫" }, 1)).not.toMatch(/in a row/);
+    // What got you goes along as its pictures, which give nothing away.
+    expect(flightText("2026-12-25", { score: 900, lit: 1, grid: "🟢⚫⚫" }, 0, ["🦈", "🍫"])).toMatch(/\nFooled by 🦈 🍫\nBeat that\.$/);
     expect(gridOf([{ id: "a", kind: "warp", ok: false, points: 0, off: 20 }, { id: "b", kind: "boss", ok: true, points: 0, hits: 2 }, { id: "c", kind: "trio", ok: false, points: 0 }])).toBe("⚫🟢⚫");
   });
 });
