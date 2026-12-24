@@ -87,7 +87,8 @@ export function Home({
   // From the top down, sharing out what room is left.
   const used = 44 + title * 1.3 + 30 + planet * 1.18 + 55 + 24 + 118 + 40;
   const gap = Math.max(6, Math.min(34, (room - used) / 7));
-  const y0 = l.hud.y + (s ? 34 : 40) + gap * 0.5;
+  // On an iPad there's room to spare: it all sits lower.
+  const y0 = l.hud.y + (s ? 34 : 40) + gap * 0.5 + Math.max(0, room - used - gap * 7) * 0.4;
   const y = {
     title: y0,
     tag: y0 + title * 1.34,
@@ -162,9 +163,9 @@ export function Home({
       </Animated.View>
 
       <View style={{ position: "absolute", left: l.left + 8, width: l.cw - 16, top: yMenu, flexDirection: "row", justifyContent: "space-evenly" }}>
-        <MenuOrb i={0} color={SPHERE_COLORS[0]} mark="60" title="RUSH" sub={progress.best.rush ? `Best ${progress.best.rush.toLocaleString("en-US")}` : "60 seconds"} label="Rush: as many as you can in 60 seconds" small={s} still={still} disabled={!rush} onPress={onRush} />
-        <MenuOrb i={1} color={SPHERE_COLORS[1]} mark="∞" title="FREE FLIGHT" sub={openFree ? `At stop ${openFree.at + 1}` : "Any time"} label={openFree ? "Go on with your free flight" : "Free flight: eight more stops, any time"} small={s} still={still} onPress={onFree} />
-        <MenuOrb i={2} color={SPHERE_COLORS[2]} mark="✦" title="MY SKY" sub={`${uncovered} of ${total}`} label={`My Sky: ${uncovered} of ${total} true stories uncovered`} small={s} still={still} onPress={onSky} />
+        <MenuOrb i={0} color={SPHERE_COLORS[0]} mark="60" title="RUSH" sub={progress.best.rush ? `Best ${progress.best.rush.toLocaleString("en-US")}` : "60 seconds"} label="Rush: as many as you can in 60 seconds" small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} disabled={!rush} onPress={onRush} />
+        <MenuOrb i={1} color={SPHERE_COLORS[1]} mark="∞" title="FREE FLIGHT" sub={openFree ? `At stop ${openFree.at + 1}` : "Any time"} label={openFree ? "Go on with your free flight" : "Free flight: eight more stops, any time"} small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} onPress={onFree} />
+        <MenuOrb i={2} color={SPHERE_COLORS[2]} mark="✦" title="MY SKY" sub={`${uncovered} of ${total}`} label={`My Sky: ${uncovered} of ${total} true stories uncovered`} small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} onPress={onSky} />
       </View>
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 34, bottom: Math.max(l.bottom, 14) + (s ? 0 : 8), opacity: low }}>
         <RankBar points={progress.points} width={l.cw - 68} still={still} />
@@ -174,7 +175,7 @@ export function Home({
 }
 
 /** One of the three spheres under the planet: where it goes is written in it and under it. */
-function MenuOrb({ i, color, mark, title, sub, label, small, still, disabled, onPress }: { i: number; color: string; mark: string; title: string; sub: string; label: string; small: boolean; still: boolean; disabled?: boolean; onPress(): void }) {
+function MenuOrb({ i, color, mark, title, sub, label, small, width, still, disabled, onPress }: { i: number; color: string; mark: string; title: string; sub: string; label: string; small: boolean; width: number; still: boolean; disabled?: boolean; onPress(): void }) {
   const loaded = useSciFi();
   const size = small ? 50 : 60;
   const v = useArrive(still, 1050 + i * 110, 700, true);
@@ -188,7 +189,7 @@ function MenuOrb({ i, color, mark, title, sub, label, small, still, disabled, on
       }}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => ({ width: 112, alignItems: "center", opacity: disabled ? 0.4 : pressed ? 0.75 : 1, paddingVertical: 4 })}
+      style={({ pressed }) => ({ width, alignItems: "center", opacity: disabled ? 0.4 : pressed ? 0.75 : 1, paddingVertical: 4 })}
     >
       <Animated.View style={{ transform: [{ scale: from01(v, 0, 1, true) }, { translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [-3, 3] }) }] }}>
         <View style={ball(color, size, 0.42)} />

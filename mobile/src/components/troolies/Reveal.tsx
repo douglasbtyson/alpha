@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Pressable, ScrollView, Share, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import type { Layout } from "../../lib/troolies/layout";
@@ -57,6 +57,7 @@ export function Reveal({
   const later = useLater();
   const drop = useRef(new Animated.Value(0)).current;
   const thud = useRef(new Animated.Value(0)).current;
+  const page = useRef<ScrollViewInstance>(null);
   const flip = useArrive(still, still ? 0 : 60, 420);
   const rest = useArrive(still, still ? 0 : 620, 520);
   useEffect(() => {
@@ -112,7 +113,15 @@ export function Reveal({
 
       <Animated.View style={[{ position: "absolute", left: l.left + 18, width: l.cw - 36, top: top + headH + (l.small ? 6 : 12), maxHeight: l.next.y - (top + headH) - (l.small ? 16 : 30) }, shift.pane]}>
         <Pane color={stamp.color} strong solid={0.86} pad={0} style={{ flexShrink: 1 }}>
-          <ScrollView style={{ maxHeight: l.next.y - (top + headH) - (l.small ? 18 : 32) }} contentContainerStyle={{ padding: l.small ? 16 : 20 }} showsVerticalScrollIndicator={false} bounces={false}>
+          <ScrollView
+            ref={page}
+            style={{ maxHeight: l.next.y - (top + headH) - (l.small ? 18 : 32) }}
+            contentContainerStyle={{ padding: l.small ? 16 : 20 }}
+            indicatorStyle="white"
+            // With the iPhone's larger text it can be taller than its glass: its bar shows for a moment to say so.
+            onContentSizeChange={() => page.current?.flashScrollIndicators?.()}
+            bounces={false}
+          >
             {said ? (
               <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.said, struck ? { textDecorationLine: "line-through", textDecorationColor: withAlpha(LIE, 0.9) } : null]}>
                 {said}

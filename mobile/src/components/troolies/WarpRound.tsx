@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
@@ -211,8 +211,8 @@ function Nudge({ side, onPress }: { side: "left" | "right"; onPress(): void }) {
   );
 }
 
-/** The tunnel: rings of light, one for each year (or few years) you pass, coming at you as time goes forward. */
-function Tunnel({ v, from, span, x, y, still }: { v: Animated.Value; from: number; span: number; x: number; y: number; still: boolean }) {
+/** The tunnel: rings of light, one for each year (or few years) you pass, coming at you as time goes forward. Drawn once: the year going by doesn't redraw it. */
+const Tunnel = memo(function Tunnel({ v, from, span, x, y, still }: { v: Animated.Value; from: number; span: number; x: number; y: number; still: boolean }) {
   const rings = useMemo(() => {
     const years = Math.max(1, Math.round(span / 28)) * DIAL.rings;
     const near = NEAR_AT.map((p) => nearness(p));
@@ -251,10 +251,10 @@ function Tunnel({ v, from, span, x, y, still }: { v: Animated.Value; from: numbe
       })}
     </View>
   );
-}
+});
 
-/** The ruler of years, sliding under a needle. */
-function Ruler({ v, from, to, per, width, guess, answer }: { v: Animated.Value; from: number; to: number; per: number; width: number; guess: number | null; answer: number | null }) {
+/** The ruler of years, sliding under a needle. Drawn once, like the tunnel. */
+const Ruler = memo(function Ruler({ v, from, to, per, width, guess, answer }: { v: Animated.Value; from: number; to: number; per: number; width: number; guess: number | null; answer: number | null }) {
   const loaded = useSciFi();
   const labels = useMemo(() => new Set(labeledYears(from, to)), [from, to]);
   const long = (to - from) * per;
@@ -286,7 +286,7 @@ function Ruler({ v, from, to, per, width, guess, answer }: { v: Animated.Value; 
       <View style={{ position: "absolute", left: width / 2 - 1.5, top: 14, width: 3, height: 34, borderRadius: 1.5, backgroundColor: GOLD, boxShadow: `0px 0px 10px ${withAlpha(GOLD, 0.95)}` }} />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   kicker: { color: GOLD, fontSize: 11, marginBottom: 6 },

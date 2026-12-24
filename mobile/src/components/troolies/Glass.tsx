@@ -140,6 +140,6 @@ export function GlassButton({
 const styles = StyleSheet.create({
   button: { height: 50, marginBottom: 5 },
   face: { borderRadius: 16 },
-  inner: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 18 },
+  inner: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 11 },
   title: { fontSize: 15.5 },
 });

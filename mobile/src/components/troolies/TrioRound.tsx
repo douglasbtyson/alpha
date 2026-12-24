@@ -38,6 +38,8 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
   const ooY = l.route + (l.small ? 12 : 20);
   const headTop = ooY + eye + (l.small ? 8 : 12);
   const headH = l.small ? 50 : 58;
+  // A long title is set smaller, to stay on its one line.
+  const titleSize = Math.min(l.small ? 20 : 23, (l.cw - 40 - headH - 8) / (story.title.length * 0.56));
   const h = l.small ? 86 : l.h > 800 ? 108 : 100;
   const tops = trioTops(l, headTop + headH, h);
   const orbSize = l.small ? 34 : 40;
@@ -102,7 +104,7 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
       <View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: headTop, height: headH, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 }}>
         <Bubble size={headH - 4} emoji={story.emoji} color={N.hue.violet} />
         <View style={{ flexShrink: 1 }}>
-          <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={[styles.title, l.small ? { fontSize: 20 } : null]}>
+          <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={[styles.title, { fontSize: titleSize }]}>
             {story.title}
           </Text>
           <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit style={[styles.how, sciFi(loaded, 0.7)]}>
@@ -207,7 +209,7 @@ function Capsule({ i, text, color, top, left, width, height, orb, still, small, 
 }
 
 const styles = StyleSheet.create({
-  title: { color: "#ffffff", fontSize: 23, fontWeight: "800" },
+  title: { color: "#ffffff", fontWeight: "800" },
   how: { color: withAlpha(N.accent, 0.95), fontSize: 11.5, marginTop: 4 },
   row: { ...StyleSheet.absoluteFill, flexDirection: "row", alignItems: "center", gap: 14 },
   say: { flex: 1, color: "#ffffff", fontSize: 17.5, lineHeight: 23, fontWeight: "700" },

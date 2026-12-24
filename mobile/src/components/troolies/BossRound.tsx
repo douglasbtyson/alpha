@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from "react";
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { seeded } from "../../lib/stars";
@@ -45,6 +45,7 @@ export function BossRound({ story, l, still, last, onAnswer, onExtra, onShake, o
   const right = chosen !== null && q ? chosen === q.right : null;
   const paneTop = top + size + (l.small ? 8 : 16);
   const look = useRef({ x: new Animated.Value(1), y: new Animated.Value(0) }).current;
+  const page = useRef<ScrollViewInstance>(null);
 
   const choose = (i: 0 | 1) => {
     if (chosen !== null || !q) return;
@@ -152,7 +153,15 @@ export function BossRound({ story, l, still, last, onAnswer, onExtra, onShake, o
         <View style={{ position: "absolute", left: l.left + 18, width: l.cw - 36, top: paneTop }} pointerEvents="box-none">
           <Turn key={step} still={still}>
             <Pane color={right === null ? N.hue.rose : right ? TROO : LIE} pad={0} solid={0.84}>
-              <ScrollView style={{ maxHeight: l.next.y - paneTop - (step < 0 || chosen !== null ? 18 : -30) }} contentContainerStyle={{ padding: l.small ? 15 : 19 }} bounces={false} showsVerticalScrollIndicator={false}>
+              <ScrollView
+                ref={page}
+                style={{ maxHeight: l.next.y - paneTop - (step < 0 || chosen !== null ? 18 : -30) }}
+                contentContainerStyle={{ padding: l.small ? 15 : 19 }}
+                bounces={false}
+                indicatorStyle="white"
+                // With the iPhone's larger text it can be taller than its glass: the answer still comes into view.
+                onContentSizeChange={() => (chosen !== null ? page.current?.scrollToEnd({ animated: !still }) : page.current?.flashScrollIndicators?.())}
+              >
                 <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4)]}>
                   {step < 0 ? "THE BIG ONE" : `THE BIG ONE   ${step + 1} OF 3`}
                 </Text>
@@ -241,11 +250,7 @@ function Option({ text, state, small, onPress }: { text: string; state: "wait" |
 function DelayedBurst({ x, y, big, still }: { x: number; y: number; big: boolean; still: boolean }) {
   const later = useLater();
   const [go, setGo] = useState(false);
-  const once = useRef(false);
-  if (!once.current) {
-    once.current = true;
-    later(() => setGo(true), still ? 0 : 310);
-  }
+  useEffect(() => later(() => setGo(true), still ? 0 : 310), [later, still]);
   return go ? <Burst x={x} y={y} reach={big ? 290 : 90} color={GOLD} count={big ? 44 : 9} rings={big ? 3 : 1} still={still} seed={big ? 77 : 12} ms={big ? 1500 : 620} /> : null;
 }
 
