@@ -108,7 +108,7 @@ export function RushEnd({ l, still, run, best, came, won, onAgain, onLooks, onHo
             ))}
           </>
         ) : null}
-        <GlassButton title="BACK TO THE START" quiet color={N.hue.sky} onPress={onHome} style={{ marginTop: 26 }} />
+        <GlassButton title="FLY HOME" quiet color={N.hue.sky} onPress={onHome} style={{ marginTop: 26 }} />
       </Animated.ScrollView>
       <TopFade l={l} y={scrolled.y} />
       <Close l={l} label="Back to the start" onPress={onHome} />

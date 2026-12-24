@@ -32,8 +32,8 @@ export function Dots({ have, goal, size = 7, color = GOLD, last }: { have: numbe
 }
 
 /**
- * Next to a trick's name once a story is told: how many more of its lies to catch for the look it
- * earns, and that look, only a shape until it's yours. `caught`: this one counted, and its dot comes
+ * Next to a trick's name once a story is told: what catching enough of its lies gets Oo, how far along
+ * that is, and the look itself, only a shape until it's yours. `caught`: this one counted, and its dot comes
  * down last. `soon`: the look was just earned, and is about to be put on.
  */
 export function TowardLook({ trick, caught, soon, still }: { trick: Trick; caught: boolean; soon: boolean; still: boolean }) {
@@ -44,11 +44,11 @@ export function TowardLook({ trick, caught, soon, still }: { trick: Trick; caugh
   const shown = earned && !soon;
   const eye = 17;
   return (
-    <View accessible accessibilityLabel={shown ? `Oo's look for this trick: ${look.name}` : `Catch ${goal - have} more like it for a new look for Oo`} style={{ flexDirection: "row", alignItems: "flex-end", gap: 11, height: 32, marginTop: -10 }}>
+    <View accessible accessibilityLabel={shown ? `Oo's look for this trick: ${look.name}` : `Catch ${goal - have} more like it, and Oo gets ${look.prize}`} style={{ flexDirection: "row", alignItems: "flex-end", gap: 11, height: 32, marginTop: -10 }}>
       {shown ? null : (
         <View style={{ alignItems: "flex-end", gap: 4, paddingBottom: 4 }}>
           <Text allowFontScaling={false} style={{ color: have >= goal ? GOLD : N.text2, fontSize: 12, lineHeight: 15, fontWeight: "700" }}>
-            {have >= goal ? "Caught them all" : `Catch ${goal - have} more`}
+            {have >= goal ? "Caught them all" : `For ${look.prize}`}
           </Text>
           <Dots have={have} goal={goal} last={caught ? land : undefined} />
         </View>
@@ -74,8 +74,8 @@ export function NewLookPlate({ id, l, top, still }: { id: LookId; l: Layout; top
   );
 }
 
-/** Oo's new looks, once a flight or a Rush is over: each one on, and its name; one by itself with what Oo has to say about it, several side by side. */
-export function NewLooks({ looks, still, delay = 0, onAll }: { looks: readonly LookId[]; still: boolean; delay?: number; onAll?(): void }) {
+/** Oo's new looks, once a flight or a Rush is over: each one on, and its name; one by itself with what Oo has to say about it, several side by side. `first`: the first ever, which is also when Oo is introduced. */
+export function NewLooks({ looks, first = false, still, delay = 0, onAll }: { looks: readonly LookId[]; first?: boolean; still: boolean; delay?: number; onAll?(): void }) {
   const loaded = useSciFi();
   const v = useArrive(still, delay, 620, true);
   const several = looks.length > 1;
@@ -96,7 +96,7 @@ export function NewLooks({ looks, still, delay = 0, onAll }: { looks: readonly L
       >
         <Pane color={GOLD} pad={16} depth={20}>
           <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" style={[sciFi(loaded, 1.2), { color: GOLD, fontSize: 12 }]}>
-            {several ? "NEW LOOKS FOR OO" : lookOf(looks[0]!).days ? "YOURS TO KEEP" : "A NEW LOOK FOR OO"}
+            {first ? "MEET Oo. IT LIKES HATS." : several ? "NEW LOOKS FOR Oo" : lookOf(looks[0]!).days ? "YOURS TO KEEP" : "A NEW LOOK FOR Oo"}
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-evenly", rowGap: 6, marginTop: 10 }}>
             {looks.map((id) =>

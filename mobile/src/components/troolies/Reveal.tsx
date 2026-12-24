@@ -5,6 +5,7 @@ import { openLink } from "../../lib/links";
 import { PRINT, printSize, printSpot, wordWidth, type Layout } from "../../lib/troolies/layout";
 import { fitted, lookFor, type LookId } from "../../lib/troolies/looks";
 import { commas } from "../../lib/troolies/share";
+import { currentProgress } from "../../lib/troolies/store";
 import { TRICKS } from "../../lib/troolies/tricks";
 import type { Story, Trick } from "../../lib/troolies/types";
 import { useSciFi } from "../../lib/fonts";
@@ -177,6 +178,8 @@ export function Reveal({
   // What Oo came with, and then each look this answer earned, one after another.
   const came = useWorn();
   const won = useContext(OoDressing)?.won ?? NONE;
+  // How far along Oo's next look is, is for those who've flown a couple of times: at first there's enough to take in.
+  const [collecting] = useState(() => currentProgress().flights >= 2);
   const [put, setPut] = useState(0);
   const [amazed, setAmazed] = useState(false);
   const on = put ? won[put - 1]! : came;
@@ -314,7 +317,7 @@ export function Reveal({
                         {ours ? "OO’S BLUFF" : TRICKS[trick].name.toUpperCase()}
                       </Text>
                     </View>
-                    <TowardLook trick={trick} caught={ok} still={still} soon={won.indexOf(lookFor(trick).id) >= put} />
+                    {collecting || won.length ? <TowardLook trick={trick} caught={ok} still={still} soon={won.indexOf(lookFor(trick).id) >= put} /> : null}
                   </View>
                   {tip ? (
                     <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.tip, line(words.said, 1.34)]}>

@@ -23,8 +23,9 @@ export interface Look {
   name: string;
   /** What Oo has to say about it. */
   line: string;
-  /** The trick it's for: catch `goal` of it. */
+  /** The trick it's for: catch `goal` of it; and what Oo gets for it, in plain words. */
   trick?: Trick;
+  prize?: string;
   /** What it takes, for one that isn't about a trick; and whether only the best try counts, not all of them together. */
   how?: string;
   best?: boolean;
@@ -42,7 +43,7 @@ export interface Look {
 /** How much of Oo shows as it peeks over something, unless what it wears needs more. */
 export const PEEK = 0.84;
 
-const forTrick = (trick: Trick, goal: number, id: LookId, up: number, name: string, line: string, show?: number): Look => ({ id, name, line, trick, goal, have: (p) => p.tricks[trick]?.[0] ?? 0, up, show });
+const forTrick = (trick: Trick, goal: number, id: LookId, up: number, prize: string, name: string, line: string, show?: number): Look => ({ id, name, line, prize, trick, goal, have: (p) => p.tricks[trick]?.[0] ?? 0, up, show });
 
 /**
  * One for each trick, in the tricks' own order. The rarer a trick is among the stories, the fewer it
@@ -51,16 +52,16 @@ const forTrick = (trick: Trick, goal: number, id: LookId, up: number, name: stri
  * after about two months of daily flights (two weeks for someone who plays all day).
  */
 export const TRICK_LOOKS: readonly Look[] = [
-  forTrick("old", 2, "paper", 0.68, "Yesterday’s Paper", "All the news that’s fit to wear."),
-  forTrick("swapped", 4, "specs", 0.02, "3D Specs", "So that’s what was in the picture.", 1.02),
-  forTrick("ai", 6, "third", 0.66, "One Eye Too Many", "AI does love to add extras."),
-  forTrick("joke", 4, "nose", 0, "The Honker", "It was a joke. Honk.", 1),
-  forTrick("half", 3, "patch", 0.06, "Half the Picture", "There’s always another side.", 0.97),
-  forTrick("numbers", 3, "beanie", 0.7, "The Bean Counter", "Does its own math."),
-  forTrick("quote", 3, "stache", 0, "Curly Quotes", "“I never said that.”", 1.22),
-  forTrick("madeup", 2, "lashes", 0.22, "All Made Up", "Woke up like this. Allegedly.", 1.08),
-  forTrick("stretched", 5, "tall", 1.3, "The Tall Tale", "Taller every time you tell it."),
-  forTrick("scam", 2, "bait", 0.44, "Gone Phishing", "Not biting.", 1.2),
+  forTrick("old", 2, "paper", 0.68, "a paper hat", "Yesterday’s Paper", "All the news that’s fit to wear."),
+  forTrick("swapped", 4, "specs", 0.02, "3D glasses", "3D Specs", "So that’s what was in the picture.", 1.02),
+  forTrick("ai", 6, "third", 0.66, "a third eye", "One Eye Too Many", "AI does love to add extras."),
+  forTrick("joke", 4, "nose", 0, "a clown nose", "The Honker", "It was a joke. Honk.", 1),
+  forTrick("half", 3, "patch", 0.06, "an eye patch", "Half the Picture", "There’s always another side.", 0.97),
+  forTrick("numbers", 3, "beanie", 0.7, "a propeller hat", "The Bean Counter", "Does its own math."),
+  forTrick("quote", 3, "stache", 0, "a mustache", "Curly Quotes", "“I never said that.”", 1.22),
+  forTrick("madeup", 2, "lashes", 0.22, "big lashes", "All Made Up", "Woke up like this. Allegedly.", 1.08),
+  forTrick("stretched", 5, "tall", 1.3, "a very tall hat", "The Tall Tale", "Taller every time you tell it."),
+  forTrick("scam", 2, "bait", 0.44, "a fishing hat", "Gone Phishing", "Not biting.", 1.2),
 ];
 
 /** The rest: things you do, and the time of year. */

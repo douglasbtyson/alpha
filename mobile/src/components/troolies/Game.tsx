@@ -12,10 +12,11 @@ import { afterFlight, afterRush, afterStop, givenUp, landLeft, landedOn, resumed
 import { currentProgress, keepProgress, loadProgress, useProgress } from "../../lib/troolies/store";
 import type { Claim, Story, Topic, Trick } from "../../lib/troolies/types";
 import { ACT, Act } from "./Act";
+import type { Next } from "./Coming";
 import { feel } from "./feel";
 import { Flight } from "./Flight";
 import { Home } from "./Home";
-import { Landing, type Next } from "./Landing";
+import { Landing } from "./Landing";
 import type { Mood } from "./look";
 import { Looks } from "./Looks";
 import { useLater } from "./motion";
@@ -57,8 +58,8 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
   const open = useMemo(() => resumed(progress, "daily", today, find), [progress, today, deck]); // eslint-disable-line react-hooks/exhaustive-deps
   const openFree = useMemo(() => resumed(progress, "free", today, find), [progress, today, deck]); // eslint-disable-line react-hooks/exhaustive-deps
   const flown = Boolean(progress.days[today]);
-  // Today's flight as it was flown, once it has been.
-  const daily = useMemo(() => open?.stops ?? landedOn(progress, today, find)?.stops ?? dealtToday, [open, progress, today, dealtToday]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Today's flight: as it was flown, once it has been, and the very first in its gentler form.
+  const daily = useMemo(() => open?.stops ?? landedOn(progress, today, find)?.stops ?? (progress.flights ? dealtToday : gently(dealtToday)), [open, progress, today, dealtToday]); // eslint-disable-line react-hooks/exhaustive-deps
   /** The stories on today's flight and the ones coming up, and how soon: a Rush or a free flight doesn't spoil them. */
   const soon = () => new Map([...comingUp(BUILT_IN, today, currentProgress().met), ...daily.map((s) => [s.id, 0] as const)]);
 
@@ -120,10 +121,15 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
     return startRun(mode, today, plain, null, tipsFor(plain, null, rand, true), 0);
   };
   /** The next flight, after the one of `flown`: tomorrow's, or today's when that one landed past midnight. */
+  const ahead = useRef(new Map<string, string | null>()).current;
   const coming = (flown: string): Next => {
     const day = nextFlight(flown, today);
-    const end = dailyFlight(BUILT_IN, day, null, currentProgress().met).at(-1);
-    return { planet: planetOf(day), boss: end?.kind === "boss" ? end.title : null, today: day === today };
+    // (Dealing a flight is some work, and this is asked each time the screen is drawn.)
+    if (!ahead.has(day)) {
+      const end = dailyFlight(BUILT_IN, day, null, currentProgress().met).at(-1);
+      ahead.set(day, end?.kind === "boss" ? end.title : null);
+    }
+    return { planet: planetOf(day), boss: ahead.get(day)!, today: day === today };
   };
   /** A free flight: back to a planet you've flown on its day, or into open space. `hidden`: a story you're after, somewhere along the way. */
   const free = (hidden?: Story) => {
@@ -170,6 +176,7 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
           daily={daily}
           open={open}
           openFree={openFree}
+          next={flown ? coming(today) : null}
           uncovered={storiesOf(deck).filter((s) => progress.met[s.id]).length}
           total={storiesOf(deck).length}
           rush={canRush(deck)}

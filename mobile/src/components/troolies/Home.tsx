@@ -3,7 +3,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { planetOf } from "../../lib/troolies/days";
-import { dayAfter, flightNumber, shortDay } from "../../lib/troolies/flight";
+import { flightNumber, shortDay } from "../../lib/troolies/flight";
 import type { Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { LOOKS } from "../../lib/troolies/looks";
@@ -11,6 +11,7 @@ import { streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas, spheresText } from "../../lib/troolies/share";
 import { tagline } from "../../lib/troolies/taglines";
 import type { Story } from "../../lib/troolies/types";
+import { Coming, type Next } from "./Coming";
 import { feel } from "./feel";
 import { GlassButton } from "./Glass";
 import { Close } from "./Hud";
@@ -34,8 +35,9 @@ export function untilTomorrow(now: Date): string {
 
 /**
  * The title screen: the game's name with Oo in the middle, today's flight as the day's own ringed
- * planet to tap (days.ts), and three spheres under it, as at the top of troonooz's pages: Rush, a free flight, and My Sky. Oo,
- * and the pill at the top right, lead to everything Oo can wear.
+ * planet to tap (days.ts), and three spheres under it, as at the top of troonooz's pages: Rush, a free
+ * flight, and My Sky. Once today's is flown, the planet shows how it went, and what's under it is
+ * tomorrow's, with how long until then. Oo, and the pill at the top right, lead to everything Oo can wear.
  */
 export function Home({
   l,
@@ -45,6 +47,7 @@ export function Home({
   daily,
   open,
   openFree,
+  next,
   uncovered,
   total,
   rush,
@@ -64,6 +67,8 @@ export function Home({
   /** Today's flight, left partway. */
   open: Run | null;
   openFree: Run | null;
+  /** Once today's is flown, tomorrow's. */
+  next: Next | null;
   uncovered: number;
   total: number;
   rush: boolean;
@@ -123,8 +128,7 @@ export function Home({
   // The day's planet comes with the second flight: the first has enough to take in.
   const planetToday = progress.flights ? planetOf(today) : null;
   const skin = done ? { ...skinOf(planetOf(today).id), ring: GOLD } : skinOf(planetToday?.id ?? null);
-  const under = done ? `${planetOf(dayAfter(today)).name} in ${left}` : open ? `You're at stop ${open.at + 1} of ${open.stops.length}` : planetToday ? planetToday.rule : `${daily.length} stories. Some troo, some lies.`;
-  const inRow = done && streak > 1 ? `${streak} days in a row. ` : "";
+  const under = done ? "Tap the planet for its stories" : open ? `You're at stop ${open.at + 1} of ${open.stops.length}` : planetToday ? planetToday.rule : `${daily.length} stories. Some troo, some lies.`;
   const fresh = progress.looks.length > progress.seen;
   const looks = () => {
     feel.tap();
@@ -166,7 +170,7 @@ export function Home({
             onDaily();
           }}
           accessibilityRole="button"
-          accessibilityLabel={done ? `Today's flight, flown: ${done.score} points, ${done.lit} of 3 spheres lit. See how it went.` : open ? "Go on with today's flight" : `Today's flight, number ${n}. ${planetToday ? `${planetToday.name}: ${planetToday.rule}` : ""}`}
+          accessibilityLabel={done ? `Today's flight, flown: ${done.score} points, ${done.lit} of 3 lights on. See how it went.` : open ? "Go on with today's flight" : `Today's flight, number ${n}. ${planetToday ? `${planetToday.name}: ${planetToday.rule}` : ""}`}
           style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}
         >
           <Planet size={planet} skin={skin} moons={moons} star={star} still={still}>
@@ -183,17 +187,9 @@ export function Home({
         </Pressable>
       </Animated.View>
 
-      <Animated.View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: yButton, opacity: low, transform: [{ translateY: from01(low, 26, 0) }] }}>
-        {done ? (
-          <GlassButton
-            title={openFree ? "FLY ON" : `BEAT ${commas(progress.best.flight)}`}
-            hint="A free flight: more stories"
-            color={GOLD}
-            onPress={() => {
-              feel.tap();
-              onFree();
-            }}
-          />
+      <Animated.View style={{ position: "absolute", left: l.left + (next ? 24 : 40), width: l.cw - (next ? 48 : 80), top: yButton, opacity: low, transform: [{ translateY: from01(low, 26, 0) }] }}>
+        {next ? (
+          <Coming {...next} streak={streak} small left={left} />
         ) : (
           <GlassButton
             title={open ? "FLY ON" : "FLY"}
@@ -206,7 +202,6 @@ export function Home({
       </Animated.View>
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: yUnder, alignItems: "center", opacity: low }}>
         <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.under}>
-          {inRow ? <Text style={{ color: GOLD }}>{inRow}</Text> : null}
           {under}
         </Text>
       </Animated.View>
