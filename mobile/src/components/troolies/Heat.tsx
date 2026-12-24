@@ -9,8 +9,8 @@ import { bounce, from01, glide, useTurn } from "./motion";
 /** What a hot streak looks like on the bubble, by what it multiplies points by: a tail from ×2, sparks from ×3, fire from ×4, and at ×5 the portals glow gold too. */
 export const HEAT = { tail: 2, sparks: 3, fire: 4, gold: 5 } as const;
 
-/** The color of the bubble's tail: hotter and hotter. */
-const tailColor = (heat: number) => (heat >= HEAT.gold ? "#fff1b8" : heat >= HEAT.fire ? "#ff8a3c" : heat >= HEAT.sparks ? GOLD : N.hue.sky);
+/** The color of a streak that multiplies points by `heat`: hotter and hotter. The bubble's tail has it, and Rush's cards. */
+export const heatColor = (heat: number) => (heat >= HEAT.gold ? "#fff1b8" : heat >= HEAT.fire ? "#ff8a3c" : heat >= HEAT.sparks ? GOLD : N.hue.sky);
 
 /** How long a spark takes to rise and go out, and one flicker of the flames (ms). */
 const SPARK_MS = 1300;
@@ -143,7 +143,7 @@ export function useTail(on: boolean) {
 /** The tail itself, behind a bubble `size` across at (`x`, `y`). */
 export function Tail({ tail, x, y, size, heat }: { tail: ReturnType<typeof useTail>; x: number; y: number; size: number; heat: number }) {
   if (heat < HEAT.tail) return null;
-  const color = tailColor(heat);
+  const color = heatColor(heat);
   return (
     <Animated.View pointerEvents="none" style={{ position: "absolute", left: x, top: y, width: 0, height: 0, opacity: from01(tail.seen, 0, 1) }}>
       {tail.all.map((g, i) => {

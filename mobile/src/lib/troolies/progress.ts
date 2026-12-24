@@ -270,14 +270,15 @@ export function afterFlight(p: Progress, run: Run, today: string): Progress {
   );
 }
 
-/** A Rush is over: its stories met, its score kept if it's the best. */
+/** A Rush is over: its stories met, its score kept if it's the best, and how it's played not told again. */
 export function afterRush(p: Progress, r: RushRun, storyFor: (id: string) => Story | null, day: string): Progress {
   let next: Progress = p;
   for (const a of r.answered) {
     const s = storyFor(a.id);
     if (s) next = afterStop(next, s, a.ok, day);
   }
-  return withLooks({ ...next, points: next.points + r.score, best: { ...next.best, rush: Math.max(next.best.rush, r.score), rushRight: Math.max(next.best.rushRight, r.right) } }, day);
+  const best = { ...next.best, rush: Math.max(next.best.rush, r.score), rushRight: Math.max(next.best.rushRight, r.right) };
+  return withLooks({ ...next, points: next.points + r.score, best, hints: { ...next.hints, rush: true } }, day);
 }
 
 /** The ranks, by points over time. */

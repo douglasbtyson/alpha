@@ -26,7 +26,7 @@ type Place =
   | { name: "home" }
   | { name: "flight"; run: Run }
   | { name: "landing"; run: Run; before: Progress; again?: boolean }
-  | { name: "rush"; claims: Claim[] }
+  | { name: "rush"; claims: Claim[]; hint: boolean }
   | { name: "sky" }
   | { name: "looks" };
 
@@ -106,7 +106,7 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
     go({ name: "flight", run: open ?? startRun("daily", today, daily) }, 1.6);
   };
   const flyFree = () => go({ name: "flight", run: openFree ?? startRun("free", today, freeFlight(deck, currentProgress().met, month, Math.random, spoilers)) }, 1.6);
-  const rush = () => go({ name: "rush", claims: rushClaims(without(deck, spoilers), currentProgress().met, month, Math.random) }, 1.6);
+  const rush = () => go({ name: "rush", hint: !currentProgress().hints.rush, claims: rushClaims(without(deck, spoilers), currentProgress().met, month, Math.random) }, 1.6);
 
   const at = (
     <Act key={n} l={l} leaving={leaving} still={still} here={place.name === "flight"}>
@@ -164,9 +164,10 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
         <Rush
           l={l}
           still={still}
+          hint={place.hint}
           claims={place.claims}
           best={progress.best.rush}
-          onHop={() => sky.current?.hop()}
+          onHop={(times) => sky.current?.hop(times)}
           onShake={jolt}
           onOver={(r: RushRun) => keepProgress((p) => afterRush(p, r, find, today))}
           onAgain={rush}

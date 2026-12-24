@@ -4,7 +4,7 @@
  */
 import { flightNumber } from "./flight";
 import type { DayResult } from "./progress";
-import { headlineOf, type Story } from "./types";
+import { headlineOf, type Claim, type Story } from "./types";
 
 const SPHERE = ["🔵", "🟢", "🟣"];
 
@@ -22,6 +22,12 @@ export function flightText(day: string, r: DayResult, streak: number): string {
   const lines = [`Troolies flight ${flightNumber(day)} · ${commas(r.score)} points`, r.grid, `Spheres ${spheresText(r.lit)}`];
   if (streak > 1) lines.push(`${streak} days in a row`);
   return lines.join("\n");
+}
+
+/** A Rush to beat, and one of its claims to warm up on (with its answer further down, like any story passed on). */
+export function rushText(right: number, warmUp: Claim | null): string {
+  const dare = `⚡ ${right} right in a 60-second Troolies Rush. Beat me.`;
+  return warmUp ? `${dare}\n\nWarm up on this one. ${storyText(warmUp)}` : dare;
 }
 
 /** Pushes the answer down, out of the way of the question, where the message is short enough to see at once. */

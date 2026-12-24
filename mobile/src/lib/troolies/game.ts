@@ -263,6 +263,20 @@ export const RUSH = {
   least: 12,
 } as const;
 
+/** How long Rush holds a joke `letters` long, its clock standing still (ms): a glance when you were right, long enough to take in when you weren't. */
+export function jokeMs(letters: number, ok: boolean): number {
+  return ok ? 520 + letters * 26 : 1150 + letters * 38;
+}
+
+/** The ones to tell people: the hardest to believe first, and of those the ones that really happened. */
+export function wildest(claims: readonly Claim[], n = 3): Claim[] {
+  return claims
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => b.c.level - a.c.level || Number(b.c.troo) - Number(a.c.troo) || a.i - b.i)
+    .slice(0, n)
+    .map(({ c }) => c);
+}
+
 /** Whether there are enough short claims for a Rush. */
 export function canRush(deck: Deck): boolean {
   return deck.claims.length >= RUSH.least;

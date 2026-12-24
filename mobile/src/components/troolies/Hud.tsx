@@ -44,29 +44,7 @@ export function Close({ l, label, onPress }: { l: Layout; label: string; onPress
  * right, and under them the route, with Oo flying along it from stop to stop.
  */
 export function Hud({ l, run, note, still, onClose }: { l: Layout; run: Run; note: Note | null; still: boolean; onClose(): void }) {
-  const loaded = useSciFi();
-  const score = useRolling(run.score, still);
-  const times = multiplier(run.streak + 1);
-  const pulse = useRef(new Animated.Value(0)).current;
-  const was = useRef(run.score);
-  useEffect(() => {
-    if (run.score === was.current) return;
-    was.current = run.score;
-    if (still) return;
-    pulse.setValue(1);
-    bounce(pulse, 0, 5, 90).start();
-  }, [run.score, pulse, still]);
   const lit = run.lit.filter(Boolean).length;
-  // A miss breaks what the streak had built up: it falls to pieces.
-  const had = useRef(times);
-  const [broke, setBroke] = useState<{ n: number; times: number } | null>(null);
-  useEffect(() => {
-    if (times < had.current && !still) {
-      const was = had.current;
-      setBroke((b) => ({ n: (b?.n ?? 0) + 1, times: was }));
-    }
-    had.current = times;
-  }, [times, still]);
   // While something's being said there, the route makes way.
   const talk = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -86,22 +64,50 @@ export function Hud({ l, run, note, still, onClose }: { l: Layout; run: Run; not
             <Orb key={i} color={SPHERE_COLORS[i]!} on={on} still={still} />
           ))}
         </View>
-        <View style={styles.score}>
-          <Animated.View style={{ alignItems: "flex-end", transform: [{ scale: from01(pulse, 1, 1.22, true) }] }}>
-            <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 0.5), { color: "#ffffff", fontSize: 18 }]}>
-              {commas(score)}
-            </Text>
-          </Animated.View>
-          <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: times > 1 ? GOLD : N.text3, fontSize: 11, marginTop: 1, opacity: times > 1 ? 1 : 0 }]}>
-            {`×${times} POINTS`}
-          </Text>
-          {broke ? <Pieces key={broke.n} text={`×${broke.times} POINTS`} /> : null}
-        </View>
+        <Score score={run.score} times={multiplier(run.streak + 1)} still={still} />
       </View>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: from01(talk, 1, 0) }]}>
         <Route l={l} run={run} still={still} />
       </Animated.View>
       {note ? <Said key={note.n} l={l} note={note} talk={talk} /> : null}
+    </View>
+  );
+}
+
+/** The score at the top right, and under it what the next right answer is multiplied by: it jumps as it goes up, and a miss breaks it to pieces. */
+export function Score({ score, times, still, ms }: { score: number; times: number; still: boolean; ms?: number }) {
+  const loaded = useSciFi();
+  const shown = useRolling(score, still, ms);
+  const pulse = useRef(new Animated.Value(0)).current;
+  const up = useRef(new Animated.Value(0)).current;
+  const was = useRef({ score, times });
+  const [broke, setBroke] = useState<{ n: number; times: number } | null>(null);
+  useEffect(() => {
+    const before = was.current;
+    was.current = { score, times };
+    if (still) return;
+    if (score !== before.score) {
+      pulse.setValue(1);
+      bounce(pulse, 0, 5, 90).start();
+    }
+    if (times > before.times) {
+      up.setValue(1);
+      bounce(up, 0, 3.4, 70, 160).start();
+    } else if (times < before.times) setBroke((b) => ({ n: (b?.n ?? 0) + 1, times: before.times }));
+  }, [score, times, still, pulse, up]);
+  return (
+    <View style={styles.score}>
+      <Animated.View style={{ alignItems: "flex-end", transform: [{ scale: from01(pulse, 1, 1.22, true) }] }}>
+        <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 0.5), { color: "#ffffff", fontSize: 18 }]}>
+          {commas(shown)}
+        </Text>
+      </Animated.View>
+      <Animated.View style={{ alignItems: "flex-end", opacity: times > 1 ? 1 : 0, transform: [{ translateX: from01(up, 0, -22, true) }, { scale: from01(up, 1, 1.75, true) }] }}>
+        <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 11, marginTop: 1 }]}>
+          {`×${times} POINTS`}
+        </Text>
+      </Animated.View>
+      {broke ? <Pieces key={broke.n} text={`×${broke.times} POINTS`} /> : null}
     </View>
   );
 }

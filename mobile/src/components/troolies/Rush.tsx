@@ -1,33 +1,34 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, AppState, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { dayOf } from "../../lib/troolies/flight";
-import { RUSH, rushAnswer, rushOver, rushTimes, startRush, type RushRun } from "../../lib/troolies/game";
+import { RUSH, jokeMs, rushAnswer, rushOver, rushTimes, startRush, type RushRun } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
-import { fitted, newLooks, wornOn, type LookId } from "../../lib/troolies/looks";
+import { fitted, newLooks, wornOn } from "../../lib/troolies/looks";
 import { flickSide, leanOf } from "../../lib/troolies/space";
-import { trickInLine } from "../../lib/troolies/tricks";
-import type { Claim, Story } from "../../lib/troolies/types";
-import { commas } from "../../lib/troolies/share";
 import { currentProgress } from "../../lib/troolies/store";
+import type { Claim, Story } from "../../lib/troolies/types";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
+import { useClock } from "./clock";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
-import { Close, Orb } from "./Hud";
-import { GOLD, LIE, MAX_TEXT, N, SPHERE_COLORS, TROO, glowText, sciFi } from "./look";
-import { bounce, from01, glide, useArrive, useLater, useRolling } from "./motion";
-import { NewLooks } from "./NewLooks";
+import { heatColor } from "./Heat";
+import { Close, Orb, Score } from "./Hud";
+import { GOLD, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, TROO, WON, glowText, sciFi } from "./look";
+import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
-import { StoryRow } from "./StoryRow";
+import { Poke } from "./Poke";
+import { RushEnd } from "./RushEnd";
 
 /**
  * Rush: a minute, and claims coming at you one after another. Swipe each left (LIE) or right (TROO),
- * or tap a side. Three in a row is worth double, and so on up; a right one buys a moment, a wrong one
- * costs two seconds and a sphere, and the third ends it. The ones that got past you are told after.
+ * or tap a side. After each, the clock stands still while its joke is told, big; a touch goes on. Three
+ * in a row is worth double, and so on up; a right one buys a moment, a wrong one costs two seconds and
+ * a sphere, and the third ends it. When the time runs out, the one you were on is told too.
  */
-export function Rush({ l, still, claims, best, onHop, onShake, onOver, onAgain, onLooks, onHome, find }: { l: Layout; still: boolean; claims: Claim[]; best: number; onHop(): void; onShake(): void; onOver(r: RushRun): void; onAgain(): void; onLooks(): void; onHome(): void; find(id: string): Story | null }) {
+export function Rush({ l, still, hint, claims, best, onHop, onShake, onOver, onAgain, onLooks, onHome, find }: { l: Layout; still: boolean; /** The first one: how it's played is told before it starts. */ hint: boolean; claims: Claim[]; best: number; onHop(times?: number): void; onShake(): void; onOver(r: RushRun): void; onAgain(): void; onLooks(): void; onHome(): void; find(id: string): Story | null }) {
   const [stage, setStage] = useState<"ready" | "go" | "over">("ready");
   const [end, setEnd] = useState<RushRun | null>(null);
   // The best so far, and what was kept, before this one counted.
@@ -40,12 +41,13 @@ export function Rush({ l, still, claims, best, onHop, onShake, onOver, onAgain, 
     counted.current = true;
     onOver(r);
   };
-  if (stage === "over" && end) return <Over l={l} still={still} run={end} best={was} came={wornOn(before, dayOf(new Date()))} won={newLooks(before, currentProgress())} onAgain={onAgain} onLooks={onLooks} onHome={onHome} find={find} />;
+  if (stage === "over" && end) return <RushEnd l={l} still={still} run={end} best={was} came={wornOn(before, dayOf(new Date()))} won={newLooks(before, currentProgress())} onAgain={onAgain} onLooks={onLooks} onHome={onHome} find={find} />;
   if (stage === "ready")
     return (
       <Ready
         l={l}
         still={still}
+        hint={hint}
         onHome={onHome}
         onGo={() => {
           onHop();
@@ -58,6 +60,7 @@ export function Rush({ l, still, claims, best, onHop, onShake, onOver, onAgain, 
       l={l}
       still={still}
       claims={claims}
+      onHop={onHop}
       onShake={onShake}
       onLeave={(r) => {
         count(r);
@@ -73,32 +76,43 @@ export function Rush({ l, still, claims, best, onHop, onShake, onOver, onAgain, 
   );
 }
 
-/** Before it starts: how it's played, and then 3, 2, 1. */
-function Ready({ l, still, onGo, onHome }: { l: Layout; still: boolean; onGo(): void; onHome(): void }) {
+/** How long each of 3, 2, 1 is up (ms). */
+const COUNT_MS = 520;
+
+/** Before it starts: the first time, how it's played; and then 3, 2, 1. */
+function Ready({ l, still, hint, onGo, onHome }: { l: Layout; still: boolean; hint: boolean; onGo(): void; onHome(): void }) {
   const loaded = useSciFi();
   const later = useLater();
   const [count, setCount] = useState(0);
   const { eye, down } = fitted(l.small ? 54 : 70, upOf(useWorn()), l.h * 0.2 - l.hud.y - l.hud.h);
+  const started = useRef(false);
   const start = () => {
-    if (count) return;
-    feel.tap();
-    [3, 2, 1].forEach((n, i) => later(() => {
-      setCount(n);
-      feel.grab();
-    }, i * 620));
-    later(onGo, 3 * 620);
+    if (started.current) return;
+    started.current = true;
+    [3, 2, 1].forEach((n, i) =>
+      later(() => {
+        setCount(n);
+        feel.grab();
+      }, i * COUNT_MS),
+    );
+    later(onGo, 3 * COUNT_MS);
   };
+  useEffect(() => {
+    if (!hint) later(start, 420);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Close l={l} label="Back to the start" onPress={onHome} />
-      <View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.h * 0.2, alignItems: "center" }} pointerEvents="none">
+      <View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.h * 0.2, alignItems: "center" }} pointerEvents="box-none">
         <View style={{ paddingTop: down }}>
-          <Oo size={eye} still={still} mood="wow" />
+          <Poke still={still} size={eye}>
+            {(poked) => <Oo size={eye} still={still} mood={poked ?? "wow"} />}
+          </Poke>
         </View>
         <BigType text="RUSH" size={l.small ? 50 : 62} color={N.hue.sky} style={{ marginTop: 18 }} />
         {count ? (
           <Count key={count} n={count} still={still} />
-        ) : (
+        ) : hint ? (
           <View style={{ marginTop: 16, alignSelf: "stretch" }}>
             <Pane color={N.hue.sky} pad={20}>
               {[
@@ -117,19 +131,26 @@ function Ready({ l, still, onGo, onHome }: { l: Layout; still: boolean; onGo(): 
               ))}
             </Pane>
           </View>
-        )}
+        ) : null}
       </View>
-      {count ? null : (
+      {hint && !count ? (
         <View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y }}>
-          <GlassButton title="GO" color={N.hue.sky} onPress={start} />
+          <GlassButton
+            title="GO"
+            color={N.hue.sky}
+            onPress={() => {
+              feel.tap();
+              start();
+            }}
+          />
         </View>
-      )}
+      ) : null}
     </View>
   );
 }
 
 function Count({ n, still }: { n: number; still: boolean }) {
-  const v = useArrive(still, 0, 560);
+  const v = useArrive(still, 0, COUNT_MS - 40);
   return (
     <Animated.View style={still ? { marginTop: 40 } : { marginTop: 40, opacity: v.interpolate({ inputRange: [0, 0.2, 0.75, 1], outputRange: [0, 1, 1, 0.2] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [2.4, 0.8] }) }] }}>
       <BigType text={String(n)} size={96} color={GOLD} />
@@ -137,132 +158,141 @@ function Count({ n, still }: { n: number; still: boolean }) {
   );
 }
 
-/** The last few answers, to say what they were while the next claim is already there. */
-interface Said {
+/** The answer to a claim, as it's told: right, wrong, or (null) the one you were on when the time ran out. */
+interface Joke {
   n: number;
-  ok: boolean;
-  text: string;
+  claim: Claim;
+  ok: boolean | null;
+  points: number;
 }
 
-function Going({ l, still, claims, onShake, onOver, onLeave }: { l: Layout; still: boolean; claims: Claim[]; onShake(): void; onOver(r: RushRun): void; /** Left before it was over: what was answered still counts. */ onLeave(r: RushRun): void }) {
-  const loaded = useSciFi();
+function Going({ l, still, claims, onHop, onShake, onOver, onLeave }: { l: Layout; still: boolean; claims: Claim[]; onHop(times?: number): void; onShake(): void; onOver(r: RushRun): void; /** Left before it was over: what was answered still counts. */ onLeave(r: RushRun): void }) {
   const [run, setRun] = useState(startRush);
   const live = useRef(run);
   const [at, setAt] = useState(0);
   const atRef = useRef(0);
-  const [said, setSaid] = useState<Said | null>(null);
+  const [joke, setJoke] = useState<Joke | null>(null);
   const [gone, setGone] = useState<{ n: number; claim: Claim; side: -1 | 1; ok: boolean; x: number }[]>([]);
   const [mood, setMood] = useState<OoMood>("calm");
-  // No more answers: the time or the misses ran out (`ended`, which says so on screen), or it's being left (`left`).
+  // It's over, or being left: nothing more can be answered. `slam`: the words that say why, big.
   const over = useRef(false);
   const left = useRef(false);
-  const [ended, setEnded] = useState(false);
+  const [slam, setSlam] = useState<{ text: string; color: string } | null>(null);
   const later = useLater();
   const lean = useRef(new Animated.Value(0)).current;
   const x = useRef(new Animated.Value(0)).current;
-  const score = useRolling(run.score, still, 300);
 
-  // The clock: how long is left, moved on by what's gained and lost.
-  const clock = useRef(new Animated.Value(1)).current;
-  const ends = useRef(Date.now() + RUSH.ms);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [late, setLate] = useState(false);
-  const finish = () => {
-    if (over.current) return;
-    over.current = true;
-    setEnded(true);
-    if (timer.current) clearTimeout(timer.current);
-    feel.burst();
-    later(() => {
-      if (!left.current) onOver(live.current);
-    }, 900);
-  };
-  const wind = (by = 0) => {
-    ends.current = Math.min(Date.now() + RUSH.ms, ends.current + by);
-    const left = Math.max(0, ends.current - Date.now());
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(finish, left);
-    clock.stopAnimation();
-    clock.setValue(left / RUSH.ms);
-    glide(clock, 0, left, Easing.linear).start();
-    setLate(left < 10_000);
-  };
+  // With VoiceOver on, a joke takes longer to hear than to read. (Browsers always say it's on.)
+  const slow = useRef(false);
   useEffect(() => {
-    wind();
-    // Off the screen (a call, another app), the clock waits.
-    let away = 0;
-    const sub = AppState.addEventListener("change", (state) => {
-      if (over.current) return;
-      if (state !== "active" && !away) {
-        away = Date.now();
-        if (timer.current) clearTimeout(timer.current);
-        clock.stopAnimation();
-      } else if (state === "active" && away) {
-        ends.current += Date.now() - away;
-        away = 0;
-        wind();
-      }
-    });
-    const tick = setInterval(() => {
-      const left = ends.current - Date.now();
-      if (left < 10_000 && !over.current && !away) {
-        setLate(true);
-        if (left < 5_200) feel.tick();
-      }
-    }, 1000);
-    return () => {
-      sub.remove();
-      clearInterval(tick);
-      if (timer.current) clearTimeout(timer.current);
-    };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    if (Platform.OS !== "web") void AccessibilityInfo.isScreenReaderEnabled().then((on) => (slow.current = on));
+  }, []);
+
+  // What comes after the joke that's up: once it has been up long enough, or at a touch.
+  const next = useRef<(() => void) | null>(null);
+  const goOn = () => {
+    const f = next.current;
+    next.current = null;
+    setJoke(null);
+    f?.();
+  };
+  const tell = (j: Omit<Joke, "n">, then: () => void) => {
+    next.current = then;
+    setJoke({ ...j, n: atRef.current });
+    const { punch, troo } = j.claim;
+    if (slow.current) AccessibilityInfo.announceForAccessibility(`${j.ok === null ? "Time’s up." : j.ok ? "Right." : "Wrong."} It’s ${troo ? "troo" : "a lie"}. ${punch}`);
+    later(
+      () => {
+        if (next.current === then) goOn();
+      },
+      jokeMs(punch.length, j.ok === true) * (slow.current ? 2.6 : 1) + (j.ok === null ? 500 : 0),
+    );
+  };
+
+  const finish = () => {
+    if (!left.current) onOver(live.current);
+  };
+  /** The words that end it, slammed down; then on. */
+  const ends = (text: string, color: string, then: () => void) => {
+    over.current = true;
+    Animated.parallel([glide(x, 0, 160), glide(lean, 0, 160)]).start();
+    setSlam({ text, color });
+    feel.burst();
+    onShake();
+    later(() => {
+      setSlam(null);
+      if (!left.current) then();
+    }, 950);
+  };
+  const clock = useClock(RUSH.ms, feel.tick, () => {
+    const c = claims[atRef.current];
+    ends("TIME!", N.hue.sky, () => (c ? tell({ claim: c, ok: null, points: 0 }, finish) : finish()));
+  });
+  useEffect(() => clock.go(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const claim = claims[at];
   const reply = (side: -1 | 1, dx = 0) => {
+    // While a joke is up, a tap on a side goes on, like any touch.
+    if (next.current) return goOn();
     const c = claims[atRef.current];
     if (!c || over.current) return;
     const r = rushAnswer(live.current, c, side === 1);
     live.current = r.run;
     setRun(r.run);
+    clock.stop();
+    clock.add(r.ok ? RUSH.gainMs : -RUSH.loseMs);
     setGone((all) => [...all.slice(-2), { n: atRef.current, claim: c, side, ok: r.ok, x: dx }]);
-    setSaid({ n: atRef.current, ok: r.ok, text: c.troo ? `Troo. ${c.punch}` : `Lie: ${trickInLine(c.trick ?? "madeup")}. ${c.punch}` });
-    setMood(r.ok ? "wink" : "oops");
-    later(() => setMood("calm"), 620);
+    setMood(r.ok ? "wink" : "dizzy");
     lean.setValue(0);
     x.setValue(0);
-    if (r.ok) feel.right(r.times);
-    else {
+    if (r.ok) {
+      feel.right(r.times);
+      if (!still) onHop(0.16 + r.times * 0.12);
+    } else {
       feel.wrong();
       onShake();
     }
-    atRef.current++;
-    setAt(atRef.current);
-    if (rushOver(r.run) || atRef.current >= claims.length) finish();
-    else wind(r.ok ? RUSH.gainMs : -RUSH.loseMs);
+    tell({ claim: c, ok: r.ok, points: r.points }, () => {
+      setMood("calm");
+      atRef.current++;
+      if (rushOver(r.run)) ends("3 MISSES", LOST, finish);
+      else if (atRef.current >= claims.length) ends("ALL OF THEM!", GOLD, finish);
+      else if (clock.left() <= 0) ends("TIME!", N.hue.sky, finish);
+      else {
+        setAt(atRef.current);
+        clock.go();
+      }
+    });
   };
-  const replyRef = useRef(reply);
-  replyRef.current = reply;
+  const now = useRef({ reply, goOn });
+  now.current = { reply, goOn };
 
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => !over.current,
-        onMoveShouldSetPanResponder: (_e, g) => !over.current && Math.abs(g.dx) > 6,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderMove: (_e, g) => {
-          if (over.current) return;
-          x.setValue(g.dx);
-          lean.setValue(leanOf(g.dx));
-        },
-        onPanResponderRelease: (_e, g) => {
-          const side = flickSide(g.dx, 0, g.vx, 0);
-          if (side) replyRef.current(side, g.dx);
-          else Animated.parallel([bounce(x, 0, 6, 90), bounce(lean, 0, 6, 90)]).start();
-        },
-        onPanResponderTerminate: () => Animated.parallel([bounce(x, 0, 6, 90), bounce(lean, 0, 6, 90)]).start(),
-      }),
-    [x, lean],
-  );
+  const pan = useMemo(() => {
+    const back = () => Animated.parallel([bounce(x, 0, 6, 90), bounce(lean, 0, 6, 90)]).start();
+    // The touch that goes on from a joke does nothing else: it can't answer the next claim by accident.
+    let spent = false;
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => next.current !== null || !over.current,
+      onMoveShouldSetPanResponder: (_e, g) => !over.current && Math.abs(g.dx) > 6,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => {
+        spent = next.current !== null;
+        if (spent) now.current.goOn();
+      },
+      onPanResponderMove: (_e, g) => {
+        if (spent || over.current) return;
+        x.setValue(g.dx);
+        lean.setValue(leanOf(g.dx));
+      },
+      onPanResponderRelease: (_e, g) => {
+        if (spent || over.current) return;
+        const side = flickSide(g.dx, 0, g.vx, 0);
+        if (side) now.current.reply(side, g.dx);
+        else back();
+      },
+      onPanResponderTerminate: back,
+    });
+  }, [x, lean]);
 
   const times = rushTimes(run.streak + 1);
   const lit = Math.max(0, RUSH.misses - run.wrong);
@@ -270,7 +300,7 @@ function Going({ l, still, claims, onShake, onOver, onLeave }: { l: Layout; stil
   const cardTop = l.route + (l.small ? 70 : 104);
   const btnH = 62;
   const btnY = l.h - Math.max(l.bottom, 12) - btnH - 8;
-  const cardH = btnY - cardTop - (l.small ? 78 : 100);
+  const cardH = btnY - cardTop - (l.small ? 26 : 40);
   const wide = l.cw - 24;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -289,8 +319,8 @@ function Going({ l, still, claims, onShake, onOver, onLeave }: { l: Layout; stil
         onPress={() => {
           left.current = true;
           over.current = true;
-          if (timer.current) clearTimeout(timer.current);
-          clock.stopAnimation();
+          next.current = null;
+          clock.stop();
           onLeave(live.current);
         }}
       />
@@ -300,37 +330,30 @@ function Going({ l, still, claims, onShake, onOver, onLeave }: { l: Layout; stil
             <Orb key={c} color={c} on={i < lit} still={still} />
           ))}
         </View>
-        <View style={{ position: "absolute", right: 16, top: 0, bottom: 0, justifyContent: "center", alignItems: "flex-end" }}>
-          <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: "#ffffff", fontSize: 18 }]}>
-            {commas(score)}
-          </Text>
-          <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 11, marginTop: 1, opacity: times > 1 ? 1 : 0 }]}>{`×${times} STREAK`}</Text>
-        </View>
+        <Score score={run.score} times={times} still={still} ms={300} />
       </View>
+      {/* The clock: paler while it stands still. */}
       <View pointerEvents="none" style={{ position: "absolute", left: l.left + 12, width: wide, top: l.route - 3, height: 7, borderRadius: 4, overflow: "hidden", backgroundColor: withAlpha("#ffffff", 0.12) }}>
-        <Animated.View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: wide, borderRadius: 4, backgroundColor: late ? LIE : N.hue.sky, transform: [{ translateX: from01(clock, -wide, 0) }] }} />
+        <Animated.View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: wide, borderRadius: 4, backgroundColor: joke ? "#dbeafe" : clock.late ? LIE : N.hue.sky, transform: [{ translateX: from01(clock.bar, -wide, 0) }] }} />
       </View>
       <View pointerEvents="none" style={{ position: "absolute", left: l.cx - ooWidth(eye) / 2, top: l.route + (l.small ? 16 : 30) + down }}>
         <Oo size={eye} still={still} mood={mood} look={{ x: lean, y: lookDown }} />
       </View>
 
-      {/* (Not once it's over: the words that say so take its place.) */}
-      {claim && !ended ? (
-        <Card key={claim.id} claim={claim} top={cardTop} height={cardH} l={l} still={still} x={x} lean={lean} />
-      ) : null}
+      {/* (Not while a joke or the end is there: they take its place.) */}
+      {claim && !joke && !slam && !over.current ? <Card key={claim.id} claim={claim} top={cardTop} height={cardH} l={l} still={still} heat={times} x={x} lean={lean} /> : null}
       {gone.map((g) => (
         <GoneCard key={g.n} {...g} top={cardTop} height={cardH} l={l} still={still} />
       ))}
-
-      {said ? <SaidLine key={said.n} {...said} l={l} top={btnY - (l.small ? 66 : 82)} still={still} /> : null}
+      {joke ? <Told key={joke.n} {...joke} top={cardTop} height={cardH} l={l} still={still} /> : null}
 
       <View style={{ position: "absolute", left: l.left + 16, width: l.cw - 32, top: btnY, height: btnH, flexDirection: "row", gap: 14 }} pointerEvents="box-none">
         <Side side={-1} onPress={() => reply(-1)} />
         <Side side={1} onPress={() => reply(1)} />
       </View>
-      {ended ? (
+      {slam ? (
         <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: cardTop + cardH / 2 - 40, alignItems: "center" }}>
-          <Count2 text={rushOver(run) ? "3 MISSES" : "TIME"} still={still} />
+          <Slam {...slam} size={Math.min(54, (l.cw - 40) / (slam.text.length * 0.86))} still={still} />
         </View>
       ) : null}
     </View>
@@ -339,20 +362,21 @@ function Going({ l, still, claims, onShake, onOver, onLeave }: { l: Layout; stil
 
 const lookDown = new Animated.Value(0.9);
 
-function Count2({ text, still }: { text: string; still: boolean }) {
+/** Words coming down hard. */
+function Slam({ text, color, size, still }: { text: string; color: string; size: number; still: boolean }) {
   const v = useArrive(still, 0, 300, true);
   return (
     <Animated.View style={{ transform: [{ scale: from01(v, 2.6, 1, true) }], opacity: from01(v, 0, 1) }}>
-      <BigType text={text} size={54} color={LIE} />
+      <BigType text={text} size={size} color={color} />
     </Animated.View>
   );
 }
 
-function CardFace({ claim, l, lean, color }: { claim: Claim; l: Layout; lean?: Animated.Value; color: string }) {
+function CardFace({ claim, l, lean, color, strong }: { claim: Claim; l: Layout; lean?: Animated.Value; color: string; strong?: boolean }) {
   const long = claim.say.length;
   const size = (long > 66 ? 23 : long > 44 ? 26 : 29) - (l.small ? 3 : 0);
   return (
-    <Pane color={color} lean={lean} pad={l.small ? 18 : 24}>
+    <Pane color={color} lean={lean} strong={strong} pad={l.small ? 18 : 24}>
       <Text allowFontScaling={false} style={{ fontSize: l.small ? 38 : 50, textAlign: "center", marginBottom: l.small ? 6 : 12 }}>
         {claim.emoji}
       </Text>
@@ -363,12 +387,12 @@ function CardFace({ claim, l, lean, color }: { claim: Claim; l: Layout; lean?: A
   );
 }
 
-/** The claim to answer: it comes out of the distance fast, and follows your finger. */
-function Card({ claim, top, height, l, still, x, lean }: { claim: Claim; top: number; height: number; l: Layout; still: boolean; x: Animated.Value; lean: Animated.Value }) {
-  const v = useArrive(still, 0, 300);
+/** The claim to answer: it comes out of the distance fast, its edge as hot as your streak, and follows your finger. */
+function Card({ claim, top, height, l, still, heat, x, lean }: { claim: Claim; top: number; height: number; l: Layout; still: boolean; heat: number; x: Animated.Value; lean: Animated.Value }) {
+  const v = useArrive(still, 0, 260);
   return (
     <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top, height, justifyContent: "center", opacity: from01(v, 0, 1), transform: [{ translateX: x }, { rotate: x.interpolate({ inputRange: [-200, 200], outputRange: ["-9deg", "9deg"] }) }, { scale: from01(v, 0.35, 1) }] }}>
-      <CardFace claim={claim} l={l} lean={lean} color={N.hue.sky} />
+      <CardFace claim={claim} l={l} lean={lean} color={heatColor(heat)} strong={heat > 1} />
     </Animated.View>
   );
 }
@@ -394,23 +418,43 @@ function GoneCard({ claim, side, ok, x, top, height, l, still }: { claim: Claim;
           transform: still ? [] : [{ translateX: from01(v, x, side * l.w * 1.05) }, { translateY: from01(v, 0, ok ? -60 : 120) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: [`${x * 0.045}deg`, `${side * (ok ? 20 : 46)}deg`] }) }],
         }}
       >
-        <CardFace claim={claim} l={l} color={ok ? TROO : LIE} />
+        <CardFace claim={claim} l={l} color={ok ? WON : LOST} />
       </Animated.View>
-      <Burst x={side === 1 ? l.w - 30 : 30} y={top + height / 2} reach={120} color={ok ? (side === 1 ? TROO : LIE) : "#94a3b8"} count={ok ? 10 : 6} rings={1} still={still} seed={claim.id.length + (ok ? 1 : 0)} ms={620} />
+      <Burst x={side === 1 ? l.w - 30 : 30} y={top + height / 2} reach={120} color={ok ? WON : "#94a3b8"} count={ok ? 10 : 6} rings={1} still={still} seed={claim.id.length + (ok ? 1 : 0)} ms={620} />
     </>
   );
 }
 
-/** What the last one was, in a line, while the next is already there. */
-function SaidLine({ ok, text, l, top, still }: Said & { l: Layout; top: number; still: boolean }) {
-  const v = useArrive(still, 0, 220);
+/** What a claim was, and its joke, big, in the card's place. The clock stands still for it. */
+function Told({ claim, ok, points, top, height, l, still }: Joke & { top: number; height: number; l: Layout; still: boolean }) {
+  const loaded = useSciFi();
+  const word = useArrive(still, still ? 0 : 60, 300, true);
+  const line = useArrive(still, still ? 0 : 200, 260);
+  const float = useFloat(still, 2200);
+  const color = claim.troo ? TROO : LIE;
+  const size = (claim.punch.length > 34 ? 25 : 28) - (l.small ? 3 : 0);
   return (
-    <Animated.View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top, height: 52, justifyContent: "center", opacity: v, transform: [{ translateY: from01(v, 10, 0) }] }}>
-      <Text maxFontSizeMultiplier={1.15} numberOfLines={2} style={{ color: mix(ok ? TROO : LIE, "#ffffff", 0.45), fontSize: 15.5, lineHeight: 21, fontWeight: "700", textAlign: "center" }}>
-        {ok ? "✓ " : "✕ "}
-        {text}
-      </Text>
-    </Animated.View>
+    <View pointerEvents="none" accessible accessibilityLiveRegion="polite" style={{ position: "absolute", left: l.left + 26, width: l.cw - 52, top, height, justifyContent: "center", alignItems: "center" }}>
+      {ok === null ? (
+        <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: 17, lineHeight: 23, fontWeight: "600", textAlign: "center", marginBottom: 14 }}>
+          {claim.say}
+        </Text>
+      ) : (
+        <Animated.View style={{ opacity: line }}>
+          <Text allowFontScaling={false} style={[sciFi(loaded, 1.2), { color: ok ? GOLD : LOST, fontSize: ok ? 20 : 17, marginBottom: 8 }]}>
+            {ok ? `+${points}` : "NOPE"}
+          </Text>
+        </Animated.View>
+      )}
+      <Animated.View style={{ opacity: from01(word, 0, 1), transform: [{ scale: from01(word, 1.9, 1, true) }, { rotate: "-4deg" }] }}>
+        <BigType text={claim.troo ? "TROO" : "LIE"} size={l.small ? 46 : 58} color={color} />
+      </Animated.View>
+      <Animated.View style={{ marginTop: l.small ? 14 : 22, opacity: line, transform: [{ translateY: from01(line, 18, 0) }, { translateY: from01(float, -1.5, 1.5) }] }}>
+        <Text maxFontSizeMultiplier={1.15} style={[{ color: "#ffffff", fontSize: size, lineHeight: Math.round(size * 1.28), fontWeight: "800", textAlign: "center" }, glowText("#000000", 8, 0.7)]}>
+          {claim.punch}
+        </Text>
+      </Animated.View>
+    </View>
   );
 }
 
@@ -423,77 +467,6 @@ function Side({ side, onPress }: { side: -1 | 1; onPress(): void }) {
         {side === 1 ? "TROO ✓" : "✕ LIE"}
       </Text>
     </Pressable>
-  );
-}
-
-/** Once it's over: the score, what it earned Oo, and the true story of each one that got past you. */
-function Over({ l, still, run, best, came, won, onAgain, onLooks, onHome, find }: { l: Layout; still: boolean; run: RushRun; best: number; /** What Oo had on for it, and the looks it earned. */ came: LookId | null; won: LookId[]; onAgain(): void; onLooks(): void; onHome(): void; find(id: string): Story | null }) {
-  const loaded = useSciFi();
-  const later = useLater();
-  const [go, setGo] = useState(still);
-  const score = useRolling(go ? run.score : 0, still, 900);
-  const record = run.score > best && run.score > 0;
-  const latest = won[won.length - 1] ?? null;
-  const [on, setOn] = useState(came);
-  useEffect(() => {
-    later(() => setGo(true), 420);
-    later(() => {
-      if (latest) setOn(latest);
-      if (record || latest) feel.win();
-      else feel.grab();
-    }, 1300);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const { eye, down } = fitted(l.small ? 48 : 60, Math.max(upOf(came), upOf(latest)), l.small ? 34 : 56);
-  const wide = l.cw - 48;
-  const missed = run.missed.map(find).filter((s): s is Story => Boolean(s));
-  return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <ScrollView style={StyleSheet.absoluteFill} contentContainerStyle={{ paddingTop: l.hud.y + (l.small ? 40 : 62), paddingBottom: Math.max(l.bottom, 14) + 26, paddingLeft: l.left + 24, width: l.left + 24 + wide }} showsVerticalScrollIndicator={false}>
-        <View style={{ alignItems: "center" }}>
-          <View style={{ paddingTop: down }}>
-            <Oo size={eye} still={still} mood={record && !latest ? "wink" : "wow"} wear={on} />
-          </View>
-          <Text allowFontScaling={false} accessibilityLabel={`${run.score} points`} style={[sciFi(loaded, 1), { color: "#ffffff", fontSize: l.small ? 50 : 62, lineHeight: l.small ? 62 : 76 }, glowText(N.hue.sky, 20, 0.8, { top: 14 })]}>
-            {commas(score)}
-          </Text>
-          <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: record ? GOLD : N.text2, fontSize: 16.5, fontWeight: "700" }}>
-            {record ? "A new best" : best ? `Best: ${commas(best)}` : ""}
-          </Text>
-          <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.text, fontSize: 16.5, lineHeight: 23, fontWeight: "600", marginTop: 8, textAlign: "center" }}>
-            {run.right} right{run.longest > 2 ? `, ${run.longest} in a row` : ""}
-          </Text>
-          {record && go ? <Burst x={wide / 2} y={130} reach={wide * 0.6} color={GOLD} count={34} rings={2} still={still} seed={run.score} ms={1600} /> : null}
-        </View>
-        {won.length ? (
-          <View style={{ marginTop: 20 }}>
-            <NewLooks looks={won} still={still} delay={1300} onAll={onLooks} />
-          </View>
-        ) : null}
-        <View style={{ flexDirection: "row", gap: 12, marginTop: 24 }}>
-          <GlassButton title="DONE" quiet color={N.hue.sky} onPress={onHome} style={{ flex: 1 }} />
-          <GlassButton
-            title="RUSH AGAIN"
-            color={N.hue.sky}
-            onPress={() => {
-              feel.tap();
-              onAgain();
-            }}
-            style={{ flex: 1.4 }}
-          />
-        </View>
-        {missed.length ? (
-          <>
-            <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" style={[sciFi(loaded, 1.2), { color: N.text2, fontSize: 12.5, marginTop: 28, marginBottom: 2 }]}>
-              WHAT GOT PAST YOU
-            </Text>
-            {missed.map((s) => (
-              <StoryRow key={s.id} story={s} ok={false} open={missed.length === 1} />
-            ))}
-          </>
-        ) : null}
-      </ScrollView>
-      <Close l={l} label="Back to the start" onPress={onHome} />
-    </View>
   );
 }
 

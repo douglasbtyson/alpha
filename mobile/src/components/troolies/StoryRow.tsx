@@ -5,7 +5,7 @@ import { openLink } from "../../lib/links";
 import { storyText } from "../../lib/troolies/share";
 import { headlineOf, type Story } from "../../lib/troolies/types";
 import { feel } from "./feel";
-import { GOLD, LIE, MAX_TEXT, N, TROO } from "./look";
+import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, WON } from "./look";
 import { Truths } from "./TrioRound";
 
 /** What a story turned out to be, in a word: for its row and its card. */
@@ -15,8 +15,8 @@ export function verdictOf(s: Story): { text: string; color: string } {
   return s.kind === "trio" ? { text: "Pop the Lie", color: N.hue.violet } : { text: "The Big One", color: N.hue.rose };
 }
 
-/** The true story in full, with the page that settles it and a way to pass it on. */
-export function StoryBody({ story }: { story: Story }) {
+/** The true story in full, with the page that settles it and a way to pass it on. `bare`: without its punch line, which is already there. */
+export function StoryBody({ story, bare }: { story: Story; bare?: boolean }) {
   const lie = story.kind === "trio" ? story.says.find((s) => s.lie)?.text : null;
   return (
     <View>
@@ -26,10 +26,12 @@ export function StoryBody({ story }: { story: Story }) {
           {lie}
         </Text>
       ) : null}
-      <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.punch}>
-        {story.punch}
-      </Text>
-      <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.story}>
+      {bare ? null : (
+        <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.punch}>
+          {story.punch}
+        </Text>
+      )}
+      <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.story, bare ? { marginTop: 0 } : null]}>
         {story.story}
       </Text>
       {story.kind === "trio" ? <Truths story={story} /> : null}
@@ -49,12 +51,12 @@ export function StoryBody({ story }: { story: Story }) {
   );
 }
 
-/** One story in a list: how it went, its picture and what it said. Tap it for the true story. */
-export function StoryRow({ story, ok, open: startsOpen = false }: { story: Story; ok: boolean; open?: boolean }) {
+/** One story in a list: how it went, its picture and what it said. Tap it for the true story. `joke`: its punch line is there from the start, big. */
+export function StoryRow({ story, ok, open: startsOpen = false, joke }: { story: Story; ok: boolean; open?: boolean; joke?: boolean }) {
   const [open, setOpen] = useState(startsOpen);
   const v = verdictOf(story);
   return (
-    <View style={[styles.row, { borderColor: withAlpha(ok ? TROO : LIE, open ? 0.9 : 0.5), backgroundColor: withAlpha(mix("#0b1220", ok ? TROO : LIE, 0.1), 0.72) }]}>
+    <View style={[styles.row, { borderColor: withAlpha(ok ? WON : LOST, open ? 0.9 : 0.5), backgroundColor: withAlpha(ok ? "#111a30" : mix("#0b1220", LOST, 0.12), 0.76) }]}>
       <Pressable
         onPress={() => {
           feel.tap();
@@ -69,20 +71,27 @@ export function StoryRow({ story, ok, open: startsOpen = false }: { story: Story
           {story.emoji}
         </Text>
         <View style={{ flex: 1 }}>
-          <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={open ? undefined : 2} style={styles.say}>
+          <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={open ? undefined : joke ? 3 : 2} style={joke ? styles.small : styles.say}>
+            {joke ? <Text style={{ color: v.color, fontWeight: "900" }}>{v.text}: </Text> : null}
             {headlineOf(story)}
           </Text>
-          <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.verdict, { color: v.color }]}>
-            {v.text}
-          </Text>
+          {joke ? (
+            <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.punch, { marginTop: 3 }]}>
+              {story.punch}
+            </Text>
+          ) : (
+            <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.verdict, { color: v.color }]}>
+              {v.text}
+            </Text>
+          )}
         </View>
-        <Text allowFontScaling={false} style={{ color: ok ? TROO : LIE, fontSize: 17, fontWeight: "900" }}>
+        <Text allowFontScaling={false} style={{ color: ok ? WON : LOST, fontSize: 17, fontWeight: "900" }}>
           {ok ? "✓" : "✕"}
         </Text>
       </Pressable>
       {open ? (
         <View style={styles.body}>
-          <StoryBody story={story} />
+          <StoryBody story={story} bare={joke} />
         </View>
       ) : null}
     </View>
@@ -93,6 +102,7 @@ const styles = StyleSheet.create({
   row: { borderWidth: 1.2, borderRadius: 16, marginTop: 10, overflow: "hidden" },
   head: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 11 },
   say: { color: "#ffffff", fontSize: 16, lineHeight: 21, fontWeight: "700" },
+  small: { color: N.text2, fontSize: 14.5, lineHeight: 19.5, fontWeight: "600" },
   verdict: { fontSize: 13.5, fontWeight: "700", marginTop: 2 },
   body: { paddingHorizontal: 14, paddingBottom: 14, paddingTop: 2 },
   lie: { color: N.text2, fontSize: 15, lineHeight: 20.5, marginBottom: 8 },

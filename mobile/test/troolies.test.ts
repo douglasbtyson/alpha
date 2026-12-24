@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { storiesOf, storyOf, withKinds } from "../src/lib/troolies/deck";
 import { FIRST_DAY, ROUTE, dailyFlight, dayOf, daysBetween, dealt, flightNumber, freeFlight, inPlayOrder, rushClaims, seedOf, shuffled, unstreaked, type Met } from "../src/lib/troolies/flight";
-import { RUSH, SCORE, afterAnswer, answer, canRush, finalScore, canStar, inARow, landed, lastStar, multiplier, perfect, quickness, rushAnswer, rushOver, spheresLit, startRun, startRush, stopDone, verdictOn, warpClose, warpPoints, warpReach, withStar, type Run } from "../src/lib/troolies/game";
+import { RUSH, SCORE, afterAnswer, answer, canRush, finalScore, canStar, inARow, jokeMs, landed, lastStar, multiplier, perfect, quickness, rushAnswer, rushOver, spheresLit, startRun, startRush, stopDone, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { layoutFor, trioTops, claimSize, COLUMN } from "../src/lib/troolies/layout";
 import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
 import { EMPTY, afterFlight, afterRush, afterStop, gridOf, habits, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen } from "../src/lib/troolies/progress";
-import { commas, flightText, spheresText, storyText } from "../src/lib/troolies/share";
+import { commas, flightText, rushText, spheresText, storyText } from "../src/lib/troolies/share";
 import { GLOBE, NEAR_AT, WARP, constellation, cornerOf, cornerPose, flickSide, labeledYears, leanOf, makeShards, makeShells, nearness, outOfStep, overTurn, pointsPerYear, rolled, shellOpacity, starAt, starNear, starSpot, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
 import { DAY_LINES, TAGLINES, tagline } from "../src/lib/troolies/taglines";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
@@ -252,6 +252,16 @@ describe("Troolies' rules", () => {
     expect(canRush(deck)).toBe(true);
     expect(canRush({ ...deck, claims: [] })).toBe(false);
   });
+  it("holds a Rush's joke a moment, longer when you missed it, and ends on the wildest ones", () => {
+    expect(jokeMs(20, true)).toBeLessThan(1200);
+    expect(jokeMs(47, true)).toBeLessThan(jokeMs(20, false) + 400);
+    expect(jokeMs(47, false)).toBeGreaterThan(jokeMs(47, true) * 1.5);
+    const level = (id: string, level: 1 | 2 | 3, troo: boolean) => ({ ...withKinds({ claims: [claim(0, { id, level, troo })], trios: [], warps: [], bosses: [] }).claims[0]! });
+    const all = [level("easy", 1, true), level("lie", 3, false), level("troo", 3, true), level("mid", 2, true)];
+    expect(wildest(all).map((c) => c.id)).toEqual(["troo", "lie", "mid"]);
+    expect(wildest(all, 1)).toHaveLength(1);
+    expect(all[0]!.id).toBe("easy");
+  });
 });
 
 describe("what Troolies keeps", () => {
@@ -305,6 +315,8 @@ describe("what Troolies keeps", () => {
     const p = afterRush(EMPTY, r, (id) => storyOf(deck, id), "2027-01-05");
     expect(Object.keys(p.met)).toHaveLength(2);
     expect(p.best).toMatchObject({ rush: 50, rushRight: 1 });
+    // How it's played isn't told again.
+    expect(p.hints.rush).toBe(true);
     expect(p.points).toBe(50);
   });
   it("reads back what it kept, and shrugs off anything broken", () => {
@@ -394,6 +406,11 @@ describe("what Troolies keeps", () => {
     const trio = storyText(deck.trios[0]!);
     expect(trio).toMatch(/\n1\. .*\n2\. .*\n3\. .*\n/);
     expect(trio).toContain(`The lie is number ${deck.trios[0]!.says.findIndex((x) => x.lie) + 1}.`);
+  });
+  it("dares a friend with a Rush, and something true to warm up on, its answer along with it", () => {
+    expect(rushText(18, null)).toBe("⚡ 18 right in a 60-second Troolies Rush. Beat me.");
+    const troo = deck.claims.find((c) => c.troo)!;
+    expect(rushText(18, troo)).toMatch(/^⚡ 18 right[^]*Beat me\.\n\nWarm up on this one\. Troo or lie\?[^]*👇[^]*It’s TROO\./);
   });
   it("shares a flight without giving an answer away", () => {
     expect(spheresText(2)).toBe("🔵🟢⚫");
