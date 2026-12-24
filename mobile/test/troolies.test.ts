@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { storiesOf, storyOf, withKinds } from "../src/lib/troolies/deck";
-import { FIRST_DAY, ROUTE, dailyFlight, dayOf, daysBetween, dealt, flightNumber, freeFlight, inPlayOrder, rushClaims, seedOf, shuffled, unstreaked, type Met } from "../src/lib/troolies/flight";
+import { FIRST_DAY, type Met, ROUTE, dailyFlight, dayAfter, dayOf, daysBetween, dealt, flightNumber, freeFlight, inPlayOrder, isRematch, rushClaims, seedOf, shuffled, unstreaked } from "../src/lib/troolies/flight";
 import { RUSH, SCORE, afterAnswer, answer, canRush, finalScore, canStar, inARow, jokeMs, landed, lastStar, multiplier, perfect, quickness, rushAnswer, rushOver, spheresLit, startRun, startRush, stopDone, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
-import { bossSpots, layoutFor, trioTops, claimSize, COLUMN } from "../src/lib/troolies/layout";
+import { bossSpots, layoutFor, trioTops, claimSize, COLUMN, wordWidth } from "../src/lib/troolies/layout";
 import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
 import { EMPTY, afterFlight, afterRush, afterStop, gridOf, habits, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen } from "../src/lib/troolies/progress";
 import { commas, flightText, rushText, spheresText, storyText } from "../src/lib/troolies/share";
@@ -90,6 +90,22 @@ describe("picking a Troolies flight", () => {
     const order = inPlayOrder(deck.claims, met, seeded(1)).map((s) => s.id);
     expect(order.indexOf("c3")).toBeGreaterThan(order.indexOf("c25"));
     expect(order.indexOf("c3")).toBeLessThan(order.indexOf("c4"));
+  });
+  it("opens a free flight with a rematch: the claim that has fooled you every time, the longest ago", () => {
+    const met: Record<string, Met> = { c4: { n: 1, ok: 0, last: "2027-01-04" }, c7: { n: 2, ok: 0, last: "2027-01-02" }, c9: { n: 2, ok: 1, last: "2027-01-01" }, c11: { n: 1, ok: 0, last: "2027-01-05" } };
+    for (let seed = 1; seed < 12; seed++) {
+      const f = freeFlight(deck, met, 1, seeded(seed), new Set(), "2027-01-05");
+      expect(f[0]!.id).toBe("c7");
+      expect(f.map((s) => s.kind)).toEqual([...ROUTE]);
+      expect(new Set(f.map((s) => s.id)).size).toBe(f.length);
+      // The four claims still aren't all the same answer.
+      expect(new Set(f.flatMap((s) => (s.kind === "claim" ? [s.troo] : []))).size).toBe(2);
+    }
+    // One coming up in the day's flight is left for it, and one that fooled you today waits for another day.
+    expect(freeFlight(deck, met, 1, seeded(2), new Set(["c7"]), "2027-01-05")[0]!.id).toBe("c4");
+    expect(freeFlight(deck, { c11: met.c11! }, 1, seeded(2), new Set(), "2027-01-05").some((s) => s.id === "c11")).toBe(false);
+    expect([met.c7, met.c9, met.c11, undefined].map((m) => isRematch(m, "2027-01-05"))).toEqual([true, false, false, false]);
+    expect(["2026-12-31", "2027-02-28", "2028-02-28"].map(dayAfter)).toEqual(["2027-01-01", "2027-03-01", "2028-02-29"]);
   });
   it("lines up a Rush with never more than three of the same answer in a row", () => {
     const list = rushClaims(deck, {}, 1, seeded(9));
@@ -305,6 +321,8 @@ describe("what Troolies keeps", () => {
     expect(habits(p)).toEqual({ weak: "madeup", strong: null });
     for (let i = 0; i < 9; i++) p = afterStop(p, lie, true, "2027-01-08");
     expect(habits(p)).toEqual({ weak: null, strong: "madeup" });
+    // Never said of a trick that got through on the flight just flown.
+    expect(habits(p, ["madeup"])).toEqual({ weak: null, strong: null });
     const troo = deck.claims.find((s) => s.troo)!;
     expect(afterStop(EMPTY, troo, true, "2027-01-05").tricks).toEqual({});
   });
@@ -415,7 +433,7 @@ describe("what Troolies keeps", () => {
   it("shares a flight without giving an answer away", () => {
     expect(spheresText(2)).toBe("🔵🟢⚫");
     expect([0, 999, 1000, 12345.4, 1234567].map(commas)).toEqual(["0", "999", "1,000", "12,345", "1,234,567"]);
-    expect(flightText("2026-12-25", { score: 1840, lit: 3, grid: "🟢⚫" }, 2)).toBe("Troolies flight 2 · 1,840 points\n🟢⚫\nSpheres 🔵🟢🟣\n2 days in a row");
+    expect(flightText("2026-12-25", { score: 1840, lit: 3, grid: "🟢⚫" }, 2)).toBe("Troolies flight 2 · 1,840 points\n🟢⚫\nSpheres 🔵🟢🟣\n2 days in a row\nBeat that.");
     expect(flightText("2026-12-24", { score: 90, lit: 0, grid: "⚫" }, 1)).not.toMatch(/in a row/);
     expect(gridOf([{ id: "a", kind: "warp", ok: false, points: 0, off: 20 }, { id: "b", kind: "boss", ok: true, points: 0, hits: 2 }, { id: "c", kind: "trio", ok: false, points: 0 }])).toBe("⚫🟢⚫");
   });
@@ -589,6 +607,9 @@ describe("Troolies' sky", () => {
       expect(big.last.y - big.size * 0.61).toBeGreaterThan(l.route);
     }
     expect(claimSize(88, false)).toBeLessThan(claimSize(30, false));
+    // The big words are sized by the letters they're made of.
+    expect(wordWidth("REVENGE")).toBeGreaterThan(wordWidth("AGAIN?!"));
+    expect(wordWidth("NAILED IT")).toBeLessThan(wordWidth("GOT AWAY"));
   });
 });
 

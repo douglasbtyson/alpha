@@ -1,5 +1,5 @@
 import { useMemo, useRef } from "react";
-import { Animated } from "react-native";
+import { Animated, View } from "react-native";
 import { withAlpha } from "../../lib/glass";
 import type { Layout } from "../../lib/troolies/layout";
 
@@ -28,4 +28,11 @@ export function TopFade({ l, y }: { l: Layout; y: Animated.Value }) {
       }}
     />
   );
+}
+
+/** The dark a page scrolls down into, behind the buttons that stay put along the bottom. */
+export function BottomFade({ l }: { l: Layout }) {
+  const h = l.h - l.next.y + 40;
+  const dark = "#0a0a1c";
+  return <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: h, backgroundImage: `linear-gradient(180deg, ${withAlpha(dark, 0)} 0%, ${withAlpha(dark, 0.9)} ${Math.round((34 / h) * 100)}%, ${withAlpha(dark, 0.96)} 100%)` }} />;
 }

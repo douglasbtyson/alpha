@@ -33,7 +33,7 @@ type Phase = "ask" | "fly" | "hit" | "told";
  * bubble burns. Once a flight you can put your gold star on it first. Get it wrong and the portal spits
  * the bubble back.
  */
-export function ClaimRound({ story, l, still, hint, last, star, lastStar, onStar, heat, dark, early, knows, onAnswer, onShake, onDone }: RoundProps<Claim>) {
+export function ClaimRound({ story, l, still, hint, last, star, lastStar, onStar, heat, dark, early, rematch: again, knows, onAnswer, onShake, onDone }: RoundProps<Claim>) {
   const loaded = useSciFi();
   const later = useLater();
   const [phase, setPhase] = useState<Phase>("ask");
@@ -42,6 +42,8 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, onStar
   const [spat, setSpat] = useState(false);
   // Nobody answered while the lights were on: on a first flight, that it doesn't matter is said.
   const [spent, setSpent] = useState(false);
+  // (As it was when the claim came up: answered right, it's won back.)
+  const [rematch] = useState(again);
   const golden = star === "on" || !!result?.out.gold;
   const phaseRef = useRef<Phase>("ask");
   const go = (p: Phase) => {
@@ -135,20 +137,16 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, onStar
   const lift = over - 18 + shows - PEEK * eye;
 
   // The line under the bubble: how to play the first time, then what the star does, and that there's no hurry.
-  const says =
-    phase !== "ask"
-      ? null
-      : hint
-        ? { text: "Tap LIE or TROO, or flick the bubble", gold: false }
-        : star === "on"
-          ? { text: "Right: +1,000. Wrong: your star burns.", gold: true }
-          : star && lastStar
-            ? { text: "Last chance to use your star", gold: true }
-            : star && early && !spent
-              ? { text: "Sure about this one? Put your star on it.", gold: true }
-              : early && spent
-                ? { text: "No rush. Quick answers just earn a bit extra.", gold: false }
-                : null;
+  const line = (text: string, gold = false) => ({ text, gold });
+  const says = (() => {
+    if (phase !== "ask") return null;
+    if (hint) return line("Tap LIE or TROO, or flick the bubble");
+    if (star === "on") return line("Right: +1,000. Wrong: your star burns.", true);
+    if (rematch) return line("This one got you last time.");
+    if (star && lastStar) return line("Last chance to use your star", true);
+    if (star && early && !spent) return line("Sure about this one? Put your star on it.", true);
+    return early && spent ? line("No rush. Quick answers just earn a bit extra.") : null;
+  })();
 
   if (phase === "told" && result) {
     return (
@@ -156,11 +154,11 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, onStar
         l={l}
         still={still}
         story={story}
-        stamp={stampOn(result.ok, seedOfId(story.id), golden)}
+        stamp={stampOn(result.ok, seedOfId(story.id), golden, rematch)}
         ok={result.ok}
         you={result.ok ? undefined : `You said ${story.troo ? "LIE" : "TROO"}.`}
         truth={{ text: truthOf(story.troo), troo: story.troo }}
-        word={result.ok ? wordOn(story.troo, seedOfId(story.id)) : result.out.gold && !l.small ? "Bye, star." : undefined}
+        word={result.ok ? (rematch ? (story.troo ? "It forgives you." : "It had this coming.") : wordOn(story.troo, seedOfId(story.id))) : result.out.gold && !l.small ? "Bye, star." : undefined}
         points={result.out.points}
         said={story.say}
         trick={story.trick ?? null}
@@ -231,9 +229,9 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, onStar
           <View pointerEvents="none">
             <Pane color={result ? (result.ok ? WON : LOST) : golden ? GOLD : N.hue.sky} lean={lean} pad={l.small ? 16 : 20} strong={dark}>
               {/* (Its topic isn't said: "AI" over a claim about a photo all but gives the answer away.) */}
-              {story.fresh ? (
-                <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4)]}>
-                  THIS WEEK
+              {story.fresh || rematch ? (
+                <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4), rematch ? { color: LOST } : null]}>
+                  {rematch ? "REMATCH" : "THIS WEEK"}
                 </Text>
               ) : null}
               <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.say, { fontSize: letters, lineHeight: Math.round(letters * 1.27) }]}>

@@ -89,3 +89,11 @@ export function trioTops(l: Layout, headBottom: number, h: number): number[] {
   const start = headBottom + Math.max(gap, (room - 3 * h - 2 * gap) / 2);
   return [0, 1, 2].map((i) => start + i * (h + gap));
 }
+
+/** How wide each of Orbitron Bold's capitals is, in shares of the letters' size, from the font itself (about 0.83 where it isn't listed). */
+const WIDE: Record<string, number> = { E: 0.77, F: 0.72, I: 0.21, J: 0.78, K: 0.8, L: 0.78, M: 0.93, P: 0.79, Q: 0.88, T: 0.76, V: 1, W: 1.18, "1": 0.39, "4": 0.73, "7": 0.66, " ": 0.31, "!": 0.22, "?": 0.68, "-": 0.52, "+": 0.45, ",": 0.23, ".": 0.23, "’": 0.22 };
+
+/** How wide a word is in the raised lettering (BigType), in shares of its size, with the letters' spacing and thickness: what to divide the room by for the largest it can be. */
+export function wordWidth(text: string): number {
+  return [...text].reduce((n, c) => n + (WIDE[c] ?? 0.83) + 0.05, 0.13);
+}

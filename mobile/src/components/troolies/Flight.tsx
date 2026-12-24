@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
-import { dayOf } from "../../lib/troolies/flight";
+import { dayOf, isRematch } from "../../lib/troolies/flight";
 import { afterAnswer, answer, canStar, extra, landed, lastStar, multiplier, spheresLit, withStar, type Outcome, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { newLooks, wornOn, type LookId } from "../../lib/troolies/looks";
@@ -113,6 +113,7 @@ export function Flight({
       heat: multiplier(live.current.streak + 1),
       dark: spheresLit(live.current) === 0,
       early,
+      rematch: story ? isRematch(currentProgress().met[story.id], run.day) : false,
       knows: knownTricks(),
       onAnswer: (ok: boolean, worth: number, at: { x: number; y: number }, off?: number) => {
         const s = live.current.stops[live.current.at];

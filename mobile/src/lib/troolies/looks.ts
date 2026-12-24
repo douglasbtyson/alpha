@@ -131,6 +131,16 @@ export function lookProgress(k: Look, p: Counted): { have: number; goal: number;
   return { have: earned ? k.goal : Math.min(k.goal, k.have(p)), goal: k.goal, earned };
 }
 
+/** The look you're nearest to: of the ones you've begun, the fewest to go, then the furthest along; one not begun only if there are none. Not the season's, which come by themselves. */
+export function nextLook(p: Counted): { look: Look; left: number } | null {
+  const all = LOOKS.filter((k) => !k.days && !p.looks.includes(k.id)).map((look) => {
+    const { have, goal } = lookProgress(look, p);
+    return { look, left: goal - have, begun: have > 0, share: have / goal };
+  });
+  const [first] = all.sort((a, b) => Number(b.begun) - Number(a.begun) || a.left - b.left || b.share - a.share);
+  return first ? { look: first.look, left: first.left } : null;
+}
+
 /** What it still takes, in a line. */
 export function toEarn(k: Look, p: Counted): string {
   const { have, goal } = lookProgress(k, p);

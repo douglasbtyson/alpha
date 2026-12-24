@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { startRun, type Mark, type Run } from "../src/lib/troolies/game";
-import { FEAT_LOOKS, LOOKS, TRICK_LOOKS, dressed, fitted, inItsDays, isLook, lookFor, lookOf, lookProgress, newLooks, seasonLook, toEarn, withLooks, wornOn } from "../src/lib/troolies/looks";
+import { FEAT_LOOKS, LOOKS, TRICK_LOOKS, dressed, fitted, inItsDays, isLook, lookFor, lookOf, lookProgress, newLooks, nextLook, seasonLook, toEarn, withLooks, wornOn } from "../src/lib/troolies/looks";
 import { EMPTY, afterFlight, afterRush, afterStop, readProgress, type Progress } from "../src/lib/troolies/progress";
 import { BUILT_IN, storiesOf } from "../src/lib/troolies/deck";
 import { TRICK_IDS } from "../src/lib/troolies/tricks";
@@ -39,6 +39,14 @@ describe("Oo's looks", () => {
       const there = stories.filter((s) => (s.kind === "claim" || s.kind === "trio") && s.trick === k.trick).length;
       expect(there, k.id).toBeGreaterThanOrEqual(k.goal + 1);
     }
+  });
+  it("knows which look you're nearest to: one you've begun, with the fewest to go", () => {
+    // Nothing begun yet: one that takes a single try.
+    expect(nextLook(EMPTY)!.left).toBe(1);
+    const p = caught(caught(EMPTY, "quote", 1), "stretched", 1);
+    expect(nextLook({ ...p, looks: ["cap", "monocle", "crown"] })).toMatchObject({ look: { id: "stache" }, left: 1 });
+    // Never the season's, and nothing once they're all yours.
+    expect(nextLook({ ...EMPTY, looks: LOOKS.filter((k) => !k.days).map((k) => k.id) })).toBeNull();
   });
   it("gives a trick's look once enough of it has been caught, and puts it on", () => {
     const goal = lookFor("ai").goal;

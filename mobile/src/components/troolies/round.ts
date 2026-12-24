@@ -22,6 +22,8 @@ export interface RoundProps<S extends Story> {
   dark: boolean;
   /** One of your first flights: what's going on is still explained. */
   early: boolean;
+  /** It fooled you on another day, and you haven't won it back. */
+  rematch: boolean;
   /** The Big One, left partway and picked up again. */
   part: Part | null;
   /**
@@ -43,8 +45,9 @@ export interface RoundProps<S extends Story> {
 const pick = (list: readonly string[], seed: number) => list[seed % list.length]!;
 
 /** What comes down on the glass once a claim is answered: how you did. */
-export function stampOn(ok: boolean, seed: number, golden = false): string {
-  if (!ok) return "GOT YOU";
+export function stampOn(ok: boolean, seed: number, golden = false, rematch = false): string {
+  if (!ok) return rematch ? "AGAIN?!" : "GOT YOU";
+  if (rematch) return "REVENGE";
   return golden ? "PURE GOLD" : pick(["NAILED IT", "GOOD CALL", "GOT IT"], seed);
 }
 

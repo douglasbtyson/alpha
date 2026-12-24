@@ -21,6 +21,7 @@ export function commas(n: number): string {
 export function flightText(day: string, r: DayResult, streak: number): string {
   const lines = [`Troolies flight ${flightNumber(day)} · ${commas(r.score)} points`, r.grid, `Spheres ${spheresText(r.lit)}`];
   if (streak > 1) lines.push(`${streak} days in a row`);
+  lines.push("Beat that.");
   return lines.join("\n");
 }
 

@@ -81,54 +81,55 @@ export function NewLooks({ looks, still, delay = 0, onAll }: { looks: readonly L
   const over = Math.max(4, ...looks.map((id) => upOf(id) * eye));
   return (
     <Animated.View style={{ opacity: from01(v, 0, 1), transform: still ? [] : [{ scale: from01(v, 0.86, 1, true) }] }}>
-      <Pane color={GOLD} pad={16} depth={20}>
-        <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" style={[sciFi(loaded, 1.2), { color: GOLD, fontSize: 12 }]}>
-          {several ? "NEW LOOKS FOR OO" : "A NEW LOOK FOR OO"}
-        </Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-evenly", rowGap: 6, marginTop: 10 }}>
-          {looks.map((id) =>
-            several ? (
-              <View key={id} style={{ width: "33%", alignItems: "center" }}>
-                <View style={{ paddingTop: over, paddingBottom: 11 }}>
-                  <Oo size={eye} still={still} wear={id} />
-                </View>
-                <Text maxFontSizeMultiplier={1.15} numberOfLines={2} style={{ color: "#ffffff", fontSize: 14, lineHeight: 18, fontWeight: "800", textAlign: "center" }}>
-                  {lookOf(id).name}
-                </Text>
-              </View>
-            ) : (
-              <View key={id} style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 20 }}>
-                <View style={{ width: ooWidth(eye), marginLeft: 10, paddingTop: over, paddingBottom: 8 }}>
-                  <Oo size={eye} still={still} wear={id} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: "#ffffff", fontSize: 18, lineHeight: 23, fontWeight: "800" }}>
+      <Pressable
+        disabled={!onAll}
+        onPress={() => {
+          feel.tap();
+          onAll?.();
+        }}
+        accessibilityRole={onAll ? "button" : undefined}
+        accessibilityLabel={`New for Oo: ${looks.map((id) => lookOf(id).name).join(", ")}`}
+        accessibilityHint={onAll ? "Opens all of Oo’s looks" : undefined}
+      >
+        <Pane color={GOLD} pad={16} depth={20}>
+          <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" style={[sciFi(loaded, 1.2), { color: GOLD, fontSize: 12 }]}>
+            {several ? "NEW LOOKS FOR OO" : "A NEW LOOK FOR OO"}
+          </Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-evenly", rowGap: 6, marginTop: 10 }}>
+            {looks.map((id) =>
+              several ? (
+                <View key={id} style={{ width: "33%", alignItems: "center" }}>
+                  <View style={{ paddingTop: over, paddingBottom: 11 }}>
+                    <Oo size={eye} still={still} wear={id} />
+                  </View>
+                  <Text maxFontSizeMultiplier={1.15} numberOfLines={2} style={{ color: "#ffffff", fontSize: 14, lineHeight: 18, fontWeight: "800", textAlign: "center" }}>
                     {lookOf(id).name}
                   </Text>
-                  <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.text2, fontSize: 15, lineHeight: 20.5, marginTop: 2 }}>
-                    {lookOf(id).line}
-                  </Text>
                 </View>
-              </View>
-            ),
-          )}
-        </View>
-        {onAll ? (
-          <Pressable
-            onPress={() => {
-              feel.tap();
-              onAll();
-            }}
-            accessibilityRole="button"
-            hitSlop={10}
-            style={({ pressed }) => ({ alignSelf: "flex-end", marginTop: 10, opacity: pressed ? 0.6 : 1 })}
-          >
-            <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.link, fontSize: 15, fontWeight: "600" }}>
+              ) : (
+                <View key={id} style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 20 }}>
+                  <View style={{ width: ooWidth(eye), marginLeft: 10, paddingTop: over, paddingBottom: 8 }}>
+                    <Oo size={eye} still={still} wear={id} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: "#ffffff", fontSize: 18, lineHeight: 23, fontWeight: "800" }}>
+                      {lookOf(id).name}
+                    </Text>
+                    <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.text2, fontSize: 15, lineHeight: 20.5, marginTop: 2 }}>
+                      {lookOf(id).line}
+                    </Text>
+                  </View>
+                </View>
+              ),
+            )}
+          </View>
+          {onAll ? (
+            <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.link, fontSize: 15, fontWeight: "600", alignSelf: "flex-end", marginTop: 10 }}>
               See all of Oo’s looks ›
             </Text>
-          </Pressable>
-        ) : null}
-      </Pane>
+          ) : null}
+        </Pane>
+      </Pressable>
     </Animated.View>
   );
 }

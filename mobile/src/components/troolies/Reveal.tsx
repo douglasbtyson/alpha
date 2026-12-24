@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from
 import { Animated, Easing, PanResponder, Pressable, ScrollView, Share, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
-import type { Layout } from "../../lib/troolies/layout";
+import { wordWidth, type Layout } from "../../lib/troolies/layout";
 import { fitted, lookFor, type LookId } from "../../lib/troolies/looks";
 import { commas, storyText } from "../../lib/troolies/share";
 import { TRICKS } from "../../lib/troolies/tricks";
@@ -185,7 +185,7 @@ export function Reveal({
   const headH = l.small ? 88 : 114;
   const top = l.route + (l.small ? 10 : 18);
   const color = ok ? WON : LOST;
-  const size = Math.min(l.small ? 44 : 56, (l.cw - 142) / (stamp.length * 0.78 + 0.4));
+  const size = Math.min(l.small ? 42 : 54, (l.cw - 146) / wordWidth(stamp));
   const eye = l.small ? 46 : 56;
   const fit = fitted(eye, Math.max(upOf(came), ...won.map(upOf)), l.small ? 24 : 42);
   const paneTop = top + headH + (l.small ? 6 : 12);
@@ -247,7 +247,7 @@ export function Reveal({
           </Poke>
         </Animated.View>
       </View>
-      {still ? null : <LateBurst x={l.left + 20 + size * stamp.length * 0.42} y={top + headH * 0.42} color={color} />}
+      {still ? null : <LateBurst x={l.left + 20 + (size * wordWidth(stamp)) / 2} y={top + headH * 0.42} color={color} />}
 
       <Animated.View style={[{ position: "absolute", left: l.left + 18, width: paneW, top: paneTop, maxHeight: most + 2 }, shift.pane]} onLayout={(e) => setGlassH(e.nativeEvent.layout.height)}>
         <Pane color={color} fill={ok ? WON_GLASS : undefined} strong solid={0.88} pad={0} style={{ flexShrink: 1 }}>

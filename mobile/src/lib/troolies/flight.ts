@@ -25,6 +25,11 @@ export function daysBetween(a: string, b: string): number {
   return Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
 }
 
+/** The day after `day`. */
+export function dayAfter(day: string): string {
+  return new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+}
+
 /** The day's flight number, counting from 1 on the first day. */
 export function flightNumber(day: string): number {
   return Math.max(1, daysBetween(FIRST_DAY, day) + 1);
@@ -178,14 +183,24 @@ export function inPlayOrder<T extends { id: string }>(list: readonly T[], met: R
   return mixedUp.sort((a, b) => group(a) - group(b) || (group(a) === 2 ? (met[a.id]!.last < met[b.id]!.last ? -1 : met[a.id]!.last > met[b.id]!.last ? 1 : 0) : 0));
 }
 
-/** A free flight: the same stops as the day's, with stories you haven't met first. `avoid`: the ones coming up in the days' flights (`comingUp`), so those are never spoiled. */
-export function freeFlight(deck: Deck, met: Record<string, Met | undefined>, month: number, rand: () => number, avoid: ReadonlySet<string> = new Set()): Story[] {
+/** Whether a story has a rematch coming on `day`: it fooled you on another day, every time so far. */
+export const isRematch = (m: Met | undefined, day: string) => Boolean(m && m.ok === 0 && m.last < day);
+
+/**
+ * A free flight: the same stops as the day's, with stories you haven't met first. `avoid`: the ones
+ * coming up in the days' flights (`comingUp`), so those are never spoiled. With `day`, it opens with a
+ * rematch: the claim that fooled you longest ago and hasn't been won back.
+ */
+export function freeFlight(deck: Deck, met: Record<string, Met | undefined>, month: number, rand: () => number, avoid: ReadonlySet<string> = new Set(), day?: string): Story[] {
   const pick = <T extends Story>(list: readonly T[], kind: StopKind): T[] => {
     const ok = list.filter((s) => inSeason(s, month) && !avoid.has(s.id));
     return inPlayOrder(ok.length >= need(kind) ? ok : list, met, rand).slice(0, need(kind));
   };
   const spare = () => inPlayOrder(deck.claims.filter((s) => inSeason(s, month) && !avoid.has(s.id)), met, rand);
-  return routed({ claim: mixed(pick(deck.claims, "claim"), spare).sort((a, b) => byLevel(a as Claim, b as Claim)), trio: pick(deck.trios, "trio"), warp: pick(deck.warps, "warp"), boss: pick(deck.bosses, "boss") });
+  const [again] = day ? deck.claims.filter((s) => isRematch(met[s.id], day) && inSeason(s, month) && !avoid.has(s.id)).sort((a, b) => (met[a.id]!.last < met[b.id]!.last ? -1 : 1)) : [];
+  const picked = pick(deck.claims, "claim");
+  const claims = mixed(again ? [again, ...picked.filter((s) => s !== again)].slice(0, picked.length) : picked, spare).sort((a, b) => Number(b === again) - Number(a === again) || byLevel(a, b));
+  return routed({ claim: claims, trio: pick(deck.trios, "trio"), warp: pick(deck.warps, "warp"), boss: pick(deck.bosses, "boss") });
 }
 
 /** The claims for a Rush: short ones, the ones you haven't met first within each step up in difficulty. */
