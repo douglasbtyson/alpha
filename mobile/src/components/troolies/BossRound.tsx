@@ -5,6 +5,7 @@ import { mix, withAlpha } from "../../lib/glass";
 import { seeded } from "../../lib/stars";
 import { SCORE, isDark, multiplier } from "../../lib/troolies/game";
 import { bossSpots } from "../../lib/troolies/layout";
+import { nextOf } from "../../lib/troolies/lines";
 import { fitted } from "../../lib/troolies/looks";
 import { commas } from "../../lib/troolies/share";
 import { flickSide, flickUp } from "../../lib/troolies/space";
@@ -66,6 +67,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
   const [sky, setSky] = useState({ heat, dark });
   // The bomb's thrown without the last question.
   const [early, setEarly] = useState(false);
+  const [stamps] = useState(() => [nextOf("solved"), nextOf("away")] as const);
   const hits = marks.filter(Boolean).length;
   const cracked = early || marks[LAST] === true;
   /** The first two were both right: the bomb's there for the taking while the last question is asked. */
@@ -107,7 +109,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
     later(() => {
       const ok = i === q.right;
       // Its points come up on the planet, as the beams hit it.
-      const o = onAnswer(ok, ok ? SCORE.boss : 0, { ...orb, after: BEAM_MS });
+      const o = onAnswer(ok, ok ? SCORE.boss : 0, { ...orb, after: BEAM_MS + 170 });
       setEarned((n) => n + o.points);
       setPicked(i);
       setMarks((m) => [...m, ok]);
@@ -195,7 +197,8 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
           go("boom");
           feel.burst();
           onShake();
-          const more = onBoom(at.last);
+          // (What it adds comes up under the blast, where it can be read.)
+          const more = onBoom({ x: at.last.x, y: at.last.y + at.size * 0.61 + (l.small ? 40 : 58), after: 120 });
           setEarned((n) => n + more);
           glide(flash, 0, 300).start();
           glide(leave, 1, still ? 1 : 420, Easing.out(Easing.quad)).start();
@@ -255,7 +258,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
         l={l}
         still={still}
         story={story}
-        stamp={cracked ? "SOLVED" : "GOT AWAY"}
+        stamp={stamps[cracked ? 0 : 1]}
         ok={cracked}
         word={howItWent({ hits, early, cracked, dud })}
         points={earned}
@@ -445,7 +448,7 @@ function Because({ still, children }: { still: boolean; children: ReactNode }) {
 }
 
 /** How big the bomb is in its own dock, how far that is to the bubble's right, and how long it takes to fizzle out (points, ms). */
-const ARMED = { size: 66, apart: 122, small: { size: 56, apart: 110 }, dudMs: 800 };
+const ARMED = { size: 64, apart: 122, up: 21, small: { size: 54, apart: 110, up: 19 }, dudMs: 900 };
 
 /**
  * The truth bomb, armed, in a dock of its own beside the bubble: tap it (or flick it) and it's yours to
@@ -453,13 +456,13 @@ const ARMED = { size: 66, apart: 122, small: { size: 56, apart: 110 }, dudMs: 80
  * bomb goes out with a puff (`dud`).
  */
 function Armed({ l, loaded, still, dud, onTake }: { l: RoundProps<Boss>["l"]; loaded: boolean; still: boolean; dud: boolean; onTake(): void }) {
-  const { size, apart } = l.small ? ARMED.small : ARMED;
+  const { size, apart, up } = l.small ? ARMED.small : ARMED;
   const beat = useFloat(still, 640);
   const out = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (dud) glide(out, 1, still ? 1 : ARMED.dudMs, Easing.linear).start();
   }, [dud, out, still]);
-  const { x, y } = { x: l.bubble.x + apart, y: l.bubble.y - 9 };
+  const { x, y } = { x: l.bubble.x + apart, y: l.bubble.y - up };
   const fade = out.interpolate({ inputRange: [0, 0.18, 0.5], outputRange: [1, 1, 0], extrapolate: "clamp" });
   return (
     <>
@@ -485,12 +488,15 @@ function Armed({ l, loaded, still, dud, onTake }: { l: RoundProps<Boss>["l"]; lo
       >
         <Animated.View style={{ opacity: fade, transform: [{ rotate: out.interpolate({ inputRange: [0, 0.18, 0.5], outputRange: ["0deg", "-14deg", "60deg"], extrapolate: "clamp" }) }, { translateY: out.interpolate({ inputRange: [0, 0.18, 0.5], outputRange: [0, -8, 46], extrapolate: "clamp" }) }, { scale: from01(beat, 1, 1.07) }] }}>
           <View style={{ position: "absolute", left: -8, top: -8, width: size + 16, height: size + 16, borderRadius: size, borderWidth: 1.6, borderColor: withAlpha(GOLD, 0.45) }} />
-          <Bubble size={size} emoji={HOLDS.last} color={GOLD} tag={`+${SCORE.bomb}`} />
+          <Bubble size={size} emoji={HOLDS.last} color={GOLD} />
         </Animated.View>
       </Pressable>
-      <Animated.View pointerEvents="none" style={{ position: "absolute", left: x - 60, width: 120, top: y + size / 2 + 13, alignItems: "center", opacity: fade }}>
-        <Text allowFontScaling={false} style={[sciFi(loaded, 0.8), { color: GOLD, fontSize: 12.5 }]}>
+      <Animated.View pointerEvents="none" style={{ position: "absolute", left: x - 60, width: 120, top: y + size / 2 + 12, alignItems: "center", opacity: fade }}>
+        <Text allowFontScaling={false} style={[sciFi(loaded, 0.8), { color: "#ffffff", fontSize: 11.5 }]}>
           THROW IT
+        </Text>
+        <Text allowFontScaling={false} style={styles.betPays}>
+          +{SCORE.bomb}
         </Text>
       </Animated.View>
       {dud ? null : <Twinkles x={x} y={y} r={size / 2 + 19} still={still} />}

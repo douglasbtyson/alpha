@@ -29,7 +29,9 @@ const DRESS = { first: 1150, apart: 2100, wowMs: 1300 };
  * in), the picture hops up into the corner and the story comes in under the line. A touch goes straight
  * to the story, and the button is there from `button`, so nobody waits for either.
  */
-const BEAT = { picture: 500, tell: 1650, missed: 2000, moveMs: 470, button: 850, flickable: 450 };
+const BEAT = { picture: 360, tell: 1150, missed: 1450, moveMs: 430, button: 700, flickable: 400 };
+/** When the stamp lands (ms). */
+const STAMP_AT = 370;
 /**
  * How big the words are (points), from roomy to snug: a story too tall for its glass steps down until it
  * fits, so on a small iPhone, or with the iPhone's larger text, it's still there whole. Only what's too
@@ -67,6 +69,7 @@ export function Reveal({
   trick,
   tip,
   ours,
+  oo,
   next,
   onNext,
   extra,
@@ -93,6 +96,8 @@ export function Reveal({
   tip?: boolean;
   /** The lie was the game's own invention: the badge owns up to it, in place of a trick's name. */
   ours?: boolean;
+  /** What Oo has to say about it. */
+  oo?: string;
   next: string;
   onNext(): void;
   /** What else the stop has to tell, under the story, in words of this size. */
@@ -103,7 +108,7 @@ export function Reveal({
   const drop = useRef(new Animated.Value(0)).current;
   const thud = useRef(new Animated.Value(0)).current;
   const page = useRef<ScrollViewInstance>(null);
-  const flip = useArrive(still, still ? 0 : 60, 420);
+  const flip = useArrive(still, 0, 380);
   const rest = useArrive(still, still ? 0 : 620, 520);
   const ready = useArrive(still, still ? 0 : BEAT.button, 360);
   useEffect(() => {
@@ -111,12 +116,12 @@ export function Reveal({
       drop.setValue(1);
       return;
     }
-    glide(drop, 1, 300, Easing.in(Easing.cubic), 160).start();
+    glide(drop, 1, 280, Easing.in(Easing.cubic), STAMP_AT - 280).start();
     later(() => {
       feel.stamp();
       thud.setValue(1);
       bounce(thud, 0, 4, 240).start();
-    }, 450);
+    }, STAMP_AT);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The second beat: 0 while there's only the punch line and the picture, 1 once the story is told.
@@ -198,7 +203,7 @@ export function Reveal({
   const shift = useMemo(
     () => ({
       stamp: { opacity: drop.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 0.6, 1] }), transform: [{ scale: drop.interpolate({ inputRange: [0, 1], outputRange: [3.4, 1] }) }, { rotate: "-3deg" }] },
-      pane: { opacity: from01(flip, 0, 1), transform: [{ translateY: Animated.add(lift, thud.interpolate({ inputRange: [-1, 1], outputRange: [-7, 7] })) }, { scaleX: flip.interpolate({ inputRange: [0, 1], outputRange: [0.02, 1] }) }] },
+      pane: { opacity: flip.interpolate({ inputRange: [0, 0.25], outputRange: [0.45, 1], extrapolate: "clamp" }), transform: [{ translateY: Animated.add(lift, thud.interpolate({ inputRange: [-1, 1], outputRange: [-7, 7] })) }, { scaleX: flip.interpolate({ inputRange: [0, 1], outputRange: [0.02, 1] }) }] },
       tale: { opacity: tale.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 0, 1] }), transform: [{ translateY: from01(tale, 14, 0) }] },
     }),
     [drop, flip, thud, lift, tale],
@@ -222,7 +227,7 @@ export function Reveal({
 
   return (
     <View style={StyleSheet.absoluteFill} {...flick.panHandlers}>
-      <View pointerEvents="box-none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top, height: headH, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <View pointerEvents="box-none" style={{ position: "absolute", zIndex: 1, left: l.left + 20, width: l.cw - 40, top, height: headH, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <View pointerEvents="none" style={{ flexShrink: 1 }}>
           <Animated.View style={[{ alignSelf: "flex-start" }, shift.stamp]}>
             <BigType text={stamp} size={size} color={color} />
@@ -242,7 +247,7 @@ export function Reveal({
         </View>
         <Animated.View style={{ width: ooWidth(eye), height: eye, marginRight: 2, alignItems: "center", paddingTop: fit.down, transform: [{ scale: flip.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }], opacity: flip }}>
           {put ? <Burst key={put} x={ooWidth(eye) / 2} y={fit.down} reach={96} color={GOLD} count={20} rings={2} still={still} seed={put + 40} ms={1100} /> : null}
-          <Poke still={still} size={fit.eye} right wear={on}>
+          <Poke still={still} size={fit.eye} right wear={on} say={won.length ? undefined : oo}>
             {(poked) => <Oo size={fit.eye} mood={poked ?? mood} still={still} wear={on} />}
           </Poke>
         </Animated.View>
@@ -289,7 +294,7 @@ export function Reveal({
                   <View style={styles.how}>
                     <View style={[styles.badge, { borderColor: withAlpha(N.hue.violet, 0.8), backgroundColor: withAlpha(N.hue.violet, 0.2) }]}>
                       <Text maxFontSizeMultiplier={1.15} style={[sciFi(loaded, 0.8), { color: mix(N.hue.violet, "#ffffff", 0.45), fontSize: 11 }]}>
-                        {ours ? "OUR OWN LIE" : TRICKS[trick].name.toUpperCase()}
+                        {ours ? "OO’S BLUFF" : TRICKS[trick].name.toUpperCase()}
                       </Text>
                     </View>
                     <TowardLook trick={trick} caught={ok} still={still} soon={won.indexOf(lookFor(trick).id) >= put} />
@@ -421,7 +426,7 @@ export function TruthMark({ troo, size = 22 }: { troo: boolean; size?: number })
 function LateBurst({ x, y, color }: { x: number; y: number; color: string }) {
   const later = useLater();
   const [go, setGo] = useState(false);
-  useEffect(() => later(() => setGo(true), 445), [later]);
+  useEffect(() => later(() => setGo(true), STAMP_AT - 5), [later]);
   return go ? <Burst x={x} y={y} reach={110} color={color} count={12} rings={1} still={false} seed={8} ms={760} /> : null;
 }
 

@@ -148,11 +148,15 @@ export function tipsFor(stops: readonly Story[], planet: PlanetId | null, rand: 
 /** Oo's tip on the stop you're at, if there's one. */
 export const tipOn = (run: Pick<Run, "tips" | "at">): Tip | null => run.tips.find((t) => t.at === run.at) ?? null;
 
+type Held = Pick<Run, "planet" | "stops" | "at">;
+const heldPast = (run: Held) => run.stops.slice(0, run.at).filter((s) => s.kind === "claim").length;
+const starAfter = (run: Held, past: number) => SCORE.star[Math.max(0, Math.min(past, SCORE.star.length - 1))]! * (run.planet === "saturn" ? 2 : 1);
+
 /** What the gold star adds where you're at: more for every Troo or Lie it was held past, and twice as much on Saturn. */
-export function starWorth(run: Pick<Run, "planet" | "stops" | "at">): number {
-  const past = run.stops.slice(0, run.at).filter((s) => s.kind === "claim").length;
-  return SCORE.star[Math.min(past, SCORE.star.length - 1)]! * (run.planet === "saturn" ? 2 : 1);
-}
+export const starWorth = (run: Held): number => starAfter(run, heldPast(run));
+
+/** What it added at the Troo or Lie before (at the first, the same): it can be seen to grow. */
+export const starWas = (run: Held): number => starAfter(run, heldPast(run) - 1);
 
 /** Whether the truth bomb is armed: The Big One's first two are both right. It can be thrown now, or kept for one more. */
 export const armed = (run: Pick<Run, "part">): boolean => run.part?.asked === SCORE.bossAsks - 1 && run.part.hits === run.part.asked;

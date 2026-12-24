@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { storiesOf, storyOf, withKinds } from "../src/lib/troolies/deck";
 import { DAY_PLANETS, ROUTE, ROUTES, paysOn, planetBy, planetOf, planetsSeen, ruleAt, stopsOf, type PlanetId } from "../src/lib/troolies/days";
+import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/lines";
 import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, isRematch, nextFlight, rushClaims, seedOf, shortDay, shuffled, stopsBefore, unstreaked, whoseFlight, type Met } from "../src/lib/troolies/flight";
-import { aboard, RUSH, SCORE, afterAnswer, answer, armed, blown, boom, canRush, finalScore, canStar, inARow, isDark, jokeMs, landed, lastStar, multiplier, perfect, quickness, rushAnswer, rushOver, spheresLit, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
+import { aboard, RUSH, SCORE, afterAnswer, answer, armed, blown, boom, canRush, finalScore, canStar, inARow, isDark, jokeMs, landed, lastStar, multiplier, perfect, quickness, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { bossSpots, layoutFor, trioTops, claimSize, COLUMN, wordWidth } from "../src/lib/troolies/layout";
 import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
 import { EMPTY, afterFlight, afterRush, afterStop, gridOf, habits, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen } from "../src/lib/troolies/progress";
@@ -344,6 +345,7 @@ describe("Troolies' rules", () => {
     // It grows with every Troo or Lie it's held past, and not with anything else.
     expect(stops.map((_s, i) => starWorth({ ...r, at: i }))).toEqual([400, 700, 1000, 1000, 1500, 1500, 1500, 1500].map((_n, i) => SCORE.star[Math.min(3, claims.filter((c) => c < i).length)]));
     expect(claims.map((at) => starWorth({ ...r, at }))).toEqual([...SCORE.star]);
+    expect(claims.map((at) => starWas({ ...r, at }))).toEqual([SCORE.star[0], ...SCORE.star.slice(0, 3)]);
     expect(answer(withStar({ ...r, at: claims[3]! }, true), true, 130).points).toBe(130 + 1500);
     expect(answer(bet, false, 130)).toMatchObject({ gold: true, points: 0 });
     const lost = afterAnswer(answer(bet, false, 0).run, false, 0);
@@ -660,6 +662,32 @@ describe("each day's own planet", () => {
     const { planet: _none, tips: _either, ...old } = kept.open.daily!;
     expect(resumed(readProgress(JSON.stringify({ ...kept, open: { daily: old } })), "daily", day, (id) => storyOf(deck, id))).toMatchObject({ planet: null, tips: [] });
     expect(resumed(readProgress(JSON.stringify({ ...kept, open: { daily: { ...old, planet: "pluto" } } })), "daily", day, (id) => storyOf(deck, id))?.planet).toBeNull();
+  });
+});
+
+describe("what's said as a stop is answered", () => {
+  it("says each line in turn, so none comes back before the others have had theirs", () => {
+    for (const kind of Object.keys(LINES) as LineKind[]) {
+      const n = LINES[kind].length;
+      const said = many(n * 3, () => nextOf(kind));
+      for (let i = 0; i + n <= said.length; i++) expect(new Set(said.slice(i, i + n)).size).toBe(n);
+    }
+  });
+  it("keeps the stamps short and in capitals, and the words on one line", () => {
+    const stamps = [...LINES.right, ...LINES.fell, ...LINES.doubted, ...LINES.popped, ...LINES.missed, ...LINES.solved, ...LINES.away];
+    for (const s of stamps) {
+      expect(s).toBe(s.toUpperCase());
+      expect(s.length).toBeLessThanOrEqual(12);
+    }
+    for (const w of [...LINES.caught, ...LINES.knew, ...LINES.exact]) expect(w.length).toBeLessThanOrEqual(25);
+  });
+  it("has stamps of their own for the star, a rematch and Oo's bluffs", () => {
+    const plain = { ok: true, troo: false, golden: false, rematch: false, bluff: false };
+    expect([stampFor({ ...plain, golden: true }), stampFor({ ...plain, rematch: true }), stampFor({ ...plain, bluff: true })]).toEqual(["PURE GOLD", "REVENGE", "CALLED IT"]);
+    expect([stampFor({ ...plain, ok: false, rematch: true }), stampFor({ ...plain, ok: false, bluff: true })]).toEqual(["AGAIN?!", "BLUFFED!"]);
+    expect(LINES.fell).toContain(stampFor({ ...plain, ok: false }));
+    expect(LINES.doubted).toContain(stampFor({ ...plain, ok: false, troo: true }));
+    expect(LINES.right).toContain(stampFor(plain));
   });
 });
 

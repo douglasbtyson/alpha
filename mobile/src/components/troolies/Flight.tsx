@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { planetBy, ruleAt } from "../../lib/troolies/days";
 import { dayOf, isRematch } from "../../lib/troolies/flight";
-import { SCORE, afterAnswer, answer, blown, boom, canStar, isDark, landed, lastStar, multiplier, spheresLit, starWorth, tipOn, withStar, type Outcome, type Run } from "../../lib/troolies/game";
+import { SCORE, afterAnswer, answer, blown, boom, canStar, isDark, landed, lastStar, multiplier, spheresLit, starWas, starWorth, tipOn, withStar, type Outcome, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { newLooks, wornOn, type LookId } from "../../lib/troolies/looks";
 import { commas } from "../../lib/troolies/share";
@@ -147,6 +147,7 @@ export function Flight({
         if (!past.current) keep(withStar(live.current, on));
       },
       starPays: starWorth(live.current),
+      starWas: starWas(live.current),
       heat: multiplier(live.current.streak + 1, live.current.planet),
       planet: live.current.planet,
       dark: isDark(live.current),

@@ -4,6 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { SCORE, quickness, type Outcome } from "../../lib/troolies/game";
 import { trioTops } from "../../lib/troolies/layout";
+import { nextOf } from "../../lib/troolies/lines";
 import { fitted } from "../../lib/troolies/looks";
 import type { Trio } from "../../lib/troolies/types";
 import { Beams } from "./Beams";
@@ -16,7 +17,7 @@ import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { OO_SHAPE, Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { Poke } from "./Poke";
 import { Reveal, Said } from "./Reveal";
-import { seedOfId, wordOn, type RoundProps } from "./round";
+import { seedOfId, type RoundProps } from "./round";
 
 /** How long the three stay up once their marks are on (ms): longer when it got you, with more to take in. A touch goes on sooner. */
 const MARKED = { right: 1250, wrong: 2700, touch: 450 };
@@ -57,6 +58,7 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
   const orbX = l.left + 18 + 18 + orbSize / 2;
   const eyes = { x: l.cx - ooWidth(eye) / 2 + eye / 2, y: ooY + eye / 2, apart: eye * OO_SHAPE.apart };
 
+  const [lines] = useState(() => ({ popped: nextOf("popped"), missed: nextOf("missed"), caught: nextOf("caught") }));
   const fire = (i: number) => {
     if (shot !== null) return;
     setShot(i);
@@ -94,10 +96,10 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
         l={l}
         still={still}
         story={story}
-        stamp={ok ? "POPPED IT" : "GOT YOU"}
+        stamp={ok ? lines.popped : lines.missed}
         ok={ok}
         you={ok ? undefined : "You popped a true one."}
-        word={ok ? wordOn(false, seedOfId(story.id)) : undefined}
+        word={ok ? lines.caught : undefined}
         points={out.points}
         setup={ok ? undefined : story.says[lie]!.text}
         trick={story.trick}

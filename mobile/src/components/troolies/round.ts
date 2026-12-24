@@ -23,8 +23,9 @@ export interface RoundProps<S extends Story> {
   star: "hand" | "on" | null;
   /** No later stop could have it: it's now or never. */
   lastStar: boolean;
-  /** What it adds to a right answer. */
+  /** What it adds to a right answer, and what it added at the Troo or Lie before. */
   starPays: number;
+  starWas: number;
   onStar(on: boolean): void;
   /** What a right answer here is multiplied by, 1 to 5: how hot your streak is. */
   heat: number;
@@ -55,25 +56,7 @@ export interface RoundProps<S extends Story> {
   onDone(): void;
 }
 
-const pick = (list: readonly string[], seed: number) => list[seed % list.length]!;
-
-/** What comes down on the glass once a claim is answered: how you did. */
-export function stampOn(ok: boolean, seed: number, golden = false, rematch = false): string {
-  if (!ok) return rematch ? "AGAIN?!" : "GOT YOU";
-  if (rematch) return "REVENGE";
-  return golden ? "PURE GOLD" : pick(["NAILED IT", "GOOD CALL", "GOT IT"], seed);
-}
-
-/** What the claim was, said plainly. */
-export const truthOf = (troo: boolean) => (troo ? "It’s troo." : "It’s a lie.");
-
-/** And a word on it, when you got it: about the lie it was, or the odd truth. Nothing the game doesn't know, such as how many people it fools. */
-export function wordOn(troo: boolean, seed: number): string {
-  if (!troo) return pick(["Sharp eyes.", "Nice try, lie.", "Caught it mid-air.", "Nothing gets past you.", "One less out there."], seed);
-  return pick(["Odd, and you knew it.", "Truth is weirder.", "Good instincts.", "Strange, but there it is."], seed);
-}
-
-/** A number for picking a word that stays the same for one story. */
+/** A number that stays the same for one story: how its confetti flies. */
 export function seedOfId(id: string): number {
   let n = 0;
   for (let i = 0; i < id.length; i++) n = (n * 31 + id.charCodeAt(i)) >>> 0;

@@ -3,6 +3,7 @@ import { Animated, Easing, PanResponder, Pressable, StyleSheet, Text, View } fro
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { warpClose, warpPoints, warpReach, type Outcome } from "../../lib/troolies/game";
+import { nextOf } from "../../lib/troolies/lines";
 import { DIAL, NEAR_AT, labeledYears, nearness, pointsPerYear, startYear, yearAfter } from "../../lib/troolies/space";
 import type { Warp } from "../../lib/troolies/types";
 import { BigType } from "./BigType";
@@ -33,6 +34,7 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
   const [phase, setPhase] = useState<"ask" | "fly" | "there" | "told">("ask");
   const [guess, setGuess] = useState<number | null>(null);
   const [out, setOut] = useState<Outcome | null>(null);
+  const [exact] = useState(() => nextOf("exact"));
   const v = useRef(new Animated.Value(first)).current;
   const at = useRef<number>(first);
   const phaseRef = useRef(phase);
@@ -136,7 +138,7 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
         story={story}
         stamp={String(story.year)}
         ok={close}
-        word={off === 0 ? "The exact year!" : close ? `You said ${guess}. Close enough!` : `You said ${guess}: ${years} off.`}
+        word={off === 0 ? exact : close ? `You said ${guess}. Close enough!` : `You said ${guess}: ${years} off.`}
         points={out.points}
         said={story.say}
         next={last ? "LAND" : "FLY ON"}

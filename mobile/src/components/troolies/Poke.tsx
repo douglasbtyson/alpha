@@ -18,37 +18,48 @@ const SAYS: readonly [string, OoMood][] = [
   ["Fine. Once more.", "wink"],
 ];
 
-/** Oo can be poked, anywhere it is: it jumps, winks or gets dizzy, and says something. `children` draws it in the mood it's in (null: its own). */
-export function Poke({ still, size, right, wear, children }: { still: boolean; /** Oo's eyes' height. */ size: number; /** It's at the screen's right edge: its words end there too. */ right?: boolean; /** What it has on, if that isn't what it's wearing everywhere: its words start over it. */ wear?: LookId | null; children: (mood: OoMood | null) => ReactNode }) {
+/** When Oo speaks up by itself, and how long that stays (ms). */
+const PIPE = { up: 900, stays: 4200 };
+
+/** Oo can be poked, anywhere it is: it jumps, winks or gets dizzy, and says something. `children` draws it in the mood it's in (null: its own). `say`: something it has to say by itself, soon after it's there; that comes up under it. */
+export function Poke({ still, size, right, wear, say, children }: { still: boolean; /** Oo's eyes' height. */ size: number; /** It's at the screen's right edge: its words end there too. */ right?: boolean; /** What it has on, if that isn't what it's wearing everywhere: its words start over it. */ wear?: LookId | null; say?: string; children: (mood: OoMood | null) => ReactNode }) {
   const worn = useWorn();
   // (On the answer card there's the score right above it: over a tall look they start a little lower.)
   const over = Math.max(0, upOf(wear === undefined ? worn : wear) * size - (right ? 14 : 0));
   const later = useLater();
   const n = useRef(0);
-  const [said, setSaid] = useState<{ n: number; text: string; mood: OoMood } | null>(null);
+  const [said, setSaid] = useState<{ n: number; text: string; mood: OoMood | null; ms: number } | null>(null);
+  useEffect(() => {
+    if (!say) return;
+    return later(() => {
+      const mine = ++n.current;
+      setSaid({ n: mine, text: say, mood: null, ms: PIPE.stays });
+      later(() => setSaid((s) => (s?.n === mine ? null : s)), PIPE.stays);
+    }, PIPE.up);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const poke = () => {
     const [text, mood] = SAYS[n.current % SAYS.length]!;
     const mine = ++n.current;
     feel.tap();
-    setSaid({ n: mine, text, mood });
+    setSaid({ n: mine, text, mood, ms: 1250 });
     later(() => setSaid((s) => (s?.n === mine ? null : s)), mood === "dizzy" ? 1900 : 1300);
   };
   return (
     <Pressable onPress={poke} hitSlop={6} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ alignItems: "center" }}>
       {children(said?.mood ?? null)}
-      {said ? <Words key={said.n} text={said.text} still={still} over={over} up={size * 0.5} right={right} /> : null}
+      {said ? <Words key={said.n} text={said.text} ms={said.ms} still={still} top={said.mood ? -28 - over : size + 7} up={said.mood ? size * 0.5 : 0} right={right} /> : null}
     </Pressable>
   );
 }
 
 /** What it said, in a little bubble that floats up and away. */
-function Words({ text, still, over, up, right }: { text: string; still: boolean; /** Where they start, over its eyes, and how far up they float. */ over: number; up: number; right?: boolean }) {
+function Words({ text, ms, still, top, up, right }: { text: string; ms: number; still: boolean; /** Where they start, and how far up they float. */ top: number; up: number; right?: boolean }) {
   const t = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    glide(t, 1, 1250, Easing.out(Easing.quad)).start();
-  }, [t]);
+    glide(t, 1, ms, Easing.out(Easing.quad)).start();
+  }, [t, ms]);
   return (
-    <View pointerEvents="none" style={[styles.words, { top: -28 - over, alignItems: right ? "flex-end" : "center" }, right ? { right: -2 } : null]}>
+    <View pointerEvents="none" style={[styles.words, { top, alignItems: right ? "flex-end" : "center" }, right ? { right: -2 } : null]}>
       <Animated.View style={[styles.bubble, { opacity: t.interpolate({ inputRange: [0, 0.12, 0.72, 1], outputRange: [0, 1, 1, 0] }), transform: still ? [] : [{ translateY: from01(t, 0, -up) }, { scale: t.interpolate({ inputRange: [0, 0.14, 1], outputRange: [0.5, 1.08, 1] }) }] }]}>
         <Text allowFontScaling={false} numberOfLines={1} style={styles.text}>
           {text}

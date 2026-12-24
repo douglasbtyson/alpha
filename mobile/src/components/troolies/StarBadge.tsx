@@ -1,20 +1,26 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { commas } from "../../lib/troolies/share";
 import { feel } from "./feel";
 import { GOLD, sciFi } from "./look";
-import { bounce, from01, glide, useArrive, useFloat } from "./motion";
+import { bounce, from01, glide, useArrive, useFloat, useLater, useRolling } from "./motion";
+
+/** When the star's number grows to what it's worth here, once it has come up (ms). */
+const GROW_AT = 2100;
 
 /**
  * The gold star, on the corner of a claim: one a flight, to put on the answer you're surest of. Tap it
- * and it's on the line (tap again to take it back, until you answer). Right, it's worth a pile of
- * points; wrong (`burnt`), it goes gray and falls off. Once the answer is on its way (`shut`), it stays
- * as it is.
+ * and it's on the line (tap again to take it back, until you answer). It's worth more on every Troo or
+ * Lie it was held past, and its number grows before your eyes. Right, it adds that; wrong (`burnt`), it
+ * goes gray and falls off. Once the answer is on its way (`shut`), it stays as it is.
  */
-export function StarBadge({ on, burnt, won, last, pays, shut, still, onPut }: { on: boolean; burnt: boolean; won: boolean; shut: boolean; /** There's no later answer to put it on: it asks a little louder. */ last: boolean; /** What it adds. */ pays: number; still: boolean; onPut(on: boolean): void }) {
+export function StarBadge({ on, burnt, won, last, pays, was, shut, still, onPut }: { on: boolean; burnt: boolean; won: boolean; shut: boolean; /** There's no later answer to put it on: it asks a little louder. */ last: boolean; /** What it adds, and what it added at the claim before. */ pays: number; was: number; still: boolean; onPut(on: boolean): void }) {
   const loaded = useSciFi();
+  const later = useLater();
+  const [worth, setWorth] = useState(still ? pays : was);
+  const shown = useRolling(worth, still, 700);
   const come = useArrive(still, 1250, 500, true);
   const beat = useFloat(still, last ? 620 : 1500);
   const pop = useRef(new Animated.Value(0)).current;
@@ -29,6 +35,14 @@ export function StarBadge({ on, burnt, won, last, pays, shut, still, onPut }: { 
     pop.setValue(on ? 1 : 0.4);
     bounce(pop, 0, 4, 150).start();
   }, [on, still, pop]);
+  useEffect(() => {
+    if (still || pays === was) return;
+    return later(() => {
+      setWorth(pays);
+      pop.setValue(1);
+      bounce(pop, 0, 4, 120).start();
+    }, GROW_AT);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (burnt) glide(fall, 1, still ? 200 : 1000, Easing.in(Easing.quad), still ? 0 : 160).start();
     if (won) glide(fall, -1, still ? 200 : 420, Easing.in(Easing.back(1.4))).start();
@@ -61,7 +75,7 @@ export function StarBadge({ on, burnt, won, last, pays, shut, still, onPut }: { 
         accessibilityRole="switch"
         accessibilityState={{ checked: on }}
         accessibilityLabel="Your gold star"
-        accessibilityHint={`One a flight, for the answer you're surest of. Right, it adds ${commas(pays)} points. Wrong, it burns.`}
+        accessibilityHint={`One a flight, for the answer you're surest of. Right, it adds ${commas(pays)} points${last ? "" : ", and more the longer you keep it"}. Wrong, it burns.`}
         style={({ pressed }) => [styles.pill, { borderColor: face, backgroundColor: lit ? face : "#1a1608", boxShadow: `0px 0px ${lit ? 18 : 10}px ${withAlpha(face, lit ? 0.8 : 0.45)}, 0px 3px 0px ${withAlpha("#000000", 0.45)}`, opacity: pressed ? 0.7 : 1 }]}
       >
         <View style={styles.row}>
@@ -69,7 +83,7 @@ export function StarBadge({ on, burnt, won, last, pays, shut, still, onPut }: { 
             ★
           </Text>
           <Text allowFontScaling={false} style={[sciFi(loaded, 0.3), { color: lit ? "#241a02" : GOLD, fontSize: 13 }]}>
-            +{commas(pays)}
+            +{commas(lit ? pays : shown)}
           </Text>
         </View>
       </Pressable>
