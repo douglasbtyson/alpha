@@ -20,8 +20,15 @@ whatever you're doing, blinks, widens at a surprise, and winks when you're right
 logo's check. Oo is also the double O in the title.
 
 **The three spheres** at the top are your shields and your rating. A miss puts one out; three right in
-a row lights one again. Land with all three lit and it's a perfect flight. A flight never ends early:
-you always reach the true story at the end.
+a row lights one again. Land with all three lit and it's a perfect flight. With all three out you fly on
+by Oo's headlights, in the dark, until three in a row light one. A flight never ends early: you always
+reach the true story at the end.
+
+**Heat.** Two right in a row and everything pays double, up to five times. You see it before you read it:
+the bubble grows a tail of light, then sparks, then fire, and at ×5 it burns gold (`HEAT` in `Heat.tsx`).
+
+**Gold is right, violet is wrong. Green and rose only ever mean troo and lie.** Someone who called a lie
+a lie got it right, so nothing about winning may be drawn in the lie's color (`WON`, `LOST` in `look.ts`).
 
 ## A flight
 
@@ -30,30 +37,39 @@ About three minutes, eight stops, the same for everyone each day:
 | Stop | Round | What you do |
 | --- | --- | --- |
 | 1, 2, 4, 6 | **Troo or Lie** | A claim floats on glass with its picture in a bubble. Flick the bubble into the LIE portal (left) or the TROO portal (right), or tap a portal. |
-| 3, 7 | **Pop the Lie** | Three statements about one story, two of them true. Tap the lie and Oo's beams burst it. |
-| 5 | **Time Warp** | "When did this really happen?" Spin through the years and lock one in. The closer, the more points. |
-| 8 | **The Big One** | One famous misunderstood story in three questions. Every right answer cracks it; at the end it bursts open on the true story. |
+| 3, 7 | **Pop the Lie** | Three statements about one story, two of them true. Tap or flick the lie and Oo's beams burst it. |
+| 5 | **Time Warp** | "When did this really happen?" Spin through the years and lock one in. The closer, the more points; the years you light up show how close. |
+| 8 | **The Big One** | A fight with a planet that's hiding a famous misunderstood story: three questions, each with two glass targets. Throw the bubble at one, and every right answer cracks the planet. Two or three right and you get the **truth bomb**: throw it yourself, and the planet bursts open on the true story. Fewer, and it gets away. |
 
-One of the Troo or Lie stops, never the first, has the **golden bubble**: worth double. It's a gold
-star on the route and round the home screen's planet, so you see it coming. In the day's flight it's at
-the same stop for everyone.
+After every answer, in two beats: first what happened ("BUSTED", the claim with its mark, a one-line
+punch), then the true story in a sentence or two, how the trick works ("Swapped photo: a real picture
+with the wrong story"), and a link to the source. Tap to fly on. A miss is told as a miss, kindly and
+with a joke, and never looks like a win.
 
-After every answer: the verdict stamped on the glass, a one-line punch, the true story in a sentence
-or two, how the trick works ("Swapped photo: a real picture with the wrong story"), and a link to the
-source. Tap to fly on.
+**The gold star.** You carry one star a flight. Put it on the Troo or Lie you're surest of, before you
+answer: right pays 1,000 more, and wrong burns it. The last claim of the flight says it's the last chance
+to use it (`canStar`, `lastStar`).
+
+**Rematches.** A story that has fooled you every time comes back first in a Free Flight on a later day,
+marked REMATCH ("This one got you last time."), and beating it is stamped REVENGE (`isRematch`).
+
+**The landing** dares you to go again: your score against your best, how near the next look for Oo is,
+and tomorrow's Big One by name.
 
 Beside the daily flight: **Free Flight** (as many as you like, stories you haven't seen first, then
-ones you missed), **Rush** (sixty seconds, swipe left for a lie and right for troo, three misses end
-it), and **My Sky**, where every true story you've uncovered is a star in a globe you can spin; tap one
-to read it again or share it.
+ones you missed), **Rush** (a minute on the clock, swipe left for a lie and right for troo; the clock
+stops while a story's punch line shows, and three misses end it), and **My Sky**, where every true story
+you've uncovered is a star in a globe you can spin; tap one to read it again or share it. A star still
+hidden says which of this week's flights it's on, or **Fly to find it** takes you to it (`fliesOn`,
+`aboard`).
 
 ## Scoring
 
 - Troo or Lie: 100, plus up to 50 for speed. Pop the Lie: 200, plus up to 100. Time Warp: up to 300 by
-  closeness, 500 for the exact year. The Big One: 150 a question, 300 more for all three.
-- A streak multiplies: ×2 from two in a row, up to ×5. Each sphere still lit at the end adds 100.
-- The golden bubble doubles its stop's points, before the streak multiplies them (`goldenAt` in
-  `game.ts` says which stop has it, worked out from the day, or from a free flight's stories).
+  closeness, 500 for the exact year. The Big One: 150 a question, 300 more for all three. The gold star,
+  if that answer is right: 1,000 more.
+- A streak multiplies: ×2 from two in a row, up to ×5. Each sphere still lit at the end adds 500.
+- Rush starts with 60 seconds; right adds a little time and wrong takes some.
 - Points add up over time to a rank, from Rookie to Lie Detector.
 
 ## Oo's looks
@@ -65,7 +81,8 @@ Rush, seven days in a row, 100 stories and all ten tricks, and two for the time 
 December 18 to 26, a party hat around New Year's), which Oo puts on by itself on those days.
 
 - A new one drops onto Oo during the true story that earned it, or at the landing, with its name and a
-  line; the landing shows how near you are to the next. Oo wears it everywhere, the title included.
+  line; the landing shows how near you are to the next. Oo wears it everywhere, the title included. One
+  you picked by hand stays on when a new one is earned.
 - **Oo's looks**, the page where you pick one, opens from the pill at the title screen's top right or
   from Oo itself; ones not earned yet are dark shapes with how to earn them.
 - **To add one**: its line in `looks.ts` (what it takes, and how far it reaches above Oo, so there's room
@@ -85,6 +102,16 @@ be opened from the session that wrote them.
 Rules for every story: the answer is plainly true or plainly false as worded; a page people can open
 backs it up; nothing about party politics, religion, war, or people getting hurt; no private people's
 names; never unkind about people who believed it.
+
+**Wording can give an answer away.** Three test players noticed, on their own, that long odd details
+meant troo and "first", "only" and "officially" meant lie. The statements were rewritten so that guessing
+from the words alone is barely better than a coin flip (58%; it was 65%), and The Big One's wrong answers
+are now as odd as the right ones. When adding stories, write the lies with the same care for detail as
+the true ones, and keep them certainly wrong.
+
+A Pop the Lie's story is about its lie, and each true statement can carry a `note` with its own short
+"wait, really?". `ours` marks a lie that was written for the game and isn't one that went around, so the
+game never says people fell for it.
 
 **To add stories**, put new ones at the **end** of their list in `deck.json`, one to a line, in the
 form `types.ts` describes. The first time through, the days' flights take the stories in the order of
@@ -141,7 +168,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 - **Reduce Motion, larger text and VoiceOver work**: the stars hold still and places fade; text grows
   up to a quarter; every portal, statement, year and button is read out and can be used by itself, and
   My Sky has a list of the same stories.
-- It needs no new build: no native part was added, so it reaches the iPhone as a quick update. Its
+- It needs no new build: no native part was added, so it reaches the iPhone as a quick update. Its six
   sounds (`mobile/assets/sounds/troolies`, made by `scripts/make-sounds.py` on the ship's own engine
   note) follow Settings' Sound switch and the silent switch.
 
@@ -172,10 +199,11 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `Home.tsx`, `Planet.tsx`, `Title.tsx`, `RankBar.tsx` | The title screen |
 | `Flight.tsx`, `Hud.tsx`, `Act.tsx` | A flight, the row at its top, and how a place arrives and passes |
 | `ClaimRound.tsx`, `TrioRound.tsx`, `WarpRound.tsx`, `BossRound.tsx`, `round.ts` | The four kinds of stop |
+| `flick.ts`, `Heat.tsx` | Throwing the bubble, and how it burns on a streak |
 | `Reveal.tsx`, `Landing.tsx`, `StoryRow.tsx` | The true story, the landing, and a story in a list |
 | `Rush.tsx`, `MySky.tsx`, `Looks.tsx` | Rush, My Sky and Oo's looks |
 | `Oo.tsx`, `Wear.tsx`, `NewLooks.tsx` | Oo, what it wears, and a new look being earned |
-| `Glass.tsx`, `GoldStar.tsx`, `Portal.tsx`, `Bubble.tsx`, `Beams.tsx`, `Burst.tsx`, `BigType.tsx`, `WarpSky.tsx` | What it's all made of |
+| `Glass.tsx`, `GoldStar.tsx`, `Portal.tsx`, `Bubble.tsx`, `Beams.tsx`, `Burst.tsx`, `BigType.tsx`, `Night.tsx`, `WarpSky.tsx` | What it's all made of |
 | `feel.ts`, `look.ts`, `motion.ts` | Touch and sound together; colors and lettering; movement |
 
 ## Trying a change
@@ -198,21 +226,36 @@ iPhone's animation thread can run, and glowing text has to have room for its glo
 **What only an iPhone can say**, and hadn't been tried on one when this was written: how it feels in the
 hand (the flick, the haptics), how smoothly it runs, how loud the sounds are, and VoiceOver.
 
+## What three test players said
+
+Three AI players (not people) played it through the screen, each as somebody else: a 17-year-old gamer, a
+careful reader of 61 on a small iPhone, and a game designer. All three loved the flick, Oo's laser eyes
+and costumes, landing on an exact year, and the jokes; the designer called Rush the best loop in it. What
+they found dull or confusing was changed: right and wrong that couldn't be told apart, a Big One that
+felt like a form, losing without a laugh, a landing with nothing to come back for, words that gave the
+answer away, and small things (a globe that wouldn't hold still, a look that changed by itself).
+
+What the designer said not to do, and it hasn't been done: no clock on a flight, no coins, shop or
+energy, no made-up percentages or pretend rivals, no longer flights, no quiz after the story, no scolding
+for a day missed.
+
 ## Open questions and ideas
 
 Questions for the owner, each with what it does until they say otherwise:
 
-1. **Where should the game live later?** For now, the bottom of Settings, as asked.
+1. **Where should the game live later?** For now, the bottom of Settings, as asked. The careful reader
+   said they would never have looked there.
 2. **Should people who share a troonooz see each other's scores?** Not built.
 3. **How close to politics may a story get?** For now, not at all.
 4. **Are up to about 12 cents a day all right for the week's stories**, on days someone plays? On.
 5. **Always night, also in light mode?** Yes for now, unlike the rest of the app.
+6. **A quiet reminder when the day's flight is ready?** Not built: the app's notifications are for reviews.
 
 Ideas, the ones likely to add the most fun first:
 
 - **Play while a review runs**: from HQ's in-progress block into a one-minute round, and back when it's done.
 - **From your reviews**: rounds made from the claims your own reviews settled (`GET /api/claims` has them).
-- **Name the trick**: after catching a lie, a bonus for saying how it fools people. The stories already
-  know each lie's trick.
 - **Dare a friend**: a link that opens the same flight, with your score to beat.
 - **Your sky in the app's sky**: the stories you've uncovered shining among the stars behind HQ and the reviews.
+- **The real picture** on a true story, from the page that settles it (the server already reads such
+  pictures for Similar Products: `src/analysis/thumbs.ts`).

@@ -8,7 +8,7 @@ import { lookProgress, newLooks, nextLook, toEarn } from "../../lib/troolies/loo
 import { gridOf, habits, rankOf, streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas, flightText } from "../../lib/troolies/share";
 import { TRICKS, trickInLine } from "../../lib/troolies/tricks";
-import type { Boss, Trick } from "../../lib/troolies/types";
+import type { Trick } from "../../lib/troolies/types";
 import { ACT } from "./Act";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
@@ -29,7 +29,7 @@ const PAY = { first: 900, apart: 330 };
 /**
  * The landing: how the flight went, and why to fly again. The spheres still lit pay out one by one and
  * the score settles against your best; then the rank fills, with the look Oo is nearest to and
- * tomorrow's Big One under it, and every story flown past to read again. With no sphere left it's a
+ * the next flight's Big One under it, and every story flown past to read again. With no sphere left it's a
  * crash. The buttons stay put along the bottom.
  */
 export function Landing({
@@ -39,7 +39,7 @@ export function Landing({
   before,
   progress,
   again,
-  tomorrow,
+  coming,
   onAgain,
   onLooks,
   onHome,
@@ -51,8 +51,8 @@ export function Landing({
   progress: Progress;
   /** Looked at again later: everything's there at once. */
   again?: boolean;
-  /** The Big One of tomorrow's flight, after today's. */
-  tomorrow: Boss | null;
+  /** After a day's flight, the Big One of the next one: tomorrow's, or today's if this one landed past midnight. */
+  coming: { title: string; today: boolean } | null;
   onAgain(): void;
   onLooks(): void;
   onHome(): void;
@@ -167,7 +167,7 @@ export function Landing({
           </View>
           <View style={{ marginTop: 18, gap: 16 }}>
             {looks.length ? <NewLooks looks={looks} still={still} delay={PAY.first + lit * PAY.apart + 900} onAll={onLooks} /> : <Nearest progress={progress} onOpen={onLooks} />}
-            {tomorrow ? <Tomorrow title={tomorrow.title} streak={streak} /> : null}
+            {coming ? <Coming {...coming} streak={streak} /> : null}
             {weak || strong ? (
               <Pane color={N.hue.violet} pad={15} depth={18}>
                 <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.cardTitle}>
@@ -259,12 +259,12 @@ function Nearest({ progress, onOpen }: { progress: Progress; onOpen(): void }) {
   );
 }
 
-/** What waits at the end of tomorrow's flight: a dark planet, and its name. */
-function Tomorrow({ title, streak }: { title: string; streak: number }) {
+/** What waits at the end of the next flight: a dark planet, and its name. */
+function Coming({ title, today, streak }: { title: string; today: boolean; streak: number }) {
   const loaded = useSciFi();
   const size = 52;
   return (
-    <View accessible accessibilityLabel={`Tomorrow’s Big One: ${title}. ${streak > 1 ? `Fly it to make it ${streak + 1} days in a row.` : ""}`}>
+    <View accessible accessibilityLabel={`${today ? "Today" : "Tomorrow"}’s Big One: ${title}. ${streak > 1 ? `Fly it to make it ${streak + 1} days in a row.` : ""}`}>
       <Pane color={N.hue.rose} pad={0} depth={18}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 17, padding: 15 }}>
           <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
@@ -277,7 +277,7 @@ function Tomorrow({ title, streak }: { title: string; streak: number }) {
           </View>
           <View style={{ flex: 1 }}>
             <Text maxFontSizeMultiplier={1.1} style={[sciFi(loaded, 1.2), { color: N.hue.rose, fontSize: 11.5 }]}>
-              TOMORROW’S BIG ONE
+              {today ? "TODAY’S BIG ONE" : "TOMORROW’S BIG ONE"}
             </Text>
             <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.cardTitle, { marginTop: 4 }]}>
               {title}

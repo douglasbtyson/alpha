@@ -241,7 +241,7 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, onStar
           </View>
           {star && !hint ? (
             <View pointerEvents="box-none" style={{ position: "absolute", right: 0, top: shows + over - lift - 1 }}>
-              <StarBadge on={star === "on"} burnt={!!result && !result.ok && result.out.gold} won={!!result && result.ok && result.out.gold} last={lastStar} still={still} onPut={onStar} />
+              <StarBadge on={star === "on"} burnt={!!result && !result.ok && result.out.gold} won={!!result && result.ok && result.out.gold} last={lastStar} shut={phase !== "ask"} still={still} onPut={onStar} />
             </View>
           ) : null}
         </Animated.View>

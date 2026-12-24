@@ -109,7 +109,9 @@ export function Flight({
       last: run.at === run.stops.length - 1,
       star: starred ? ("on" as const) : canStar(live.current) ? ("hand" as const) : null,
       lastStar: lastStar(live.current),
-      onStar: (on: boolean) => keep(withStar(live.current, on)),
+      onStar: (on: boolean) => {
+        if (!past.current) keep(withStar(live.current, on));
+      },
       heat: multiplier(live.current.streak + 1),
       dark: spheresLit(live.current) === 0,
       early,

@@ -2,13 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
 import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
-import { comingUp, dailyFlight, dayAfter, dayOf, fliesOn, freeFlight, rushClaims, whoseFlight } from "../../lib/troolies/flight";
+import { comingUp, dailyFlight, dayOf, fliesOn, freeFlight, nextFlight, rushClaims, whoseFlight } from "../../lib/troolies/flight";
 import { aboard, canRush, startRun, type Run, type RushRun } from "../../lib/troolies/game";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
 import { dressed, type LookId } from "../../lib/troolies/looks";
 import { afterFlight, afterRush, afterStop, landLeft, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
 import { currentProgress, keepProgress, loadProgress, useProgress } from "../../lib/troolies/store";
-import type { Boss, Claim, Deck, Story } from "../../lib/troolies/types";
+import type { Claim, Deck, Story } from "../../lib/troolies/types";
 import { ACT, Act } from "./Act";
 import { feel } from "./feel";
 import { Flight } from "./Flight";
@@ -105,10 +105,11 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
     }
     go({ name: "flight", run: open ?? startRun("daily", today, daily) }, 1.6);
   };
-  /** The Big One waiting at the end of tomorrow's flight. */
-  const tomorrow = (): Boss | null => {
-    const end = dailyFlight(BUILT_IN, dayAfter(today), null, currentProgress().met).at(-1);
-    return end?.kind === "boss" ? end : null;
+  /** The Big One at the end of the next flight, after the one of `flown`: tomorrow's, or today's when that one landed past midnight. */
+  const coming = (flown: string): { title: string; today: boolean } | null => {
+    const day = nextFlight(flown, today);
+    const end = dailyFlight(BUILT_IN, day, null, currentProgress().met).at(-1);
+    return end?.kind === "boss" ? { title: end.title, today: day === today } : null;
   };
   const free = (story?: Story) => startRun("free", today, freeFlight(deck, currentProgress().met, month, Math.random, spoilers, today, story));
   const flyFree = () => go({ name: "flight", run: openFree ?? free() }, 1.6);
@@ -174,7 +175,7 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
           }}
         />
       ) : place.name === "landing" ? (
-        <Landing l={l} still={still} run={place.run} before={place.before} progress={progress} again={place.again} tomorrow={place.run.mode === "daily" ? tomorrow() : null} onAgain={flyFree} onLooks={looks} onHome={home} />
+        <Landing l={l} still={still} run={place.run} before={place.before} progress={progress} again={place.again} coming={place.run.mode === "daily" ? coming(place.run.day) : null} onAgain={flyFree} onLooks={looks} onHome={home} />
       ) : place.name === "rush" ? (
         <Rush
           l={l}

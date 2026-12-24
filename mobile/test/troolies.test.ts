@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { storiesOf, storyOf, withKinds } from "../src/lib/troolies/deck";
-import { FIRST_DAY, ROUTE, dailyFlight, dayAfter, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, inPlayOrder, isRematch, rushClaims, seedOf, shortDay, shuffled, unstreaked, whoseFlight, type Met } from "../src/lib/troolies/flight";
+import { FIRST_DAY, ROUTE, dailyFlight, dayAfter, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, inPlayOrder, isRematch, nextFlight, rushClaims, seedOf, shortDay, shuffled, unstreaked, whoseFlight, type Met } from "../src/lib/troolies/flight";
 import { aboard, RUSH, SCORE, afterAnswer, answer, canRush, finalScore, canStar, inARow, jokeMs, landed, lastStar, multiplier, perfect, quickness, rushAnswer, rushOver, spheresLit, startRun, startRush, stopDone, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { bossSpots, layoutFor, trioTops, claimSize, COLUMN, wordWidth } from "../src/lib/troolies/layout";
 import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
@@ -112,6 +112,16 @@ describe("picking a Troolies flight", () => {
     const soon = dailyFlight(deck, "2027-01-07").at(-1)!;
     expect(fliesOn(deck, soon.id, today)).toBe("2027-01-07");
     expect(fliesOn(deck, "nope", today)).toBeNull();
+    // Not promised: what this week's news may push off a day's flight. Whatever is promised flies, with news or without.
+    const later = dailyFlight(deck, "2027-01-07");
+    expect([later[0]!, later[2]!].map((x) => fliesOn(deck, x.id, today))).toEqual([null, null]);
+    const news = (troo: boolean) => withKinds({ claims: [1, 2].map((i) => claim(900 + i, { troo, fresh: true })), trios: [{ ...trio(900), fresh: true }], warps: [], bosses: [] });
+    for (const x of storiesOf(deck)) {
+      const day = fliesOn(deck, x.id, today);
+      if (day) for (const n of [null, news(true), news(false)]) expect(dailyFlight(deck, day, n)).toContainEqual(x);
+    }
+    // Landed past midnight, the next flight is the one of the day it is now.
+    expect([nextFlight(today, today), nextFlight(today, "2027-01-06"), nextFlight(today, "2027-01-09")]).toEqual(["2027-01-06", "2027-01-06", "2027-01-09"]);
     expect([today, "2027-01-06", "2027-01-09"].map((day) => whoseFlight(day, today))).toEqual(["today’s", "tomorrow’s", "Saturday’s"]);
     expect([FIRST_DAY, "2027-01-05"].map(shortDay)).toEqual(["DEC 24", "JAN 5"]);
     // One of each kind, whatever else is on it, and still with a story at every stop, none of them twice.
@@ -126,10 +136,10 @@ describe("picking a Troolies flight", () => {
     const kinds = (r: Run) => r.stops.map((x) => x.kind);
     const other = (kind: string) => storiesOf(deck).find((x) => x.kind === kind && !run.stops.includes(x))!;
     expect(aboard(run, run.stops[6]!)).toBe(run);
-    const claim = aboard(run, other("claim"));
-    expect(kinds(claim)).toEqual([...ROUTE]);
-    expect(claim.stops[5]).toBe(other("claim"));
-    expect(claim.stops.slice(0, 5)).toEqual(run.stops.slice(0, 5));
+    const with1 = aboard(run, other("claim"));
+    expect(kinds(with1)).toEqual([...ROUTE]);
+    expect(with1.stops[5]).toBe(other("claim"));
+    expect(with1.stops.slice(0, 5)).toEqual(run.stops.slice(0, 5));
     const late = { ...run, at: 7, part: { asked: 1, hits: 1, points: 150 } };
     expect(kinds(aboard(late, other("trio")))).toEqual([...ROUTE, "trio"]);
     expect(kinds(aboard({ ...run, at: 7 }, other("trio")))).toEqual([...ROUTE.slice(0, 7), "trio", "boss"]);

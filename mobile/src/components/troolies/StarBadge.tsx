@@ -11,9 +11,10 @@ import { bounce, from01, glide, useArrive, useFloat } from "./motion";
 /**
  * The gold star, on the corner of a claim: one a flight, to put on the answer you're surest of. Tap it
  * and it's on the line (tap again to take it back, until you answer). Right, it's worth a pile of
- * points; wrong (`burnt`), it goes gray and falls off.
+ * points; wrong (`burnt`), it goes gray and falls off. Once the answer is on its way (`shut`), it stays
+ * as it is.
  */
-export function StarBadge({ on, burnt, won, last, still, onPut }: { on: boolean; burnt: boolean; won: boolean; /** There's no later answer to put it on: it asks a little louder. */ last: boolean; still: boolean; onPut(on: boolean): void }) {
+export function StarBadge({ on, burnt, won, last, shut, still, onPut }: { on: boolean; burnt: boolean; won: boolean; shut: boolean; /** There's no later answer to put it on: it asks a little louder. */ last: boolean; still: boolean; onPut(on: boolean): void }) {
   const loaded = useSciFi();
   const come = useArrive(still, 1250, 500, true);
   const beat = useFloat(still, last ? 620 : 1500);
@@ -56,7 +57,7 @@ export function StarBadge({ on, burnt, won, last, still, onPut }: { on: boolean;
           else feel.gold();
           onPut(!on);
         }}
-        disabled={burnt || won}
+        disabled={shut}
         hitSlop={{ top: 14, bottom: 10, left: 14, right: 14 }}
         accessibilityRole="switch"
         accessibilityState={{ checked: on }}

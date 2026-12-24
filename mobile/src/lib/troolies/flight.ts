@@ -4,7 +4,7 @@
  * stories you haven't seen first, then ones you missed. No React Native imports, so it is unit-tested.
  */
 import { seeded } from "../stars";
-import type { Claim, Deck, StopKind, Story } from "./types";
+import type { Claim, Deck, StopKind, Story, Trio } from "./types";
 
 /** The stops of a flight, in order: something quick first, the big story last. */
 export const ROUTE: readonly StopKind[] = ["claim", "claim", "trio", "claim", "warp", "claim", "trio", "boss"];
@@ -175,15 +175,32 @@ export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims"
 /** How many days' flights, today's included, a free flight and a Rush stay clear of, so they never spoil them. */
 export const AHEAD = 7;
 
-/** Which of the next days' flights has a story, after today's; null when none of them does. */
+/** What the week's news may have become by a later day: none of it, or all a flight can take, true or not. */
+const NEWS_BY_THEN = [null, true, false].map((troo) => {
+  if (troo === null) return null;
+  const story = { emoji: "", punch: "", story: "", topic: "culture", level: 1, fresh: true, source: { name: "", url: "" } } as const;
+  return {
+    claims: Array.from({ length: FRESH_CLAIMS }, (_, i): Claim => ({ ...story, kind: "claim", id: `news-${i}`, say: "", troo })),
+    trios: [{ ...story, kind: "trio", id: "news-trio", title: "", says: [], trick: "madeup" } satisfies Trio],
+  };
+});
+
+/**
+ * Which of the next days' flights is sure to have a story, after today's; null when none is. The first
+ * claims and the first trio of a day may yet give way to the week's news, so those aren't promised.
+ */
 export function fliesOn(deck: Deck, id: string, today: string, met: Record<string, Met | undefined> = {}): string | null {
   let day = today;
   for (let i = 1; i < AHEAD; i++) {
     day = dayAfter(day);
-    if (dailyFlight(deck, day, null, met).some((s) => s.id === id)) return day;
+    const on = day;
+    if (NEWS_BY_THEN.every((news) => dailyFlight(deck, on, news, met).some((s) => s.id === id))) return day;
   }
   return null;
 }
+
+/** The day whose flight comes after the one of `flown`: the next, or today's when that one was landed later. */
+export const nextFlight = (flown: string, today: string) => (dayAfter(flown) < today ? today : dayAfter(flown));
 
 /** The stories of today's flight and the ones coming up. */
 export function comingUp(deck: Deck, day: string, met: Record<string, Met | undefined> = {}, days: number = AHEAD): Set<string> {
