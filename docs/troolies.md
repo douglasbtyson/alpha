@@ -52,17 +52,138 @@ to read it again or share it.
 
 ## The stories
 
-The built-in stories are in `mobile/src/lib/troolies/deck.json`, so the game works offline, instantly,
-and at no cost. Each was researched and checked against the page it links to, and then checked a
-second time by someone who wasn't told the answer.
+324 come with the app, in `mobile/src/lib/troolies/deck.json`, so the game works offline, at once, and
+at no cost: 201 claims (99 troo, 102 lies), 52 trios, 40 warps and 31 big ones, about a third of them
+about things that went around in 2024, 2025 and 2026. Each was researched with web searches and links
+to the page that settles it. Then every answer was checked twice more by someone given only the
+statement, not the answer: no check contradicted one, and the few that weren't confirmed came back as
+"can't tell". The checks went by what the searches showed of each page: the pages themselves couldn't
+be opened from the session that wrote them.
 
 Rules for every story: the answer is plainly true or plainly false as worded; a page people can open
 backs it up; nothing about party politics, religion, war, or people getting hurt; no private people's
-names; never unkind about people who believed it. `mobile/test/troolies-deck.test.ts` checks the
-format, the lengths and the wording.
+names; never unkind about people who believed it.
+
+**To add stories**, put new ones at the **end** of their list in `deck.json`, one to a line, in the
+form `types.ts` describes. The first time through, the days' flights take the stories in the order of
+the list, so adding at the end leaves the days already dealt as they were; put one in the middle, and
+two people with different versions of the app get different flights. `months` keeps a story to its time of
+year. `mobile/test/troolies-deck.test.ts` checks the format, that every line fits its place on a small
+iPhone, the spelling and the typeset quotes, and that no day in the first weeks repeats a story or has
+two claims on one topic.
+
+**The ten tricks** (`tricks.ts`) are how lies work, each with one line on catching it next time: Old
+news, Swapped photo, Made with AI, It was a joke, Missing half, Bent numbers, Fake quote, Made up,
+Stretched, Scam bait. The game counts which ones get past you, and says so at the landing ("What gets
+past you"). That's where the learning that lasts is: games that show players how misinformation is made
+have been found to [make them better at spotting it](https://pmc.ncbi.nlm.nih.gov/articles/PMC6952868),
+and the effect fades, which is why this one is made to be played again.
+
+## This week's stories
+
+Your troonooz server adds stories from the news, marked THIS WEEK in the game, up to three in a day's
+flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GET /api/troolies`).
+
+- **Two looks, because a wrong answer in a game about truth is the worst thing that could happen.** One
+  Claude searches for what people have been getting wrong lately and writes up to 7 claims and 2 trios;
+  a second is given only the statements, without the answers, and looks each one up for itself. Only
+  what both agree on, and what the second finds fit for all ages, gets in; a story's page has to have
+  come up in the searches.
+- **What it costs**: up to about 12 cents a look-up, nearly all of it searches (a cent each, at most 5
+  and then 7), at most once every `TROONOOZ_TROOLIES_HOURS` (20; `0` turns it off), and only while
+  someone plays: when the game is opened, and when HQ is opened within three days of a game. One
+  look-up serves everyone on the same troonooz. A look-up that fails is tried again after 30 minutes,
+  then an hour, and so on. The model is `TROONOOZ_TROOLIES_MODEL` (the find model, unless set).
+- The game never waits for them, and plays just as well without them (or without a server at all).
+- Demo mode has sample ones. **No real look-up had been made when this was written** (there was no
+  Claude key where it was built): the first one is worth looking at in the server's log, which says
+  how many were written, how many held up, and what each left-out one got wrong.
+
+## Things it promises
+
+- **Nothing is lost by leaving.** Every answer counts the moment it's given (`afterAnswer`, `withOpen`):
+  leave with the ✕, get a call, or let the iPhone close the app, and the flight goes on from the next
+  stop; left after its last answer, it lands by itself the next time. An answer you've seen can't be
+  given again.
+- **Nothing pulls you out.** A review that finishes while you play is announced over the game, by the
+  same glass notice as elsewhere; HQ, underneath, doesn't open it by itself (`trooliesOpen()` in
+  `history.tsx` and `_layout.tsx`). Tapping the notice, a notification or the Share sheet leaves the
+  game, and your place in it is kept.
+- **The day's flight is never spoiled**: Free Flight and Rush stay away from the stories in the next
+  seven days' flights (`comingUp`). It's the same for everyone with the same stories; only the first
+  score of the day counts, and flown again it's for fun.
+- **The app around it is untouched.** While the game is closed nothing is drawn or running, and the 3D
+  tree, HQ and the sky are exactly as they were. The game never uses native 3D transforms (they stop
+  nearby text being drawn on iOS): everything is placed with the math in `space.ts` and drawn flat, on
+  the phone's animation thread.
+- **Reduce Motion, larger text and VoiceOver work**: the stars hold still and places fade; text grows
+  up to a quarter; every portal, statement, year and button is read out and can be used by itself, and
+  My Sky has a list of the same stories.
+- It needs no new build: no native part was added, so it reaches the iPhone as a quick update. Its
+  sounds (`mobile/assets/sounds/troolies`, made by `scripts/make-sounds.py` on the ship's own engine
+  note) follow Settings' Sound switch and the silent switch.
 
 ## Where things are
 
-- `mobile/src/lib/troolies/`: the game with no screens in it (stories, picking a flight, scoring,
-  what's kept on the iPhone, the 3D math), all unit-tested.
-- `mobile/src/components/troolies/`: the screens.
+`mobile/src/lib/troolies/`: the game with no screens in it, all unit-tested (`mobile/test/troolies*.test.ts`).
+
+| File | What it is |
+| --- | --- |
+| `types.ts`, `deck.json`, `deck.ts`, `tricks.ts` | The stories, their form, and the tricks and topics |
+| `flight.ts` | Which stories a flight stops at: the day's, a free one, a Rush |
+| `game.ts` | The rules: points, the streak, the spheres, how far a flight has got. All the numbers are at the top, in `SCORE` and `RUSH` |
+| `progress.ts`, `store.ts` | What's kept on the iPhone, and keeping it |
+| `fresh.ts`, `useFresh.ts` | This week's stories from the server |
+| `space.ts` | The 3D math: the stars, the flick, the tunnel of years, the globe, things bursting |
+| `layout.ts` | Where everything goes on a screen, from a small iPhone to an iPad |
+| `panel.ts`, `useOpen.ts` | Whether the game is open, from anywhere in the app: `openTroolies()`, `closeTroolies()`, `trooliesOpen()` |
+| `share.ts`, `quotes.ts` | What's shared; typeset quotes |
+
+`mobile/src/components/troolies/`: the screens.
+
+| File | What it is |
+| --- | --- |
+| `TrooliesCard.tsx` | The way in, at the bottom of Settings (`SettingsBody.tsx`). `troonooz://troolies` opens it too |
+| `WithTroolies.tsx` | Flying in through the app and back out of it, around everything (`_layout.tsx`) |
+| `Game.tsx` | The game: one sky and the places in it |
+| `Home.tsx`, `Planet.tsx`, `Title.tsx`, `RankBar.tsx` | The title screen |
+| `Flight.tsx`, `Hud.tsx`, `Act.tsx` | A flight, the row at its top, and how a place arrives and passes |
+| `ClaimRound.tsx`, `TrioRound.tsx`, `WarpRound.tsx`, `BossRound.tsx`, `round.ts` | The four kinds of stop |
+| `Reveal.tsx`, `Landing.tsx`, `StoryRow.tsx` | The true story, the landing, and a story in a list |
+| `Rush.tsx`, `MySky.tsx` | Rush and My Sky |
+| `Oo.tsx`, `Glass.tsx`, `Portal.tsx`, `Bubble.tsx`, `Beams.tsx`, `Burst.tsx`, `BigType.tsx`, `WarpSky.tsx` | What it's all made of |
+| `feel.ts`, `look.ts`, `motion.ts` | Touch and sound together; colors and lettering; movement |
+
+## Trying a change
+
+No iPhone needed for a first look (`scripts/troolies/`):
+
+```
+node scripts/troolies/preview.mjs <folder>     # the game as a web page, in under a second
+node scripts/troolies/robot.mjs <folder>       # plays a whole flight in it, with pictures of every screen
+```
+
+The page is the app's own code, with small stand-ins for the iPhone's parts: no haptics, and Share
+copies the words. Everything else about it (the flick, the sounds, what's kept) is real.
+
+**What only an iPhone can say**, and hadn't been tried on one when this was written: how it feels in the
+hand (the flick, the haptics), how smoothly it runs, how loud the sounds are, and VoiceOver.
+
+## Open questions and ideas
+
+Questions for the owner, each with what it does until they say otherwise:
+
+1. **Where should the game live later?** For now, the bottom of Settings, as asked.
+2. **Should people who share a troonooz see each other's scores?** Not built.
+3. **How close to politics may a story get?** For now, not at all.
+4. **Are up to about 12 cents a day all right for the week's stories**, on days someone plays? On.
+5. **Always night, also in light mode?** Yes for now, unlike the rest of the app.
+
+Ideas, the ones likely to add the most fun first:
+
+- **Play while a review runs**: from HQ's in-progress block into a one-minute round, and back when it's done.
+- **From your reviews**: rounds made from the claims your own reviews settled (`GET /api/claims` has them).
+- **Name the trick**: after catching a lie, a bonus for saying how it fools people. The stories already
+  know each lie's trick.
+- **Dare a friend**: a link that opens the same flight, with your score to beat.
+- **Your sky in the app's sky**: the stories you've uncovered shining among the stars behind HQ and the reviews.

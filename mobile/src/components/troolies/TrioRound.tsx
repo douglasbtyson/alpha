@@ -10,7 +10,7 @@ import { Bubble } from "./Bubble";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { Pane } from "./Glass";
-import { CAPSULE_COLORS, LIE, MAX_TEXT, N, TROO, ball, sciFi } from "./look";
+import { CAPSULE_COLORS, GOLD, LIE, MAX_TEXT, N, TROO, ball, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { OO_SHAPE, Oo, ooWidth, type OoMood } from "./Oo";
 import { Reveal } from "./Reveal";
@@ -104,6 +104,11 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
       <View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: headTop, height: headH, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 }}>
         <Bubble size={headH - 4} emoji={story.emoji} color={N.hue.violet} />
         <View style={{ flexShrink: 1 }}>
+          {story.fresh ? (
+            <Text maxFontSizeMultiplier={1.1} style={[styles.week, sciFi(loaded, 1.2)]}>
+              THIS WEEK
+            </Text>
+          ) : null}
           <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={[styles.title, { fontSize: titleSize }]}>
             {story.title}
           </Text>
@@ -209,6 +214,7 @@ function Capsule({ i, text, color, top, left, width, height, orb, still, small, 
 }
 
 const styles = StyleSheet.create({
+  week: { color: GOLD, fontSize: 10.5, marginBottom: 2 },
   title: { color: "#ffffff", fontWeight: "800" },
   how: { color: withAlpha(N.accent, 0.95), fontSize: 11.5, marginTop: 4 },
   row: { ...StyleSheet.absoluteFill, flexDirection: "row", alignItems: "center", gap: 14 },
