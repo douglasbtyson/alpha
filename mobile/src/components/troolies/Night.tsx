@@ -7,7 +7,8 @@ import { bounce, from01, glide } from "./motion";
 
 /**
  * Lights out: with all three spheres gone, the sky goes dark behind whatever stop you're at, until
- * three right answers in a row light one again. It flickers first, the way lights do.
+ * three right answers in a row light one again. It flickers first, the way lights do. On Moon Day
+ * it's dark the whole way: that's its dark side.
  */
 export function Night({ on, still }: { on: boolean; still: boolean }) {
   const v = useRef(new Animated.Value(on ? 1 : 0)).current;

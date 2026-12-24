@@ -235,7 +235,7 @@ export function Landing({
       <View style={{ position: "absolute", left: l.left + 24, width: wide, top: l.next.y, flexDirection: "row", gap: 12 }}>
         <GlassButton title="SHARE" color={GOLD} quiet onPress={share} style={{ flex: 1 }} />
         <GlassButton
-          title={`FLY ${run.stops.length} MORE`}
+          title="NEW FLIGHT"
           hint="Stories you haven't seen"
           onPress={() => {
             feel.tap();

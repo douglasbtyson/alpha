@@ -232,17 +232,14 @@ export function Reveal({
           <Animated.View style={[{ alignSelf: "flex-start" }, shift.stamp]}>
             <BigType text={stamp} size={size} color={color} />
           </Animated.View>
-          <Animated.View style={{ marginTop: 6, opacity: rest, flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 8 }}>
+          <Animated.View style={{ marginTop: 6, opacity: rest }}>
             <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.text, fontSize: 15.5, fontWeight: "700" }}>
               {you ? `${you} ` : null}
               {truth ? <Text style={{ color: truth.troo ? TROO : LIE, fontWeight: "900" }}>{truth.text} </Text> : null}
               {word}
+              {/* (In the same text as the words, so it goes on their last line when there's room.) */}
+              {points > 0 ? <Text style={[sciFi(loaded, 0.6), { color: GOLD, fontSize: 14 }]}>{`${you || truth || word ? "  " : ""}+${commas(points)}`}</Text> : null}
             </Text>
-            {points > 0 ? (
-              <Text maxFontSizeMultiplier={MAX_TEXT} style={[sciFi(loaded, 0.6), { color: GOLD, fontSize: 14 }]}>
-                +{commas(points)}
-              </Text>
-            ) : null}
           </Animated.View>
         </View>
         <Animated.View style={{ width: ooWidth(eye), height: eye, marginRight: 2, alignItems: "center", paddingTop: fit.down, transform: [{ scale: flip.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }], opacity: flip }}>

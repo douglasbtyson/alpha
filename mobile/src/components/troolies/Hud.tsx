@@ -116,7 +116,8 @@ export function Score({ score, times, still, ms }: { score: number; times: numbe
 function Said({ l, note, talk }: { l: Layout; note: Note; talk: Animated.Value }) {
   return (
     <Animated.View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: "absolute", left: l.left + 10, width: l.cw - 20, top: l.route - 11, opacity: talk, transform: [{ translateY: from01(talk, 8, 0) }] }}>
-      <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.note, { color: note.good ? GOLD : "#ffffff" }]}>
+      {/* (A long one is a little smaller, so it's on one line on the smallest iPhone too.) */}
+      <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.note, { color: note.good ? GOLD : "#ffffff", fontSize: Math.max(12, Math.min(14.5, (l.cw - 24) / (note.text.length * 0.54))) }]}>
         {note.text}
       </Text>
     </Animated.View>
@@ -251,7 +252,7 @@ function Route({ l, run, still }: { l: Layout; run: Run; still: boolean }) {
 const styles = StyleSheet.create({
   close: { position: "absolute", width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 1.2, borderColor: withAlpha("#ffffff", 0.4), backgroundColor: withAlpha("#0b1220", 0.6) },
   x: { color: N.text, fontSize: 15, fontWeight: "800" },
-  note: { textAlign: "center", fontSize: 14.5, lineHeight: 21, fontWeight: "800" },
+  note: { textAlign: "center", lineHeight: 21, fontWeight: "800" },
   spheres: { ...StyleSheet.absoluteFill, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 13 },
   points: { color: "#ffffff", fontSize: 21, lineHeight: 24, fontWeight: "800", letterSpacing: 0.3, fontVariant: ["tabular-nums"] },
   score: { position: "absolute", right: 16, top: 0, bottom: 0, justifyContent: "center", alignItems: "flex-end" },

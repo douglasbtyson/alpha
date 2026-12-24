@@ -157,7 +157,8 @@ export function toEarn(k: Look, p: Counted): string {
   const { have, goal } = lookProgress(k, p);
   const left = goal - have;
   if (k.trick) return `Catch ${left}${have ? " more" : ""} ${lies(k.trick, left)}.`;
-  return goal > 1 && have ? `${k.how} ${k.best ? "Best so far:" : "So far:"} ${have}.` : k.how!;
+  // (Its words hold together, so the number is never alone on a line.)
+  return goal > 1 && have ? `${k.how} ${`${k.best ? "Best so far:" : "So far:"} ${have}.`.replace(/ /g, "\u00a0")}` : k.how!;
 }
 
 /**

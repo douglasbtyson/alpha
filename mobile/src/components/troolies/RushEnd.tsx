@@ -10,7 +10,7 @@ import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { GlassButton } from "./Glass";
 import { Close } from "./Hud";
-import { GOLD, MAX_TEXT, N, glowText, sciFi } from "./look";
+import { GOLD, MAX_TEXT, N, glowText, numerals, sciFi } from "./look";
 import { useLater, useRolling } from "./motion";
 import { NewLooks } from "./NewLooks";
 import { Oo, upOf } from "./Oo";
@@ -64,7 +64,7 @@ export function RushEnd({ l, still, run, best, came, won, onAgain, onLooks, onHo
             <Oo size={eye} still={still} mood={record && !latest ? "wink" : "wow"} wear={on} />
           </View>
           <Text allowFontScaling={false} accessibilityLabel={`${run.score} points`} style={[sciFi(loaded, 1), { color: "#ffffff", fontSize: l.small ? 50 : 62, lineHeight: l.small ? 62 : 76 }, glowText(N.hue.sky, 20, 0.8, { top: 14 })]}>
-            {commas(score)}
+            {numerals(score)}
           </Text>
           <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: "#ffffff", fontSize: 18, lineHeight: 24, fontWeight: "800", textAlign: "center" }}>
             {run.right} right{run.longest > 2 ? `, ${run.longest} in a row` : ""}

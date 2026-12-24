@@ -161,8 +161,8 @@ describe("Oo's looks", () => {
     expect(toEarn(lookOf("specs"), caught(p, "swapped", 2, 8))).toBe("Catch 1 more swapped photo.");
     expect(toEarn(lookOf("third"), EMPTY)).toBe("Catch 6 AI fakes.");
     expect(["paper", "bait"].map((id) => toEarn(lookOf(id as "paper"), EMPTY))).toEqual(["Catch 2 pieces of old news.", "Catch 2 scams."]);
-    expect(toEarn(lookOf("flames"), { ...EMPTY, best: { ...EMPTY.best, rushRight: 9 } })).toBe("Get 15 right in one Rush. Best so far: 9.");
-    expect(toEarn(lookOf("helmet"), p)).toBe("Uncover 150 stories. So far: 1.");
+    expect(toEarn(lookOf("flames"), { ...EMPTY, best: { ...EMPTY.best, rushRight: 9 } })).toBe("Get 15 right in one Rush. Best\u00a0so\u00a0far:\u00a09.");
+    expect(toEarn(lookOf("helmet"), p)).toBe("Uncover 150 stories. So\u00a0far:\u00a01.");
     expect(toEarn(lookOf("crown"), p)).toBe("Land a perfect flight.");
     // Past its goal, and earned: full, and no further.
     expect(lookProgress(lookOf("specs"), caught(EMPTY, "swapped", 6))).toEqual({ have: 4, goal: 4, earned: true });

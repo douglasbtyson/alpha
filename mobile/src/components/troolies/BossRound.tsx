@@ -408,7 +408,7 @@ const BEAM_MS = 310;
 
 /** A line on how it went. */
 function howItWent({ hits, early, cracked, dud }: { hits: number; early: boolean; cracked: boolean; dud: boolean }): string {
-  if (early) return "Took the sure thing. It’s in pieces.";
+  if (early) return "Took the sure thing. Boom.";
   if (dud) return "One too many. The bomb was a dud.";
   if (!cracked) return "It got away. Its true story didn’t.";
   if (hits === SCORE.bossAsks) return "All three. It never had a chance.";
