@@ -3,7 +3,7 @@ import { Animated, Pressable, Share, StyleSheet, Text, View } from "react-native
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { flightNumber } from "../../lib/troolies/flight";
-import type { Run } from "../../lib/troolies/game";
+import { goldenAt, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { LOOKS } from "../../lib/troolies/looks";
 import { streakNow, type Progress } from "../../lib/troolies/progress";
@@ -80,10 +80,15 @@ export function Home({
   const rise = useArrive(still, 620, 900);
   const low = useArrive(still, 1000, 700);
 
-  const moons = useMemo(() => {
+  const { moons, star } = useMemo(() => {
     const marks = done ? [...done.grid] : null;
-    return daily.map((s, i) => (marks ? (marks[i] === "⚫" ? LIE : TROO) : open && i < open.at ? (open.marks[i]?.ok ? TROO : LIE) : KIND_COLOR[s.kind]));
-  }, [daily, done, open]);
+    const went = daily.map((_s, i) => (marks ? marks[i] !== "⚫" : open && i < open.at ? open.marks[i]?.ok : undefined));
+    const golden = goldenAt({ mode: "daily", day: today, stops: daily });
+    return {
+      moons: daily.map((s, i) => (went[i] === undefined ? KIND_COLOR[s.kind] : went[i] ? TROO : LIE)),
+      star: golden !== null && went[golden] !== false ? golden : null,
+    };
+  }, [daily, done, open, today]);
 
   const s = l.small;
   const room = l.h - l.top - l.bottom;
@@ -149,7 +154,7 @@ export function Home({
           accessibilityLabel={done ? `Today's flight, flown: ${done.score} points, ${done.lit} of 3 spheres lit. Fly it again.` : open ? "Go on with today's flight" : `Today's flight, number ${n}`}
           style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}
         >
-          <Planet size={planet} color={done ? "#0e7f6f" : "#1c6fd6"} ring={done ? GOLD : N.hue.sky} moons={moons} still={still}>
+          <Planet size={planet} color={done ? "#0e7f6f" : "#1c6fd6"} ring={done ? GOLD : N.hue.sky} moons={moons} star={star} still={still}>
             <Text allowFontScaling={false} style={[sciFi(loaded, 1.2), styles.on, { fontSize: planet * 0.062 }]}>
               {done ? "FLOWN TODAY" : "TODAY'S FLIGHT"}
             </Text>

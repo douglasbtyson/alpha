@@ -23,12 +23,13 @@ export const SOUND = {
   zap: 0.075,
   warp: 0.09,
   whoosh: 0.105,
-  // Troolies' five (docs/troolies.md): right, wrong, the beams from Oo's eyes, something bursting, and a flight well flown.
+  // Troolies' six (docs/troolies.md): right, wrong, the beams from Oo's eyes, something bursting, a flight well flown, and the golden bubble.
   right: 0.1,
   wrong: 0.1,
   beam: 0.085,
   burst: 0.12,
   win: 0.115,
+  gold: 0.1,
   humFadeMs: 1500,
   pulseFadeMs: 500,
   /** How often a fade steps (ms). */
@@ -37,7 +38,7 @@ export const SOUND = {
 
 export type Loop = "hum" | "pulse";
 /** The game's own sounds (docs/troolies.md): played only while Troolies is open. A right answer has five, a step higher for each step of the streak. */
-export type GameSound = "right" | "wrong" | "beam" | "burst" | "win";
+export type GameSound = "right" | "wrong" | "beam" | "burst" | "win" | "gold";
 export type GameClip = Exclude<GameSound, "right"> | `right${1 | 2 | 3 | 4 | 5}`;
 /** The short sounds: the boop (a review is done), the zap (a tap), the warp (going to a new screen) and the whoosh (a screen expands or minimizes); and Troolies'. */
 export type Short = "boop" | "zap" | "warp" | "whoosh" | GameClip;

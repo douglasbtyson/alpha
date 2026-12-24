@@ -7,6 +7,7 @@ import humFile from "../../assets/sounds/hum.m4a";
 import pulseFile from "../../assets/sounds/pulse.m4a";
 import beamFile from "../../assets/sounds/troolies/beam.wav";
 import burstFile from "../../assets/sounds/troolies/burst.wav";
+import goldFile from "../../assets/sounds/troolies/gold.wav";
 import right1File from "../../assets/sounds/troolies/right1.wav";
 import right2File from "../../assets/sounds/troolies/right2.wav";
 import right3File from "../../assets/sounds/troolies/right3.wav";
@@ -44,7 +45,7 @@ type Player = import("expo-audio").AudioPlayer;
 type Name = Loop | Short;
 
 /** Troolies' sounds, loaded only while the game is open (docs/troolies.md). */
-const GAME_FILES: Record<GameClip, number> = { right1: right1File, right2: right2File, right3: right3File, right4: right4File, right5: right5File, wrong: wrongFile, beam: beamFile, burst: burstFile, win: winFile };
+const GAME_FILES: Record<GameClip, number> = { right1: right1File, right2: right2File, right3: right3File, right4: right4File, right5: right5File, wrong: wrongFile, beam: beamFile, burst: burstFile, win: winFile, gold: goldFile };
 const FILES: Record<Name, number> = { hum: humFile, pulse: pulseFile, boop: boopFile, zap: zapFile, warp: warpFile, whoosh: whooshFile, ...GAME_FILES };
 const KEY = "troonooz.sounds";
 

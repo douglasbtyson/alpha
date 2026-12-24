@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
+import { GoldStar } from "./GoldStar";
 import { useFloat, useTurn } from "./motion";
 
 /** The ring round the planet: how wide against it, how flat it's seen, and how far it leans (degrees). */
@@ -9,10 +10,10 @@ const STEPS = 48;
 
 /**
  * A planet with a ring, turning slowly: today's flight, on the title screen. Its little moons ride the
- * ring, one for each stop, passing behind it and in front again. Placed with our own math and drawn
- * flat, like everything on the 3D tree.
+ * ring, one for each stop, passing behind it and in front again; the one with the golden bubble
+ * (`star`) is a gold star. Placed with our own math and drawn flat, like everything on the 3D tree.
  */
-export function Planet({ size, color, ring, moons = [], still, children }: { size: number; color: string; ring: string; moons?: string[]; still: boolean; children?: ReactNode }) {
+export function Planet({ size, color, ring, moons = [], star = null, still, children }: { size: number; color: string; ring: string; moons?: string[]; star?: number | null; still: boolean; children?: ReactNode }) {
   const turn = useTurn(still, 46_000);
   const spin = useTurn(still, 30_000);
   const bob = useFloat(still, 4200);
@@ -70,9 +71,16 @@ export function Planet({ size, color, ring, moons = [], still, children }: { siz
         </View>
       </View>
       <View pointerEvents="none" style={{ position: "absolute", left: size / 2, top: size / 2, width: 0, height: 0, transform: [{ rotate: `${RING.lean}deg` }] }}>
-        {orbits.map((o, i) => (
-          <Animated.View key={i} style={{ position: "absolute", left: -6, top: -6, width: 12, height: 12, borderRadius: 6, backgroundColor: moons[i], backgroundImage: `radial-gradient(circle at 34% 28%, #ffffff 0%, ${moons[i]} 50%, ${mix(moons[i]!, "#000000", 0.5)} 100%)`, boxShadow: `0px 0px 9px ${withAlpha(moons[i]!, 0.95)}`, opacity: o.opacity, transform: [{ translateX: o.x }, { translateY: o.y }, { scale: o.scale }] }} />
-        ))}
+        {orbits.map((o, i) => {
+          const place = { opacity: o.opacity, transform: [{ translateX: o.x }, { translateY: o.y }, { scale: o.scale }] };
+          return i === star ? (
+            <Animated.View key={i} style={[{ position: "absolute", left: -10, top: -10 }, place]}>
+              <GoldStar size={20} />
+            </Animated.View>
+          ) : (
+            <Animated.View key={i} style={[{ position: "absolute", left: -6, top: -6, width: 12, height: 12, borderRadius: 6, backgroundColor: moons[i], backgroundImage: `radial-gradient(circle at 34% 28%, #ffffff 0%, ${moons[i]} 50%, ${mix(moons[i]!, "#000000", 0.5)} 100%)`, boxShadow: `0px 0px 9px ${withAlpha(moons[i]!, 0.95)}` }, place]} />
+          );
+        })}
       </View>
       <View pointerEvents="none" style={styles.middle}>
         {children}

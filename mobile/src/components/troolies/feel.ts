@@ -45,6 +45,11 @@ export const feel = {
     buzz(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
     gameSound("warp");
   },
+  /** The golden bubble, as it comes in and as it's won. */
+  gold() {
+    buzz(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
+    gameSound("gold");
+  },
   win() {
     buzz(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
     gameSound("win");

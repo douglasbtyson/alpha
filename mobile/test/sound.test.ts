@@ -42,8 +42,8 @@ describe("troonooz's sounds", () => {
     expect([0, 1, 2, 5, 9].map((times) => gameClip("right", times))).toEqual(["right1", "right1", "right2", "right5", "right5"]);
     expect(gameClip("wrong", 4)).toBe("wrong");
     for (const n of [1, 2, 3, 4, 5]) expect(levelOf(gameClip("right", n))).toBe(SOUND.right);
-    for (const name of ["wrong", "beam", "burst", "win"] as const) expect(levelOf(gameClip(name))).toBe(SOUND[name]);
-    for (const name of ["right", "wrong", "beam", "burst", "win"] as const) expect(SOUND[name]).toBeLessThanOrEqual(0.15);
+    for (const name of ["wrong", "beam", "burst", "win", "gold"] as const) expect(levelOf(gameClip(name))).toBe(SOUND[name]);
+    for (const name of ["right", "wrong", "beam", "burst", "win", "gold"] as const) expect(SOUND[name]).toBeLessThanOrEqual(0.15);
     expect(levelOf("hum")).toBe(SOUND.hum);
     expect(levelOf("whoosh")).toBe(SOUND.whoosh);
   });

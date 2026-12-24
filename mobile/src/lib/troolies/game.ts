@@ -3,6 +3,7 @@
  * (docs/troolies.md). No React Native imports, so it is unit-tested.
  */
 import { storiesOf } from "./deck";
+import { seedOf } from "./flight";
 import type { Claim, Deck, StopKind, Story, Trick } from "./types";
 
 export const SPHERES = 3;
@@ -23,6 +24,8 @@ export const SCORE = {
   /** The Big One's questions, and how many right answers blow it apart. */
   bossAsks: 3,
   bossEnough: 2,
+  /** What the golden bubble multiplies its points by, before the streak does. */
+  golden: 2,
   /** Each sphere still lit at the end. */
   sphere: 100,
   /** This many right in a row lights a sphere again. */
@@ -66,6 +69,8 @@ export interface Mark {
   hits?: number;
   /** For Time Warp, how many years off. */
   off?: number;
+  /** It was the golden bubble. */
+  gold?: boolean;
 }
 
 export type Mode = "daily" | "free";
@@ -101,11 +106,25 @@ export function startRun(mode: Mode, day: string, stops: Story[]): Run {
   return { mode, day, stops, at: 0, lit: [true, true, true], streak: 0, longest: 0, charge: 0, score: 0, marks: [], part: null };
 }
 
+/**
+ * The stop with the golden bubble, worth double: one of a flight's Troo or Lie stops, never the
+ * first. In the day's flight it's the same for everyone; in a free one its stories decide, so it's
+ * still where it was when the flight is picked up again. Null when there's nowhere for it.
+ */
+export function goldenAt(run: { mode: Mode; day: string; stops: readonly Pick<Story, "id" | "kind">[] }): number | null {
+  const places = run.stops.flatMap((s, i) => (i > 0 && s.kind === "claim" ? [i] : []));
+  if (!places.length) return null;
+  const from = run.mode === "daily" ? run.day : run.stops.map((s) => s.id).join(" ");
+  return places[seedOf(`golden:${from}`) % places.length]!;
+}
+
 /** What an answer did, for the screen to show. */
 export interface Outcome {
   run: Run;
   points: number;
   times: number;
+  /** It was the golden bubble: `points` has it doubled. */
+  gold: boolean;
   /** The sphere it put out or lit again (0-2), if it did. */
   lost: number | null;
   relit: number | null;
@@ -129,17 +148,18 @@ function partAfter(run: Run, ok: boolean, points: number): Part | null {
   return { asked: p.asked + 1, hits: p.hits + (ok ? 1 : 0), points: p.points + points };
 }
 
-/** One right or wrong answer's effect on the streak, the spheres and the score. `worth`: its points before the multiplier. */
+/** One right or wrong answer's effect on the streak, the spheres and the score. `worth`: its points before the multiplier, and before the golden bubble doubles them. */
 export function answer(run: Run, ok: boolean, worth: number): Outcome {
+  const gold = goldenAt(run) === run.at;
   if (!ok) {
     const lost = nextOut(run.lit);
     const lit = run.lit.map((v, i) => v && i !== lost) as Run["lit"];
     // A near miss on Time Warp still earns what it's worth, with no multiplier.
     const points = Math.round(worth);
-    return { run: { ...run, lit, streak: 0, charge: 0, score: run.score + points, part: partAfter(run, false, points) }, points, times: 1, lost, relit: null };
+    return { run: { ...run, lit, streak: 0, charge: 0, score: run.score + points, part: partAfter(run, false, points) }, points, times: 1, gold, lost, relit: null };
   }
   const times = multiplier(run.streak + 1);
-  const points = Math.round(worth * times);
+  const points = Math.round(worth * times * (gold ? SCORE.golden : 1));
   const streak = run.streak + 1;
   let charge = run.charge + 1;
   let relit: number | null = null;
@@ -151,7 +171,7 @@ export function answer(run: Run, ok: boolean, worth: number): Outcome {
       charge = 0;
     }
   }
-  return { run: { ...run, lit, streak, charge, longest: Math.max(run.longest, streak), score: run.score + points, part: partAfter(run, true, points) }, points, times, lost: null, relit };
+  return { run: { ...run, lit, streak, charge, longest: Math.max(run.longest, streak), score: run.score + points, part: partAfter(run, true, points) }, points, times, gold, lost: null, relit };
 }
 
 /** Points on top, with no multiplier (all three of The Big One). */
@@ -163,7 +183,8 @@ export function extra(run: Run, points: number): Run {
 export function stopDone(run: Run, mark: Omit<Mark, "id" | "kind">): Run {
   const s = run.stops[run.at];
   if (!s) return run;
-  return { ...run, at: run.at + 1, marks: [...run.marks, { id: s.id, kind: s.kind, ...mark }], part: null };
+  const gold = goldenAt(run) === run.at ? { gold: true } : null;
+  return { ...run, at: run.at + 1, marks: [...run.marks, { id: s.id, kind: s.kind, ...mark, ...gold }], part: null };
 }
 
 /**

@@ -2,10 +2,11 @@ import { useEffect, useRef } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
-import { multiplier, type Run } from "../../lib/troolies/game";
+import { goldenAt, multiplier, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { commas } from "../../lib/troolies/share";
 import { Burst } from "./Burst";
+import { GoldStar } from "./GoldStar";
 import { GOLD, KIND_COLOR, LIE, N, SPHERE_COLORS, ball, sciFi } from "./look";
 import { bounce, from01, glide, useRolling, useTurn } from "./motion";
 import { Oo, ooWidth } from "./Oo";
@@ -113,12 +114,13 @@ export function Orb({ color, on, still }: { color: string; on: boolean; still: b
   );
 }
 
-/** The route under the top row: a dot for each stop, done ones colored by how they went, and Oo at the one you're at. */
+/** The route under the top row: a dot for each stop, done ones colored by how they went, a gold star for the golden bubble (until it's missed), and Oo at the one you're at. */
 function Route({ l, run, still }: { l: Layout; run: Run; still: boolean }) {
   const n = run.stops.length;
   const wide = Math.min(l.cw - 120, 250);
   const step = n > 1 ? wide / (n - 1) : 0;
   const at = Math.min(run.at, n - 1);
+  const golden = goldenAt(run);
   const go = useRef(new Animated.Value(at)).current;
   const glow = useTurn(still, 1800);
   useEffect(() => {
@@ -132,6 +134,13 @@ function Route({ l, run, still }: { l: Layout; run: Run; still: boolean }) {
       <Animated.View style={{ position: "absolute", left: 0, top: 6, width: wide, height: 1.8, borderRadius: 1, backgroundColor: withAlpha(N.accent, 0.8), transform: [{ translateX: go.interpolate({ inputRange: [0, n - 1 || 1], outputRange: [-wide / 2, 0] }) }, { scaleX: go.interpolate({ inputRange: [0, n - 1 || 1], outputRange: [0.0001, 1] }) }] }} />
       {run.stops.map((s, i) => {
         const mark = run.marks[i];
+        if (i === golden && mark?.ok !== false) {
+          return (
+            <View key={s.id} style={{ position: "absolute", left: i * step - 7, top: 0 }}>
+              <GoldStar size={14} />
+            </View>
+          );
+        }
         const size = s.kind === "boss" ? 11 : 7;
         const color = mark ? (mark.ok ? N.hue.green : withAlpha(LIE, 0.9)) : KIND_COLOR[s.kind];
         return <View key={s.id} style={{ position: "absolute", left: i * step - size / 2, top: 7 - size / 2, width: size, height: size, borderRadius: size / 2, backgroundColor: mark ? color : mix("#0a101c", color, 0.4), borderWidth: 1, borderColor: color }} />;

@@ -12,6 +12,7 @@ import { Bubble } from "./Bubble";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { Pane } from "./Glass";
+import { GoldStar } from "./GoldStar";
 import { GOLD, LIE, MAX_TEXT, N, SPHERE_COLORS, TROO, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { Oo, ooWidth, useWorn } from "./Oo";
@@ -25,9 +26,10 @@ type Phase = "ask" | "fly" | "hit" | "told";
  * Troo or Lie: a claim floats up on glass with Oo peeking over it, and a bubble waits in its dock
  * below. Flick the bubble into the portal on the left (LIE) or the right (TROO); the glass leans, the
  * portal wakes and Oo's eyes follow as you drag, and a tap on a portal works too. The lights round the
- * dock go out one by one: the quicker the answer, the more points.
+ * dock go out one by one: the quicker the answer, the more points. Once a flight the bubble is a
+ * golden one, worth double.
  */
-export function ClaimRound({ story, l, still, hint, last, onAnswer, onShake, onDone }: RoundProps<Claim>) {
+export function ClaimRound({ story, l, still, hint, last, golden, onAnswer, onShake, onDone }: RoundProps<Claim>) {
   const loaded = useSciFi();
   const later = useLater();
   const [phase, setPhase] = useState<Phase>("ask");
@@ -59,6 +61,9 @@ export function ClaimRound({ story, l, still, hint, last, onAnswer, onShake, onD
     a.start();
     return () => a.stop();
   }, [drain, story, still]);
+  useEffect(() => {
+    if (golden) later(() => feel.gold(), still ? 300 : 760);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const portals = { [-1]: { x: l.portal.lie, y: l.portal.y }, [1]: { x: l.portal.troo, y: l.portal.y } };
 
@@ -80,8 +85,10 @@ export function ClaimRound({ story, l, still, hint, last, onAnswer, onShake, onD
     later(() => {
       const out = onAnswer(ok, ok ? worth : 0, to);
       setResult({ side, ok, out });
-      if (ok) feel.right(out.times);
-      else {
+      if (ok) {
+        feel.right(out.times);
+        if (golden) later(() => feel.gold(), 170);
+      } else {
         feel.wrong();
         onShake();
       }
@@ -197,7 +204,7 @@ export function ClaimRound({ story, l, still, hint, last, onAnswer, onShake, onD
         story={story}
         stamp={story.troo ? { text: "TROO", color: TROO } : { text: "LIE", color: LIE }}
         ok={result.ok}
-        word={wordOn(result.ok, story.troo, seedOfId(story.id))}
+        word={wordOn(result.ok, story.troo, seedOfId(story.id), golden)}
         points={result.out.points}
         times={result.out.times}
         said={story.say}
@@ -257,7 +264,7 @@ export function ClaimRound({ story, l, still, hint, last, onAnswer, onShake, onD
           <View style={{ alignSelf: "center", width: ooWidth(eye) + 60, height: shows + over, marginTop: -lift, marginBottom: -1, alignItems: "center", overflow: "hidden", paddingTop: over }}>
             <Oo size={eye} still={still} look={parts.look} mood={result ? (result.ok ? "wink" : "oops") : "calm"} />
           </View>
-          <Pane color={result ? (result.ok ? TROO : LIE) : N.hue.sky} lean={lean} pad={l.small ? 16 : 20}>
+          <Pane color={result ? (result.ok ? TROO : LIE) : golden ? GOLD : N.hue.sky} lean={lean} pad={l.small ? 16 : 20}>
             <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4), story.fresh ? { color: GOLD } : null]}>
               {story.fresh ? "THIS WEEK" : TOPICS[story.topic].sky.toUpperCase()}
             </Text>
@@ -270,16 +277,17 @@ export function ClaimRound({ story, l, still, hint, last, onAnswer, onShake, onD
 
       {/* The dock, its lights going out as the bonus drains; and which way is which. */}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, parts.dock]}>
-        <Dock x={b.x} y={b.y} size={b.size} drain={drain} />
+        <Dock x={b.x} y={b.y} size={b.size} drain={drain} golden={golden} />
+        {golden ? <Twinkles x={b.x} y={b.y} r={b.size / 2 + 27} still={still} /> : null}
         <Text allowFontScaling={false} style={[styles.way, sciFi(loaded, 1.2), { right: l.w - (b.x - b.size / 2 - 26), top: b.y - 9, color: withAlpha(LIE, 0.95) }]}>
           ‹ LIE
         </Text>
         <Text allowFontScaling={false} style={[styles.way, sciFi(loaded, 1.2), { left: b.x + b.size / 2 + 26, top: b.y - 9, color: withAlpha(TROO, 0.95) }]}>
           TROO ›
         </Text>
-        {hint ? (
-          <Text maxFontSizeMultiplier={1.15} style={[styles.hint, { top: b.y + b.size / 2 + 13, left: l.left, width: l.cw }]}>
-            Flick me into a portal
+        {golden || hint ? (
+          <Text maxFontSizeMultiplier={1.15} style={[styles.hint, l.small ? { fontSize: 14 } : null, { top: b.y + b.size / 2 + (l.small ? 17 : 20), left: l.left, width: l.cw }, golden ? { color: GOLD } : null]}>
+            {golden ? "Golden bubble: worth double" : "Flick me into a portal"}
           </Text>
         ) : null}
       </Animated.View>
@@ -287,14 +295,14 @@ export function ClaimRound({ story, l, still, hint, last, onAnswer, onShake, onD
         <Animated.View style={{ transform: [{ translateY: from01(bubbleIn, 90, 0, true) }] }}>
           <Nudge on={hint && !still && phase === "ask"} held={held}>
             <Animated.View style={parts.bubble}>
-              <Bubble size={b.size} emoji={story.emoji} color={SPHERE_COLORS[0]} />
+              <Bubble size={b.size} emoji={story.emoji} color={golden ? GOLD : SPHERE_COLORS[0]} tag={golden ? "×2" : undefined} />
             </Animated.View>
           </Nudge>
         </Animated.View>
       </Animated.View>
 
       {result && !still ? (
-        <Burst x={portals[result.side].x} y={portals[result.side].y} reach={result.ok ? 130 : 150} color={result.ok ? (result.side === 1 ? TROO : LIE) : "#94a3b8"} count={result.ok ? 14 : 24} rings={result.ok ? 2 : 1} still={still} seed={seedOfId(story.id)} />
+        <Burst x={portals[result.side].x} y={portals[result.side].y} reach={result.ok ? (golden ? 170 : 130) : 150} color={golden ? GOLD : result.ok ? (result.side === 1 ? TROO : LIE) : "#94a3b8"} count={result.ok && !golden ? 14 : 24} rings={result.ok ? 2 : 1} still={still} seed={seedOfId(story.id)} />
       ) : null}
     </View>
   );
@@ -303,15 +311,15 @@ export function ClaimRound({ story, l, still, hint, last, onAnswer, onShake, onD
 /** How many lights the dock has. */
 const LIGHTS = 30;
 
-/** The bubble's dock: a ring of lights that go out one after another. */
-function Dock({ x, y, size, drain }: { x: number; y: number; size: number; drain: Animated.Value }) {
+/** The bubble's dock: a ring of lights that go out one after another; all gold round the golden bubble. */
+function Dock({ x, y, size, drain, golden }: { x: number; y: number; size: number; drain: Animated.Value; golden: boolean }) {
   const r = size / 2 + 13;
   return (
     <View style={{ position: "absolute", left: x, top: y, width: 0, height: 0 }}>
       {Array.from({ length: LIGHTS }, (_, i) => {
         const a = (i / LIGHTS) * Math.PI * 2 - Math.PI / 2;
         // Gold once only a third are left.
-        const color = i < LIGHTS / 3 ? GOLD : N.hue.sky;
+        const color = golden || i < LIGHTS / 3 ? GOLD : N.hue.sky;
         // They go out from the far end back to the top, like a clock running down.
         const from = (LIGHTS - 1 - i) / LIGHTS;
         return (
@@ -319,6 +327,31 @@ function Dock({ x, y, size, drain }: { x: number; y: number; size: number; drain
             <View style={[StyleSheet.absoluteFill, { borderRadius: 1.5, backgroundColor: withAlpha("#ffffff", 0.13) }]} />
             <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: 1.5, backgroundColor: color, boxShadow: `0px 0px 5px ${withAlpha(color, 0.8)}`, opacity: drain.interpolate({ inputRange: [from, from + 1 / LIGHTS], outputRange: [1, 0], extrapolate: "clamp" }) }]} />
           </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Where the golden bubble's little stars are round it (degrees, 0 to the right, down is positive): clear of its ×2, the words beside it and the line under it. Then how big each is. */
+const STARS: readonly [angle: number, size: number][] = [
+  [-146, 15],
+  [-112, 10],
+  [32, 11],
+  [150, 9],
+];
+
+/** Small stars round the golden bubble, twinkling by turns. */
+function Twinkles({ x, y, r, still }: { x: number; y: number; r: number; still: boolean }) {
+  const beat = useFloat(still, 1300);
+  return (
+    <View style={{ position: "absolute", left: x, top: y, width: 0, height: 0 }}>
+      {STARS.map(([angle, size], i) => {
+        const a = (angle * Math.PI) / 180;
+        return (
+          <Animated.View key={angle} style={{ position: "absolute", left: Math.cos(a) * r - size / 2, top: Math.sin(a) * r - size / 2, opacity: beat.interpolate({ inputRange: [0, 1], outputRange: i % 2 ? [1, 0.3] : [0.3, 1] }), transform: [{ scale: beat.interpolate({ inputRange: [0, 1], outputRange: i % 2 ? [1.1, 0.6] : [0.6, 1.1] }) }] }}>
+            <GoldStar size={size} color="#fff1c2" />
+          </Animated.View>
         );
       })}
     </View>

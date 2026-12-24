@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { dayOf } from "../../lib/troolies/flight";
-import { afterAnswer, answer, extra, landed, type Run } from "../../lib/troolies/game";
+import { SCORE, afterAnswer, answer, extra, goldenAt, landed, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { newLooks, wornOn, type LookId } from "../../lib/troolies/looks";
 import { commas } from "../../lib/troolies/share";
@@ -54,7 +54,7 @@ export function Flight({
   const [run, setRun] = useState(first);
   const live = useRef(first);
   const [leaving, setLeaving] = useState(false);
-  const [fly, setFly] = useState<{ n: number; points: number; times: number; x: number; y: number }[]>([]);
+  const [fly, setFly] = useState<{ n: number; points: number; times: number; gold: boolean; x: number; y: number }[]>([]);
   const later = useLater();
   const met = useRef(hints);
   // Oo keeps on what it had as the stop began, until its story is told: a look just earned is put on there, to be seen.
@@ -70,8 +70,8 @@ export function Flight({
   const flown = useRef(0);
   // The top row fades in as the flight starts, and out as it lands.
   const top = useArrive(still, 200, 700);
-  const flyPoints = (points: number, times: number, at: { x: number; y: number }) => {
-    if (points > 0) setFly((all) => [...all.slice(-2), { n: ++flown.current, points, times, ...at }]);
+  const flyPoints = (points: number, times: number, at: { x: number; y: number }, gold = false) => {
+    if (points > 0) setFly((all) => [...all.slice(-2), { n: ++flown.current, points, times, gold, ...at }]);
   };
 
   const story = run.stops[run.at];
@@ -80,11 +80,12 @@ export function Flight({
       l,
       still,
       last: run.at === run.stops.length - 1,
+      golden: goldenAt(live.current) === run.at,
       onAnswer: (ok: boolean, worth: number, at: { x: number; y: number }, off?: number) => {
         const s = live.current.stops[live.current.at];
         const out = answer(live.current, ok, worth);
         keep(out.run);
-        flyPoints(out.points, out.times, at);
+        flyPoints(out.points, out.times, at, out.gold);
         const next = afterAnswer(out.run, ok, out.points, off);
         const mark = next.marks[out.run.at];
         past.current = mark ? next : null;
@@ -160,13 +161,13 @@ function Round({ story, ...rest }: RoundCommon & { story: Story }) {
 }
 
 /** Points just earned: they swell up where they were won and fly to the score. */
-export function Points({ points, times, x, y, to, still }: { points: number; times: number; x: number; y: number; to: { x: number; y: number }; still: boolean }) {
+export function Points({ points, times, gold, x, y, to, still }: { points: number; times: number; /** Won with the golden bubble. */ gold?: boolean; x: number; y: number; to: { x: number; y: number }; still: boolean }) {
   const loaded = useSciFi();
   const t = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     glide(t, 1, still ? 700 : 1150, Easing.inOut(Easing.quad)).start();
   }, [t, still]);
-  const big = times >= 3;
+  const big = times >= 3 || gold;
   return (
     <Animated.View
       pointerEvents="none"
@@ -189,6 +190,11 @@ export function Points({ points, times, x, y, to, still }: { points: number; tim
       <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 27 }, glowText("#000000", 8, 0.9, { down: 2 })]}>
         +{commas(points)}
       </Text>
+      {gold ? (
+        <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 13 }, glowText("#000000", 6, 0.9, { down: 1, top: 2 })]}>
+          GOLDEN ×{SCORE.golden}
+        </Text>
+      ) : null}
       {times > 1 ? (
         <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: "#ffffff", fontSize: 13 }, glowText("#000000", 6, 0.9, { down: 1, top: 2 })]}>
           ×{times} STREAK

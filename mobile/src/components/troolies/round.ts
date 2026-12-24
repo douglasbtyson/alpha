@@ -11,6 +11,8 @@ export interface RoundProps<S extends Story> {
   hint: boolean;
   /** The last stop of the flight. */
   last: boolean;
+  /** This stop has the golden bubble, worth double. */
+  golden: boolean;
   /** The Big One, left partway and picked up again. */
   part: Part | null;
   /**
@@ -30,7 +32,8 @@ export interface RoundProps<S extends Story> {
 const pick = (list: readonly string[], seed: number) => list[seed % list.length]!;
 
 /** A warm word on how an answer went: about the lie it was, or the odd truth. Kind when it was missed: it fooled nearly everyone. */
-export function wordOn(ok: boolean, troo: boolean, seed: number): string {
+export function wordOn(ok: boolean, troo: boolean, seed: number, golden = false): string {
+  if (ok && golden) return pick(["Struck gold.", "Pure gold."], seed);
   if (ok && !troo) return pick(["Lie spotted.", "Sharp eyes.", "Nice try, lie.", "Nothing gets past you.", "Caught it mid-air."], seed);
   if (ok) return pick(["Odd but troo.", "You trusted the right one.", "Truth is weirder.", "Strange, and you knew it.", "Good instincts."], seed);
   if (!troo) return pick(["That one fools most people.", "A good lie looks just like that.", "It got nearly everyone.", "It had us going, too."], seed);

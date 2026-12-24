@@ -11,7 +11,8 @@ moves; and the whoosh (the name is kept from when it was rushing air) is a low, 
 that swells as a screen opens or closes. The game's are the same ship at play (docs/troolies.md): a
 right answer is the computer answering on two overtones, a step higher for each step of the streak
 (right1 to right5); a wrong one the engine sagging; the beam its core let out for a moment; the burst
-a thud through the deck with a scatter of glass; and the win the overtones lighting up one by one.
+a thud through the deck with a scatter of glass; the win the overtones lighting up one by one; and the
+golden bubble's shimmer the same overtones, high up, catching the light.
 
 Needs numpy. Writes hum.wav, pulse.wav, boop.wav, zap.wav, warp.wav, whoosh.wav and the game's into the folder given:
 
@@ -242,3 +243,15 @@ for i, k in enumerate([4, 6, 8, 10, 12, 16]):
 x /= np.max(np.abs(x))
 x += 0.45 * swell(t, 0.4, 1.0, 0.3) * lowpass(engine(2 * BASE, n, 8, 1.2), 900) / 3
 save("win", corridor(x, tail=0.5, wet=0.2), 0.55, half=True)
+
+# ---- The golden bubble: high overtones catching the light one after another, over a breath of the engine ----
+n = int(SR * 0.85)
+t = np.arange(n) / SR
+x = np.zeros(n)
+for i, k in enumerate([16, 20, 24, 32, 36, 40]):
+    at = 0.055 * i
+    tt = np.clip(t - at, 0, None)
+    x += (0.9 - 0.1 * i) * (t >= at) * np.minimum(tt / 0.006, 1) * np.exp(-tt / (0.16 - 0.012 * i)) * (np.sin(2 * np.pi * k * BASE * tt) + 0.5 * np.sin(2 * np.pi * (k * BASE + 2.2) * tt))
+x /= np.max(np.abs(x))
+x += 0.30 * swell(t, 0.12, 0.30, 0.14) * lowpass(engine(4 * BASE, n, 6, 1.2), 1200) / 3
+save("gold", corridor(x, tail=0.45, wet=0.22), 0.5, half=True)

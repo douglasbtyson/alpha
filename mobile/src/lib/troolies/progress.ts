@@ -298,14 +298,14 @@ export function habits(p: Progress): { weak: Trick | null; strong: Trick | null 
   return { weak: weak?.t ?? null, strong: strong?.t ?? null };
 }
 
-/** A flight as a row of little pictures, for sharing: green for right, black for missed; Time Warp and The Big One have their own. */
+/** A flight as a row of little pictures, for sharing: green for right, black for missed; the golden bubble, Time Warp and The Big One have their own. */
 export function gridOf(marks: readonly Mark[]): string {
   return marks
     .map((m) => {
       if (m.kind === "warp") return m.off === 0 ? "🎯" : m.ok ? "🟢" : "⚫";
       if (m.kind === "trio") return m.ok ? "💥" : "⚫";
       if (m.kind === "boss") return m.hits === 3 ? "🌟" : m.ok ? "🟢" : "⚫";
-      return m.ok ? "🟢" : "⚫";
+      return m.ok ? (m.gold ? "🟡" : "🟢") : "⚫";
     })
     .join("");
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { storiesOf, storyOf, withKinds } from "../src/lib/troolies/deck";
 import { FIRST_DAY, ROUTE, dailyFlight, dayOf, daysBetween, dealt, flightNumber, freeFlight, inPlayOrder, rushClaims, seedOf, shuffled, unstreaked, type Met } from "../src/lib/troolies/flight";
-import { RUSH, SCORE, afterAnswer, answer, canRush, finalScore, landed, multiplier, perfect, quickness, rushAnswer, rushOver, spheresLit, startRun, startRush, stopDone, verdictOn, warpClose, warpPoints, type Run } from "../src/lib/troolies/game";
+import { RUSH, SCORE, afterAnswer, answer, canRush, finalScore, goldenAt, landed, multiplier, perfect, quickness, rushAnswer, rushOver, spheresLit, startRun, startRush, stopDone, verdictOn, warpClose, warpPoints, type Run } from "../src/lib/troolies/game";
 import { layoutFor, trioTops, claimSize, COLUMN } from "../src/lib/troolies/layout";
 import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
 import { EMPTY, afterFlight, afterRush, afterStop, gridOf, habits, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen } from "../src/lib/troolies/progress";
@@ -177,6 +177,30 @@ describe("Troolies' rules", () => {
     expect(all.kept.marks[0]).toMatchObject({ hits: 3, points: 150 + 300 + 300 + SCORE.bossAll });
     expect(play(false, true, false).kept.marks[0]).toMatchObject({ ok: false, hits: 1 });
   });
+  it("has one golden bubble in a flight, worth double, at the same stop for everyone that day", () => {
+    const days = many(60, (i) => addDays(FIRST_DAY, i));
+    const at = days.map((day) => goldenAt(startRun("daily", day, dailyFlight(deck, day)))!);
+    // A Troo or Lie stop every time, never the first, and each of the others gets its turn.
+    expect([...new Set(at)].sort()).toEqual([1, 3, 5]);
+    // The day decides, not the stories: someone's own news doesn't move it.
+    expect(goldenAt({ mode: "daily", day: days[3]!, stops: dailyFlight(deck, days[9]!) })).toBe(at[3]);
+    // In a free flight its stories do, so it's still there when the flight is picked up again on another day.
+    const stops = freeFlight(deck, {}, 1, seeded(5));
+    const free = goldenAt(startRun("free", days[0]!, stops))!;
+    expect(goldenAt(startRun("free", days[1]!, stops))).toBe(free);
+    expect(goldenAt(startRun("free", days[0]!, [stops[0]!, stops[2]!]))).toBeNull();
+    // Double, before the streak multiplies it; a miss is still nothing, and its mark says it was the one.
+    let r = startRun("free", days[0]!, stops);
+    while (r.at < free) r = stopDone(answer(r, false, 0).run, { ok: false, points: 0 });
+    const o = answer(r, true, 130);
+    expect(o).toMatchObject({ gold: true, points: 260, times: 1 });
+    expect(answer({ ...r, streak: 3 }, true, 130)).toMatchObject({ gold: true, points: 780, times: 3 });
+    expect(answer(r, false, 0)).toMatchObject({ gold: true, points: 0 });
+    const done = afterAnswer(o.run, true, o.points);
+    expect(done.marks[free]).toEqual({ id: stops[free]!.id, kind: "claim", ok: true, points: 260, gold: true });
+    expect(done.marks.filter((m) => m.gold)).toHaveLength(1);
+    expect(gridOf([done.marks[free]!, { ...done.marks[free]!, ok: false }])).toBe("🟡⚫");
+  });
   it("is perfect only when nothing at all got past, not even one question of The Big One", () => {
     const right = many(7, (i) => ({ id: `s${i}`, kind: "claim" as const, ok: true, points: 1 }));
     const boss = (hits: number) => ({ id: "b", kind: "boss" as const, ok: hits > 1, points: 1, hits });
@@ -233,7 +257,8 @@ describe("what Troolies keeps", () => {
     let p = afterFlight(EMPTY, landedRun("2027-01-05"));
     expect(p.streak).toEqual({ n: 1, last: "2027-01-05", best: 1 });
     const first = p.days["2027-01-05"]!;
-    expect(first.grid).toBe("🟢🟢💥🟢🎯🟢💥🌟");
+    // (January 5's golden bubble is at the second stop.)
+    expect(first.grid).toBe("🟢🟡💥🟢🎯🟢💥🌟");
     p = afterFlight(p, landedRun("2027-01-05"));
     expect(p.streak.n).toBe(1);
     expect(p.days["2027-01-05"]).toEqual(first);
