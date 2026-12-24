@@ -314,7 +314,7 @@ export function Reveal({
                   <View style={styles.how}>
                     <View style={[styles.badge, { borderColor: withAlpha(N.hue.violet, 0.8), backgroundColor: withAlpha(N.hue.violet, 0.2) }]}>
                       <Text maxFontSizeMultiplier={1.15} style={[sciFi(loaded, 0.8), { color: mix(N.hue.violet, "#ffffff", 0.45), fontSize: 11 }]}>
-                        {ours ? "OO’S BLUFF" : TRICKS[trick].name.toUpperCase()}
+                        {ours ? "Oo MADE IT UP" : TRICKS[trick].name.toUpperCase()}
                       </Text>
                     </View>
                     {collecting || won.length ? <TowardLook trick={trick} caught={ok} still={still} soon={won.indexOf(lookFor(trick).id) >= put} /> : null}
@@ -328,7 +328,7 @@ export function Reveal({
               ) : null}
               <View style={[styles.foot, { marginTop: 13 * words.gap }]}>
                 <Pressable onPress={() => openLink(story.source.url)} accessibilityRole="link" accessibilityLabel={`See it: ${story.source.name}`} accessibilityHint="Opens the page" hitSlop={10} style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.6 : 1 })}>
-                  <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.link}>
+                  <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={2} style={styles.link}>
                     {story.source.name.length > 17 ? "" : "See it: "}
                     {story.source.name} ›
                   </Text>

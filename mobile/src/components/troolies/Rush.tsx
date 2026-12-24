@@ -59,6 +59,7 @@ export function Rush({ l, still, hint, claims, best, onHop, onShake, onOver, onA
     <Going
       l={l}
       still={still}
+      hint={hint}
       claims={claims}
       onHop={onHop}
       onShake={onShake}
@@ -166,7 +167,7 @@ interface Joke {
   points: number;
 }
 
-function Going({ l, still, claims, onHop, onShake, onOver, onLeave }: { l: Layout; still: boolean; claims: Claim[]; onHop(times?: number): void; onShake(): void; onOver(r: RushRun): void; /** Left before it was over: what was answered still counts. */ onLeave(r: RushRun): void }) {
+function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l: Layout; still: boolean; /** The first one: that a tap goes on is told with the first joke. */ hint: boolean; claims: Claim[]; onHop(times?: number): void; onShake(): void; onOver(r: RushRun): void; /** Left before it was over: what was answered still counts. */ onLeave(r: RushRun): void }) {
   const [run, setRun] = useState(startRush);
   const live = useRef(run);
   const [at, setAt] = useState(0);
@@ -346,6 +347,11 @@ function Going({ l, still, claims, onHop, onShake, onOver, onLeave }: { l: Layou
         <GoneCard key={g.n} {...g} top={cardTop} height={cardH} l={l} still={still} />
       ))}
       {joke ? <Told key={joke.n} {...joke} top={cardTop} height={cardH} l={l} still={still} /> : null}
+      {joke && hint && joke.n === 0 ? (
+        <Text pointerEvents="none" maxFontSizeMultiplier={1.15} style={{ position: "absolute", left: l.left, width: l.cw, top: btnY - (l.small ? 26 : 34), color: N.text2, fontSize: 15, lineHeight: 20, fontWeight: "600", textAlign: "center" }}>
+          The clock’s stopped. Tap to go on.
+        </Text>
+      ) : null}
 
       <View style={{ position: "absolute", left: l.left + 16, width: l.cw - 32, top: btnY, height: btnH, flexDirection: "row", gap: 14 }} pointerEvents="box-none">
         <Side side={-1} onPress={() => reply(-1)} />

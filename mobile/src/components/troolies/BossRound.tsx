@@ -293,7 +293,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
             <Pane color={N.hue.rose} pad={0} solid={0.84}>
               {q ? (
                 <View style={{ padding: l.small ? 14 : 18 }}>
-                  <Head marks={marks} step={step} title={step < LAST ? "THE BIG ONE" : offered ? "ONE MORE?" : "LAST CHANCE"} gold={offered} loaded={loaded} />
+                  <Head marks={marks} step={step} title={step < LAST ? "THE BIG ONE" : offered ? "TRUTH BOMB ARMED" : "THIS ONE DECIDES"} gold={offered} loaded={loaded} />
                   <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityRole="header" style={[styles.ask, l.small ? { fontSize: 18.5, lineHeight: 24 } : null]}>
                     {q.ask}
                   </Text>
@@ -448,7 +448,7 @@ function Because({ still, children }: { still: boolean; children: ReactNode }) {
 }
 
 /** How big the bomb is in its own dock, how far that is to the bubble's right, and how long it takes to fizzle out (points, ms). */
-const ARMED = { size: 64, apart: 122, up: 21, small: { size: 54, apart: 110, up: 19 }, dudMs: 900 };
+const ARMED = { size: 64, apart: 122, up: 38, small: { size: 54, apart: 110, up: 36 }, dudMs: 900 };
 
 /**
  * The truth bomb, armed, in a dock of its own beside the bubble: tap it (or flick it) and it's yours to
@@ -466,7 +466,7 @@ function Armed({ l, loaded, still, dud, onTake }: { l: RoundProps<Boss>["l"]; lo
   const fade = out.interpolate({ inputRange: [0, 0.18, 0.5], outputRange: [1, 1, 0], extrapolate: "clamp" });
   return (
     <>
-      <Animated.View accessible accessibilityLabel={`One more question. Right, and the bomb adds ${commas(SCORE.bombAll)} points. Wrong, and it's a dud.`} pointerEvents="none" style={[styles.bet, { left: l.bubble.x - apart - 56, top: l.bubble.y - 34, opacity: fade }]}>
+      <Animated.View accessible accessibilityLabel={`Or answer one more question. Right, and the bomb adds ${commas(SCORE.bombAll)} points. Wrong, and it adds nothing.`} pointerEvents="none" style={[styles.bet, { left: l.bubble.x - apart - 56, top: l.bubble.y - 34, opacity: fade }]}>
         <Text allowFontScaling={false} style={[sciFi(loaded, 0.8), { color: "#ffffff", fontSize: 11.5 }]}>
           ONE MORE
         </Text>
@@ -474,7 +474,7 @@ function Armed({ l, loaded, still, dud, onTake }: { l: RoundProps<Boss>["l"]; lo
           +{commas(SCORE.bombAll)}
         </Text>
         <Text allowFontScaling={false} style={styles.betRisk}>
-          or it’s a dud
+          or nothing
         </Text>
       </Animated.View>
       <Pressable
@@ -491,12 +491,15 @@ function Armed({ l, loaded, still, dud, onTake }: { l: RoundProps<Boss>["l"]; lo
           <Bubble size={size} emoji={HOLDS.last} color={GOLD} />
         </Animated.View>
       </Pressable>
-      <Animated.View pointerEvents="none" style={{ position: "absolute", left: x - 60, width: 120, top: y + size / 2 + 12, alignItems: "center", opacity: fade }}>
+      <Animated.View pointerEvents="none" style={{ position: "absolute", left: x - 60, width: 120, top: y + size / 2 + 11, alignItems: "center", opacity: fade }}>
         <Text allowFontScaling={false} style={[sciFi(loaded, 0.8), { color: "#ffffff", fontSize: 11.5 }]}>
           THROW IT
         </Text>
         <Text allowFontScaling={false} style={styles.betPays}>
           +{SCORE.bomb}
+        </Text>
+        <Text allowFontScaling={false} style={styles.betRisk}>
+          for sure
         </Text>
       </Animated.View>
       {dud ? null : <Twinkles x={x} y={y} r={size / 2 + 19} still={still} />}
@@ -517,7 +520,7 @@ function Armed({ l, loaded, still, dud, onTake }: { l: RoundProps<Boss>["l"]; lo
 /** What's at stake with this question, and which one it is: a light for each, gold where you hit it and violet where it threw you off. */
 function Head({ marks, step, title, gold, loaded }: { marks: readonly boolean[]; step: number; title: string; gold: boolean; loaded: boolean }) {
   return (
-    <View accessible accessibilityLabel={`${title === "THE BIG ONE" ? "The Big One" : title === "ONE MORE?" ? "One more?" : "Last chance"} Question ${step + 1} of ${SCORE.bossAsks}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+    <View accessible accessibilityLabel={`${title === "THE BIG ONE" ? "The Big One" : title === "TRUTH BOMB ARMED" ? "The truth bomb is armed" : "This one decides"}. Question ${step + 1} of ${SCORE.bossAsks}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
       <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4), { marginBottom: 0 }, gold ? { color: GOLD } : null]}>
         {title}
       </Text>

@@ -39,7 +39,7 @@ export function StoryBody({ story, bare }: { story: Story; bare?: boolean }) {
       <StoryPicture story={story} />
       <View style={styles.foot}>
         <Pressable onPress={() => openLink(story.source.url)} accessibilityRole="link" accessibilityHint="Opens the page" hitSlop={8} style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.6 : 1 })}>
-          <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={1} style={styles.link}>
+          <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={2} style={styles.link}>
             {story.source.name} ›
           </Text>
         </Pressable>

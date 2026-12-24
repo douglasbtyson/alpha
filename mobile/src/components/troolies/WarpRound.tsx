@@ -139,7 +139,6 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
         ok={close}
         word={off === 0 ? exact : close ? `You said ${guess}. Close enough!` : `You said ${guess}: ${years} off.`}
         points={out.points}
-        said={story.say}
         next={last ? "LAND" : "FLY ON"}
         onNext={onDone}
       />
