@@ -88,6 +88,18 @@ describe("the real pictures on Troolies' answer cards", () => {
     await p.settled();
   });
 
+  it("reads only so many pages in an hour", async () => {
+    const { read, clock, make } = finder({});
+    const p = make();
+    const ask = (from: number, n: number) => Promise.all(Array.from({ length: n }, (_, i) => p.get(`${PAGE}/${from + i}`)));
+    await ask(0, PICTURES_KEPT.anHour + 25);
+    expect(read).toHaveLength(PICTURES_KEPT.anHour);
+    clock.at += 3_600_000;
+    await ask(1000, 3);
+    expect(read).toHaveLength(PICTURES_KEPT.anHour + 3);
+    await p.settled();
+  });
+
   it("only reads public https pages, and only takes what looks like a photo", async () => {
     const { read, make } = finder({ [PAGE]: "https://www.example-news.com/assets/site-logo.png" });
     const p = make();

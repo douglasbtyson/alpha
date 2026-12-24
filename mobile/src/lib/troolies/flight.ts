@@ -329,9 +329,9 @@ export function steered(stops: readonly Story[], from: number, deck: Deck, topic
   });
 }
 
-/** A lie of one kind to go after, for the look it earns: one you haven't met if there's one left, and none that's on the next week's flights. Null when there's none. */
-export function quarry(deck: Deck, trick: Trick, how: Picking): Story | null {
-  const of = [...deck.claims, ...deck.trios].filter((s) => s.trick === trick && inSeason(s, how.month) && !spoils(s, how.soon));
+/** A lie of one kind to go after, for the look it earns: one you haven't met if there's one left, and none that's on the next week's flights or among those `told` on the flight it would join. Null when there's none. */
+export function quarry(deck: Deck, trick: Trick, how: Picking, told: readonly Story[] = []): Story | null {
+  const of = [...deck.claims, ...deck.trios].filter((s) => s.trick === trick && inSeason(s, how.month) && !spoils(s, how.soon) && !told.some((t) => t.id === s.id));
   return inPlayOrder<Claim | Trio>(of, how)[0] ?? null;
 }
 

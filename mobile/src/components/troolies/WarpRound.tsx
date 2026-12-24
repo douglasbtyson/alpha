@@ -66,8 +66,7 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
     let start: number = first;
     return PanResponder.create({
       onStartShouldSetPanResponder: () => phaseRef.current === "ask",
-      onMoveShouldSetPanResponder: () => phaseRef.current === "ask",
-      // A drag that starts on an arrow or on the button still flies through time.
+      // A drag that starts on an arrow or on the button still flies through time; a finger that only slips a little there still presses it.
       onMoveShouldSetPanResponderCapture: (_e, g) => phaseRef.current === "ask" && Math.abs(g.dx) > 7 && Math.abs(g.dx) > Math.abs(g.dy),
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {

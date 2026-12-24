@@ -175,9 +175,9 @@ function openFrom(mode: Mode, o: OpenFlight | undefined): Partial<Record<Mode, O
   return f ? { [mode]: f } : {};
 }
 
-/** A flight without its stories, only their ids: what's kept of it. */
+/** A flight without its stories, only their ids: what's kept of it. (Not what it was after or where it was off to: that's said once, as it sets off.) */
 function packed(run: Run): OpenFlight {
-  const { stops, ...rest } = run;
+  const { stops, hunt: _hunt, topic: _topic, ...rest } = run;
   return { ...rest, ids: stops.map((s) => s.id) };
 }
 

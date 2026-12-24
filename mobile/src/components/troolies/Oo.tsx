@@ -165,7 +165,17 @@ export function Oo({
         opacity: drop.interpolate({ inputRange: [0, 0.75, 1], outputRange: [1, 1, 0], extrapolate: "clamp" }),
         transform: [{ translateY: Animated.add(hop.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 0, -size * 0.13] }), drop.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 1.7] })) }],
       },
-      gaze: { transform: [{ rotate: round.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }, { translateX: swirl.interpolate({ inputRange: [0, 1], outputRange: [0, reach * 1.05] }) }, { translateX: span(at.x) }, { translateY: Animated.add(span(at.y), wide.interpolate({ inputRange: [-1, 0, 1], outputRange: [reach * 0.8, 0, 0] })) }, { scale: wide.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.8, 1, 1.4] }) }] },
+      // Where it looks, and dizzy, round and round that. (Turned back again, so wherever the rolling stops it doesn't change where Oo looks next.)
+      gaze: {
+        transform: [
+          { translateX: span(at.x) },
+          { translateY: Animated.add(span(at.y), wide.interpolate({ inputRange: [-1, 0, 1], outputRange: [reach * 0.8, 0, 0] })) },
+          { rotate: round.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) },
+          { translateX: swirl.interpolate({ inputRange: [0, 1], outputRange: [0, reach * 1.05] }) },
+          { rotate: round.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "-360deg"] }) },
+          { scale: wide.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.8, 1, 1.4] }) },
+        ],
+      },
       open: wink.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0, 0] }),
       check: { opacity: wink.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }), transform: [{ scale: wink.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }] },
     };

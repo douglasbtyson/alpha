@@ -20,8 +20,9 @@ export const PICTURES_KEPT = {
   noneMs: 3 * DAY_MS,
   /** The most pages remembered (the ones asked about last). */
   most: 800,
-  /** The most pages read at once. */
+  /** The most pages read at once, and in an hour: the addresses come from people's phones, so nobody can have this computer fetch the web for them. */
   atOnce: 6,
+  anHour: 240,
 } as const;
 
 interface Kept {
@@ -54,6 +55,7 @@ export class TrooliesPictures {
   private reading = new Map<string, Promise<string | null>>();
   private busy = 0;
   private waiting: (() => void)[] = [];
+  private hour = { from: 0, read: 0 };
 
   constructor(private deps: PicturesDeps) {
     this.file = join(deps.dataDir, "troolies-pictures.json");
@@ -96,6 +98,8 @@ export class TrooliesPictures {
     if (!this.deps.pageImage) return null;
     let one = this.reading.get(page);
     if (!one) {
+      if (this.now() - this.hour.from >= 3_600_000) this.hour = { from: this.now(), read: 0 };
+      if (++this.hour.read > PICTURES_KEPT.anHour) return had?.image ?? null;
       one = this.read(page).finally(() => this.reading.delete(page));
       this.reading.set(page, one);
     }

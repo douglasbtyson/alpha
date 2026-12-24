@@ -207,6 +207,9 @@ describe("picking a Troolies flight", () => {
     expect(hunt(Object.fromEntries(known.map((x) => [x.id, { n: 1, ok: 1, last: "2026-12-30" }])))).toBe(left);
     expect(hunt({}, new Map(known.map((x) => [x.id, 1])))).toBe(left);
     expect(hunt({}, new Map(lies.map((x) => [x.id, 1])))).toBeNull();
+    // Not one just told on the flight it would join.
+    expect(quarry(deck, "madeup", { met: {}, month: 1, rand: seeded(2) }, known)).toBe(left);
+    expect(quarry(deck, "madeup", { met: {}, month: 1, rand: seeded(2) }, lies)).toBeNull();
     // A hunted lie is somewhere along the way: never the first of its kind when there's another, and not always in the same place.
     for (const id of ["c21", "t5"]) {
       const quarry = storyOf(deck, id)!;
@@ -572,6 +575,11 @@ describe("what Troolies keeps", () => {
     expect(readProgress('{"open":{"daily":{"day":"2027-01-05","ids":["a"],"at":4,"lit":[1,1,1],"marks":[]},"free":7}}').open).toEqual({});
     // A free flight can wait until another day.
     const free = withOpen(EMPTY, { ...startRun("free", "2027-01-05", dailyFlight(deck, "2027-01-05")), at: 1, marks: [{ id: "x", kind: "claim", ok: true, points: 1 }] });
+    // What a flight was after, or where it was off to, is said once as it sets off: picked up again, it isn't.
+    const setOff = withOpen(EMPTY, { ...startRun("free", "2027-01-05", dailyFlight(deck, "2027-01-05")), at: 1, hunt: "ai", topic: "space" });
+    expect(setOff.open.free).toBeDefined();
+    expect(Object.keys(setOff.open.free!)).not.toEqual(expect.arrayContaining(["hunt"]));
+    expect(Object.keys(setOff.open.free!)).not.toEqual(expect.arrayContaining(["topic"]));
     expect(resumed(free, "free", "2027-01-09", find)?.at).toBe(1);
   });
   it("picks The Big One up at the question it was left at", () => {

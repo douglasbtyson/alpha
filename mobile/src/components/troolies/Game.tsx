@@ -150,7 +150,7 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
   };
   /** Off after one more lie of a kind, for the look it earns: on a flight with one hidden on it. Null when there's none to find. */
   const hunt = (trick: Trick): (() => void) | null => {
-    const story = quarry(deck, trick, { met: progress.met, month, rand: Math.random, soon: soon() });
+    const story = quarry(deck, trick, { met: progress.met, month, rand: Math.random, soon: soon() }, openFree?.stops.slice(0, openFree.at));
     return story && (() => fly({ ...(openFree ? aboard(openFree, story, Math.random) : free(story)), hunt: trick }));
   };
   const rush = () => go({ name: "rush", hint: !currentProgress().hints.rush, claims: rushClaims(deck, { met: currentProgress().met, month, rand: Math.random, soon: soon() }) }, 1.6);
