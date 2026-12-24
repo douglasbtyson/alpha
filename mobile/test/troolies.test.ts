@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { storiesOf, storyOf, withKinds } from "../src/lib/troolies/deck";
+import { BUILT_IN, storiesOf, storyOf, withKinds } from "../src/lib/troolies/deck";
 import { DAY_PLANETS, ROUTE, ROUTES, paysOn, planetBy, planetOf, planetsSeen, ruleAt, stopsOf, type PlanetId } from "../src/lib/troolies/days";
 import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/lines";
-import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, isRematch, nextFlight, quarry, rushClaims, seedOf, shortDay, shuffled, stopsBefore, unstreaked, whoseFlight, type Met } from "../src/lib/troolies/flight";
+import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, whoseFlight, type Met } from "../src/lib/troolies/flight";
 import { aboard, RUSH, SCORE, afterAnswer, answer, armed, blown, boom, canRush, finalScore, canStar, inARow, isDark, jokeMs, landed, lastStar, multiplier, perfect, quickness, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { bossSpots, layoutFor, lineWidth, printSize, printSpot, trioTops, claimSize, COLUMN, NOTE, noteSize, PRINT, wordWidth } from "../src/lib/troolies/layout";
 import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
@@ -194,7 +194,7 @@ describe("picking a Troolies flight", () => {
     expect([FIRST_DAY, "2027-01-05"].map(shortDay)).toEqual(["DEC 24", "JAN 5"]);
     // One of each kind, whatever else is on it, and still with a story at every stop, none of them twice.
     for (const id of ["c20", "t5", "w3", "b4"]) {
-      const f = freeFlight(deck, { met: {}, month: 1, rand: seeded(3), day: today, find: storyOf(deck, id)! });
+      const f = freeFlight(deck, { met: {}, month: 1, rand: seeded(3), day: today, hidden: storyOf(deck, id)! });
       expect(f.map((x) => x.kind)).toEqual([...ROUTE]);
       expect(f.filter((x) => x.id === id)).toHaveLength(1);
       expect(new Set(f.map((x) => x.id)).size).toBe(f.length);
@@ -211,7 +211,7 @@ describe("picking a Troolies flight", () => {
     for (const id of ["c21", "t5"]) {
       const quarry = storyOf(deck, id)!;
       const at = [1, 2, 3, 4, 5, 6].map((n) => {
-        const f = freeFlight(deck, { met: {}, month: 1, rand: seeded(n), day: today, find: quarry, hide: true });
+        const f = freeFlight(deck, { met: {}, month: 1, rand: seeded(n), day: today, hidden: quarry });
         expect(f.map((x) => x.kind)).toEqual([...ROUTE]);
         expect(f.filter((x) => x.id === id)).toHaveLength(1);
         return f.filter((x) => x.kind === quarry.kind).indexOf(quarry);
@@ -241,6 +241,36 @@ describe("picking a Troolies flight", () => {
     // What Oo has to say stays with its stop.
     const tips = [{ at: 3, bluff: true }, { at: 5, bluff: false }];
     expect(aboard({ ...run, at: 5, tips }, other("warp")).tips).toEqual([{ at: 3, bluff: true }, { at: 6, bluff: false }]);
+  });
+  it("flies to a corner of the sky: every stop about it, as far as there are stories, with nothing twice", () => {
+    const month = 4;
+    for (const topic of TOPIC_IDS) {
+      const own = storiesOf(BUILT_IN).filter((s) => s.topic === topic && inSeason(s, month));
+      for (const n of [1, 2, 3]) {
+        const how = { met: {}, month, rand: seeded(n) };
+        const dealt = freeFlight(BUILT_IN, how);
+        const stops = steered(dealt, 0, BUILT_IN, topic, how);
+        expect(kindsOf(stops)).toEqual(kindsOf(dealt));
+        expect(new Set(stops.map((s) => s.id)).size).toBe(stops.length);
+        for (const kind of ["claim", "trio", "warp", "boss"] as const) {
+          const want = Math.min(stopsOf(null, kind), own.filter((s) => s.kind === kind).length);
+          expect(stops.filter((s) => s.kind === kind && s.topic === topic).length, `${topic} ${kind}`).toBeGreaterThanOrEqual(want);
+        }
+        // Still a mix of troo and lies.
+        const answers = stops.filter((s) => s.kind === "claim").map((s) => s.troo);
+        expect(new Set(answers).size, topic).toBe(2);
+      }
+    }
+    // The ones you haven't met first; what's been flown stays as it was, and so does a story that's already about it.
+    const how = { met: {} as Record<string, Met>, month, rand: seeded(5) };
+    const space = storiesOf(BUILT_IN).filter((s) => s.topic === "space" && s.kind === "claim" && inSeason(s, month));
+    const left = space.slice(3, 9);
+    for (const s of space) if (!left.includes(s)) how.met[s.id] = { n: 1, ok: 1, last: "2026-12-30" };
+    const dealt = freeFlight(BUILT_IN, { ...how, met: {} }).map((s) => (s.topic === "space" ? storiesOf(BUILT_IN).find((x) => x.kind === s.kind && x.topic === "history")! : s));
+    const stops = steered(dealt, 2, BUILT_IN, "space", how);
+    expect(stops.slice(0, 2)).toEqual(dealt.slice(0, 2));
+    for (const s of stops.slice(2)) if (s.kind === "claim") expect(left).toContain(s);
+    expect(steered(stops, 2, BUILT_IN, "space", how)).toEqual(stops);
   });
   it("lines up a Rush with never more than three of the same answer in a row", () => {
     const list = rushClaims(deck, { met: {}, month: 1, rand: seeded(9) });

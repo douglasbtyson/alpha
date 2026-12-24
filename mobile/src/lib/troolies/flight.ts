@@ -5,7 +5,7 @@
  */
 import { seeded } from "../stars";
 import { DAY_PLANETS, planetOf, planetsSeen, routeOf, stopsOf, weekday, type PlanetId } from "./days";
-import type { Claim, Deck, StopKind, Story, Trick, Trio } from "./types";
+import type { Claim, Deck, StopKind, Story, Topic, Trick, Trio } from "./types";
 
 /** The day of the first flight: Christmas Eve 2026. */
 export const FIRST_DAY = "2026-12-24";
@@ -283,29 +283,50 @@ export function freePlanet(days: Record<string, unknown>, rand: () => number, la
 
 /**
  * A free flight, along the route of `planet`, with stories you haven't met first. With `day`, it opens
- * with a rematch: the claim that fooled you longest ago and hasn't been won back. `find`: a story
- * you're out to find, which is on it whatever else is; with `hide`, somewhere along the way, and
- * never the first of its kind if there's another.
+ * with a rematch: the claim that fooled you longest ago and hasn't been won back. `hidden`: a story
+ * you're after, which is on it whatever else is, somewhere along the way: never the first of its kind
+ * if there's another.
  */
-export function freeFlight(deck: Deck, { planet = null, day, find, hide = false, ...how }: Picking & { planet?: PlanetId | null; day?: string; find?: Story; hide?: boolean }): Story[] {
+export function freeFlight(deck: Deck, { planet = null, day, hidden, ...how }: Picking & { planet?: PlanetId | null; day?: string; hidden?: Story }): Story[] {
   const { met, month, rand, soon } = how;
   const free = <T extends Story>(list: readonly T[]) => list.filter((s) => inSeason(s, month) && !spoils(s, soon));
   const pick = <T extends Story>(list: readonly T[], kind: StopKind): T[] => {
     const need = stopsOf(planet, kind);
     const ok = free(list);
     const picks = inPlayOrder(ok.length >= need ? ok : list, how).slice(0, need);
-    return find?.kind === kind ? [find as T, ...picks.filter((s) => s.id !== find.id)].slice(0, Math.max(1, picks.length)) : picks;
+    return hidden?.kind === kind ? [hidden as T, ...picks.filter((s) => s.id !== hidden.id)].slice(0, Math.max(1, picks.length)) : picks;
   };
-  const [again] = find?.kind === "claim" && !hide ? [find] : day ? free(deck.claims).filter((s) => isRematch(met[s.id], day)).sort((a, b) => (met[a.id]!.last < met[b.id]!.last ? -1 : 1)) : [];
+  const [again] = day ? free(deck.claims).filter((s) => isRematch(met[s.id], day)).sort((a, b) => (met[a.id]!.last < met[b.id]!.last ? -1 : 1)) : [];
   const picked = pick(deck.claims, "claim");
   const claims = mixed(again ? [again, ...picked.filter((s) => s !== again)].slice(0, picked.length) : picked, () => inPlayOrder(free(deck.claims), how)).sort((a, b) => Number(b === again) - Number(a === again) || byLevel(a, b));
   const tucked = <T extends Story>(list: T[]): T[] => {
-    const rest = list.filter((s) => s !== find);
-    if (!hide || rest.length === list.length || !rest.length) return list;
-    rest.splice(1 + Math.floor(rand() * rest.length), 0, find as T);
+    const rest = list.filter((s) => s !== hidden);
+    if (rest.length === list.length || !rest.length) return list;
+    rest.splice(1 + Math.floor(rand() * rest.length), 0, hidden as T);
     return rest;
   };
   return routed({ claim: tucked(claims), trio: tucked(pick(deck.trios, "trio")), warp: pick(deck.warps, "warp"), boss: pick(deck.bosses, "boss") }, planet);
+}
+
+/**
+ * A flight's stops turned toward one corner of the sky, from stop `from` on: each becomes a story about
+ * `topic`, of the same kind, one you haven't met if there's one left. A Troo or Lie becomes one with
+ * the same answer where it can, so the flight stays as mixed as it was dealt; where there's nothing
+ * more about the topic, the stop stays as it is.
+ */
+export function steered(stops: readonly Story[], from: number, deck: Deck, topic: Topic, how: Picking): Story[] {
+  const aboard = new Set(stops.map((s) => s.id));
+  const about: Story[] = [...deck.claims, ...deck.trios, ...deck.warps, ...deck.bosses].filter((s) => s.topic === topic && !aboard.has(s.id) && inSeason(s, how.month) && !spoils(s, how.soon));
+  let left = inPlayOrder(about, how);
+  return stops.map((s, i) => {
+    if (i < from || s.topic === topic) return s;
+    const kind = left.filter((x) => x.kind === s.kind);
+    const unmet = kind.filter((x) => !how.met[x.id]);
+    const of = unmet.length ? unmet : kind;
+    const one = of.find((x) => x.kind === "claim" && s.kind === "claim" && x.troo === s.troo) ?? of[0] ?? s;
+    left = left.filter((x) => x !== one);
+    return one;
+  });
 }
 
 /** A lie of one kind to go after, for the look it earns: one you haven't met if there's one left, and none that's on the next week's flights. Null when there's none. */

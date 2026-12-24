@@ -8,7 +8,7 @@ import type { Layout } from "../../lib/troolies/layout";
 import { newLooks, wornOn, type LookId } from "../../lib/troolies/looks";
 import { commas } from "../../lib/troolies/share";
 import { currentProgress } from "../../lib/troolies/store";
-import { TRICKS } from "../../lib/troolies/tricks";
+import { TOPICS, TRICKS } from "../../lib/troolies/tricks";
 import type { StopKind, Story, Trick } from "../../lib/troolies/types";
 import { ACT, Act } from "./Act";
 import { BossRound } from "./BossRound";
@@ -128,12 +128,12 @@ export function Flight({
     setNote({ ...says, n });
     later(() => setNote((x) => (x?.n === n ? null : x)), ms);
   };
-  // What it's after, or the planet's rule, as the flight starts, and that again at the one stop it's about.
-  const hunting = useRef(first.hunt);
+  // What it's after or where it's off to, or the planet's rule, as the flight starts, and that again at the one stop it's about.
+  const off = useRef(first.hunt ? `HUNTING ${TRICKS[first.hunt].many.toUpperCase()}! One’s on board.` : first.topic ? `OFF TO ${TOPICS[first.topic].sky.toUpperCase()}! Go light some stars.` : null);
   useEffect(() => {
     const kind = run.stops[run.at]?.kind;
-    const after = hunting.current && `HUNTING ${TRICKS[hunting.current].many.toUpperCase()}! One’s on board.`;
-    hunting.current = undefined;
+    const after = off.current;
+    off.current = null;
     // (On the very first flight, what the three spheres are.)
     const rule = kind ? (after ?? ruleAt(run.planet, run.at, kind, run.mode === "free") ?? (run.at === 0 && currentProgress().flights === 0 ? "Three lights, 500 points each. A miss puts one out." : null)) : null;
     if (rule) later(() => say({ text: rule, good: true }), still ? 0 : 900);

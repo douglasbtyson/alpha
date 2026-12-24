@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, PanResponder, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
-import { withAlpha } from "../../lib/glass";
-import type { Layout } from "../../lib/troolies/layout";
+import { mix, withAlpha } from "../../lib/glass";
+import { wordWidth, type Layout } from "../../lib/troolies/layout";
 import type { Progress } from "../../lib/troolies/progress";
-import { GLOBE, constellation, cornerOf, cornerPose, overTurn, starNear, starSpot, starsApart, turnToFront } from "../../lib/troolies/space";
+import { GLOBE, constellation, cornerOf, cornerPose, overTurn, starAt, starNear, starSpot, starsApart, turnToFront } from "../../lib/troolies/space";
 import { TOPICS, TOPIC_IDS } from "../../lib/troolies/tricks";
 import { headlineOf, type Story, type Topic } from "../../lib/troolies/types";
 import { feel } from "./feel";
@@ -47,15 +47,16 @@ export function cornersOf(stories: readonly Story[], met: Progress["met"]): { to
 /**
  * My Sky: a globe of stars to spin with a finger, one for each story, in ten corners by topic. The
  * ones you've uncovered shine, each corner's joined up as a constellation; the rest are faint dust.
- * Tap a star for its true story. Each corner is a flat patch laid on the sphere with our own math
+ * Tap a star for its true story, or a constellation's name to fly there. Each corner is a flat patch laid on the sphere with our own math
  * (`cornerPose`), so the whole globe turns on the phone's animation thread.
  */
-export function MySky({ l, still, stories, progress, whose, onHome, onFly }: { l: Layout; still: boolean; stories: Story[]; progress: Progress; /** Whose flight a hidden story is on this week ("today's", "Saturday's"); null when it's on none of them. */ whose(story: Story): string | null; onHome(): void; /** Off to find a hidden story: on today's flight if it's there, else on a free one with it on board. */ onFly(story: Story): void }) {
+export function MySky({ l, still, stories, progress, whose, onHome, onFly, onFlyThere }: { l: Layout; still: boolean; stories: Story[]; progress: Progress; /** Whose flight a hidden story is on this week ("today's", "Saturday's"); null when it's on none of them. */ whose(story: Story): string | null; onHome(): void; /** Off to find a hidden story: on today's flight if it's there, else on one to its corner of the sky. */ onFly(story: Story): void; /** Off to one corner of the sky: a flight all about it. */ onFlyThere(topic: Topic): void }) {
   const loaded = useSciFi();
   const corners = useMemo(() => cornersOf(stories, progress.met), [stories, progress.met]);
   const all = useMemo(() => corners.flatMap((c) => c.stars), [corners]);
   const lit = all.filter((s) => s.met).length;
   const [picked, setPicked] = useState<Star | null>(null);
+  const [named, setNamed] = useState<Topic | null>(null);
   const [list, setList] = useState(false);
 
   const top = l.hud.y + (l.small ? 44 : 56);
@@ -96,26 +97,41 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly }: { l
   const rest = (ms: number) => {
     hold();
     resting.current = setTimeout(() => {
-      if (!live.current.picked) driftRef.current();
+      if (!live.current.picked && !live.current.named) driftRef.current();
     }, ms);
   };
 
-  const pick = (s: Star | null) => {
-    setPicked(s);
-    if (!s) {
-      rest(REST_MS);
-      return;
-    }
+  /** A corner of the sky, brought round to the front. */
+  const face = (corner: { lon: number }) => {
     feel.tap();
     hold();
     turn.stopAnimation();
-    const to = turnToFront(s.corner, at.current);
+    const to = turnToFront(corner, at.current);
     glide(turn, to, still ? 1 : 750, Easing.inOut(Easing.cubic)).start(({ finished }) => {
       if (finished) at.current = to;
     });
   };
-  const live = useRef({ all, pick, picked, hold, rest });
-  live.current = { all, pick, picked, hold, rest };
+  const pick = (s: Star | null) => {
+    setNamed(null);
+    setPicked(s);
+    if (s) face(s.corner);
+    else rest(REST_MS);
+  };
+  const name = (topic: Topic) => {
+    setPicked(null);
+    setNamed(topic);
+    face(cornerOf(topic));
+  };
+  /** The constellation whose name is at (`x`, `y`), in shares of the globe's radius. */
+  const nameAt = (x: number, y: number): Topic | null => {
+    const near = corners.find(({ topic, stars }) => {
+      const p = starAt(cornerOf(topic), { u: 0, v: -(nameDown(stars.length, R) + 9) / R }, at.current * TAU);
+      return p.z > 0.3 && Math.abs(x - p.x) * R < (wordWidth(TOPICS[topic].sky.toUpperCase()) * nameSize(R)) / 2 + 14 && Math.abs(y - p.y) * R < 17;
+    });
+    return near?.topic ?? null;
+  };
+  const live = useRef({ all, pick, picked, name, named, nameAt, hold, rest });
+  live.current = { all, pick, picked, name, named, nameAt, hold, rest };
 
   const pan = useMemo(() => {
     let from = 0;
@@ -152,6 +168,8 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly }: { l
         }
         const x = (e.nativeEvent.pageX - mid.x) / R;
         const y = (e.nativeEvent.pageY - mid.y) / R;
+        const topic = live.current.nameAt(x, y);
+        if (topic) return live.current.name(topic);
         const near = (list: readonly Star[], reach: number) => starNear(list, x, y, at.current * TAU, reach);
         // A star that shines, if there's one about there; else the nearest, hidden or not.
         live.current.pick(near(live.current.all.filter((s) => s.met), 0.12) ?? near(live.current.all, 0.15));
@@ -174,13 +192,13 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly }: { l
       </View>
 
       {list ? (
-        <SkyList l={l} corners={corners} />
+        <SkyList l={l} corners={corners} onFlyThere={onFlyThere} />
       ) : (
         <>
           <Animated.View style={{ position: "absolute", left: mid.x - R, top: mid.y - R, width: R * 2, height: R * 2, opacity: rise, transform: [{ scale: from01(rise, 0.8, 1) }] }}>
             <Globe R={R} />
             {corners.map((c) => (
-              <Corner key={c.topic} {...c} R={R} turn={turn} picked={picked?.story.topic === c.topic ? picked.story.id : null} />
+              <Corner key={c.topic} {...c} R={R} turn={turn} picked={picked?.story.topic === c.topic ? picked.story.id : null} named={named === c.topic} />
             ))}
           </Animated.View>
           {/* A finger anywhere round the globe spins it. */}
@@ -191,12 +209,14 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly }: { l
             accessibilityLabel={`A globe of ${all.length} stars, ${lit} of them uncovered. Use the list button to read them.`}
             style={{ position: "absolute", left: 0, right: 0, top: top - 20, height: bottom - top + 40 }}
           />
-          <View pointerEvents="none" style={{ position: "absolute", left: l.left + 16, width: l.cw - 32, top: l.next.y - (l.small ? 32 : 38), flexDirection: "row", justifyContent: "center", gap: 16, opacity: picked ? 0 : 1 }}>
+          <View pointerEvents="none" style={{ position: "absolute", left: l.left + 16, width: l.cw - 32, top: l.next.y - (l.small ? 32 : 38), flexDirection: "row", justifyContent: "center", gap: 16, opacity: picked || named ? 0 : 1 }}>
             {lit ? (
               <>
                 <Key color="#ffffff" text="You knew it" />
                 <Key color={MISSED} text="It got you" />
-                <Key color={withAlpha("#ffffff", 0.3)} text="Still hidden" />
+                <Text maxFontSizeMultiplier={1.15} style={[styles.key, { color: mix(GOLD, "#ffffff", 0.3) }]}>
+                  Tap a name to fly
+                </Text>
               </>
             ) : (
               <Text maxFontSizeMultiplier={1.15} style={styles.key}>
@@ -208,7 +228,8 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly }: { l
       )}
 
       {picked && !list ? <Picked key={picked.story.id} star={picked} l={l} still={still} whose={picked.met ? null : whose(picked.story)} onClose={() => pick(null)} onFly={() => onFly(picked.story)} /> : null}
-      {picked && !list ? null : (
+      {named && !list ? <There key={named} {...corners.find((c) => c.topic === named)!} l={l} still={still} onClose={() => pick(null)} onFly={() => onFlyThere(named)} /> : null}
+      {(picked || named) && !list ? null : (
         <View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y }}>
           <GlassButton
             title={list ? "BACK TO THE GLOBE" : "SEE THE LIST"}
@@ -217,6 +238,7 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly }: { l
             onPress={() => {
               feel.tap();
               setPicked(null);
+              setNamed(null);
               setList((v) => !v);
             }}
           />
@@ -261,8 +283,12 @@ function Globe({ R }: { R: number }) {
   );
 }
 
+/** How far under a corner's middle its name is, with `n` stars, and how big its letters are, on a globe of radius `R` (points). */
+const nameDown = (n: number, R: number) => starsApart(n) * Math.sqrt(n + 0.5) * R + 10;
+const nameSize = (R: number) => Math.max(11, Math.min(15, R * 0.08));
+
 /** One topic's corner, laid flat on the globe: all its stars turn as one. */
-function Corner({ topic, stars, lit, R, turn, picked }: { topic: Topic; stars: Star[]; lit: number; R: number; turn: Animated.Value; picked: string | null }) {
+function Corner({ topic, stars, lit, R, turn, picked, named }: { topic: Topic; stars: Star[]; lit: number; R: number; turn: Animated.Value; picked: string | null; /** Its name was tapped. */ named: boolean }) {
   const loaded = useSciFi();
   const corner = cornerOf(topic);
   const pose = useMemo(() => {
@@ -288,7 +314,7 @@ function Corner({ topic, stars, lit, R, turn, picked }: { topic: Topic; stars: S
   const on = stars.filter((s) => s.met);
   const lines = useMemo(() => constellation(on.map((s) => s.spot)), [on.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // Room for its stars, and its name just under them.
-  const reach = starsApart(stars.length) * Math.sqrt(stars.length + 0.5) * R + 12;
+  const reach = nameDown(stars.length, R) + 2;
   const box = Math.max(reach * 2, R * 0.9);
   const c = box / 2;
   const full = lit === stars.length && lit > 0;
@@ -315,10 +341,47 @@ function Corner({ topic, stars, lit, R, turn, picked }: { topic: Topic; stars: S
           </View>
         );
       })}
-      <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 1), { position: "absolute", left: -20, right: -20, top: c + reach - 2, textAlign: "center", color: withAlpha(full ? GOLD : lit ? "#e0e7ff" : "#a5b4fc", lit ? 0.95 : 0.6), fontSize: Math.max(11, Math.min(15, R * 0.08)) }]}>
+      <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 1), { position: "absolute", left: -20, right: -20, top: c + reach - 2, textAlign: "center", color: named ? "#ffffff" : withAlpha(full ? GOLD : lit ? "#e0e7ff" : "#a5b4fc", lit ? 0.95 : 0.6), fontSize: nameSize(R) }]}>
         {TOPICS[topic].sky.toUpperCase()}
       </Text>
     </Animated.View>
+  );
+}
+
+/** A constellation's name tapped: how much of it is uncovered, and a flight there. */
+function There({ topic, stars, lit, l, still, onClose, onFly }: ReturnType<typeof cornersOf>[number] & { l: Layout; still: boolean; onClose(): void; onFly(): void }) {
+  const loaded = useSciFi();
+  const v = useArrive(still, 60, 420);
+  const all = lit === stars.length;
+  const color = all ? GOLD : N.hue.violet;
+  const name = TOPICS[topic].sky.toUpperCase();
+  return (
+    <Animated.View style={{ position: "absolute", left: l.left + 14, width: l.cw - 28, bottom: Math.max(l.bottom, 12) + 4, opacity: from01(v, 0, 1), transform: [{ translateY: from01(v, 60, 0) }] }}>
+      <Pane color={color} solid={0.93} pad={16}>
+        <Text accessibilityRole="header" allowFontScaling={false} style={[sciFi(loaded, 1.5), { color: "#ffffff", fontSize: 21 }]}>
+          {name}
+        </Text>
+        <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.text2, fontSize: 15, lineHeight: 20, marginTop: 5 }}>
+          {all ? `All ${stars.length} stories uncovered` : `${lit} of ${stars.length} stories uncovered`}
+        </Text>
+        <View style={{ height: 8, borderRadius: 4, backgroundColor: withAlpha("#ffffff", 0.12), marginTop: 10, marginBottom: 16, overflow: "hidden" }}>
+          <View style={{ width: `${(100 * lit) / stars.length}%`, height: 8, borderRadius: 4, backgroundColor: all ? GOLD : mix(N.hue.violet, "#ffffff", 0.3) }} />
+        </View>
+        <GlassButton title={all ? "FLY THERE AGAIN" : "FLY THERE"} label={`Fly to ${TOPICS[topic].sky}`} onPress={onFly} />
+      </Pane>
+      <Shut onClose={onClose} label="Close this" />
+    </Animated.View>
+  );
+}
+
+/** The ✕ on a card. */
+function Shut({ onClose, label }: { onClose(): void; label: string }) {
+  return (
+    <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={label} hitSlop={14} style={({ pressed }) => ({ position: "absolute", right: 12, top: 10, opacity: pressed ? 0.5 : 1, padding: 4 })}>
+      <Text allowFontScaling={false} style={{ color: N.text2, fontSize: 16, fontWeight: "800" }}>
+        ✕
+      </Text>
+    </Pressable>
   );
 }
 
@@ -356,17 +419,13 @@ function Picked({ star, l, still, whose, onClose, onFly }: { star: Star; l: Layo
         )}
         {star.met || (whose && whose !== "today’s") ? null : <GlassButton title={whose ? "FLY TODAY’S FLIGHT" : "FLY TO FIND IT"} onPress={onFly} style={{ marginTop: 14 }} />}
       </Pane>
-      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close this story" hitSlop={14} style={({ pressed }) => ({ position: "absolute", right: 12, top: 10, opacity: pressed ? 0.5 : 1, padding: 4 })}>
-        <Text allowFontScaling={false} style={{ color: N.text2, fontSize: 16, fontWeight: "800" }}>
-          ✕
-        </Text>
-      </Pressable>
+      <Shut onClose={onClose} label="Close this story" />
     </Animated.View>
   );
 }
 
 /** The same stories as a list, by topic: to read down, and for VoiceOver. */
-function SkyList({ l, corners }: { l: Layout; corners: ReturnType<typeof cornersOf> }) {
+function SkyList({ l, corners, onFlyThere }: { l: Layout; corners: ReturnType<typeof cornersOf>; onFlyThere(topic: Topic): void }) {
   const loaded = useSciFi();
   const sections = corners.map((c) => ({ key: c.topic, topic: c.topic, lit: c.lit, of: c.stars.length, data: c.stars.filter((s) => s.met) })).filter((s) => s.of);
   return (
@@ -379,13 +438,20 @@ function SkyList({ l, corners }: { l: Layout; corners: ReturnType<typeof corners
       initialNumToRender={12}
       showsVerticalScrollIndicator={false}
       renderSectionHeader={({ section }) => (
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", marginTop: 20 }}>
-          <Text accessibilityRole="header" maxFontSizeMultiplier={1.15} style={[sciFi(loaded, 1), { color: "#e0e7ff", fontSize: 13.5 }]}>
-            {TOPICS[section.topic].name.toUpperCase()}
-          </Text>
-          <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: 14 }}>
-            {section.lit} of {section.of}
-          </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 14, marginTop: 20 }}>
+          <View style={{ flex: 1 }}>
+            <Text accessibilityRole="header" maxFontSizeMultiplier={1.15} style={[sciFi(loaded, 1), { color: "#e0e7ff", fontSize: 13.5 }]}>
+              {TOPICS[section.topic].name.toUpperCase()}
+            </Text>
+            <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: 14, marginTop: 2 }}>
+              {section.lit} of {section.of} uncovered
+            </Text>
+          </View>
+          <Pressable onPress={() => onFlyThere(section.topic)} accessibilityRole="button" accessibilityLabel={`Fly to ${TOPICS[section.topic].sky}`} hitSlop={8} style={({ pressed }) => [styles.there, { opacity: pressed ? 0.6 : 1 }]}>
+            <Text maxFontSizeMultiplier={1.15} style={{ color: mix(N.hue.violet, "#ffffff", 0.6), fontSize: 14.5, fontWeight: "700" }}>
+              Fly there
+            </Text>
+          </Pressable>
         </View>
       )}
       renderItem={({ item }) => <StoryRow story={item.story} ok={item.ok} />}
@@ -402,4 +468,5 @@ function SkyList({ l, corners }: { l: Layout; corners: ReturnType<typeof corners
 
 const styles = StyleSheet.create({
   key: { color: N.text2, fontSize: 13.5, fontWeight: "600" },
+  there: { borderRadius: 14, borderWidth: 1.2, borderColor: withAlpha(N.hue.violet, 0.75), backgroundColor: withAlpha(N.hue.violet, 0.16), paddingHorizontal: 12, height: 32, alignItems: "center", justifyContent: "center" },
 });

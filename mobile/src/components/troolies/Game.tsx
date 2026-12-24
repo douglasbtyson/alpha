@@ -4,13 +4,13 @@ import { seeded } from "../../lib/stars";
 import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
 import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
 import { planetOf, type PlanetId } from "../../lib/troolies/days";
-import { comingUp, dailyFlight, dayOf, fliesOn, freeFlight, freePlanet, gently, nextFlight, quarry, rushClaims, seedOf, whoseFlight } from "../../lib/troolies/flight";
+import { comingUp, dailyFlight, dayOf, fliesOn, freeFlight, freePlanet, gently, nextFlight, quarry, rushClaims, seedOf, steered, whoseFlight } from "../../lib/troolies/flight";
 import { aboard, canRush, startRun, tipsFor, type Run, type RushRun } from "../../lib/troolies/game";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
 import { dressed, type LookId } from "../../lib/troolies/looks";
 import { afterFlight, afterRush, afterStop, landLeft, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
 import { currentProgress, keepProgress, loadProgress, useProgress } from "../../lib/troolies/store";
-import type { Claim, Story, Trick } from "../../lib/troolies/types";
+import type { Claim, Story, Topic, Trick } from "../../lib/troolies/types";
 import { ACT, Act } from "./Act";
 import { feel } from "./feel";
 import { Flight } from "./Flight";
@@ -122,11 +122,11 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
     const end = dailyFlight(BUILT_IN, day, null, currentProgress().met).at(-1);
     return { planet: planetOf(day), boss: end?.kind === "boss" ? end.title : null, today: day === today };
   };
-  /** A free flight: back to a planet you've flown on its day, or into open space. `story`: one you're out to find (`hide`: somewhere along the way). */
-  const free = (story?: Story, hide = false) => {
+  /** A free flight: back to a planet you've flown on its day, or into open space. `hidden`: a story you're after, somewhere along the way. */
+  const free = (hidden?: Story) => {
     const { days, met, flights } = currentProgress();
     const planet = freePlanet(days, Math.random, been.current);
-    const stops = freeFlight(deck, { met, month, rand: Math.random, soon: soon(), planet, day: today, find: story, hide });
+    const stops = freeFlight(deck, { met, month, rand: Math.random, soon: soon(), planet, day: today, hidden });
     return startRun("free", today, stops, planet, flights ? tipsFor(stops, planet, Math.random) : []);
   };
   const flyFree = () => fly(openFree ?? free());
@@ -137,12 +137,21 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
   };
   const flyTo = (story: Story) => {
     if (!flown && daily.some((s) => s.id === story.id)) flyDaily();
-    else fly(openFree ? aboard(openFree, story) : free(story));
+    else flyThere(story.topic, story);
+  };
+  /** Off to one corner of the sky: a flight all about it, as far as there are stories, with `story` on it if you're out to find that one. A free flight under way turns that way, with its score. */
+  const flyThere = (topic: Topic, story?: Story) => {
+    const { met, flights } = currentProgress();
+    const how = { met, month, rand: Math.random, soon: soon() };
+    const run = openFree ?? startRun("free", today, freeFlight(deck, how));
+    const stops = steered(run.stops, run.at + (run.part ? 1 : 0), deck, topic, how);
+    const turned = { ...run, stops, tips: openFree ? run.tips : flights ? tipsFor(stops, null, Math.random) : [] };
+    fly({ ...(story ? aboard(turned, story) : turned), topic });
   };
   /** Off after one more lie of a kind, for the look it earns: on a flight with one hidden on it. Null when there's none to find. */
   const hunt = (trick: Trick): (() => void) | null => {
     const story = quarry(deck, trick, { met: progress.met, month, rand: Math.random, soon: soon() });
-    return story && (() => fly({ ...(openFree ? aboard(openFree, story, Math.random) : free(story, true)), hunt: trick }));
+    return story && (() => fly({ ...(openFree ? aboard(openFree, story, Math.random) : free(story)), hunt: trick }));
   };
   const rush = () => go({ name: "rush", hint: !currentProgress().hints.rush, claims: rushClaims(deck, { met: currentProgress().met, month, rand: Math.random, soon: soon() }) }, 1.6);
 
@@ -216,7 +225,7 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
       ) : place.name === "looks" ? (
         <Looks l={l} still={still} progress={progress} today={today} onHunt={hunt} onWear={wear} onSeen={() => keepProgress((p) => (p.seen === p.looks.length ? p : { ...p, seen: p.looks.length }))} onHome={home} />
       ) : (
-        <MySky l={l} still={still} stories={storiesOf(deck)} progress={progress} whose={whose} onHome={home} onFly={flyTo} />
+        <MySky l={l} still={still} stories={storiesOf(deck)} progress={progress} whose={whose} onHome={home} onFly={flyTo} onFlyThere={flyThere} />
       )}
     </Act>
   );

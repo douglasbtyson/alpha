@@ -4,7 +4,7 @@
  */
 import { paysOn, type PlanetId } from "./days";
 import { storiesOf } from "./deck";
-import type { Claim, Deck, StopKind, Story, Trick } from "./types";
+import type { Claim, Deck, StopKind, Story, Topic, Trick } from "./types";
 
 export const SPHERES = 3;
 
@@ -119,8 +119,9 @@ export interface Run {
   planet: PlanetId | null;
   /** Oo's tips. */
   tips: Tip[];
-  /** The kind of lie you're after: there's one hidden on it. (Only said as it sets off, so it isn't kept.) */
+  /** The kind of lie you're after: there's one hidden on it. Or the corner of the sky it's off to. (Only said as it sets off, so neither is kept.) */
   hunt?: Trick;
+  topic?: Topic;
 }
 
 export function startRun(mode: Mode, day: string, stops: Story[], planet: PlanetId | null = null, tips: Tip[] = []): Run {
