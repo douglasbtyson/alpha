@@ -10,6 +10,12 @@ export const N = nightColors;
 export const TROO = N.hue.green;
 export const LIE = "#fb7185";
 export const GOLD = "#fcd34d";
+/**
+ * How you did is gold (you got it) or violet (it got you), never green or rose: a big rose LIE you
+ * had caught looked like a wrong answer to the first people who played.
+ */
+export const WON = GOLD;
+export const LOST = "#b794f6";
 export const OO = N.accent;
 
 /** The three spheres: blue, green and purple, as at the top of every page of troonooz. */

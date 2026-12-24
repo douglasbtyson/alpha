@@ -6,19 +6,18 @@ import { SCORE, quickness, type Outcome } from "../../lib/troolies/game";
 import { claimSize } from "../../lib/troolies/layout";
 import { PEEK, lookOf } from "../../lib/troolies/looks";
 import { flickSide, leanOf } from "../../lib/troolies/space";
-import { TOPICS } from "../../lib/troolies/tricks";
 import type { Claim } from "../../lib/troolies/types";
 import { Bubble } from "./Bubble";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { Pane } from "./Glass";
 import { GoldStar } from "./GoldStar";
-import { GOLD, LIE, MAX_TEXT, N, SPHERE_COLORS, TROO, sciFi } from "./look";
+import { GOLD, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, TROO, WON, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { Oo, ooWidth, useWorn } from "./Oo";
 import { Portal } from "./Portal";
 import { Reveal } from "./Reveal";
-import { seedOfId, wordOn, type RoundProps } from "./round";
+import { seedOfId, stampOn, truthOf, wordOn, type RoundProps } from "./round";
 
 type Phase = "ask" | "fly" | "hit" | "told";
 
@@ -29,7 +28,7 @@ type Phase = "ask" | "fly" | "hit" | "told";
  * dock go out one by one: the quicker the answer, the more points. Once a flight the bubble is a
  * golden one, worth double.
  */
-export function ClaimRound({ story, l, still, hint, last, golden, onAnswer, onShake, onDone }: RoundProps<Claim>) {
+export function ClaimRound({ story, l, still, hint, last, golden, knows, onAnswer, onShake, onDone }: RoundProps<Claim>) {
   const loaded = useSciFi();
   const later = useLater();
   const [phase, setPhase] = useState<Phase>("ask");
@@ -202,14 +201,16 @@ export function ClaimRound({ story, l, still, hint, last, golden, onAnswer, onSh
         l={l}
         still={still}
         story={story}
-        stamp={story.troo ? { text: "TROO", color: TROO } : { text: "LIE", color: LIE }}
+        stamp={stampOn(result.ok, seedOfId(story.id), golden)}
         ok={result.ok}
-        word={wordOn(result.ok, story.troo, seedOfId(story.id), golden)}
+        you={result.ok ? undefined : `You said ${story.troo ? "LIE" : "TROO"}.`}
+        truth={{ text: truthOf(story.troo), troo: story.troo }}
+        word={result.ok ? wordOn(story.troo, seedOfId(story.id)) : undefined}
         points={result.out.points}
         times={result.out.times}
         said={story.say}
-        struck={!story.troo}
         trick={story.trick ?? null}
+        tip={!result.ok || (story.trick != null && !knows(story.trick))}
         next={last ? "LAND" : "FLY ON"}
         onNext={onDone}
       />
@@ -264,10 +265,13 @@ export function ClaimRound({ story, l, still, hint, last, golden, onAnswer, onSh
           <View style={{ alignSelf: "center", width: ooWidth(eye) + 60, height: shows + over, marginTop: -lift, marginBottom: -1, alignItems: "center", overflow: "hidden", paddingTop: over }}>
             <Oo size={eye} still={still} look={parts.look} mood={result ? (result.ok ? "wink" : "oops") : "calm"} />
           </View>
-          <Pane color={result ? (result.ok ? TROO : LIE) : golden ? GOLD : N.hue.sky} lean={lean} pad={l.small ? 16 : 20}>
-            <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4), story.fresh ? { color: GOLD } : null]}>
-              {story.fresh ? "THIS WEEK" : TOPICS[story.topic].sky.toUpperCase()}
-            </Text>
+          <Pane color={result ? (result.ok ? WON : LOST) : golden ? GOLD : N.hue.sky} lean={lean} pad={l.small ? 16 : 20}>
+            {/* (Its topic isn't said: "AI" over a claim about a photo all but gives the answer away.) */}
+            {story.fresh ? (
+              <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4)]}>
+                THIS WEEK
+              </Text>
+            ) : null}
             <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.say, { fontSize: letters, lineHeight: Math.round(letters * 1.27) }]}>
               {story.say}
             </Text>
@@ -302,7 +306,7 @@ export function ClaimRound({ story, l, still, hint, last, golden, onAnswer, onSh
       </Animated.View>
 
       {result && !still ? (
-        <Burst x={portals[result.side].x} y={portals[result.side].y} reach={result.ok ? (golden ? 170 : 130) : 150} color={golden ? GOLD : result.ok ? (result.side === 1 ? TROO : LIE) : "#94a3b8"} count={result.ok && !golden ? 14 : 24} rings={result.ok ? 2 : 1} still={still} seed={seedOfId(story.id)} />
+        <Burst x={portals[result.side].x} y={portals[result.side].y} reach={result.ok ? (golden ? 170 : 130) : 150} color={result.ok ? WON : "#94a3b8"} count={result.ok && !golden ? 14 : 24} rings={result.ok ? 2 : 1} still={still} seed={seedOfId(story.id)} />
       ) : null}
     </View>
   );
@@ -385,7 +389,7 @@ function Nudge({ on, held, children }: { on: boolean; held: Animated.Value; chil
 }
 
 const styles = StyleSheet.create({
-  kicker: { color: withAlpha(N.hue.sky, 0.95), fontSize: 11, marginBottom: 8 },
+  kicker: { color: GOLD, fontSize: 11, marginBottom: 8 },
   say: { color: "#ffffff", fontWeight: "800" },
   way: { position: "absolute", fontSize: 13 },
   hint: { position: "absolute", textAlign: "center", color: N.text2, fontSize: 15, fontWeight: "600" },

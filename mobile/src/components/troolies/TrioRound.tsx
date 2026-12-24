@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
-import { withAlpha } from "../../lib/glass";
+import { mix, withAlpha } from "../../lib/glass";
 import { SCORE, quickness, type Outcome } from "../../lib/troolies/game";
 import { trioTops } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
@@ -11,16 +11,21 @@ import { Bubble } from "./Bubble";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { Pane } from "./Glass";
-import { CAPSULE_COLORS, GOLD, LIE, MAX_TEXT, N, TROO, ball, sciFi } from "./look";
+import { CAPSULE_COLORS, GOLD, LIE, LOST, MAX_TEXT, N, TROO, ball, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { OO_SHAPE, Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
-import { Reveal } from "./Reveal";
+import { Reveal, Said } from "./Reveal";
 import { seedOfId, wordOn, type RoundProps } from "./round";
+
+/** How long the three stay up once their marks are on (ms): longer when it got you, with more to take in. A touch goes on sooner. */
+const MARKED = { right: 1250, wrong: 2700, touch: 450 };
+/** How far a capsule is dragged before that picks it, like a tap (points). */
+const TOSS = 26;
 
 /**
  * Pop the Lie: one story in three glass capsules, each with a sphere of its own. Two are troo,
- * one is a lie. Tap the lie and Oo's eyes fire: it bursts, and the two truths light up. Tap a truth
- * and the beams glance off it, and the lie gives itself away.
+ * one is a lie. Tap (or flick) the lie and Oo's eyes fire: it bursts, and the two truths light up. Pick
+ * a truth and the beams glance off it, and the lie gives itself away.
  */
 export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDone }: RoundProps<Trio>) {
   const loaded = useSciFi();
@@ -28,6 +33,7 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
   const [shot, setShot] = useState<number | null>(null);
   const [hit, setHit] = useState(false);
   const [told, setTold] = useState(false);
+  const hitAt = useRef(0);
   const [out, setOut] = useState<Outcome | null>(null);
   const lookX = useRef(new Animated.Value(0)).current;
   const lookY = useRef(new Animated.Value(0.5)).current;
@@ -66,6 +72,7 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
         const o = onAnswer(right, right ? SCORE.trio + Math.round((SCORE.trioQuick * quick) / 10) * 10 : 0, at);
         setOut(o);
         setHit(true);
+        hitAt.current = Date.now();
         if (right) {
           feel.burst();
           onShake();
@@ -74,7 +81,7 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
           feel.wrong();
           onShake();
         }
-        later(() => setTold(true), right ? 1250 : 1700);
+        later(() => setTold(true), right ? MARKED.right : MARKED.wrong);
       },
       still ? 60 : 330,
     );
@@ -86,16 +93,18 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
         l={l}
         still={still}
         story={story}
-        stamp={{ text: "LIE", color: LIE }}
+        stamp={ok ? "POPPED IT" : "GOT YOU"}
         ok={ok}
-        word={wordOn(ok, false, seedOfId(story.id))}
+        you={ok ? undefined : "You popped a true one."}
+        word={ok ? wordOn(false, seedOfId(story.id)) : undefined}
         points={out.points}
         times={out.times}
-        said={story.says[lie]!.text}
-        struck
+        setup={story.says[lie]!.text}
         trick={story.trick}
+        ours={story.ours}
         next={last ? "LAND" : "FLY ON"}
         onNext={onDone}
+        extra={(size) => <Truths story={story} picked={shot} size={size} />}
       />
     );
   }
@@ -140,7 +149,17 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
         />
       ))}
       {shot !== null ? <Beams from={eyes} to={{ x: orbX, y: tops[shot]! + h / 2 }} color={hit && !ok ? TROO : N.accent} still={still} /> : null}
+      {hit ? <Pressable accessible={false} onPress={() => (Date.now() - hitAt.current > MARKED.touch ? setTold(true) : undefined)} style={StyleSheet.absoluteFill} /> : null}
       {hit && shot !== null ? <Burst x={orbX + (ok ? l.cw * 0.28 : 0)} y={tops[shot]! + h / 2} reach={ok ? 210 : 80} color={ok ? LIE : TROO} count={ok ? 30 : 8} rings={ok ? 3 : 1} still={still} seed={seedOfId(story.id)} ms={ok ? 1100 : 700} /> : null}
+    </View>
+  );
+}
+
+/** The two true statements, under the story of the lie: each with the story behind it, and the one you picked, if that was it. */
+export function Truths({ story, picked, size }: { story: Trio; picked?: number | null; size?: number }) {
+  return (
+    <View style={{ marginTop: 3 }}>
+      {story.says.map((s, i) => (s.lie ? null : <Said key={i} troo text={s.text} note={s.note} mine={i === picked} size={size} />))}
     </View>
   );
 }
@@ -167,19 +186,32 @@ function Capsule({ i, text, color, top, left, width, height, orb, still, small, 
   const lie = state === "caught" || state === "popped";
   const settled = state !== "wait" && state !== "shot";
   const tint = settled ? (lie ? LIE : TROO) : color;
+  // The one you picked by mistake: its sphere says it was troo, but its glass is the color of a miss, never a win's.
+  const glass = state === "held" ? LOST : tint;
+  const live = useRef({ onPress, disabled });
+  live.current = { onPress, disabled };
+  const toss = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_e, g) => !live.current.disabled && Math.max(Math.abs(g.dx), Math.abs(g.dy)) > TOSS,
+        onPanResponderGrant: () => live.current.onPress(),
+      }),
+    [],
+  );
   const style = useMemo(
     () => ({
       opacity: Animated.multiply(arrive.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 1, 1], extrapolate: "clamp" }), state === "popped" ? from01(end, 1, 0) : 1),
       transform: [
         { translateY: Animated.add(from01(arrive, 70, 0, true), bob.interpolate({ inputRange: [0, 1], outputRange: [-3, 3] })) },
         { translateX: jolt.interpolate({ inputRange: [-1, 1], outputRange: [-13, 13] }) },
-        { scale: Animated.multiply(from01(press, 1, 0.965), state === "troo" ? from01(end, 1, 1.02) : state === "popped" ? from01(end, 1, 1.12) : 1) },
+        { scale: Animated.multiply(from01(press, 1, 0.965), state === "troo" ? from01(end, 1, 1.02) : state === "caught" ? from01(end, 1, 1.035) : state === "popped" ? from01(end, 1, 1.12) : 1) },
       ],
     }),
     [arrive, bob, jolt, press, end, state],
   );
-  const tag = settled && state !== "popped" ? (lie ? "LIE" : "TROO") : null;
+  const tag = settled && state !== "popped" ? (lie ? "THE LIE" : state === "held" ? "YOUR PICK" : "TROO") : null;
   return (
+    <View {...toss.panHandlers} style={{ position: "absolute", left, top, width, height }}>
     <Pressable
       onPress={onPress}
       onPressIn={() => glide(press, 1, 90).start()}
@@ -188,10 +220,10 @@ function Capsule({ i, text, color, top, left, width, height, orb, still, small, 
       accessibilityRole="button"
       accessibilityLabel={text}
       accessibilityHint="Says this one is the lie"
-      style={{ position: "absolute", left, top, width, height }}
+      style={StyleSheet.absoluteFill}
     >
       <Animated.View style={[StyleSheet.absoluteFill, style]} pointerEvents="none">
-        <Pane color={tint} pad={0} depth={22} strong={settled} style={StyleSheet.absoluteFill} />
+        <Pane color={glass} pad={0} depth={22} strong={settled} style={StyleSheet.absoluteFill} />
         <View style={[styles.row, { paddingHorizontal: 18 }]}>
           <View style={{ width: orb, height: orb }}>
             <View style={ball(tint, orb)} />
@@ -206,14 +238,15 @@ function Capsule({ i, text, color, top, left, width, height, orb, still, small, 
           </Text>
         </View>
         {tag ? (
-          <Animated.View style={[styles.tag, { backgroundColor: "#0b1220", borderColor: tint, opacity: end, transform: [{ scale: from01(end, 1.8, 1) }] }]}>
-            <Text allowFontScaling={false} style={[sciFi(loaded, 1), { color: tint, fontSize: 11 }]}>
+          <Animated.View style={[styles.tag, { backgroundColor: mix("#0b1220", glass, 0.18), borderColor: glass, opacity: end, transform: [{ scale: from01(end, 1.8, 1) }] }]}>
+            <Text allowFontScaling={false} style={[sciFi(loaded, 1), { color: mix(glass, "#ffffff", 0.3), fontSize: 12 }]}>
               {tag}
             </Text>
           </Animated.View>
         ) : null}
       </Animated.View>
     </Pressable>
+    </View>
   );
 }
 

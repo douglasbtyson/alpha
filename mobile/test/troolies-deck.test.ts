@@ -10,7 +10,7 @@ function lines(s: Story): [string, string, number][] {
   const all: [string, string, number][] = [["punch", s.punch, 48], ["story", s.story, s.kind === "boss" ? 260 : 170], ["source", s.source.name, 32]];
   if (s.kind === "claim" || s.kind === "warp") all.push(["say", s.say, 90]);
   else all.push(["title", s.title, 30]);
-  if (s.kind === "trio") s.says.forEach((x) => all.push(["statement", x.text, 72]));
+  if (s.kind === "trio") s.says.forEach((x) => all.push(["statement", x.text, 72], ...(x.note === undefined ? [] : [["note", x.note, 60] as [string, string, number]])));
   if (s.kind === "boss") {
     all.push(["intro", s.intro, 130]);
     for (const x of s.steps) all.push(["question", x.ask, 90], ["option", x.options[0], 34], ["option", x.options[1], 34], ["answer", x.because, 130]);
@@ -52,6 +52,13 @@ describe("Troolies' built-in stories", () => {
     expect(BUILT_IN.warps.filter((s) => !(s.from < s.year && s.year < s.to) || s.to - s.from < 15 || s.to - s.from > 130 || s.to > 2026 || s.say.includes(String(s.year))).map((s) => s.id)).toEqual([]);
     expect(BUILT_IN.bosses.filter((s) => s.steps.length !== 3 || s.steps.some((x) => x.options.length !== 2 || x.options[0] === x.options[1] || ![0, 1].includes(x.right))).map((s) => s.id)).toEqual([]);
     expect(canRush(BUILT_IN)).toBe(true);
+  });
+
+  it("tells what's behind the two true ones, and owns up to a lie it made up itself", () => {
+    // The lie's own story is the punch line and the story, so a note on it would be told twice.
+    expect(BUILT_IN.trios.filter((s) => s.says.some((x) => x.lie && x.note)).map((s) => s.id)).toEqual([]);
+    expect(BUILT_IN.trios.filter((s) => !s.says.some((x) => x.note)).map((s) => s.id)).toEqual([]);
+    expect(BUILT_IN.trios.filter((s) => s.ours && s.trick === "scam").map((s) => s.id)).toEqual([]);
   });
 
   it("doesn't put the answer in the same place every time", () => {

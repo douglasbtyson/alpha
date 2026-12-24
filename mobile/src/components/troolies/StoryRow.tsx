@@ -6,6 +6,7 @@ import { storyText } from "../../lib/troolies/share";
 import { headlineOf, type Story } from "../../lib/troolies/types";
 import { feel } from "./feel";
 import { GOLD, LIE, MAX_TEXT, N, TROO } from "./look";
+import { Truths } from "./TrioRound";
 
 /** What a story turned out to be, in a word: for its row and its card. */
 export function verdictOf(s: Story): { text: string; color: string } {
@@ -31,15 +32,16 @@ export function StoryBody({ story }: { story: Story }) {
       <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.story}>
         {story.story}
       </Text>
+      {story.kind === "trio" ? <Truths story={story} /> : null}
       <View style={styles.foot}>
         <Pressable onPress={() => openLink(story.source.url)} accessibilityRole="link" accessibilityHint="Opens the page" hitSlop={8} style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.6 : 1 })}>
           <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={1} style={styles.link}>
             {story.source.name} ›
           </Text>
         </Pressable>
-        <Pressable onPress={() => void Share.share({ message: storyText(story) }).catch(() => {})} accessibilityRole="button" accessibilityLabel="Tell a friend this story" hitSlop={8} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+        <Pressable onPress={() => void Share.share({ message: storyText(story) }).catch(() => {})} accessibilityRole="button" accessibilityLabel="Stump a friend with this one" hitSlop={8} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
           <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.tell}>
-            Tell a friend
+            Stump a friend
           </Text>
         </Pressable>
       </View>
@@ -98,5 +100,5 @@ const styles = StyleSheet.create({
   story: { color: N.text, fontSize: 16, lineHeight: 23, marginTop: 5 },
   foot: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 11, columnGap: 14 },
   link: { color: N.link, fontSize: 15, fontWeight: "600" },
-  tell: { color: N.text2, fontSize: 15, fontWeight: "600" },
+  tell: { color: mix(N.accent, "#ffffff", 0.45), fontSize: 15, fontWeight: "700" },
 });

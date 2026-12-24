@@ -49,8 +49,11 @@ export interface Claim extends Told {
 export interface Trio extends Told {
   kind: "trio";
   title: string;
-  says: { text: string; lie?: boolean }[];
+  /** Three statements, one of them a lie. `note`: on a true one, the story behind it in a few words, when `story` doesn't tell it. */
+  says: { text: string; lie?: boolean; note?: string }[];
   trick: Trick;
+  /** Its lie is the game's own invention, not something people say, and the game owns up to it. */
+  ours?: boolean;
   level: 1 | 2 | 3;
 }
 

@@ -19,6 +19,7 @@ export function Pane({
   color,
   lean,
   strong,
+  fill,
   solid = 0.74,
   radius = 20,
   depth = 26,
@@ -29,6 +30,8 @@ export function Pane({
   color: string;
   lean?: Moving;
   strong?: boolean;
+  /** The glass itself, when it isn't dark blue with a little of `color` in it: gold in it turns muddy. */
+  fill?: string;
   /** How solid the glass is (0-1). */
   solid?: number;
   radius?: number;
@@ -73,7 +76,7 @@ export function Pane({
             borderRadius: radius,
             borderWidth: 1.5,
             borderColor: withAlpha(color, strong ? 1 : 0.85),
-            backgroundColor: withAlpha(mix("#0b1220", color, strong ? 0.16 : 0.09), solid),
+            backgroundColor: withAlpha(fill ?? mix("#0b1220", color, strong ? 0.16 : 0.09), solid),
             backgroundImage: "linear-gradient(168deg, rgba(255, 255, 255, 0.17) 0px, rgba(255, 255, 255, 0.05) 34px, rgba(255, 255, 255, 0) 74px)",
             boxShadow: `0px 0px ${strong ? 26 : 18}px ${withAlpha(color, strong ? 0.55 : 0.36)}, 0px 10px 22px rgba(0, 0, 0, 0.45), inset 0px 1px 0px rgba(255, 255, 255, 0.32)`,
           },

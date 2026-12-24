@@ -10,7 +10,7 @@ export const TRICKS: Record<Trick, { name: string; tip: string }> = {
   swapped: { name: "Swapped photo", tip: "A real picture with the wrong story. Look for where it first ran." },
   ai: { name: "Made with AI", tip: "Too perfect, too odd, or no one else filmed it? Wait for a second angle." },
   joke: { name: "It was a joke", tip: "Somebody was kidding, then the joke lost its label. Find where it began." },
-  half: { name: "Missing half", tip: "What it says is true. What it leaves out changes everything." },
+  half: { name: "Missing half", tip: "Part of it is true. What it leaves out changes everything." },
   numbers: { name: "Bent numbers", tip: "A real number doing the wrong job. Ask: compared to what?" },
   quote: { name: "Fake quote", tip: "Great line, wrong mouth. Look for where and when it was said." },
   madeup: { name: "Made up", tip: "No source, just a good story. Ask who saw it first." },

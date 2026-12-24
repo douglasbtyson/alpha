@@ -1,6 +1,6 @@
 /**
  * What Troolies hands to the Share sheet: a flight's result, without giving any answer away, or one
- * true story to tell a friend. No React Native imports, so it is unit-tested.
+ * story to stump a friend with. No React Native imports, so it is unit-tested.
  */
 import { flightNumber } from "./flight";
 import type { DayResult } from "./progress";
@@ -24,13 +24,21 @@ export function flightText(day: string, r: DayResult, streak: number): string {
   return lines.join("\n");
 }
 
-/** One true story, ready to send: what people say, whether it's so, the true story, and the page that settles it. */
+/** Pushes the answer down, out of the way of the question, where the message is short enough to see at once. */
+const FURTHER = "👇\n\n👇\n\n👇";
+
+/**
+ * One story to stump a friend with: the question first, and further down the answer, the true story and
+ * the page that settles it. The answer always goes along, so a lie is never passed on by itself.
+ */
 export function storyText(s: Story): string {
-  const head =
+  const [ask, told] =
     s.kind === "claim"
-      ? `"${s.say}" ${s.troo ? "Sounds made up. It's true." : "Not true."}`
+      ? [`Troo or lie?\n“${s.say}”`, s.troo ? "It’s TROO." : "It’s a LIE."]
       : s.kind === "warp"
-        ? `${s.say} That was in ${s.year}.`
-        : headlineOf(s);
-  return `${head}\n\n${s.punch} ${s.story}\n\n${s.source.name}: ${s.source.url}`;
+        ? [`What year was this?\n“${s.say}”`, `It was ${s.year}.`]
+        : s.kind === "trio"
+          ? [`${s.title}: two of these are true and one’s a lie. Which one?\n${s.says.map((x, i) => `${i + 1}. ${x.text}`).join("\n")}`, `The lie is number ${s.says.findIndex((x) => x.lie) + 1}.`]
+          : [`${headlineOf(s)}\n${s.intro}`, ""];
+  return `${ask}\n\n${FURTHER}\n\n${told ? `${told} ` : ""}${s.punch} ${s.story}\n\n${s.source.name}: ${s.source.url}`;
 }

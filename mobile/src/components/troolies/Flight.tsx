@@ -7,7 +7,7 @@ import type { Layout } from "../../lib/troolies/layout";
 import { newLooks, wornOn, type LookId } from "../../lib/troolies/looks";
 import { commas } from "../../lib/troolies/share";
 import { currentProgress } from "../../lib/troolies/store";
-import type { StopKind, Story } from "../../lib/troolies/types";
+import type { StopKind, Story, Trick } from "../../lib/troolies/types";
 import { ACT, Act } from "./Act";
 import { BossRound } from "./BossRound";
 import { ClaimRound } from "./ClaimRound";
@@ -21,6 +21,17 @@ import { WarpRound } from "./WarpRound";
 
 /** What Oo has on as a stop begins, and none of it earned there yet. */
 const dressed = (): { on: LookId | null; won: readonly LookId[] } => ({ on: wornOn(currentProgress(), dayOf(new Date())), won: [] });
+
+/** How many times a trick is met before how it works isn't told again with every story it's in. */
+const KNOWN = 2;
+/** Which tricks were known as a stop began. */
+const knownTricks = () => {
+  const { tricks } = currentProgress();
+  return (t: Trick) => {
+    const [caught, missed] = tricks[t] ?? [0, 0];
+    return caught + missed >= KNOWN;
+  };
+};
 
 /**
  * A flight: eight stops, one after another, with the stars rushing by between them. The rounds say
@@ -81,6 +92,7 @@ export function Flight({
       still,
       last: run.at === run.stops.length - 1,
       golden: goldenAt(live.current) === run.at,
+      knows: knownTricks(),
       onAnswer: (ok: boolean, worth: number, at: { x: number; y: number }, off?: number) => {
         const s = live.current.stops[live.current.at];
         const out = answer(live.current, ok, worth);

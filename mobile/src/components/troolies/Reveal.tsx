@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, Pressable, ScrollView, Share, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
+import { Animated, Easing, PanResponder, Pressable, ScrollView, Share, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import type { Layout } from "../../lib/troolies/layout";
@@ -12,20 +12,44 @@ import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
-import { GOLD, LIE, MAX_TEXT, N, sciFi } from "./look";
-import { bounce, from01, glide, useArrive, useLater } from "./motion";
+import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, WON, ball, sciFi } from "./look";
+import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { NewLookPlate, TowardLook } from "./NewLooks";
 import { Oo, OoDressing, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 
 const NONE: readonly LookId[] = [];
+/** The glass of a story you got right: night blue inside its gold edge. */
+const WON_GLASS = "#131f3d";
 /** When a look just earned drops onto Oo, how long until the next one, and how long Oo is amazed at it (ms). */
 const DRESS = { first: 1150, apart: 2100, wowMs: 1300 };
+/**
+ * The two beats a story is told in (ms). First just the punch line, big, with its picture bouncing in
+ * under it at `picture`; then, from `tell` (a little later when it got you, since there's more to take
+ * in), the picture hops up into the corner and the story comes in under the line. A touch goes straight
+ * to the story, and the button is there from `button`, so nobody waits for either.
+ */
+const BEAT = { picture: 500, tell: 1650, missed: 2000, moveMs: 470, button: 850, flickable: 450 };
+/**
+ * How big the words are (points), from roomy to snug: a story too tall for its glass steps down until it
+ * fits, so on a small iPhone, or with the iPhone's larger text, it's still there whole. Only what's too
+ * tall even then scrolls. `under` and `tight` are the punch line and the story when the lie they answer
+ * is told over them.
+ */
+const SNUG = [
+  { punch: 26, under: 23, story: 17, tight: 16, lead: 1.42, said: 14.5, gap: 1 },
+  { punch: 23, under: 21, story: 16, tight: 15.5, lead: 1.37, said: 14, gap: 0.75 },
+  { punch: 21, under: 20, story: 15, tight: 14.5, lead: 1.32, said: 13.5, gap: 0.5 },
+] as const;
+const line = (size: number, lead: number) => ({ fontSize: size, lineHeight: Math.round(size * lead * 2) / 2 });
+/** Flicking the glass up flies on: how far it's dragged, or how quick a shorter flick is (points, points a ms). */
+const FLICK = { far: 100, let: 52, quick: 0.5, short: 16 };
 
 /**
- * The true story, told once a stop is answered: a stamp comes down (TROO, LIE, or the year), Oo
- * reacts, and the glass turns over to what really happened, in a line or two, how it fools people, and
- * the page that settles it. A look the answer earned drops onto Oo's head here. "Fly on" goes to the
- * next stop.
+ * The true story, told once a stop is answered. First of all how you did, as a stamp that comes down in
+ * gold (you got it) or violet (it got you), with what it was under it. The glass turns over to the punch
+ * line and a big picture; then the picture hops into the corner and what really happened comes in, with
+ * what was said to read again, how it fools people, and the page that settles it. A look the answer
+ * earned drops onto Oo's head here. "Fly on", or flicking the glass up, goes to the next stop.
  */
 export function Reveal({
   l,
@@ -33,12 +57,16 @@ export function Reveal({
   story,
   stamp,
   ok,
+  you,
+  truth,
   word,
+  setup,
   points,
   times = 1,
   said,
-  struck,
   trick,
+  tip,
+  ours,
   next,
   onNext,
   extra,
@@ -46,19 +74,30 @@ export function Reveal({
   l: Layout;
   still: boolean;
   story: Story;
-  stamp: { text: string; color: string };
+  /** How it went, in a word or two; for Time Warp, the year. */
+  stamp: string;
   ok: boolean;
-  /** A warm word on how it went. */
-  word: string;
+  /** What you said, when it was wrong: "You said TROO." */
+  you?: string;
+  /** What it was, when that's troo or a lie. */
+  truth?: { text: string; troo: boolean };
+  /** A word on it. */
+  word?: string;
   points: number;
   times?: number;
-  /** What was said, over the true story; crossed out when it was the lie. */
+  /** The lie the punch line answers, over it, when it was one of several things said. */
+  setup?: string;
+  /** What was said, to read again under the story. */
   said?: string;
-  struck?: boolean;
   trick?: Trick | null;
+  /** How the trick works is told too: it fooled you, or it's still new to you. */
+  tip?: boolean;
+  /** The lie was the game's own invention: the badge owns up to it. */
+  ours?: boolean;
   next: string;
   onNext(): void;
-  extra?: ReactNode;
+  /** What else the stop has to tell, under the story, in words of this size. */
+  extra?(size: number): ReactNode;
 }) {
   const loaded = useSciFi();
   const later = useLater();
@@ -67,6 +106,7 @@ export function Reveal({
   const page = useRef<ScrollViewInstance>(null);
   const flip = useArrive(still, still ? 0 : 60, 420);
   const rest = useArrive(still, still ? 0 : 620, 520);
+  const ready = useArrive(still, still ? 0 : BEAT.button, 360);
   useEffect(() => {
     if (still) {
       drop.setValue(1);
@@ -78,6 +118,52 @@ export function Reveal({
       thud.setValue(1);
       bounce(thud, 0, 4, 240).start();
     }, 450);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The second beat: 0 while there's only the punch line and the picture, 1 once the story is told.
+  const tale = useRef(new Animated.Value(still ? 1 : 0)).current;
+  const [told, setTold] = useState(still);
+  const now = useRef({ told: still, tall: false, open: still, gone: false });
+  const tell = () => {
+    if (now.current.told) return;
+    now.current.told = true;
+    setTold(true);
+    glide(tale, 1, BEAT.moveMs, Easing.inOut(Easing.cubic)).start();
+  };
+  useEffect(() => {
+    if (still) return;
+    later(tell, ok ? BEAT.tell : BEAT.missed);
+    later(() => (now.current.open = true), BEAT.flickable);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Flicked up, the glass comes along a little and then flies on. It sets off as soon as it has gone far
+  // enough, so a lift the phone never reports can't leave it hanging.
+  const lift = useRef(new Animated.Value(0)).current;
+  const fly = useRef(() => {});
+  fly.current = () => {
+    if (now.current.gone) return;
+    now.current.gone = true;
+    feel.tap();
+    onNext();
+  };
+  const flick = useMemo(() => {
+    const free = () => now.current.open && !now.current.tall && !now.current.gone;
+    const back = () => bounce(lift, 0, 7, 110).start();
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => !now.current.told,
+      onMoveShouldSetPanResponder: (_e, g) => free() && g.dy < -9 && -g.dy > Math.abs(g.dx) * 1.3,
+      onPanResponderGrant: () => tell(),
+      onPanResponderMove: (_e, g) => {
+        if (!free()) return;
+        lift.setValue(Math.max(-64, Math.min(0, g.dy * 0.55)));
+        if (g.dy < -FLICK.far) fly.current();
+      },
+      onPanResponderRelease: (_e, g) => {
+        if (free() && ((g.dy < -FLICK.let && g.vy < 0.1) || (g.dy < -FLICK.short && g.vy < -FLICK.quick))) fly.current();
+        else back();
+      },
+      onPanResponderTerminate: back,
+    });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // What Oo came with, and then each look this answer earned, one after another.
@@ -97,30 +183,55 @@ export function Reveal({
     );
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const headH = l.small ? 92 : 124;
+  const headH = l.small ? 88 : 114;
   const top = l.route + (l.small ? 10 : 18);
-  const size = Math.min(l.small ? 48 : 60, (l.cw - 150) / (stamp.text.length * 0.78 + 0.4));
+  const color = ok ? WON : LOST;
+  const size = Math.min(l.small ? 44 : 56, (l.cw - 142) / (stamp.length * 0.78 + 0.4));
   const eye = l.small ? 46 : 56;
   const fit = fitted(eye, Math.max(upOf(came), ...won.map(upOf)), l.small ? 24 : 42);
   const paneTop = top + headH + (l.small ? 6 : 12);
+  const paneW = l.cw - 36;
+  const most = l.next.y - (top + headH) - (l.small ? 18 : 32);
+  const [snug, setSnug] = useState(0);
+  const words = SNUG[snug]!;
+  const pad = l.small || snug ? 16 : 20;
   const mood: OoMood = amazed ? "wow" : put ? "calm" : ok ? "wink" : "oops";
   const shift = useMemo(
     () => ({
       stamp: { opacity: drop.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 0.6, 1] }), transform: [{ scale: drop.interpolate({ inputRange: [0, 1], outputRange: [3.4, 1] }) }, { rotate: "-3deg" }] },
-      pane: { opacity: from01(flip, 0, 1), transform: [{ translateY: thud.interpolate({ inputRange: [-1, 1], outputRange: [-7, 7] }) }, { scaleX: flip.interpolate({ inputRange: [0, 1], outputRange: [0.02, 1] }) }] },
+      pane: { opacity: from01(flip, 0, 1), transform: [{ translateY: Animated.add(lift, thud.interpolate({ inputRange: [-1, 1], outputRange: [-7, 7] })) }, { scaleX: flip.interpolate({ inputRange: [0, 1], outputRange: [0.02, 1] }) }] },
+      tale: { opacity: tale.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 0, 1] }), transform: [{ translateY: from01(tale, 14, 0) }] },
     }),
-    [drop, flip, thud],
+    [drop, flip, thud, lift, tale],
   );
 
+  // The glass and the punch line, measured, to know where the picture goes.
+  const [glassH, setGlassH] = useState(0);
+  const [punchEnd, setPunchEnd] = useState(0);
+  const [viewH, setViewH] = useState(0);
+  const [pageH, setPageH] = useState(0);
+  const [toRead, setToRead] = useState(true);
+  const over = viewH > 0 && pageH > viewH + 1;
+  const tall = over && snug === SNUG.length - 1;
+  now.current.tall = tall;
+  useEffect(() => {
+    if (!over || tall) return;
+    setSnug((n) => n + 1);
+    // Measured again at the new size before it's judged again.
+    setPageH(0);
+  }, [over, tall]);
+
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    <View style={StyleSheet.absoluteFill} {...flick.panHandlers}>
       <View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top, height: headH, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <View style={{ flexShrink: 1 }}>
           <Animated.View style={[{ alignSelf: "flex-start" }, shift.stamp]}>
-            <BigType text={stamp.text} size={size} color={stamp.color} label={stamp.text === "TROO" ? "True" : stamp.text === "LIE" ? "A lie" : stamp.text} />
+            <BigType text={stamp} size={size} color={color} />
           </Animated.View>
           <Animated.View style={{ marginTop: 6, opacity: rest, flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 8 }}>
-            <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.text, fontSize: 15, fontWeight: "700" }}>
+            <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.text, fontSize: 15.5, fontWeight: "700" }}>
+              {you ? `${you} ` : null}
+              {truth ? <Text style={{ color: truth.troo ? TROO : LIE, fontWeight: "900" }}>{truth.text} </Text> : null}
               {word}
             </Text>
             {points > 0 ? (
@@ -136,73 +247,173 @@ export function Reveal({
           <Oo size={fit.eye} mood={mood} still={still} wear={on} />
         </Animated.View>
       </View>
-      {still ? null : <LateBurst x={l.left + 20 + size * stamp.text.length * 0.42} y={top + headH * 0.42} color={stamp.color} />}
+      {still ? null : <LateBurst x={l.left + 20 + size * stamp.length * 0.42} y={top + headH * 0.42} color={color} />}
 
-      <Animated.View style={[{ position: "absolute", left: l.left + 18, width: l.cw - 36, top: paneTop, maxHeight: l.next.y - (top + headH) - (l.small ? 16 : 30) }, shift.pane]}>
-        <Pane color={stamp.color} strong solid={0.86} pad={0} style={{ flexShrink: 1 }}>
+      <Animated.View style={[{ position: "absolute", left: l.left + 18, width: paneW, top: paneTop, maxHeight: most + 2 }, shift.pane]} onLayout={(e) => setGlassH(e.nativeEvent.layout.height)}>
+        <Pane color={color} fill={ok ? WON_GLASS : undefined} strong solid={0.88} pad={0} style={{ flexShrink: 1 }}>
           <ScrollView
             ref={page}
-            style={{ maxHeight: l.next.y - (top + headH) - (l.small ? 18 : 32) }}
-            contentContainerStyle={{ padding: l.small ? 16 : 20 }}
+            style={{ maxHeight: most }}
+            contentContainerStyle={{ padding: pad }}
             indicatorStyle="white"
-            // With the iPhone's larger text it can be taller than its glass: its bar shows for a moment to say so.
-            onContentSizeChange={() => page.current?.flashScrollIndicators?.()}
+            // Only on the smallest iPhones, or with larger text, is it still taller than its glass: it scrolls then, and the arrow says so.
+            scrollEnabled={tall}
+            onScroll={(e) => setToRead(e.nativeEvent.contentOffset.y + e.nativeEvent.layoutMeasurement.height < e.nativeEvent.contentSize.height - 12)}
+            scrollEventThrottle={64}
+            onLayout={(e) => setViewH(e.nativeEvent.layout.height)}
+            onContentSizeChange={(_w, h) => {
+              setPageH(h);
+              page.current?.flashScrollIndicators?.();
+            }}
             bounces={false}
           >
-            {said ? (
-              <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.said, struck ? { textDecorationLine: "line-through", textDecorationColor: withAlpha(LIE, 0.9) } : null]}>
-                {said}
-              </Text>
-            ) : null}
-            <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityRole="header" style={[styles.punch, l.small ? { fontSize: 21, lineHeight: 26 } : null]}>
-              {story.punch}
-            </Text>
-            <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.story, l.small ? { fontSize: 16, lineHeight: 22.5 } : null]}>
-              {story.story}
-            </Text>
-            {extra}
-            {trick ? (
-              <View style={styles.trick}>
-                <View style={styles.how}>
-                  <View style={[styles.badge, { borderColor: withAlpha(N.hue.violet, 0.8), backgroundColor: withAlpha(N.hue.violet, 0.2) }]}>
-                    <Text maxFontSizeMultiplier={1.15} style={[sciFi(loaded, 0.8), { color: mix(N.hue.violet, "#ffffff", 0.45), fontSize: 11 }]}>
-                      {TRICKS[trick].name.toUpperCase()}
-                    </Text>
-                  </View>
-                  <TowardLook trick={trick} caught={ok} still={still} soon={won.indexOf(lookFor(trick).id) >= put} />
-                </View>
-                <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.tip}>
-                  {TRICKS[trick].tip}
+            {setup ? (
+              <View style={styles.setup}>
+                <TruthMark troo={false} size={18} />
+                <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.setupText, line(words.said, 1.31)]}>
+                  {setup}
                 </Text>
               </View>
             ) : null}
-            <View style={styles.foot}>
-              <Pressable onPress={() => openLink(story.source.url)} accessibilityRole="link" accessibilityHint="Opens the page" hitSlop={10} style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.6 : 1 })}>
-                <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={1} style={styles.link}>
-                  {story.source.name} ›
-                </Text>
-              </Pressable>
-              <Pressable onPress={() => void Share.share({ message: storyText(story) }).catch(() => {})} accessibilityRole="button" accessibilityLabel="Tell a friend this story" hitSlop={10} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-                <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.tell}>
-                  Tell a friend
-                </Text>
-              </Pressable>
-            </View>
+            <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityRole="header" onLayout={(e) => setPunchEnd(e.nativeEvent.layout.y + e.nativeEvent.layout.height)} style={[styles.punch, line(setup ? words.under : words.punch, 1.21)]}>
+              {story.punch}
+            </Text>
+            <Animated.View style={shift.tale} pointerEvents={told ? "auto" : "none"}>
+              <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.story, line(setup ? words.tight : words.story, words.lead), { marginTop: 8 * words.gap }]}>
+                {story.story}
+              </Text>
+              {said ? <Said text={said} troo={truth?.troo} size={words.said} /> : null}
+              {extra?.(words.said)}
+              {trick ? (
+                <View style={{ marginTop: 13 * words.gap }}>
+                  <View style={styles.how}>
+                    <View style={[styles.badge, { borderColor: withAlpha(N.hue.violet, 0.8), backgroundColor: withAlpha(N.hue.violet, 0.2) }]}>
+                      <Text maxFontSizeMultiplier={1.15} style={[sciFi(loaded, 0.8), { color: mix(N.hue.violet, "#ffffff", 0.45), fontSize: 11 }]}>
+                        {TRICKS[trick].name.toUpperCase()}
+                        {ours ? ", BY US" : ""}
+                      </Text>
+                    </View>
+                    <TowardLook trick={trick} caught={ok} still={still} soon={won.indexOf(lookFor(trick).id) >= put} />
+                  </View>
+                  {tip ? (
+                    <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.tip, line(words.said, 1.34)]}>
+                      {TRICKS[trick].tip}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+              <View style={[styles.foot, { marginTop: 13 * words.gap }]}>
+                <Pressable onPress={() => openLink(story.source.url)} accessibilityRole="link" accessibilityLabel={`See it: ${story.source.name}`} accessibilityHint="Opens the page" hitSlop={10} style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.6 : 1 })}>
+                  <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={1} style={styles.link}>
+                    {story.source.name.length > 17 ? "" : "See it: "}
+                    {story.source.name} ›
+                  </Text>
+                </Pressable>
+                <Pressable onPress={() => void Share.share({ message: storyText(story) }).catch(() => {})} accessibilityRole="button" accessibilityLabel="Stump a friend with this one" hitSlop={8} style={({ pressed }) => [styles.friend, { opacity: pressed ? 0.6 : 1 }]}>
+                  <Text maxFontSizeMultiplier={1.15} style={styles.friendWord}>
+                    Stump a friend
+                  </Text>
+                </Pressable>
+              </View>
+            </Animated.View>
           </ScrollView>
         </Pane>
+        {tall && toRead ? <MoreBelow still={still} tale={tale} color={color} /> : null}
+        {glassH && punchEnd ? <Picture emoji={story.emoji} tale={tale} still={still} color={color} w={paneW} h={glassH} from={punchEnd} pad={pad} small={l.small} /> : null}
       </Animated.View>
 
       {put ? <NewLookPlate key={on} id={on!} l={l} top={paneTop} still={still} /> : null}
 
-      <Animated.View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y, opacity: rest, transform: [{ translateY: from01(rest, 26, 0) }] }}>
-        <GlassButton
-          title={next}
-          onPress={() => {
-            feel.tap();
-            onNext();
-          }}
-        />
+      <Animated.View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y, opacity: ready, transform: [{ translateY: from01(ready, 26, 0) }] }}>
+        <GlassButton title={next} onPress={() => fly.current()} />
       </Animated.View>
+    </View>
+  );
+}
+
+/** How big a story's picture is under its punch line, and once it has hopped into the corner (points). */
+const PICTURE = { big: 92, bigSmall: 76, sticker: 42 };
+
+/** The story's picture: it bounces in under the punch line with a burst, then hops up into the glass's top right corner as the story comes in. */
+function Picture({ emoji, tale, still, color, w, h, from, pad, small }: { emoji: string; tale: Animated.Value; still: boolean; color: string; w: number; h: number; /** Where the punch line ends. */ from: number; pad: number; small: boolean }) {
+  const later = useLater();
+  const pop = useRef(new Animated.Value(still ? 1 : 0)).current;
+  const float = useFloat(still, 1700);
+  const [burst, setBurst] = useState(false);
+  useEffect(() => {
+    if (still) return;
+    later(() => {
+      setBurst(true);
+      bounce(pop, 1, 4.2, 120).start();
+    }, BEAT.picture);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const big = Math.min(small ? PICTURE.bigSmall : PICTURE.big, h - from - 26);
+  const y = Math.min((from + h) / 2, from + 28 + big / 2 + 34);
+  const corner = { x: w - pad - PICTURE.sticker / 2 + 5, y: pad + PICTURE.sticker / 2 - 4 };
+  return (
+    <>
+      {burst ? <Burst x={w / 2} y={y} reach={big * 1.45} color={color} count={14} rings={1} still={still} seed={emoji.codePointAt(0)! % 90} ms={820} /> : null}
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          left: -big / 2,
+          top: -big / 2,
+          width: big,
+          height: big,
+          alignItems: "center",
+          justifyContent: "center",
+          opacity: pop.interpolate({ inputRange: [0, 0.25], outputRange: [0, 1], extrapolate: "clamp" }),
+          transform: [
+            { translateX: from01(tale, w / 2, corner.x) },
+            { translateY: tale.interpolate({ inputRange: [0, 0.35, 1], outputRange: [y, y - 20, corner.y] }) },
+            { rotate: tale.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "11deg"] }) },
+            { rotate: float.interpolate({ inputRange: [0, 1], outputRange: ["-5deg", "5deg"] }) },
+            { scale: Animated.multiply(pop, from01(tale, 1, PICTURE.sticker / big)) },
+          ],
+        }}
+      >
+        <Text allowFontScaling={false} style={{ fontSize: big * 0.84, lineHeight: big, textAlign: "center" }}>
+          {emoji}
+        </Text>
+      </Animated.View>
+    </>
+  );
+}
+
+/** Something that was said, to read again: with the mark of what it was, the true story behind it, and whether it's the one you picked. */
+export function Said({ text, troo, note, mine, size = SNUG[0].said }: { text: string; troo?: boolean; note?: string; mine?: boolean; size?: number }) {
+  return (
+    <View style={styles.saidRow}>
+      {troo === undefined ? null : <TruthMark troo={troo} size={18} />}
+      <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.said, line(size, 1.31)]}>
+        {text}
+        {mine ? <Text style={{ color: LOST, fontWeight: "900", fontSize: 12.5 }}>{"  YOUR PICK"}</Text> : null}
+        {note ? <Text style={{ color: N.text2 }}>{`  ${note}`}</Text> : null}
+      </Text>
+    </View>
+  );
+}
+
+/** A small arrow nodding on the glass's bottom edge while there's more of the story below it. */
+function MoreBelow({ still, tale, color }: { still: boolean; tale: Animated.Value; color: string }) {
+  const nod = useFloat(still, 620);
+  return (
+    <Animated.View pointerEvents="none" style={[styles.more, { borderColor: withAlpha(color, 0.8), opacity: tale, transform: [{ translateY: from01(nod, -2, 2) }] }]}>
+      <Text allowFontScaling={false} style={{ color: "#ffffff", fontSize: 13, lineHeight: 18 }}>
+        ▾
+      </Text>
+    </Animated.View>
+  );
+}
+
+/** What a claim was, as a small sphere: green with a ✓ for troo, rose with a ✕ for a lie, like the portals. */
+export function TruthMark({ troo, size = 22 }: { troo: boolean; size?: number }) {
+  return (
+    <View accessible accessibilityLabel={troo ? "Troo:" : "A lie:"} style={ball(troo ? TROO : LIE, size, 0.4)}>
+      <Text allowFontScaling={false} style={{ ...StyleSheet.absoluteFill, textAlign: "center", color: "#06121a", fontSize: size * 0.58, lineHeight: size, fontWeight: "900" }}>
+        {troo ? "✓" : "✕"}
+      </Text>
     </View>
   );
 }
@@ -216,14 +427,19 @@ function LateBurst({ x, y, color }: { x: number; y: number; color: string }) {
 }
 
 const styles = StyleSheet.create({
-  said: { color: N.text3, fontSize: 15, lineHeight: 20.5, marginBottom: 9 },
-  punch: { color: "#ffffff", fontSize: 23.5, lineHeight: 29, fontWeight: "800" },
-  story: { color: N.text, fontSize: 17, lineHeight: 24.5, marginTop: 8 },
-  trick: { marginTop: 15, paddingTop: 13, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: withAlpha("#ffffff", 0.22) },
-  how: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 7 },
+  // Room at its right for the picture once it's in the corner.
+  punch: { color: "#ffffff", fontWeight: "800", marginRight: PICTURE.sticker + 6 },
+  story: { color: N.text },
+  saidRow: { flexDirection: "row", gap: 9, marginTop: 7 },
+  setup: { flexDirection: "row", gap: 9, marginBottom: 8, marginRight: PICTURE.sticker + 6 },
+  setupText: { flex: 1, color: N.text2 },
+  said: { flex: 1, color: N.text },
+  more: { position: "absolute", bottom: -9, alignSelf: "center", width: 40, height: 20, borderRadius: 10, borderWidth: 1.2, backgroundColor: "#121a33", alignItems: "center", justifyContent: "center" },
+  how: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   badge: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4 },
-  tip: { color: N.text2, fontSize: 15, lineHeight: 21 },
-  foot: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 15, columnGap: 16 },
-  link: { color: N.link, fontSize: 15, fontWeight: "600" },
-  tell: { color: N.text2, fontSize: 15, fontWeight: "600" },
+  tip: { color: N.text2, marginTop: 6 },
+  foot: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 14 },
+  link: { color: N.link, fontSize: 15.5, fontWeight: "700" },
+  friend: { borderRadius: 14, borderWidth: 1.2, borderColor: withAlpha(N.accent, 0.75), backgroundColor: withAlpha(N.accent, 0.16), paddingHorizontal: 12, height: 32, alignItems: "center", justifyContent: "center" },
+  friendWord: { color: mix(N.accent, "#ffffff", 0.6), fontSize: 14.5, fontWeight: "700" },
 });

@@ -69,7 +69,12 @@ const PACKAGES = {
   "@expo-google-fonts/orbitron/700Bold": `import file from "${join(app, "node_modules/@expo-google-fonts/orbitron/700Bold/Orbitron_700Bold.ttf")}"; export const Orbitron_700Bold = file;`,
   "expo-status-bar": `export const StatusBar = () => null;`,
   "expo-router": `export const usePathname = () => "/history";`,
-  "react-native-safe-area-context": `export const useSafeAreaInsets = () => ({ top: 8, bottom: 8, left: 0, right: 0 });`,
+  // An iPhone's own room at its top and bottom, for looking at the game as it will be there: index.html?top=59&bottom=34
+  "react-native-safe-area-context": `
+    const asked = new URLSearchParams(location.search);
+    const room = (side) => (asked.has(side) ? Number(asked.get(side)) || 0 : 8);
+    const insets = { top: room("top"), bottom: room("bottom"), left: 0, right: 0 };
+    export const useSafeAreaInsets = () => insets;`,
   // Kept in the browser where it can be, else only while the page is open.
   "@react-native-async-storage/async-storage": `
     const here = new Map();

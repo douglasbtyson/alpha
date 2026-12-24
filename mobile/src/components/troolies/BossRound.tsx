@@ -127,7 +127,7 @@ export function BossRound({ story, l, still, last, part, onAnswer, onExtra, onSh
         l={l}
         still={still}
         story={story}
-        stamp={won ? { text: "BUSTED", color: GOLD } : { text: "GOT AWAY", color: N.hue.violet }}
+        stamp={won ? "CRACKED IT" : "GOT AWAY"}
         ok={won}
         word={hits === 3 ? "All three. It never had a chance." : won ? `${hits} of 3. That did it.` : "It got away. Its true story didn't."}
         points={earned}
@@ -177,7 +177,7 @@ export function BossRound({ story, l, still, last, part, onAnswer, onExtra, onSh
                     ))}
                     {chosen !== null ? (
                       <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.because, l.small ? { fontSize: 15.5, lineHeight: 21 } : null]}>
-                        <Text style={{ fontWeight: "800", color: right ? TROO : LIE }}>{right ? "Yes. " : "Not quite. "}</Text>
+                        <Text style={{ fontWeight: "800", color: right ? TROO : LIE }}>{right ? "Right. " : "Not quite. "}</Text>
                         {q.because}
                       </Text>
                     ) : null}

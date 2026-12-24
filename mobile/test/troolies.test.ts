@@ -371,14 +371,26 @@ describe("what Troolies keeps", () => {
     expect(rankOf(RANKS.at(-1)!.at + 5)).toMatchObject({ name: "Lie Detector", next: null, share: 1 });
     expect(RANKS.map((r) => r.at)).toEqual([...RANKS.map((r) => r.at)].sort((a, b) => a - b));
   });
-  it("shares a flight without giving an answer away, and a story whole", () => {
+  it("shares a story as a question, with the answer always further down", () => {
+    const [troo, lie] = [deck.claims.find((s) => s.troo)!, deck.claims.find((s) => !s.troo)!];
+    for (const s of [troo, lie, deck.trios[0]!, deck.warps[0]!, deck.bosses[0]!]) {
+      const [ask, told] = storyText(s).split(/(?:👇\n\n){3}/);
+      expect(ask).not.toContain(s.punch);
+      expect(ask).not.toContain(s.story);
+      expect(told).toContain(`${s.punch} ${s.story}\n\n${s.source.name}: https`);
+    }
+    expect(storyText(troo)).toMatch(/^Troo or lie\?\n“.*”\n\n👇[^]*It’s TROO\./);
+    expect(storyText(lie)).toMatch(/It’s a LIE\./);
+    expect(storyText(deck.warps[0]!)).toMatch(/^What year was this\?[^]*👇[^]*It was 1990\./);
+    const trio = storyText(deck.trios[0]!);
+    expect(trio).toMatch(/\n1\. .*\n2\. .*\n3\. .*\n/);
+    expect(trio).toContain(`The lie is number ${deck.trios[0]!.says.findIndex((x) => x.lie) + 1}.`);
+  });
+  it("shares a flight without giving an answer away", () => {
     expect(spheresText(2)).toBe("🔵🟢⚫");
     expect([0, 999, 1000, 12345.4, 1234567].map(commas)).toEqual(["0", "999", "1,000", "12,345", "1,234,567"]);
     expect(flightText("2026-12-25", { score: 1840, lit: 3, grid: "🟢⚫" }, 2)).toBe("Troolies flight 2 · 1,840 points\n🟢⚫\nSpheres 🔵🟢🟣\n2 days in a row");
     expect(flightText("2026-12-24", { score: 90, lit: 0, grid: "⚫" }, 1)).not.toMatch(/in a row/);
-    expect(storyText(deck.claims[0]!)).toMatch(/It's true\.\n\nP\. The true story\.\n\nS: https/);
-    expect(storyText(deck.claims[1]!)).toMatch(/Not true\./);
-    expect(storyText(deck.warps[0]!)).toMatch(/1990/);
     expect(gridOf([{ id: "a", kind: "warp", ok: false, points: 0, off: 20 }, { id: "b", kind: "boss", ok: true, points: 0, hits: 2 }, { id: "c", kind: "trio", ok: false, points: 0 }])).toBe("⚫🟢⚫");
   });
 });

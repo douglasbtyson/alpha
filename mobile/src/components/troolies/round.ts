@@ -1,6 +1,6 @@
 import type { Layout } from "../../lib/troolies/layout";
 import type { Outcome, Part } from "../../lib/troolies/game";
-import type { Story } from "../../lib/troolies/types";
+import type { Story, Trick } from "../../lib/troolies/types";
 
 /** What every kind of stop is given, and tells the game. */
 export interface RoundProps<S extends Story> {
@@ -25,19 +25,27 @@ export interface RoundProps<S extends Story> {
   onExtra(points: number, at: { x: number; y: number }): void;
   /** The whole screen shakes: something hit it. */
   onShake(): void;
+  /** A trick met often enough that how it works needn't be told again (unless it fools you). */
+  knows(trick: Trick): boolean;
   /** Read, and flying on. */
   onDone(): void;
 }
 
 const pick = (list: readonly string[], seed: number) => list[seed % list.length]!;
 
-/** A warm word on how an answer went: about the lie it was, or the odd truth. Kind when it was missed: it fooled nearly everyone. */
-export function wordOn(ok: boolean, troo: boolean, seed: number, golden = false): string {
-  if (ok && golden) return pick(["Struck gold.", "Pure gold."], seed);
-  if (ok && !troo) return pick(["Lie spotted.", "Sharp eyes.", "Nice try, lie.", "Nothing gets past you.", "Caught it mid-air."], seed);
-  if (ok) return pick(["Odd but troo.", "You trusted the right one.", "Truth is weirder.", "Strange, and you knew it.", "Good instincts."], seed);
-  if (!troo) return pick(["That one fools most people.", "A good lie looks just like that.", "It got nearly everyone.", "It had us going, too."], seed);
-  return pick(["Too odd to be fake.", "Truth is weirder.", "Hard to believe. Still troo.", "Even Oo looked twice."], seed);
+/** What comes down on the glass once a claim is answered: how you did. */
+export function stampOn(ok: boolean, seed: number, golden = false): string {
+  if (!ok) return "GOT YOU";
+  return golden ? "PURE GOLD" : pick(["NAILED IT", "GOOD CALL", "GOT IT"], seed);
+}
+
+/** What the claim was, said plainly. */
+export const truthOf = (troo: boolean) => (troo ? "It’s troo." : "It’s a lie.");
+
+/** And a word on it, when you got it: about the lie it was, or the odd truth. Nothing the game doesn't know, such as how many people it fools. */
+export function wordOn(troo: boolean, seed: number): string {
+  if (!troo) return pick(["Sharp eyes.", "Nice try, lie.", "Caught it mid-air.", "Nothing gets past you.", "One less out there."], seed);
+  return pick(["Odd, and you knew it.", "Truth is weirder.", "Good instincts.", "Strange, but there it is."], seed);
 }
 
 /** A number for picking a word that stays the same for one story. */

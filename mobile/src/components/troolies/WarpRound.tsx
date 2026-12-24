@@ -128,7 +128,7 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
         l={l}
         still={still}
         story={story}
-        stamp={{ text: String(story.year), color: GOLD }}
+        stamp={String(story.year)}
         ok={close}
         word={off === 0 ? "The exact year!" : `You said ${guess}: ${Math.abs(off)} ${Math.abs(off) === 1 ? "year" : "years"} ${close ? "off. So close." : "off."}`}
         points={out.points}
