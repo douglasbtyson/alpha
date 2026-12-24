@@ -51,6 +51,8 @@ export function Flight({
   const met = useRef(hints);
   // The run past the stop it's at, once that has been answered: it's kept already, and flown on to when its story has been read.
   const past = useRef<Run | null>(null);
+  // Left with the ✕, perhaps while flying on from a stop: nothing more lands or counts.
+  const left = useRef(false);
   const keep = (r: Run) => {
     live.current = r;
     setRun(r);
@@ -96,6 +98,7 @@ export function Flight({
         if (landed(next)) glide(top, 0, 300).start();
         later(
           () => {
+            if (left.current) return;
             keep(next);
             setLeaving(false);
             if (landed(next)) onLand(next);
@@ -115,7 +118,15 @@ export function Flight({
         </Act>
       ) : null}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: top }]} pointerEvents="box-none">
-        <Hud l={l} run={run} still={still} onClose={onLeave} />
+        <Hud
+          l={l}
+          run={run}
+          still={still}
+          onClose={() => {
+            left.current = true;
+            onLeave();
+          }}
+        />
       </Animated.View>
       {fly.map((f) => (
         <Points key={f.n} {...f} x={Math.max(l.left + 74, Math.min(l.left + l.cw - 74, f.x))} to={{ x: l.left + l.cw - 42, y: l.hud.y + 20 }} still={still} />

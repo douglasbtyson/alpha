@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SOUND, WHOOSH_COVERS_MS, fadeSteps, finishedSince, loopsFor, warpsOnArrival } from "../src/lib/soundPlan";
+import { SOUND, WHOOSH_COVERS_MS, fadeSteps, finishedSince, gameClip, levelOf, loopsFor, warpsOnArrival } from "../src/lib/soundPlan";
 
 describe("troonooz's sounds", () => {
   it("hums while troonooz is on screen, and pulses as well while a review is in progress", () => {
@@ -38,6 +38,15 @@ describe("troonooz's sounds", () => {
     expect(fadeSteps(1, 1, 500)).toEqual([1]);
   });
 
+  it("has Troolies' right answers step up with the streak, all five as quiet as the rest of the ship", () => {
+    expect([0, 1, 2, 5, 9].map((times) => gameClip("right", times))).toEqual(["right1", "right1", "right2", "right5", "right5"]);
+    expect(gameClip("wrong", 4)).toBe("wrong");
+    for (const n of [1, 2, 3, 4, 5]) expect(levelOf(gameClip("right", n))).toBe(SOUND.right);
+    for (const name of ["wrong", "beam", "burst", "win"] as const) expect(levelOf(gameClip(name))).toBe(SOUND[name]);
+    for (const name of ["right", "wrong", "beam", "burst", "win"] as const) expect(SOUND[name]).toBeLessThanOrEqual(0.15);
+    expect(levelOf("hum")).toBe(SOUND.hum);
+    expect(levelOf("whoosh")).toBe(SOUND.whoosh);
+  });
   it("plays the warp on a new screen, unless a whoosh has just led there", () => {
     expect(warpsOnArrival(0, 10_000)).toBe(true);
     // A review popping out of its row whooshes, and its page opens half a second later: no warp on top.
