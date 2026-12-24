@@ -12,11 +12,11 @@ import { GOLD, LOCKED, MAX_TEXT, N, sciFi } from "./look";
 import { bounce, from01, useArrive } from "./motion";
 import { Oo, ooWidth, upOf } from "./Oo";
 
-/** How far along a look is, a dot for each one caught; past ten, in numbers. `last`: how the newest of them comes in. */
+/** How far along a look is, a dot for each one caught; past seven, in numbers. `last`: how the newest of them comes in. */
 export function Dots({ have, goal, size = 7, color = GOLD, last }: { have: number; goal: number; size?: number; color?: string; last?: Animated.Value }) {
-  if (goal > 10)
+  if (goal > 7)
     return (
-      <Text allowFontScaling={false} style={{ color: have ? color : N.text3, fontSize: size * 1.9, fontWeight: "800" }}>
+      <Text allowFontScaling={false} style={{ color: have ? color : N.text3, fontSize: Math.max(12.5, size * 1.9), fontWeight: "800" }}>
         {have}/{goal}
       </Text>
     );

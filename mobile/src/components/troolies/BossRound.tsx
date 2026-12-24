@@ -17,7 +17,7 @@ import { THROW, useFlick } from "./flick";
 import { GlassButton, Pane } from "./Glass";
 import { Twinkles } from "./GoldStar";
 import { Flames, HEAT, Tail } from "./Heat";
-import { GOLD, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, sciFi } from "./look";
+import { GOLD, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, girth, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater, useTurn } from "./motion";
 import { Lamp } from "./Night";
 import { OO_SHAPE, Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
@@ -258,7 +258,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, dark, onAns
         <Oo size={eye} still={still} mood={mood} look={parts.look} />
       </View>
       <Animated.View pointerEvents="none" style={[{ position: "absolute", left: orb.x - at.size / 2, top: orb.y - at.size / 2 }, parts.planet]}>
-        <Whopper size={at.size} emoji={story.emoji} hits={hits} flash={flash} burst={phase === "boom" ? leave : null} shaking={bomb} still={still} seed={story.id.length * 7 + story.title.length} />
+        <Whopper size={at.size} story={story} hits={hits} flash={flash} burst={phase === "boom" ? leave : null} shaking={bomb} still={still} seed={story.id.length * 7 + story.title.length} />
       </Animated.View>
 
       {words ? (
@@ -484,7 +484,7 @@ function Hit({ x, y, reach, still }: { x: number; y: number; reach: number; stil
  * inside, showing more through each crack. `burst` (0 to 1): the shell flying off, and what was in it
  * hanging there in its own light.
  */
-function Whopper({ size, emoji, hits, flash, burst, shaking, still, seed }: { size: number; emoji: string; hits: number; flash: Animated.Value; burst: Animated.Value | null; shaking: boolean; still: boolean; seed: number }) {
+function Whopper({ size, story, hits, flash, burst, shaking, still, seed }: { size: number; story: Boss; hits: number; flash: Animated.Value; burst: Animated.Value | null; shaking: boolean; still: boolean; seed: number }) {
   const turn = useTurn(still, 14_000);
   const cracks = useMemo(() => makeCracks(size, seed), [size, seed]);
   const shiver = useShiver(still || burst ? 0 : shaking ? 3.4 : hits * 0.9, shaking ? 40 : 900 - hits * 200);
@@ -508,8 +508,8 @@ function Whopper({ size, emoji, hits, flash, burst, shaking, still, seed }: { si
       {burst ? <Glory v={burst} size={size} still={still} /> : null}
       <View style={{ ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" }}>
         <Animated.View style={burst ? { transform: [{ scale: from01(burst, 1, 1.24) }] } : { opacity: 0.5 + hits * 0.16 }}>
-          <Text allowFontScaling={false} style={{ fontSize: heart, lineHeight: heart * 1.3 }}>
-            {emoji}
+          <Text allowFontScaling={false} style={[{ fontSize: heart, lineHeight: heart * 1.3 }, girth(story)]}>
+            {story.emoji}
           </Text>
         </Animated.View>
       </View>

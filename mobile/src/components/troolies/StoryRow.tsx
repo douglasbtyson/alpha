@@ -5,7 +5,7 @@ import { openLink } from "../../lib/links";
 import { storyText } from "../../lib/troolies/share";
 import { headlineOf, type Story } from "../../lib/troolies/types";
 import { feel } from "./feel";
-import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, WON } from "./look";
+import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, WON, girth } from "./look";
 import { Truths } from "./TrioRound";
 
 /** What a story turned out to be, in a word: for its row and its card. */
@@ -67,7 +67,7 @@ export function StoryRow({ story, ok, open: startsOpen = false, joke }: { story:
         accessibilityLabel={`${headlineOf(story)} ${v.text}. You ${ok ? "got it" : "missed it"}.`}
         style={({ pressed }) => [styles.head, { opacity: pressed ? 0.7 : 1 }]}
       >
-        <Text allowFontScaling={false} style={{ fontSize: 24 }}>
+        <Text allowFontScaling={false} style={[{ fontSize: 24 }, girth(story)]}>
           {story.emoji}
         </Text>
         <View style={{ flex: 1 }}>

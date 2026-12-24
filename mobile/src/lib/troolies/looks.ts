@@ -106,7 +106,8 @@ export function dressed(p: Progress, id: LookId | "none" | null): Progress {
 }
 
 /**
- * Whatever has just been earned is kept, and Oo puts the last of it on, whatever was chosen before.
+ * Whatever has just been earned is kept. Oo puts the last of it on by itself, unless you've chosen
+ * what it wears (`wornOn`): that stays on.
  * `day`: the day it happened (null: some time before now); `landed`: a flight landed on it, which
  * keeps the season's look. The same progress when there's nothing new.
  */
@@ -117,7 +118,7 @@ export function withLooks(p: Progress, day: string | null, landed = false): Prog
     // (The looks just added count toward the one for having all ten.)
     if (k.have({ ...p, looks }) >= k.goal || (landed && day && inItsDays(k, day))) looks = [...looks, k.id];
   }
-  return looks === p.looks ? p : { ...p, looks, wear: null, lastLook: day };
+  return looks === p.looks ? p : { ...p, looks, lastLook: day };
 }
 
 /** The looks `after` has that `before` didn't, in the order they came. */

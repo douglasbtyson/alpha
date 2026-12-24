@@ -112,6 +112,14 @@ export function startRun(mode: Mode, day: string, stops: Story[]): Run {
   return { mode, day, stops, at: 0, lit: [true, true, true], streak: 0, longest: 0, charge: 0, score: 0, marks: [], part: null, star: null };
 }
 
+/** A flight under way with a story you're out to find on board: in place of the next of its kind still to come, or as one stop more. (The Big One, once begun, is finished first.) */
+export function aboard(run: Run, story: Story): Run {
+  if (run.stops.some((s, i) => i >= run.at && s.id === story.id)) return run;
+  const from = run.at + (run.part ? 1 : 0);
+  const at = run.stops.findIndex((s, i) => i >= from && s.kind === story.kind);
+  return { ...run, stops: at < 0 ? [...run.stops.slice(0, from), story, ...run.stops.slice(from)] : run.stops.map((s, i) => (i === at ? story : s)) };
+}
+
 /**
  * The gold star: one a flight, to put on the Troo or Lie you're surest of before you answer it. This
  * says whether it can go on the stop you're at.

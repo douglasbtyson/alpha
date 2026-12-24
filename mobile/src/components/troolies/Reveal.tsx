@@ -12,7 +12,7 @@ import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
-import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, WON, ball, sciFi } from "./look";
+import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, WON, ball, girth, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { NewLookPlate, TowardLook } from "./NewLooks";
 import { Oo, OoDressing, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
@@ -319,7 +319,7 @@ export function Reveal({
           </ScrollView>
         </Pane>
         {tall && toRead ? <MoreBelow still={still} tale={tale} color={color} /> : null}
-        {glassH && punchEnd ? <Picture emoji={story.emoji} tale={tale} still={still} color={color} w={paneW} h={glassH} from={punchEnd} pad={pad} small={l.small} /> : null}
+        {glassH && punchEnd ? <Picture story={story} tale={tale} still={still} color={color} w={paneW} h={glassH} from={punchEnd} pad={pad} small={l.small} /> : null}
       </Animated.View>
 
       {put ? <NewLookPlate key={on} id={on!} l={l} top={paneTop} still={still} /> : null}
@@ -335,7 +335,7 @@ export function Reveal({
 const PICTURE = { big: 92, bigSmall: 76, sticker: 42 };
 
 /** The story's picture: it bounces in under the punch line with a burst, then hops up into the glass's top right corner as the story comes in. */
-function Picture({ emoji, tale, still, color, w, h, from, pad, small }: { emoji: string; tale: Animated.Value; still: boolean; color: string; w: number; h: number; /** Where the punch line ends. */ from: number; pad: number; small: boolean }) {
+function Picture({ story, tale, still, color, w, h, from, pad, small }: { story: Story; tale: Animated.Value; still: boolean; color: string; w: number; h: number; /** Where the punch line ends. */ from: number; pad: number; small: boolean }) {
   const later = useLater();
   const pop = useRef(new Animated.Value(still ? 1 : 0)).current;
   const float = useFloat(still, 1700);
@@ -352,7 +352,7 @@ function Picture({ emoji, tale, still, color, w, h, from, pad, small }: { emoji:
   const corner = { x: w - pad - PICTURE.sticker / 2 + 5, y: pad + PICTURE.sticker / 2 - 4 };
   return (
     <>
-      {burst ? <Burst x={w / 2} y={y} reach={big * 1.45} color={color} count={14} rings={1} still={still} seed={emoji.codePointAt(0)! % 90} ms={820} /> : null}
+      {burst ? <Burst x={w / 2} y={y} reach={big * 1.45} color={color} count={14} rings={1} still={still} seed={story.emoji.codePointAt(0)! % 90} ms={820} /> : null}
       <Animated.View
         pointerEvents="none"
         style={{
@@ -373,8 +373,8 @@ function Picture({ emoji, tale, still, color, w, h, from, pad, small }: { emoji:
           ],
         }}
       >
-        <Text allowFontScaling={false} style={{ fontSize: big * 0.84, lineHeight: big, textAlign: "center" }}>
-          {emoji}
+        <Text allowFontScaling={false} style={[{ fontSize: big * 0.84, lineHeight: big, textAlign: "center" }, girth(story)]}>
+          {story.emoji}
         </Text>
       </Animated.View>
     </>

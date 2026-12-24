@@ -21,6 +21,8 @@ interface Told {
   /** One emoji that pictures it. */
   emoji: string;
   topic: Topic;
+  /** How much wider than it is its emoji is drawn, when that's what the story is about. */
+  wide?: number;
   /** The bold line once it's revealed: a small surprise. */
   punch: string;
   /** The true story, in a sentence or two. */

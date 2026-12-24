@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { storiesOf, storyOf, withKinds } from "../src/lib/troolies/deck";
-import { FIRST_DAY, type Met, ROUTE, dailyFlight, dayAfter, dayOf, daysBetween, dealt, flightNumber, freeFlight, inPlayOrder, isRematch, rushClaims, seedOf, shuffled, unstreaked } from "../src/lib/troolies/flight";
-import { RUSH, SCORE, afterAnswer, answer, canRush, finalScore, canStar, inARow, jokeMs, landed, lastStar, multiplier, perfect, quickness, rushAnswer, rushOver, spheresLit, startRun, startRush, stopDone, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
+import { FIRST_DAY, ROUTE, dailyFlight, dayAfter, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, inPlayOrder, isRematch, rushClaims, seedOf, shortDay, shuffled, unstreaked, whoseFlight, type Met } from "../src/lib/troolies/flight";
+import { aboard, RUSH, SCORE, afterAnswer, answer, canRush, finalScore, canStar, inARow, jokeMs, landed, lastStar, multiplier, perfect, quickness, rushAnswer, rushOver, spheresLit, startRun, startRush, stopDone, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { bossSpots, layoutFor, trioTops, claimSize, COLUMN, wordWidth } from "../src/lib/troolies/layout";
 import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
 import { EMPTY, afterFlight, afterRush, afterStop, gridOf, habits, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen } from "../src/lib/troolies/progress";
@@ -106,6 +106,33 @@ describe("picking a Troolies flight", () => {
     expect(freeFlight(deck, { c11: met.c11! }, 1, seeded(2), new Set(), "2027-01-05").some((s) => s.id === "c11")).toBe(false);
     expect([met.c7, met.c9, met.c11, undefined].map((m) => isRematch(m, "2027-01-05"))).toEqual([true, false, false, false]);
     expect(["2026-12-31", "2027-02-28", "2028-02-28"].map(dayAfter)).toEqual(["2027-01-01", "2027-03-01", "2028-02-29"]);
+  });
+  it("takes you to a hidden star's story: on this week's flights if it's there, else on a free one with it on board", () => {
+    const today = "2027-01-05";
+    const soon = dailyFlight(deck, "2027-01-07").at(-1)!;
+    expect(fliesOn(deck, soon.id, today)).toBe("2027-01-07");
+    expect(fliesOn(deck, "nope", today)).toBeNull();
+    expect([today, "2027-01-06", "2027-01-09"].map((day) => whoseFlight(day, today))).toEqual(["today’s", "tomorrow’s", "Saturday’s"]);
+    expect([FIRST_DAY, "2027-01-05"].map(shortDay)).toEqual(["DEC 24", "JAN 5"]);
+    // One of each kind, whatever else is on it, and still with a story at every stop, none of them twice.
+    for (const id of ["c20", "t5", "w3", "b4"]) {
+      const f = freeFlight(deck, {}, 1, seeded(3), new Set(), today, storyOf(deck, id)!);
+      expect(f.map((x) => x.kind)).toEqual([...ROUTE]);
+      expect(f.filter((x) => x.id === id)).toHaveLength(1);
+      expect(new Set(f.map((x) => x.id)).size).toBe(f.length);
+    }
+    // One under way takes it on in place of the next of its kind, or as one stop more; what's been flown stays.
+    const run = { ...startRun("free", today, freeFlight(deck, {}, 1, seeded(3))), at: 4 };
+    const kinds = (r: Run) => r.stops.map((x) => x.kind);
+    const other = (kind: string) => storiesOf(deck).find((x) => x.kind === kind && !run.stops.includes(x))!;
+    expect(aboard(run, run.stops[6]!)).toBe(run);
+    const claim = aboard(run, other("claim"));
+    expect(kinds(claim)).toEqual([...ROUTE]);
+    expect(claim.stops[5]).toBe(other("claim"));
+    expect(claim.stops.slice(0, 5)).toEqual(run.stops.slice(0, 5));
+    const late = { ...run, at: 7, part: { asked: 1, hits: 1, points: 150 } };
+    expect(kinds(aboard(late, other("trio")))).toEqual([...ROUTE, "trio"]);
+    expect(kinds(aboard({ ...run, at: 7 }, other("trio")))).toEqual([...ROUTE.slice(0, 7), "trio", "boss"]);
   });
   it("lines up a Rush with never more than three of the same answer in a row", () => {
     const list = rushClaims(deck, {}, 1, seeded(9));

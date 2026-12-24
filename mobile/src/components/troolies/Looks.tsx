@@ -152,7 +152,7 @@ const Tile = memo(function Tile({ look, size, earned, here, have, goal, on, pick
       </View>
       {here ? null : (
         <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 7, alignItems: "center" }}>
-          {goal > 1 ? <Dots have={have} goal={goal} size={goal > 7 ? 4 : 5.5} /> : null}
+          {goal > 1 ? <Dots have={have} goal={goal} size={goal > 5 ? 6 : 7} /> : null}
         </View>
       )}
       {on ? (

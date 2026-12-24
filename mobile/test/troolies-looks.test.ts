@@ -138,8 +138,9 @@ describe("Oo's looks", () => {
       expect(wornOn(dressed(tall, "cap"), day)).toBe("cap");
       expect(wornOn(dressed(tall, "none"), day)).toBeNull();
     }
-    // Until something new is earned: Oo has to try it on.
-    expect(wornOn(caught(dressed(eve, "none"), "quote", 2), DAY)).toBe("stache");
+    // What you chose stays on, also once something new is earned (its story shows it on Oo for a moment); by itself, Oo puts the newest on.
+    expect(wornOn(caught(dressed(eve, "none"), "quote", 2), DAY)).toBeNull();
+    expect(wornOn(caught(eve, "quote", 2), DAY)).toBe("stache");
   });
   it("says how far along each one is, and what's left to do", () => {
     const p = caught(EMPTY, "swapped", 1);

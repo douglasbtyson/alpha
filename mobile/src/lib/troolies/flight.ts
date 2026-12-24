@@ -30,6 +30,18 @@ export function dayAfter(day: string): string {
   return new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 }
 
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** A day as it's written on today's planet: "DEC 24". */
+export const shortDay = (day: string) => `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
+
+/** Whose flight it is, `day` seen from `today`: "today's", "tomorrow's", "Saturday's" (within the week). */
+export function whoseFlight(day: string, today: string): string {
+  const n = daysBetween(today, day);
+  return n <= 0 ? "today’s" : n === 1 ? "tomorrow’s" : `${WEEKDAYS[new Date(`${day}T12:00:00Z`).getUTCDay()]}’s`;
+}
+
 /** The day's flight number, counting from 1 on the first day. */
 export function flightNumber(day: string): number {
   return Math.max(1, daysBetween(FIRST_DAY, day) + 1);
@@ -163,6 +175,16 @@ export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims"
 /** How many days' flights, today's included, a free flight and a Rush stay clear of, so they never spoil them. */
 export const AHEAD = 7;
 
+/** Which of the next days' flights has a story, after today's; null when none of them does. */
+export function fliesOn(deck: Deck, id: string, today: string, met: Record<string, Met | undefined> = {}): string | null {
+  let day = today;
+  for (let i = 1; i < AHEAD; i++) {
+    day = dayAfter(day);
+    if (dailyFlight(deck, day, null, met).some((s) => s.id === id)) return day;
+  }
+  return null;
+}
+
 /** The stories of today's flight and the ones coming up. */
 export function comingUp(deck: Deck, day: string, met: Record<string, Met | undefined> = {}, days: number = AHEAD): Set<string> {
   const at = Date.parse(`${day}T12:00:00Z`);
@@ -189,18 +211,20 @@ export const isRematch = (m: Met | undefined, day: string) => Boolean(m && m.ok 
 /**
  * A free flight: the same stops as the day's, with stories you haven't met first. `avoid`: the ones
  * coming up in the days' flights (`comingUp`), so those are never spoiled. With `day`, it opens with a
- * rematch: the claim that fooled you longest ago and hasn't been won back.
+ * rematch: the claim that fooled you longest ago and hasn't been won back. `find`: a story you're out
+ * to find, which is on it whatever else is.
  */
-export function freeFlight(deck: Deck, met: Record<string, Met | undefined>, month: number, rand: () => number, avoid: ReadonlySet<string> = new Set(), day?: string): Story[] {
+export function freeFlight(deck: Deck, met: Record<string, Met | undefined>, month: number, rand: () => number, avoid: ReadonlySet<string> = new Set(), day?: string, find?: Story): Story[] {
+  const aboard = <T extends Story>(list: T[], kind: StopKind): T[] => (find?.kind === kind ? [find as T, ...list.filter((s) => s.id !== find.id)].slice(0, Math.max(1, list.length)) : list);
   const pick = <T extends Story>(list: readonly T[], kind: StopKind): T[] => {
     const ok = list.filter((s) => inSeason(s, month) && !avoid.has(s.id));
     return inPlayOrder(ok.length >= need(kind) ? ok : list, met, rand).slice(0, need(kind));
   };
   const spare = () => inPlayOrder(deck.claims.filter((s) => inSeason(s, month) && !avoid.has(s.id)), met, rand);
-  const [again] = day ? deck.claims.filter((s) => isRematch(met[s.id], day) && inSeason(s, month) && !avoid.has(s.id)).sort((a, b) => (met[a.id]!.last < met[b.id]!.last ? -1 : 1)) : [];
+  const [again] = find?.kind === "claim" ? [find] : day ? deck.claims.filter((s) => isRematch(met[s.id], day) && inSeason(s, month) && !avoid.has(s.id)).sort((a, b) => (met[a.id]!.last < met[b.id]!.last ? -1 : 1)) : [];
   const picked = pick(deck.claims, "claim");
   const claims = mixed(again ? [again, ...picked.filter((s) => s !== again)].slice(0, picked.length) : picked, spare).sort((a, b) => Number(b === again) - Number(a === again) || byLevel(a, b));
-  return routed({ claim: claims, trio: pick(deck.trios, "trio"), warp: pick(deck.warps, "warp"), boss: pick(deck.bosses, "boss") });
+  return routed({ claim: claims, trio: aboard(pick(deck.trios, "trio"), "trio"), warp: aboard(pick(deck.warps, "warp"), "warp"), boss: aboard(pick(deck.bosses, "boss"), "boss") });
 }
 
 /** The claims for a Rush: short ones, the ones you haven't met first within each step up in difficulty. */

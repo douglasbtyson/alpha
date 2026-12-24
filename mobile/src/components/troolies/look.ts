@@ -73,3 +73,6 @@ export function glowText(color: string, radius = 10, alpha = 0.85, { down = 0, t
 
 /** Lettering in the game grows with the iPhone's text size, but only this far, so nothing falls off the glass. */
 export const MAX_TEXT = 1.25;
+
+/** A story's emoji, as wide as the story says it is: Jimothy the raccoon really was that round. */
+export const girth = (story: { wide?: number }): { transform?: [{ scaleX: number }] } => (story.wide ? { transform: [{ scaleX: story.wide }] } : {});

@@ -10,7 +10,7 @@ import { headlineOf, type Story, type Topic } from "../../lib/troolies/types";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
 import { Close } from "./Hud";
-import { GOLD, LIE, MAX_TEXT, N, sciFi } from "./look";
+import { GOLD, LIE, MAX_TEXT, N, girth, sciFi } from "./look";
 import { from01, glide, useArrive } from "./motion";
 import { Oo } from "./Oo";
 import { StoryBody, StoryRow, verdictOf } from "./StoryRow";
@@ -18,6 +18,8 @@ import { StoryBody, StoryRow, verdictOf } from "./StoryRow";
 /** A star that got past you: a warm amber, until you catch it another time. */
 const MISSED = "#f59e0b";
 const TAU = Math.PI * 2;
+/** How long the globe holds still after it was last touched (ms). */
+const REST_MS = 4500;
 
 interface Star {
   story: Story;
@@ -48,7 +50,7 @@ export function cornersOf(stories: readonly Story[], met: Progress["met"]): { to
  * Tap a star for its true story. Each corner is a flat patch laid on the sphere with our own math
  * (`cornerPose`), so the whole globe turns on the phone's animation thread.
  */
-export function MySky({ l, still, stories, progress, onHome, onFly }: { l: Layout; still: boolean; stories: Story[]; progress: Progress; onHome(): void; onFly(): void }) {
+export function MySky({ l, still, stories, progress, whose, onHome, onFly }: { l: Layout; still: boolean; stories: Story[]; progress: Progress; /** Whose flight a hidden story is on this week ("today's", "Saturday's"); null when it's on none of them. */ whose(story: Story): string | null; onHome(): void; /** Off to find a hidden story: on today's flight if it's there, else on a free one with it on board. */ onFly(story: Story): void }) {
   const loaded = useSciFi();
   const corners = useMemo(() => cornersOf(stories, progress.met), [stories, progress.met]);
   const all = useMemo(() => corners.flatMap((c) => c.stars), [corners]);
@@ -61,7 +63,7 @@ export function MySky({ l, still, stories, progress, onHome, onFly }: { l: Layou
   const R = Math.min(l.cw * 0.455, (bottom - top) / 2 - 4);
   const mid = { x: l.cx, y: (top + bottom) / 2 };
 
-  // How far it has turned, in turns. It drifts round by itself until you take hold of it.
+  // How far it has turned, in turns. It drifts round by itself until you touch it, and again a while after.
   const start = useMemo(() => {
     const fullest = [...corners].sort((a, b) => b.lit - a.lit)[0]!;
     return turnToFront(cornerOf(fullest.topic), 0) + 1;
@@ -83,24 +85,37 @@ export function MySky({ l, still, stories, progress, onHome, onFly }: { l: Layou
     return () => {
       turn.removeListener(id);
       turn.stopAnimation();
+      if (resting.current) clearTimeout(resting.current);
     };
   }, [turn]);
+  const resting = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hold = () => {
+    if (resting.current) clearTimeout(resting.current);
+    resting.current = null;
+  };
+  const rest = (ms: number) => {
+    hold();
+    resting.current = setTimeout(() => {
+      if (!live.current.picked) driftRef.current();
+    }, ms);
+  };
 
   const pick = (s: Star | null) => {
     setPicked(s);
     if (!s) {
-      driftRef.current();
+      rest(REST_MS);
       return;
     }
     feel.tap();
+    hold();
     turn.stopAnimation();
     const to = turnToFront(s.corner, at.current);
     glide(turn, to, still ? 1 : 750, Easing.inOut(Easing.cubic)).start(({ finished }) => {
       if (finished) at.current = to;
     });
   };
-  const live = useRef({ all, corners, pick, picked });
-  live.current = { all, corners, pick, picked };
+  const live = useRef({ all, pick, picked, hold, rest });
+  live.current = { all, pick, picked, hold, rest };
 
   const pan = useMemo(() => {
     let from = 0;
@@ -110,9 +125,14 @@ export function MySky({ l, still, stories, progress, onHome, onFly }: { l: Layou
       onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 4,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
-        turn.stopAnimation();
-        from = at.current;
+        live.current.hold();
         moved = false;
+        from = at.current;
+        // (Where it really stopped comes a moment later, from the phone's animation thread.)
+        turn.stopAnimation((v) => {
+          at.current = v;
+          if (!moved) from = v;
+        });
       },
       onPanResponderMove: (_e, g) => {
         if (Math.abs(g.dx) > 5) moved = true;
@@ -124,18 +144,19 @@ export function MySky({ l, still, stories, progress, onHome, onFly }: { l: Layou
       onPanResponderRelease: (e, g) => {
         if (moved) {
           if (still) return;
-          // It keeps spinning, slows down, and drifts on.
+          // It keeps spinning, slows down, and after a while drifts on.
           Animated.decay(turn, { velocity: g.vx / (TAU * R), deceleration: 0.9965, useNativeDriver: true }).start(({ finished }) => {
-            if (finished && !live.current.picked) driftRef.current();
+            if (finished) live.current.rest(REST_MS);
           });
           return;
         }
         const x = (e.nativeEvent.pageX - mid.x) / R;
         const y = (e.nativeEvent.pageY - mid.y) / R;
-        const s = starNear(live.current.all, x, y, at.current * TAU, 0.15);
-        live.current.pick(s);
+        const near = (list: readonly Star[], reach: number) => starNear(list, x, y, at.current * TAU, reach);
+        // A star that shines, if there's one about there; else the nearest, hidden or not.
+        live.current.pick(near(live.current.all.filter((s) => s.met), 0.12) ?? near(live.current.all, 0.15));
       },
-      onPanResponderTerminate: () => driftRef.current(),
+      onPanResponderTerminate: () => live.current.rest(REST_MS),
     });
   }, [turn, R, mid.x, mid.y, still]);
 
@@ -186,7 +207,7 @@ export function MySky({ l, still, stories, progress, onHome, onFly }: { l: Layou
         </>
       )}
 
-      {picked && !list ? <Picked key={picked.story.id} star={picked} l={l} still={still} onClose={() => pick(null)} onFly={onFly} /> : null}
+      {picked && !list ? <Picked key={picked.story.id} star={picked} l={l} still={still} whose={picked.met ? null : whose(picked.story)} onClose={() => pick(null)} onFly={() => onFly(picked.story)} /> : null}
       {picked && !list ? null : (
         <View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y }}>
           <GlassButton
@@ -301,8 +322,8 @@ function Corner({ topic, stars, lit, R, turn, picked }: { topic: Topic; stars: S
   );
 }
 
-/** The star tapped: its true story, or, while it's still hidden, only what it's about. */
-function Picked({ star, l, still, onClose, onFly }: { star: Star; l: Layout; still: boolean; onClose(): void; onFly(): void }) {
+/** The star tapped: its true story, or, while it's still hidden, only what it's about and how to get to it. */
+function Picked({ star, l, still, whose, onClose, onFly }: { star: Star; l: Layout; still: boolean; whose: string | null; onClose(): void; onFly(): void }) {
   const v = useArrive(still, 60, 420);
   const { story } = star;
   const verdict = verdictOf(story);
@@ -312,7 +333,7 @@ function Picked({ star, l, still, onClose, onFly }: { star: Star; l: Layout; sti
         {star.met ? (
           <>
             <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start", marginBottom: 8, paddingRight: 26 }}>
-              <Text allowFontScaling={false} style={{ fontSize: 26 }}>
+              <Text allowFontScaling={false} style={[{ fontSize: 26 }, girth(story)]}>
                 {story.emoji}
               </Text>
               <View style={{ flex: 1 }}>
@@ -327,11 +348,11 @@ function Picked({ star, l, still, onClose, onFly }: { star: Star; l: Layout; sti
           <View style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingRight: 26 }}>
             <Oo size={30} still={still} mood="wow" />
             <Text maxFontSizeMultiplier={MAX_TEXT} style={{ flex: 1, color: "#ffffff", fontSize: 16.5, lineHeight: 22, fontWeight: "700" }}>
-              Still hidden: a story about {TOPICS[story.topic].name.toLowerCase() === "ai" ? "AI" : TOPICS[story.topic].name.toLowerCase()}.
+              Still hidden: a story about {TOPICS[story.topic].name.toLowerCase() === "ai" ? "AI" : TOPICS[story.topic].name.toLowerCase()}.{whose ? ` It’s on ${whose} flight.` : ""}
             </Text>
           </View>
         )}
-        {star.met ? null : <GlassButton title="FLY TO FIND IT" onPress={onFly} style={{ marginTop: 14 }} />}
+        {star.met || (whose && whose !== "today’s") ? null : <GlassButton title={whose ? "FLY TODAY’S FLIGHT" : "FLY TO FIND IT"} onPress={onFly} style={{ marginTop: 14 }} />}
       </Pane>
       <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close this story" hitSlop={14} style={({ pressed }) => ({ position: "absolute", right: 12, top: 10, opacity: pressed ? 0.5 : 1, padding: 4 })}>
         <Text allowFontScaling={false} style={{ color: N.text2, fontSize: 16, fontWeight: "800" }}>
