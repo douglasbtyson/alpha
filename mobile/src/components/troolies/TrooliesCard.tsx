@@ -1,0 +1,89 @@
+import { useMemo, useState } from "react";
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { useSciFi } from "../../lib/fonts";
+import { mix, withAlpha } from "../../lib/glass";
+import { useSettings } from "../../lib/settings";
+import { seeded } from "../../lib/stars";
+import { dayOf } from "../../lib/troolies/flight";
+import { openTroolies } from "../../lib/troolies/panel";
+import { streakNow } from "../../lib/troolies/progress";
+import { useProgress } from "../../lib/troolies/store";
+import { feel } from "./feel";
+import { MAX_TEXT, N, SPHERE_COLORS, ball, sciFi } from "./look";
+import { Title, titleWidth } from "./Title";
+
+const STARS = (() => {
+  const rand = seeded(23);
+  return Array.from({ length: 34 }, () => ({ x: rand(), y: rand(), size: 1 + rand() * 1.4, alpha: 0.35 + rand() * 0.6 }));
+})();
+
+/**
+ * The way into Troolies, at the bottom of Settings (the owner asked for this in December 2026: "for
+ * now"): a window onto the game's night sky, with its name in raised lettering, Oo's eyes following
+ * you, and the three spheres. A tap anywhere on it flies you in.
+ */
+export function TrooliesCard({ style }: { style?: StyleProp<ViewStyle> }) {
+  const loaded = useSciFi();
+  const { reduceMotion } = useSettings();
+  const progress = useProgress();
+  const [w, setW] = useState(0);
+  const today = dayOf(new Date());
+  const done = progress.days[today];
+  const streak = streakNow(progress, today);
+  const line = done ? `Flown today: ${done.score.toLocaleString("en-US")} points` : streak ? `Day ${streak + 1} of your streak is ready` : "The truth is weirder.";
+  const size = w ? Math.min(46, (w - 36) / (titleWidth(100) / 100)) : 0;
+  const stars = useMemo(() => STARS.map((s, i) => <View key={i} style={{ position: "absolute", left: `${s.x * 100}%`, top: `${s.y * 100}%`, width: s.size, height: s.size, borderRadius: 2, backgroundColor: withAlpha("#ffffff", s.alpha) }} />), []);
+  return (
+    <Pressable
+      onPress={() => {
+        feel.hop();
+        openTroolies();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={`Play Troolies, a game about what's true. ${line}`}
+      onLayout={(e) => setW(e.nativeEvent.layout.width)}
+      style={style}
+    >
+      {({ pressed }) => (
+        <View style={styles.wrap}>
+          {/* Its thickness, showing under it. */}
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.face, { top: 7, backgroundColor: mix(N.accent, "#000000", 0.66), borderWidth: 1, borderColor: withAlpha(mix(N.accent, "#000000", 0.3), 0.9) }]} />
+          <View style={[styles.face, styles.sky, { transform: [{ translateY: pressed ? 5 : 0 }] }]}>
+            {stars}
+            {size ? <Title size={size} still={reduceMotion} arrive={false} /> : <View style={{ height: 60 }} />}
+            <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.line}>
+              {line}
+            </Text>
+            <View style={styles.play}>
+              <View style={ball(SPHERE_COLORS[0], 13, 0.5)} />
+              <View style={ball(SPHERE_COLORS[1], 13, 0.5)} />
+              <View style={ball(SPHERE_COLORS[2], 13, 0.5)} />
+              <Text allowFontScaling={false} style={[sciFi(loaded, 2), styles.word]}>
+                {done ? "PLAY MORE" : "PLAY"} ›
+              </Text>
+            </View>
+          </View>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { paddingBottom: 7 },
+  face: { borderRadius: 18 },
+  sky: {
+    overflow: "hidden",
+    alignItems: "center",
+    paddingTop: 20,
+    paddingBottom: 16,
+    borderWidth: 1.5,
+    borderColor: withAlpha(N.accent, 0.9),
+    backgroundColor: "#060a15",
+    backgroundImage: `radial-gradient(circle at 12% 0%, ${withAlpha("#1d4ed8", 0.65)} 0%, ${withAlpha("#1d4ed8", 0)} 62%), radial-gradient(circle at 96% 100%, ${withAlpha("#7c3aed", 0.55)} 0%, ${withAlpha("#7c3aed", 0)} 60%)`,
+    boxShadow: `0px 0px 20px ${withAlpha(N.accent, 0.38)}`,
+  },
+  line: { color: N.text2, fontSize: 16, fontWeight: "600", marginTop: 14 },
+  play: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 14 },
+  word: { color: N.accent, fontSize: 15.5, marginLeft: 6 },
+});

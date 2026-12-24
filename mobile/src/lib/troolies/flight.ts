@@ -1,0 +1,169 @@
+/**
+ * Which stories a flight stops at (docs/troolies.md). The day's flight is the same for everyone
+ * with the same stories, worked out from the date alone, so friends can compare; free flights pick
+ * stories you haven't seen first, then ones you missed. No React Native imports, so it is unit-tested.
+ */
+import { seeded } from "../stars";
+import type { Claim, Deck, StopKind, Story } from "./types";
+
+/** The stops of a flight, in order: something quick first, the big story last. */
+export const ROUTE: readonly StopKind[] = ["claim", "claim", "trio", "claim", "warp", "claim", "trio", "boss"];
+
+/** The day of the first flight: Christmas Eve 2026. */
+export const FIRST_DAY = "2026-12-24";
+
+/** At most this many of the week's new stories in a day's flight, so there's always something for everyone. */
+export const FRESH_CLAIMS = 2;
+
+/** A date as the iPhone's own calendar has it: "2026-12-24". */
+export function dayOf(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+/** Whole days from `a` to `b` ("2026-12-24" both), whatever the clocks did in between. */
+export function daysBetween(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
+}
+
+/** The day's flight number, counting from 1 on the first day. */
+export function flightNumber(day: string): number {
+  return Math.max(1, daysBetween(FIRST_DAY, day) + 1);
+}
+
+/** A shuffled copy, the same every time for the same numbers. */
+export function shuffled<T>(list: readonly T[], rand: () => number): T[] {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+}
+
+/** A seed from some text, so each kind of stop has its own order. */
+export function seedOf(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/**
+ * `count` stories for day number `n` (0 the first day), going through the whole list before any
+ * comes round again; each time round is in a new order.
+ */
+export function dealt<T extends { id: string }>(list: readonly T[], n: number, count: number, salt: string): T[] {
+  if (!list.length) return [];
+  // In one fixed order first, so where a story sits in the file doesn't matter.
+  const sorted = [...list].sort((a, b) => (a.id < b.id ? -1 : 1));
+  const out: T[] = [];
+  for (let k = 0; k < count; k++) {
+    const at = n * count + k;
+    const round = Math.floor(at / sorted.length);
+    const order = shuffled(sorted, seeded(seedOf(`${salt}:${round}`)));
+    let pick = order[at % sorted.length]!;
+    // Where one round meets the next, the same story could come twice in a day.
+    if (out.includes(pick) && sorted.length > count) pick = order.find((s) => !out.includes(s))!;
+    out.push(pick);
+  }
+  return out;
+}
+
+/** Whether a story belongs in this month. */
+export function inSeason(s: { months?: number[] }, month: number): boolean {
+  return !s.months || s.months.includes(month);
+}
+
+/** Easier ones first. */
+const byLevel = (a: Claim, b: Claim) => a.level - b.level;
+
+/** Four claims all with the same answer would give themselves away: one of the last is swapped for one that isn't. */
+function mixed(claims: Claim[], spare: readonly Claim[]): Claim[] {
+  if (claims.length < 3 || !claims.every((s) => s.troo === claims[0]!.troo)) return claims;
+  const other = spare.find((s) => s.troo !== claims[0]!.troo && !claims.includes(s));
+  return other ? [...claims.slice(0, -1), other] : claims;
+}
+
+/** The stories put into the flight's stops, in order. A kind with too few stories leaves its stop out. */
+export function routed(picks: Record<StopKind, Story[]>): Story[] {
+  const left: Record<StopKind, Story[]> = { claim: [...picks.claim], trio: [...picks.trio], warp: [...picks.warp], boss: [...picks.boss] };
+  return ROUTE.map((kind) => left[kind].shift()).filter((s): s is Story => Boolean(s));
+}
+
+const need = (kind: StopKind) => ROUTE.filter((k) => k === kind).length;
+
+/**
+ * The day's flight. `fresh` is what your troonooz server found this week (possibly nothing): up to
+ * two of its claims and one of its trios take the place of built-in ones. In a season (Christmas,
+ * say) every other day has one of its stories.
+ */
+export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims" | "trios"> | null): Story[] {
+  const n = flightNumber(day) - 1;
+  const month = Number(day.slice(5, 7));
+  const always = deck.claims.filter((s) => !s.months);
+  const seasonal = deck.claims.filter((s) => s.months?.includes(month));
+  let claims = dealt(always, n, need("claim"), "claim");
+  if (seasonal.length && n % 2 === 0) claims[claims.length - 1] = dealt(seasonal, n / 2, 1, "season")[0]!;
+  const news = shuffled(fresh?.claims ?? [], seeded(seedOf(`fresh:${day}`))).slice(0, FRESH_CLAIMS);
+  claims = mixed([...news, ...claims.slice(news.length)], dealt(always, n, always.length, "spare"));
+  const trios = dealt(deck.trios.filter((s) => inSeason(s, month)), n, need("trio"), "trio");
+  const newTrio = fresh?.trios[0];
+  if (newTrio && trios.length) trios[0] = newTrio;
+  return routed({
+    // The week's news opens the flight; the rest get harder.
+    claim: [...claims.filter((s) => s.fresh).sort(byLevel), ...claims.filter((s) => !s.fresh).sort(byLevel)],
+    trio: trios,
+    warp: dealt(deck.warps.filter((s) => inSeason(s, month)), n, need("warp"), "warp"),
+    boss: dealt(deck.bosses.filter((s) => inSeason(s, month)), n, need("boss"), "boss"),
+  });
+}
+
+/** What's known about a story you've met: how many times, how many times right, and the last day. */
+export interface Met {
+  n: number;
+  ok: number;
+  last: string;
+}
+
+/**
+ * `list` in the order to play it: stories you haven't met first, then ones you got wrong last time
+ * or more often than not, then the rest, the longest ago first. Shuffled within each group.
+ */
+export function inPlayOrder<T extends { id: string }>(list: readonly T[], met: Record<string, Met | undefined>, rand: () => number): T[] {
+  const group = (s: T) => {
+    const m = met[s.id];
+    return !m ? 0 : m.ok * 2 <= m.n ? 1 : 2;
+  };
+  const mixedUp = shuffled(list, rand);
+  return mixedUp.sort((a, b) => group(a) - group(b) || (group(a) === 2 ? (met[a.id]!.last < met[b.id]!.last ? -1 : met[a.id]!.last > met[b.id]!.last ? 1 : 0) : 0));
+}
+
+/** A free flight: the same stops as the day's, with stories you haven't met first. `avoid`: the day's own, so it's never spoiled. */
+export function freeFlight(deck: Deck, met: Record<string, Met | undefined>, month: number, rand: () => number, avoid: ReadonlySet<string> = new Set()): Story[] {
+  const pick = <T extends Story>(list: readonly T[], kind: StopKind): T[] => {
+    const ok = list.filter((s) => inSeason(s, month) && !avoid.has(s.id));
+    return inPlayOrder(ok.length >= need(kind) ? ok : list, met, rand).slice(0, need(kind));
+  };
+  const order = inPlayOrder(deck.claims.filter((s) => inSeason(s, month) && !avoid.has(s.id)), met, rand);
+  return routed({ claim: mixed(pick(deck.claims, "claim"), order).sort((a, b) => byLevel(a as Claim, b as Claim)), trio: pick(deck.trios, "trio"), warp: pick(deck.warps, "warp"), boss: pick(deck.bosses, "boss") });
+}
+
+/** The claims for a Rush: short ones, the ones you haven't met first within each step up in difficulty. */
+export function rushClaims(deck: Deck, met: Record<string, Met | undefined>, month: number, rand: () => number, longest = 82): Claim[] {
+  const ok = inPlayOrder(deck.claims.filter((s) => s.say.length <= longest && inSeason(s, month)), met, rand);
+  // A warm-up of easy ones, then a mix.
+  const easy = ok.filter((s) => s.level === 1).slice(0, 3);
+  return unstreaked([...easy, ...ok.filter((s) => !easy.includes(s))]);
+}
+
+/** Never more than three of the same answer in a row, where the list allows it. */
+export function unstreaked(list: readonly Claim[], most = 3): Claim[] {
+  const left = [...list];
+  const out: Claim[] = [];
+  while (left.length) {
+    const tail = out.slice(-most);
+    const same = tail.length === most && tail.every((s) => s.troo === tail[0]!.troo) ? tail[0]!.troo : null;
+    const at = same === null ? 0 : left.findIndex((s) => s.troo !== same);
+    out.push(left.splice(at < 0 ? 0 : at, 1)[0]!);
+  }
+  return out;
+}

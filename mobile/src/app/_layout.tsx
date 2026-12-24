@@ -9,6 +9,7 @@ import { WithSettings, usePagePath } from "../components/SettingsPanel";
 import { SetupReminder } from "../components/SetupReminder";
 import { Sounds } from "../components/Sounds";
 import { NewReviewNotice } from "../components/NewReviewNotice";
+import { WithTroolies } from "../components/troolies/WithTroolies";
 import { TopBar, goToMyScoops } from "../components/TopBar";
 import { ActiveChecksProvider, useActiveChecks } from "../lib/activeChecks";
 import { auditToOpen, jumpFor } from "../lib/autoOpen";
@@ -22,6 +23,7 @@ import { KeyKeeper } from "../components/KeyKeeper";
 import { SettingsProvider, useSettings } from "../lib/settings";
 import { ShareProvider } from "../lib/share";
 import { useColors } from "../lib/theme";
+import { trooliesOpen } from "../lib/troolies/panel";
 
 export default function RootLayout() {
   const scheme = useColorScheme();
@@ -45,6 +47,8 @@ export default function RootLayout() {
             <Sounds />
             <ThemeProvider value={theme}>
               <StatusBar style="auto" />
+              {/* Troolies, the game at the bottom of Settings: opening it flies you through everything on screen, into its sky (the owner asked for it in December 2026). */}
+              <WithTroolies>
               {/* Settings is a glass screen in the 3D sky: opening it zooms every page out to half its size behind it (the owner asked for this in December 2026). */}
               <WithSettings>
               <Stack
@@ -70,6 +74,8 @@ export default function RootLayout() {
                 <Stack.Screen name="history" options={({ route }) => ({ title: "HQ", gestureEnabled: false, animation: alongArm(route.params) ? "none" : "slide_from_left" })} />
                 {/* Settings is no longer a page: a link that still comes here opens the Settings screen over the page underneath (app/settings.tsx). */}
                 <Stack.Screen name="settings" options={{ title: "Settings", headerShown: false, animation: "none" }} />
+                {/* Nor is Troolies: a link to it opens the game over the page underneath (app/troolies.tsx). */}
+                <Stack.Screen name="troolies" options={{ title: "Troolies", headerShown: false, animation: "none" }} />
                 <Stack.Screen name="backtap" options={{ title: "Review shortcut" }} />
                 {/* Opened by a connect link (troonooz://connect?server=…), which the owner sends from Settings' People card. */}
                 <Stack.Screen name="connect" options={{ title: "Connect" }} />
@@ -81,6 +87,7 @@ export default function RootLayout() {
               {/* "New post review" or "New product review" and its title, when one finishes while you're reading another (the owner asked for this in December 2026). */}
               <NewReviewNotice />
               </WithSettings>
+              </WithTroolies>
             </ThemeProvider>
           </ActiveChecksProvider>
         </SettingsProvider>
@@ -151,7 +158,8 @@ function FollowFinished() {
     // One stopped because there was nothing to verify: only a notice says so, on any page (the owner asked for this in December 2026).
     if (irrelevantSince(was, jobs, Date.now())) say(IRRELEVANT_NOTE);
     const landing = finishedBetween(was, jobs, keptTitle, Date.now());
-    if (!landing || followFrom(now.current.path) !== "notice") return;
+    // Playing Troolies, a notice says so over the game: a tap on it leaves for the review.
+    if (!landing || (followFrom(now.current.path) !== "notice" && !trooliesOpen())) return;
     announceFinished(landing, now.current.client);
   }, [jobs]);
   return null;

@@ -23,6 +23,12 @@ export const SOUND = {
   zap: 0.075,
   warp: 0.09,
   whoosh: 0.105,
+  // Troolies' five (docs/troolies.md): right, wrong, the beams from Oo's eyes, something bursting, and a flight well flown.
+  right: 0.1,
+  wrong: 0.1,
+  beam: 0.085,
+  burst: 0.12,
+  win: 0.115,
   humFadeMs: 1500,
   pulseFadeMs: 500,
   /** How often a fade steps (ms). */
@@ -30,8 +36,21 @@ export const SOUND = {
 } as const;
 
 export type Loop = "hum" | "pulse";
-/** The short sounds: the boop (a review is done), the zap (a tap), the warp (going to a new screen) and the whoosh (a screen expands or minimizes). */
-export type Short = "boop" | "zap" | "warp" | "whoosh";
+/** The game's own sounds (docs/troolies.md): played only while Troolies is open. A right answer has five, a step higher for each step of the streak. */
+export type GameSound = "right" | "wrong" | "beam" | "burst" | "win";
+export type GameClip = Exclude<GameSound, "right"> | `right${1 | 2 | 3 | 4 | 5}`;
+/** The short sounds: the boop (a review is done), the zap (a tap), the warp (going to a new screen) and the whoosh (a screen expands or minimizes); and Troolies'. */
+export type Short = "boop" | "zap" | "warp" | "whoosh" | GameClip;
+
+/** Which of the game's files a sound is, `times` being what the streak multiplies by (1-5). */
+export function gameClip(name: GameSound, times = 1): GameClip {
+  return name === "right" ? `right${Math.max(1, Math.min(5, Math.round(times))) as 1 | 2 | 3 | 4 | 5}` : name;
+}
+
+/** How loud a short sound or a loop plays (0-1 of the iPhone's volume). */
+export function levelOf(name: Loop | Short): number {
+  return name.startsWith("right") ? SOUND.right : SOUND[name as Loop | "boop" | "zap" | "warp" | "whoosh" | Exclude<GameSound, "right">];
+}
 
 /** A whoosh this recent (ms; screens take twice as long to open since the owner asked for slower animations) stands for the change of screen that follows it: no warp on top of it. */
 export const WHOOSH_COVERS_MS = 3000;

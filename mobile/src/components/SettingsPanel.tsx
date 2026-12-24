@@ -15,15 +15,18 @@ import { PANEL, closeSettings, onSettings, pageWith, panelOpacity, settingsOpen,
 import { sampled } from "../lib/travel";
 import { tap } from "../lib/tap";
 import { useColors } from "../lib/theme";
+import { useTrooliesOpen } from "../lib/troolies/useOpen";
 
 /** Whether the Settings screen is open. */
 export function useSettingsOpen(): boolean {
   return useSyncExternalStore(onSettings, settingsOpen, settingsOpen);
 }
 
-/** The page on screen as the rest of the app should take it: "/settings" while the Settings screen is open over it. */
+/** The page on screen as the rest of the app should take it: "/settings" while the Settings screen, or the game reached from it (Troolies), is open over it. */
 export function usePagePath(): string {
-  return pageWith(usePathname(), useSettingsOpen());
+  const settings = useSettingsOpen();
+  const troolies = useTrooliesOpen();
+  return pageWith(usePathname(), settings || troolies);
 }
 
 /**

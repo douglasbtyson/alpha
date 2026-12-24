@@ -1,0 +1,220 @@
+import { useEffect, useMemo, useState } from "react";
+import { Animated, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { useSciFi } from "../../lib/fonts";
+import { withAlpha } from "../../lib/glass";
+import { flightNumber } from "../../lib/troolies/flight";
+import type { Run } from "../../lib/troolies/game";
+import type { Layout } from "../../lib/troolies/layout";
+import { streakNow, type Progress } from "../../lib/troolies/progress";
+import { flightText, spheresText } from "../../lib/troolies/share";
+import type { Story } from "../../lib/troolies/types";
+import { feel } from "./feel";
+import { GlassButton } from "./Glass";
+import { Close } from "./Hud";
+import { GOLD, KIND_COLOR, LIE, MAX_TEXT, N, SPHERE_COLORS, TROO, ball, sciFi } from "./look";
+import { from01, useArrive, useFloat } from "./motion";
+import { Planet } from "./Planet";
+import { RankBar } from "./RankBar";
+import { Title } from "./Title";
+
+/** How long until the next day's flight, in words. */
+export function untilTomorrow(now: Date): string {
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const min = Math.max(1, Math.round((next.getTime() - now.getTime()) / 60_000));
+  const h = Math.floor(min / 60);
+  return h ? `${h}h ${min % 60}m` : `${min}m`;
+}
+
+/**
+ * The title screen: the game's name with Oo in the middle, today's flight as a ringed planet to tap,
+ * and three spheres under it, as at the top of troonooz's pages: Rush, a free flight, and My Sky.
+ */
+export function Home({
+  l,
+  still,
+  progress,
+  today,
+  daily,
+  open,
+  openFree,
+  uncovered,
+  total,
+  rush,
+  onDaily,
+  onFree,
+  onRush,
+  onSky,
+  onClose,
+}: {
+  l: Layout;
+  still: boolean;
+  progress: Progress;
+  today: string;
+  /** Today's stops, for the planet's moons. */
+  daily: Story[];
+  /** Today's flight, left partway. */
+  open: Run | null;
+  openFree: Run | null;
+  uncovered: number;
+  total: number;
+  rush: boolean;
+  onDaily(): void;
+  onFree(): void;
+  onRush(): void;
+  onSky(): void;
+  onClose(): void;
+}) {
+  const loaded = useSciFi();
+  const done = progress.days[today] ?? null;
+  const streak = streakNow(progress, today);
+  const [left, setLeft] = useState(() => untilTomorrow(new Date()));
+  useEffect(() => {
+    const t = setInterval(() => setLeft(untilTomorrow(new Date())), 20_000);
+    return () => clearInterval(t);
+  }, []);
+  const rise = useArrive(still, 620, 900);
+  const low = useArrive(still, 1000, 700);
+
+  const moons = useMemo(() => {
+    const marks = done ? [...done.grid] : null;
+    return daily.map((s, i) => (marks ? (marks[i] === "⚫" ? LIE : TROO) : open && i < open.at ? (open.marks[i]?.ok ? TROO : LIE) : KIND_COLOR[s.kind]));
+  }, [daily, done, open]);
+
+  const s = l.small;
+  const room = l.h - l.top - l.bottom;
+  const title = Math.min(56, (l.cw - 44) / 6.7);
+  const planet = Math.round(Math.min(s ? 138 : 206, l.cw * 0.5, room * 0.25));
+  // From the top down, sharing out what room is left.
+  const used = 44 + title * 1.3 + 30 + planet * 1.18 + 55 + 24 + 118 + 40;
+  const gap = Math.max(6, Math.min(34, (room - used) / 7));
+  const y0 = l.hud.y + (s ? 34 : 40) + gap * 0.5;
+  const y = {
+    title: y0,
+    tag: y0 + title * 1.34,
+    planet: y0 + title * 1.34 + 26 + gap * 1.2,
+  };
+  const yButton = y.planet + planet + planet * 0.12 + gap * 1.1;
+  const yUnder = yButton + 60;
+  const yMenu = yUnder + 26 + gap * 1.1;
+
+  const n = flightNumber(today);
+  const under = done ? `Next flight in ${left}` : open ? `You're at stop ${open.at + 1} of ${open.stops.length}` : progress.flights ? (streak ? `Day ${streak + 1} of your streak` : "8 stops. A new flight every day.") : "8 stories. Some troo, some lies.";
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      <Close l={l} label="Leave Troolies" onPress={onClose} />
+      {streak > 0 ? (
+        <View pointerEvents="none" accessible accessibilityLabel={`${streak} ${streak === 1 ? "day" : "days"} in a row`} style={[styles.streak, { right: l.w - l.left - l.cw + 16, top: l.hud.y + 7 }]}>
+          <Text allowFontScaling={false} style={[sciFi(loaded, 0.8), { color: GOLD, fontSize: 13 }]}>
+            {streak} DAY{streak === 1 ? "" : "S"}
+          </Text>
+        </View>
+      ) : null}
+      <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: y.title }}>
+        <Title size={title} still={still} />
+      </View>
+      <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: y.tag, alignItems: "center", opacity: rise }}>
+        <Text maxFontSizeMultiplier={1.15} style={styles.tag}>
+          The truth is weirder.
+        </Text>
+      </Animated.View>
+
+      <Animated.View style={{ position: "absolute", left: l.cx - planet / 2, top: y.planet, opacity: rise, transform: [{ scale: from01(rise, 0.5, 1) }] }}>
+        <Pressable
+          onPress={() => {
+            feel.tap();
+            onDaily();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={done ? `Today's flight, flown: ${done.score} points, ${done.lit} of 3 spheres lit. Fly it again.` : open ? "Go on with today's flight" : `Today's flight, number ${n}`}
+          style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}
+        >
+          <Planet size={planet} color={done ? "#0e7f6f" : "#1c6fd6"} ring={done ? GOLD : N.hue.sky} moons={moons} still={still}>
+            <Text allowFontScaling={false} style={[sciFi(loaded, 1.2), styles.on, { fontSize: planet * 0.062 }]}>
+              {done ? "FLOWN TODAY" : "TODAY'S FLIGHT"}
+            </Text>
+            <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), styles.on, { color: "#ffffff", fontSize: planet * (done ? 0.17 : 0.24), lineHeight: planet * 0.31 }]}>
+              {done ? done.score.toLocaleString("en-US") : n}
+            </Text>
+            <Text allowFontScaling={false} style={[done ? null : sciFi(loaded, 1.2), styles.on, { fontSize: planet * (done ? 0.095 : 0.062) }]}>
+              {done ? spheresText(done.lit) : open ? `STOP ${open.at + 1} OF ${open.stops.length}` : "TAP TO FLY"}
+            </Text>
+          </Planet>
+        </Pressable>
+      </Animated.View>
+
+      <Animated.View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: yButton, opacity: low, transform: [{ translateY: from01(low, 26, 0) }] }}>
+        {done ? (
+          <GlassButton title="SHARE TODAY'S FLIGHT" color={GOLD} onPress={() => void Share.share({ message: flightText(today, done, streak) }).catch(() => {})} />
+        ) : (
+          <GlassButton
+            title={open ? "FLY ON" : "FLY"}
+            onPress={() => {
+              feel.tap();
+              onDaily();
+            }}
+          />
+        )}
+      </Animated.View>
+      <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: yUnder, alignItems: "center", opacity: low }}>
+        <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.under}>
+          {under}
+        </Text>
+      </Animated.View>
+
+      <View style={{ position: "absolute", left: l.left + 8, width: l.cw - 16, top: yMenu, flexDirection: "row", justifyContent: "space-evenly" }}>
+        <MenuOrb i={0} color={SPHERE_COLORS[0]} mark="60" title="RUSH" sub={progress.best.rush ? `Best ${progress.best.rush.toLocaleString("en-US")}` : "60 seconds"} label="Rush: as many as you can in 60 seconds" small={s} still={still} disabled={!rush} onPress={onRush} />
+        <MenuOrb i={1} color={SPHERE_COLORS[1]} mark="∞" title="FREE FLIGHT" sub={openFree ? `At stop ${openFree.at + 1}` : "Any time"} label={openFree ? "Go on with your free flight" : "Free flight: eight more stops, any time"} small={s} still={still} onPress={onFree} />
+        <MenuOrb i={2} color={SPHERE_COLORS[2]} mark="✦" title="MY SKY" sub={`${uncovered} of ${total}`} label={`My Sky: ${uncovered} of ${total} true stories uncovered`} small={s} still={still} onPress={onSky} />
+      </View>
+      <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 34, bottom: Math.max(l.bottom, 14) + (s ? 0 : 8), opacity: low }}>
+        <RankBar points={progress.points} width={l.cw - 68} still={still} />
+      </Animated.View>
+    </View>
+  );
+}
+
+/** One of the three spheres under the planet: where it goes is written in it and under it. */
+function MenuOrb({ i, color, mark, title, sub, label, small, still, disabled, onPress }: { i: number; color: string; mark: string; title: string; sub: string; label: string; small: boolean; still: boolean; disabled?: boolean; onPress(): void }) {
+  const loaded = useSciFi();
+  const size = small ? 50 : 60;
+  const v = useArrive(still, 1050 + i * 110, 700, true);
+  const bob = useFloat(still, 2800 + i * 350, i * 450);
+  return (
+    <Pressable
+      disabled={disabled}
+      onPress={() => {
+        feel.tap();
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => ({ width: 112, alignItems: "center", opacity: disabled ? 0.4 : pressed ? 0.75 : 1, paddingVertical: 4 })}
+    >
+      <Animated.View style={{ transform: [{ scale: from01(v, 0, 1, true) }, { translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [-3, 3] }) }] }}>
+        <View style={ball(color, size, 0.42)} />
+        <View style={styles.inBall}>
+          <Text allowFontScaling={false} style={[mark === "60" ? sciFi(loaded, 0) : { fontWeight: "900" }, { color: "#06101f", fontSize: size * (mark === "60" ? 0.35 : 0.5), lineHeight: size * 0.62 }]}>
+            {mark}
+          </Text>
+        </View>
+      </Animated.View>
+      <Animated.View style={{ opacity: from01(v, 0, 1), alignItems: "center", marginTop: small ? 6 : 9 }}>
+        <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 0.7), { color: "#ffffff", fontSize: 11.5 }]}>
+          {title}
+        </Text>
+        <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.sub}>
+          {sub}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  streak: { position: "absolute", height: 30, borderRadius: 15, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderWidth: 1.2, borderColor: withAlpha(GOLD, 0.6), backgroundColor: withAlpha("#0b1220", 0.6) },
+  tag: { color: N.text2, fontSize: 16.5, fontWeight: "600" },
+  on: { color: withAlpha("#ffffff", 0.92), textShadowColor: "rgba(0, 0, 0, 0.75)", textShadowRadius: 7, textShadowOffset: { width: 0, height: 1 } },
+  under: { color: N.text2, fontSize: 15, fontWeight: "600" },
+  inBall: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
+  sub: { color: N.text2, fontSize: 13, marginTop: 2 },
+});

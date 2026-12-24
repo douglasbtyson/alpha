@@ -1,0 +1,84 @@
+/**
+ * Where everything in Troolies goes on a screen, from a small iPhone to an iPad: what you touch is
+ * low, near your thumb, and what you read is in the middle. No React Native imports, so it is
+ * unit-tested.
+ */
+
+/** The screen: its size, and the room the iPhone keeps at its top and bottom (points). */
+export interface Frame {
+  w: number;
+  h: number;
+  top: number;
+  bottom: number;
+}
+
+export interface Layout extends Frame {
+  /** The middle across, and the column everything sits in: a phone's width, even on an iPad. */
+  cx: number;
+  cw: number;
+  left: number;
+  /** The row at the top: ✕, the three spheres, the score. */
+  hud: { y: number; h: number };
+  /** The flight's little route of dots, under it. */
+  route: number;
+  /** Between the top row and the bottom button: where a story is told. */
+  stage: { y: number; h: number };
+  /** The two portals: their middles and size. */
+  portal: { y: number; size: number; lie: number; troo: number };
+  /** The bubble you flick. */
+  bubble: { x: number; y: number; size: number };
+  /** The room for the claim, between the portals and the bubble. */
+  claim: { y: number; h: number };
+  /** The button that flies on, along the bottom. */
+  next: { y: number; h: number };
+  /** Where the stars come from: the vanishing point. */
+  far: { x: number; y: number };
+  small: boolean;
+}
+
+export const COLUMN = 460;
+
+export function layoutFor(f: Frame): Layout {
+  const cw = Math.min(COLUMN, f.w);
+  const cx = f.w / 2;
+  const left = cx - cw / 2;
+  const small = f.h - f.top - f.bottom < 680;
+  const hud = { y: f.top + (small ? 2 : 6), h: 44 };
+  const route = hud.y + hud.h + (small ? 7 : 10);
+  const next = { h: 52, y: f.h - Math.max(f.bottom, 12) - 52 - (small ? 2 : 6) };
+  const stage = { y: route + 16, h: next.y - (route + 16) - 10 };
+  const size = Math.round(Math.max(100, Math.min(small ? 108 : 144, cw * 0.345)));
+  const portalY = route + (small ? 16 : 26) + size / 2;
+  const bubbleSize = small ? 84 : 98;
+  const bubbleY = f.h - Math.max(f.bottom, 16) - (small ? 62 : 78);
+  const claimY = portalY + size / 2 + (small ? 12 : 20);
+  return {
+    ...f,
+    cx,
+    cw,
+    left,
+    hud,
+    route,
+    stage,
+    portal: { y: portalY, size, lie: left + cw * 0.245, troo: left + cw * 0.755 },
+    bubble: { x: cx, y: bubbleY, size: bubbleSize },
+    claim: { y: claimY, h: bubbleY - bubbleSize / 2 - (small ? 22 : 34) - claimY },
+    next,
+    far: { x: cx, y: Math.round(f.h * 0.4) },
+    small,
+  };
+}
+
+/** The size of a claim's lettering: smaller when it's long, or the screen is small. */
+export function claimSize(letters: number, small: boolean): number {
+  const base = letters > 74 ? 21.5 : letters > 52 ? 23.5 : 26;
+  return small ? base - 2 : base;
+}
+
+/** The three statements of Pop the Lie: each one's top, for boxes `h` tall in the room there is. */
+export function trioTops(l: Layout, headBottom: number, h: number): number[] {
+  const room = l.next.y + l.next.h - headBottom;
+  const gap = Math.max(8, Math.min(22, (room - 3 * h) / 4));
+  const start = headBottom + Math.max(gap, (room - 3 * h - 2 * gap) / 2);
+  return [0, 1, 2].map((i) => start + i * (h + gap));
+}

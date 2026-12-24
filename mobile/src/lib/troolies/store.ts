@@ -1,0 +1,58 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useSyncExternalStore } from "react";
+import { EMPTY, readProgress, type Progress } from "./progress";
+
+/**
+ * Keeps Troolies' progress on the iPhone (progress.ts says what's in it). Read once, the first time
+ * it's needed, and written after every change; if the iPhone can't keep it, the game still plays.
+ */
+const KEY = "troonooz.troolies";
+
+let progress: Progress = EMPTY;
+let loaded = false;
+let loading: Promise<Progress> | null = null;
+const listeners = new Set<() => void>();
+const tell = () => {
+  for (const l of [...listeners]) l();
+};
+
+export function loadProgress(): Promise<Progress> {
+  if (loaded) return Promise.resolve(progress);
+  loading ??= AsyncStorage.getItem(KEY)
+    .catch(() => null)
+    .then((text) => {
+      progress = readProgress(text);
+      loaded = true;
+      tell();
+      return progress;
+    });
+  return loading;
+}
+
+export function currentProgress(): Progress {
+  return progress;
+}
+
+/** Changes what's kept. (Not before it has been read, or what was there would be lost.) */
+export function keepProgress(change: (p: Progress) => Progress): void {
+  if (!loaded) {
+    void loadProgress().then(() => keepProgress(change));
+    return;
+  }
+  progress = change(progress);
+  tell();
+  AsyncStorage.setItem(KEY, JSON.stringify(progress)).catch(() => {});
+}
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  void loadProgress();
+  return () => {
+    listeners.delete(l);
+  };
+};
+
+/** What's kept, on screen: redrawn as it changes. */
+export function useProgress(): Progress {
+  return useSyncExternalStore(subscribe, currentProgress, currentProgress);
+}

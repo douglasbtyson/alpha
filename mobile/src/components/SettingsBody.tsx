@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View, type ScrollViewInstance } from "react-native";
 import { DoubleTapCard } from "./DoubleTapCard";
 import { PeopleCard } from "./PeopleCard";
+import { TrooliesCard } from "./troolies/TrooliesCard";
 import { UpdatesCard } from "./UpdatesCard";
 import { Body, Button, Card, LinkLine, SectionLabel } from "./ui";
 import { makeClient } from "../lib/api";
@@ -14,7 +15,7 @@ import { useColors } from "../lib/theme";
 
 /**
  * What the Settings screen holds: sound, your troonooz server, people, the double-tap
- * setup and app updates. It's drawn on a glass screen in the 3D sky, in front of the page it was
+ * setup, app updates, and at the bottom the way into Troolies, the game. It's drawn on a glass screen in the 3D sky, in front of the page it was
  * opened from (`SettingsPanel`; the owner asked for this in December 2026).
  */
 export function SettingsBody() {
@@ -135,6 +136,9 @@ export function SettingsBody() {
 
         {server ? serverCard : null}
 
+        {/* The game, at the very bottom (the owner asked in December 2026 for it to be reached from here for now). */}
+        <TrooliesCard style={styles.game} />
+
         <View style={styles.footer}>
           <Text style={{ color: c.text3, fontSize: 13 }}>troonooz {Constants.expoConfig?.version ?? ""}. AI can be wrong: check the cited sources.</Text>
         </View>
@@ -152,6 +156,7 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   switchTitle: { marginBottom: 0, flex: 1 },
   gap: { marginTop: 14 },
+  game: { marginTop: 20 },
   status: { fontSize: 15, marginTop: 10 },
   footer: { marginTop: 18, alignItems: "center" },
 });

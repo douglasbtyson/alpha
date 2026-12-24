@@ -1,0 +1,41 @@
+import { useEffect, useRef } from "react";
+import { Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { useSciFi } from "../../lib/fonts";
+import { withAlpha } from "../../lib/glass";
+import { rankOf } from "../../lib/troolies/progress";
+import { MAX_TEXT, N, sciFi } from "./look";
+import { glide } from "./motion";
+
+/** Your rank and how far it is to the next one. With `from`, the bar fills from the points you had before. */
+export function RankBar({ points, from, width, still, delay = 0 }: { points: number; from?: number; width: number; still: boolean; delay?: number }) {
+  const loaded = useSciFi();
+  const r = rankOf(points);
+  const was = from === undefined ? r : rankOf(from);
+  // A rank just reached fills from its start.
+  const start = was.name === r.name ? was.share : 0;
+  const v = useRef(new Animated.Value(start)).current;
+  useEffect(() => {
+    glide(v, r.share, still || from === undefined ? 1 : 1200, Easing.inOut(Easing.cubic), delay).start();
+  }, [v, r.share, still, from, delay]);
+  return (
+    <View accessible accessibilityLabel={`Rank: ${r.name}. ${r.next ? `${r.left.toLocaleString("en-US")} points to ${r.next}.` : ""}`} style={{ width }}>
+      <View style={styles.row}>
+        <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[sciFi(loaded, 1), { color: N.hue.sky, fontSize: 13 }]}>
+          {r.name.toUpperCase()}
+        </Text>
+        <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={1} style={styles.left}>
+          {r.next ? `${r.left.toLocaleString("en-US")} to ${r.next}` : "Top rank"}
+        </Text>
+      </View>
+      <View style={styles.track}>
+        <Animated.View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width, borderRadius: 4, backgroundImage: `linear-gradient(90deg, ${N.hue.violet} 0%, ${N.hue.blue} 60%, ${N.hue.sky} 100%)`, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-width, 0], extrapolate: "clamp" }) }] }} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", marginBottom: 7, gap: 10 },
+  left: { color: N.text2, fontSize: 13.5, flexShrink: 1 },
+  track: { height: 8, borderRadius: 4, overflow: "hidden", backgroundColor: withAlpha("#ffffff", 0.12), boxShadow: `0px 0px 10px ${withAlpha(N.hue.blue, 0.35)}` },
+});

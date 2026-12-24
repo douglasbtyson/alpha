@@ -1,4 +1,5 @@
-"""Synthesizes troonooz's six sounds (no samples from anywhere): hum, pulse, boop, zap, warp, whoosh.
+"""Synthesizes troonooz's six sounds (no samples from anywhere): hum, pulse, boop, zap, warp, whoosh;
+and the sounds of its game, Troolies: right1 to right5, wrong, beam, burst, win.
 
 They are one starship (the owner asked in December 2026 for sounds that aren't cartoony and that
 belong together, like a Star Trek ship's): every one is built on the same engine note, 55 Hz, and
@@ -7,9 +8,12 @@ the same short echo of a ship's corridor after it. The hum is the engine at rest
 core throbbing while a review runs; the boop is the ship's computer answering on two of the engine's
 overtones; the zap is a console panel being touched; the warp is the engine surging as the view
 moves; and the whoosh (the name is kept from when it was rushing air) is a low, deep machine hum
-that swells as a screen opens or closes.
+that swells as a screen opens or closes. The game's are the same ship at play (docs/troolies.md): a
+right answer is the computer answering on two overtones, a step higher for each step of the streak
+(right1 to right5); a wrong one the engine sagging; the beam its core let out for a moment; the burst
+a thud through the deck with a scatter of glass; and the win the overtones lighting up one by one.
 
-Needs numpy. Writes hum.wav, pulse.wav, boop.wav, zap.wav, warp.wav and whoosh.wav into the folder given:
+Needs numpy. Writes hum.wav, pulse.wav, boop.wav, zap.wav, warp.wav, whoosh.wav and the game's into the folder given:
 
     python3 scripts/make-sounds.py /some/folder
 
@@ -18,7 +22,7 @@ The app plays boop.wav, zap.wav, warp.wav and whoosh.wav as they are, and the tw
     ffmpeg -i hum.wav -c:a aac -b:a 64k -ar 44100 -ac 1 hum.m4a
     ffmpeg -i pulse.wav -c:a aac -b:a 64k -ar 44100 -ac 1 pulse.m4a
 
-Then copy the six into mobile/assets/sounds. Their loudness in the app is SOUND in
+Then copy the six into mobile/assets/sounds, and the game's into mobile/assets/sounds/troolies. Their loudness in the app is SOUND in
 mobile/src/lib/soundPlan.ts, not here.
 """
 import sys, wave
@@ -28,11 +32,13 @@ out = sys.argv[1]
 SR = 44100
 rng = np.random.default_rng(58)
 
-def save(name, x, peak):
+def save(name, x, peak, half=False):
+    """`half`: at half the sample rate, for a file half the size (the game's: nothing in them is above 5 kHz)."""
+    if half: x = lowpass(x, 7000, 4.0)[::2]
     x = x / np.max(np.abs(x)) * peak
     pcm = (x * 32767).astype("<i2")
     with wave.open(f"{out}/{name}.wav", "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR // 2 if half else SR); w.writeframes(pcm.tobytes())
     print(name, f"{len(x)/SR:.2f}s", f"rms {20*np.log10(np.sqrt(np.mean(x**2))):.1f} dBFS")
 
 def looped_noise(n, lo, hi, tilt=1.0):
@@ -175,3 +181,64 @@ machine /= np.max(np.abs(machine))
 machine *= 1 + 0.18 * np.sin(2 * np.pi * 27.5 * t)
 whoosh = env * (machine + 0.35 * rumble(n))
 save("whoosh", corridor(whoosh), 0.5)
+
+# ==== Troolies, the game (docs/troolies.md). Kept after the six above, so theirs come out the same as ever. ====
+
+# ---- A right answer: the ship's computer, two overtones, a step higher for each step of the streak ----
+def reply(f, start, length, n, bright=0.10):
+    t = np.arange(n) / SR
+    tt = np.clip(t - start, 0, None)
+    env = swell(tt, 0.012, length, 0.085) * (t >= start)
+    return env * (np.sin(2 * np.pi * f * tt) + 0.5 * np.sin(2 * np.pi * (f + 1.4) * tt) + bright * np.sin(2 * np.pi * 2 * f * tt))
+
+for step, (low, high) in enumerate([(6, 8), (8, 10), (9, 12), (10, 16), (12, 18)], start=1):   # overtones of 55 Hz
+    n = int(SR * 0.46)
+    t = np.arange(n) / SR
+    x = 0.8 * reply(low * BASE, 0.0, 0.05, n) + reply(high * BASE, 0.085, 0.10, n)
+    x /= np.max(np.abs(x))
+    x += 0.22 * swell(t, 0.03, 0.16, 0.10) * engine(2 * BASE, n, 5, 1.4) / 3
+    save(f"right{step}", corridor(x), 0.55, half=True)
+
+# ---- A wrong one: the engine sags and catches itself ----
+n = int(SR * 0.60)
+t = np.arange(n) / SR
+f = 3 * BASE - 1.45 * BASE * (0.5 - 0.5 * np.cos(np.pi * np.clip(t / 0.36, 0, 1)))      # 165 Hz sinking to 85 Hz
+x = lowpass(engine(f, n, 9, 1.15, spread=1.2), 760)
+x = swell(t, 0.02, 0.24, 0.13) * (x / np.max(np.abs(x)) + 0.35 * rumble(n))
+x += 0.5 * np.exp(-t / 0.05) * np.sin(2 * np.pi * 2 * BASE * t)                          # and a bump underfoot
+save("wrong", corridor(x), 0.55, half=True)
+
+# ---- The beams: the core let out for a moment, a clean tone climbing two overtones with air around it ----
+n = int(SR * 0.42)
+t = np.arange(n) / SR
+f = 4 * BASE + 4 * BASE * np.clip(t / 0.10, 0, 1) ** 2                                   # 220 Hz to 440 Hz, then held
+x = lowpass(engine(f, n, 7, 0.95, spread=2.2), 2600)
+x = x / np.max(np.abs(x)) + 0.30 * looped_noise(n, 700, 3200, 0.8)
+x *= swell(t, 0.03, 0.20, 0.07) * (1 + 0.25 * np.sin(2 * np.pi * 55 * t))
+save("beam", corridor(x, tail=0.24, wet=0.14), 0.5, half=True)
+
+# ---- Something bursts: a thud through the deck, and glass scattering ----
+n = int(SR * 0.95)
+t = np.arange(n) / SR
+drop = 2 * np.pi * np.cumsum(BASE * (1.1 + 1.9 * np.exp(-t / 0.045))) / SR
+x = np.exp(-t / 0.17) * (np.sin(drop) + 0.45 * np.sin(2 * drop) + 0.25 * np.sin(3 * drop))
+x += 0.75 * np.exp(-t / 0.11) * rumble(n, 90, 900)
+glass = np.zeros(n)
+shards = np.random.default_rng(21)
+for _ in range(16):
+    at = 0.02 + 0.5 * shards.random() ** 1.7
+    f = BASE * shards.choice([18, 20, 24, 27, 32, 36, 40])                               # overtones again, high ones
+    tt = np.clip(t - at, 0, None)
+    glass += (t >= at) * np.exp(-tt / (0.03 + 0.07 * shards.random())) * np.sin(2 * np.pi * f * tt) * (0.4 + 0.6 * shards.random())
+x += 0.30 * glass / np.max(np.abs(glass))
+save("burst", corridor(x, tail=0.4, wet=0.2), 0.6, half=True)
+
+# ---- A flight well flown: the overtones light up one by one over the engine, and settle together ----
+n = int(SR * 1.9)
+t = np.arange(n) / SR
+x = np.zeros(n)
+for i, k in enumerate([4, 6, 8, 10, 12, 16]):
+    x += (0.95 - 0.09 * i) * reply(k * BASE, 0.115 * i, 0.95 - 0.115 * i, n, 0.08) * np.exp(-np.clip(t - 1.0, 0, None) / 0.35)
+x /= np.max(np.abs(x))
+x += 0.45 * swell(t, 0.4, 1.0, 0.3) * lowpass(engine(2 * BASE, n, 8, 1.2), 900) / 3
+save("win", corridor(x, tail=0.5, wet=0.2), 0.55, half=True)

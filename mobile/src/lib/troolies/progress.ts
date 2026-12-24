@@ -1,0 +1,258 @@
+/**
+ * What Troolies keeps on the iPhone: the stories you've uncovered (each a star in My Sky), your
+ * daily streak, points and rank, best scores, and which tricks catch you (docs/troolies.md). No React
+ * Native imports, so it is unit-tested; store.ts reads and writes it.
+ */
+import { daysBetween, type Met } from "./flight";
+import { parseFresh } from "./fresh";
+import { finalScore, landed, spheresLit, trickOf, type Mark, type Mode, type Run, type RushRun } from "./game";
+import { TRICK_IDS } from "./tricks";
+import type { Story, Trick } from "./types";
+
+/** A day's flight, once flown. */
+export interface DayResult {
+  score: number;
+  lit: number;
+  /** The flight's little picture for sharing, one mark for each stop. */
+  grid: string;
+}
+
+/** A flight left partway, to pick up where it was: a review finishing, or a phone call, never costs you one. */
+export type OpenFlight = Omit<Run, "stops"> & { ids: string[] };
+
+export interface Progress {
+  v: 1;
+  /** Every story met: how many times, how many right, and the last day. */
+  met: Record<string, Met>;
+  days: Record<string, DayResult>;
+  /** Days in a row with the day's flight flown, the last of them, and the most so far. */
+  streak: { n: number; last: string | null; best: number };
+  /** All the points ever earned: what the rank goes by. */
+  points: number;
+  best: { flight: number; rush: number; rushRight: number };
+  flights: number;
+  /** For each trick, how many times it was caught and how many times it got through. */
+  tricks: Partial<Record<Trick, [caught: number, missed: number]>>;
+  /** Which hints have been seen: a kind of stop shows how it's played the first time it's met. */
+  hints: Record<string, boolean>;
+  /** The flights left partway: today's, and a free one. */
+  open: Partial<Record<Mode, OpenFlight>>;
+  /** The last day's flight that landed, to look at its landing again. */
+  last: OpenFlight | null;
+  /** Your server's own stories that you uncovered, in full: they stay in your sky once their week is over. */
+  kept: Story[];
+}
+
+/** At most this many of the server's stories are kept: the newest. */
+export const MAX_KEPT = 150;
+
+export const EMPTY: Progress = {
+  v: 1,
+  met: {},
+  days: {},
+  streak: { n: 0, last: null, best: 0 },
+  points: 0,
+  best: { flight: 0, rush: 0, rushRight: 0 },
+  flights: 0,
+  tricks: {},
+  hints: {},
+  open: {},
+  last: null,
+  kept: [],
+};
+
+const num = (v: unknown, least = 0) => (typeof v === "number" && Number.isFinite(v) ? Math.max(least, v) : least);
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** What was kept, read back carefully: anything that isn't as expected is left out rather than breaking the game. */
+export function readProgress(text: string | null | undefined): Progress {
+  if (!text) return EMPTY;
+  let d: Partial<Progress>;
+  try {
+    d = JSON.parse(text) as Partial<Progress>;
+  } catch {
+    return EMPTY;
+  }
+  if (!d || typeof d !== "object") return EMPTY;
+  const met: Progress["met"] = {};
+  for (const [id, m] of Object.entries(d.met ?? {})) {
+    if (m && typeof m === "object") met[id] = { n: num(m.n, 1), ok: Math.min(num(m.ok), num(m.n, 1)), last: DAY.test(String(m.last)) ? m.last : "2026-12-24" };
+  }
+  const days: Progress["days"] = {};
+  for (const [day, r] of Object.entries(d.days ?? {})) {
+    if (DAY.test(day) && r && typeof r === "object") days[day] = { score: num(r.score), lit: Math.min(3, num(r.lit)), grid: typeof r.grid === "string" ? r.grid : "" };
+  }
+  const tricks: Progress["tricks"] = {};
+  for (const t of TRICK_IDS) {
+    const c = d.tricks?.[t];
+    if (Array.isArray(c)) tricks[t] = [num(c[0]), num(c[1])];
+  }
+  const last = d.streak?.last;
+  return {
+    v: 1,
+    met,
+    days,
+    streak: { n: num(d.streak?.n), last: typeof last === "string" && DAY.test(last) ? last : null, best: num(d.streak?.best) },
+    points: num(d.points),
+    best: { flight: num(d.best?.flight), rush: num(d.best?.rush), rushRight: num(d.best?.rushRight) },
+    flights: num(d.flights),
+    tricks,
+    hints: d.hints && typeof d.hints === "object" ? d.hints : {},
+    open: { ...openFrom("daily", d.open?.daily), ...openFrom("free", d.open?.free) },
+    last: d.last && d.last.at === d.last.ids?.length ? flightFrom("daily", d.last) : null,
+    kept: keptFrom(d.kept),
+  };
+}
+
+/** The server's stories you uncovered, checked like new ones. */
+function keptFrom(list: unknown): Story[] {
+  if (!Array.isArray(list)) return [];
+  const got = parseFresh({ claims: list.filter((s) => s?.kind === "claim"), trios: list.filter((s) => s?.kind === "trio") });
+  const at = new Map(list.map((s, i) => [String(s?.id), i]));
+  return [...got.claims, ...got.trios].sort((a, b) => (at.get(a.id) ?? 0) - (at.get(b.id) ?? 0)).slice(-MAX_KEPT);
+}
+
+/** A flight as it was kept, if what was kept of it makes sense. */
+function flightFrom(mode: Mode, o: OpenFlight | null | undefined): OpenFlight | null {
+  if (!o || typeof o !== "object" || !DAY.test(String(o.day))) return null;
+  const strings = Array.isArray(o.ids) && o.ids.length > 0 && o.ids.every((id) => typeof id === "string");
+  const marks = Array.isArray(o.marks) && o.marks.length === o.at && o.marks.every((m) => m && typeof m.id === "string" && typeof m.kind === "string");
+  const lit = Array.isArray(o.lit) && o.lit.length === 3;
+  if (!strings || !marks || !lit || !(o.at > 0 && o.at <= o.ids.length)) return null;
+  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks };
+}
+
+function openFrom(mode: Mode, o: OpenFlight | undefined): Partial<Record<Mode, OpenFlight>> {
+  const f = flightFrom(mode, o);
+  return f && f.at < f.ids.length ? { [mode]: f } : {};
+}
+
+/** A flight without its stories, only their ids: what's kept of it. */
+function packed(run: Run): OpenFlight {
+  const { stops, ...rest } = run;
+  return { ...rest, ids: stops.map((s) => s.id) };
+}
+
+/** What was kept, with its stories again; null when one of them is no longer here. */
+function unpacked(o: OpenFlight, find: (id: string) => Story | null): Run | null {
+  const stops = o.ids.map(find);
+  if (stops.some((s) => !s)) return null;
+  const { ids: _ids, ...rest } = o;
+  return { ...rest, stops: stops as Story[] };
+}
+
+/** Keeps where a flight has got to; once it has landed, there's nothing left to keep. */
+export function withOpen(p: Progress, run: Run): Progress {
+  const open = { ...p.open };
+  if (landed(run) || run.at === 0) delete open[run.mode];
+  else open[run.mode] = packed(run);
+  return { ...p, open };
+}
+
+/** The flight left partway, ready to go on: today's only on its day, and only while every one of its stories is still here. */
+export function resumed(p: Progress, mode: Mode, day: string, find: (id: string) => Story | null): Run | null {
+  const o = p.open[mode];
+  return !o || (mode === "daily" && o.day !== day) ? null : unpacked(o, find);
+}
+
+/** Today's flight once it has landed, to look at its landing again. */
+export function landedOn(p: Progress, day: string, find: (id: string) => Story | null): Run | null {
+  return p.last?.day === day ? unpacked(p.last, find) : null;
+}
+
+/** Days in a row as of `today`: yesterday's still counts until today is over. */
+export function streakNow(p: Progress, today: string): number {
+  if (!p.streak.last) return 0;
+  const gap = daysBetween(p.streak.last, today);
+  return gap <= 1 ? p.streak.n : 0;
+}
+
+function withMet(p: Progress, id: string, ok: boolean, day: string): Progress["met"] {
+  const m = p.met[id];
+  return { ...p.met, [id]: { n: (m?.n ?? 0) + 1, ok: (m?.ok ?? 0) + (ok ? 1 : 0), last: day } };
+}
+
+function withTrick(tricks: Progress["tricks"], story: Story | undefined, ok: boolean): Progress["tricks"] {
+  const t = story ? trickOf(story) : null;
+  if (!t) return tricks;
+  const [caught, missed] = tricks[t] ?? [0, 0];
+  return { ...tricks, [t]: ok ? [caught + 1, missed] : [caught, missed + 1] };
+}
+
+/** A stop's story has been told: it's a star in My Sky from now on, whether or not the answer was right. */
+export function afterStop(p: Progress, story: Story, ok: boolean, day: string): Progress {
+  const kept = story.fresh && !p.kept.some((s) => s.id === story.id) ? [...p.kept, story].slice(-MAX_KEPT) : p.kept;
+  return { ...p, met: withMet(p, story.id, ok, day), tricks: withTrick(p.tricks, story, ok), kept };
+}
+
+/** The flight has landed. The day's flight counts for the streak and keeps its first score; flown again, it's only for fun. */
+export function afterFlight(p: Progress, run: Run): Progress {
+  const score = finalScore(run);
+  const first = run.mode === "daily" && !p.days[run.day];
+  let streak = p.streak;
+  if (first) {
+    const n = streak.last && daysBetween(streak.last, run.day) === 1 ? streak.n + 1 : streak.last === run.day ? streak.n : 1;
+    streak = { n, last: run.day, best: Math.max(streak.best, n) };
+  }
+  return {
+    ...p,
+    streak,
+    days: first ? { ...p.days, [run.day]: { score, lit: spheresLit(run), grid: gridOf(run.marks) } } : p.days,
+    points: p.points + score,
+    best: { ...p.best, flight: Math.max(p.best.flight, score) },
+    flights: p.flights + 1,
+    last: first ? packed(run) : p.last,
+  };
+}
+
+/** A Rush is over: its stories met, its score kept if it's the best. */
+export function afterRush(p: Progress, r: RushRun, storyFor: (id: string) => Story | null, day: string): Progress {
+  let next: Progress = p;
+  for (const a of r.answered) {
+    const s = storyFor(a.id);
+    if (s) next = afterStop(next, s, a.ok, day);
+  }
+  return { ...next, points: next.points + r.score, best: { ...next.best, rush: Math.max(next.best.rush, r.score), rushRight: Math.max(next.best.rushRight, r.right) } };
+}
+
+/** The ranks, by points over time. */
+export const RANKS: readonly { at: number; name: string }[] = [
+  { at: 0, name: "Rookie" },
+  { at: 2_000, name: "Spotter" },
+  { at: 6_000, name: "Skeptic" },
+  { at: 14_000, name: "Fact Finder" },
+  { at: 28_000, name: "Myth Hunter" },
+  { at: 50_000, name: "Truth Seeker" },
+  { at: 85_000, name: "Lie Detector" },
+];
+
+/** Your rank, the next one, and how far along you are to it (0-1). */
+export function rankOf(points: number): { name: string; next: string | null; share: number; left: number } {
+  let i = 0;
+  while (i + 1 < RANKS.length && points >= RANKS[i + 1]!.at) i++;
+  const here = RANKS[i]!;
+  const next = RANKS[i + 1];
+  if (!next) return { name: here.name, next: null, share: 1, left: 0 };
+  return { name: here.name, next: next.name, share: (points - here.at) / (next.at - here.at), left: next.at - points };
+}
+
+/** The trick that gets through most often, once it has been met a few times; and the one you catch best. */
+export function habits(p: Progress): { weak: Trick | null; strong: Trick | null } {
+  const seen = TRICK_IDS.map((t) => ({ t, c: p.tricks[t]?.[0] ?? 0, m: p.tricks[t]?.[1] ?? 0 })).filter((x) => x.c + x.m >= 3);
+  const rate = (x: { c: number; m: number }) => x.m / (x.c + x.m);
+  const weak = [...seen].filter((x) => x.m >= 2 && rate(x) >= 0.4).sort((a, b) => rate(b) - rate(a) || b.m - a.m)[0];
+  const strong = [...seen].filter((x) => rate(x) <= 0.25).sort((a, b) => rate(a) - rate(b) || b.c - a.c)[0];
+  return { weak: weak?.t ?? null, strong: strong?.t ?? null };
+}
+
+/** A flight as a row of little pictures, for sharing: green for right, black for missed; Time Warp and The Big One have their own. */
+export function gridOf(marks: readonly Mark[]): string {
+  return marks
+    .map((m) => {
+      if (m.kind === "warp") return m.off === 0 ? "🎯" : m.ok ? "🟢" : "⚫";
+      if (m.kind === "trio") return m.ok ? "💥" : "⚫";
+      if (m.kind === "boss") return m.hits === 3 ? "🌟" : m.ok ? "🟢" : "⚫";
+      return m.ok ? "🟢" : "⚫";
+    })
+    .join("");
+}

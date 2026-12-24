@@ -1,0 +1,97 @@
+/**
+ * Troolies' stories (the owner asked for the game in December 2026; docs/troolies.md): the built-in
+ * ones are in deck.json, and your troonooz server can add this week's. No React Native imports, so
+ * everything in this folder except store.ts is unit-tested.
+ */
+
+/** How a story that isn't true fools people. */
+export type Trick = "old" | "swapped" | "ai" | "joke" | "half" | "numbers" | "quote" | "madeup" | "stretched" | "scam";
+
+/** What a story is about: its corner of My Sky. */
+export type Topic = "ai" | "photos" | "space" | "nature" | "science" | "tech" | "money" | "food" | "history" | "culture";
+
+/** The page that settles a story. */
+export interface Source {
+  name: string;
+  url: string;
+}
+
+interface Told {
+  id: string;
+  /** One emoji that pictures it. */
+  emoji: string;
+  topic: Topic;
+  /** The bold line once it's revealed: a small surprise. */
+  punch: string;
+  /** The true story, in a sentence or two. */
+  story: string;
+  source: Source;
+  /** The months it belongs to (1-12), for a story about a season; without them, all year. */
+  months?: number[];
+  /** Found by your troonooz server lately, not one of the built-in ones. */
+  fresh?: boolean;
+}
+
+/** Troo or Lie: one statement, true or false as worded. */
+export interface Claim extends Told {
+  kind: "claim";
+  say: string;
+  troo: boolean;
+  /** Only on a lie. */
+  trick?: Trick;
+  /** 1 most people get it, 2 a coin flip, 3 fools most people. */
+  level: 1 | 2 | 3;
+  /** When it happened, or first went around. */
+  year?: number;
+}
+
+/** Pop the Lie: one story, two true statements and one lie. */
+export interface Trio extends Told {
+  kind: "trio";
+  title: string;
+  says: { text: string; lie?: boolean }[];
+  trick: Trick;
+  level: 1 | 2 | 3;
+}
+
+/** Time Warp: when did this really happen? */
+export interface Warp extends Told {
+  kind: "warp";
+  say: string;
+  year: number;
+  /** The years on the dial. */
+  from: number;
+  to: number;
+}
+
+/** One question of The Big One. */
+export interface BossStep {
+  ask: string;
+  options: [string, string];
+  /** Which option is right (0 or 1). */
+  right: 0 | 1;
+  because: string;
+}
+
+/** The Big One: a famous misunderstood story told in three questions. */
+export interface Boss extends Told {
+  kind: "boss";
+  title: string;
+  intro: string;
+  steps: [BossStep, BossStep, BossStep];
+}
+
+export type Story = Claim | Trio | Warp | Boss;
+export type StopKind = Story["kind"];
+
+export interface Deck {
+  claims: Claim[];
+  trios: Trio[];
+  warps: Warp[];
+  bosses: Boss[];
+}
+
+/** What a story says in one line, for lists, the sky and sharing. */
+export function headlineOf(s: Story): string {
+  return s.kind === "trio" || s.kind === "boss" ? s.title : s.say;
+}

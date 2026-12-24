@@ -552,3 +552,11 @@ export interface StoryAnswer {
   finding: boolean;
   problem: string | null;
 }
+
+/** This week's stories for Troolies, as the server sends them (read carefully by lib/troolies/fresh.ts). */
+export interface TrooliesAnswer {
+  stories: { claims: unknown[]; trios: unknown[] };
+  /** When they were found; null before the first time. */
+  found_at: string | null;
+  finding: boolean;
+}

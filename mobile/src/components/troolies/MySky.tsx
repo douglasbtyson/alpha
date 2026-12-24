@@ -1,0 +1,382 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Animated, Easing, PanResponder, Pressable, SectionList, StyleSheet, Text, View } from "react-native";
+import { useSciFi } from "../../lib/fonts";
+import { withAlpha } from "../../lib/glass";
+import type { Layout } from "../../lib/troolies/layout";
+import type { Progress } from "../../lib/troolies/progress";
+import { GLOBE, constellation, cornerOf, cornerPose, overTurn, starNear, starSpot, starsApart, turnToFront } from "../../lib/troolies/space";
+import { TOPICS, TOPIC_IDS } from "../../lib/troolies/tricks";
+import { headlineOf, type Story, type Topic } from "../../lib/troolies/types";
+import { feel } from "./feel";
+import { GlassButton, Pane } from "./Glass";
+import { Close } from "./Hud";
+import { GOLD, LIE, MAX_TEXT, N, sciFi } from "./look";
+import { from01, glide, useArrive } from "./motion";
+import { Oo } from "./Oo";
+import { StoryBody, StoryRow, verdictOf } from "./StoryRow";
+
+/** A star that got past you: a warm amber, until you catch it another time. */
+const MISSED = "#f59e0b";
+const TAU = Math.PI * 2;
+
+interface Star {
+  story: Story;
+  /** Uncovered, and whether it was right more often than not. */
+  met: boolean;
+  ok: boolean;
+  corner: { lon: number; lat: number };
+  spot: { u: number; v: number };
+}
+
+/** Each topic's corner of the sky: its uncovered stories from the middle outward, in the order they were uncovered, then the ones still hidden. */
+export function cornersOf(stories: readonly Story[], met: Progress["met"]): { topic: Topic; stars: Star[]; lit: number }[] {
+  const order = new Map(Object.keys(met).map((id, i) => [id, i]));
+  return TOPIC_IDS.map((topic) => {
+    const corner = cornerOf(topic);
+    const mine = stories.filter((s) => s.topic === topic).sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9) || (a.id < b.id ? -1 : 1));
+    const stars = mine.map((story, i) => {
+      const m = met[story.id];
+      return { story, met: Boolean(m), ok: Boolean(m && m.ok * 2 >= m.n), corner, spot: starSpot(i, mine.length) };
+    });
+    return { topic, stars, lit: stars.filter((s) => s.met).length };
+  });
+}
+
+/**
+ * My Sky: a globe of stars to spin with a finger, one for each story, in ten corners by topic. The
+ * ones you've uncovered shine, each corner's joined up as a constellation; the rest are faint dust.
+ * Tap a star for its true story. Each corner is a flat patch laid on the sphere with our own math
+ * (`cornerPose`), so the whole globe turns on the phone's animation thread.
+ */
+export function MySky({ l, still, stories, progress, onHome, onFly }: { l: Layout; still: boolean; stories: Story[]; progress: Progress; onHome(): void; onFly(): void }) {
+  const loaded = useSciFi();
+  const corners = useMemo(() => cornersOf(stories, progress.met), [stories, progress.met]);
+  const all = useMemo(() => corners.flatMap((c) => c.stars), [corners]);
+  const lit = all.filter((s) => s.met).length;
+  const [picked, setPicked] = useState<Star | null>(null);
+  const [list, setList] = useState(false);
+
+  const top = l.hud.y + (l.small ? 44 : 56);
+  const bottom = l.next.y - (l.small ? 46 : 58);
+  const R = Math.min(l.cw * 0.455, (bottom - top) / 2 - 4);
+  const mid = { x: l.cx, y: (top + bottom) / 2 };
+
+  // How far it has turned, in turns. It drifts round by itself until you take hold of it.
+  const start = useMemo(() => {
+    const fullest = [...corners].sort((a, b) => b.lit - a.lit)[0]!;
+    return turnToFront(cornerOf(fullest.topic), 0) + 1;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const turn = useRef(new Animated.Value(start)).current;
+  const at = useRef(start);
+  const drift = () => {
+    if (still) return;
+    turn.stopAnimation();
+    Animated.loop(Animated.timing(turn, { toValue: at.current - 1, duration: GLOBE.turnMs, easing: Easing.linear, useNativeDriver: true })).start();
+  };
+  const driftRef = useRef(drift);
+  driftRef.current = drift;
+  useEffect(() => {
+    const id = turn.addListener(({ value }) => {
+      at.current = value;
+    });
+    driftRef.current();
+    return () => {
+      turn.removeListener(id);
+      turn.stopAnimation();
+    };
+  }, [turn]);
+
+  const pick = (s: Star | null) => {
+    setPicked(s);
+    if (!s) {
+      driftRef.current();
+      return;
+    }
+    feel.tap();
+    turn.stopAnimation();
+    const to = turnToFront(s.corner, at.current);
+    glide(turn, to, still ? 1 : 750, Easing.inOut(Easing.cubic)).start(({ finished }) => {
+      if (finished) at.current = to;
+    });
+  };
+  const live = useRef({ all, corners, pick, picked });
+  live.current = { all, corners, pick, picked };
+
+  const pan = useMemo(() => {
+    let from = 0;
+    let moved = false;
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 4,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => {
+        turn.stopAnimation();
+        from = at.current;
+        moved = false;
+      },
+      onPanResponderMove: (_e, g) => {
+        if (Math.abs(g.dx) > 5) moved = true;
+        if (!moved) return;
+        const v = from + g.dx / (TAU * R);
+        at.current = v;
+        turn.setValue(v);
+      },
+      onPanResponderRelease: (e, g) => {
+        if (moved) {
+          if (still) return;
+          // It keeps spinning, slows down, and drifts on.
+          Animated.decay(turn, { velocity: g.vx / (TAU * R), deceleration: 0.9965, useNativeDriver: true }).start(({ finished }) => {
+            if (finished && !live.current.picked) driftRef.current();
+          });
+          return;
+        }
+        const x = (e.nativeEvent.pageX - mid.x) / R;
+        const y = (e.nativeEvent.pageY - mid.y) / R;
+        const s = starNear(live.current.all, x, y, at.current * TAU, 0.15);
+        live.current.pick(s);
+      },
+      onPanResponderTerminate: () => driftRef.current(),
+    });
+  }, [turn, R, mid.x, mid.y, still]);
+
+  const rise = useArrive(still, 120, 700);
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      <Close l={l} label="Back to the start" onPress={onHome} />
+      <View pointerEvents="none" style={{ position: "absolute", left: l.left + 60, width: l.cw - 120, top: l.hud.y, height: l.hud.h, alignItems: "center", justifyContent: "center" }}>
+        <Text accessibilityRole="header" allowFontScaling={false} style={[sciFi(loaded, 2), { color: "#ffffff", fontSize: 17 }]}>
+          MY SKY
+        </Text>
+        <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: 13.5, marginTop: 2 }}>
+          {lit} of {all.length} uncovered
+        </Text>
+      </View>
+
+      {list ? (
+        <SkyList l={l} corners={corners} />
+      ) : (
+        <>
+          <Animated.View style={{ position: "absolute", left: mid.x - R, top: mid.y - R, width: R * 2, height: R * 2, opacity: rise, transform: [{ scale: from01(rise, 0.8, 1) }] }}>
+            <Globe R={R} />
+            {corners.map((c) => (
+              <Corner key={c.topic} {...c} R={R} turn={turn} picked={picked?.story.topic === c.topic ? picked.story.id : null} />
+            ))}
+          </Animated.View>
+          {/* A finger anywhere round the globe spins it. */}
+          <View
+            {...pan.panHandlers}
+            accessible
+            accessibilityRole="adjustable"
+            accessibilityLabel={`A globe of ${all.length} stars, ${lit} of them uncovered. Use the list button to read them.`}
+            style={{ position: "absolute", left: 0, right: 0, top: top - 20, height: bottom - top + 40 }}
+          />
+          <View pointerEvents="none" style={{ position: "absolute", left: l.left + 16, width: l.cw - 32, top: l.next.y - (l.small ? 32 : 38), flexDirection: "row", justifyContent: "center", gap: 16, opacity: picked ? 0 : 1 }}>
+            {lit ? (
+              <>
+                <Key color="#ffffff" text="You knew it" />
+                <Key color={MISSED} text="It got you" />
+                <Key color={withAlpha("#ffffff", 0.3)} text="Still hidden" />
+              </>
+            ) : (
+              <Text maxFontSizeMultiplier={1.15} style={styles.key}>
+                Every story you uncover lights a star.
+              </Text>
+            )}
+          </View>
+        </>
+      )}
+
+      {picked && !list ? <Picked key={picked.story.id} star={picked} l={l} still={still} onClose={() => pick(null)} onFly={onFly} /> : null}
+      {picked && !list ? null : (
+        <View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y }}>
+          <GlassButton
+            title={list ? "BACK TO THE GLOBE" : "SEE THE LIST"}
+            quiet
+            color={N.hue.violet}
+            onPress={() => {
+              feel.tap();
+              setPicked(null);
+              setList((v) => !v);
+            }}
+          />
+        </View>
+      )}
+    </View>
+  );
+}
+
+function Key({ color, text }: { color: string; text: string }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }} />
+      <Text maxFontSizeMultiplier={1.15} style={styles.key}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+/** The globe's glass: a faint round shine with three rings round it, seen from a little above. */
+function Globe({ R }: { R: number }) {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            borderRadius: R,
+            borderWidth: 1,
+            borderColor: withAlpha(N.hue.violet, 0.35),
+            backgroundImage: `radial-gradient(circle at 34% 24%, ${withAlpha("#c7d2fe", 0.2)} 0%, ${withAlpha("#4338ca", 0.12)} 34%, ${withAlpha("#0b1026", 0.5)} 78%, ${withAlpha("#818cf8", 0.24)} 100%)`,
+            boxShadow: `0px 0px ${Math.round(R * 0.3)}px ${withAlpha("#6366f1", 0.35)}`,
+          },
+        ]}
+      />
+      {[0.85, 0, -0.85].map((lat) => {
+        const a = Math.cos(lat) * R;
+        return <View key={lat} style={{ position: "absolute", left: R - a, top: R - Math.sin(lat) * Math.cos(GLOBE.tilt) * R - a, width: a * 2, height: a * 2, borderRadius: a, borderWidth: 1.5, borderColor: withAlpha("#a5b4fc", lat ? 0.13 : 0.2), transform: [{ scaleY: Math.sin(GLOBE.tilt) }] }} />;
+      })}
+    </View>
+  );
+}
+
+/** One topic's corner, laid flat on the globe: all its stars turn as one. */
+function Corner({ topic, stars, lit, R, turn, picked }: { topic: Topic; stars: Star[]; lit: number; R: number; turn: Animated.Value; picked: string | null }) {
+  const loaded = useSciFi();
+  const corner = cornerOf(topic);
+  const pose = useMemo(() => {
+    const p = Animated.modulo(turn, 1);
+    const num = (f: (p: ReturnType<typeof cornerPose>) => number) => p.interpolate(overTurn((yaw) => f(cornerPose(corner, yaw))));
+    const deg = (f: (p: ReturnType<typeof cornerPose>) => number) => {
+      const o = overTurn((yaw) => f(cornerPose(corner, yaw)));
+      return p.interpolate({ inputRange: o.inputRange, outputRange: o.outputRange.map((v) => `${((v * 180) / Math.PI).toFixed(3)}deg`) });
+    };
+    const near = (z: number) => 0.86 + 0.14 * Math.max(0, z);
+    return {
+      opacity: num((q) => Math.max(0, Math.min(1, (q.z - 0.2) / 0.34))),
+      transform: [
+        { translateX: num((q) => q.x * R) },
+        { translateY: num((q) => q.y * R) },
+        { rotate: deg((q) => (q.z > 0 ? q.turn : 0)) },
+        { skewX: deg((q) => (q.z > 0 ? Math.max(-1.2, Math.min(1.2, q.skew)) : 0)) },
+        { scaleX: num((q) => Math.max(0.03, q.sx) * near(q.z)) },
+        { scaleY: num((q) => Math.max(0.03, Math.abs(q.sy)) * near(q.z)) },
+      ],
+    };
+  }, [turn, R, corner.lon, corner.lat]); // eslint-disable-line react-hooks/exhaustive-deps
+  const on = stars.filter((s) => s.met);
+  const lines = useMemo(() => constellation(on.map((s) => s.spot)), [on.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Room for its stars, and its name just under them.
+  const reach = starsApart(stars.length) * Math.sqrt(stars.length + 0.5) * R + 12;
+  const box = Math.max(reach * 2, R * 0.9);
+  const c = box / 2;
+  const full = lit === stars.length && lit > 0;
+  return (
+    <Animated.View pointerEvents="none" style={{ position: "absolute", left: R - c, top: R - c, width: box, height: box, opacity: pose.opacity, transform: pose.transform }}>
+      {lines.map(({ a, b }) => {
+        const p = on[a]!.spot;
+        const q = on[b]!.spot;
+        const dx = (q.u - p.u) * R;
+        const dy = -(q.v - p.v) * R;
+        const long = Math.hypot(dx, dy);
+        return <View key={`${a}-${b}`} style={{ position: "absolute", left: c + ((p.u + q.u) / 2) * R - long / 2, top: c - ((p.v + q.v) / 2) * R - 0.6, width: long, height: 1.2, backgroundColor: withAlpha(full ? GOLD : "#c4b5fd", 0.5), transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }] }} />;
+      })}
+      {stars.map((s) => {
+        const size = s.met ? (s.ok ? 7.5 : 6.5) : 3;
+        const color = !s.met ? withAlpha("#c7d2fe", 0.55) : s.ok ? (full ? "#fff3c4" : "#ffffff") : MISSED;
+        const x = c + s.spot.u * R;
+        const y = c - s.spot.v * R;
+        const me = picked === s.story.id;
+        return (
+          <View key={s.story.id} style={{ position: "absolute", left: x - 9, top: y - 9, width: 18, height: 18, alignItems: "center", justifyContent: "center" }}>
+            {s.met || me ? <View style={{ position: "absolute", left: me ? -3 : 1, top: me ? -3 : 1, right: me ? -3 : 1, bottom: me ? -3 : 1, borderRadius: 12, backgroundColor: withAlpha(s.met && !s.ok ? MISSED : full ? GOLD : "#a5b4fc", me ? 0.35 : 0.22), borderWidth: me ? 1.5 : 0, borderColor: "#ffffff" }} /> : null}
+            <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />
+          </View>
+        );
+      })}
+      <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 1), { position: "absolute", left: -20, right: -20, top: c + reach - 2, textAlign: "center", color: withAlpha(full ? GOLD : lit ? "#e0e7ff" : "#a5b4fc", lit ? 0.95 : 0.6), fontSize: Math.max(9, R * 0.062) }]}>
+        {TOPICS[topic].sky.toUpperCase()}
+      </Text>
+    </Animated.View>
+  );
+}
+
+/** The star tapped: its true story, or, while it's still hidden, only what it's about. */
+function Picked({ star, l, still, onClose, onFly }: { star: Star; l: Layout; still: boolean; onClose(): void; onFly(): void }) {
+  const v = useArrive(still, 60, 420);
+  const { story } = star;
+  const verdict = verdictOf(story);
+  return (
+    <Animated.View style={{ position: "absolute", left: l.left + 14, width: l.cw - 28, bottom: Math.max(l.bottom, 12) + 4, opacity: from01(v, 0, 1), transform: [{ translateY: from01(v, 60, 0) }] }}>
+      <Pane color={!star.met ? N.hue.violet : star.ok ? N.hue.sky : MISSED} solid={0.93} pad={16}>
+        {star.met ? (
+          <>
+            <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start", marginBottom: 8, paddingRight: 26 }}>
+              <Text allowFontScaling={false} style={{ fontSize: 26 }}>
+                {story.emoji}
+              </Text>
+              <View style={{ flex: 1 }}>
+                <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.text2, fontSize: 15, lineHeight: 20 }}>
+                  {headlineOf(story)} <Text style={{ color: verdict.color, fontWeight: "800" }}>{verdict.text}</Text>
+                </Text>
+              </View>
+            </View>
+            <StoryBody story={story} />
+          </>
+        ) : (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingRight: 26 }}>
+            <Oo size={30} still={still} mood="wow" />
+            <Text maxFontSizeMultiplier={MAX_TEXT} style={{ flex: 1, color: "#ffffff", fontSize: 16.5, lineHeight: 22, fontWeight: "700" }}>
+              Still hidden: a story about {TOPICS[story.topic].name.toLowerCase() === "ai" ? "AI" : TOPICS[story.topic].name.toLowerCase()}.
+            </Text>
+          </View>
+        )}
+        {star.met ? null : <GlassButton title="FLY TO FIND IT" onPress={onFly} style={{ marginTop: 14 }} />}
+      </Pane>
+      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close this story" hitSlop={14} style={({ pressed }) => ({ position: "absolute", right: 12, top: 10, opacity: pressed ? 0.5 : 1, padding: 4 })}>
+        <Text allowFontScaling={false} style={{ color: N.text2, fontSize: 16, fontWeight: "800" }}>
+          ✕
+        </Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+/** The same stories as a list, by topic: to read down, and for VoiceOver. */
+function SkyList({ l, corners }: { l: Layout; corners: ReturnType<typeof cornersOf> }) {
+  const loaded = useSciFi();
+  const sections = corners.map((c) => ({ key: c.topic, topic: c.topic, lit: c.lit, of: c.stars.length, data: c.stars.filter((s) => s.met) })).filter((s) => s.of);
+  return (
+    <SectionList
+      style={{ position: "absolute", left: l.left, width: l.cw, top: l.hud.y + l.hud.h + 6, height: l.next.y - l.hud.y - l.hud.h - 16 }}
+      contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
+      sections={sections}
+      keyExtractor={(s) => s.story.id}
+      stickySectionHeadersEnabled={false}
+      initialNumToRender={12}
+      showsVerticalScrollIndicator={false}
+      renderSectionHeader={({ section }) => (
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", marginTop: 20 }}>
+          <Text accessibilityRole="header" maxFontSizeMultiplier={1.15} style={[sciFi(loaded, 1), { color: "#e0e7ff", fontSize: 13.5 }]}>
+            {TOPICS[section.topic].sky.toUpperCase()}
+          </Text>
+          <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: 14 }}>
+            {TOPICS[section.topic].name} · {section.lit} of {section.of}
+          </Text>
+        </View>
+      )}
+      renderItem={({ item }) => <StoryRow story={item.story} ok={item.ok} />}
+      renderSectionFooter={({ section }) =>
+        section.lit ? null : (
+          <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.text3, fontSize: 15, marginTop: 8 }}>
+            Nothing uncovered here yet.
+          </Text>
+        )
+      }
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  key: { color: N.text2, fontSize: 13.5, fontWeight: "600" },
+});

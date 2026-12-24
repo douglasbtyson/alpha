@@ -91,6 +91,9 @@ const dark: typeof light = {
 
 export type Colors = typeof light;
 
+/** The dark palette whatever the iPhone is set to, for Troolies (docs/troolies.md): deep space is always at night. */
+export const nightColors: Colors = dark;
+
 export function useColors(): Colors {
   return useColorScheme() === "dark" ? dark : light;
 }

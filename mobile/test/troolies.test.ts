@@ -1,0 +1,418 @@
+import { describe, expect, it } from "vitest";
+import { storiesOf, storyOf, withKinds } from "../src/lib/troolies/deck";
+import { FIRST_DAY, ROUTE, dailyFlight, dayOf, daysBetween, dealt, flightNumber, freeFlight, inPlayOrder, rushClaims, seedOf, shuffled, unstreaked, type Met } from "../src/lib/troolies/flight";
+import { RUSH, SCORE, answer, canRush, finalScore, landed, multiplier, quickness, rushAnswer, rushOver, spheresLit, startRun, startRush, stopDone, verdictOn, warpClose, warpPoints, type Run } from "../src/lib/troolies/game";
+import { layoutFor, trioTops, claimSize, COLUMN } from "../src/lib/troolies/layout";
+import { appOpacity, appScale, closeTroolies, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
+import { EMPTY, afterFlight, afterRush, afterStop, gridOf, habits, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen } from "../src/lib/troolies/progress";
+import { flightText, spheresText, storyText } from "../src/lib/troolies/share";
+import { GLOBE, NEAR_AT, WARP, constellation, cornerOf, cornerPose, flickSide, labeledYears, leanOf, makeShards, makeShells, nearness, overTurn, pointsPerYear, rolled, shellOpacity, starAt, starNear, starSpot, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
+import { TOPIC_IDS } from "../src/lib/troolies/tricks";
+import type { Claim, Deck, Trio } from "../src/lib/troolies/types";
+import { seeded } from "../src/lib/stars";
+
+const src = { name: "S", url: "https://s.example/a" };
+const told = (id: string) => ({ id, emoji: "🦈", topic: "nature" as const, punch: "P.", story: "The true story.", source: src });
+const claim = (i: number, over: Partial<Claim> = {}): Omit<Claim, "kind"> => ({ ...told(`c${i}`), say: `Claim ${i}.`, troo: i % 2 === 0, level: ((i % 3) + 1) as 1 | 2 | 3, ...(i % 2 ? { trick: "madeup" as const } : {}), ...over });
+const trio = (i: number): Omit<Trio, "kind"> => ({ ...told(`t${i}`), title: `Trio ${i}`, says: [{ text: "a" }, { text: "b", lie: true }, { text: "c" }], trick: "old", level: 2 });
+const many = <T>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
+const deck: Deck = withKinds({
+  claims: [...many(26, (i) => claim(i)), claim(90, { months: [12] }), claim(91, { months: [12] }), claim(92, { months: [10] })],
+  trios: many(9, trio),
+  warps: many(6, (i) => ({ ...told(`w${i}`), say: "When?", year: 1990, from: 1950, to: 2026 })),
+  bosses: many(5, (i) => ({ ...told(`b${i}`), title: `Boss ${i}`, intro: "I.", steps: many(3, () => ({ ask: "?", options: ["x", "y"], right: 1, because: "z" })) as never })),
+});
+const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+describe("picking a Troolies flight", () => {
+  it("counts flights by the iPhone's own calendar day", () => {
+    expect(dayOf(new Date(2026, 11, 24, 23, 59))).toBe("2026-12-24");
+    expect(daysBetween("2026-12-24", "2027-01-01")).toBe(8);
+    expect(daysBetween("2027-03-13", "2027-03-15")).toBe(2);
+    expect(flightNumber(FIRST_DAY)).toBe(1);
+    expect(flightNumber("2026-12-31")).toBe(8);
+    expect(flightNumber("2020-01-01")).toBe(1);
+  });
+  it("gives everyone the same flight each day, along the route, and a different one the next", () => {
+    const a = dailyFlight(deck, "2027-01-05");
+    expect(a.map((s) => s.kind)).toEqual([...ROUTE]);
+    expect(dailyFlight(deck, "2027-01-05").map((s) => s.id)).toEqual(a.map((s) => s.id));
+    expect(dailyFlight({ ...deck, claims: [...deck.claims].reverse() }, "2027-01-05").map((s) => s.id)).toEqual(a.map((s) => s.id));
+    expect(dailyFlight(deck, "2027-01-06").map((s) => s.id)).not.toEqual(a.map((s) => s.id));
+    expect(new Set(a.map((s) => s.id)).size).toBe(8);
+  });
+  it("goes through every story before one comes round again", () => {
+    const list = many(12, (i) => ({ id: `x${i}` }));
+    const seen = many(3, (n) => dealt(list, n, 4, "s")).flat();
+    expect(new Set(seen.map((s) => s.id)).size).toBe(12);
+    // Never the same story twice in one day, also where one round meets the next.
+    const odd = many(7, (i) => ({ id: `y${i}` }));
+    for (let n = 0; n < 60; n++) expect(new Set(dealt(odd, n, 4, "z").map((s) => s.id)).size).toBe(4);
+    expect(dealt([], 3, 2, "e")).toEqual([]);
+  });
+  it("never has four claims with the same answer, and puts easier ones first", () => {
+    for (let n = 0; n < 40; n++) {
+      const claims = dailyFlight(deck, addDays("2027-01-01", n)).filter((s): s is Claim => s.kind === "claim");
+      expect(claims).toHaveLength(4);
+      expect(new Set(claims.map((s) => s.troo)).size).toBe(2);
+      expect(claims.map((s) => s.level)).toEqual([...claims.map((s) => s.level)].sort());
+    }
+  });
+  it("keeps a season's stories for its season", () => {
+    const ids = (day: string) => dailyFlight(deck, day).map((s) => s.id);
+    expect(ids("2026-12-24").some((id) => id === "c90" || id === "c91")).toBe(true);
+    for (let n = 0; n < 60; n++) expect(ids(addDays("2027-01-01", n)).some((id) => ["c90", "c91", "c92"].includes(id))).toBe(false);
+  });
+  it("opens with this week's news when there is some, and at most two of its claims", () => {
+    const fresh = withKinds({ claims: many(5, (i) => claim(i, { id: `n${i}`, fresh: true })), trios: [{ ...trio(0), id: "nt", fresh: true }], warps: [], bosses: [] });
+    const f = dailyFlight(deck, "2027-02-01", fresh);
+    expect(f[0]!.fresh && f[1]!.fresh).toBe(true);
+    expect(f.filter((s) => s.kind === "claim" && s.fresh)).toHaveLength(2);
+    expect(f[2]!.id).toBe("nt");
+    expect(f.map((s) => s.kind)).toEqual([...ROUTE]);
+  });
+  it("flies free with stories you haven't met first, then ones you missed, and never spoils the day's", () => {
+    const met: Record<string, Met> = {};
+    for (let i = 0; i < 22; i++) met[`c${i}`] = { n: 1, ok: i === 3 ? 0 : 1, last: "2027-01-01" };
+    const day = new Set(dailyFlight(deck, "2027-01-05").map((s) => s.id));
+    const f = freeFlight(deck, met, 1, seeded(4), day);
+    expect(f.map((s) => s.kind)).toEqual([...ROUTE]);
+    expect(f.some((s) => day.has(s.id))).toBe(false);
+    const order = inPlayOrder(deck.claims, met, seeded(1)).map((s) => s.id);
+    expect(order.indexOf("c3")).toBeGreaterThan(order.indexOf("c25"));
+    expect(order.indexOf("c3")).toBeLessThan(order.indexOf("c4"));
+  });
+  it("lines up a Rush with never more than three of the same answer in a row", () => {
+    const list = rushClaims(deck, {}, 1, seeded(9));
+    expect(list.length).toBe(26);
+    expect(list.slice(0, 3).every((s) => s.level === 1)).toBe(true);
+    const same = many(6, (i) => withKinds({ claims: [claim(i * 2)], trios: [], warps: [], bosses: [] }).claims[0]!);
+    const other = withKinds({ claims: [claim(1), claim(3)], trios: [], warps: [], bosses: [] }).claims;
+    const out = unstreaked([...same, ...other]);
+    expect(out).toHaveLength(8);
+    expect(out.slice(0, 4).map((s) => s.troo)).toEqual([true, true, true, false]);
+  });
+  it("shuffles the same way for the same seed", () => {
+    expect(shuffled([1, 2, 3, 4, 5], seeded(3))).toEqual(shuffled([1, 2, 3, 4, 5], seeded(3)));
+    expect(seedOf("a")).not.toBe(seedOf("b"));
+    expect(storyOf(deck, "t3")?.kind).toBe("trio");
+    expect(storyOf(deck, "nope")).toBeNull();
+    expect(storiesOf(deck)).toHaveLength(29 + 9 + 6 + 5);
+  });
+});
+
+describe("Troolies' rules", () => {
+  const run = () => startRun("daily", "2027-01-05", dailyFlight(deck, "2027-01-05"));
+  it("multiplies a streak, up to ×5", () => {
+    expect([0, 1, 2, 3, 4, 6, 8, 20].map(multiplier)).toEqual([1, 1, 2, 2, 3, 4, 5, 5]);
+  });
+  it("puts a sphere out for a miss, the last one first, and lights one again after three in a row", () => {
+    let o = answer(run(), false, 0);
+    expect(o).toMatchObject({ lost: 2, points: 0, relit: null });
+    o = answer(o.run, false, 0);
+    expect(o.run.lit).toEqual([true, false, false]);
+    o = answer(o.run, true, 100);
+    o = answer(o.run, true, 100);
+    expect(o).toMatchObject({ points: 200, times: 2, relit: null });
+    o = answer(o.run, true, 100);
+    expect(o.relit).toBe(1);
+    expect(o.run.lit).toEqual([true, true, false]);
+    // The next one takes three more.
+    o = answer(o.run, true, 100);
+    expect(o.relit).toBeNull();
+    o = answer(answer(o.run, true, 100).run, true, 100);
+    expect(o.relit).toBe(2);
+    expect(spheresLit(o.run)).toBe(3);
+    // With all three lit, nothing to light, and the charge waits.
+    o = answer(answer(answer(o.run, true, 1).run, true, 1).run, true, 1);
+    expect(o.relit).toBeNull();
+    expect(answer(o.run, false, 0).run.charge).toBe(0);
+  });
+  it("never ends early, however many are missed", () => {
+    let r = run();
+    for (const _ of ROUTE) r = stopDone(answer(r, false, 0).run, { ok: false, points: 0 });
+    expect(landed(r)).toBe(true);
+    expect(finalScore(r)).toBe(0);
+    expect(r.marks).toHaveLength(8);
+    expect(stopDone(r, { ok: true, points: 5 })).toBe(r);
+    expect(verdictOn(r)).toMatch(/Now you know/);
+  });
+  it("adds a hundred for each sphere still lit", () => {
+    let r = run();
+    r = answer(r, true, 100).run;
+    expect(finalScore(r)).toBe(100 + 3 * SCORE.sphere);
+    expect(verdictOn(r)).toMatch(/Perfect/);
+  });
+  it("lets the quickness bonus drain only after there was time to read", () => {
+    expect(quickness(0)).toBe(1);
+    expect(quickness(SCORE.readMs)).toBe(1);
+    expect(quickness(SCORE.readMs + SCORE.drainMs / 2)).toBeCloseTo(0.5);
+    expect(quickness(60_000)).toBe(0);
+    expect(quickness(5_000, 200)).toBeGreaterThan(quickness(5_000, 40));
+  });
+  it("scores Time Warp by how near the guess is", () => {
+    expect(warpPoints(0, 60)).toBe(SCORE.warpExact);
+    expect(warpPoints(1, 60)).toBeGreaterThan(warpPoints(-5, 60));
+    expect(warpPoints(5, 60)).toBe(warpPoints(-5, 60));
+    expect(warpPoints(40, 60)).toBe(0);
+    expect(warpClose(2, 16)).toBe(true);
+    expect(warpClose(3, 16)).toBe(false);
+    expect(warpClose(9, 90)).toBe(true);
+  });
+  it("ends a Rush after three misses, and keeps what was missed", () => {
+    let r = startRush();
+    const yes = { id: "a", troo: true };
+    for (let i = 0; i < 3; i++) r = rushAnswer(r, yes, true).run;
+    expect(r.score).toBe(RUSH.point * (1 + 1 + 2));
+    expect(rushAnswer(r, yes, false)).toMatchObject({ ok: false, points: 0 });
+    for (let i = 0; i < 3; i++) {
+      expect(rushOver(r)).toBe(false);
+      r = rushAnswer(r, { id: `m${i}`, troo: false }, true).run;
+    }
+    expect(rushOver(r)).toBe(true);
+    expect(r.missed).toEqual(["m0", "m1", "m2"]);
+    expect(r.longest).toBe(3);
+    expect(canRush(deck)).toBe(true);
+    expect(canRush({ ...deck, claims: [] })).toBe(false);
+  });
+});
+
+describe("what Troolies keeps", () => {
+  const landedRun = (day: string, mode: "daily" | "free" = "daily"): Run => {
+    let r = startRun(mode, day, dailyFlight(deck, day));
+    while (!landed(r)) {
+      const kind = r.stops[r.at]!.kind;
+      const o = answer(r, true, 100);
+      r = stopDone(o.run, { ok: true, points: o.points, ...(kind === "boss" ? { hits: 3 } : {}), ...(kind === "warp" ? { off: 0 } : {}) });
+    }
+    return r;
+  };
+  it("counts days in a row, once a day", () => {
+    let p = afterFlight(EMPTY, landedRun("2027-01-05"));
+    expect(p.streak).toEqual({ n: 1, last: "2027-01-05", best: 1 });
+    const first = p.days["2027-01-05"]!;
+    expect(first.grid).toBe("🟢🟢💥🟢🎯🟢💥🌟");
+    p = afterFlight(p, landedRun("2027-01-05"));
+    expect(p.streak.n).toBe(1);
+    expect(p.days["2027-01-05"]).toEqual(first);
+    p = afterFlight(p, landedRun("2027-01-06"));
+    expect(p.streak.n).toBe(2);
+    expect(streakNow(p, "2027-01-06")).toBe(2);
+    expect(streakNow(p, "2027-01-07")).toBe(2);
+    expect(streakNow(p, "2027-01-08")).toBe(0);
+    p = afterFlight(p, landedRun("2027-01-09"));
+    expect(p.streak).toEqual({ n: 1, last: "2027-01-09", best: 2 });
+    // A free flight earns points but isn't the day's.
+    const free = afterFlight(EMPTY, landedRun("2027-01-05", "free"));
+    expect(free.days).toEqual({});
+    expect(free.streak.n).toBe(0);
+    expect(free.points).toBeGreaterThan(0);
+  });
+  it("keeps every story met, and which tricks get through", () => {
+    const lie = deck.claims.find((s) => s.trick)!;
+    let p = afterStop(EMPTY, lie, false, "2027-01-05");
+    p = afterStop(p, lie, false, "2027-01-06");
+    p = afterStop(p, lie, true, "2027-01-07");
+    expect(p.met[lie.id]).toEqual({ n: 3, ok: 1, last: "2027-01-07" });
+    expect(p.tricks.madeup).toEqual([1, 2]);
+    expect(habits(p)).toEqual({ weak: "madeup", strong: null });
+    for (let i = 0; i < 9; i++) p = afterStop(p, lie, true, "2027-01-08");
+    expect(habits(p)).toEqual({ weak: null, strong: "madeup" });
+    const troo = deck.claims.find((s) => s.troo)!;
+    expect(afterStop(EMPTY, troo, true, "2027-01-05").tricks).toEqual({});
+  });
+  it("adds a Rush to it", () => {
+    let r = startRush();
+    r = rushAnswer(r, deck.claims[1]!, true).run;
+    r = rushAnswer(r, deck.claims[2]!, true).run;
+    const p = afterRush(EMPTY, r, (id) => storyOf(deck, id), "2027-01-05");
+    expect(Object.keys(p.met)).toHaveLength(2);
+    expect(p.best).toMatchObject({ rush: 50, rushRight: 1 });
+    expect(p.points).toBe(50);
+  });
+  it("reads back what it kept, and shrugs off anything broken", () => {
+    const p = afterFlight(afterStop(EMPTY, deck.claims[1]!, false, "2027-01-05"), landedRun("2027-01-05"));
+    expect(readProgress(JSON.stringify(p))).toEqual(p);
+    expect(readProgress(null)).toBe(EMPTY);
+    expect(readProgress("{oops")).toBe(EMPTY);
+    expect(readProgress("7")).toBe(EMPTY);
+    expect(readProgress('{"met":{"a":{"n":-3,"ok":9,"last":5}},"days":{"x":{}},"streak":{"n":"no"},"tricks":{"old":[2]}}')).toMatchObject({
+      met: { a: { n: 1, ok: 1, last: "2026-12-24" } },
+      days: {},
+      streak: { n: 0, last: null, best: 0 },
+      tricks: { old: [2, 0] },
+    });
+  });
+  it("keeps a flight left partway, and picks it up where it was", () => {
+    let r = startRun("daily", "2027-01-05", dailyFlight(deck, "2027-01-05"));
+    const find = (id: string) => storyOf(deck, id);
+    expect(withOpen(EMPTY, r).open).toEqual({});
+    for (let i = 0; i < 3; i++) {
+      const o = answer(r, i !== 1, 100);
+      r = stopDone(o.run, { ok: i !== 1, points: o.points });
+    }
+    const p = readProgress(JSON.stringify(withOpen(EMPTY, r)));
+    expect(resumed(p, "daily", "2027-01-05", find)).toEqual(r);
+    // Not on another day, not when one of its stories has gone, and not once it has landed.
+    expect(resumed(p, "daily", "2027-01-06", find)).toBeNull();
+    expect(resumed(p, "daily", "2027-01-05", (id) => (id === r.stops[5]!.id ? null : find(id)))).toBeNull();
+    while (!landed(r)) r = stopDone(answer(r, true, 1).run, { ok: true, points: 1 });
+    expect(withOpen(p, r).open).toEqual({});
+    // Its landing can be looked at again that day.
+    const after = readProgress(JSON.stringify(afterFlight(withOpen(p, r), r)));
+    expect(landedOn(after, "2027-01-05", find)).toEqual(r);
+    expect(landedOn(after, "2027-01-06", find)).toBeNull();
+    expect(readProgress('{"open":{"daily":{"day":"2027-01-05","ids":["a"],"at":4,"lit":[1,1,1],"marks":[]},"free":7}}').open).toEqual({});
+    // A free flight can wait until another day.
+    const free = withOpen(EMPTY, { ...startRun("free", "2027-01-05", dailyFlight(deck, "2027-01-05")), at: 1, marks: [{ id: "x", kind: "claim", ok: true, points: 1 }] });
+    expect(resumed(free, "free", "2027-01-09", find)?.at).toBe(1);
+  });
+  it("ranks by points over time", () => {
+    expect(rankOf(0)).toMatchObject({ name: "Rookie", next: "Spotter", share: 0 });
+    expect(rankOf(2_000).name).toBe("Spotter");
+    expect(rankOf(RANKS.at(-1)!.at + 5)).toMatchObject({ name: "Lie Detector", next: null, share: 1 });
+    expect(RANKS.map((r) => r.at)).toEqual([...RANKS.map((r) => r.at)].sort((a, b) => a - b));
+  });
+  it("shares a flight without giving an answer away, and a story whole", () => {
+    expect(spheresText(2)).toBe("🔵🟢⚫");
+    expect(flightText("2026-12-25", { score: 1840, lit: 3, grid: "🟢⚫" }, 2)).toBe("Troolies flight 2 · 1,840 points\n🟢⚫\nSpheres 🔵🟢🟣\n2 days in a row");
+    expect(flightText("2026-12-24", { score: 90, lit: 0, grid: "⚫" }, 1)).not.toMatch(/in a row/);
+    expect(storyText(deck.claims[0]!)).toMatch(/It's true\.\n\nP\. The true story\.\n\nS: https/);
+    expect(storyText(deck.claims[1]!)).toMatch(/Not true\./);
+    expect(storyText(deck.warps[0]!)).toMatch(/1990/);
+    expect(gridOf([{ id: "a", kind: "warp", ok: false, points: 0, off: 20 }, { id: "b", kind: "boss", ok: true, points: 0, hits: 2 }, { id: "c", kind: "trio", ok: false, points: 0 }])).toBe("⚫🟢⚫");
+  });
+});
+
+describe("Troolies' sky", () => {
+  it("brings stars from far away to right past you at a steady speed", () => {
+    expect(nearness(0)).toBe(1);
+    expect(nearness(1)).toBeCloseTo(1 / (1 - WARP.deep));
+    expect(NEAR_AT[0]).toBe(0);
+    expect(NEAR_AT.at(-1)).toBe(1);
+    expect([...NEAR_AT].sort((a, b) => a - b)).toEqual([...NEAR_AT]);
+    expect(shellOpacity(0)).toBe(0);
+    expect(shellOpacity(0.5)).toBe(1);
+    expect(shellOpacity(1)).toBe(0);
+    const shells = makeShells();
+    expect(shells).toHaveLength(WARP.shells);
+    expect(shells).toEqual(makeShells());
+    for (const s of shells.flatMap((x) => x.stars)) {
+      expect(s.r).toBeGreaterThan(0.05);
+      expect(s.r).toBeLessThanOrEqual(1);
+    }
+  });
+  it("reads a flick, slow or fast, and lets you change your mind", () => {
+    expect(flickSide(-70, -40, 0, 0)).toBe(-1);
+    expect(flickSide(70, -40, 0, 0)).toBe(1);
+    expect(flickSide(12, -30, 0.9, -1.2)).toBe(1);
+    expect(flickSide(5, -160, 0, -1)).toBe(0);
+    expect(flickSide(20, 5, 0, 0)).toBe(0);
+    expect(flickSide(60, 160, 0, 0.2)).toBe(0);
+    expect(leanOf(-500)).toBe(-1);
+    expect(leanOf(0)).toBe(0);
+  });
+  it("spins the dial through the years, and never starts on the answer", () => {
+    expect(pointsPerYear(2000, 2026)).toBe(11);
+    expect(pointsPerYear(1900, 2026)).toBe(4.2);
+    expect(yearAfter(2000, -110, 11, 1990, 2026)).toBe(2010);
+    expect(yearAfter(2000, 9999, 11, 1990, 2026)).toBe(1990);
+    expect(startYear(1990, 2010, 2000)).not.toBe(2000);
+    expect(startYear(1990, 2010, 1995)).toBe(2000);
+    expect(labeledYears(1995, 2026)).toEqual([1995, 2000, 2005, 2010, 2015, 2020, 2025]);
+    expect(labeledYears(1901, 2000)).toEqual([1920, 1940, 1960, 1980, 2000]);
+  });
+  it("lays each topic's corner flat on the globe, and finds the star you tap", () => {
+    const stars = TOPIC_IDS.flatMap((topic) => many(32, (i) => ({ topic, i, corner: cornerOf(topic), spot: starSpot(i, 32) })));
+    // The patch's own math agrees with where the star really is on the sphere, near the middle of its corner.
+    const onSphere = (lon: number, lat: number, yaw: number) => {
+      const around = Math.cos(lat) * Math.cos(lon + yaw);
+      return { x: Math.cos(lat) * Math.sin(lon + yaw), y: -(Math.sin(lat) * Math.cos(GLOBE.tilt) - around * Math.sin(GLOBE.tilt)) };
+    };
+    for (const s of stars.filter((q) => q.i < 12))
+      for (const yaw of [-0.5, 0, 0.7]) {
+        const flat = starAt(s.corner, s.spot, yaw - s.corner.lon);
+        const real = onSphere(s.corner.lon + s.spot.u / Math.cos(s.corner.lat), s.corner.lat + s.spot.v, yaw - s.corner.lon);
+        expect(Math.hypot(flat.x - real.x, flat.y - real.y)).toBeLessThan(0.075);
+      }
+    // No two stars of a corner on top of each other, and no corner running into the next.
+    for (let a = 0; a < 32; a++) for (let b = a + 1; b < 32; b++) expect(Math.hypot(starSpot(a, 32).u - starSpot(b, 32).u, starSpot(a, 32).v - starSpot(b, 32).v)).toBeGreaterThan(0.055);
+    expect(Math.hypot(starSpot(59, 60).u, starSpot(59, 60).v)).toBeLessThanOrEqual(GLOBE.wide);
+    const it = stars[42]!;
+    const yaw = 0.2 - it.corner.lon;
+    const p = starAt(it.corner, it.spot, yaw);
+    expect(p.z).toBeGreaterThan(0.5);
+    expect(starNear(stars, p.x + 0.01, p.y, yaw, 0.12)).toBe(it);
+    expect(starNear(stars, 3, 3, yaw, 0.12)).toBeNull();
+    const turn = overTurn((y) => cornerPose(it.corner, y).x);
+    expect(turn.outputRange[0]).toBeCloseTo(turn.outputRange.at(-1)!);
+    // Turning to the front goes the short way round.
+    for (const topic of TOPIC_IDS) {
+      const t = turnToFront(cornerOf(topic), 3.3);
+      expect(Math.abs(t - 3.3)).toBeLessThanOrEqual(0.5);
+      expect(cornerPose(cornerOf(topic), t * Math.PI * 2).x).toBeCloseTo(0);
+      expect(cornerPose(cornerOf(topic), t * Math.PI * 2).z).toBeGreaterThan(0.6);
+    }
+    const lines = constellation(many(6, (i) => starSpot(i, 6)));
+    expect(lines).toHaveLength(5);
+    expect(lines.every((x) => x.a < x.b)).toBe(true);
+  });
+  it("bursts evenly all round", () => {
+    const shards = makeShards(16, 5);
+    expect(shards).toHaveLength(16);
+    expect(Math.abs(shards.reduce((s, p) => s + p.x, 0))).toBeLessThan(3);
+    expect(shards).toEqual(makeShards(16, 5));
+    expect(rolled(0, 100, 0)).toBe(0);
+    expect(rolled(0, 100, 1)).toBe(100);
+    expect(rolled(0, 100, 0.5)).toBeGreaterThan(50);
+  });
+  it("fits every iPhone and an iPad, with nothing on top of anything else", () => {
+    const phones = [
+      { w: 375, h: 667, top: 20, bottom: 0 },
+      { w: 375, h: 812, top: 50, bottom: 34 },
+      { w: 393, h: 852, top: 59, bottom: 34 },
+      { w: 440, h: 956, top: 62, bottom: 34 },
+      { w: 820, h: 1180, top: 24, bottom: 20 },
+    ];
+    for (const f of phones) {
+      const l = layoutFor(f);
+      expect(l.cw).toBeLessThanOrEqual(COLUMN);
+      expect(l.hud.y).toBeGreaterThanOrEqual(f.top);
+      expect(l.portal.y - l.portal.size / 2).toBeGreaterThan(l.route);
+      expect(l.portal.lie - l.portal.size / 2).toBeGreaterThanOrEqual(l.left);
+      expect(l.portal.troo + l.portal.size / 2).toBeLessThanOrEqual(l.left + l.cw);
+      expect(l.claim.y).toBeGreaterThan(l.portal.y + l.portal.size / 2);
+      expect(l.claim.h).toBeGreaterThan(200);
+      expect(l.bubble.y + l.bubble.size / 2).toBeLessThan(f.h - f.bottom);
+      expect(l.next.y + l.next.h).toBeLessThanOrEqual(f.h - f.bottom);
+      expect(l.stage.h).toBeGreaterThan(400);
+      const tops = trioTops(l, l.route + 120, 96);
+      expect(tops[2]! + 96).toBeLessThanOrEqual(l.next.y + l.next.h);
+      expect(tops[1]! - tops[0]!).toBeGreaterThanOrEqual(96 + 8);
+    }
+    expect(claimSize(88, false)).toBeLessThan(claimSize(30, false));
+  });
+});
+
+describe("flying into Troolies and back out", () => {
+  it("opens over the app, tells whoever is listening, and says nothing twice", () => {
+    let told = 0;
+    const stop = onTroolies(() => told++);
+    openTroolies();
+    openTroolies();
+    expect(trooliesOpen()).toBe(true);
+    closeTroolies();
+    closeTroolies();
+    stop();
+    openTroolies();
+    closeTroolies();
+    expect(told).toBe(2);
+  });
+  it("has the app rush past before the game shows", () => {
+    expect([appOpacity(0), appOpacity(1)]).toEqual([1, 0]);
+    expect([gameOpacity(0), gameOpacity(1)]).toEqual([0, 1]);
+    expect(appScale(0)).toBe(1);
+    expect(appScale(0.5)).toBeGreaterThan(1);
+    expect(appOpacity(0.5)).toBe(0);
+  });
+});

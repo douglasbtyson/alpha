@@ -1,0 +1,60 @@
+import { mix, withAlpha } from "../../lib/glass";
+import { SCI_FI } from "../../lib/fonts";
+import { nightColors } from "../../lib/theme";
+import type { StopKind } from "../../lib/troolies/types";
+
+/** Troolies' colors: troonooz's own, always at night (docs/troolies.md). */
+export const N = nightColors;
+
+/** True is green and a lie is rose, everywhere in the game; the words, the marks and the sides say so too, for anyone who can't tell them apart. */
+export const TROO = N.hue.green;
+export const LIE = "#fb7185";
+export const GOLD = "#fcd34d";
+export const OO = N.accent;
+
+/** The three spheres: blue, green and purple, as at the top of every page of troonooz. */
+export const SPHERE_COLORS = [N.hue.blue, N.hue.green, N.hue.violet] as const;
+
+/** The three capsules of Pop the Lie: the loading spheres' blue, sky and violet. Not green, which would look like a hint. */
+export const CAPSULE_COLORS = [N.hue.blue, N.hue.sky, N.hue.violet] as const;
+
+/** The sky's glow at each kind of stop: two colors for its far clouds. */
+export type Mood = "home" | StopKind | "rush" | "sky" | "landing";
+export const MOODS: Record<Mood, [string, string]> = {
+  home: ["#1d4ed8", "#0f766e"],
+  claim: ["#0e7490", "#1d4ed8"],
+  trio: ["#7c3aed", "#0e7490"],
+  warp: ["#b45309", "#7c3aed"],
+  boss: ["#be123c", "#6d28d9"],
+  rush: ["#0369a1", "#be185d"],
+  sky: ["#312e81", "#155e75"],
+  landing: ["#0f766e", "#6d28d9"],
+};
+
+/** The color each kind of stop goes by. */
+export const KIND_COLOR: Record<StopKind, string> = { claim: N.hue.sky, trio: N.hue.violet, warp: GOLD, boss: N.hue.rose };
+
+/** A lit sphere: bright at its top left, darker underneath, glowing in its own color. */
+export function ball(color: string, size: number, glow = 0.55) {
+  return {
+    width: size,
+    height: size,
+    borderRadius: size / 2,
+    backgroundColor: color,
+    backgroundImage: `radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.95) 0%, ${mix(color, "#ffffff", 0.35)} 16%, ${color} 46%, ${mix(color, "#000000", 0.55)} 100%)`,
+    boxShadow: `0px 0px ${Math.max(5, Math.round(size * glow))}px ${withAlpha(color, 0.75)}`,
+  };
+}
+
+/** The futuristic lettering once it has loaded, the system's own heavy letters until then. */
+export function sciFi(loaded: boolean, spacing = 2) {
+  return loaded ? { fontFamily: SCI_FI, letterSpacing: spacing } : { fontWeight: "900" as const, letterSpacing: spacing + 0.5 };
+}
+
+/** A soft glow around lettering. */
+export function glowText(color: string, radius = 10, alpha = 0.85) {
+  return { textShadowColor: withAlpha(color, alpha), textShadowOffset: { width: 0, height: 0 }, textShadowRadius: radius };
+}
+
+/** Lettering in the game grows with the iPhone's text size, but only this far, so nothing falls off the glass. */
+export const MAX_TEXT = 1.25;

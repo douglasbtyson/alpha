@@ -1,0 +1,232 @@
+/**
+ * Troolies' rules: points, the streak, the three spheres, and how far a flight has got
+ * (docs/troolies.md). No React Native imports, so it is unit-tested.
+ */
+import { storiesOf } from "./deck";
+import type { Claim, Deck, StopKind, Story, Trick } from "./types";
+
+export const SPHERES = 3;
+
+export const SCORE = {
+  /** Troo or Lie: right, and the most a quick answer adds. */
+  claim: 100,
+  claimQuick: 50,
+  /** Pop the Lie. */
+  trio: 200,
+  trioQuick: 100,
+  /** Time Warp: the most for being close, and for the exact year. */
+  warp: 300,
+  warpExact: 500,
+  /** The Big One: each question, and all three. */
+  boss: 150,
+  bossAll: 300,
+  /** Each sphere still lit at the end. */
+  sphere: 100,
+  /** This many right in a row lights a sphere again. */
+  relight: 3,
+  /** The quickness bonus starts to drain after a moment to read (ms), and is gone this long after that. */
+  readMs: 2600,
+  drainMs: 11_000,
+} as const;
+
+/** What a streak multiplies points by: ×1, then ×2 from two in a row, up to ×5. */
+export function multiplier(streak: number): number {
+  return Math.min(5, 1 + Math.floor(Math.max(0, streak) / 2));
+}
+
+/** How much of the quickness bonus is left (1-0) `ms` after the question could be read. Longer questions get longer to read. */
+export function quickness(ms: number, letters = 60): number {
+  const read = SCORE.readMs + Math.max(0, letters - 60) * 28;
+  return Math.max(0, Math.min(1, 1 - (ms - read) / SCORE.drainMs));
+}
+
+/** Points for a Time Warp guess `off` years from the answer on a dial `span` years wide. */
+export function warpPoints(off: number, span: number): number {
+  const d = Math.abs(off);
+  if (d === 0) return SCORE.warpExact;
+  return Math.round((SCORE.warp * Math.max(0, 1 - d / (span * 0.4))) / 10) * 10;
+}
+
+/** How near is near enough to keep the streak and the spheres: within a tenth of the dial, and never less than 2 years. */
+export function warpClose(off: number, span: number): boolean {
+  return Math.abs(off) <= Math.max(2, Math.round(span * 0.1));
+}
+
+/** One answer on a flight. */
+export interface Mark {
+  id: string;
+  kind: StopKind;
+  ok: boolean;
+  /** Points it earned, multiplier included. */
+  points: number;
+  /** For The Big One, how many of its three questions were right. */
+  hits?: number;
+  /** For Time Warp, how many years off. */
+  off?: number;
+}
+
+export type Mode = "daily" | "free";
+
+/** A flight under way. */
+export interface Run {
+  mode: Mode;
+  /** The day it's for (daily) or was flown on. */
+  day: string;
+  stops: Story[];
+  /** The stop it's at; `stops.length` once it's landed. */
+  at: number;
+  /** Which of the three spheres are lit, left to right. */
+  lit: [boolean, boolean, boolean];
+  /** Right answers in a row now, the most so far, and how many since a sphere was last lit again. */
+  streak: number;
+  longest: number;
+  charge: number;
+  score: number;
+  marks: Mark[];
+}
+
+export function startRun(mode: Mode, day: string, stops: Story[]): Run {
+  return { mode, day, stops, at: 0, lit: [true, true, true], streak: 0, longest: 0, charge: 0, score: 0, marks: [] };
+}
+
+/** What an answer did, for the screen to show. */
+export interface Outcome {
+  run: Run;
+  points: number;
+  times: number;
+  /** The sphere it put out or lit again (0-2), if it did. */
+  lost: number | null;
+  relit: number | null;
+}
+
+/** The sphere that goes out next: the rightmost still lit. */
+function nextOut(lit: Run["lit"]): number | null {
+  for (let i = SPHERES - 1; i >= 0; i--) if (lit[i]) return i;
+  return null;
+}
+/** The one lit again next: the leftmost that's out. */
+function nextLit(lit: Run["lit"]): number | null {
+  const i = lit.indexOf(false);
+  return i < 0 ? null : i;
+}
+
+/** One right or wrong answer's effect on the streak, the spheres and the score. `worth`: its points before the multiplier. */
+export function answer(run: Run, ok: boolean, worth: number): Outcome {
+  if (!ok) {
+    const lost = nextOut(run.lit);
+    const lit = run.lit.map((v, i) => v && i !== lost) as Run["lit"];
+    // A near miss on Time Warp still earns what it's worth, with no multiplier.
+    const points = Math.round(worth);
+    return { run: { ...run, lit, streak: 0, charge: 0, score: run.score + points }, points, times: 1, lost, relit: null };
+  }
+  const times = multiplier(run.streak + 1);
+  const points = Math.round(worth * times);
+  const streak = run.streak + 1;
+  let charge = run.charge + 1;
+  let relit: number | null = null;
+  let lit = run.lit;
+  if (charge >= SCORE.relight) {
+    relit = nextLit(lit);
+    if (relit !== null) {
+      lit = lit.map((v, i) => v || i === relit) as Run["lit"];
+      charge = 0;
+    }
+  }
+  return { run: { ...run, lit, streak, charge, longest: Math.max(run.longest, streak), score: run.score + points }, points, times, lost: null, relit };
+}
+
+/** Points on top, with no multiplier (all three of The Big One). */
+export function extra(run: Run, points: number): Run {
+  return { ...run, score: run.score + points };
+}
+
+/** The stop is done: its mark kept, and on to the next. */
+export function stopDone(run: Run, mark: Omit<Mark, "id" | "kind">): Run {
+  const s = run.stops[run.at];
+  if (!s) return run;
+  return { ...run, at: run.at + 1, marks: [...run.marks, { id: s.id, kind: s.kind, ...mark }] };
+}
+
+export const landed = (run: Run) => run.at >= run.stops.length;
+
+export const spheresLit = (run: Pick<Run, "lit">) => run.lit.filter(Boolean).length;
+
+/** The points the spheres still lit add on landing. */
+export function sphereBonus(run: Run): number {
+  return spheresLit(run) * SCORE.sphere;
+}
+
+/** The flight's final score. */
+export function finalScore(run: Run): number {
+  return run.score + sphereBonus(run);
+}
+
+/** One line on how the flight went, warm however it went. */
+export function verdictOn(run: Run): string {
+  const lit = spheresLit(run);
+  const missed = run.marks.filter((m) => !m.ok).length;
+  if (!missed) return "Perfect flight. Nothing got past you.";
+  if (lit === 3) return "All three spheres lit. Smooth landing.";
+  if (lit === 2) return "Strong flight. The lies are nervous.";
+  if (lit === 1) return "A bumpy ride, and you landed it.";
+  return "The lies flew well today. Now you know their moves.";
+}
+
+// Rush.
+
+export const RUSH = {
+  ms: 60_000,
+  misses: 3,
+  /** Points for each right one, before the multiplier. */
+  point: 50,
+  /** A right answer adds a little time, a wrong one takes some (ms). */
+  gainMs: 700,
+  loseMs: 2000,
+  /** Fewer than this many claims isn't a Rush. */
+  least: 12,
+} as const;
+
+/** Whether there are enough short claims for a Rush. */
+export function canRush(deck: Deck): boolean {
+  return deck.claims.length >= RUSH.least;
+}
+
+export interface RushRun {
+  right: number;
+  wrong: number;
+  streak: number;
+  longest: number;
+  score: number;
+  /** The claims missed, in order, and all those answered. */
+  missed: string[];
+  answered: { id: string; ok: boolean }[];
+}
+
+export const startRush = (): RushRun => ({ right: 0, wrong: 0, streak: 0, longest: 0, score: 0, missed: [], answered: [] });
+
+/** A Rush answer: 50 points times the streak's multiplier (one step for every three in a row, up to ×5). */
+export function rushAnswer(r: RushRun, claim: Pick<Claim, "id" | "troo">, said: boolean): { run: RushRun; ok: boolean; points: number; times: number } {
+  const ok = said === claim.troo;
+  const answered = [...r.answered, { id: claim.id, ok }];
+  if (!ok) return { run: { ...r, wrong: r.wrong + 1, streak: 0, missed: [...r.missed, claim.id], answered }, ok, points: 0, times: 1 };
+  const streak = r.streak + 1;
+  const times = rushTimes(streak);
+  const points = RUSH.point * times;
+  return { run: { ...r, right: r.right + 1, streak, longest: Math.max(r.longest, streak), score: r.score + points, answered }, ok, points, times };
+}
+
+export function rushTimes(streak: number): number {
+  return Math.min(5, 1 + Math.floor(streak / 3));
+}
+
+export const rushOver = (r: RushRun) => r.wrong >= RUSH.misses;
+
+/** Which tricks a deck's stories use, for the "spot the trick" count. */
+export function trickOf(s: Story): Trick | null {
+  return s.kind === "claim" ? (s.trick ?? null) : s.kind === "trio" ? s.trick : null;
+}
+
+/** How many stories there are to uncover. */
+export function deckSize(deck: Deck): number {
+  return storiesOf(deck).length;
+}

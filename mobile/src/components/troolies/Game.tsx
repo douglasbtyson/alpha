@@ -1,0 +1,185 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Animated, StyleSheet, View } from "react-native";
+import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
+import { withFresh, type Fresh } from "../../lib/troolies/fresh";
+import { dailyFlight, dayOf, freeFlight, rushClaims } from "../../lib/troolies/flight";
+import { canRush, startRun, type Run, type RushRun } from "../../lib/troolies/game";
+import { layoutFor, type Frame } from "../../lib/troolies/layout";
+import { afterFlight, afterRush, afterStop, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
+import { currentProgress, keepProgress, useProgress } from "../../lib/troolies/store";
+import type { Claim, Deck, Story } from "../../lib/troolies/types";
+import { ACT, Act } from "./Act";
+import { feel } from "./feel";
+import { Flight } from "./Flight";
+import { Home } from "./Home";
+import { Landing } from "./Landing";
+import type { Mood } from "./look";
+import { useLater } from "./motion";
+import { MySky } from "./MySky";
+import { Rush } from "./Rush";
+import { WarpSky, type SkyHandle } from "./WarpSky";
+
+/** The places in the game, all in the one sky. */
+type Place =
+  | { name: "home" }
+  | { name: "flight"; run: Run }
+  | { name: "landing"; run: Run; before: Progress; again?: boolean }
+  | { name: "rush"; claims: Claim[] }
+  | { name: "sky" };
+
+/** Stories without some of them: today's flight isn't spoiled by a Rush or a free flight before it. */
+function without(deck: Deck, ids: ReadonlySet<string>): Deck {
+  return { ...deck, claims: deck.claims.filter((s) => !ids.has(s.id)) };
+}
+
+/**
+ * Troolies, whole: one sky, and the places in it. You fly from one to the next (Act.tsx), the stars
+ * streaking past, and nothing ever slides or cuts. Everything uncovered, scored or left partway is
+ * kept as it happens (lib/troolies/store.ts), so leaving at any moment loses nothing.
+ */
+export function Game({ frame, still, fresh, onClose }: { frame: Frame; still: boolean; fresh: Fresh; onClose(): void }) {
+  const { w, h, top, bottom } = frame;
+  const l = useMemo(() => layoutFor({ w, h, top, bottom }), [w, h, top, bottom]);
+  const progress = useProgress();
+  const deck = useMemo(() => withFresh(BUILT_IN, fresh, progress.kept), [fresh, progress.kept]);
+  const [place, setPlace] = useState<Place>({ name: "home" });
+  const [n, setN] = useState(0);
+  const [leaving, setLeaving] = useState(false);
+  const [mood, setMood] = useState<Mood>("home");
+  const sky = useRef<SkyHandle>(null);
+  const later = useLater();
+
+  const find = (id: string): Story | null => storyOf(deck, id);
+  const today = dayOf(new Date());
+  const month = Number(today.slice(5, 7));
+  const daily = useMemo(() => dailyFlight(BUILT_IN, today, fresh), [today, fresh]);
+  const open = useMemo(() => resumed(progress, "daily", today, find), [progress, today, deck]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openFree = useMemo(() => resumed(progress, "free", today, find), [progress, today, deck]); // eslint-disable-line react-hooks/exhaustive-deps
+  const flown = Boolean(progress.days[today]);
+  const spoilers = useMemo(() => new Set(flown ? [] : (open?.stops ?? daily).map((s) => s.id)), [flown, open, daily]);
+
+  // Everything but the sky shakes when a lie gets through.
+  const shake = useRef(new Animated.Value(0)).current;
+  const jolt = () => {
+    if (still) return;
+    shake.setValue(1);
+    Animated.spring(shake, { toValue: 0, friction: 3.2, tension: 260, useNativeDriver: true }).start();
+  };
+
+  const moodOf = (p: Place): Mood => (p.name === "flight" ? (p.run.stops[p.run.at]?.kind ?? "landing") : p.name);
+  /** Flies on to another place: what's here rushes past, and the next comes out of the distance. */
+  const busy = useRef(false);
+  const go = (next: Place, hops = 1) => {
+    if (busy.current) return;
+    busy.current = true;
+    setLeaving(true);
+    feel.hop();
+    sky.current?.hop(hops);
+    setMood(moodOf(next));
+    later(
+      () => {
+        busy.current = false;
+        setPlace(next);
+        setN((k) => k + 1);
+        setLeaving(false);
+      },
+      still ? 210 : ACT.outMs + 40,
+    );
+  };
+  const home = () => go({ name: "home" });
+
+  const flyDaily = () => {
+    if (flown) {
+      const run = landedOn(progress, today, find);
+      if (run) go({ name: "landing", run, before: progress, again: true });
+      else flyFree();
+      return;
+    }
+    go({ name: "flight", run: open ?? startRun("daily", today, daily) }, 1.6);
+  };
+  const flyFree = () => go({ name: "flight", run: openFree ?? startRun("free", today, freeFlight(deck, currentProgress().met, month, Math.random, spoilers)) }, 1.6);
+  const rush = () => go({ name: "rush", claims: rushClaims(without(deck, spoilers), currentProgress().met, month, Math.random) }, 1.6);
+
+  const at = (
+    <Act key={n} l={l} leaving={leaving} still={still} here={place.name === "flight"}>
+      {place.name === "home" ? (
+        <Home
+          l={l}
+          still={still}
+          progress={progress}
+          today={today}
+          daily={open?.stops ?? daily}
+          open={open}
+          openFree={openFree}
+          uncovered={storiesOf(deck).filter((s) => progress.met[s.id]).length}
+          total={storiesOf(deck).length}
+          rush={canRush(without(deck, spoilers))}
+          onDaily={flyDaily}
+          onFree={flyFree}
+          onRush={rush}
+          onSky={() => go({ name: "sky" })}
+          onClose={onClose}
+        />
+      ) : place.name === "flight" ? (
+        <Flight
+          l={l}
+          first={place.run}
+          still={still}
+          hints={progress.hints}
+          onRun={(run) => keepProgress((p) => withOpen(p, run))}
+          onStop={(story, ok) => keepProgress((p) => ({ ...afterStop(p, story, ok, today), hints: { ...p.hints, [story.kind]: true } }))}
+          onHop={(kind) => {
+            sky.current?.hop();
+            setMood(kind ?? "landing");
+          }}
+          onShake={jolt}
+          onLand={(run) => {
+            const before = currentProgress();
+            keepProgress((p) => afterFlight(p, run));
+            setPlace({ name: "landing", run, before });
+            setN((k) => k + 1);
+          }}
+          onLeave={home}
+        />
+      ) : place.name === "landing" ? (
+        <Landing l={l} still={still} run={place.run} before={place.before} progress={progress} again={place.again} onAgain={flyFree} onHome={home} />
+      ) : place.name === "rush" ? (
+        <Rush
+          l={l}
+          still={still}
+          claims={place.claims}
+          best={progress.best.rush}
+          onHop={() => sky.current?.hop()}
+          onShake={jolt}
+          onOver={(r: RushRun) => keepProgress((p) => afterRush(p, r, find, today))}
+          onAgain={rush}
+          onHome={home}
+          find={find}
+        />
+      ) : (
+        <MySky l={l} still={still} stories={storiesOf(deck)} progress={progress} onHome={home} onFly={flyFree} />
+      )}
+    </Act>
+  );
+
+  // The first time in, the stars are already moving.
+  useEffect(() => {
+    const t = setTimeout(() => sky.current?.hop(1.4), 60);
+    return () => clearTimeout(t);
+  }, []);
+
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <WarpSky ref={sky} w={w} h={h} far={l.far} mood={mood} still={still} />
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          { transform: [{ translateX: shake.interpolate({ inputRange: [-1, 1], outputRange: [-13, 13] }) }, { rotate: shake.interpolate({ inputRange: [-1, 1], outputRange: ["-0.7deg", "0.7deg"] }) }] },
+        ]}
+        pointerEvents="box-none"
+      >
+        {at}
+      </Animated.View>
+    </View>
+  );
+}
