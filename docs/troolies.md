@@ -26,6 +26,7 @@ reach the true story at the end.
 
 **Heat.** Two right in a row and everything pays double, up to five times. You see it before you read it:
 the bubble grows a tail of light, then sparks, then fire, and at ×5 it burns gold (`HEAT` in `Heat.tsx`).
+It's the only thing that multiplies points, and there is no clock on a flight: speed belongs to Rush.
 
 **Gold is right, violet is wrong. Green and rose only ever mean troo and lie.** Someone who called a lie
 a lie got it right, so nothing about winning may be drawn in the lie's color (`WON`, `LOST` in `look.ts`).
@@ -33,6 +34,10 @@ a lie got it right, so nothing about winning may be drawn in the lie's color (`W
 ## A flight
 
 About three minutes and seven or eight stops, the same for everyone each day. Four kinds of stop:
+
+(The very first flight is the game at its plainest: six stops, starting with a Troo or Lie, with no star,
+no planet's rule and one Big One (`gently` in `flight.ts`). The star comes with the second flight, and the
+way to a look you still need with the third.)
 
 | Round | What you do |
 | --- | --- |
@@ -59,62 +64,92 @@ Claude (`src/server/troolies-pictures.ts`, `GET /api/troolies/picture`, kept in
 `data/troolies-pictures.json`). Logos, icons and stand-ins don't count as photos, and neither does
 anything small. With no photo, no server or no connection, the card is as it was, with its emoji.
 
-**The gold star.** You carry one star a flight, for the Troo or Lie you're surest of: put it on before you
-answer. Right pays 400 more, and it grows with every one you hold it past (700, 1,000, 1,500), so there's
-a reason to wait and a risk in waiting; wrong burns it. The last claim of the flight says it's the last
-chance to use it (`star` in `SCORE`, `canStar`, `lastStar`).
+**The gold star.** You carry one star a flight (two on Saturn), for the Troo or Lie you're surest of: put
+it on before you answer. Right pays 400 more, and it grows with every one you hold it past (700, 1,000,
+1,500), so there's a reason to wait and a risk in waiting; wrong burns it. The last claim of the flight
+says it's the last chance to use it (`star` in `SCORE`, `canStar`, `lastStar`).
 
-**Oo's tips.** Once a flight, after your first ever, Oo whispers which it is, and as often as not it's
-bluffing. When it bluffs, its eyes dart to the portal that's right; catch the bluff and it pays 300
-(`tipsFor`, `Whisper.tsx`). In the game only: nothing Oo says here is what a review says.
+**Oo's tips.** Once a flight, Oo whispers which it is, and as often as not it's bluffing. When it bluffs,
+its eyes dart to the portal that's right; catch the bluff and it pays 300 (`tipsFor`, `Whisper.tsx`). On
+your very first flight it's always a bluff: that's how you get to know Oo. In the game only: nothing Oo
+says here is what a review says.
+
+**Stump a friend.** Every true story can be sent as a question, without its answer; tapped again, once
+they've guessed, it sends the answer (`Stump.tsx`, `askText` and `answerText` in `share.ts`). What's
+shared from a landing carries a question too, the one that fooled you, and never its answer (`dareOf`).
 
 **Rematches.** A story that has fooled you every time comes back first in a Free Flight on a later day,
 marked REMATCH ("This one got you last time."), and beating it is stamped REVENGE (`isRematch`).
 
 **The landing.** Oo lands with you (`Pilot.tsx`): two bows for a perfect flight, crooked and smoking after a
-crash. Then your score against your best, what fooled you, how near the next look for Oo is, and
-tomorrow's planet, with its Big One by name.
+crash. Then your score against your best, what fooled you, and tomorrow's planet, with its Big One by
+name and how long until it's there (`Coming.tsx`). After the day's flight the way on is home: the title
+screen then shows tomorrow in FLY's place, so the day's flight is something to come back for, and Free
+Flight and Rush are beside it for anyone who wants more now.
 
 ## Every day has its planet
 
 The days of the week are named after the Sun, the Moon and five planets, so each day's flight goes to
 its own, with its own colors, its own route (which stops, in which order: `ROUTES`), and one thing that's
-different there:
+different there. It changes what you know or what you carry, never what an answer pays:
 
 | Day | Its name here | What's different |
 | --- | --- | --- |
 | Sunday | SUN DAY | Oo is sunstruck: it whispers on every Troo or Lie, and some are bluffs. Watch its eyes. |
-| Monday | MOON DAY | The dark side: no lights but Oo's, and streaks climb twice as fast. |
-| Tuesday (Mars) | TROOSDAY | Every troo called right pays double. |
-| Wednesday (Mercury) | WHENSDAY | Two Time Warps, both paying double. |
+| Monday | MOON DAY | It starts in the dark, and every right answer lights a sphere. |
+| Tuesday (Mars) | TROOSDAY | Oo can't tell a lie: it whispers twice, and it's true both times. |
+| Wednesday (Mercury) | WHENSDAY | Two Time Warps. |
 | Thursday (Jupiter) | THOR'S DAY | Lightning strikes twice: two Big Ones. |
-| Friday (Venus) | LIE-DAY | Every lie caught pays double, and there are more to pop. |
-| Saturday (Saturn) | SATURN DAY | The gold star pays double. |
+| Friday (Venus) | LIE-DAY | Oo does nothing but lie: two whispers, both bluffs. |
+| Saturday (Saturn) | SATURN DAY | Two gold stars. |
 
-It's said under FLY, as the flight starts, and again at the one stop it's about; on Troosday and Lie-day
-the portal it's about wears a ×2. It never says which answer is right: nothing about a claim's worth
-shows before it's answered. A first flight has none of it (there's enough to take in). A Free Flight goes
-back to a planet you've flown on its day, or out into open space (`freePlanet`). All of it is one table and
-a few short functions in `days.ts`. Flying on all seven days earns Oo a ring like Saturn's.
+It's said under FLY and as the flight starts. A Free Flight goes back to a planet you've flown on its day,
+or out into open space (`freePlanet`). All of it is one table and a few short functions in `days.ts`.
+Flying on all seven days earns Oo a ring like Saturn's.
 
 ## Beside the daily flight
 
 - **Free Flight**: as many as you like, stories you haven't seen first, then ones you missed.
 - **Rush**: a minute on the clock, swipe left for a lie and right for troo; three misses end it. The clock
-  stands still while a story's punch line shows, big. It starts again at once, and its end shows the
-  best of what you just learned.
+  stands still while a story's punch line shows, big. It deals mostly stories you've met, the ones that
+  fooled you first, and one new one in four (`rushClaims`), so it's about how much of it stuck, and doesn't
+  use up the flights' stories. It starts again at once, and its end shows the best of what you just learned.
 - **My Sky**: every true story you've uncovered is a star in a globe you can spin, each subject a
   constellation. Tap a star to read it again or share it. **Tap a constellation's name to fly there**: a
   flight all about that subject, as far as there are stories (`steered`). A star still hidden says which
   of this week's flights it's on, or **Fly to find it** takes you to its corner (`fliesOn`, `aboard`). A
   free flight already under way turns that way and keeps its score.
 - **Hunt one**: from Oo's Looks and the landing, a flight with one of the kind of lie you still need
-  hidden somewhere along the way (`quarry`, `HuntPill.tsx`).
+  hidden somewhere along the way (`quarry`, `HuntPill.tsx`). Like flying to a constellation, it's always a
+  new flight.
+
+## Lie to the Table
+
+For a room full of people and one phone (`table.ts`, `Table.tsx`): two to eight of you, from the pill
+under the three spheres on the title screen, there once you've flown a flight.
+
+1. **Everybody picks a hat**, one of Oo's looks: you're the Pirate, the Clown, or on Christmas Eve, Santa.
+   No names to type.
+2. **The phone goes to the Pirate**, who sees three things on one subject, two troo and one lie, and holds a
+   button to see which is the lie; it only shows while it's held. Oo says how to read them: "Read them like
+   a movie trailer.", "Whisper one. Don't say why."
+3. **All three are read out loud**, with a straight face. Three, two, one: fingers up, for the one you don't
+   believe. Oo burns the lie, with the phone turned to the table.
+4. **Who fell for it?** Tap their hats. Then the true story, and what's behind the two true ones, and the
+   phone goes on.
+5. **The biggest liar gets the crown**, and whoever was hardest to fool gets a mention. Two people lie three
+   times each, three people twice, four or more once (`lapsFor`), and Play Again deals new ones.
+
+The stories are the deck's own Troo or Lies, so nothing had to be written for it: one lie and two true
+ones from the same subject, never the ones in the coming days' flights, and the ones nobody has met first
+(`dealTable`). They're in My Sky afterward, without counting as right or wrong, and none of it changes
+your points or your streak. A table left with the ✕ goes on where it was (until the app is closed). The
+iPhone's screen stays on while it's open.
 
 ## Scoring
 
-- Troo or Lie: 100, plus up to 50 for speed. Pop the Lie: 200, plus up to 100. Time Warp: up to 300 by
-  closeness, 500 for the exact year. The Big One: 150 a question, plus the bomb's 300 or 900.
+- Troo or Lie: 100. Pop the Lie: 200. Time Warp: up to 300 by closeness, 500 for the exact year. The Big
+  One: 150 a question, plus the bomb's 300 or 900.
 - A streak multiplies: ×2 from two in a row, up to ×5. The star's and a bluff's points aren't multiplied.
   Each sphere still lit at the end adds 500.
 - Rush starts with 60 seconds; right adds a little time and wrong takes some.
@@ -168,7 +203,8 @@ names; never unkind about people who believed it.
 meant troo and "first", "only" and "officially" meant lie. The statements were rewritten so that guessing
 from the words alone is barely better than a coin flip (59%; it was 65%), and The Big One's wrong answers
 are now as odd as the right ones. When adding stories, write the lies with the same care for detail as
-the true ones, and keep them certainly wrong.
+the true ones, and keep them certainly wrong. **So can its picture**: the emoji in the bubble shows what the
+story is about, never how it ends (no 🚫, and no 🤖 on a video that turns out to be AI's).
 
 A Pop the Lie's story is about its lie, and each true statement can carry a `note` with its own short
 "wait, really?". `ours` marks a lie that was written for the game and isn't one that went around: its
@@ -242,6 +278,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `types.ts`, `deck.json`, `deck.ts`, `tricks.ts` | The stories, their form, and the tricks and topics |
 | `flight.ts` | Which stories a flight stops at: the day's, a free one, one to a constellation, a Rush |
 | `game.ts` | The rules: points, the streak, the spheres, the star, Oo's tips, how far a flight has got. All the numbers are at the top, in `SCORE` and `RUSH` |
+| `table.ts` | Lie to the Table: the hats, dealing the turns, and who fooled whom |
 | `days.ts` | Each day's planet: its name, its route, and what's different there |
 | `progress.ts`, `store.ts` | What's kept on the iPhone, and keeping it |
 | `fresh.ts`, `useFresh.ts` | This week's stories from the server |
@@ -260,13 +297,14 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `TrooliesCard.tsx` | The way in, at the bottom of Settings (`SettingsBody.tsx`). `troonooz://troolies` opens it too |
 | `WithTroolies.tsx` | Flying in through the app and back out of it, around everything (`_layout.tsx`) |
 | `Game.tsx` | The game: one sky and the places in it |
-| `Home.tsx`, `Planet.tsx`, `Title.tsx`, `RankBar.tsx` | The title screen |
+| `Home.tsx`, `Planet.tsx`, `Title.tsx`, `RankBar.tsx`, `Coming.tsx` | The title screen, and tomorrow's flight on it |
 | `Flight.tsx`, `Hud.tsx`, `Act.tsx` | A flight, the row at its top, and how a place arrives and passes |
-| `ClaimRound.tsx`, `TrioRound.tsx`, `WarpRound.tsx`, `BossRound.tsx`, `round.ts`, `clock.ts` | The four kinds of stop |
+| `ClaimRound.tsx`, `TrioRound.tsx`, `WarpRound.tsx`, `BossRound.tsx`, `round.ts` | The four kinds of stop |
 | `flick.ts`, `Heat.tsx`, `GoldStar.tsx`, `StarBadge.tsx`, `Whisper.tsx`, `Poke.tsx` | Throwing the bubble, how it burns on a streak, the star, Oo's tips, and poking Oo |
 | `Reveal.tsx`, `RealPicture.tsx`, `photos.ts` | The true story, and its real picture |
-| `Landing.tsx`, `Pilot.tsx`, `HuntPill.tsx`, `StoryRow.tsx` | The landing, Oo on it, "hunt one", and a story in a list |
-| `Rush.tsx`, `RushEnd.tsx`, `MySky.tsx`, `Looks.tsx` | Rush and its end, My Sky, and Oo's looks |
+| `Landing.tsx`, `Pilot.tsx`, `HuntPill.tsx`, `StoryRow.tsx`, `Stump.tsx` | The landing, Oo on it, "hunt one", a story in a list, and "Stump a friend" |
+| `Rush.tsx`, `RushEnd.tsx`, `clock.ts`, `MySky.tsx`, `Looks.tsx` | Rush, its end and its clock, My Sky, and Oo's looks |
+| `Table.tsx` | Lie to the Table, from the hats to the crown |
 | `Oo.tsx`, `Wear.tsx`, `NewLooks.tsx` | Oo, what it wears, and a new look being earned |
 | `Glass.tsx`, `Portal.tsx`, `Bubble.tsx`, `Beams.tsx`, `Burst.tsx`, `BigType.tsx`, `Night.tsx`, `TopFade.tsx`, `WarpSky.tsx` | What it's all made of |
 | `feel.ts`, `look.ts`, `motion.ts` | Touch and sound together; colors and lettering; movement |
@@ -312,6 +350,19 @@ losing without a laugh, a landing with nothing to come back for, and words that 
 its own route, the star grew, Oo began to whisper and bluff, and The Big One became a dare. **A busy
 parent** liked the punch lines and doubted they'd remember it in two weeks, down in Settings. **A
 12-year-old** ("really fun, with school in the middle") asked to see the real pictures, and now can.
+
+**Someone who plays now and then** (34) retold three of the stories right the next day, loved the lasers, the
+bomb and the bluffs, and said: "The jokes are great, the rules pile up too fast, and what it sends my
+friends is useless." So the clock and the days that paid double went, the first flight lost everything but
+the game itself, and a friend gets a question instead of the answer.
+
+**A second critic** played a week of it: "I'd come back tomorrow. I doubt I'd be here in week four, because
+its best trick is hidden and it gives away its whole supply." So Oo's bluffing starts on the very first
+flight, the day's flight ends at home with tomorrow's on show, Rush stopped using up new stories, and the
+round they asked for, Lie to the Table, was built. Their marks: the flick and its answer 9 out of 10, juice and
+humor 9, what's learned 9, stakes 7, reasons to come back 6, variety 6, clarity 5. Not to be touched, they
+said: the flick and the two-second answer, gold for right and violet for wrong, the bomb, lights out, and
+"The lies flew well today. Now you know their moves."
 
 What the designer said not to do, and it hasn't been done: no clock on a flight, no coins, shop or
 energy, no made-up percentages or pretend rivals, no longer flights, no quiz after the story, no scolding

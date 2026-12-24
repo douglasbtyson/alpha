@@ -133,7 +133,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
     if (hint) return line("Tap LIE or TROO, or flick the bubble");
     if (star === "on") return line(`Right: ${commas(starPays)} extra. Wrong: it burns up.`, true);
     if (rematch) return line("This one got you last time.");
-    if (star && newStar) return line("New: a gold star. Put it on the answer you’re surest of.", true);
+    if (star && newStar) return line("New: a gold star. Tap it when you’re sure.", true);
     if (star && lastStar) return line("Last chance to use your star", true);
     return star && early ? line(starPays > starWas ? "Your star just grew. Use it when you’re sure." : "Sure about this one? Put your star on it.", true) : null;
   })();

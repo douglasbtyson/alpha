@@ -4,12 +4,13 @@
  * takes a picture of each kind of screen on the way.
  *
  *   node scripts/troolies/preview.mjs <folder> --debug
- *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--still]
+ *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--table=4] [--still]
  *
  * `--right` is the share of stops it gets right. `--day` plays as if it were that day, by someone who
  * has flown before, so the day's planet has its own rule and route and Oo whispers its tips (without
- * it, it's someone's very first flight). `--still` turns Reduce Motion on, and the pictures go in
- * <folder>/shots. It needs Playwright and its browser (Claude Code's cloud sessions have both;
+ * it, it's someone's very first flight). `--flights` more than one goes on with Free Flights, and
+ * `--table` plays Lie to the Table after them, with that many people. `--still` turns Reduce Motion on,
+ * and the pictures go in <folder>/shots. It needs Playwright and its browser (Claude Code's cloud sessions have both;
  * elsewhere: npm install --no-save playwright, then npx playwright install chromium). It ends with
  * an error if a stop can't be played, or if the page reports a problem.
  */
@@ -67,6 +68,8 @@ const shot = async (name) => {
 };
 const wait = (ms) => page.waitForTimeout(ms);
 const tap = (label) => page.getByLabel(label, { exact: typeof label === "string" }).last().tap({ force: true, timeout: 3000 });
+/** The same, by what's written on it. */
+const press = (says) => page.getByText(says, { exact: typeof says === "string" }).last().tap({ force: true, timeout: 3000 });
 /** The bubble holding `emoji`, flicked up and to the left (-1), the right (1) or straight up (0). */
 const flick = async (emoji, side) => {
   const at = await page.getByText(emoji, { exact: true }).last().boundingBox({ timeout: 3000 });
@@ -119,6 +122,8 @@ function onScreen(text) {
     if (story) return { kind, story };
   return null;
 }
+/** The room an iPhone of that size keeps at its top and bottom: one with a Home button, or without. */
+const room = height < 700 ? "?top=20&bottom=0" : "?top=59&bottom=34";
 /** The button once a story has been told. */
 const DONE = /FLY ON|LAND IT|\bLAND\b|FLY TO THE BIG ONE/;
 const landed = (text) => text.includes("WHAT YOU FLEW PAST");
@@ -184,7 +189,53 @@ const play = {
   },
 };
 
-await page.goto(String(pathToFileURL(join(folder, "index.html"))));
+/** Lie to the Table with `people` at it: everybody lies when it's their turn, and more or fewer fall for it. */
+async function table(people) {
+  await tap(/^Lie to the Table/);
+  await until((t) => /PICK A HAT/.test(t));
+  await wait(900);
+  const hats = ["The Pilot", "The Pirate", "The Clown", "The Astronaut", "The Detective", "The Diva", "The Mustache", "The Professor"].slice(0, people);
+  for (const hat of hats) await tap(hat);
+  await wait(300);
+  await shot("table-hats");
+  await press(/^DEAL/);
+  for (let turn = 0; turn < 24; turn++) {
+    if (!(await until((t) => /THAT’S ME/.test(t)))) throw new Error("the phone never went on");
+    await wait(700);
+    await shot("table-pass");
+    await press("THAT’S ME");
+    await until((t) => /HOLD TO SEE IT/.test(t));
+    await wait(700);
+    const see = await page.getByLabel(/^Hold to see/).last().boundingBox({ timeout: 3000 });
+    await page.mouse.move(see.x + see.width / 2, see.y + see.height / 2);
+    await page.mouse.down();
+    await wait(300);
+    await shot("table-peek");
+    await page.mouse.up();
+    await press("TIME TO VOTE");
+    await until((t) => /FINGERS UP/.test(t));
+    await shot("table-vote");
+    await press("BURN THE LIE");
+    await until((t) => /NOBODY DID|NOT FOOLED/.test(t));
+    const liar = turn % people;
+    for (const hat of hats.filter((_, i) => i !== liar).slice(0, turn % 3)) await tap(hat);
+    await wait(200);
+    await shot("table-fell");
+    await press(/^(NOBODY DID|EVERYBODY DID|JUST THAT ONE|THOSE \d DID|GOT THEM|NOT FOOLED)$/);
+    const on = await until((t) => /PASS IT ON|WHO GETS THE CROWN/.exec(t)?.[0]);
+    await wait(2500);
+    await shot("table-told");
+    await press(new RegExp(on));
+    if (on !== "PASS IT ON") break;
+    await wait(600);
+  }
+  if (!(await until((t) => /THE BIGGEST LIAR/.test(t)))) throw new Error("nobody got the crown");
+  await wait(2500);
+  await shot("table-crown");
+  console.log(`a table of ${people}:`, (await words()).match(/Fooled [^.]*\.|An honest table[^.]*\./)?.[0]);
+}
+
+await page.goto(String(pathToFileURL(join(folder, "index.html"))) + room);
 await wait(1000);
 await shot("settings");
 await tap(/^Play Troolies/);
@@ -192,7 +243,15 @@ await until((t) => /FREE FLIGHT/.test(t));
 await wait(1200);
 await shot("home");
 for (let flight = 1; flight <= Number(option("flights", "1")); flight++) {
-  await tap(/^(FLY|NEW FLIGHT)$/);
+  if (flight === 1) await tap("FLY");
+  else {
+    // From a landing, home first: more flights start there.
+    await tap(/^(FLY HOME|Back to the start)$/);
+    await until((t) => /FREE FLIGHT/.test(t));
+    await wait(1200);
+    await shot("home-flown");
+    await tap(/^Free Flight/i);
+  }
   const flown = [];
   while (flown.length < 12) {
     const at = await until((t) => (landed(t) ? "landed" : onScreen(t)));
@@ -222,6 +281,16 @@ for (let flight = 1; flight <= Number(option("flights", "1")); flight++) {
   await shot("landed");
   const [, score = "?", hit = "?", of = "?"] = (await words()).match(/([\d,]+) (\d) of (\d) right/) ?? [];
   console.log(`flight ${flight}: ${flown.join(", ")}: ${score} points, ${hit} of ${of} right`);
+}
+const people = Number(option("table", "0"));
+if (people) {
+  await tap(/^(FLY HOME|Back to the start)$/);
+  await until((t) => /FREE FLIGHT/.test(t));
+  await wait(1200);
+  await table(people).catch(async (e) => {
+    problem("stuck at the table:", String(e).slice(0, 200));
+    await shot("stuck");
+  });
 }
 await browser.close();
 console.log(problems ? `${problems} problem(s). Pictures: ${shots}` : `No problems. Pictures: ${shots}`);

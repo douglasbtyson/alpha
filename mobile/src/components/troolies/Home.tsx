@@ -128,9 +128,10 @@ export function Home({
   const yButton = y.planet + planet + planet * 0.12 + gap * 1.1;
   const yUnder = yButton + 60;
   const yMenu = yUnder + 26 + gap * 1.1;
-  // Halfway between what's written under the spheres and the rank.
+  // Halfway between what's written under the spheres and the rank. (The smallest screen there is has room for one of the two.)
+  const ranked = !company || l.h > 620;
   const menuEnd = yMenu + (s ? 98 : 111);
-  const yTable = menuEnd + (l.h - Math.max(l.bottom, 14) - (s ? 36 : 44) - menuEnd - TABLE_H) / 2;
+  const yTable = menuEnd + (l.h - Math.max(l.bottom, 14) - (ranked ? (s ? 36 : 44) : 0) - menuEnd - TABLE_H) / 2;
 
   const n = flightNumber(today);
   // The day's planet comes with the second flight: the first has enough to take in.
@@ -243,9 +244,11 @@ export function Home({
           </Pressable>
         </Animated.View>
       ) : null}
-      <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 34, bottom: Math.max(l.bottom, 14) + (s ? 0 : 8), opacity: low }}>
-        <RankBar points={progress.points} width={l.cw - 68} still={still} />
-      </Animated.View>
+      {ranked ? (
+        <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 34, bottom: Math.max(l.bottom, 14) + (s ? 0 : 8), opacity: low }}>
+          <RankBar points={progress.points} width={l.cw - 68} still={still} />
+        </Animated.View>
+      ) : null}
     </View>
   );
 }

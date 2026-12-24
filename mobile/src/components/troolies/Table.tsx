@@ -208,7 +208,7 @@ function HatTile({ hat, w, h, i, still, color, badge, mood, label, onPress }: { 
         <View pointerEvents="none" style={{ position: "absolute", left: (w - ooWidth(fit.eye)) / 2 - 1.4, top: h * 0.21 + fit.down }}>
           <Oo size={fit.eye} still thick={false} wear={hat.id} mood={mood} />
         </View>
-        <Text allowFontScaling={false} numberOfLines={1} style={[styles.who, { bottom: h * 0.09, color: color ? "#ffffff" : N.text2 }]}>
+        <Text allowFontScaling={false} numberOfLines={1} style={[styles.who, { bottom: h * 0.09, fontSize: Math.min(12.5, (w - 6) / lineWidth(hat.name)), color: color ? "#ffffff" : N.text2 }]}>
           {hat.name}
         </Text>
         {badge ? (
@@ -480,7 +480,7 @@ function Line({ n, text, left: x, top, width, height, orb, still, small, mark, j
     kick.setValue(1);
     bounce(kick, 0, 3, 260).start();
   }, [jolt, still, kick]);
-  const size = sizeIn(text, width - orb - 50, height - 12, small ? [16, 15, 14] : [17.5, 16.5, 15.5, 14.5]);
+  const size = sizeIn(text, width - orb - 50, height - 12, small ? [16, 15, 14, 13] : [17.5, 16.5, 15.5, 14.5]);
   const color = mark ? (mark === "lie" ? LIE : TROO) : CAPSULE_COLORS[(n - 1) % 3]!;
   const style = useMemo(
     () => ({
@@ -595,9 +595,11 @@ function Crowned({ l, still, hats, told, stories, onAgain, onHome }: { l: Layout
           const fit = fitted(rowH * 0.38, upOf(hat.id), rowH * 0.3);
           return (
             <View key={hat.id} accessible accessibilityLabel={`${Called(hat)}: fooled ${all[i]!.fooled}, fell for ${all[i]!.fell}`} style={[styles.card, { width: w, height: rowH, borderColor: withAlpha(liars.includes(i) ? GOLD : N.hue.sky, liars.includes(i) ? 0.9 : 0.35) }]}>
-              <View style={{ width: ooWidth(rowH * 0.38), height: rowH * 0.38, alignItems: "center", paddingTop: fit.down }}>
-                <Oo size={fit.eye} still thick={false} wear={hat.id} />
-              </View>
+              {l.cw < 350 ? null : (
+                <View style={{ width: ooWidth(rowH * 0.38), height: rowH * 0.38, alignItems: "center", paddingTop: fit.down }}>
+                  <Oo size={fit.eye} still thick={false} wear={hat.id} />
+                </View>
+              )}
               <View style={{ flex: 1 }}>
                 <Text allowFontScaling={false} numberOfLines={1} style={{ color: "#ffffff", fontSize: 13.5, fontWeight: "800" }}>
                   {hat.name}
@@ -635,7 +637,7 @@ const styles = StyleSheet.create({
   quiet: { color: N.text2, fontSize: 15.5, lineHeight: 21, fontWeight: "600", textAlign: "center" },
   count: { position: "absolute", color: N.text2, fontSize: 12 },
   tile: { borderWidth: 1.4, borderRadius: 15 },
-  who: { position: "absolute", left: 2, right: 2, fontSize: 12.5, fontWeight: "700", textAlign: "center" },
+  who: { position: "absolute", left: 0, right: 0, fontWeight: "700", textAlign: "center" },
   badge: { position: "absolute", right: -5, top: -7, width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" },
   badgeText: { color: "#1a1405", fontSize: 13, fontWeight: "900" },
   row: { ...StyleSheet.absoluteFill, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 18 },
