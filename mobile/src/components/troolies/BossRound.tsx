@@ -3,10 +3,10 @@ import { AccessibilityInfo, Animated, Easing, Platform, Pressable, ScrollView, S
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { seeded } from "../../lib/stars";
-import { paysOn } from "../../lib/troolies/days";
-import { SCORE, multiplier, spheresLit } from "../../lib/troolies/game";
+import { SCORE, isDark, multiplier } from "../../lib/troolies/game";
 import { bossSpots } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
+import { commas } from "../../lib/troolies/share";
 import { flickSide, flickUp } from "../../lib/troolies/space";
 import type { Boss } from "../../lib/troolies/types";
 import { Beams } from "./Beams";
@@ -27,22 +27,27 @@ import type { RoundProps } from "./round";
 
 /**
  * intro: what it is. ask: a question, and the bubble to throw at an answer. fly, hit: it's thrown, and
- * what comes of it. told: why, until you tap. last: enough hits, and the last throw is yours. strike,
- * boom: it's thrown at the planet itself, which bursts. away: too few, and it gets away. over: its story.
+ * what comes of it. told: why, until you tap. last: the truth bomb is in your hands. strike, boom: it's
+ * thrown at the planet itself, which bursts. away: it gets away. over: its story.
  */
 type Phase = "intro" | "ask" | "fly" | "hit" | "told" | "last" | "strike" | "boom" | "away" | "over";
 
 /** What the bubble holds: something to look into it with, and for the last throw, the truth bomb. */
 const HOLDS = { ask: "🔍", last: "💣" };
 
+/** The question that decides it. */
+const LAST = SCORE.bossAsks - 1;
+
 /**
- * The Big One: the flight's last stop, a famous story nearly everyone has wrong, as a huge dark
- * planet with the truth shut up inside. Three questions about it, two answers to each: throw the
- * bubble at one. A right one has Oo's eyes crack the planet open a little more; a wrong one has it
- * lunge and throw the bubble back. Two are enough: then you get to throw the truth bomb, and it
- * bursts. If it gets away, its true story is still told.
+ * The Big One: a famous story nearly everyone has wrong, as a huge dark planet with the truth shut up
+ * inside. Three questions about it, two answers to each: throw the bubble at one. A right one has Oo's
+ * eyes crack the planet open a little more; a wrong one has it lunge and throw the bubble back. The
+ * last one decides. With the first two both right the truth bomb is armed, and it's your call: throw it
+ * now, or go for one more, worth three times as much, and a dud if it's wrong. With a miss behind you
+ * it's your last chance: right, and you get the bomb after all. If it gets away, its true story is
+ * still told.
  */
-export function BossRound({ story, l, still, hint, last, part, heat, planet, dark, onAnswer, onExtra, onShake, onDone }: RoundProps<Boss>) {
+export function BossRound({ story, l, still, hint, last, part, heat, planet, dark, onAnswer, onBoom, onShake, onDone }: RoundProps<Boss>) {
   const loaded = useSciFi();
   const later = useLater();
   // Left partway, it goes on with the next question, with the hits it had.
@@ -59,8 +64,13 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
   const [shots, setShots] = useState(0);
   // How hot the streak is, and whether every sphere is out: both change from one question to the next.
   const [sky, setSky] = useState({ heat, dark });
+  // The bomb's thrown without the last question.
+  const [early, setEarly] = useState(false);
   const hits = marks.filter(Boolean).length;
-  const enough = hits >= SCORE.bossEnough;
+  const cracked = early || marks[LAST] === true;
+  /** The first two were both right: the bomb's there for the taking while the last question is asked. */
+  const offered = step === LAST && marks.slice(0, LAST).every(Boolean);
+  const dud = offered && marks[LAST] === false;
   const q = story.steps[step];
   const right = picked !== null && q ? picked === q.right : null;
 
@@ -96,7 +106,8 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
     ball.fly(to, i ? 1 : -1, ms);
     later(() => {
       const ok = i === q.right;
-      const o = onAnswer(ok, ok ? SCORE.boss : 0, to);
+      // Its points come up on the planet, as the beams hit it.
+      const o = onAnswer(ok, ok ? SCORE.boss : 0, { ...orb, after: BEAM_MS });
       setEarned((n) => n + o.points);
       setPicked(i);
       setMarks((m) => [...m, ok]);
@@ -104,7 +115,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
       if (ok) crack(o.times);
       else swat(i ? 1 : -1);
       later(() => {
-        setSky({ heat: multiplier(o.run.streak + 1, planet), dark: spheresLit(o.run) === 0 });
+        setSky({ heat: multiplier(o.run.streak + 1, planet), dark: isDark(o.run) });
         go("told");
         glide(dock, 0, 220).start();
         if (Platform.OS !== "web") AccessibilityInfo.announceForAccessibility(`${ok ? "Right." : "Not quite."} ${q.because}`);
@@ -128,7 +139,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
           bounce(jolt, 0, 3, 200).start();
         }, 90);
       },
-      still ? 0 : 310,
+      still ? 0 : BEAM_MS,
     );
   };
 
@@ -144,18 +155,30 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
   const next = () => {
     if (phaseRef.current !== "told") return;
     feel.tap();
-    if (step < SCORE.bossAsks - 1) {
+    if (step < LAST) {
       setPicked(null);
       setStep(step + 1);
       go("ask");
-    } else if (enough) {
-      go("last");
-      glide(final, 1, still ? 1 : 720, Easing.inOut(Easing.cubic)).start();
-    } else {
+    } else if (cracked) finish();
+    else {
       go("away");
       glide(leave, 1, still ? 1 : 1300, Easing.in(Easing.cubic)).start();
       later(() => go("over"), still ? 300 : 1300);
     }
+  };
+
+  /** The planet comes to the middle, and the bomb is yours to throw. */
+  const finish = () => {
+    go("last");
+    glide(final, 1, still ? 1 : 720, Easing.inOut(Easing.cubic)).start();
+  };
+
+  /** You take the bomb as it is. */
+  const take = () => {
+    if (phaseRef.current !== "ask" || !offered) return;
+    feel.gold();
+    setEarly(true);
+    finish();
   };
 
   const strike = () => {
@@ -172,11 +195,8 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
           go("boom");
           feel.burst();
           onShake();
-          if (hits === SCORE.bossAsks) {
-            const all = SCORE.bossAll * paysOn(planet, story);
-            onExtra(all, at.last);
-            setEarned((n) => n + all);
-          }
+          const more = onBoom(at.last);
+          setEarned((n) => n + more);
           glide(flash, 0, 300).start();
           glide(leave, 1, still ? 1 : 420, Easing.out(Easing.quad)).start();
           later(() => feel.win(), 280);
@@ -207,7 +227,8 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
     fresh();
     dock.setValue(0);
     glide(dock, 1, still ? 160 : 420, undefined, still ? 0 : loads === 9 ? 520 : 260).start();
-  }, [loads, fresh, dock, still]);
+    if (loads === LAST && offered) return later(() => feel.gold(), 420);
+  }, [loads, fresh, dock, still]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const parts = useMemo(() => {
     const far = { x: l.far.x - at.x, y: l.far.y - l.h * 0.3 - at.y };
@@ -234,9 +255,9 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
         l={l}
         still={still}
         story={story}
-        stamp={enough ? "SOLVED" : "GOT AWAY"}
-        ok={enough}
-        word={hits === SCORE.bossAsks ? "All three. It never had a chance." : enough ? "Two of three. That did it." : "It got away. Its true story didn’t."}
+        stamp={cracked ? "SOLVED" : "GOT AWAY"}
+        ok={cracked}
+        word={howItWent({ hits, early, cracked, dud })}
         points={earned}
         next={last ? "LAND" : "FLY ON"}
         onNext={onDone}
@@ -269,7 +290,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
             <Pane color={N.hue.rose} pad={0} solid={0.84}>
               {q ? (
                 <View style={{ padding: l.small ? 14 : 18 }}>
-                  <Head marks={marks} step={step} loaded={loaded} />
+                  <Head marks={marks} step={step} title={step < LAST ? "THE BIG ONE" : offered ? "ONE MORE?" : "LAST CHANCE"} gold={offered} loaded={loaded} />
                   <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityRole="header" style={[styles.ask, l.small ? { fontSize: 18.5, lineHeight: 24 } : null]}>
                     {q.ask}
                   </Text>
@@ -291,7 +312,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
                     {story.intro}
                   </Text>
                   <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.rule}>
-                    Crack it open: get 2 of 3 right.
+                    Three throws to crack it open.
                   </Text>
                 </ScrollView>
               )}
@@ -343,6 +364,11 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
       {picked !== null && phase === "hit" ? <Burst key={`thrown${step}`} {...spot(picked)} reach={right ? 95 : 110} color={right ? WON : "#94a3b8"} count={right ? 9 : 14} rings={1} still={still} seed={step + 5} /> : null}
       {shots ? <Beams key={`beams${shots}`} from={eyes} to={orb} color={N.accent} still={still} holdMs={200} /> : null}
       {shots ? <Hit key={`hit${shots}`} x={orb.x} y={orb.y} reach={at.size * 0.62} still={still} /> : null}
+      {offered && !bomb && q ? (
+        <Animated.View pointerEvents={phase === "ask" ? "box-none" : "none"} style={[StyleSheet.absoluteFill, { opacity: dock }]}>
+          <Armed l={l} loaded={loaded} still={still} dud={dud} onTake={take} />
+        </Animated.View>
+      ) : null}
       {phase === "boom" ? (
         <>
           <Burst x={at.last.x} y={at.last.y} reach={l.small ? 210 : 270} color={SHELL} count={22} rings={1} still={still} seed={31} ms={1700} />
@@ -364,7 +390,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
         </Up>
       ) : null}
       {phase === "told" ? (
-        <Pressable onPress={next} accessibilityRole="button" accessibilityLabel={step < SCORE.bossAsks - 1 ? "Next question" : "Go on"} style={StyleSheet.absoluteFill}>
+        <Pressable onPress={next} accessibilityRole="button" accessibilityLabel={step < LAST ? "Next question" : "Go on"} style={StyleSheet.absoluteFill}>
           <GoOn l={l} loaded={loaded} still={still} />
         </Pressable>
       ) : null}
@@ -374,6 +400,17 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
 
 /** Between the two answers. */
 const GAP = 12;
+/** How long Oo's beams burn before the planet gives (ms). */
+const BEAM_MS = 310;
+
+/** A line on how it went. */
+function howItWent({ hits, early, cracked, dud }: { hits: number; early: boolean; cracked: boolean; dud: boolean }): string {
+  if (early) return "Took the sure thing. It’s in pieces.";
+  if (dud) return "One too many. The bomb was a dud.";
+  if (!cracked) return "It got away. Its true story didn’t.";
+  if (hits === SCORE.bossAsks) return "All three. It never had a chance.";
+  return hits === 1 ? "Down to your last throw. What a save." : "Cracked it at the last second.";
+}
 /** The dark shell of what everyone gets wrong, as it flies off. */
 const SHELL = "#7c4a86";
 
@@ -407,12 +444,76 @@ function Because({ still, children }: { still: boolean; children: ReactNode }) {
   return <Animated.View style={{ opacity: v, transform: [{ translateY: from01(v, 14, 0) }] }}>{children}</Animated.View>;
 }
 
-/** Which of its questions this is: a light for each, gold where you hit it and violet where it threw you off. */
-function Head({ marks, step, loaded }: { marks: readonly boolean[]; step: number; loaded: boolean }) {
+/** How big the bomb is in its own dock, how far that is to the bubble's right, and how long it takes to fizzle out (points, ms). */
+const ARMED = { size: 66, apart: 122, small: { size: 56, apart: 110 }, dudMs: 800 };
+
+/**
+ * The truth bomb, armed, in a dock of its own beside the bubble: tap it (or flick it) and it's yours to
+ * throw now. On the bubble's other side, what one more question is worth. Get that one wrong, and the
+ * bomb goes out with a puff (`dud`).
+ */
+function Armed({ l, loaded, still, dud, onTake }: { l: RoundProps<Boss>["l"]; loaded: boolean; still: boolean; dud: boolean; onTake(): void }) {
+  const { size, apart } = l.small ? ARMED.small : ARMED;
+  const beat = useFloat(still, 640);
+  const out = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (dud) glide(out, 1, still ? 1 : ARMED.dudMs, Easing.linear).start();
+  }, [dud, out, still]);
+  const { x, y } = { x: l.bubble.x + apart, y: l.bubble.y - 9 };
+  const fade = out.interpolate({ inputRange: [0, 0.18, 0.5], outputRange: [1, 1, 0], extrapolate: "clamp" });
   return (
-    <View accessible accessibilityLabel={`The Big One, question ${step + 1} of ${SCORE.bossAsks}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-      <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4), { marginBottom: 0 }]}>
-        THE BIG ONE
+    <>
+      <Animated.View accessible accessibilityLabel={`One more question. Right, and the bomb adds ${commas(SCORE.bombAll)} points. Wrong, and it's a dud.`} pointerEvents="none" style={[styles.bet, { left: l.bubble.x - apart - 56, top: l.bubble.y - 34, opacity: fade }]}>
+        <Text allowFontScaling={false} style={[sciFi(loaded, 0.8), { color: "#ffffff", fontSize: 11.5 }]}>
+          ONE MORE
+        </Text>
+        <Text allowFontScaling={false} style={styles.betPays}>
+          +{commas(SCORE.bombAll)}
+        </Text>
+        <Text allowFontScaling={false} style={styles.betRisk}>
+          or it’s a dud
+        </Text>
+      </Animated.View>
+      <Pressable
+        onPress={onTake}
+        // A flick at the planet does as well as a tap: wherever the finger's lifted, it counts.
+        pressRetentionOffset={{ top: 500, left: 260, right: 160, bottom: 60 }}
+        hitSlop={{ top: 12, bottom: 30, left: 14, right: 20 }}
+        accessibilityRole="button"
+        accessibilityLabel={`Throw the truth bomb now, for ${SCORE.bomb} points`}
+        style={({ pressed }) => ({ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size, transform: [{ scale: pressed ? 1.12 : 1 }] })}
+      >
+        <Animated.View style={{ opacity: fade, transform: [{ rotate: out.interpolate({ inputRange: [0, 0.18, 0.5], outputRange: ["0deg", "-14deg", "60deg"], extrapolate: "clamp" }) }, { translateY: out.interpolate({ inputRange: [0, 0.18, 0.5], outputRange: [0, -8, 46], extrapolate: "clamp" }) }, { scale: from01(beat, 1, 1.07) }] }}>
+          <View style={{ position: "absolute", left: -8, top: -8, width: size + 16, height: size + 16, borderRadius: size, borderWidth: 1.6, borderColor: withAlpha(GOLD, 0.45) }} />
+          <Bubble size={size} emoji={HOLDS.last} color={GOLD} tag={`+${SCORE.bomb}`} />
+        </Animated.View>
+      </Pressable>
+      <Animated.View pointerEvents="none" style={{ position: "absolute", left: x - 60, width: 120, top: y + size / 2 + 13, alignItems: "center", opacity: fade }}>
+        <Text allowFontScaling={false} style={[sciFi(loaded, 0.8), { color: GOLD, fontSize: 12.5 }]}>
+          THROW IT
+        </Text>
+      </Animated.View>
+      {dud ? null : <Twinkles x={x} y={y} r={size / 2 + 19} still={still} />}
+      {dud ? (
+        <>
+          <Burst x={x} y={y} reach={74} color="#94a3b8" count={14} rings={1} still={still} seed={23} ms={ARMED.dudMs} />
+          <Animated.View pointerEvents="none" style={{ position: "absolute", left: x - 60, width: 120, top: y - 14, alignItems: "center", opacity: out.interpolate({ inputRange: [0, 0.2, 0.3, 1], outputRange: [0, 0, 1, 1] }), transform: [{ translateY: from01(out, 6, -20) }, { rotate: "-6deg" }] }}>
+            <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), { color: "#dbe4f0", fontSize: 18 }]}>
+              PFFT.
+            </Text>
+          </Animated.View>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/** What's at stake with this question, and which one it is: a light for each, gold where you hit it and violet where it threw you off. */
+function Head({ marks, step, title, gold, loaded }: { marks: readonly boolean[]; step: number; title: string; gold: boolean; loaded: boolean }) {
+  return (
+    <View accessible accessibilityLabel={`${title === "THE BIG ONE" ? "The Big One" : title === "ONE MORE?" ? "One more?" : "Last chance"} Question ${step + 1} of ${SCORE.bossAsks}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+      <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4), { marginBottom: 0 }, gold ? { color: GOLD } : null]}>
+        {title}
       </Text>
       <View style={{ flexDirection: "row", gap: 7 }}>
         {Array.from({ length: SCORE.bossAsks }, (_, i) => {
@@ -472,7 +573,7 @@ function Target({ text, left, state, aim, small, still, onPress }: { text: strin
 function Hit({ x, y, reach, still }: { x: number; y: number; reach: number; still: boolean }) {
   const later = useLater();
   const [go, setGo] = useState(false);
-  useEffect(() => later(() => setGo(true), still ? 0 : 310), [later, still]);
+  useEffect(() => later(() => setGo(true), still ? 0 : BEAM_MS), [later, still]);
   return go ? (
     <>
       <Burst x={x} y={y} reach={reach * 1.15} color={SHELL} count={10} rings={0} still={still} seed={41} ms={900} />
@@ -618,4 +719,7 @@ const styles = StyleSheet.create({
   because: { color: N.text, fontSize: 17, lineHeight: 24, marginTop: 21, textAlign: "center" },
   hint: { position: "absolute", textAlign: "center", color: N.text2, fontSize: 15, fontWeight: "600" },
   go: { color: N.text2, fontSize: 12, textAlign: "center" },
+  bet: { position: "absolute", width: 112, alignItems: "center" },
+  betPays: { color: GOLD, fontSize: 23, lineHeight: 28, fontWeight: "800" },
+  betRisk: { color: N.text2, fontSize: 13.5, lineHeight: 17, fontWeight: "600" },
 });

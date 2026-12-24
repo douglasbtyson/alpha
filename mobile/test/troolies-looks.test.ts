@@ -85,9 +85,9 @@ describe("Oo's looks", () => {
     expect(newLooks(first, perfect)).toEqual(["crown"]);
     // The exact year counts the moment it's hit, not on landing.
     const when: Story = { ...troo("w"), kind: "warp", year: 1999, from: 1950, to: 2026 } as never;
-    expect(afterStop(first, when, true, DAY, 1).looks).toEqual(["cap"]);
+    expect(afterStop(first, when, true, DAY, { off: 1 }).looks).toEqual(["cap"]);
     expect(afterStop(first, troo("w2"), true, DAY).exacts).toBe(0);
-    const exact = afterStop(first, when, true, DAY, 0);
+    const exact = afterStop(first, when, true, DAY, { off: 0 });
     expect(exact.exacts).toBe(1);
     expect(newLooks(first, exact)).toEqual(["monocle"]);
     expect(afterFlight(exact, run({ mode: "free" }, [{ kind: "warp", off: 0 }, { ok: false }]), DAY).exacts).toBe(1);

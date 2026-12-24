@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN, storiesOf } from "../src/lib/troolies/deck";
-import { dailyFlight, FIRST_DAY, ROUTE } from "../src/lib/troolies/flight";
+import { ROUTES, planetOf } from "../src/lib/troolies/days";
+import { dailyFlight, FIRST_DAY } from "../src/lib/troolies/flight";
 import { canRush } from "../src/lib/troolies/game";
 import { TOPIC_IDS, TRICK_IDS } from "../src/lib/troolies/tricks";
 import type { Claim, Story } from "../src/lib/troolies/types";
@@ -75,7 +76,7 @@ describe("the flights the built-in stories make", () => {
   const days = Array.from({ length: 24 }, (_, n) => dailyFlight(BUILT_IN, addDays(FIRST_DAY, n)));
 
   it("has every stop, every day", () => {
-    for (const f of days) expect(f.map((s) => s.kind)).toEqual([...ROUTE]);
+    days.forEach((f, n) => expect(f.map((s) => s.kind)).toEqual([...ROUTES[planetOf(addDays(FIRST_DAY, n)).id]]));
   });
   it("never tells a story twice in the first weeks, and never has two claims on one topic in a day", () => {
     const told = days.flat().map((s) => s.id);
@@ -90,14 +91,14 @@ describe("the flights the built-in stories make", () => {
       const claims = f.filter((s): s is Claim => s.kind === "claim");
       expect(claims.filter((s) => s.troo).length).toBeGreaterThanOrEqual(1);
       expect(claims.filter((s) => !s.troo).length).toBeGreaterThanOrEqual(1);
-      expect(claims[0]!.level).toBeLessThanOrEqual(claims[3]!.level);
+      expect(claims[0]!.level).toBeLessThanOrEqual(claims.at(-1)!.level);
     }
   });
   it("is all about the season on Christmas Eve", () => {
     const eve = days[0]!;
     const seasonal = (f: Story[]) => f.filter((s) => s.months?.includes(12)).map((s) => s.kind).sort();
     expect(seasonal(eve)).toEqual(["boss", "claim", "trio", "warp"]);
-    expect(eve[7]!.months).toEqual([12]);
+    expect(eve.at(-1)!.months).toEqual([12]);
     // Christmas Day has others, and whoever flew the day before gets a regular last stop: there's one boss for the season.
     const day = dailyFlight(BUILT_IN, "2026-12-25", null, Object.fromEntries(eve.map((s) => [s.id, { n: 1, ok: 1, last: "2026-12-24" }])));
     expect(seasonal(day)).toEqual(["claim", "trio", "warp"]);

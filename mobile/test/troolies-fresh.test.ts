@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cleanWeek, demoWeek, TOPICS, TRICKS, TROOLIES_LIMITS } from "../../src/analysis/troolies";
 import { withKinds } from "../src/lib/troolies/deck";
-import { comingUp, dailyFlight, FIRST_DAY, freeFlight } from "../src/lib/troolies/flight";
+import { AHEAD, comingUp, dailyFlight, FIRST_DAY, freeFlight } from "../src/lib/troolies/flight";
 import { parseFresh, sameStory, untold, withFresh, wordsOf } from "../src/lib/troolies/fresh";
 import { curly } from "../src/lib/troolies/quotes";
 import { TOPIC_IDS, TRICK_IDS } from "../src/lib/troolies/tricks";
@@ -103,20 +103,20 @@ describe("Troolies' stories from the server", () => {
   const news = (day: string, met = {}) => dailyFlight(deck, day, fresh, met).filter((s): s is Claim | Trio => (s as Claim).fresh === true).map((s) => s.id);
 
   it("opens a day's flight with the week's newest, at most two statements and one trio", () => {
-    expect(news(FIRST_DAY)).toEqual(["n0", "n1", "m0"]);
+    expect(news(FIRST_DAY)).toEqual(["n0", "m0", "n1"]);
   });
 
   it("never brings back news you've had, and doesn't change the flight while you're on it", () => {
     const had = (day: string, ...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { n: 1, ok: 1, last: day }]));
-    expect(news("2026-12-25", had("2026-12-25", "n0", "m0"))).toEqual(["n0", "n1", "m0"]);
+    expect(news("2026-12-25", had("2026-12-25", "n0", "m0"))).toEqual(["m0", "n0", "n1"]);
     expect(news("2026-12-26", had("2026-12-25", "n0", "n1", "m0"))).toEqual(["n2", "n3", "m1"]);
     expect(news("2026-12-28", had("2026-12-27", "n0", "n1", "n2", "n3", "n4", "m0", "m1"))).toEqual([]);
     expect(dailyFlight(deck, "2026-12-28", fresh, had("2026-12-27", "n0", "n1", "n2", "n3", "n4", "m0", "m1"))).toHaveLength(8);
   });
 
   it("keeps free flights clear of the week of flights ahead", () => {
-    const ahead = comingUp(deck, "2027-01-04");
-    for (const s of dailyFlight(deck, "2027-01-10")) expect(ahead.has(s.id)).toBe(true);
-    for (let i = 0; i < 10; i++) for (const s of freeFlight(deck, {}, 1, Math.random, ahead)) if (s.kind !== "warp" && s.kind !== "boss") expect(ahead.has(s.id)).toBe(false);
+    const soon = comingUp(deck, "2027-01-04");
+    for (const s of dailyFlight(deck, "2027-01-10")) expect(soon.get(s.id)).toBeLessThan(AHEAD);
+    for (let i = 0; i < 10; i++) for (const s of freeFlight(deck, { met: {}, month: 1, rand: Math.random, soon })) expect(soon.get(s.id) ?? AHEAD).toBeGreaterThanOrEqual(AHEAD);
   });
 });

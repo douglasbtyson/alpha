@@ -123,7 +123,7 @@ export function Home({
   // The day's planet comes with the second flight: the first has enough to take in.
   const planetToday = progress.flights ? planetOf(today) : null;
   const skin = done ? { ...skinOf(planetOf(today).id), ring: GOLD } : skinOf(planetToday?.id ?? null);
-  const under = done ? `${planetOf(dayAfter(today)).name} in ${left}` : open ? `You're at stop ${open.at + 1} of ${open.stops.length}` : planetToday ? planetToday.rule : "8 stories. Some troo, some lies.";
+  const under = done ? `${planetOf(dayAfter(today)).name} in ${left}` : open ? `You're at stop ${open.at + 1} of ${open.stops.length}` : planetToday ? planetToday.rule : `${daily.length} stories. Some troo, some lies.`;
   const inRow = done && streak > 1 ? `${streak} days in a row. ` : "";
   const fresh = progress.looks.length > progress.seen;
   const looks = () => {
@@ -187,7 +187,7 @@ export function Home({
         {done ? (
           <GlassButton
             title={openFree ? "FLY ON" : `BEAT ${commas(progress.best.flight)}`}
-            hint="A free flight: eight more stories"
+            hint="A free flight: more stories"
             color={GOLD}
             onPress={() => {
               feel.tap();
@@ -213,7 +213,7 @@ export function Home({
 
       <View style={{ position: "absolute", left: l.left + 8, width: l.cw - 16, top: yMenu, flexDirection: "row", justifyContent: "space-evenly" }}>
         <MenuOrb i={0} color={SPHERE_COLORS[0]} mark="60" title="RUSH" sub={progress.best.rush ? `Best ${commas(progress.best.rush)}` : "60 seconds"} label="Rush: as many as you can in 60 seconds" small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} disabled={!rush} onPress={onRush} />
-        <MenuOrb i={1} color={SPHERE_COLORS[1]} mark="∞" title="FREE FLIGHT" sub={openFree ? `At stop ${openFree.at + 1}` : "8 more stories"} label={openFree ? "Go on with your free flight" : "Free flight: eight more stories, any time"} small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} onPress={onFree} />
+        <MenuOrb i={1} color={SPHERE_COLORS[1]} mark="∞" title="FREE FLIGHT" sub={openFree ? `At stop ${openFree.at + 1}` : "More stories"} label={openFree ? "Go on with your free flight" : "Free flight: more stories, any time"} small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} onPress={onFree} />
         <MenuOrb i={2} color={SPHERE_COLORS[2]} mark="✦" title="MY SKY" sub={uncovered ? `${uncovered} of ${total} found` : "Your stories"} label={`My Sky: ${uncovered} of ${total} true stories uncovered`} small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} onPress={onSky} />
       </View>
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 34, bottom: Math.max(l.bottom, 14) + (s ? 0 : 8), opacity: low }}>

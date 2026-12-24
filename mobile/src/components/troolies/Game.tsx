@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
+import { seeded } from "../../lib/stars";
 import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
 import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
-import { planetOf } from "../../lib/troolies/days";
-import { comingUp, dailyFlight, dayOf, fliesOn, freeFlight, nextFlight, rushClaims, whoseFlight } from "../../lib/troolies/flight";
-import { aboard, canRush, startRun, type Run, type RushRun } from "../../lib/troolies/game";
+import { planetOf, type PlanetId } from "../../lib/troolies/days";
+import { comingUp, dailyFlight, dayOf, fliesOn, freeFlight, freePlanet, gently, nextFlight, rushClaims, seedOf, whoseFlight } from "../../lib/troolies/flight";
+import { aboard, canRush, startRun, tipsFor, type Run, type RushRun } from "../../lib/troolies/game";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
 import { dressed, type LookId } from "../../lib/troolies/looks";
 import { afterFlight, afterRush, afterStop, landLeft, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
 import { currentProgress, keepProgress, loadProgress, useProgress } from "../../lib/troolies/store";
-import type { Claim, Deck, Story } from "../../lib/troolies/types";
+import type { Claim, Story } from "../../lib/troolies/types";
 import { ACT, Act } from "./Act";
 import { feel } from "./feel";
 import { Flight } from "./Flight";
@@ -30,11 +31,6 @@ type Place =
   | { name: "rush"; claims: Claim[]; hint: boolean }
   | { name: "sky" }
   | { name: "looks" };
-
-/** Stories without some of them: the days' flights aren't spoiled by a Rush or a free flight before them. */
-function without(deck: Deck, ids: ReadonlySet<string>): Deck {
-  return { ...deck, claims: deck.claims.filter((s) => !ids.has(s.id)) };
-}
 
 /**
  * Troolies, whole: one sky, and the places in it. You fly from one to the next (Act.tsx), the stars
@@ -63,7 +59,8 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
   const flown = Boolean(progress.days[today]);
   // Today's flight as it was flown, once it has been.
   const daily = useMemo(() => open?.stops ?? landedOn(progress, today, find)?.stops ?? dealtToday, [open, progress, today, dealtToday]); // eslint-disable-line react-hooks/exhaustive-deps
-  const spoilers = useMemo(() => new Set([...daily.map((s) => s.id), ...comingUp(BUILT_IN, today, progress.met)]), [daily, today, progress.met]);
+  /** The stories on today's flight and the ones coming up, and how soon: a Rush or a free flight doesn't spoil them. */
+  const soon = () => new Map([...comingUp(BUILT_IN, today, currentProgress().met), ...daily.map((s) => [s.id, 0] as const)]);
 
   // Everything but the sky shakes when a lie gets through.
   const shake = useRef(new Animated.Value(0)).current;
@@ -104,8 +101,20 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
       else flyFree();
       return;
     }
-    // What the day's planet pays more for counts from the second flight on: the first has enough to take in.
-    go({ name: "flight", run: open ?? startRun("daily", today, daily, progress.flights ? planetOf(today).id : null) }, 1.6);
+    fly(open ?? firstEver() ?? onDay());
+  };
+  /** Off on a flight. (Where it goes is remembered, so the next free one goes somewhere else.) */
+  const been = useRef<PlanetId | null | undefined>(undefined);
+  const fly = (run: Run) => {
+    been.current = run.planet;
+    go({ name: "flight", run }, 1.6);
+  };
+  /** The very first flight is the game at its plainest: nothing's different on the day's planet yet, and Oo whispers nothing. */
+  const firstEver = () => (progress.flights ? null : startRun("daily", today, gently(daily)));
+  /** The day's flight on the day's planet, with the same tips from Oo for everyone. */
+  const onDay = () => {
+    const planet = planetOf(today).id;
+    return startRun("daily", today, daily, planet, tipsFor(daily, planet, seeded(seedOf(`tips:${today}`))));
   };
   /** The next flight, after the one of `flown`: tomorrow's, or today's when that one landed past midnight. */
   const coming = (flown: string): Next => {
@@ -113,8 +122,14 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
     const end = dailyFlight(BUILT_IN, day, null, currentProgress().met).at(-1);
     return { planet: planetOf(day), boss: end?.kind === "boss" ? end.title : null, today: day === today };
   };
-  const free = (story?: Story) => startRun("free", today, freeFlight(deck, currentProgress().met, month, Math.random, spoilers, today, story));
-  const flyFree = () => go({ name: "flight", run: openFree ?? free() }, 1.6);
+  /** A free flight: back to a planet you've flown on its day, or into open space. `story`: one you're out to find. */
+  const free = (story?: Story) => {
+    const { days, met, flights } = currentProgress();
+    const planet = freePlanet(days, Math.random, been.current);
+    const stops = freeFlight(deck, { met, month, rand: Math.random, soon: soon(), planet, day: today, find: story });
+    return startRun("free", today, stops, planet, flights ? tipsFor(stops, planet, Math.random) : []);
+  };
+  const flyFree = () => fly(openFree ?? free());
   /** Whose flight a story you haven't met is on this week, if it's on one of them; and off to find it. */
   const whose = (story: Story): string | null => {
     const day = !flown && daily.some((s) => s.id === story.id) ? today : fliesOn(BUILT_IN, story.id, today, currentProgress().met);
@@ -122,9 +137,9 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
   };
   const flyTo = (story: Story) => {
     if (!flown && daily.some((s) => s.id === story.id)) flyDaily();
-    else go({ name: "flight", run: openFree ? aboard(openFree, story) : free(story) }, 1.6);
+    else fly(openFree ? aboard(openFree, story) : free(story));
   };
-  const rush = () => go({ name: "rush", hint: !currentProgress().hints.rush, claims: rushClaims(without(deck, spoilers), currentProgress().met, month, Math.random) }, 1.6);
+  const rush = () => go({ name: "rush", hint: !currentProgress().hints.rush, claims: rushClaims(deck, { met: currentProgress().met, month, rand: Math.random, soon: soon() }) }, 1.6);
 
   const at = (
     <Act key={n} l={l} leaving={leaving} still={still} here={place.name === "flight"}>
@@ -139,7 +154,7 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
           openFree={openFree}
           uncovered={storiesOf(deck).filter((s) => progress.met[s.id]).length}
           total={storiesOf(deck).length}
-          rush={canRush(without(deck, spoilers))}
+          rush={canRush(deck)}
           onDaily={flyDaily}
           onFree={flyFree}
           onRush={rush}
@@ -156,7 +171,7 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
           onKeep={(run, told) =>
             keepProgress((p) => {
               const next = withOpen(p, run);
-              return told ? { ...afterStop(next, told.story, told.ok, today, told.off), hints: { ...p.hints, [told.story.kind]: true } } : next;
+              return told ? { ...afterStop(next, told.story, told.ok, today, told), hints: { ...p.hints, [told.story.kind]: true } } : next;
             })
           }
           onHop={(kind) => {

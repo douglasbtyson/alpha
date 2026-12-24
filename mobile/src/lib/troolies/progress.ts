@@ -6,7 +6,7 @@
 import { DAY_PLANETS } from "./days";
 import { daysBetween, type Met } from "./flight";
 import { parseFresh } from "./fresh";
-import { SCORE, finalScore, perfect, spheresLit, trickOf, type Mark, type Mode, type Part, type Run, type RushRun } from "./game";
+import { SCORE, finalScore, perfect, spheresLit, trickOf, type Mark, type Mode, type Part, type Run, type RushRun, type Tip } from "./game";
 import { isLook, withLooks, type LookId } from "./looks";
 import { TRICK_IDS } from "./tricks";
 import type { Story, Trick } from "./types";
@@ -38,6 +38,8 @@ export interface Progress {
   flights: number;
   perfects: number;
   exacts: number;
+  /** How many of Oo's bluffs you've called. */
+  called: number;
   /** For each trick, how many times it was caught and how many times it got through. */
   tricks: Partial<Record<Trick, [caught: number, missed: number]>>;
   /** Which hints have been seen: a kind of stop shows how it's played the first time it's met. */
@@ -68,6 +70,7 @@ export const EMPTY: Progress = {
   flights: 0,
   perfects: 0,
   exacts: 0,
+  called: 0,
   tricks: {},
   hints: {},
   open: {},
@@ -117,6 +120,7 @@ export function readProgress(text: string | null | undefined): Progress {
     flights: num(d.flights),
     perfects: num(d.perfects),
     exacts: num(d.exacts),
+    called: num(d.called),
     tricks,
     hints: d.hints && typeof d.hints === "object" ? d.hints : {},
     open: { ...openFrom("daily", d.open?.daily), ...openFrom("free", d.open?.free) },
@@ -146,7 +150,12 @@ function flightFrom(mode: Mode, o: OpenFlight | null | undefined): OpenFlight | 
   const marks = Array.isArray(o.marks) && o.marks.length === o.at && o.marks.every((m) => m && typeof m.id === "string" && typeof m.kind === "string");
   const lit = Array.isArray(o.lit) && o.lit.length === 3;
   if (!strings || !marks || !lit || !(o.at > 0 && o.at <= o.ids.length)) return null;
-  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part), star: starFrom(o), planet: DAY_PLANETS.find((x) => x.id === o.planet)?.id ?? null };
+  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part), star: starFrom(o), planet: DAY_PLANETS.find((x) => x.id === o.planet)?.id ?? null, tips: tipsFrom(o.tips) };
+}
+
+/** Oo's tips on a flight. (One left before there were any has none.) */
+function tipsFrom(list: Tip[] | undefined): Tip[] {
+  return Array.isArray(list) ? list.filter((t) => t && Number.isInteger(t.at)).map((t) => ({ at: t.at, bluff: t.bluff === true })) : [];
 }
 
 /** Where the gold star was put. A flight left before there was one to put has it where its golden bubble was, if that has been played. */
@@ -239,11 +248,11 @@ function withTrick(tricks: Progress["tricks"], story: Story | undefined, ok: boo
   return { ...tricks, [t]: ok ? [caught + 1, missed] : [caught, missed + 1] };
 }
 
-/** A stop's question has been answered, and its story told: it's a star in My Sky from now on, whether or not the answer was right. A trick caught often enough earns Oo a look. `off`: for Time Warp, how many years off. */
-export function afterStop(p: Progress, story: Story, ok: boolean, day: string, off?: number): Progress {
+/** A stop's question has been answered, and its story told: it's a star in My Sky from now on, whether or not the answer was right. A trick caught often enough earns Oo a look. `off`: for Time Warp, how many years off; `called`: right against what Oo whispered. */
+export function afterStop(p: Progress, story: Story, ok: boolean, day: string, { off, called }: { off?: number; called?: boolean } = {}): Progress {
   const kept = story.fresh && !p.kept.some((s) => s.id === story.id) ? [...p.kept, story].slice(-MAX_KEPT) : p.kept;
   const exacts = p.exacts + (story.kind === "warp" && off === 0 ? 1 : 0);
-  return withLooks({ ...p, met: withMet(p, story.id, ok, day), tricks: withTrick(p.tricks, story, ok), kept, exacts }, day);
+  return withLooks({ ...p, met: withMet(p, story.id, ok, day), tricks: withTrick(p.tricks, story, ok), kept, exacts, called: p.called + (called ? 1 : 0) }, day);
 }
 
 /** The flight has landed, `today`. The day's flight counts for the streak, on its own day, and keeps its first score; flown again, it's only for fun. */
