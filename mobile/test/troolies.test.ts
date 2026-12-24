@@ -307,9 +307,10 @@ describe("Troolies' rules", () => {
     expect(canRush({ ...deck, claims: [] })).toBe(false);
   });
   it("holds a Rush's joke a moment, longer when you missed it, and ends on the wildest ones", () => {
-    expect(jokeMs(20, true)).toBeLessThan(1200);
-    expect(jokeMs(47, true)).toBeLessThan(jokeMs(20, false) + 400);
-    expect(jokeMs(47, false)).toBeGreaterThan(jokeMs(47, true) * 1.5);
+    expect(jokeMs(20, true)).toBeLessThan(1600);
+    // Long enough to read (a touch goes on at once), and always longer for one that got past you.
+    expect(jokeMs(47, true)).toBeLessThan(2500);
+    expect(jokeMs(47, false)).toBeGreaterThan(jokeMs(47, true) + 400);
     const level = (id: string, level: 1 | 2 | 3, troo: boolean) => ({ ...withKinds({ claims: [claim(0, { id, level, troo })], trios: [], warps: [], bosses: [] }).claims[0]! });
     const all = [level("easy", 1, true), level("lie", 3, false), level("troo", 3, true), level("mid", 2, true)];
     expect(wildest(all).map((c) => c.id)).toEqual(["troo", "lie", "mid"]);
@@ -443,8 +444,8 @@ describe("what Troolies keeps", () => {
     expect(landLeft(half, find, "2027-01-06")).toBe(half);
   });
   it("ranks by points over time", () => {
-    expect(rankOf(0)).toMatchObject({ name: "Rookie", next: "Spotter", share: 0 });
-    expect(rankOf(2_000).name).toBe("Spotter");
+    expect(rankOf(0)).toMatchObject({ name: "Rookie", next: "Eyebrow Raiser", share: 0 });
+    expect(rankOf(2_000).name).toBe("Eyebrow Raiser");
     expect(rankOf(RANKS.at(-1)!.at + 5)).toMatchObject({ name: "Lie Detector", next: null, share: 1 });
     expect(RANKS.map((r) => r.at)).toEqual([...RANKS.map((r) => r.at)].sort((a, b) => a - b));
   });

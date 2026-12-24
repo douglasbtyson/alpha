@@ -286,9 +286,9 @@ export const RUSH = {
   least: 12,
 } as const;
 
-/** How long Rush holds a joke `letters` long, its clock standing still (ms): a glance when you were right, long enough to take in when you weren't. */
+/** How long Rush holds a joke `letters` long, its clock standing still (ms): just long enough to read when you were right, longer to take in when you weren't. (A touch goes on at once.) */
 export function jokeMs(letters: number, ok: boolean): number {
-  return ok ? 520 + letters * 26 : 1150 + letters * 38;
+  return ok ? 800 + letters * 34 : 1150 + letters * 38;
 }
 
 /** The ones to tell people: the hardest to believe first, and of those the ones that really happened. */

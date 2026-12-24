@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
+import { withAlpha } from "../../lib/glass";
+import type { LookId } from "../../lib/troolies/looks";
 import { feel } from "./feel";
-import { OO, glowText } from "./look";
+import { OO } from "./look";
 import { from01, glide, useLater } from "./motion";
-import type { OoMood } from "./Oo";
+import { upOf, useWorn, type OoMood } from "./Oo";
 
 /** What Oo says when it's poked, one after another, and how it takes it. */
 const SAYS: readonly [string, OoMood][] = [
@@ -17,7 +19,10 @@ const SAYS: readonly [string, OoMood][] = [
 ];
 
 /** Oo can be poked, anywhere it is: it jumps, winks or gets dizzy, and says something. `children` draws it in the mood it's in (null: its own). */
-export function Poke({ still, size, right, children }: { still: boolean; /** Oo's eyes' height. */ size: number; /** It's at the screen's right edge: its words end there too. */ right?: boolean; children: (mood: OoMood | null) => ReactNode }) {
+export function Poke({ still, size, right, wear, children }: { still: boolean; /** Oo's eyes' height. */ size: number; /** It's at the screen's right edge: its words end there too. */ right?: boolean; /** What it has on, if that isn't what it's wearing everywhere: its words start over it. */ wear?: LookId | null; children: (mood: OoMood | null) => ReactNode }) {
+  const worn = useWorn();
+  // (On the answer card there's the score right above it: over a tall look they start a little lower.)
+  const over = Math.max(0, upOf(wear === undefined ? worn : wear) * size - (right ? 14 : 0));
   const later = useLater();
   const n = useRef(0);
   const [said, setSaid] = useState<{ n: number; text: string; mood: OoMood } | null>(null);
@@ -31,21 +36,21 @@ export function Poke({ still, size, right, children }: { still: boolean; /** Oo'
   return (
     <Pressable onPress={poke} hitSlop={6} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ alignItems: "center" }}>
       {children(said?.mood ?? null)}
-      {said ? <Words key={said.n} text={said.text} still={still} up={size * 0.5} right={right} /> : null}
+      {said ? <Words key={said.n} text={said.text} still={still} over={over} up={size * 0.5} right={right} /> : null}
     </Pressable>
   );
 }
 
-/** What it said, floating up and away. */
-function Words({ text, still, up, right }: { text: string; still: boolean; up: number; right?: boolean }) {
+/** What it said, in a little bubble that floats up and away. */
+function Words({ text, still, over, up, right }: { text: string; still: boolean; /** Where they start, over its eyes, and how far up they float. */ over: number; up: number; right?: boolean }) {
   const t = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     glide(t, 1, 1250, Easing.out(Easing.quad)).start();
   }, [t]);
   return (
-    <View pointerEvents="none" style={[styles.words, right ? { right: 0, alignItems: "flex-end" } : null]}>
-      <Animated.View style={{ opacity: t.interpolate({ inputRange: [0, 0.12, 0.72, 1], outputRange: [0, 1, 1, 0] }), transform: still ? [] : [{ translateY: from01(t, 0, -up) }, { scale: t.interpolate({ inputRange: [0, 0.14, 1], outputRange: [0.5, 1.08, 1] }) }] }}>
-        <Text allowFontScaling={false} numberOfLines={1} style={[styles.text, glowText("#000000", 6, 0.9, { down: 1 })]}>
+    <View pointerEvents="none" style={[styles.words, { top: -28 - over, alignItems: right ? "flex-end" : "center" }, right ? { right: -2 } : null]}>
+      <Animated.View style={[styles.bubble, { opacity: t.interpolate({ inputRange: [0, 0.12, 0.72, 1], outputRange: [0, 1, 1, 0] }), transform: still ? [] : [{ translateY: from01(t, 0, -up) }, { scale: t.interpolate({ inputRange: [0, 0.14, 1], outputRange: [0.5, 1.08, 1] }) }] }]}>
+        <Text allowFontScaling={false} numberOfLines={1} style={styles.text}>
           {text}
         </Text>
       </Animated.View>
@@ -54,6 +59,7 @@ function Words({ text, still, up, right }: { text: string; still: boolean; up: n
 }
 
 const styles = StyleSheet.create({
-  words: { position: "absolute", top: -20, width: 260, alignItems: "center" },
-  text: { color: OO, fontSize: 15, lineHeight: 20, fontWeight: "800" },
+  words: { position: "absolute", width: 290 },
+  bubble: { height: 26, borderRadius: 13, borderWidth: 1.2, borderColor: withAlpha(OO, 0.7), backgroundColor: withAlpha("#0a1424", 0.94), paddingHorizontal: 11, justifyContent: "center" },
+  text: { color: OO, fontSize: 14.5, lineHeight: 19, fontWeight: "800" },
 });

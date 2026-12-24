@@ -15,8 +15,10 @@ import type { Story, Trick } from "./types";
 export interface DayResult {
   score: number;
   lit: number;
-  /** The flight's little picture for sharing, one mark for each stop. */
+  /** How each stop went, one mark for each: what the day's planet shows on its ring. */
   grid: string;
+  /** What's shared: the pictures of the stories you got right. (Flights from before this have none.) */
+  row?: string;
 }
 
 /** A flight left partway, to pick up where it was: a review finishing, or a phone call, never costs you one. */
@@ -96,7 +98,7 @@ export function readProgress(text: string | null | undefined): Progress {
   }
   const days: Progress["days"] = {};
   for (const [day, r] of Object.entries(d.days ?? {})) {
-    if (DAY.test(day) && r && typeof r === "object") days[day] = { score: num(r.score), lit: Math.min(3, num(r.lit)), grid: typeof r.grid === "string" ? r.grid : "" };
+    if (DAY.test(day) && r && typeof r === "object") days[day] = { score: num(r.score), lit: Math.min(3, num(r.lit)), grid: typeof r.grid === "string" ? r.grid : "", ...(typeof r.row === "string" ? { row: r.row } : {}) };
   }
   const tricks: Progress["tricks"] = {};
   for (const t of TRICK_IDS) {
@@ -257,7 +259,7 @@ export function afterFlight(p: Progress, run: Run, today: string): Progress {
     {
       ...p,
       streak,
-      days: first ? { ...p.days, [run.day]: { score, lit: spheresLit(run), grid: gridOf(run.marks) } } : p.days,
+      days: first ? { ...p.days, [run.day]: { score, lit: spheresLit(run), grid: gridOf(run.marks), row: rowOf(run) } } : p.days,
       points: p.points + score,
       best: { ...p.best, flight: Math.max(p.best.flight, score) },
       flights: p.flights + 1,
@@ -285,12 +287,12 @@ export function afterRush(p: Progress, r: RushRun, storyFor: (id: string) => Sto
 /** The ranks, by points over time. */
 export const RANKS: readonly { at: number; name: string }[] = [
   { at: 0, name: "Rookie" },
-  { at: 2_000, name: "Spotter" },
-  { at: 6_000, name: "Skeptic" },
-  { at: 14_000, name: "Fact Finder" },
-  { at: 28_000, name: "Myth Hunter" },
-  { at: 50_000, name: "Truth Seeker" },
-  { at: 85_000, name: "Lie Detector" },
+  { at: 2_000, name: "Eyebrow Raiser" },
+  { at: 10_000, name: "Hard to Fool" },
+  { at: 30_000, name: "Fact Finder" },
+  { at: 70_000, name: "Myth Hunter" },
+  { at: 140_000, name: "Truth Seeker" },
+  { at: 250_000, name: "Lie Detector" },
 ];
 
 /** Your rank, the next one, and how far along you are to it (0-1). */
@@ -312,7 +314,10 @@ export function habits(p: Progress, justNow: readonly Trick[] = []): { weak: Tri
   return { weak: weak?.t ?? null, strong: strong?.t ?? null };
 }
 
-/** A flight as a row of little pictures, for sharing: green for right, black for missed; the gold star, Time Warp and The Big One have their own. */
+/** A flight as the pictures of its stories, for sharing: a black dot where one got past you. Different each day, and it gives nothing away but makes people ask ("what's with the duck?"). */
+export const rowOf = (run: Pick<Run, "marks" | "stops">): string => run.marks.map((m, i) => (m.ok ? (run.stops[i]?.emoji ?? "🟢") : "⚫")).join("");
+
+/** How each stop went, a mark for each: green for right, black for missed; the gold star, Time Warp and The Big One have their own. */
 export function gridOf(marks: readonly Mark[]): string {
   return marks
     .map((m) => {

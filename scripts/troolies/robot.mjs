@@ -135,7 +135,7 @@ await tap(/^Play Troolies/);
 await wait(2600);
 await shot("home");
 for (let flight = 1; flight <= Number(option("flights", "1")); flight++) {
-  await tap(flight === 1 ? "FLY" : "FLY AGAIN");
+  await tap(flight === 1 ? "FLY" : "FLY 8 MORE");
   await wait(1500);
   const flown = [];
   while (flown.length < 12) {

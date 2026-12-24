@@ -64,7 +64,7 @@ its own, with its own colors on the title screen and one thing that pays more th
 | Day | Its name here | What's different |
 | --- | --- | --- |
 | Sunday | SUN DAY | Two in a row relight a sphere (three on other days) |
-| Monday | MOON DAY | Low gravity: the streak multiplies one step sooner |
+| Monday | MOON DAY | Low gravity: streaks climb twice as fast (×2 at the first right one, ×5 at the fourth) |
 | Tuesday (Mars) | TROOSDAY | A troo called right pays double |
 | Wednesday (Mercury) | WHENSDAY | Time Warp pays triple |
 | Thursday (Jupiter) | THOR'S DAY | The Big One pays double |

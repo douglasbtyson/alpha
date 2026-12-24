@@ -65,6 +65,8 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
     return PanResponder.create({
       onStartShouldSetPanResponder: () => phaseRef.current === "ask",
       onMoveShouldSetPanResponder: () => phaseRef.current === "ask",
+      // A drag that starts on an arrow or on the button still flies through time.
+      onMoveShouldSetPanResponderCapture: (_e, g) => phaseRef.current === "ask" && Math.abs(g.dx) > 7 && Math.abs(g.dx) > Math.abs(g.dy),
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         v.stopAnimation();
@@ -97,7 +99,8 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
     later(
       () => {
         const close = warpClose(off, span);
-        const o = onAnswer(close, warpPoints(off, span), { x: l.cx, y: mid }, off);
+        // (The points come up under the year, clear of it.)
+        const o = onAnswer(close, warpPoints(off, span), { x: l.cx, y: rulerY - (l.small ? 34 : 46) }, off);
         setYear(story.year);
         setOut(o);
         setPhase("there");
@@ -144,9 +147,9 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
   const flying = phase !== "ask";
   const there = phase === "there";
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    <View {...pan.panHandlers} style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Tunnel v={v} from={from} span={span} x={l.cx} y={mid} still={still} />
-      <View {...pan.panHandlers} style={{ position: "absolute", left: 0, right: 0, top: askTop + 90, bottom: 0 }} />
+      <View collapsable={false} style={{ position: "absolute", left: 0, right: 0, top: askTop + 90, bottom: 0 }} />
 
       <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: mid - 46, alignItems: "center" }}>
         <Animated.View style={{ transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] }) }] }}>

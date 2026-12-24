@@ -84,14 +84,14 @@ export function Reveal({
   /** A word on it. */
   word?: string;
   points: number;
-  /** The lie the punch line answers, over it, when it was one of several things said. */
+  /** The lie the punch line answers, over it: when it was one of several things said, and it got you. */
   setup?: string;
-  /** What was said, to read again under the story. */
+  /** What was said, to read again under the story: when it got you, or when the stamp and the story don't say it. */
   said?: string;
   trick?: Trick | null;
   /** How the trick works is told too: it fooled you, or it's still new to you. */
   tip?: boolean;
-  /** The lie was the game's own invention: the badge owns up to it. */
+  /** The lie was the game's own invention: the badge owns up to it, in place of a trick's name. */
   ours?: boolean;
   next: string;
   onNext(): void;
@@ -222,8 +222,8 @@ export function Reveal({
 
   return (
     <View style={StyleSheet.absoluteFill} {...flick.panHandlers}>
-      <View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top, height: headH, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <View style={{ flexShrink: 1 }}>
+      <View pointerEvents="box-none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top, height: headH, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <View pointerEvents="none" style={{ flexShrink: 1 }}>
           <Animated.View style={[{ alignSelf: "flex-start" }, shift.stamp]}>
             <BigType text={stamp} size={size} color={color} />
           </Animated.View>
@@ -242,7 +242,7 @@ export function Reveal({
         </View>
         <Animated.View style={{ width: ooWidth(eye), height: eye, marginRight: 2, alignItems: "center", paddingTop: fit.down, transform: [{ scale: flip.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }], opacity: flip }}>
           {put ? <Burst key={put} x={ooWidth(eye) / 2} y={fit.down} reach={96} color={GOLD} count={20} rings={2} still={still} seed={put + 40} ms={1100} /> : null}
-          <Poke still={still} size={fit.eye} right>
+          <Poke still={still} size={fit.eye} right wear={on}>
             {(poked) => <Oo size={fit.eye} mood={poked ?? mood} still={still} wear={on} />}
           </Poke>
         </Animated.View>
@@ -289,8 +289,7 @@ export function Reveal({
                   <View style={styles.how}>
                     <View style={[styles.badge, { borderColor: withAlpha(N.hue.violet, 0.8), backgroundColor: withAlpha(N.hue.violet, 0.2) }]}>
                       <Text maxFontSizeMultiplier={1.15} style={[sciFi(loaded, 0.8), { color: mix(N.hue.violet, "#ffffff", 0.45), fontSize: 11 }]}>
-                        {TRICKS[trick].name.toUpperCase()}
-                        {ours ? ", BY US" : ""}
+                        {ours ? "OUR OWN LIE" : TRICKS[trick].name.toUpperCase()}
                       </Text>
                     </View>
                     <TowardLook trick={trick} caught={ok} still={still} soon={won.indexOf(lookFor(trick).id) >= put} />

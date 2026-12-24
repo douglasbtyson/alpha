@@ -41,7 +41,7 @@ const EARLY = 2;
 function noteOn(o: Outcome, early: boolean): Omit<Note, "n"> | null {
   const lit = spheresLit(o.run);
   const row = relightAfter(o.run) === 2 ? "Two" : "Three";
-  if (o.lost !== null && lit === 0) return { text: `LIGHTS OUT! ${row} in a row relights one.`, good: false };
+  if (o.lost !== null && lit === 0) return { text: `LIGHTS OUT! ${row} in a row, or you crash.`, good: false };
   if (o.relit !== null && lit === 1) return { text: "Lights back on. Nice flying.", good: true };
   if (!early) return null;
   if (o.lost !== null) return { text: `A light went out. ${row} in a row relights it.`, good: false };
@@ -110,7 +110,8 @@ export function Flight({
   // The day's rule, as the flight starts, and again at the one stop it's about.
   useEffect(() => {
     const kind = run.stops[run.at]?.kind;
-    const rule = kind ? ruleAt(run.planet, run.at, kind) : null;
+    // (On the very first flight, what the three spheres are.)
+    const rule = kind ? (ruleAt(run.planet, run.at, kind) ?? (run.at === 0 && currentProgress().flights === 0 ? "Three lights. Each miss puts one out." : null)) : null;
     if (rule) later(() => say({ text: rule, good: true }), still ? 0 : 900);
   }, [run.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -202,7 +203,7 @@ export function Flight({
         />
       </Animated.View>
       {fly.map((f) => (
-        <Points key={f.n} {...f} x={Math.max(l.left + 74, Math.min(l.left + l.cw - 74, f.x))} to={{ x: l.left + l.cw - 42, y: l.hud.y + 20 }} still={still} />
+        <Points key={f.n} {...f} x={Math.max(l.left + 98, Math.min(l.left + l.cw - 98, f.x))} to={{ x: l.left + l.cw - 42, y: l.hud.y + 20 }} still={still} />
       ))}
     </View>
   );

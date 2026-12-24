@@ -315,7 +315,7 @@ function Corner({ topic, stars, lit, R, turn, picked }: { topic: Topic; stars: S
           </View>
         );
       })}
-      <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 1), { position: "absolute", left: -20, right: -20, top: c + reach - 2, textAlign: "center", color: withAlpha(full ? GOLD : lit ? "#e0e7ff" : "#a5b4fc", lit ? 0.95 : 0.6), fontSize: Math.max(9, R * 0.062) }]}>
+      <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 1), { position: "absolute", left: -20, right: -20, top: c + reach - 2, textAlign: "center", color: withAlpha(full ? GOLD : lit ? "#e0e7ff" : "#a5b4fc", lit ? 0.95 : 0.6), fontSize: Math.max(11, Math.min(15, R * 0.08)) }]}>
         {TOPICS[topic].sky.toUpperCase()}
       </Text>
     </Animated.View>
@@ -379,10 +379,10 @@ function SkyList({ l, corners }: { l: Layout; corners: ReturnType<typeof corners
       renderSectionHeader={({ section }) => (
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", marginTop: 20 }}>
           <Text accessibilityRole="header" maxFontSizeMultiplier={1.15} style={[sciFi(loaded, 1), { color: "#e0e7ff", fontSize: 13.5 }]}>
-            {TOPICS[section.topic].sky.toUpperCase()}
+            {TOPICS[section.topic].name.toUpperCase()}
           </Text>
           <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: 14 }}>
-            {TOPICS[section.topic].name} · {section.lit} of {section.of}
+            {section.lit} of {section.of}
           </Text>
         </View>
       )}

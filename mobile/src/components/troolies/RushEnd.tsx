@@ -71,7 +71,7 @@ export function RushEnd({ l, still, run, best, came, won, onAgain, onLooks, onHo
           </Text>
           {record || best ? (
             <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: record ? GOLD : N.text2, fontSize: 16, lineHeight: 22, fontWeight: "700", marginTop: 3 }}>
-              {record ? "Your best yet!" : best - run.score <= best * 0.2 ? `${commas(best - run.score + 10)} short of a new best` : `Best: ${commas(best)}`}
+              {record ? "Your best yet!" : run.score === best ? "Level with your best" : best - run.score <= best * 0.2 ? `${commas(best - run.score)} short of your best` : `Best: ${commas(best)}`}
             </Text>
           ) : null}
           {record && go ? <Burst x={wide / 2} y={130} reach={wide * 0.6} color={GOLD} count={34} rings={2} still={still} seed={run.score} ms={1600} /> : null}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Animated, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { planetOf } from "../../lib/troolies/days";
@@ -8,13 +8,13 @@ import type { Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { LOOKS } from "../../lib/troolies/looks";
 import { streakNow, type Progress } from "../../lib/troolies/progress";
-import { commas, flightText, spheresText } from "../../lib/troolies/share";
+import { commas, spheresText } from "../../lib/troolies/share";
 import { tagline } from "../../lib/troolies/taglines";
 import type { Story } from "../../lib/troolies/types";
 import { feel } from "./feel";
 import { GlassButton } from "./Glass";
 import { Close } from "./Hud";
-import { GOLD, KIND_COLOR, LIE, MAX_TEXT, N, SPHERE_COLORS, TROO, ball, glowText, sciFi } from "./look";
+import { GOLD, KIND_COLOR, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, ball, glowText, sciFi } from "./look";
 import { from01, useArrive, useFloat } from "./motion";
 import { Oo, hangOf, useWorn } from "./Oo";
 import { Planet, skinOf } from "./Planet";
@@ -92,7 +92,7 @@ export function Home({
     // Where the gold star was put, if it was right.
     const gold = marks ? marks.indexOf("🟡") : open ? open.marks.findIndex((m) => m.gold && m.ok) : -1;
     return {
-      moons: daily.map((s, i) => (went[i] === undefined ? KIND_COLOR[s.kind] : went[i] ? TROO : LIE)),
+      moons: daily.map((s, i) => (went[i] === undefined ? KIND_COLOR[s.kind] : went[i] ? WON : LOST)),
       star: gold < 0 ? null : gold,
     };
   }, [daily, done, open]);
@@ -133,20 +133,23 @@ export function Home({
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Close l={l} label="Leave Troolies" onPress={onClose} />
-      <Animated.View style={{ position: "absolute", right: l.w - l.left - l.cw + 16, top: l.hud.y + 7, opacity: low }}>
-        <Pressable
-          onPress={looks}
-          accessibilityRole="button"
-          accessibilityLabel={`Oo's looks: ${progress.looks.length} of ${LOOKS.length} earned${fresh ? ", one of them new" : ""}`}
-          hitSlop={10}
-          style={({ pressed }) => [styles.pill, { borderColor: withAlpha(fresh ? GOLD : N.accent, fresh ? 1 : 0.6), boxShadow: fresh ? `0px 0px 14px ${withAlpha(GOLD, 0.5)}` : undefined, opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Oo size={13} still thick={false} wear={null} color={fresh ? GOLD : undefined} />
-          <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), { color: fresh ? GOLD : N.text, fontSize: 11.5 }]}>
-            {fresh ? "NEW LOOK" : `LOOKS ${progress.looks.length}/${LOOKS.length}`}
-          </Text>
-        </Pressable>
-      </Animated.View>
+      {/* (Not before there's one: "looks" means nothing until Oo has worn something you earned.) */}
+      {progress.looks.length ? (
+        <Animated.View style={{ position: "absolute", right: l.w - l.left - l.cw + 16, top: l.hud.y + 7, opacity: low }}>
+          <Pressable
+            onPress={looks}
+            accessibilityRole="button"
+            accessibilityLabel={`Oo's looks: ${progress.looks.length} of ${LOOKS.length} earned${fresh ? ", one of them new" : ""}`}
+            hitSlop={10}
+            style={({ pressed }) => [styles.pill, { borderColor: withAlpha(fresh ? GOLD : N.accent, fresh ? 1 : 0.6), boxShadow: fresh ? `0px 0px 14px ${withAlpha(GOLD, 0.5)}` : undefined, opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Oo size={13} still thick={false} wear={null} color={fresh ? GOLD : undefined} />
+            <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), { color: fresh ? GOLD : N.text, fontSize: 11.5 }]}>
+              {fresh ? "NEW LOOK" : `LOOKS ${progress.looks.length}/${LOOKS.length}`}
+            </Text>
+          </Pressable>
+        </Animated.View>
+      ) : null}
       <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, top: y.title }}>
         <Title size={title} still={still} room={y.title + ooDown(title) - l.top - 2} onOo={looks} />
       </View>
@@ -182,7 +185,15 @@ export function Home({
 
       <Animated.View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: yButton, opacity: low, transform: [{ translateY: from01(low, 26, 0) }] }}>
         {done ? (
-          <GlassButton title="SHARE TODAY'S FLIGHT" color={GOLD} onPress={() => void Share.share({ message: flightText(today, done, streak) }).catch(() => {})} />
+          <GlassButton
+            title={openFree ? "FLY ON" : `BEAT ${commas(progress.best.flight)}`}
+            hint="A free flight: eight more stories"
+            color={GOLD}
+            onPress={() => {
+              feel.tap();
+              onFree();
+            }}
+          />
         ) : (
           <GlassButton
             title={open ? "FLY ON" : "FLY"}

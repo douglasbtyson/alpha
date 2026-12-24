@@ -6,9 +6,9 @@ import type { DayPlanet } from "../../lib/troolies/days";
 import { SCORE, finalScore, inARow, perfect, spheresLit, trickOf, verdictOn, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { lookProgress, newLooks, nextLook, toEarn } from "../../lib/troolies/looks";
-import { gridOf, habits, rankOf, streakNow, type Progress } from "../../lib/troolies/progress";
+import { gridOf, habits, rankOf, rowOf, streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas, flightText } from "../../lib/troolies/share";
-import { TRICKS, trickInLine } from "../../lib/troolies/tricks";
+import { TRICKS } from "../../lib/troolies/tricks";
 import type { Trick } from "../../lib/troolies/types";
 import { ACT } from "./Act";
 import { BigType } from "./BigType";
@@ -37,9 +37,9 @@ export interface Next {
 
 /**
  * The landing: how the flight went, and why to fly again. The spheres still lit pay out one by one and
- * the score settles against your best; then the rank fills, with the look Oo is nearest to and
- * tomorrow's planet under it, and every story flown past to read again. With no sphere left it's a
- * crash. The buttons stay put along the bottom.
+ * the score settles against your best; then the rank fills, with the look Oo is nearest to under it,
+ * and every story flown past to read again. With no sphere left it's a crash. The buttons stay put
+ * along the bottom, and tomorrow's planet over them.
  */
 export function Landing({
   l,
@@ -114,18 +114,19 @@ export function Landing({
       );
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const share = () => void Share.share({ message: flightText(run.day, { score: total, lit, grid: gridOf(run.marks) }, run.mode === "daily" ? streak : 0) }).catch(() => {});
+  const share = () => void Share.share({ message: flightText(run.day, { score: total, lit, grid: gridOf(run.marks), row: rowOf(run) }, run.mode === "daily" ? streak : 0) }).catch(() => {});
   const orb = l.small ? 46 : 56;
   const wide = l.cw - 48;
   const headY = l.hud.y + (l.small ? 34 : 48);
   const short = before.best.flight - total;
+  const plate = coming ? (l.small ? COMING_H.small : COMING_H.tall) + 16 : 0;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Animated.ScrollView
         style={StyleSheet.absoluteFill}
         onScroll={scrolled.onScroll}
         scrollEventThrottle={scrolled.scrollEventThrottle}
-        contentContainerStyle={{ paddingTop: headY, paddingBottom: l.h - l.next.y + 26, paddingLeft: l.left + 24, width: l.left + 24 + wide }}
+        contentContainerStyle={{ paddingTop: headY, paddingBottom: l.h - l.next.y + 26 + plate, paddingLeft: l.left + 24, width: l.left + 24 + wide }}
         showsVerticalScrollIndicator={false}
       >
         <View style={{ alignItems: "center" }}>
@@ -164,7 +165,7 @@ export function Landing({
 
         <Animated.View style={{ opacity: more, transform: [{ translateY: from01(more, 30, 0) }] }}>
           <Text allowFontScaling={false} accessibilityElementsHidden importantForAccessibility="no" style={{ fontSize: 21, letterSpacing: 3, textAlign: "center", marginTop: 10 }}>
-            {gridOf(run.marks)}
+            {rowOf(run)}
           </Text>
           <View style={{ marginTop: 14 }}>
             {up ? (
@@ -176,14 +177,13 @@ export function Landing({
           </View>
           <View style={{ marginTop: 18, gap: 16 }}>
             {looks.length ? <NewLooks looks={looks} still={still} delay={PAY.first + lit * PAY.apart + 900} onAll={onLooks} /> : <Nearest progress={progress} onOpen={onLooks} />}
-            {coming ? <Coming {...coming} streak={streak} /> : null}
             {weak || strong ? (
               <Pane color={N.hue.violet} pad={15} depth={18}>
                 <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.cardTitle}>
-                  {weak ? `What gets past you: ${trickInLine(weak)}` : `Hard to fool you with: ${trickInLine(strong!)}`}
+                  {weak ? `Your nemesis: ${TRICKS[weak].many}` : `You eat ${TRICKS[strong!].many} for breakfast.`}
                 </Text>
                 <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.cardText}>
-                  {weak ? TRICKS[weak].tip : "You see that one coming."}
+                  {weak ? TRICKS[weak].tip : "Hardly one gets past you."}
                 </Text>
               </Pane>
             ) : null}
@@ -200,13 +200,18 @@ export function Landing({
       </Animated.ScrollView>
       <TopFade l={l} y={scrolled.y} />
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: here }]}>
-        <BottomFade l={l} />
+        <BottomFade l={l} over={plate} />
       </Animated.View>
+      {coming ? (
+        <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 24, width: wide, top: l.next.y - plate, opacity: more, transform: [{ translateY: from01(more, 30, 0) }] }}>
+          <Coming {...coming} streak={streak} small={l.small} />
+        </Animated.View>
+      ) : null}
       <View style={{ position: "absolute", left: l.left + 24, width: wide, top: l.next.y, flexDirection: "row", gap: 12 }}>
         <GlassButton title="SHARE" color={GOLD} quiet onPress={share} style={{ flex: 1 }} />
         <GlassButton
-          title="FLY AGAIN"
-          hint="Eight more stops"
+          title={`FLY ${run.stops.length} MORE`}
+          hint="Stories you haven't seen"
           onPress={() => {
             feel.tap();
             onAgain();
@@ -268,30 +273,39 @@ function Nearest({ progress, onOpen }: { progress: Progress; onOpen(): void }) {
   );
 }
 
-/** What tomorrow brings: its planet, what pays more there, and the Big One at the end. */
-function Coming({ planet, boss, today, streak }: Next & { streak: number }) {
+/** How tall the plate about tomorrow is, on a small iPhone and on the others. */
+const COMING_H = { small: 54, tall: 75 };
+
+/** What tomorrow brings, on a plate that stays put over the buttons: its planet, the Big One at the end and what pays more there. It's what brings you back, so it's never scrolled out of sight. */
+function Coming({ planet, boss, today, streak, small }: Next & { streak: number; small: boolean }) {
   const loaded = useSciFi();
-  const when = today ? "TODAY" : "TOMORROW";
-  const dare = streak > 1 ? `Fly it and that’s ${streak + 1} days in a row.` : "Fly it to start a streak.";
+  const color = skinOf(planet.id).ring;
   return (
-    <View accessible accessibilityLabel={`${today ? "Today" : "Tomorrow"} is ${planet.name}. ${planet.rule} ${boss ? `The Big One: ${boss}.` : ""} ${dare}`}>
-      <Pane color={skinOf(planet.id).ring} pad={0} depth={18}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 20, paddingVertical: 15, paddingLeft: 24, paddingRight: 15 }}>
-          <SmallPlanet id={planet.id} size={50} />
+    <View accessible accessibilityLabel={`${today ? "Today" : "Tomorrow"} is ${planet.name}. ${boss ? `The Big One: ${boss}.` : ""} ${planet.rule} It would be day ${streak + 1} in a row.`}>
+      <Pane color={color} pad={0} depth={12} solid={0.94} radius={17}>
+        <View style={{ height: small ? COMING_H.small : COMING_H.tall, flexDirection: "row", alignItems: "center", gap: 19, paddingLeft: 19, paddingRight: 13 }}>
+          <SmallPlanet id={planet.id} size={small ? 30 : 38} />
           <View style={{ flex: 1 }}>
-            <Text maxFontSizeMultiplier={1.1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[sciFi(loaded, 1), { color: skinOf(planet.id).ring, fontSize: 12 }]}>
-              {when} IS {planet.name}
+            <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 0.9), { color, fontSize: 11.5 }]}>
+              {today ? "TODAY" : "TOMORROW"} IS {planet.name}
             </Text>
-            <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.cardTitle, { marginTop: 4 }]}>
-              {planet.rule}
+            <Text maxFontSizeMultiplier={1.1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.next}>
+              {boss ?? planet.rule}
             </Text>
-            <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.cardText}>
-              {boss ? `The Big One: ${boss}. ` : ""}
-              {dare}
-            </Text>
+            {small || !boss ? null : (
+              <Text maxFontSizeMultiplier={1.1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.nextRule}>
+                {planet.rule}
+              </Text>
+            )}
           </View>
         </View>
       </Pane>
+      {/* How many days in a row it would make. */}
+      <View style={[styles.day, { borderColor: color }]}>
+        <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), { color, fontSize: 10.5 }]}>
+          DAY {streak + 1}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -308,5 +322,8 @@ const styles = StyleSheet.create({
   up: { color: GOLD, fontSize: 17, fontWeight: "800", marginBottom: 9 },
   cardTitle: { color: "#ffffff", fontSize: 16.5, lineHeight: 21.5, fontWeight: "800" },
   cardText: { color: N.text2, fontSize: 15, lineHeight: 20.5, marginTop: 3 },
+  next: { color: "#ffffff", fontSize: 16, lineHeight: 21, fontWeight: "800", marginTop: 2 },
+  nextRule: { color: N.text2, fontSize: 13.5, lineHeight: 18, fontWeight: "600" },
+  day: { position: "absolute", right: 14, top: -10, paddingHorizontal: 9, height: 21, borderRadius: 10.5, borderWidth: 1.2, backgroundColor: "#12101f", justifyContent: "center" },
   section: { color: N.text2, fontSize: 12.5, marginTop: 26, marginBottom: 2 },
 });

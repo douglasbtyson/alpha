@@ -71,7 +71,7 @@ export function StoryRow({ story, ok, open: startsOpen = false, joke }: { story:
           {story.emoji}
         </Text>
         <View style={{ flex: 1 }}>
-          <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={open ? undefined : joke ? 3 : 2} style={joke ? styles.small : styles.say}>
+          <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={open ? undefined : 3} style={joke ? styles.small : styles.say}>
             {joke ? <Text style={{ color: v.color, fontWeight: "900" }}>{v.text}: </Text> : null}
             {headlineOf(story)}
           </Text>

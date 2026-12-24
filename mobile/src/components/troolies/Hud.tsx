@@ -7,7 +7,7 @@ import type { Layout } from "../../lib/troolies/layout";
 import { commas } from "../../lib/troolies/share";
 import { Burst } from "./Burst";
 import { GoldStar } from "./GoldStar";
-import { GOLD, KIND_COLOR, LIE, N, SPHERE_COLORS, ball, sciFi } from "./look";
+import { GOLD, KIND_COLOR, LOST, N, SPHERE_COLORS, WON, ball, sciFi } from "./look";
 import { bounce, from01, glide, useRolling, useTurn } from "./motion";
 import { Oo, ooWidth } from "./Oo";
 
@@ -74,7 +74,7 @@ export function Hud({ l, run, note, still, onClose }: { l: Layout; run: Run; not
   );
 }
 
-/** The score at the top right, and under it what the next right answer is multiplied by: it jumps as it goes up, and a miss breaks it to pieces. */
+/** The score at the top right (once there is one; in the iPhone's own figures, since the raised lettering's sevens and zeros are hard to read this small), and under it what the next right answer is multiplied by: it jumps as it goes up, and a miss breaks it to pieces. */
 export function Score({ score, times, still, ms }: { score: number; times: number; still: boolean; ms?: number }) {
   const loaded = useSciFi();
   const shown = useRolling(score, still, ms);
@@ -98,7 +98,7 @@ export function Score({ score, times, still, ms }: { score: number; times: numbe
   return (
     <View style={styles.score}>
       <Animated.View style={{ alignItems: "flex-end", transform: [{ scale: from01(pulse, 1, 1.22, true) }] }}>
-        <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 0.5), { color: "#ffffff", fontSize: 18 }]}>
+        <Text allowFontScaling={false} numberOfLines={1} style={[styles.points, { opacity: shown > 0 ? 1 : 0 }]}>
           {commas(shown)}
         </Text>
       </Animated.View>
@@ -237,7 +237,7 @@ function Route({ l, run, still }: { l: Layout; run: Run; still: boolean }) {
           );
         }
         const size = s.kind === "boss" ? 11 : 7;
-        const color = mark ? (mark.ok ? N.hue.green : withAlpha(LIE, 0.9)) : KIND_COLOR[s.kind];
+        const color = mark ? (mark.ok ? WON : LOST) : KIND_COLOR[s.kind];
         return <View key={s.id} style={{ position: "absolute", left: i * step - size / 2, top: 7 - size / 2, width: size, height: size, borderRadius: size / 2, backgroundColor: mark ? color : mix("#0a101c", color, 0.4), borderWidth: 1, borderColor: color }} />;
       })}
       <Animated.View style={{ position: "absolute", left: -ooWidth(eye) / 2, top: 7 - eye / 2, transform: [{ translateX: go.interpolate({ inputRange: [0, n - 1 || 1], outputRange: [0, wide] }) }] }}>
@@ -253,5 +253,6 @@ const styles = StyleSheet.create({
   x: { color: N.text, fontSize: 15, fontWeight: "800" },
   note: { textAlign: "center", fontSize: 14.5, lineHeight: 21, fontWeight: "800" },
   spheres: { ...StyleSheet.absoluteFill, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 13 },
+  points: { color: "#ffffff", fontSize: 21, lineHeight: 24, fontWeight: "800", letterSpacing: 0.3, fontVariant: ["tabular-nums"] },
   score: { position: "absolute", right: 16, top: 0, bottom: 0, justifyContent: "center", alignItems: "flex-end" },
 });

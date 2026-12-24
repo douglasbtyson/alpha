@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { SCORE, quickness, type Outcome } from "../../lib/troolies/game";
 import { claimSize } from "../../lib/troolies/layout";
 import { PEEK, lookOf } from "../../lib/troolies/looks";
+import { commas } from "../../lib/troolies/share";
 import type { Claim } from "../../lib/troolies/types";
 import { Bubble } from "./Bubble";
 import { Burst } from "./Burst";
@@ -136,16 +137,15 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, starPa
   const shows = (look?.show ?? PEEK) * eye;
   const lift = over - 18 + shows - PEEK * eye;
 
-  // The line under the bubble: how to play the first time, then what the star does, and that there's no hurry.
+  // The line under the bubble: how to play the first time, then what the star does. With nothing to say, what being quick still adds.
   const line = (text: string, gold = false) => ({ text, gold });
   const says = (() => {
     if (phase !== "ask") return null;
     if (hint) return line("Tap LIE or TROO, or flick the bubble");
-    if (star === "on") return line("Right: +1,000. Wrong: your star burns.", true);
+    if (star === "on") return line(`Right: ${commas(starPays)} extra. Wrong: you only lose the star.`, true);
     if (rematch) return line("This one got you last time.");
     if (star && lastStar) return line("Last chance to use your star", true);
-    if (star && early && !spent) return line("Sure about this one? Put your star on it.", true);
-    return early && spent ? line("No rush. Quick answers just earn a bit extra.") : null;
+    return star && early && !spent ? line("Sure about this one? Put your star on it.", true) : null;
   })();
 
   if (phase === "told" && result) {
@@ -160,7 +160,7 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, starPa
         truth={{ text: truthOf(story.troo), troo: story.troo }}
         word={result.ok ? (rematch ? (story.troo ? "It forgives you." : "It had this coming.") : wordOn(story.troo, seedOfId(story.id))) : result.out.gold && !l.small ? "Bye, star." : undefined}
         points={result.out.points}
-        said={story.say}
+        said={result.ok ? undefined : story.say}
         trick={story.trick ?? null}
         tip={!result.ok || (story.trick != null && !knows(story.trick))}
         next={last ? "LAND" : "FLY ON"}
@@ -249,7 +249,7 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, starPa
 
       {/* The dock, its lights going out as the bonus drains; and which way is which. */}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, parts.dock]}>
-        <Dock x={b.x} y={b.y} size={b.size} drain={drain} golden={golden} />
+        {hint ? null : <Dock x={b.x} y={b.y} size={b.size} drain={drain} golden={golden} />}
         {golden ? <Twinkles x={b.x} y={b.y} r={b.size / 2 + 27} still={still} /> : null}
         <Text allowFontScaling={false} style={[styles.way, sciFi(loaded, 1.2), { right: l.w - (b.x - b.size / 2 - 26), top: b.y - 9, color: withAlpha(LIE, 0.95) }]}>
           ‹ LIE
@@ -261,7 +261,9 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, starPa
           <Text maxFontSizeMultiplier={1.15} style={[styles.hint, l.small ? { fontSize: 14 } : null, { top: b.y + b.size / 2 + (l.small ? 17 : 20), left: l.left, width: l.cw }, says.gold ? { color: GOLD } : null]}>
             {says.text}
           </Text>
-        ) : null}
+        ) : (
+          <SpeedBonus drain={drain} style={[styles.hint, l.small ? { fontSize: 14 } : null, { top: b.y + b.size / 2 + (l.small ? 17 : 20), left: l.left, width: l.cw }]} />
+        )}
       </Animated.View>
       <Tail tail={ball.tail} x={b.x} y={b.y} size={b.size} heat={heat} />
       <Animated.View pointerEvents="none" style={[{ position: "absolute", left: b.x - b.size / 2, top: b.y - b.size / 2, opacity: from01(bubbleIn, 0, 1) }]}>
@@ -309,6 +311,21 @@ function Dock({ x, y, size, drain, golden }: { x: number; y: number; size: numbe
       })}
     </View>
   );
+}
+
+/** What being quick still adds: it steps down as the lights go out, and is gone with the last of them. Said in words, so the lights aren't taken for a clock that ends anything. */
+function SpeedBonus({ drain, style }: { drain: Animated.Value; style: StyleProp<TextStyle> }) {
+  const steps = SCORE.claimQuick / 10;
+  return Array.from({ length: steps }, (_, i) => {
+    // From where to where it still rounds to this many tens.
+    const from = Math.max(0, (i - 0.5) / steps);
+    const to = (i + 0.5) / steps;
+    return (
+      <Animated.Text key={i} maxFontSizeMultiplier={1.15} accessibilityElementsHidden importantForAccessibility="no" style={[style, { opacity: drain.interpolate({ inputRange: [from, from + 0.004, to, to + 0.004], outputRange: [i ? 0 : 1, 1, 1, 0], extrapolate: "clamp" }) }]}>
+        Speed bonus +{SCORE.claimQuick - i * 10}
+      </Animated.Text>
+    );
+  });
 }
 
 /** The first time: the bubble tugs a little toward one portal, then the other, until it's picked up. */

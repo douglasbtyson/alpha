@@ -32,7 +32,7 @@ export function Dots({ have, goal, size = 7, color = GOLD, last }: { have: numbe
 }
 
 /**
- * Next to a trick's name once a story is told: how many of its lies you've caught toward the look it
+ * Next to a trick's name once a story is told: how many more of its lies to catch for the look it
  * earns, and that look, only a shape until it's yours. `caught`: this one counted, and its dot comes
  * down last. `soon`: the look was just earned, and is about to be put on.
  */
@@ -44,9 +44,12 @@ export function TowardLook({ trick, caught, soon, still }: { trick: Trick; caugh
   const shown = earned && !soon;
   const eye = 17;
   return (
-    <View accessible accessibilityLabel={shown ? `Oo's look for this trick: ${look.name}` : `${have} of ${goal} caught, for Oo's next look`} style={{ flexDirection: "row", alignItems: "flex-end", gap: 11, height: 32, marginTop: -10 }}>
+    <View accessible accessibilityLabel={shown ? `Oo's look for this trick: ${look.name}` : `Catch ${goal - have} more like it for a new look for Oo`} style={{ flexDirection: "row", alignItems: "flex-end", gap: 11, height: 32, marginTop: -10 }}>
       {shown ? null : (
-        <View style={{ paddingBottom: 6 }}>
+        <View style={{ alignItems: "flex-end", gap: 4, paddingBottom: 4 }}>
+          <Text allowFontScaling={false} style={{ color: have >= goal ? GOLD : N.text2, fontSize: 12, lineHeight: 15, fontWeight: "700" }}>
+            {have >= goal ? "Caught them all" : `Catch ${goal - have} more`}
+          </Text>
           <Dots have={have} goal={goal} last={caught ? land : undefined} />
         </View>
       )}
@@ -57,13 +60,13 @@ export function TowardLook({ trick, caught, soon, still }: { trick: Trick; caugh
   );
 }
 
-/** A gold plate that says Oo has a new look, over the top edge of the true story's glass. */
+/** A gold plate that says Oo has a new look, over the top left corner of the true story's glass (its picture is in the right one). */
 export function NewLookPlate({ id, l, top, still }: { id: LookId; l: Layout; top: number; still: boolean }) {
   const loaded = useSciFi();
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => bounce(v, 1, 5, 80).start(), [v]);
   return (
-    <Animated.View pointerEvents="none" accessibilityLiveRegion="polite" accessible accessibilityLabel={`New look for Oo: ${lookOf(id).name}`} style={[styles.plate, { top: top - (l.small ? 9 : 14), right: l.w - l.left - l.cw + 30, opacity: from01(v, 0, 1), transform: still ? [] : [{ scale: from01(v, 0.3, 1, true) }] }]}>
+    <Animated.View pointerEvents="none" accessibilityLiveRegion="polite" accessible accessibilityLabel={`New look for Oo: ${lookOf(id).name}`} style={[styles.plate, { top: top - (l.small ? 9 : 14), left: l.left + 26, opacity: from01(v, 0, 1), transform: still ? [] : [{ scale: from01(v, 0.3, 1, true) }] }]}>
       <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 0.7), { color: GOLD, fontSize: 11 }]}>
         NEW LOOK <Text style={{ color: "#ffffff" }}>{lookOf(id).name.toUpperCase()}</Text>
       </Text>
@@ -93,7 +96,7 @@ export function NewLooks({ looks, still, delay = 0, onAll }: { looks: readonly L
       >
         <Pane color={GOLD} pad={16} depth={20}>
           <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" style={[sciFi(loaded, 1.2), { color: GOLD, fontSize: 12 }]}>
-            {several ? "NEW LOOKS FOR OO" : "A NEW LOOK FOR OO"}
+            {several ? "NEW LOOKS FOR OO" : lookOf(looks[0]!).days ? "YOURS TO KEEP" : "A NEW LOOK FOR OO"}
           </Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-evenly", rowGap: 6, marginTop: 10 }}>
             {looks.map((id) =>
@@ -105,6 +108,12 @@ export function NewLooks({ looks, still, delay = 0, onAll }: { looks: readonly L
                   <Text maxFontSizeMultiplier={1.15} numberOfLines={2} style={{ color: "#ffffff", fontSize: 14, lineHeight: 18, fontWeight: "800", textAlign: "center" }}>
                     {lookOf(id).name}
                   </Text>
+                  {/* (Oo has had the season's look on all along: what's new is that it stays.) */}
+                  {lookOf(id).days ? (
+                    <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: 12.5, lineHeight: 17 }}>
+                      Yours to keep
+                    </Text>
+                  ) : null}
                 </View>
               ) : (
                 <View key={id} style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 20 }}>

@@ -99,7 +99,7 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
         you={ok ? undefined : "You popped a true one."}
         word={ok ? wordOn(false, seedOfId(story.id)) : undefined}
         points={out.points}
-        setup={story.says[lie]!.text}
+        setup={ok ? undefined : story.says[lie]!.text}
         trick={story.trick}
         ours={story.ours}
         next={last ? "LAND" : "FLY ON"}
