@@ -31,23 +31,26 @@ function Page() {
   );
 }
 
-/** Says so when words to share were copied. */
-function Copied() {
-  const [shown, setShown] = useState(0);
+/** What the Share sheet would send: says that the words were copied, and shows them; to copy by hand when the browser wouldn't. */
+function Shared() {
+  const [shared, setShared] = useState(null);
   useEffect(() => {
-    const tell = () => setShown((n) => n + 1);
-    window.addEventListener("troolies-copied", tell);
-    return () => window.removeEventListener("troolies-copied", tell);
+    const tell = (e) => setShared(e.detail);
+    window.addEventListener("troolies-shared", tell);
+    return () => window.removeEventListener("troolies-shared", tell);
   }, []);
   useEffect(() => {
-    if (!shown) return;
-    const t = setTimeout(() => setShown(0), 1800);
+    if (!shared?.copied) return;
+    const t = setTimeout(() => setShared(null), 5000);
     return () => clearTimeout(t);
-  }, [shown]);
-  return shown ? (
-    <View pointerEvents="none" style={styles.copied}>
-      <Text style={{ color: "#ffffff", fontSize: 15, fontWeight: "600" }}>Copied, ready to paste</Text>
-    </View>
+  }, [shared]);
+  return shared ? (
+    <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setShared(null)} style={styles.shared}>
+      <Text style={styles.sharedTitle}>{shared.copied ? "Copied, ready to paste ✓" : "Copy these words to share them"}</Text>
+      <Text selectable style={styles.sharedWords}>
+        {shared.message}
+      </Text>
+    </Pressable>
   ) : null;
 }
 
@@ -64,7 +67,7 @@ function App() {
       <WithTroolies>
         <Page />
       </WithTroolies>
-      <Copied />
+      <Shared />
     </View>
   );
 }
@@ -77,7 +80,9 @@ const styles = StyleSheet.create({
   note: { color: "#a9b4c8", fontSize: 14.5, lineHeight: 20, textAlign: "center", marginTop: 18 },
   sound: { alignSelf: "center", minHeight: 44, justifyContent: "center", paddingHorizontal: 18 },
   soundText: { color: "#7dd3fc", fontSize: 14.5, fontWeight: "600" },
-  copied: { position: "absolute", bottom: 40, alignSelf: "center", paddingHorizontal: 18, paddingVertical: 11, borderRadius: 14, backgroundColor: "rgba(15, 23, 42, 0.95)", borderWidth: 1, borderColor: "rgba(94, 234, 212, 0.6)" },
+  shared: { position: "absolute", bottom: 34, alignSelf: "center", width: "88%", maxWidth: 380, paddingHorizontal: 18, paddingVertical: 13, borderRadius: 18, backgroundColor: "rgba(15, 23, 42, 0.97)", borderWidth: 1, borderColor: "rgba(94, 234, 212, 0.6)" },
+  sharedTitle: { color: "#5eead4", fontSize: 15, fontWeight: "700" },
+  sharedWords: { color: "#e6ebf5", fontSize: 14.5, lineHeight: 20, marginTop: 6 },
 });
 
 createRoot(document.getElementById("root")).render(<App />);

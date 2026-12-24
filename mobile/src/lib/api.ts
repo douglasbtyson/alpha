@@ -150,6 +150,8 @@ export function makeClient(server: string, token: string | null) {
     story: (url: string) => request<StoryAnswer>(`/api/feed/story?url=${encodeURIComponent(url)}`),
     /** This week's misunderstood stories for Troolies, the game in Settings; `finding` while they're looked up. Servers from before it answer 404. */
     troolies: () => request<TrooliesAnswer>("/api/troolies"),
+    /** The photo on the page that settles one of Troolies' stories: only where it is; null when the page names none. Servers from before it answer 404. */
+    trooliesPicture: (page: string) => request<{ image: string | null }>(`/api/troolies/picture?url=${encodeURIComponent(page)}`),
     /** Start a check of screenshots or photos (and any link or text that came with them). */
     async check(input: { images: PickedImage[]; urls?: string[]; text?: string }, mode: CheckMode, source: "app" | "shortcut" = "app"): Promise<JobLinks> {
       const form = new FormData();

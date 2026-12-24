@@ -4,8 +4,9 @@ import { DAY_PLANETS, ROUTE, ROUTES, paysOn, planetBy, planetOf, planetsSeen, ru
 import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/lines";
 import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, isRematch, nextFlight, quarry, rushClaims, seedOf, shortDay, shuffled, stopsBefore, unstreaked, whoseFlight, type Met } from "../src/lib/troolies/flight";
 import { aboard, RUSH, SCORE, afterAnswer, answer, armed, blown, boom, canRush, finalScore, canStar, inARow, isDark, jokeMs, landed, lastStar, multiplier, perfect, quickness, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
-import { bossSpots, layoutFor, lineWidth, trioTops, claimSize, COLUMN, NOTE, noteSize, wordWidth } from "../src/lib/troolies/layout";
+import { bossSpots, layoutFor, lineWidth, printSize, printSpot, trioTops, claimSize, COLUMN, NOTE, noteSize, PRINT, wordWidth } from "../src/lib/troolies/layout";
 import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
+import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
 import { EMPTY, afterFlight, afterRush, afterStop, gridOf, habits, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen } from "../src/lib/troolies/progress";
 import { commas, flightText, rushText, spheresText, storyText } from "../src/lib/troolies/share";
 import { GLOBE, NEAR_AT, WARP, constellation, cornerOf, cornerPose, flickSide, flickUp, labeledYears, leanOf, makeShards, makeShells, nearness, outOfStep, overTurn, pointsPerYear, rolled, shellOpacity, starAt, starNear, starSpot, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
@@ -934,5 +935,53 @@ describe("flying into Troolies and back out", () => {
     expect(appScale(0)).toBe(1);
     expect(appScale(0.5)).toBeGreaterThan(1);
     expect(appOpacity(0.5)).toBe(0);
+  });
+});
+
+describe("the real pictures", () => {
+  const shapes = [PHOTO.upright, 1, 1.5, 1.91, PHOTO.wide];
+  it("rests under the glass, clear of the button and on the page, whatever its shape", () => {
+    for (const f of [{ w: 375, h: 667, top: 20, bottom: 0 }, { w: 375, h: 812, top: 50, bottom: 34 }, { w: 393, h: 852, top: 59, bottom: 34 }, { w: 430, h: 932, top: 59, bottom: 34 }, { w: 1024, h: 1366, top: 24, bottom: 20 }]) {
+      const l = layoutFor(f);
+      for (const ratio of shapes) {
+        const size = printSize(l, ratio);
+        expect(size.w).toBeLessThanOrEqual(l.cw - 2 * PRINT.side + 0.01);
+        expect(size.h).toBeLessThan(l.h * 0.66);
+        for (let edge = l.route + 200; edge < l.next.y; edge += 20) {
+          const at = printSpot(l, ratio, edge);
+          if (!at) continue;
+          expect(at.scale).toBeLessThanOrEqual(PRINT.most);
+          // Its lowest corner, leaning, over the button; its top edge still under the glass.
+          expect(at.y + (size.h * at.scale) / 2).toBeLessThanOrEqual(l.next.y - PRINT.clear + 0.01);
+          expect(at.y - (size.h * at.scale) / 2).toBeCloseTo(edge - PRINT.tuck);
+          expect(size.w * at.scale).toBeLessThan(l.cw);
+        }
+        expect(printSpot(l, ratio, l.next.y - PRINT.clear - PRINT.least + 1)).toBeNull();
+      }
+    }
+  });
+
+  it("asks for a page's picture once, keeps only one worth printing, and tries again after losing the server", async () => {
+    const asked: string[] = [];
+    const find = async (page: string) => {
+      asked.push(page);
+      if (page === "gone" && asked.filter((p) => p === "gone").length === 1) throw new Error("not reachable");
+      return page === "none" ? null : `${page}.jpg`;
+    };
+    const measure = async (uri: string) => (uri === "scrap.jpg" ? { width: 120, height: 80 } : { width: 1200, height: uri === "tall.jpg" ? 4000 : 630 });
+    let told = 0;
+    const stop = onPhoto(() => told++);
+    await Promise.all(["wide", "wide", "none", "scrap", "tall", "gone"].map((p) => wantPhoto(p, find, measure)));
+    await wantPhoto("wide", find, measure);
+    await wantPhoto("none", find, measure);
+    expect(asked.filter((p) => p === "wide")).toHaveLength(1);
+    expect(asked.filter((p) => p === "none")).toHaveLength(1);
+    expect(photoOf("wide")).toEqual({ uri: "wide.jpg", ratio: 1200 / 630 });
+    expect(photoOf("tall")!.ratio).toBe(PHOTO.upright);
+    expect([photoOf("none"), photoOf("scrap"), photoOf("gone"), photoOf("never asked")]).toEqual([null, null, null, null]);
+    expect(told).toBe(2);
+    await wantPhoto("gone", find, measure);
+    expect(photoOf("gone")).not.toBeNull();
+    stop();
   });
 });

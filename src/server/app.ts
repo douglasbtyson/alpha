@@ -37,6 +37,7 @@ import { ID_RE, ReportStore, SetupStore, shortcutLink, type AnalysisRecord, type
 import { Finder, findKindOf } from "./finds.js";
 import { FeedKeeper } from "./feed.js";
 import { TrooliesKeeper } from "./troolies.js";
+import { TrooliesPictures } from "./troolies-pictures.js";
 import { Portraits, type PagePictures } from "./portraits.js";
 import { boxFrom, screenshotPortrait } from "../analysis/portrait.js";
 import { cleanFocus, refocusInput } from "./refocus.js";
@@ -198,6 +199,7 @@ export function createApp(deps: AppDeps): express.Express {
   const portraits = new Portraits(store, deps.pictures ?? null, log);
   const feed = new FeedKeeper({ config, store, streamer: deps.streamer, log, pageImage: deps.pictures?.pageImage ?? null });
   const troolies = new TrooliesKeeper({ config, streamer: deps.streamer, log });
+  const trooliesPictures = new TrooliesPictures({ dataDir: config.dataDir, pageImage: config.demo ? null : (deps.pictures?.pageImage ?? null), log });
   /** Where the app loads a review's portrait from: its version is in the address, so a better one is loaded when it arrives. */
   const portraitUrl = (id: string, v: number | null | undefined) => `/api/reports/${id}/portrait?v=${v ?? 0}`;
   const app = express();
@@ -1512,6 +1514,12 @@ export function createApp(deps: AppDeps): express.Express {
    */
   app.get("/api/troolies", requireAuth, async (_req, res) => {
     res.json(await troolies.get());
+  });
+
+  /** The photo on the page that settles one of Troolies' stories, for its answer card: only its address, which the iPhone loads itself; null when the page names none. */
+  app.get("/api/troolies/picture", requireAuth, async (req, res) => {
+    const page = typeof req.query.url === "string" ? req.query.url : "";
+    res.json({ image: page.length <= 2000 ? await trooliesPictures.get(page) : null });
   });
 
   /** Adds five more stories to the end of the asker's feed (scrolling past its bottom); the app asks GET /api/feed again while `adding`. */

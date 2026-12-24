@@ -88,12 +88,20 @@ const PACKAGES = {
   "react-native": `
     export * from "react-native-web-itself";
     export const useColorScheme = () => "dark";
-    export const Share = { share: async ({ message }) => { await navigator.clipboard.writeText(message); window.dispatchEvent(new CustomEvent("troolies-copied")); } };`,
+    export const Share = { share: async ({ message }) => { const copied = await copy(message); window.dispatchEvent(new CustomEvent("troolies-shared", { detail: { message, copied } })); } };
+    // Where the page may not use the clipboard, the old way; and if that's refused too, the page shows the words.
+    async function copy(words) {
+      try { await navigator.clipboard.writeText(words); return true; } catch {}
+      const box = Object.assign(document.createElement("textarea"), { value: words });
+      box.style.cssText = "position:fixed;top:0;left:0;opacity:0"; document.body.append(box); box.select();
+      try { return document.execCommand("copy"); } catch { return false; } finally { box.remove(); }
+    }`,
 };
 if (debug) PACKAGES["react-native"] += IPHONE_RULES;
 /** The app's own files that reach the server or the rest of the app. */
 const FILES = {
-  [join(app, "src/lib/settings.tsx")]: `const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches; export const useSettings = () => ({ reduceMotion: still, client: null, server: null });`,
+  // (No server, so no weekly stories and no real pictures; a script may put a pretend one on `window.trooliesServer` in the debug build.)
+  [join(app, "src/lib/settings.tsx")]: `const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches; const client = ${debug ? "window.trooliesServer ?? null" : "null"}; export const useSettings = () => ({ reduceMotion: still, client, server: null });`,
   [join(app, "src/components/NewReviewNotice.tsx")]: `export const NewReviewNotice = () => null;`,
 };
 

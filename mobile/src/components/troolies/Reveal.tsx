@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from
 import { Animated, Easing, PanResponder, Pressable, ScrollView, Share, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
-import { wordWidth, type Layout } from "../../lib/troolies/layout";
+import { PRINT, printSize, printSpot, wordWidth, type Layout } from "../../lib/troolies/layout";
 import { fitted, lookFor, type LookId } from "../../lib/troolies/looks";
 import { commas, storyText } from "../../lib/troolies/share";
 import { TRICKS } from "../../lib/troolies/tricks";
@@ -16,7 +16,9 @@ import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, WON, ball, girth, sciFi } from "./l
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { NewLookPlate, TowardLook } from "./NewLooks";
 import { Oo, OoDressing, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
+import { usePhoto } from "./photos";
 import { Poke } from "./Poke";
+import { Print, PrintBig, TILT, type PrintAt } from "./RealPicture";
 
 const NONE: readonly LookId[] = [];
 /** The glass of a story you got right: night blue inside its gold edge. */
@@ -51,8 +53,9 @@ const FLICK = { far: 100, let: 52, quick: 0.5, short: 16 };
  * The true story, told once a stop is answered. First of all how you did, as a stamp that comes down in
  * gold (you got it) or violet (it got you), with what it was under it. The glass turns over to the punch
  * line and a big picture; then the picture hops into the corner and what really happened comes in, with
- * what was said to read again, how it fools people, and the page that settles it. A look the answer
- * earned drops onto Oo's head here. "Fly on", or flicking the glass up, goes to the next stop.
+ * what was said to read again, how it fools people, and the page that settles it, whose photo comes
+ * out from under the glass (RealPicture.tsx). A look the answer earned drops onto Oo's head here.
+ * "Fly on", or flicking the glass up, goes to the next stop.
  */
 export function Reveal({
   l,
@@ -127,7 +130,7 @@ export function Reveal({
   // The second beat: 0 while there's only the punch line and the picture, 1 once the story is told.
   const tale = useRef(new Animated.Value(still ? 1 : 0)).current;
   const [told, setTold] = useState(still);
-  const now = useRef({ told: still, tall: false, open: still, gone: false });
+  const now = useRef({ told: still, tall: false, open: still, gone: false, big: false });
   const tell = () => {
     if (now.current.told) return;
     now.current.told = true;
@@ -151,7 +154,7 @@ export function Reveal({
     onNext();
   };
   const flick = useMemo(() => {
-    const free = () => now.current.open && !now.current.tall && !now.current.gone;
+    const free = () => now.current.open && !now.current.tall && !now.current.gone && !now.current.big;
     const back = () => bounce(lift, 0, 7, 110).start();
     return PanResponder.create({
       onStartShouldSetPanResponder: () => !now.current.told,
@@ -225,6 +228,21 @@ export function Reveal({
     setPageH(0);
   }, [over, tall]);
 
+  // The photo from the story's page, once it's here and the story is told: under the glass if there's room, or on its corner.
+  const photo = usePhoto(story);
+  const [big, setBig] = useState(false);
+  now.current.big = big;
+  // (The one at rest goes away a moment after the big one is over it, so there's no gap between them.)
+  const [covered, setCovered] = useState(false);
+  const look = () => {
+    setBig(true);
+    setCovered(false);
+    later(() => setCovered(true), 100);
+  };
+  const under = photo && glassH ? printSpot(l, photo.ratio, paneTop + glassH + GLASS_EDGE) : null;
+  const at: PrintAt | null = !photo || !told || !glassH ? null : under ? { x: l.cx, ...under, tilt: TILT.under } : { x: l.left + 18 + paneW - PRINT.corner / 2 + 9, y: paneTop + 28, scale: PRINT.corner / printSize(l, photo.ratio).w, tilt: TILT.corner };
+  const print = photo && at ? <Print l={l} still={still} photo={photo} story={story} at={at} slot={under ? paneTop + glassH + GLASS_EDGE - PRINT.tuck : null} lift={lift} away={big && covered} onOpen={look} /> : null;
+
   return (
     <View style={StyleSheet.absoluteFill} {...flick.panHandlers}>
       <View pointerEvents="box-none" style={{ position: "absolute", zIndex: 1, left: l.left + 20, width: l.cw - 40, top, height: headH, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -250,6 +268,7 @@ export function Reveal({
         </Animated.View>
       </View>
       {still ? null : <LateBurst x={l.left + 20 + (size * wordWidth(stamp)) / 2} y={top + headH * 0.42} color={color} />}
+      {under ? print : null}
 
       <Animated.View style={[{ position: "absolute", left: l.left + 18, width: paneW, top: paneTop, maxHeight: most + 2 }, shift.pane]} onLayout={(e) => setGlassH(e.nativeEvent.layout.height)}>
         <Pane color={color} fill={ok ? WON_GLASS : undefined} strong solid={0.88} pad={0} style={{ flexShrink: 1 }}>
@@ -305,7 +324,7 @@ export function Reveal({
               ) : null}
               <View style={[styles.foot, { marginTop: 13 * words.gap }]}>
                 <Pressable onPress={() => openLink(story.source.url)} accessibilityRole="link" accessibilityLabel={`See it: ${story.source.name}`} accessibilityHint="Opens the page" hitSlop={10} style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.6 : 1 })}>
-                  <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={1} style={styles.link}>
+                  <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.link}>
                     {story.source.name.length > 17 ? "" : "See it: "}
                     {story.source.name} ›
                   </Text>
@@ -320,23 +339,28 @@ export function Reveal({
           </ScrollView>
         </Pane>
         {tall && toRead ? <MoreBelow still={still} tale={tale} color={color} /> : null}
-        {glassH && punchEnd ? <Picture story={story} tale={tale} still={still} color={color} w={paneW} h={glassH} from={punchEnd} pad={pad} small={l.small} /> : null}
+        {glassH && punchEnd ? <Picture story={story} tale={tale} still={still} color={color} w={paneW} h={glassH} from={punchEnd} pad={pad} small={l.small} gone={Boolean(at) && !under} /> : null}
       </Animated.View>
+      {under ? null : print}
 
       {put ? <NewLookPlate key={on} id={on!} l={l} top={paneTop} still={still} /> : null}
 
       <Animated.View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y, opacity: ready, transform: [{ translateY: from01(ready, 26, 0) }] }}>
         <GlassButton title={next} onPress={() => fly.current()} />
       </Animated.View>
+      {big && photo && at ? <PrintBig l={l} still={still} photo={photo} story={story} at={at} onClose={() => setBig(false)} /> : null}
     </View>
   );
 }
 
+/** How far the glass's thickness shows below it (points). */
+const GLASS_EDGE = 7;
+
 /** How big a story's picture is under its punch line, and once it has hopped into the corner (points). */
 const PICTURE = { big: 92, bigSmall: 76, sticker: 42 };
 
-/** The story's picture: it bounces in under the punch line with a burst, then hops up into the glass's top right corner as the story comes in. */
-function Picture({ story, tale, still, color, w, h, from, pad, small }: { story: Story; tale: Animated.Value; still: boolean; color: string; w: number; h: number; /** Where the punch line ends. */ from: number; pad: number; small: boolean }) {
+/** The story's picture: it bounces in under the punch line with a burst, then hops up into the glass's top right corner as the story comes in. `gone`: the real one has taken that corner. */
+function Picture({ story, tale, still, color, w, h, from, pad, small, gone }: { story: Story; tale: Animated.Value; still: boolean; color: string; w: number; h: number; /** Where the punch line ends. */ from: number; pad: number; small: boolean; gone: boolean }) {
   const later = useLater();
   const pop = useRef(new Animated.Value(still ? 1 : 0)).current;
   const float = useFloat(still, 1700);
@@ -348,6 +372,9 @@ function Picture({ story, tale, still, color, w, h, from, pad, small }: { story:
       bounce(pop, 1, 4.2, 120).start();
     }, BEAT.picture);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (gone) glide(pop, 0, 220, Easing.in(Easing.quad), still ? 0 : 420).start();
+  }, [gone, pop, still]);
   const big = Math.min(small ? PICTURE.bigSmall : PICTURE.big, h - from - 26);
   const y = Math.min((from + h) / 2, from + 28 + big / 2 + 34);
   const corner = { x: w - pad - PICTURE.sticker / 2 + 5, y: pad + PICTURE.sticker / 2 - 4 };

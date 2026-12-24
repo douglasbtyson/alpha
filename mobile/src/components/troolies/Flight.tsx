@@ -19,6 +19,7 @@ import { GOLD, glowText, sciFi } from "./look";
 import { glide, useArrive, useLater } from "./motion";
 import { Night } from "./Night";
 import { OoDressing } from "./Oo";
+import { useWantPhotos } from "./photos";
 import type { Spot } from "./round";
 import { TrioRound } from "./TrioRound";
 import { WarpRound } from "./WarpRound";
@@ -139,6 +140,8 @@ export function Flight({
   }, [run.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const story = run.stops[run.at];
+  // The real pictures of this story and the next, looked up while the question is on.
+  useWantPhotos(run.stops.slice(run.at, run.at + 2));
   const starred = run.star === run.at;
   const props = useMemo(
     () => ({

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, PanResponder, Pressable, SectionList, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, PanResponder, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import type { Layout } from "../../lib/troolies/layout";
@@ -327,11 +327,13 @@ function Picked({ star, l, still, whose, onClose, onFly }: { star: Star; l: Layo
   const v = useArrive(still, 60, 420);
   const { story } = star;
   const verdict = verdictOf(story);
+  const bottom = Math.max(l.bottom, 12) + 4;
   return (
-    <Animated.View style={{ position: "absolute", left: l.left + 14, width: l.cw - 28, bottom: Math.max(l.bottom, 12) + 4, opacity: from01(v, 0, 1), transform: [{ translateY: from01(v, 60, 0) }] }}>
-      <Pane color={!star.met ? N.hue.violet : star.ok ? N.hue.sky : MISSED} solid={0.93} pad={16}>
+    <Animated.View style={{ position: "absolute", left: l.left + 14, width: l.cw - 28, bottom, opacity: from01(v, 0, 1), transform: [{ translateY: from01(v, 60, 0) }] }}>
+      <Pane color={!star.met ? N.hue.violet : star.ok ? N.hue.sky : MISSED} solid={0.93} pad={star.met ? 0 : 16}>
         {star.met ? (
-          <>
+          // (A long story with its picture is taller than a small iPhone has room for: it scrolls then.)
+          <ScrollView style={{ maxHeight: l.h - bottom - l.hud.y - l.hud.h - 14 }} contentContainerStyle={{ padding: 16 }} bounces={false} indicatorStyle="white">
             <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start", marginBottom: 8, paddingRight: 26 }}>
               <Text allowFontScaling={false} style={[{ fontSize: 26 }, girth(story)]}>
                 {story.emoji}
@@ -343,7 +345,7 @@ function Picked({ star, l, still, whose, onClose, onFly }: { star: Star; l: Layo
               </View>
             </View>
             <StoryBody story={story} />
-          </>
+          </ScrollView>
         ) : (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingRight: 26 }}>
             <Oo size={30} still={still} mood="wow" />

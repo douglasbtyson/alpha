@@ -308,6 +308,15 @@ describe("HTTP API", () => {
       expect(found.stories.trios[0].says).toHaveLength(3);
     });
 
+    it("gives Troolies the photo on a story's page, and none in demo mode", async () => {
+      const { app, store } = await makeApp();
+      const page = `/api/troolies/picture?url=${encodeURIComponent("https://www.example.com/raccoon")}`;
+      expect((await request(app).get(page).expect(200)).body).toEqual({ image: null });
+      const real = createApp({ config: testConfig({ dataDir: dir, demo: false, findEarly: false }), streamer: null, store, jobs, knowledge: null, log: () => {}, pictures: { pageImage: async () => "https://cdn.example.com/raccoon.jpg", fetchPicture: async () => null } });
+      expect((await request(real).get(page).expect(200)).body).toEqual({ image: "https://cdn.example.com/raccoon.jpg" });
+      expect((await request(real).get("/api/troolies/picture").expect(200)).body).toEqual({ image: null });
+    });
+
     it("keeps the original screenshot of each audit and serves it full size", async () => {
       const { app, store } = await makeApp();
       const png = await solidPng(390, 844);

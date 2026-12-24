@@ -6,6 +6,7 @@ import { storyText } from "../../lib/troolies/share";
 import { asSentence, headlineOf, type Story } from "../../lib/troolies/types";
 import { feel } from "./feel";
 import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, WON, girth } from "./look";
+import { StoryPicture } from "./RealPicture";
 import { Truths } from "./TrioRound";
 
 /** What a story turned out to be, in a word: for its row and its card. */
@@ -15,7 +16,7 @@ export function verdictOf(s: Story): { text: string; color: string } {
   return s.kind === "trio" ? { text: "Pop the Lie", color: N.hue.violet } : { text: "The Big One", color: N.hue.rose };
 }
 
-/** The true story in full, with the page that settles it and a way to pass it on. `bare`: without its punch line, which is already there. */
+/** The true story in full, with the picture from the page that settles it, that page, and a way to pass it on. `bare`: without its punch line, which is already there. */
 export function StoryBody({ story, bare }: { story: Story; bare?: boolean }) {
   const lie = story.kind === "trio" ? story.says.find((s) => s.lie)?.text : null;
   return (
@@ -35,6 +36,7 @@ export function StoryBody({ story, bare }: { story: Story; bare?: boolean }) {
         {story.story}
       </Text>
       {story.kind === "trio" ? <Truths story={story} /> : null}
+      <StoryPicture story={story} />
       <View style={styles.foot}>
         <Pressable onPress={() => openLink(story.source.url)} accessibilityRole="link" accessibilityHint="Opens the page" hitSlop={8} style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.6 : 1 })}>
           <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={1} style={styles.link}>

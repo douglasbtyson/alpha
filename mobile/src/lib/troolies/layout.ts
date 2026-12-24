@@ -90,6 +90,29 @@ export function trioTops(l: Layout, headBottom: number, h: number): number[] {
   return [0, 1, 2].map((i) => start + i * (h + gap));
 }
 
+/**
+ * The real picture on its white paper: at full size (tapped), as wide as the page less `side` on each
+ * side, with `edge` round the picture and `foot` under it for who it's from. At rest it hangs out from
+ * under the answer's glass by all but `tuck`, `clear` of the button, at most `most` of its full size;
+ * with less than `least` of room there, it's a small one, `corner` wide, on the glass's corner.
+ */
+export const PRINT = { side: 18, edge: 10, foot: 38, tall: 0.5, tuck: 12, clear: 18, most: 0.6, least: 76, corner: 72 } as const;
+
+/** The paper's size at full size, for a picture of this shape (its width over its height). */
+export function printSize(l: Layout, ratio: number): { w: number; h: number } {
+  const w = Math.min(l.cw - 2 * (PRINT.side + PRINT.edge), l.h * PRINT.tall * ratio);
+  return { w: w + 2 * PRINT.edge, h: w / ratio + PRINT.edge + PRINT.foot };
+}
+
+/** Where it rests under glass whose lower edge is at `bottom`: its middle, and its share of full size; null when there isn't the room. */
+export function printSpot(l: Layout, ratio: number, bottom: number): { y: number; scale: number } | null {
+  const room = l.next.y - PRINT.clear - bottom;
+  if (room < PRINT.least) return null;
+  const { h } = printSize(l, ratio);
+  const scale = Math.min(PRINT.most, (room + PRINT.tuck) / h);
+  return { y: bottom - PRINT.tuck + (h * scale) / 2, scale };
+}
+
 /** How wide each of Orbitron Bold's capitals is, in shares of the letters' size, from the font itself (about 0.83 where it isn't listed). */
 const WIDE: Record<string, number> = { E: 0.77, F: 0.72, I: 0.21, J: 0.78, K: 0.8, L: 0.78, M: 0.93, P: 0.79, Q: 0.88, T: 0.76, V: 1, W: 1.18, "1": 0.39, "4": 0.73, "7": 0.66, " ": 0.31, "!": 0.22, "?": 0.68, "-": 0.52, "+": 0.45, ",": 0.23, ".": 0.23, "’": 0.22 };
 
