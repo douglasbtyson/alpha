@@ -11,7 +11,7 @@ export type Fresh = Pick<Deck, "claims" | "trios">;
 export const NO_FRESH: Fresh = { claims: [], trios: [] };
 
 /** How long the week's stories are played for (days), and how often the app asks for new ones (ms). */
-export const FRESH = { days: 9, askMs: 3 * 3600_000, pollMs: 6000, polls: 25 } as const;
+export const FRESH = { days: 9, askMs: 3 * 3600_000, pollMs: 8000, polls: 40 } as const;
 
 const text = (v: unknown, most: number): string | null => (typeof v === "string" && v.trim() && v.trim().length <= most ? v.trim() : null);
 const one = <T extends string>(v: unknown, of: readonly T[]): T | null => (of.includes(v as T) ? (v as T) : null);
@@ -50,6 +50,35 @@ export function parseFresh(data: unknown): Fresh {
       return { ...base, kind: "trio", title, says: says.map((s) => (s.lie ? { text: s.text!, lie: true } : { text: s.text! })), trick: one<Trick>(r.trick, TRICK_IDS) ?? "madeup", level: level(r.level) };
     }),
   };
+}
+
+const LITTLE = new Set("about after also another away because been before being could does down during each even ever every from have into just like made make many more most much never only other over really same some still such than that their them then there these they this those through under until very were what when where which while whose will with without would your".split(" "));
+
+/** The words that say what a story is about: none of the little ones, and "crocodiles" the same as "crocodile". */
+export function wordsOf(text: string): Set<string> {
+  const all = text.toLowerCase().replace(/'s\b/g, "").replace(/[^a-z0-9\s]/g, " ").split(/\s+/);
+  return new Set(all.filter((w) => (w.length > 3 || /\d/.test(w)) && !LITTLE.has(w)).map((w) => w.replace(/(?<=[a-z]{3})(es|s)$/, "")));
+}
+
+const asked = (s: Story) => (s.kind === "claim" || s.kind === "warp" ? s.say : s.kind === "trio" ? [s.title, ...s.says.map((x) => x.text)].join(" ") : `${s.title} ${s.intro}`);
+
+/**
+ * Whether two stories are one: most of what the first asks about is in the second. The server's
+ * stories are written without knowing what the game comes with, so one that tells a built-in story
+ * again is left out.
+ */
+export function sameStory(a: Story, b: Story): boolean {
+  const mine = wordsOf(asked(a));
+  const theirs = wordsOf(`${asked(b)} ${b.punch} ${b.story}`);
+  const shared = [...mine].filter((w) => theirs.has(w)).length;
+  return shared >= 3 && shared >= mine.size * 0.6;
+}
+
+/** The week's stories without any that the game already tells. */
+export function untold(deck: Deck, fresh: Fresh): Fresh {
+  const told: Story[] = [...deck.claims, ...deck.trios, ...deck.warps, ...deck.bosses];
+  const isNew = (s: Story) => !told.some((t) => t.id === s.id || sameStory(s, t));
+  return { claims: fresh.claims.filter(isNew), trios: fresh.trios.filter(isNew) };
 }
 
 /** The built-in stories with the week's, and the ones from earlier weeks you uncovered (`kept`), which stay in your sky. */

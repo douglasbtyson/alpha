@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
-import { withFresh, type Fresh } from "../../lib/troolies/fresh";
-import { dailyFlight, dayOf, freeFlight, rushClaims } from "../../lib/troolies/flight";
+import { untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
+import { comingUp, dailyFlight, dayOf, freeFlight, rushClaims } from "../../lib/troolies/flight";
 import { canRush, startRun, type Run, type RushRun } from "../../lib/troolies/game";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
 import { afterFlight, afterRush, afterStop, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
@@ -27,7 +27,7 @@ type Place =
   | { name: "rush"; claims: Claim[] }
   | { name: "sky" };
 
-/** Stories without some of them: today's flight isn't spoiled by a Rush or a free flight before it. */
+/** Stories without some of them: the days' flights aren't spoiled by a Rush or a free flight before them. */
 function without(deck: Deck, ids: ReadonlySet<string>): Deck {
   return { ...deck, claims: deck.claims.filter((s) => !ids.has(s.id)) };
 }
@@ -37,10 +37,11 @@ function without(deck: Deck, ids: ReadonlySet<string>): Deck {
  * streaking past, and nothing ever slides or cuts. Everything uncovered, scored or left partway is
  * kept as it happens (lib/troolies/store.ts), so leaving at any moment loses nothing.
  */
-export function Game({ frame, still, fresh, onClose }: { frame: Frame; still: boolean; fresh: Fresh; onClose(): void }) {
+export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; still: boolean; fresh: Fresh; onClose(): void }) {
   const { w, h, top, bottom } = frame;
   const l = useMemo(() => layoutFor({ w, h, top, bottom }), [w, h, top, bottom]);
   const progress = useProgress();
+  const fresh = useMemo(() => untold(BUILT_IN, found), [found]);
   const deck = useMemo(() => withFresh(BUILT_IN, fresh, progress.kept), [fresh, progress.kept]);
   const [place, setPlace] = useState<Place>({ name: "home" });
   const [n, setN] = useState(0);
@@ -52,11 +53,13 @@ export function Game({ frame, still, fresh, onClose }: { frame: Frame; still: bo
   const find = (id: string): Story | null => storyOf(deck, id);
   const today = dayOf(new Date());
   const month = Number(today.slice(5, 7));
-  const daily = useMemo(() => dailyFlight(BUILT_IN, today, fresh), [today, fresh]);
+  const dealtToday = useMemo(() => dailyFlight(BUILT_IN, today, fresh, progress.met), [today, fresh, progress.met]);
   const open = useMemo(() => resumed(progress, "daily", today, find), [progress, today, deck]); // eslint-disable-line react-hooks/exhaustive-deps
   const openFree = useMemo(() => resumed(progress, "free", today, find), [progress, today, deck]); // eslint-disable-line react-hooks/exhaustive-deps
   const flown = Boolean(progress.days[today]);
-  const spoilers = useMemo(() => new Set(flown ? [] : (open?.stops ?? daily).map((s) => s.id)), [flown, open, daily]);
+  // Today's flight as it was flown, once it has been.
+  const daily = useMemo(() => open?.stops ?? landedOn(progress, today, find)?.stops ?? dealtToday, [open, progress, today, dealtToday]); // eslint-disable-line react-hooks/exhaustive-deps
+  const spoilers = useMemo(() => new Set([...daily.map((s) => s.id), ...comingUp(BUILT_IN, today, progress.met)]), [daily, today, progress.met]);
 
   // Everything but the sky shakes when a lie gets through.
   const shake = useRef(new Animated.Value(0)).current;
@@ -108,7 +111,7 @@ export function Game({ frame, still, fresh, onClose }: { frame: Frame; still: bo
           still={still}
           progress={progress}
           today={today}
-          daily={open?.stops ?? daily}
+          daily={daily}
           open={open}
           openFree={openFree}
           uncovered={storiesOf(deck).filter((s) => progress.met[s.id]).length}

@@ -46,6 +46,14 @@ export interface Config {
    * (each look-up costs a few cents, mostly its web searches). 0 turns the feed off.
    */
   feedHours: number;
+  /**
+   * How many hours pass between look-ups of this week's stories for Troolies, the game in the
+   * iPhone app, and only on days when someone plays (each costs up to about 12 cents, nearly all
+   * web searches). 0: the game plays with the stories it comes with.
+   */
+  trooliesHours: number;
+  /** Model that finds them, and that checks them without being told the answers. */
+  trooliesModel: string;
   /** Run Opus 5.5 (thorough reviews, and a quick review's retry on Opus) in fast mode: faster writing, about twice the price. */
   fastMode: boolean;
   /** Max web searches Claude may run per analysis (0 disables web search). */
@@ -148,6 +156,8 @@ export function loadConfig(): Config {
     productsEffort: effort("TROONOOZ_PRODUCTS_EFFORT", "high"),
     findEarly: bool("TROONOOZ_FIND_EARLY", true),
     feedHours: int("TROONOOZ_FEED_HOURS", 8),
+    trooliesHours: int("TROONOOZ_TROOLIES_HOURS", 20),
+    trooliesModel: process.env.TROONOOZ_TROOLIES_MODEL?.trim() || process.env.TROONOOZ_FIND_MODEL?.trim() || process.env.TROONOOZ_QUICK_MODEL?.trim() || "claude-haiku-5-5",
     fastMode: bool("TROONOOZ_FAST_MODE", true),
     fallbacks: bool("TROONOOZ_FALLBACKS", true),
     webSearchMaxUses: int("TROONOOZ_WEB_SEARCH_MAX_USES", 8),

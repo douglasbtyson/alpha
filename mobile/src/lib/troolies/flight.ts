@@ -91,37 +91,67 @@ export function routed(picks: Record<StopKind, Story[]>): Story[] {
 
 const need = (kind: StopKind) => ROUTE.filter((k) => k === kind).length;
 
-/**
- * The day's flight. `fresh` is what your troonooz server found this week (possibly nothing): up to
- * two of its claims and one of its trios take the place of built-in ones. In a season (Christmas,
- * say) every other day has one of its stories.
- */
-export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims" | "trios"> | null): Story[] {
-  const n = flightNumber(day) - 1;
-  const month = Number(day.slice(5, 7));
-  const always = deck.claims.filter((s) => !s.months);
-  const seasonal = deck.claims.filter((s) => s.months?.includes(month));
-  let claims = dealt(always, n, need("claim"), "claim");
-  if (seasonal.length && n % 2 === 0) claims[claims.length - 1] = dealt(seasonal, n / 2, 1, "season")[0]!;
-  const news = shuffled(fresh?.claims ?? [], seeded(seedOf(`fresh:${day}`))).slice(0, FRESH_CLAIMS);
-  claims = mixed([...news, ...claims.slice(news.length)], dealt(always, n, always.length, "spare"));
-  const trios = dealt(deck.trios.filter((s) => inSeason(s, month)), n, need("trio"), "trio");
-  const newTrio = fresh?.trios[0];
-  if (newTrio && trios.length) trios[0] = newTrio;
-  return routed({
-    // The week's news opens the flight; the rest get harder.
-    claim: [...claims.filter((s) => s.fresh).sort(byLevel), ...claims.filter((s) => !s.fresh).sort(byLevel)],
-    trio: trios,
-    warp: dealt(deck.warps.filter((s) => inSeason(s, month)), n, need("warp"), "warp"),
-    boss: dealt(deck.bosses.filter((s) => inSeason(s, month)), n, need("boss"), "boss"),
-  });
-}
-
 /** What's known about a story you've met: how many times, how many times right, and the last day. */
 export interface Met {
   n: number;
   ok: number;
   last: string;
+}
+
+/** How long until a story you've met may come round in a day's flight as if new: next year's Christmas has this year's stories. */
+const AGAIN_DAYS = 200;
+
+/** Whether a story is new to you on `day`. One met earlier the same day still is, so the day's flight stays as it is while you fly it. */
+export function isNew(s: { id: string }, met: Record<string, Met | undefined>, day: string): boolean {
+  const m = met[s.id];
+  return !m || m.last >= day || daysBetween(m.last, day) > AGAIN_DAYS;
+}
+
+/** The days a kind of stop may be one for the time of year, so a flight has one or two at most: every other day a claim, every third day each of the rest. */
+const SEASON: Record<StopKind, (n: number) => boolean> = {
+  claim: (n) => n % 2 === 0,
+  trio: (n) => n % 3 === 0,
+  warp: (n) => n % 3 === 1,
+  boss: (n) => n % 3 === 2,
+};
+
+/**
+ * The day's flight. `fresh` is what your troonooz server found this week (possibly nothing), the
+ * newest first: up to two of its claims and one of its trios fly along, never one you've already
+ * had (`met`). The same goes for the stories that belong to a time of year.
+ */
+export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims" | "trios"> | null, met: Record<string, Met | undefined> = {}): Story[] {
+  const n = flightNumber(day) - 1;
+  const month = Number(day.slice(5, 7));
+  const turn = <T extends Story>(list: readonly T[], kind: StopKind): T[] => {
+    const picks = dealt(list.filter((s) => !s.months), n, need(kind), kind);
+    const [season] = SEASON[kind](n) ? dealt(list.filter((s) => s.months?.includes(month)), Math.floor(n / (kind === "claim" ? 2 : 3)), 1, `season:${kind}`) : [];
+    if (season && picks.length && isNew(season, met, day)) picks[picks.length - 1] = season;
+    return picks;
+  };
+  const news = (fresh?.claims ?? []).filter((s) => isNew(s, met, day)).slice(0, FRESH_CLAIMS);
+  const always = deck.claims.filter((s) => !s.months);
+  const claims = mixed([...news, ...turn(deck.claims, "claim").slice(news.length)], dealt(always, n, always.length, "spare"));
+  const trios = turn(deck.trios, "trio");
+  const newTrio = fresh?.trios.find((s) => isNew(s, met, day));
+  if (newTrio && trios.length) trios[0] = newTrio;
+  return routed({
+    // The week's news opens the flight; the rest get harder.
+    claim: [...claims.filter((s) => s.fresh).sort(byLevel), ...claims.filter((s) => !s.fresh).sort(byLevel)],
+    trio: trios,
+    warp: turn(deck.warps, "warp"),
+    boss: turn(deck.bosses, "boss"),
+  });
+}
+
+/** How many days' flights, today's included, a free flight and a Rush stay clear of, so they never spoil them. */
+export const AHEAD = 7;
+
+/** The stories of today's flight and the ones coming up. */
+export function comingUp(deck: Deck, day: string, met: Record<string, Met | undefined> = {}, days: number = AHEAD): Set<string> {
+  const at = Date.parse(`${day}T12:00:00Z`);
+  const each = Array.from({ length: days }, (_, i) => dailyFlight(deck, new Date(at + i * 86_400_000).toISOString().slice(0, 10), null, met));
+  return new Set(each.flat().map((s) => s.id));
 }
 
 /**
@@ -137,7 +167,7 @@ export function inPlayOrder<T extends { id: string }>(list: readonly T[], met: R
   return mixedUp.sort((a, b) => group(a) - group(b) || (group(a) === 2 ? (met[a.id]!.last < met[b.id]!.last ? -1 : met[a.id]!.last > met[b.id]!.last ? 1 : 0) : 0));
 }
 
-/** A free flight: the same stops as the day's, with stories you haven't met first. `avoid`: the day's own, so it's never spoiled. */
+/** A free flight: the same stops as the day's, with stories you haven't met first. `avoid`: the ones coming up in the days' flights (`comingUp`), so those are never spoiled. */
 export function freeFlight(deck: Deck, met: Record<string, Met | undefined>, month: number, rand: () => number, avoid: ReadonlySet<string> = new Set()): Story[] {
   const pick = <T extends Story>(list: readonly T[], kind: StopKind): T[] => {
     const ok = list.filter((s) => inSeason(s, month) && !avoid.has(s.id));

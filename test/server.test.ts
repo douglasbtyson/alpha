@@ -297,6 +297,17 @@ describe("HTTP API", () => {
       await request(app).get(`/api/feed/story?url=${encodeURIComponent("https://elsewhere.example/x")}`).expect(404);
     });
 
+    it("gives Troolies, the game, this week's stories", async () => {
+      const { app } = await makeApp();
+      // Asked once to find them, and again a moment later, when the samples are there.
+      await request(app).get("/api/troolies").expect(200);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const found = (await request(app).get("/api/troolies").expect(200)).body;
+      expect(found).toMatchObject({ finding: false, found_at: expect.any(String) });
+      expect(found.stories.claims.length).toBeGreaterThan(0);
+      expect(found.stories.trios[0].says).toHaveLength(3);
+    });
+
     it("keeps the original screenshot of each audit and serves it full size", async () => {
       const { app, store } = await makeApp();
       const png = await solidPng(390, 844);

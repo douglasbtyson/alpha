@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import { cleanWeek, demoWeek, TOPICS, TRICKS, TROOLIES_LIMITS } from "../../src/analysis/troolies";
+import { withKinds } from "../src/lib/troolies/deck";
+import { comingUp, dailyFlight, FIRST_DAY, freeFlight } from "../src/lib/troolies/flight";
+import { parseFresh, sameStory, untold, withFresh, wordsOf } from "../src/lib/troolies/fresh";
+import { TOPIC_IDS, TRICK_IDS } from "../src/lib/troolies/tricks";
+import type { Claim, Deck, Trio } from "../src/lib/troolies/types";
+
+const source = { name: "NASA", url: "https://www.nasa.gov/a" };
+const bare = (id: string, over: object = {}) => ({ id, emoji: "🦝", topic: "nature", level: 2, punch: "P.", story: "S.", source, say: `Statement ${id}.`, troo: true, ...over });
+const trio = (id: string, over: object = {}) => ({ ...bare(id), title: `Trio ${id}`, says: [{ text: "One." }, { text: "Two.", lie: true }, { text: "Three." }], trick: "old", ...over });
+const EMPTY_DECK: Deck = { claims: [], trios: [], warps: [], bosses: [] };
+
+describe("Troolies' stories from the server", () => {
+  it("takes every round as the server sends it", () => {
+    const week = demoWeek("2026-12-24");
+    const got = parseFresh(JSON.parse(JSON.stringify(week)));
+    expect(got.claims.map((c) => [c.say, c.troo])).toEqual(week.claims.map((c) => [c.say, c.troo]));
+    expect(got.trios[0]!.says).toEqual(week.trios[0]!.says);
+    expect([...got.claims, ...got.trios].every((s) => s.fresh)).toBe(true);
+    // The two sides name the same tricks and topics, and the server's longest lines fit the app's.
+    expect([...TRICKS].sort()).toEqual([...TRICK_IDS].sort());
+    expect([...TOPICS].sort()).toEqual([...TOPIC_IDS].sort());
+    const long = (n: number) => "a".repeat(n);
+    const longest = cleanWeek(
+      {
+        claims: [{ say: long(TROOLIES_LIMITS.say), troo: false, trick: "old", punch: long(TROOLIES_LIMITS.punch), story: long(TROOLIES_LIMITS.story), emoji: "👩‍🚀", topic: "space", level: 3, source_name: long(TROOLIES_LIMITS.sourceName), source_url: source.url }],
+        trios: [
+          {
+            title: long(TROOLIES_LIMITS.title),
+            statements: [0, 1, 2].map((i) => ({ text: long(TROOLIES_LIMITS.text), lie: i === 1 })),
+            trick: "ai",
+            punch: "P.",
+            story: "S.",
+            emoji: "🇯🇵",
+            topic: "culture",
+            level: 1,
+            source_name: "NASA",
+            source_url: source.url,
+          },
+        ],
+      },
+      { has: () => true },
+      "2026-12-24",
+    );
+    const read = parseFresh(longest);
+    expect(read.claims).toHaveLength(1);
+    expect(read.trios).toHaveLength(1);
+  });
+
+  it("leaves out anything that isn't a whole story, and shrugs off nonsense", () => {
+    const d = {
+      claims: [bare("a"), bare("b", { troo: "yes" }), bare("c", { source: { name: "X", url: "http://plain.example" } }), bare("d", { topic: "gossip" }), bare("e", { say: "x".repeat(200) }), null, 7],
+      trios: [trio("f"), trio("g", { says: [{ text: "One." }, { text: "Two." }, { text: "Three." }] }), trio("h", { says: "three" })],
+    };
+    const got = parseFresh(d);
+    expect(got.claims.map((c) => c.id)).toEqual(["a"]);
+    expect(got.trios.map((t) => t.id)).toEqual(["f"]);
+    // A true statement has no trick; a trio whose trick isn't known gets one.
+    expect(parseFresh({ claims: [bare("a", { trick: "old" })] }).claims[0]!.trick).toBeUndefined();
+    expect(parseFresh({ trios: [trio("f", { trick: "magic" })] }).trios[0]!.trick).toBe("madeup");
+    for (const junk of [null, undefined, "x", 3, [], { claims: "x", trios: 4 }]) expect(parseFresh(junk)).toEqual({ claims: [], trios: [] });
+  });
+
+  it("puts them with the built-in ones, along with the ones you uncovered in earlier weeks", () => {
+    const deck = withKinds({ claims: [bare("a"), bare("b")], trios: [], warps: [], bosses: [] } as never);
+    const fresh = parseFresh({ claims: [bare("b", { say: "Not that one again." }), bare("n1")], trios: [trio("n2")] });
+    const old = parseFresh({ claims: [bare("n1"), bare("o1")], trios: [trio("o2")] });
+    const all = withFresh(deck, fresh, [...old.claims, ...old.trios]);
+    expect(all.claims.map((c) => c.id)).toEqual(["a", "b", "n1", "o1"]);
+    expect(all.trios.map((t) => t.id)).toEqual(["n2", "o2"]);
+    expect(withFresh(EMPTY_DECK, { claims: [], trios: [] })).toEqual(EMPTY_DECK);
+  });
+
+  it("knows a story the game already tells, whatever its words", () => {
+    const [mine] = parseFresh({ claims: [bare("a", { say: "A raccoon broke into a liquor store in Virginia and passed out in the bathroom.", story: "Officers found him by the toilet." })] }).claims as [Claim];
+    const [again] = parseFresh({ claims: [bare("b", { say: "A raccoon was found passed out in the bathroom of a Virginia liquor store." })] }).claims as [Claim];
+    const [other] = parseFresh({ claims: [bare("c", { say: "A raccoon rode on the back of a garbage truck through Virginia." })] }).claims as [Claim];
+    expect(sameStory(again, mine)).toBe(true);
+    expect(sameStory(other, mine)).toBe(false);
+    const deck = { ...EMPTY_DECK, claims: [mine] };
+    expect(untold(deck, { claims: [again, other], trios: [] }).claims.map((c) => c.id)).toEqual(["c"]);
+    expect([...wordsOf("The crocodiles' 2 crocodile's teeth were 1,000 years old")]).toEqual(expect.arrayContaining(["crocodile", "teeth"]));
+  });
+
+  const many = (n: number, make: (i: number) => object) => Array.from({ length: n }, (_, i) => make(i));
+  const deck = withKinds({
+    claims: many(60, (i) => bare(`c${i}`, { troo: i % 2 === 0 })),
+    trios: many(20, (i) => trio(`t${i}`)),
+    warps: many(12, (i) => ({ ...bare(`w${i}`), year: 1990, from: 1950, to: 2026 })),
+    bosses: many(12, (i) => ({ ...bare(`b${i}`), title: "B", intro: "I.", steps: many(3, () => ({ ask: "?", options: ["x", "y"], right: 1, because: "z" })) })),
+  } as never);
+  const fresh = parseFresh({ claims: many(5, (i) => bare(`n${i}`, { troo: i % 2 === 0 })), trios: many(2, (i) => trio(`m${i}`)) });
+  const news = (day: string, met = {}) => dailyFlight(deck, day, fresh, met).filter((s): s is Claim | Trio => (s as Claim).fresh === true).map((s) => s.id);
+
+  it("opens a day's flight with the week's newest, at most two statements and one trio", () => {
+    expect(news(FIRST_DAY)).toEqual(["n0", "n1", "m0"]);
+  });
+
+  it("never brings back news you've had, and doesn't change the flight while you're on it", () => {
+    const had = (day: string, ...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { n: 1, ok: 1, last: day }]));
+    expect(news("2026-12-25", had("2026-12-25", "n0", "m0"))).toEqual(["n0", "n1", "m0"]);
+    expect(news("2026-12-26", had("2026-12-25", "n0", "n1", "m0"))).toEqual(["n2", "n3", "m1"]);
+    expect(news("2026-12-28", had("2026-12-27", "n0", "n1", "n2", "n3", "n4", "m0", "m1"))).toEqual([]);
+    expect(dailyFlight(deck, "2026-12-28", fresh, had("2026-12-27", "n0", "n1", "n2", "n3", "n4", "m0", "m1"))).toHaveLength(8);
+  });
+
+  it("keeps free flights clear of the week of flights ahead", () => {
+    const ahead = comingUp(deck, "2027-01-04");
+    for (const s of dailyFlight(deck, "2027-01-10")) expect(ahead.has(s.id)).toBe(true);
+    for (let i = 0; i < 10; i++) for (const s of freeFlight(deck, {}, 1, Math.random, ahead)) if (s.kind !== "warp" && s.kind !== "boss") expect(ahead.has(s.id)).toBe(false);
+  });
+});
