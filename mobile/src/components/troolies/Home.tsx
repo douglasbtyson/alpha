@@ -8,6 +8,7 @@ import type { Layout } from "../../lib/troolies/layout";
 import { LOOKS } from "../../lib/troolies/looks";
 import { streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas, flightText, spheresText } from "../../lib/troolies/share";
+import { tagline } from "../../lib/troolies/taglines";
 import type { Story } from "../../lib/troolies/types";
 import { feel } from "./feel";
 import { GlassButton } from "./Glass";
@@ -18,6 +19,9 @@ import { Oo, hangOf, useWorn } from "./Oo";
 import { Planet } from "./Planet";
 import { RankBar } from "./RankBar";
 import { Title, ooDown } from "./Title";
+
+/** How many times the title screen has been come to since the app was opened: a new line under the title each time. */
+let visits = 0;
 
 /** How long until the next day's flight, in words. */
 export function untilTomorrow(now: Date): string {
@@ -77,6 +81,7 @@ export function Home({
     const t = setInterval(() => setLeft(untilTomorrow(new Date())), 20_000);
     return () => clearInterval(t);
   }, []);
+  const [line] = useState(() => tagline(today, visits++, !progress.flights));
   const rise = useArrive(still, 620, 900);
   const low = useArrive(still, 1000, 700);
 
@@ -140,7 +145,7 @@ export function Home({
       </View>
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: y.tag, alignItems: "center", opacity: rise }}>
         <Text maxFontSizeMultiplier={1.15} style={styles.tag}>
-          The truth is weirder.
+          {line}
         </Text>
       </Animated.View>
 

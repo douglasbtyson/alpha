@@ -7,6 +7,7 @@ import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies,
 import { EMPTY, afterFlight, afterRush, afterStop, gridOf, habits, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen } from "../src/lib/troolies/progress";
 import { commas, flightText, spheresText, storyText } from "../src/lib/troolies/share";
 import { GLOBE, NEAR_AT, WARP, constellation, cornerOf, cornerPose, flickSide, labeledYears, leanOf, makeShards, makeShells, nearness, overTurn, pointsPerYear, rolled, shellOpacity, starAt, starNear, starSpot, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
+import { DAY_LINES, TAGLINES, tagline } from "../src/lib/troolies/taglines";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
 import type { Claim, Deck, Trio } from "../src/lib/troolies/types";
 import { seeded } from "../src/lib/stars";
@@ -379,6 +380,29 @@ describe("what Troolies keeps", () => {
     expect(storyText(deck.claims[1]!)).toMatch(/Not true\./);
     expect(storyText(deck.warps[0]!)).toMatch(/1990/);
     expect(gridOf([{ id: "a", kind: "warp", ok: false, points: 0, off: 20 }, { id: "b", kind: "boss", ok: true, points: 0, hits: 2 }, { id: "c", kind: "trio", ok: false, points: 0 }])).toBe("⚫🟢⚫");
+  });
+});
+
+describe("the line under Troolies' title", () => {
+  it("is what the game says of itself until a flight has landed, and then a different one each visit", () => {
+    expect(tagline("2027-03-09", 4, true)).toBe("The truth is weirder.");
+    const seen = many(TAGLINES.length, (visit) => tagline("2027-03-09", visit, false));
+    expect(new Set(seen).size).toBe(TAGLINES.length);
+    expect(tagline("2027-03-10", 0, false)).not.toBe(tagline("2027-03-09", 0, false));
+    // Also with the iPhone's clock set to before the first flight.
+    expect(TAGLINES).toContain(tagline("2020-01-07", 0, false));
+  });
+  it("has a few days with a line of their own", () => {
+    expect(tagline("2027-04-01", 0, false)).toBe("Trust nobody. Especially today.");
+    expect(TAGLINES).toContain(tagline("2027-04-01", 1, false));
+    expect(tagline("2028-02-29", 0, false)).toBe("Yes, today is real.");
+  });
+  it("fits on one line of the smallest iPhone, in the app's own spelling", () => {
+    for (const line of [...TAGLINES, ...Object.values(DAY_LINES)]) {
+      expect(line.length, line).toBeLessThanOrEqual(33);
+      expect(line, line).not.toMatch(/['"]|viral|scoop/i);
+    }
+    expect(new Set(TAGLINES).size).toBe(TAGLINES.length);
   });
 });
 

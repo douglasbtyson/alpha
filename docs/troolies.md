@@ -34,6 +34,10 @@ About three minutes, eight stops, the same for everyone each day:
 | 5 | **Time Warp** | "When did this really happen?" Spin through the years and lock one in. The closer, the more points. |
 | 8 | **The Big One** | One famous misunderstood story in three questions. Every right answer cracks it; at the end it bursts open on the true story. |
 
+One of the Troo or Lie stops, never the first, has the **golden bubble**: worth double. It's a gold
+star on the route and round the home screen's planet, so you see it coming. In the day's flight it's at
+the same stop for everyone.
+
 After every answer: the verdict stamped on the glass, a one-line punch, the true story in a sentence
 or two, how the trick works ("Swapped photo: a real picture with the wrong story"), and a link to the
 source. Tap to fly on.
@@ -48,7 +52,25 @@ to read it again or share it.
 - Troo or Lie: 100, plus up to 50 for speed. Pop the Lie: 200, plus up to 100. Time Warp: up to 300 by
   closeness, 500 for the exact year. The Big One: 150 a question, 300 more for all three.
 - A streak multiplies: ×2 from two in a row, up to ×5. Each sphere still lit at the end adds 100.
+- The golden bubble doubles its stop's points, before the streak multiplies them (`goldenAt` in
+  `game.ts` says which stop has it, worked out from the day, or from a free flight's stories).
 - Points add up over time to a rank, from Rookie to Lie Detector.
+
+## Oo's looks
+
+Nineteen silly things for Oo to wear, each earned by playing: one for each of the ten tricks, once
+you've caught it a few times (a third eye for Made with AI, a very tall hat for Stretched, a curly
+mustache for Fake quote), one each for a first landing, an exact year, a perfect flight, 15 in one
+Rush, seven days in a row, 100 stories and all ten tricks, and two for the time of year (a Santa hat
+December 18 to 26, a party hat around New Year's), which Oo puts on by itself on those days.
+
+- A new one drops onto Oo during the true story that earned it, or at the landing, with its name and a
+  line; the landing shows how near you are to the next. Oo wears it everywhere, the title included.
+- **Oo's looks**, the page where you pick one, opens from the pill at the title screen's top right or
+  from Oo itself; ones not earned yet are dark shapes with how to earn them.
+- **To add one**: its line in `looks.ts` (what it takes, and how far it reaches above Oo, so there's room
+  for it on every screen), and its drawing in `Wear.tsx`, made of plain rounded shapes. What was already
+  done counts the day it's added.
 
 ## The stories
 
@@ -137,7 +159,8 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `space.ts` | The 3D math: the stars, the flick, the tunnel of years, the globe, things bursting |
 | `layout.ts` | Where everything goes on a screen, from a small iPhone to an iPad |
 | `panel.ts`, `useOpen.ts` | Whether the game is open, from anywhere in the app: `openTroolies()`, `closeTroolies()`, `trooliesOpen()` |
-| `share.ts`, `quotes.ts` | What's shared; typeset quotes |
+| `looks.ts` | What Oo can wear, and what earns it |
+| `share.ts`, `quotes.ts`, `taglines.ts` | What's shared; typeset quotes; the small joke under the title, a new one each visit |
 
 `mobile/src/components/troolies/`: the screens.
 
@@ -150,8 +173,9 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `Flight.tsx`, `Hud.tsx`, `Act.tsx` | A flight, the row at its top, and how a place arrives and passes |
 | `ClaimRound.tsx`, `TrioRound.tsx`, `WarpRound.tsx`, `BossRound.tsx`, `round.ts` | The four kinds of stop |
 | `Reveal.tsx`, `Landing.tsx`, `StoryRow.tsx` | The true story, the landing, and a story in a list |
-| `Rush.tsx`, `MySky.tsx` | Rush and My Sky |
-| `Oo.tsx`, `Glass.tsx`, `Portal.tsx`, `Bubble.tsx`, `Beams.tsx`, `Burst.tsx`, `BigType.tsx`, `WarpSky.tsx` | What it's all made of |
+| `Rush.tsx`, `MySky.tsx`, `Looks.tsx` | Rush, My Sky and Oo's looks |
+| `Oo.tsx`, `Wear.tsx`, `NewLooks.tsx` | Oo, what it wears, and a new look being earned |
+| `Glass.tsx`, `GoldStar.tsx`, `Portal.tsx`, `Bubble.tsx`, `Beams.tsx`, `Burst.tsx`, `BigType.tsx`, `WarpSky.tsx` | What it's all made of |
 | `feel.ts`, `look.ts`, `motion.ts` | Touch and sound together; colors and lettering; movement |
 
 ## Trying a change
