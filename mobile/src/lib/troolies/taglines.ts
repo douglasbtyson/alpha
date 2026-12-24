@@ -1,8 +1,9 @@
 /**
  * The line under Troolies' title: a small joke, a different one each time you come to it. The first
- * is what the game says of itself, and is always there before the first flight. None of them gives a
- * story away. No React Native imports, so it is unit-tested.
+ * is what the game says of itself, and is always there before the first flight; the first of a day says
+ * how that day got its name. None of them gives a story away. No React Native imports, so it is unit-tested.
  */
+import { planetOf } from "./days";
 import { FIRST_DAY, daysBetween } from "./flight";
 
 export const TAGLINES: readonly string[] = [
@@ -36,7 +37,7 @@ export const TAGLINES: readonly string[] = [
   "Once more, with evidence.",
 ];
 
-/** A few days have one of their own (month and day), shown first. */
+/** A few days have one of their own (month and day), in place of how the day got its name. */
 export const DAY_LINES: Readonly<Record<string, string>> = {
   "01-01": "Same old lies, brand-new year.",
   "02-02": "Didn’t we do this yesterday?",
@@ -51,8 +52,7 @@ export const DAY_LINES: Readonly<Record<string, string>> = {
 /** The line for this visit to the title screen: `visit` counts them since the app was opened. `first`: no flight has landed yet. */
 export function tagline(day: string, visit: number, first: boolean): string {
   if (first) return TAGLINES[0]!;
-  const own = DAY_LINES[day.slice(5)];
-  if (own && visit === 0) return own;
+  if (visit === 0) return DAY_LINES[day.slice(5)] ?? planetOf(day).why;
   const n = TAGLINES.length;
   // A stride that shares nothing with their number, so every one comes up before any comes back.
   return TAGLINES[(((daysBetween(FIRST_DAY, day) * 5 + visit) % n) + n) % n]!;

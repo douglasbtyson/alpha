@@ -3,6 +3,7 @@
  * feats, and for the season. What each one takes, which are earned, and which one Oo has on. No React
  * Native imports, so it is unit-tested; Wear.tsx draws them.
  */
+import { planetsSeen } from "./days";
 import { daysBetween } from "./flight";
 import type { Progress } from "./progress";
 import { TRICKS } from "./tricks";
@@ -12,10 +13,10 @@ export type LookId =
   // One for each trick.
   | "paper" | "specs" | "third" | "nose" | "patch" | "beanie" | "stache" | "lashes" | "tall" | "bait"
   // For things you do, and the time of year.
-  | "cap" | "monocle" | "flames" | "crown" | "moon" | "helmet" | "sleuth" | "santa" | "party";
+  | "cap" | "monocle" | "flames" | "crown" | "moon" | "rings" | "helmet" | "sleuth" | "santa" | "party";
 
 /** What the looks go by. */
-export type Counted = Pick<Progress, "tricks" | "flights" | "perfects" | "exacts" | "streak" | "best" | "met" | "looks">;
+export type Counted = Pick<Progress, "tricks" | "days" | "flights" | "perfects" | "exacts" | "streak" | "best" | "met" | "looks">;
 
 export interface Look {
   id: LookId;
@@ -64,6 +65,7 @@ export const FEAT_LOOKS: readonly Look[] = [
   { id: "flames", name: "Hot Streak", line: "Too fast for the lies.", how: "Get 15 right in one Rush.", best: true, goal: 15, have: (p) => p.best.rushRight, up: 0.95 },
   { id: "crown", name: "Nothing Gets By", line: "Royally hard to fool.", how: "Land a perfect flight.", goal: 1, have: (p) => p.perfects, up: 0.62 },
   { id: "moon", name: "In Orbit", line: "Always comes back around.", how: "Fly 7 days in a row.", best: true, goal: 7, have: (p) => p.streak.best, up: 0.16 },
+  { id: "rings", name: "Grand Tour", line: "Seven days, seven planets.", how: "Fly on all seven days of the week.", goal: 7, have: (p) => planetsSeen(p.days).size, up: 0.02 },
   { id: "helmet", name: "Deep Space", line: "There’s a lot of truth out there.", how: "Uncover 100 stories.", goal: 100, have: (p) => Object.keys(p.met).length, up: 0.76, show: 1.2 },
   { id: "sleuth", name: "Case Closed", line: "Knows every trick in the book.", how: "Earn the look for all ten tricks.", goal: TRICK_LOOKS.length, have: (p) => TRICK_LOOKS.filter((k) => p.looks.includes(k.id)).length, up: 0.58, show: 1.1 },
   { id: "santa", name: "Checking It Twice", line: "Naughty, nice, or troo?", how: "Land a flight December 18 to 26.", goal: 1, have: (p) => (p.looks.includes("santa") ? 1 : 0), days: ["12-18", "12-26"], up: 0.56 },

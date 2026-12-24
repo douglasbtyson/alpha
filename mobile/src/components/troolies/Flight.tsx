@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
+import { planetBy, ruleAt } from "../../lib/troolies/days";
 import { dayOf, isRematch } from "../../lib/troolies/flight";
-import { afterAnswer, answer, canStar, extra, landed, lastStar, multiplier, spheresLit, withStar, type Outcome, type Run } from "../../lib/troolies/game";
+import { afterAnswer, answer, canStar, extra, landed, lastStar, multiplier, relightAfter, spheresLit, starWorth, withStar, type Outcome, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { newLooks, wornOn, type LookId } from "../../lib/troolies/looks";
 import { commas } from "../../lib/troolies/share";
@@ -39,11 +40,12 @@ const EARLY = 2;
 /** What just happened to the spheres, in words, where the route is. Going dark is always told: it isn't the end. */
 function noteOn(o: Outcome, early: boolean): Omit<Note, "n"> | null {
   const lit = spheresLit(o.run);
-  if (o.lost !== null && lit === 0) return { text: "LIGHTS OUT! Three in a row relights one.", good: false };
+  const row = relightAfter(o.run) === 2 ? "Two" : "Three";
+  if (o.lost !== null && lit === 0) return { text: `LIGHTS OUT! ${row} in a row relights one.`, good: false };
   if (o.relit !== null && lit === 1) return { text: "Lights back on. Nice flying.", good: true };
   if (!early) return null;
-  if (o.lost !== null) return { text: "A light went out. Three in a row relights it.", good: false };
-  return o.relit !== null ? { text: "Three in a row! A light’s back on.", good: true } : null;
+  if (o.lost !== null) return { text: `A light went out. ${row} in a row relights it.`, good: false };
+  return o.relit !== null ? { text: `${row} in a row! A light’s back on.`, good: true } : null;
 }
 
 /**
@@ -78,7 +80,7 @@ export function Flight({
   const [run, setRun] = useState(first);
   const live = useRef(first);
   const [leaving, setLeaving] = useState(false);
-  const [fly, setFly] = useState<{ n: number; points: number; times: number; gold: boolean; x: number; y: number }[]>([]);
+  const [fly, setFly] = useState<Won[]>([]);
   const later = useLater();
   const met = useRef(hints);
   const [early] = useState(() => currentProgress().flights < EARLY);
@@ -96,9 +98,21 @@ export function Flight({
   const flown = useRef(0);
   // The top row fades in as the flight starts, and out as it lands.
   const top = useArrive(still, 200, 700);
-  const flyPoints = (points: number, times: number, at: { x: number; y: number }, gold = false) => {
-    if (points > 0) setFly((all) => [...all.slice(-2), { n: ++flown.current, points, times, gold, ...at }]);
+  const flyPoints = (won: Omit<Won, "n">) => {
+    if (won.points > 0) setFly((all) => [...all.slice(-2), { n: ++flown.current, ...won }]);
   };
+  /** Says something where the route is, for a moment. */
+  const say = (says: Omit<Note, "n">, ms = 5200) => {
+    const n = ++flown.current;
+    setNote({ ...says, n });
+    later(() => setNote((x) => (x?.n === n ? null : x)), ms);
+  };
+  // The day's rule, as the flight starts, and again at the one stop it's about.
+  useEffect(() => {
+    const kind = run.stops[run.at]?.kind;
+    const rule = kind ? ruleAt(run.planet, run.at, kind) : null;
+    if (rule) later(() => say({ text: rule, good: true }), still ? 0 : 900);
+  }, [run.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const story = run.stops[run.at];
   const starred = run.star === run.at;
@@ -112,7 +126,9 @@ export function Flight({
       onStar: (on: boolean) => {
         if (!past.current) keep(withStar(live.current, on));
       },
-      heat: multiplier(live.current.streak + 1),
+      starPays: starWorth(live.current),
+      heat: multiplier(live.current.streak + 1, live.current.planet),
+      planet: live.current.planet,
       dark: spheresLit(live.current) === 0,
       early,
       rematch: story ? isRematch(currentProgress().met[story.id], run.day) : false,
@@ -121,7 +137,7 @@ export function Flight({
         const s = live.current.stops[live.current.at];
         const out = answer(live.current, ok, worth);
         keep(out.run);
-        flyPoints(out.points, out.times, at, out.gold);
+        flyPoints({ points: out.points, times: out.times, gold: out.gold, day: out.pays > 1 && out.run.planet ? `${planetBy(out.run.planet).name} ×${out.pays}` : null, ...at });
         const next = afterAnswer(out.run, ok, out.points, off);
         const mark = next.marks[out.run.at];
         past.current = mark ? next : null;
@@ -130,16 +146,12 @@ export function Flight({
         const won = newLooks(before, currentProgress());
         if (won.length) setDressing((d) => ({ ...d, won: [...d.won, ...won] }));
         const says = noteOn(out, early);
-        if (says) {
-          const n = ++flown.current;
-          setNote({ ...says, n });
-          later(() => setNote((x) => (x?.n === n ? null : x)), 5200);
-        }
+        if (says) say(says);
         return out;
       },
       onExtra: (points: number, at: { x: number; y: number }) => {
         keep(extra(live.current, points));
-        flyPoints(points, 1, at);
+        flyPoints({ points, times: 1, gold: false, day: null, ...at });
       },
       onShake,
       onDone: () => {
@@ -204,8 +216,21 @@ function Round({ story, ...rest }: RoundCommon & { story: Story }) {
   return <BossRound story={story} {...rest} />;
 }
 
+/** Points on their way to the score. */
+interface Won {
+  n: number;
+  points: number;
+  times: number;
+  /** Won with the gold star on it. */
+  gold: boolean;
+  /** Paid more by the day's planet: its name, and how many times over. */
+  day: string | null;
+  x: number;
+  y: number;
+}
+
 /** Points just earned: they swell up where they were won and fly to the score. */
-export function Points({ points, times, gold, x, y, to, still }: { points: number; times: number; /** Won with the gold star on it. */ gold?: boolean; x: number; y: number; to: { x: number; y: number }; still: boolean }) {
+export function Points({ points, times, gold, day, x, y, to, still }: { points: number; times: number; gold?: boolean; day?: string | null; x: number; y: number; to: { x: number; y: number }; still: boolean }) {
   const loaded = useSciFi();
   const t = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -237,6 +262,11 @@ export function Points({ points, times, gold, x, y, to, still }: { points: numbe
       {gold ? (
         <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 13 }, glowText("#000000", 6, 0.9, { down: 1, top: 2 })]}>
           GOLD STAR
+        </Text>
+      ) : null}
+      {day ? (
+        <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 13 }, glowText("#000000", 6, 0.9, { down: 1, top: 2 })]}>
+          {day}
         </Text>
       ) : null}
       {times > 1 ? (

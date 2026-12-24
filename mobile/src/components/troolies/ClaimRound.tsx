@@ -33,7 +33,7 @@ type Phase = "ask" | "fly" | "hit" | "told";
  * bubble burns. Once a flight you can put your gold star on it first. Get it wrong and the portal spits
  * the bubble back.
  */
-export function ClaimRound({ story, l, still, hint, last, star, lastStar, onStar, heat, dark, early, rematch: again, knows, onAnswer, onShake, onDone }: RoundProps<Claim>) {
+export function ClaimRound({ story, l, still, hint, last, star, lastStar, starPays, onStar, heat, planet, dark, early, rematch: again, knows, onAnswer, onShake, onDone }: RoundProps<Claim>) {
   const loaded = useSciFi();
   const later = useLater();
   const [phase, setPhase] = useState<Phase>("ask");
@@ -200,7 +200,7 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, onStar
           accessibilityLabel={right ? "Troo" : "Lie"}
           accessibilityHint={right ? "Says the claim is true" : "Says the claim is a lie"}
         >
-          <Portal size={p.size} color={right ? TROO : LIE} word={right ? "TROO" : "LIE"} mark={right ? "✓" : "✕"} side={side} awake={right ? parts.troo : parts.lie} gold={heat >= HEAT.gold} still={still} />
+          <Portal size={p.size} color={right ? TROO : LIE} word={right ? "TROO" : "LIE"} mark={right ? "✓" : "✕"} side={side} awake={right ? parts.troo : parts.lie} gold={heat >= HEAT.gold} pays={planet === (right ? "mars" : "venus") ? 2 : 1} won={chosen && !!result?.ok} still={still} />
         </Pressable>
       </Animated.View>
     );
@@ -241,7 +241,7 @@ export function ClaimRound({ story, l, still, hint, last, star, lastStar, onStar
           </View>
           {star && !hint ? (
             <View pointerEvents="box-none" style={{ position: "absolute", right: 0, top: shows + over - lift - 1 }}>
-              <StarBadge on={star === "on"} burnt={!!result && !result.ok && result.out.gold} won={!!result && result.ok && result.out.gold} last={lastStar} shut={phase !== "ask"} still={still} onPut={onStar} />
+              <StarBadge on={star === "on"} burnt={!!result && !result.ok && result.out.gold} won={!!result && result.ok && result.out.gold} last={lastStar} pays={starPays} shut={phase !== "ask"} still={still} onPut={onStar} />
             </View>
           ) : null}
         </Animated.View>

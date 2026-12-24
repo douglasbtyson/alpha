@@ -3,6 +3,7 @@ import { AccessibilityInfo, Animated, Easing, Platform, Pressable, ScrollView, S
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { seeded } from "../../lib/stars";
+import { paysOn } from "../../lib/troolies/days";
 import { SCORE, multiplier, spheresLit } from "../../lib/troolies/game";
 import { bossSpots } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
@@ -41,7 +42,7 @@ const HOLDS = { ask: "🔍", last: "💣" };
  * lunge and throw the bubble back. Two are enough: then you get to throw the truth bomb, and it
  * bursts. If it gets away, its true story is still told.
  */
-export function BossRound({ story, l, still, hint, last, part, heat, dark, onAnswer, onExtra, onShake, onDone }: RoundProps<Boss>) {
+export function BossRound({ story, l, still, hint, last, part, heat, planet, dark, onAnswer, onExtra, onShake, onDone }: RoundProps<Boss>) {
   const loaded = useSciFi();
   const later = useLater();
   // Left partway, it goes on with the next question, with the hits it had.
@@ -103,7 +104,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, dark, onAns
       if (ok) crack(o.times);
       else swat(i ? 1 : -1);
       later(() => {
-        setSky({ heat: multiplier(o.run.streak + 1), dark: spheresLit(o.run) === 0 });
+        setSky({ heat: multiplier(o.run.streak + 1, planet), dark: spheresLit(o.run) === 0 });
         go("told");
         glide(dock, 0, 220).start();
         if (Platform.OS !== "web") AccessibilityInfo.announceForAccessibility(`${ok ? "Right." : "Not quite."} ${q.because}`);
@@ -172,8 +173,9 @@ export function BossRound({ story, l, still, hint, last, part, heat, dark, onAns
           feel.burst();
           onShake();
           if (hits === SCORE.bossAsks) {
-            onExtra(SCORE.bossAll, at.last);
-            setEarned((n) => n + SCORE.bossAll);
+            const all = SCORE.bossAll * paysOn(planet, story);
+            onExtra(all, at.last);
+            setEarned((n) => n + all);
           }
           glide(flash, 0, 300).start();
           glide(leave, 1, still ? 1 : 420, Easing.out(Easing.quad)).start();

@@ -64,7 +64,7 @@ export function Hud({ l, run, note, still, onClose }: { l: Layout; run: Run; not
             <Orb key={i} color={SPHERE_COLORS[i]!} on={on} still={still} />
           ))}
         </View>
-        <Score score={run.score} times={multiplier(run.streak + 1)} still={still} />
+        <Score score={run.score} times={multiplier(run.streak + 1, run.planet)} still={still} />
       </View>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: from01(talk, 1, 0) }]}>
         <Route l={l} run={run} still={still} />

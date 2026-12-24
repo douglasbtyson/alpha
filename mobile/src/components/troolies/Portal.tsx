@@ -3,6 +3,7 @@ import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { GOLD, glowText, sciFi } from "./look";
+import { from01, glide } from "./motion";
 import type { Moving } from "./Oo";
 
 /** How squeezed a portal is, seen from the side (its disc is turned toward the middle of the screen), and how far it leans. */
@@ -12,10 +13,11 @@ const TILT = 13;
 /**
  * A portal: a thick glowing ring turned toward you, light swirling down into it, with its word
  * across it. `awake` (0-1) is how much the bubble leans its way: it brightens and opens wider. `gold`:
- * a gold rim round it, for the hottest streak.
+ * a gold rim round it, for the hottest streak. `pays`: how many times over it pays on the day's planet. `won`:
+ * it has just swallowed the right one, and its word makes way for the points.
  * Drawn flat: rings squeezed and tilted, swirls of light turning inside them.
  */
-export function Portal({ size, color, word, mark, side, awake, gold, still }: { size: number; color: string; word: string; mark: string; side: -1 | 1; awake: Moving; gold?: boolean; still: boolean }) {
+export function Portal({ size, color, word, mark, side, awake, gold, pays = 1, won = false, still }: { size: number; color: string; word: string; mark: string; side: -1 | 1; awake: Moving; gold?: boolean; pays?: number; won?: boolean; still: boolean }) {
   const loaded = useSciFi();
   const spin = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -24,6 +26,10 @@ export function Portal({ size, color, word, mark, side, awake, gold, still }: { 
     loop.start();
     return () => loop.stop();
   }, [spin, still]);
+  const hush = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (won) glide(hush, 1, 140).start();
+  }, [won, hush]);
   const v = awake as Animated.Value;
   const parts = useMemo(() => {
     const turn = (times: number) => ({ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", `${360 * times * -side}deg`] }) }] });
@@ -78,14 +84,19 @@ export function Portal({ size, color, word, mark, side, awake, gold, still }: { 
         </Animated.View>
         <View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, borderWidth: rim, borderColor: mix(color, "#ffffff", 0.18), borderTopColor: mix(color, "#ffffff", 0.7), borderLeftColor: mix(color, "#ffffff", 0.45), boxShadow: `inset 0px 0px ${Math.round(size * 0.16)}px ${withAlpha(color, 0.9)}` }]} />
       </View>
-      <View style={styles.word}>
+      <Animated.View style={[styles.word, { opacity: from01(hush, 1, 0) }]}>
         <Text allowFontScaling={false} style={[styles.mark, { color: mix(color, "#ffffff", 0.55), fontSize: size * 0.2 }, glowText("#000000", 6, 1)]}>
           {mark}
         </Text>
         <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 1.5), { color: "#ffffff", fontSize: size * 0.19 }, glowText(color, 12, 1)]}>
           {word}
         </Text>
-      </View>
+        {pays > 1 ? (
+          <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: size * 0.16, position: "absolute", top: size * 0.68 }, glowText("#000000", 5, 1)]}>
+            ×{pays}
+          </Text>
+        ) : null}
+      </Animated.View>
     </Animated.View>
   );
 }

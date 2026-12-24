@@ -1,4 +1,5 @@
 import type { Layout } from "../../lib/troolies/layout";
+import type { PlanetId } from "../../lib/troolies/days";
 import type { Outcome, Part } from "../../lib/troolies/game";
 import type { Story, Trick } from "../../lib/troolies/types";
 
@@ -15,9 +16,13 @@ export interface RoundProps<S extends Story> {
   star: "hand" | "on" | null;
   /** No later stop could have it: it's now or never. */
   lastStar: boolean;
+  /** What it adds to a right answer. */
+  starPays: number;
   onStar(on: boolean): void;
   /** What a right answer here is multiplied by, 1 to 5: how hot your streak is. */
   heat: number;
+  /** The day's planet, when what that one pays more for counts on this flight. */
+  planet: PlanetId | null;
   /** All three spheres were out as this stop began: it's dark, and Oo lights the way. */
   dark: boolean;
   /** One of your first flights: what's going on is still explained. */

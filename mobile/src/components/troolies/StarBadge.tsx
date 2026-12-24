@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
-import { SCORE } from "../../lib/troolies/game";
 import { commas } from "../../lib/troolies/share";
 import { feel } from "./feel";
 import { GOLD, sciFi } from "./look";
@@ -14,7 +13,7 @@ import { bounce, from01, glide, useArrive, useFloat } from "./motion";
  * points; wrong (`burnt`), it goes gray and falls off. Once the answer is on its way (`shut`), it stays
  * as it is.
  */
-export function StarBadge({ on, burnt, won, last, shut, still, onPut }: { on: boolean; burnt: boolean; won: boolean; shut: boolean; /** There's no later answer to put it on: it asks a little louder. */ last: boolean; still: boolean; onPut(on: boolean): void }) {
+export function StarBadge({ on, burnt, won, last, pays, shut, still, onPut }: { on: boolean; burnt: boolean; won: boolean; shut: boolean; /** There's no later answer to put it on: it asks a little louder. */ last: boolean; /** What it adds. */ pays: number; still: boolean; onPut(on: boolean): void }) {
   const loaded = useSciFi();
   const come = useArrive(still, 1250, 500, true);
   const beat = useFloat(still, last ? 620 : 1500);
@@ -62,7 +61,7 @@ export function StarBadge({ on, burnt, won, last, shut, still, onPut }: { on: bo
         accessibilityRole="switch"
         accessibilityState={{ checked: on }}
         accessibilityLabel="Your gold star"
-        accessibilityHint={`One a flight, for the answer you're surest of. Right, it adds ${commas(SCORE.star)} points. Wrong, it burns.`}
+        accessibilityHint={`One a flight, for the answer you're surest of. Right, it adds ${commas(pays)} points. Wrong, it burns.`}
         style={({ pressed }) => [styles.pill, { borderColor: face, backgroundColor: lit ? face : "#1a1608", boxShadow: `0px 0px ${lit ? 18 : 10}px ${withAlpha(face, lit ? 0.8 : 0.45)}, 0px 3px 0px ${withAlpha("#000000", 0.45)}`, opacity: pressed ? 0.7 : 1 }]}
       >
         <View style={styles.row}>
@@ -70,7 +69,7 @@ export function StarBadge({ on, burnt, won, last, shut, still, onPut }: { on: bo
             ★
           </Text>
           <Text allowFontScaling={false} style={[sciFi(loaded, 0.3), { color: lit ? "#241a02" : GOLD, fontSize: 13 }]}>
-            +{commas(SCORE.star)}
+            +{commas(pays)}
           </Text>
         </View>
       </Pressable>

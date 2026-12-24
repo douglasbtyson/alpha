@@ -54,7 +54,28 @@ to use it (`canStar`, `lastStar`).
 marked REMATCH ("This one got you last time."), and beating it is stamped REVENGE (`isRematch`).
 
 **The landing** dares you to go again: your score against your best, how near the next look for Oo is,
-and tomorrow's Big One by name.
+and tomorrow's planet, with what pays more there and its Big One by name.
+
+## Every day has its planet
+
+The days of the week are named after the Sun, the Moon and five planets, so each day's flight goes to
+its own, with its own colors on the title screen and one thing that pays more there:
+
+| Day | Its name here | What's different |
+| --- | --- | --- |
+| Sunday | SUN DAY | Two in a row relight a sphere (three on other days) |
+| Monday | MOON DAY | Low gravity: the streak multiplies one step sooner |
+| Tuesday (Mars) | TROOSDAY | A troo called right pays double |
+| Wednesday (Mercury) | WHENSDAY | Time Warp pays triple |
+| Thursday (Jupiter) | THOR'S DAY | The Big One pays double |
+| Friday (Venus) | LIE-DAY | A lie caught pays double |
+| Saturday (Saturn) | SATURN DAY | The gold star pays double |
+
+It's said under FLY, as the flight starts, again at the one stop it's about, and on the points when it
+pays; on Troosday and Lie-day the portal it's about wears a ×2. It never says which answer is right:
+nothing about a claim's worth shows before it's answered. A first flight has none of it (there's enough
+to take in), and neither have Free Flight and Rush. All of it is one table and a few short functions in
+`days.ts`. Flying on all seven days earns Oo a ring like Saturn's.
 
 Beside the daily flight: **Free Flight** (as many as you like, stories you haven't seen first, then
 ones you missed), **Rush** (a minute on the clock, swipe left for a lie and right for troo; the clock
@@ -69,15 +90,16 @@ hidden says which of this week's flights it's on, or **Fly to find it** takes yo
   closeness, 500 for the exact year. The Big One: 150 a question, 300 more for all three. The gold star,
   if that answer is right: 1,000 more.
 - A streak multiplies: ×2 from two in a row, up to ×5. Each sphere still lit at the end adds 500.
+- The day's planet makes one thing pay more (above).
 - Rush starts with 60 seconds; right adds a little time and wrong takes some.
 - Points add up over time to a rank, from Rookie to Lie Detector.
 
 ## Oo's looks
 
-Nineteen silly things for Oo to wear, each earned by playing: one for each of the ten tricks, once
+Twenty silly things for Oo to wear, each earned by playing: one for each of the ten tricks, once
 you've caught it a few times (a third eye for Made with AI, a very tall hat for Stretched, a curly
 mustache for Fake quote), one each for a first landing, an exact year, a perfect flight, 15 in one
-Rush, seven days in a row, 100 stories and all ten tricks, and two for the time of year (a Santa hat
+Rush, seven days in a row, all seven days of the week, 100 stories and all ten tricks, and two for the time of year (a Santa hat
 December 18 to 26, a party hat around New Year's), which Oo puts on by itself on those days.
 
 - A new one drops onto Oo during the true story that earned it, or at the landing, with its name and a
@@ -105,7 +127,7 @@ names; never unkind about people who believed it.
 
 **Wording can give an answer away.** Three test players noticed, on their own, that long odd details
 meant troo and "first", "only" and "officially" meant lie. The statements were rewritten so that guessing
-from the words alone is barely better than a coin flip (58%; it was 65%), and The Big One's wrong answers
+from the words alone is barely better than a coin flip (59%; it was 65%), and The Big One's wrong answers
 are now as odd as the right ones. When adding stories, write the lies with the same care for detail as
 the true ones, and keep them certainly wrong.
 
@@ -181,13 +203,14 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `types.ts`, `deck.json`, `deck.ts`, `tricks.ts` | The stories, their form, and the tricks and topics |
 | `flight.ts` | Which stories a flight stops at: the day's, a free one, a Rush |
 | `game.ts` | The rules: points, the streak, the spheres, how far a flight has got. All the numbers are at the top, in `SCORE` and `RUSH` |
+| `days.ts` | Each day's planet: its name, and what pays more there |
 | `progress.ts`, `store.ts` | What's kept on the iPhone, and keeping it |
 | `fresh.ts`, `useFresh.ts` | This week's stories from the server |
 | `space.ts` | The 3D math: the stars, the flick, the tunnel of years, the globe, things bursting |
 | `layout.ts` | Where everything goes on a screen, from a small iPhone to an iPad |
 | `panel.ts`, `useOpen.ts` | Whether the game is open, from anywhere in the app: `openTroolies()`, `closeTroolies()`, `trooliesOpen()` |
 | `looks.ts` | What Oo can wear, and what earns it |
-| `share.ts`, `quotes.ts`, `taglines.ts` | What's shared; typeset quotes; the small joke under the title, a new one each visit |
+| `share.ts`, `quotes.ts`, `taglines.ts` | What's shared; typeset quotes; the small joke under the title, a new one each visit (a day's first says how the day got its name) |
 
 `mobile/src/components/troolies/`: the screens.
 

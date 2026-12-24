@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
+import type { DayPlanet } from "../../lib/troolies/days";
 import { SCORE, finalScore, inARow, perfect, spheresLit, trickOf, verdictOn, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { lookProgress, newLooks, nextLook, toEarn } from "../../lib/troolies/looks";
@@ -19,6 +20,7 @@ import { GOLD, LIE, LOCKED, LOST, MAX_TEXT, N, SPHERE_COLORS, ball, glowText, sc
 import { bounce, from01, useArrive, useLater, useRolling } from "./motion";
 import { Dots, NewLooks } from "./NewLooks";
 import { Oo, ooWidth, upOf } from "./Oo";
+import { SmallPlanet, skinOf } from "./Planet";
 import { RankBar } from "./RankBar";
 import { StoryRow } from "./StoryRow";
 import { BottomFade, TopFade, useScrolled } from "./TopFade";
@@ -26,10 +28,17 @@ import { BottomFade, TopFade, useScrolled } from "./TopFade";
 /** When each sphere still lit pays out, and how far apart (ms). */
 const PAY = { first: 900, apart: 330 };
 
+/** The next day's flight: its planet, the Big One at its end, and whether its day has begun (the last one landed past midnight). */
+export interface Next {
+  planet: DayPlanet;
+  boss: string | null;
+  today: boolean;
+}
+
 /**
  * The landing: how the flight went, and why to fly again. The spheres still lit pay out one by one and
  * the score settles against your best; then the rank fills, with the look Oo is nearest to and
- * the next flight's Big One under it, and every story flown past to read again. With no sphere left it's a
+ * tomorrow's planet under it, and every story flown past to read again. With no sphere left it's a
  * crash. The buttons stay put along the bottom.
  */
 export function Landing({
@@ -51,8 +60,8 @@ export function Landing({
   progress: Progress;
   /** Looked at again later: everything's there at once. */
   again?: boolean;
-  /** After a day's flight, the Big One of the next one: tomorrow's, or today's if this one landed past midnight. */
-  coming: { title: string; today: boolean } | null;
+  /** After a day's flight, the next one. */
+  coming: Next | null;
   onAgain(): void;
   onLooks(): void;
   onHome(): void;
@@ -259,31 +268,26 @@ function Nearest({ progress, onOpen }: { progress: Progress; onOpen(): void }) {
   );
 }
 
-/** What waits at the end of the next flight: a dark planet, and its name. */
-function Coming({ title, today, streak }: { title: string; today: boolean; streak: number }) {
+/** What tomorrow brings: its planet, what pays more there, and the Big One at the end. */
+function Coming({ planet, boss, today, streak }: Next & { streak: number }) {
   const loaded = useSciFi();
-  const size = 52;
+  const when = today ? "TODAY" : "TOMORROW";
+  const dare = streak > 1 ? `Fly it and that’s ${streak + 1} days in a row.` : "Fly it to start a streak.";
   return (
-    <View accessible accessibilityLabel={`${today ? "Today" : "Tomorrow"}’s Big One: ${title}. ${streak > 1 ? `Fly it to make it ${streak + 1} days in a row.` : ""}`}>
-      <Pane color={N.hue.rose} pad={0} depth={18}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 17, padding: 15 }}>
-          <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
-            <View style={{ position: "absolute", left: -size * 0.2, top: -size * 0.2, width: size * 1.4, height: size * 1.4, borderRadius: size, borderWidth: 1.6, borderColor: withAlpha(N.hue.violet, 0.75), transform: [{ rotate: "-20deg" }, { scaleY: 0.3 }] }} />
-            <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: "#140a1d", backgroundImage: "radial-gradient(circle at 30% 24%, #7c4a86 0%, #3b1d4a 36%, #170b22 72%, #0a0511 100%)", boxShadow: `0px 0px 16px ${withAlpha(LIE, 0.5)}`, alignItems: "center", justifyContent: "center" }}>
-              <Text allowFontScaling={false} style={[sciFi(loaded, 0), { color: withAlpha("#ffffff", 0.75), fontSize: 21 }]}>
-                ?
-              </Text>
-            </View>
-          </View>
+    <View accessible accessibilityLabel={`${today ? "Today" : "Tomorrow"} is ${planet.name}. ${planet.rule} ${boss ? `The Big One: ${boss}.` : ""} ${dare}`}>
+      <Pane color={skinOf(planet.id).ring} pad={0} depth={18}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 20, paddingVertical: 15, paddingLeft: 24, paddingRight: 15 }}>
+          <SmallPlanet id={planet.id} size={50} />
           <View style={{ flex: 1 }}>
-            <Text maxFontSizeMultiplier={1.1} style={[sciFi(loaded, 1.2), { color: N.hue.rose, fontSize: 11.5 }]}>
-              {today ? "TODAY’S BIG ONE" : "TOMORROW’S BIG ONE"}
+            <Text maxFontSizeMultiplier={1.1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[sciFi(loaded, 1), { color: skinOf(planet.id).ring, fontSize: 12 }]}>
+              {when} IS {planet.name}
             </Text>
             <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.cardTitle, { marginTop: 4 }]}>
-              {title}
+              {planet.rule}
             </Text>
             <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.cardText}>
-              {streak > 1 ? `Fly it and that’s ${streak + 1} days in a row.` : "Fly it to start a streak."}
+              {boss ? `The Big One: ${boss}. ` : ""}
+              {dare}
             </Text>
           </View>
         </View>

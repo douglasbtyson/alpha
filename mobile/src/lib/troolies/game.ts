@@ -2,6 +2,7 @@
  * Troolies' rules: points, the streak, the three spheres, and how far a flight has got
  * (docs/troolies.md). No React Native imports, so it is unit-tested.
  */
+import { paysOn, type PlanetId } from "./days";
 import { storiesOf } from "./deck";
 import type { Claim, Deck, StopKind, Story, Trick } from "./types";
 
@@ -34,9 +35,9 @@ export const SCORE = {
   drainMs: 11_000,
 } as const;
 
-/** What a streak multiplies points by: ×1, then ×2 from two in a row, up to ×5. */
-export function multiplier(streak: number): number {
-  return Math.min(5, 1 + Math.floor(Math.max(0, streak) / 2));
+/** What a streak multiplies points by: ×1, then ×2 from two in a row, up to ×5. On the Moon it climbs twice as fast. */
+export function multiplier(streak: number, planet: PlanetId | null = null): number {
+  return Math.min(5, 1 + Math.floor(Math.max(0, streak) / (planet === "moon" ? 1 : 2)));
 }
 
 /** How much of the quickness bonus is left (1-0) `ms` after the question could be read. Longer questions get longer to read. */
@@ -106,11 +107,22 @@ export interface Run {
   part: Part | null;
   /** The stop the gold star was put on; null while it's still in hand. */
   star: number | null;
+  /** The planet of its day, when what that one pays more for counts (days.ts): a day's flight, once a first flight has landed. */
+  planet: PlanetId | null;
 }
 
-export function startRun(mode: Mode, day: string, stops: Story[]): Run {
-  return { mode, day, stops, at: 0, lit: [true, true, true], streak: 0, longest: 0, charge: 0, score: 0, marks: [], part: null, star: null };
+export function startRun(mode: Mode, day: string, stops: Story[], planet: PlanetId | null = null): Run {
+  return { mode, day, stops, at: 0, lit: [true, true, true], streak: 0, longest: 0, charge: 0, score: 0, marks: [], part: null, star: null, planet };
 }
+
+/** How many right in a row light a sphere again: the Sun is quicker to. */
+export const relightAfter = (run: Pick<Run, "planet">): number => (run.planet === "sun" ? 2 : SCORE.relight);
+
+/** What the gold star adds: twice as much on Saturn. */
+export const starWorth = (run: Pick<Run, "planet">): number => SCORE.star * (run.planet === "saturn" ? 2 : 1);
+
+/** What all three of The Big One add. */
+export const allThree = (run: Run): number => SCORE.bossAll * paysOn(run.planet, run.stops[run.at]);
 
 /** A flight under way with a story you're out to find on board: in place of the next of its kind still to come, or as one stop more. (The Big One, once begun, is finished first.) */
 export function aboard(run: Run, story: Story): Run {
@@ -141,6 +153,8 @@ export interface Outcome {
   /** All it earned: the multiplier and the star's points included. */
   points: number;
   times: number;
+  /** How many times over the day's planet paid for it: 1 when it wasn't its kind of thing. */
+  pays: number;
   /** The gold star was on it. */
   gold: boolean;
   /** The sphere it put out or lit again (0-2), if it did. */
@@ -172,22 +186,23 @@ export function answer(run: Run, ok: boolean, worth: number): Outcome {
   if (!ok) {
     const lost = nextOut(run.lit);
     const lit = run.lit.map((v, i) => v && i !== lost) as Run["lit"];
-    return { run: { ...run, lit, streak: 0, charge: 0, part: partAfter(run, false, 0) }, points: 0, times: 1, gold, lost, relit: null };
+    return { run: { ...run, lit, streak: 0, charge: 0, part: partAfter(run, false, 0) }, points: 0, times: 1, pays: 1, gold, lost, relit: null };
   }
-  const times = multiplier(run.streak + 1);
-  const points = Math.round(worth * times) + (gold ? SCORE.star : 0);
+  const times = multiplier(run.streak + 1, run.planet);
+  const pays = paysOn(run.planet, run.stops[run.at]);
+  const points = Math.round(worth * times * pays) + (gold ? starWorth(run) : 0);
   const streak = run.streak + 1;
   let charge = run.charge + 1;
   let relit: number | null = null;
   let lit = run.lit;
-  if (charge >= SCORE.relight) {
+  if (charge >= relightAfter(run)) {
     relit = nextLit(lit);
     if (relit !== null) {
       lit = lit.map((v, i) => v || i === relit) as Run["lit"];
       charge = 0;
     }
   }
-  return { run: { ...run, lit, streak, charge, longest: Math.max(run.longest, streak), score: run.score + points, part: partAfter(run, true, points) }, points, times, gold, lost: null, relit };
+  return { run: { ...run, lit, streak, charge, longest: Math.max(run.longest, streak), score: run.score + points, part: partAfter(run, true, points) }, points, times, pays, gold, lost: null, relit };
 }
 
 /** Points on top, with no multiplier (all three of The Big One). */
@@ -213,7 +228,7 @@ export function afterAnswer(run: Run, ok: boolean, points: number, off?: number)
   if (run.stops[run.at]?.kind !== "boss") return stopDone(run, off === undefined ? { ok, points } : { ok, points, off });
   const p = run.part;
   if (!p || p.asked < SCORE.bossAsks) return run;
-  const all = p.hits === SCORE.bossAsks ? SCORE.bossAll : 0;
+  const all = p.hits === SCORE.bossAsks ? allThree(run) : 0;
   return stopDone(extra(run, all), { ok: p.hits >= SCORE.bossEnough, points: p.points + all, hits: p.hits });
 }
 

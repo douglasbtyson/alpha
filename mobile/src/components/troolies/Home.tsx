@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Animated, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
-import { flightNumber, shortDay } from "../../lib/troolies/flight";
+import { planetOf } from "../../lib/troolies/days";
+import { dayAfter, flightNumber, shortDay } from "../../lib/troolies/flight";
 import type { Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { LOOKS } from "../../lib/troolies/looks";
@@ -16,7 +17,7 @@ import { Close } from "./Hud";
 import { GOLD, KIND_COLOR, LIE, MAX_TEXT, N, SPHERE_COLORS, TROO, ball, glowText, sciFi } from "./look";
 import { from01, useArrive, useFloat } from "./motion";
 import { Oo, hangOf, useWorn } from "./Oo";
-import { Planet } from "./Planet";
+import { Planet, skinOf } from "./Planet";
 import { RankBar } from "./RankBar";
 import { Title, ooDown } from "./Title";
 
@@ -32,8 +33,8 @@ export function untilTomorrow(now: Date): string {
 }
 
 /**
- * The title screen: the game's name with Oo in the middle, today's flight as a ringed planet to tap,
- * and three spheres under it, as at the top of troonooz's pages: Rush, a free flight, and My Sky. Oo,
+ * The title screen: the game's name with Oo in the middle, today's flight as the day's own ringed
+ * planet to tap (days.ts), and three spheres under it, as at the top of troonooz's pages: Rush, a free flight, and My Sky. Oo,
  * and the pill at the top right, lead to everything Oo can wear.
  */
 export function Home({
@@ -119,7 +120,10 @@ export function Home({
   const yMenu = yUnder + 26 + gap * 1.1;
 
   const n = flightNumber(today);
-  const under = done ? `Next flight in ${left}` : open ? `You're at stop ${open.at + 1} of ${open.stops.length}` : progress.flights ? (streak ? `Day ${streak + 1} of your streak` : "8 stops. A new flight every day.") : "8 stories. Some troo, some lies.";
+  // The day's planet comes with the second flight: the first has enough to take in.
+  const planetToday = progress.flights ? planetOf(today) : null;
+  const skin = done ? { ...skinOf(planetOf(today).id), ring: GOLD } : skinOf(planetToday?.id ?? null);
+  const under = done ? `${planetOf(dayAfter(today)).name} in ${left}` : open ? `You're at stop ${open.at + 1} of ${open.stops.length}` : planetToday ? planetToday.rule : "8 stories. Some troo, some lies.";
   const inRow = done && streak > 1 ? `${streak} days in a row. ` : "";
   const fresh = progress.looks.length > progress.seen;
   const looks = () => {
@@ -159,18 +163,18 @@ export function Home({
             onDaily();
           }}
           accessibilityRole="button"
-          accessibilityLabel={done ? `Today's flight, flown: ${done.score} points, ${done.lit} of 3 spheres lit. Fly it again.` : open ? "Go on with today's flight" : `Today's flight, number ${n}`}
+          accessibilityLabel={done ? `Today's flight, flown: ${done.score} points, ${done.lit} of 3 spheres lit. See how it went.` : open ? "Go on with today's flight" : `Today's flight, number ${n}. ${planetToday ? `${planetToday.name}: ${planetToday.rule}` : ""}`}
           style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}
         >
-          <Planet size={planet} color={done ? "#0e7f6f" : "#1c6fd6"} ring={done ? GOLD : N.hue.sky} moons={moons} star={star} still={still}>
+          <Planet size={planet} skin={skin} moons={moons} star={star} still={still}>
             <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), styles.on, { fontSize: small }]}>
-              {done ? "FLOWN TODAY" : "TODAY’S FLIGHT"}
+              {done ? "FLOWN TODAY" : (planetToday?.name ?? "TODAY’S FLIGHT")}
             </Text>
             <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), styles.on, { color: "#ffffff", fontSize: planet * 0.18, lineHeight: planet * 0.29 }]}>
               {done ? commas(done.score) : shortDay(today)}
             </Text>
             <Text allowFontScaling={false} style={[done ? null : sciFi(loaded, 0.6), styles.on, { fontSize: done ? planet * 0.1 : small }]}>
-              {done ? spheresText(done.lit) : open ? `STOP ${open.at + 1} OF ${open.stops.length}` : "TAP TO FLY"}
+              {done ? spheresText(done.lit) : open ? `STOP ${open.at + 1} OF ${open.stops.length}` : streak > 1 ? `${streak}-DAY STREAK` : "TAP TO FLY"}
             </Text>
           </Planet>
         </Pressable>

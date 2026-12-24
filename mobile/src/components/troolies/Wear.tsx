@@ -544,6 +544,27 @@ function Crown() {
 /** The path of the moon round Oo: how wide, how flat it's seen, and how far it leans (degrees). */
 const ORBIT = { r: 1.22, flat: 0.3, lean: -13 };
 
+/** Grand Tour: rings like Saturn's, round behind it and in front. `near`: the half of them on your side. */
+function Rings({ near }: { near: boolean }) {
+  const { s, ink } = useKit();
+  const flat = 0.27;
+  const band = (r: number, width: number, color: string) => {
+    const R = r * s;
+    return (
+      <View key={r} style={{ position: "absolute", left: -R - 2, width: R * 2 + 4, top: near ? 0 : -R * flat - 2, height: R * flat + 2, overflow: "hidden" }}>
+        <View style={{ position: "absolute", left: 2, top: near ? -R : -R + R * flat + 2, width: R * 2, height: R * 2, borderRadius: R, borderWidth: Math.max(1, width * s), borderColor: ink ?? color, transform: [{ scaleY: flat }] }} />
+      </View>
+    );
+  };
+  return (
+    <View style={{ position: "absolute", left: MID * s, top: 0.55 * s, width: 0, height: 0, transform: [{ rotate: "-12deg" }] }}>
+      {band(1.36, 0.04, withAlpha("#ffe9b8", near ? 1 : 0.55))}
+      {band(1.29, 0.13, withAlpha("#e0a94a", near ? 0.95 : 0.5))}
+      {band(1.13, 0.07, withAlpha("#ffdf9a", near ? 0.95 : 0.5))}
+    </View>
+  );
+}
+
 /** In Orbit: a moon of its own, passing behind it and in front again. `near`: the half of it on your side. */
 function Moon({ near }: { near: boolean }) {
   const { s, ink, still } = useKit();
@@ -707,6 +728,7 @@ const LAYERS: Record<LookId, { back?: () => ReactNode; eyes?: () => ReactNode; f
   flames: { back: Flames },
   crown: { front: Crown },
   moon: { back: () => <Moon near={false} />, front: () => <Moon near /> },
+  rings: { back: () => <Rings near={false} />, front: () => <Rings near /> },
   helmet: { back: HelmetBack, front: HelmetFront },
   sleuth: { front: Sleuth },
   santa: { front: Santa },

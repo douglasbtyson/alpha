@@ -96,7 +96,15 @@ describe("Oo's looks", () => {
     expect(newLooks(first, rush(15))).toEqual(["flames"]);
     let week = EMPTY;
     for (let i = 0; i < 7; i++) week = afterFlight(week, run({ day: `2027-03-1${i}` }, [{}, { ok: false }]), `2027-03-1${i}`);
-    expect(week.looks).toEqual(["cap", "moon"]);
+    expect(week.looks).toEqual(["cap", "moon", "rings"]);
+    // All seven days of the week, however long that takes.
+    let tour = EMPTY;
+    for (let i = 0; i < 7; i++) {
+      expect(tour.looks).not.toContain("rings");
+      const day = new Date(Date.UTC(2027, 2, 10 + i * 8)).toISOString().slice(0, 10);
+      tour = afterFlight(tour, run({ day }, [{}, { ok: false }]), day);
+    }
+    expect(tour.looks).toEqual(["cap", "rings"]);
     let far = EMPTY;
     for (let i = 0; i < 99; i++) far = afterStop(far, troo(`x${i}`), i % 2 === 0, DAY);
     expect(far.looks).toEqual([]);

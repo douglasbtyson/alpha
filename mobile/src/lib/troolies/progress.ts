@@ -3,6 +3,7 @@
  * daily streak, points and rank, best scores, which tricks catch you, and Oo's looks
  * (docs/troolies.md). No React Native imports, so it is unit-tested; store.ts reads and writes it.
  */
+import { DAY_PLANETS } from "./days";
 import { daysBetween, type Met } from "./flight";
 import { parseFresh } from "./fresh";
 import { SCORE, finalScore, perfect, spheresLit, trickOf, type Mark, type Mode, type Part, type Run, type RushRun } from "./game";
@@ -143,7 +144,7 @@ function flightFrom(mode: Mode, o: OpenFlight | null | undefined): OpenFlight | 
   const marks = Array.isArray(o.marks) && o.marks.length === o.at && o.marks.every((m) => m && typeof m.id === "string" && typeof m.kind === "string");
   const lit = Array.isArray(o.lit) && o.lit.length === 3;
   if (!strings || !marks || !lit || !(o.at > 0 && o.at <= o.ids.length)) return null;
-  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part), star: starFrom(o) };
+  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part), star: starFrom(o), planet: DAY_PLANETS.find((x) => x.id === o.planet)?.id ?? null };
 }
 
 /** Where the gold star was put. A flight left before there was one to put has it where its golden bubble was, if that has been played. */

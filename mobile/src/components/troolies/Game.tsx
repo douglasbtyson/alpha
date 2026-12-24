@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
 import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
+import { planetOf } from "../../lib/troolies/days";
 import { comingUp, dailyFlight, dayOf, fliesOn, freeFlight, nextFlight, rushClaims, whoseFlight } from "../../lib/troolies/flight";
 import { aboard, canRush, startRun, type Run, type RushRun } from "../../lib/troolies/game";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
@@ -13,7 +14,7 @@ import { ACT, Act } from "./Act";
 import { feel } from "./feel";
 import { Flight } from "./Flight";
 import { Home } from "./Home";
-import { Landing } from "./Landing";
+import { Landing, type Next } from "./Landing";
 import type { Mood } from "./look";
 import { Looks } from "./Looks";
 import { useLater } from "./motion";
@@ -103,13 +104,14 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
       else flyFree();
       return;
     }
-    go({ name: "flight", run: open ?? startRun("daily", today, daily) }, 1.6);
+    // What the day's planet pays more for counts from the second flight on: the first has enough to take in.
+    go({ name: "flight", run: open ?? startRun("daily", today, daily, progress.flights ? planetOf(today).id : null) }, 1.6);
   };
-  /** The Big One at the end of the next flight, after the one of `flown`: tomorrow's, or today's when that one landed past midnight. */
-  const coming = (flown: string): { title: string; today: boolean } | null => {
+  /** The next flight, after the one of `flown`: tomorrow's, or today's when that one landed past midnight. */
+  const coming = (flown: string): Next => {
     const day = nextFlight(flown, today);
     const end = dailyFlight(BUILT_IN, day, null, currentProgress().met).at(-1);
-    return end?.kind === "boss" ? { title: end.title, today: day === today } : null;
+    return { planet: planetOf(day), boss: end?.kind === "boss" ? end.title : null, today: day === today };
   };
   const free = (story?: Story) => startRun("free", today, freeFlight(deck, currentProgress().met, month, Math.random, spoilers, today, story));
   const flyFree = () => go({ name: "flight", run: openFree ?? free() }, 1.6);
