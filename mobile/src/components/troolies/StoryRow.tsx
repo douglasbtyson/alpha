@@ -3,7 +3,7 @@ import { Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import { storyText } from "../../lib/troolies/share";
-import { headlineOf, type Story } from "../../lib/troolies/types";
+import { asSentence, headlineOf, type Story } from "../../lib/troolies/types";
 import { feel } from "./feel";
 import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, WON, girth } from "./look";
 import { Truths } from "./TrioRound";
@@ -64,7 +64,7 @@ export function StoryRow({ story, ok, open: startsOpen = false, joke }: { story:
         }}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${headlineOf(story)} ${v.text}. You ${ok ? "got it" : "missed it"}.`}
+        accessibilityLabel={`${asSentence(headlineOf(story))} ${v.text}. You ${ok ? "got it" : "missed it"}.`}
         style={({ pressed }) => [styles.head, { opacity: pressed ? 0.7 : 1 }]}
       >
         <Text allowFontScaling={false} style={[{ fontSize: 24 }, girth(story)]}>

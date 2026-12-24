@@ -21,10 +21,10 @@ export interface DayPlanet {
 
 /** Sunday first, the way a Date counts them. */
 export const DAY_PLANETS: readonly [DayPlanet, DayPlanet, DayPlanet, DayPlanet, DayPlanet, DayPlanet, DayPlanet] = [
-  { id: "sun", name: "SUN DAY", place: "THE SUN", rule: "Oo’s sunstruck. Careful with its tips.", why: "Sunday really is the Sun’s day." },
+  { id: "sun", name: "SUN DAY", place: "THE SUN", rule: "Oo’s sunstruck. Watch its eyes.", why: "Sunday really is the Sun’s day." },
   { id: "moon", name: "MOON DAY", place: "THE MOON", rule: "The dark side. Streaks count double.", why: "Monday really is the Moon’s day." },
   { id: "mars", name: "TROOSDAY", place: "MARS", rule: "Every TROO you call right pays double.", why: "Mars’s day. Just ask a mardi." },
-  { id: "mercury", name: "WHENSDAY", place: "MERCURY", rule: "Two Time Warps, and both pay double.", why: "Mercury’s day. Ask a mercredi." },
+  { id: "mercury", name: "WHENSDAY", place: "MERCURY", rule: "Two Time Warps, both pay double.", why: "Mercury’s day. Ask a mercredi." },
   { id: "jupiter", name: "THOR’S DAY", place: "JUPITER", rule: "Lightning strikes twice: two Big Ones.", why: "Thursday really is Thor’s day." },
   { id: "venus", name: "LIE-DAY", place: "VENUS", rule: "Every lie you catch pays double.", why: "Venus’s day. Ask a vendredi." },
   { id: "saturn", name: "SATURN DAY", place: "SATURN", rule: "Your gold star pays double.", why: "Saturday really is Saturn’s day." },

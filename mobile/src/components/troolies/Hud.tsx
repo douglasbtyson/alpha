@@ -3,7 +3,7 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-nativ
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { multiplier, type Run } from "../../lib/troolies/game";
-import type { Layout } from "../../lib/troolies/layout";
+import { noteSize, type Layout } from "../../lib/troolies/layout";
 import { commas } from "../../lib/troolies/share";
 import { Burst } from "./Burst";
 import { GoldStar } from "./GoldStar";
@@ -116,8 +116,7 @@ export function Score({ score, times, still, ms }: { score: number; times: numbe
 function Said({ l, note, talk }: { l: Layout; note: Note; talk: Animated.Value }) {
   return (
     <Animated.View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: "absolute", left: l.left + 10, width: l.cw - 20, top: l.route - 11, opacity: talk, transform: [{ translateY: from01(talk, 8, 0) }] }}>
-      {/* (A long one is a little smaller, so it's on one line on the smallest iPhone too.) */}
-      <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.note, { color: note.good ? GOLD : "#ffffff", fontSize: Math.max(12, Math.min(14.5, (l.cw - 24) / (note.text.length * 0.54))) }]}>
+      <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.note, { color: note.good ? GOLD : "#ffffff", fontSize: noteSize(note.text, l.cw - 24) }]}>
         {note.text}
       </Text>
     </Animated.View>

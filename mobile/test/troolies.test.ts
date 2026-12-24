@@ -4,7 +4,7 @@ import { DAY_PLANETS, ROUTE, ROUTES, paysOn, planetBy, planetOf, planetsSeen, ru
 import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/lines";
 import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, isRematch, nextFlight, quarry, rushClaims, seedOf, shortDay, shuffled, stopsBefore, unstreaked, whoseFlight, type Met } from "../src/lib/troolies/flight";
 import { aboard, RUSH, SCORE, afterAnswer, answer, armed, blown, boom, canRush, finalScore, canStar, inARow, isDark, jokeMs, landed, lastStar, multiplier, perfect, quickness, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
-import { bossSpots, layoutFor, trioTops, claimSize, COLUMN, wordWidth } from "../src/lib/troolies/layout";
+import { bossSpots, layoutFor, lineWidth, trioTops, claimSize, COLUMN, NOTE, noteSize, wordWidth } from "../src/lib/troolies/layout";
 import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
 import { EMPTY, afterFlight, afterRush, afterStop, gridOf, habits, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen } from "../src/lib/troolies/progress";
 import { commas, flightText, rushText, spheresText, storyText } from "../src/lib/troolies/share";
@@ -893,6 +893,16 @@ describe("Troolies' sky", () => {
     // The big words are sized by the letters they're made of.
     expect(wordWidth("REVENGE")).toBeGreaterThan(wordWidth("AGAIN?!"));
     expect(wordWidth("NAILED IT")).toBeLessThan(wordWidth("GOT AWAY"));
+  });
+
+  it("keeps every planet's note on one line, on the smallest iPhone too", () => {
+    const width = layoutFor({ w: 375, h: 667, top: 20, bottom: 0 }).cw - 24;
+    for (const { id } of DAY_PLANETS)
+      for (const free of [false, true]) {
+        const note = ruleAt(id, 0, "claim", free)!;
+        expect(noteSize(note, width) * lineWidth(note), note).toBeLessThanOrEqual(width);
+      }
+    expect(noteSize("A light went out.", width)).toBe(NOTE.size);
   });
 });
 

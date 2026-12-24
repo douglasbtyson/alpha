@@ -100,3 +100,6 @@ export interface Deck {
 export function headlineOf(s: Story): string {
   return s.kind === "trio" || s.kind === "boss" ? s.title : s.say;
 }
+
+/** A title with a period of its own, for VoiceOver to stop at when more is read after it. */
+export const asSentence = (title: string) => (/[.!?…][”"’')]*$/.test(title) ? title : `${title}.`);

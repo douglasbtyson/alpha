@@ -9,7 +9,7 @@ import { lookProgress, newLooks, nextLook, toEarn } from "../../lib/troolies/loo
 import { gridOf, habits, rankOf, rowOf, streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas, flightText } from "../../lib/troolies/share";
 import { TRICKS } from "../../lib/troolies/tricks";
-import { headlineOf, type Story, type Trick } from "../../lib/troolies/types";
+import { asSentence, headlineOf, type Story, type Trick } from "../../lib/troolies/types";
 import { ACT } from "./Act";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
@@ -102,11 +102,16 @@ export function Landing({
   // A picture tapped goes down to its story, open.
   const page = useRef<ScrollViewInstance>(null);
   const [opened, setOpened] = useState<number | null>(null);
-  const tops = useRef<{ list: number; rows: number[] }>({ list: 0, rows: [] });
+  const at = useRef<{ list: number; first: number; tall: number[] }>({ list: 0, first: 0, tall: [] });
   const reread = (i: number) => {
     feel.tap();
     setOpened(i);
-    page.current?.scrollTo({ y: Math.max(0, tops.current.list + (tops.current.rows[i] ?? 0) - l.hud.y - l.hud.h - 16), animated: !calm });
+    // (Once it has opened: until then the page can be too short to go that far down.)
+    later(() => {
+      const { list, first, tall } = at.current;
+      const y = list + first + tall.slice(0, i).reduce((n, h) => n + h, 0);
+      page.current?.scrollTo({ y: Math.max(0, y - l.hud.y - l.hud.h - 8), animated: !calm });
+    }, 90);
   };
 
   useEffect(() => {
@@ -184,7 +189,7 @@ export function Landing({
           {cheer && (best || flawless || up) && !still ? <Burst x={wide / 2} y={l.small ? 150 : 190} reach={wide * 0.6} color={GOLD} count={34} rings={2} still={still} seed={total} ms={1600} /> : null}
         </View>
 
-        <Animated.View style={{ opacity: more, transform: [{ translateY: from01(more, 30, 0) }] }} onLayout={(e) => (tops.current.list = e.nativeEvent.layout.y + headY)}>
+        <Animated.View style={{ opacity: more, transform: [{ translateY: from01(more, 30, 0) }] }} onLayout={(e) => (at.current.list = e.nativeEvent.layout.y)}>
           <View style={{ flexDirection: "row", justifyContent: "center", gap: PAST.gap, marginTop: 13 }}>
             {run.marks.map((m, i) => (run.stops[i] ? <Past key={m.id} story={run.stops[i]!} ok={m.ok} size={Math.min(PAST.size, (wide - PAST.gap * (run.marks.length - 1)) / run.marks.length)} onPress={() => reread(i)} /> : null))}
           </View>
@@ -215,7 +220,13 @@ export function Landing({
           {run.marks.map((m, i) => {
             const s = run.stops[i];
             return s ? (
-              <View key={m.id} onLayout={(e) => (tops.current.rows[i] = e.nativeEvent.layout.y)}>
+              <View
+                key={m.id}
+                onLayout={(e) => {
+                  at.current.tall[i] = e.nativeEvent.layout.height;
+                  if (i === 0) at.current.first = e.nativeEvent.layout.y;
+                }}
+              >
                 <StoryRow key={opened === i ? "open" : "shut"} story={s} ok={m.ok} open={opened === i} />
               </View>
             ) : null;
@@ -265,7 +276,7 @@ const PAST = { size: 37, gap: 7 };
 function Past({ story, ok, size, onPress }: { story: Story; ok: boolean; size: number; onPress(): void }) {
   const color = ok ? WON : LOST;
   return (
-    <Pressable onPress={onPress} hitSlop={{ top: 8, bottom: 8, left: PAST.gap / 2, right: PAST.gap / 2 }} accessibilityRole="button" accessibilityLabel={`${headlineOf(story)} ${ok ? "You got it." : "It fooled you."}`} accessibilityHint="Shows its story again" style={({ pressed }) => [{ width: size, height: size, borderRadius: size / 2, alignItems: "center", justifyContent: "center", borderWidth: ok ? 1.2 : 1.8, borderColor: withAlpha(color, ok ? 0.7 : 1), backgroundColor: mix("#0b1220", color, ok ? 0.1 : 0.32), transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
+    <Pressable onPress={onPress} hitSlop={{ top: 8, bottom: 8, left: PAST.gap / 2, right: PAST.gap / 2 }} accessibilityRole="button" accessibilityLabel={`${asSentence(headlineOf(story))} ${ok ? "You got it." : "It fooled you."}`} accessibilityHint="Shows its story again" style={({ pressed }) => [{ width: size, height: size, borderRadius: size / 2, alignItems: "center", justifyContent: "center", borderWidth: ok ? 1.2 : 1.8, borderColor: withAlpha(color, ok ? 0.7 : 1), backgroundColor: mix("#0b1220", color, ok ? 0.1 : 0.32), transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
       <Text allowFontScaling={false} style={[{ fontSize: size * 0.5, lineHeight: size * 0.66, textAlign: "center" }, girth(story)]}>
         {story.emoji}
       </Text>

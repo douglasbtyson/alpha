@@ -97,3 +97,12 @@ const WIDE: Record<string, number> = { E: 0.77, F: 0.72, I: 0.21, J: 0.78, K: 0.
 export function wordWidth(text: string): number {
   return [...text].reduce((n, c) => n + (WIDE[c] ?? 0.83) + 0.05, 0.13);
 }
+
+/** About how wide a line is in the iPhone's own heavy lettering, in shares of its size: a little more than it takes, so what's sized by it always fits. */
+export function lineWidth(text: string): number {
+  return [...text].reduce((n, c) => n + (c === " " ? 0.27 : /[.,:;’'!|]/.test(c) ? 0.32 : /[A-Z×]/.test(c) ? 0.76 : 0.61), 0);
+}
+
+/** The size of a note at the top of a flight, on one line `width` points wide. */
+export const noteSize = (text: string, width: number) => Math.max(NOTE.least, Math.min(NOTE.size, width / lineWidth(text)));
+export const NOTE = { size: 14.5, least: 11 };
