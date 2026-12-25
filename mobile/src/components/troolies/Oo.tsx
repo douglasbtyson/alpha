@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, View } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
 import { dayOf } from "../../lib/troolies/flight";
 import { lookOf, wornOn, type LookId } from "../../lib/troolies/looks";
-import { useProgress } from "../../lib/troolies/store";
+import { currentProgress, useProgress } from "../../lib/troolies/store";
 import { OO } from "./look";
 import { bounce } from "./motion";
 import { Wear } from "./Wear";
@@ -18,11 +18,18 @@ export const OO_SHAPE = { apart: 0.76, stroke: 0.155, pupil: 0.27, reach: 0.17 }
 /** How wide Oo is, for eyes `size` tall. */
 export const ooWidth = (size: number) => size * (1 + OO_SHAPE.apart);
 
+/** What Oo had on as a question came up, and the looks its answer has just earned. */
+export interface Dressing {
+  on: LookId | null;
+  won: readonly LookId[];
+}
+/** Oo as it comes to a question: nothing earned there yet. */
+export const asItCame = (): Dressing => ({ on: wornOn(currentProgress(), dayOf(new Date())), won: [] });
 /**
- * During a stop of a flight: what Oo had on as it began, and the looks its answer has just earned. Oo
- * keeps the one on until the story's screen puts the others on it (Reveal.tsx). Null anywhere else.
+ * During a stop of a flight, or a hunt: Oo keeps on what it came with until the story's screen puts what
+ * was just earned on it (Reveal.tsx). Null anywhere else.
  */
-export const OoDressing = createContext<{ on: LookId | null; won: readonly LookId[] } | null>(null);
+export const OoDressing = createContext<Dressing | null>(null);
 
 /** What Oo has on: the look chosen, or the season's (looks.ts). */
 export function useWorn(): LookId | null {

@@ -1,0 +1,81 @@
+/**
+ * The hunt (docs/troolies.md): off after one more lie of a kind, for the look it earns Oo. Three stories
+ * stand in a line-up, two of them true, and you pick out the one you're after: one question, and you're
+ * one closer, or off after the next. How a line-up is put together, and what comes of it. No React
+ * Native imports, so it is unit-tested.
+ */
+import { inSeason, quarry, shuffled, spoils, type Picking } from "./flight";
+import { SCORE } from "./game";
+import { withLooks } from "./looks";
+import { afterStop, type Progress } from "./progress";
+import { soundsLike, withHeard } from "./table";
+import { TRICKS } from "./tricks";
+import type { Claim, Deck, Trick, Trio } from "./types";
+
+export interface LineUp {
+  /** What's asked: a Pop the Lie. */
+  trio: Trio;
+  /** The lie you're after, and the two true ones that stand in with it, each a story of its own. (A Pop the Lie of the deck's is a line-up already, with none.) */
+  after: Claim | Trio;
+  beside: readonly Claim[];
+  /** What pictures the question, where the lie's own emoji would give it away. */
+  sign: string | null;
+}
+
+/** The longest a true one may be to stand in: three have to fit a small iPhone. */
+const LONGEST = 84;
+
+/** What a true story stands in by, the less the better: how far it is from sounding as likely as the lie, whether it could pass for one of its kind, and whether you've had it, or are about to. */
+const COST = { odd: 45, met: 70, soon: 24, luck: 18 };
+
+const pictured = (s: Claim) => s.topic === "ai" || s.topic === "photos" || /photo|picture|video|film|camera/i.test(s.say);
+/** What a true story has to have to pass for a lie of a kind: next to a fake quote there had better be another quote. */
+const PASSES: Partial<Record<Trick, (s: Claim) => boolean>> = {
+  quote: (s) => s.say.includes("“"),
+  numbers: (s) => /\d/.test(s.say),
+  ai: pictured,
+  swapped: pictured,
+  scam: (s) => s.topic === "money" || s.topic === "tech",
+};
+
+/**
+ * Three stories side by side, one of them a lie of this kind: one you haven't met if there's one left, and
+ * never one of the next days' flights. The two true ones sound about as likely as it does, and tell about
+ * different things. Null when there's none to find.
+ */
+export function lineUp(deck: Deck, trick: Trick, how: Picking): LineUp | null {
+  const after = quarry(deck, trick, how);
+  if (!after) return null;
+  if (after.kind === "trio") return { trio: after, after, beside: [], sign: null };
+  const { met, month, rand, soon } = how;
+  const passes = PASSES[trick] ?? (() => true);
+  const cost = (s: Claim) => Math.abs(soundsLike(s) - soundsLike(after)) + (passes(s) ? 0 : COST.odd) + (met[s.id] ? COST.met : soon?.has(s.id) ? COST.soon : 0) + rand() * COST.luck;
+  const near = deck.claims
+    .filter((s) => s.troo && s.say.length <= LONGEST && inSeason(s, month) && !spoils(s, soon))
+    .map((s) => ({ s, cost: cost(s) }))
+    .sort((a, b) => a.cost - b.cost)
+    .map((x) => x.s);
+  const [one] = near;
+  const two = near.find((s) => s.topic !== one!.topic) ?? near[1];
+  if (!one || !two) return null;
+  const { say, troo: _troo, kind: _kind, year: _year, flip: _flip, sounds: _sounds, fun: _fun, fresh: _fresh, trick: _trick, ...told } = after;
+  return {
+    after,
+    beside: [one, two],
+    sign: TRICKS[trick].sign,
+    trio: {
+      ...told,
+      kind: "trio",
+      trick,
+      title: `Find the ${TRICKS[trick].one}.`,
+      // (What's told behind the true ones is their own punch line.)
+      says: shuffled([{ text: say, lie: true }, ...[one, two].map((s) => ({ text: s.say, note: s.punch }))], rand),
+    },
+  };
+}
+
+/** A line-up answered: the lie is met, and caught or not; the two beside it have been told, so they're in My Sky too. A catch pays what popping a lie does on a flight. */
+export function afterHunt(p: Progress, { after, beside }: LineUp, ok: boolean, day: string): Progress {
+  const next = withHeard(afterStop(p, after, ok, day), beside, day);
+  return ok ? withLooks({ ...next, points: next.points + SCORE.trio }, day) : next;
+}

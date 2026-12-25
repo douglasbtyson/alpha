@@ -6,7 +6,7 @@ import { TRICKS } from "../../lib/troolies/tricks";
 import { feel } from "./feel";
 import { sciFi } from "./look";
 
-/** Off after one more lie of a kind, for the look it earns: a flight with one of them hidden on it. */
+/** Off after one more lie of a kind, for the look it earns: three stories in a line-up, and one of them is it (Hunt.tsx). */
 export function HuntPill({ trick, color, onPress }: { trick: Trick; color: string; onPress(): void }) {
   const loaded = useSciFi();
   return (
@@ -18,7 +18,7 @@ export function HuntPill({ trick, color, onPress }: { trick: Trick; color: strin
       hitSlop={10}
       accessibilityRole="button"
       accessibilityLabel={`Hunt one: ${TRICKS[trick].many}`}
-      accessibilityHint="Starts a flight with one hidden on it"
+      accessibilityHint="Shows three stories, and one of them is it"
       style={({ pressed }) => [styles.pill, { borderColor: color, backgroundColor: mix("#0b1220", color, 0.34), boxShadow: `0px 0px 12px ${withAlpha(color, 0.45)}, 0px 3px 0px ${mix(color, "#000000", 0.6)}`, transform: [{ translateY: pressed ? 2 : 0 }] }]}
     >
       <Text allowFontScaling={false} style={[sciFi(loaded, 0.7), { color: "#ffffff", fontSize: 12 }]}>

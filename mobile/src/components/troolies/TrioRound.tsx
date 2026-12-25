@@ -18,7 +18,7 @@ import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { OO_SHAPE, Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { Poke } from "./Poke";
 import { Reveal, Said } from "./Reveal";
-import { seedOfId, type RoundProps } from "./round";
+import { seedOfId, type RoundProps, type Spot } from "./round";
 
 /** How long the three stay up once their marks are on (ms): longer when it got you, with more to take in. A touch goes on sooner. */
 const MARKED = { right: 1250, wrong: 2700, touch: 450 };
@@ -28,16 +28,31 @@ const TOSS = 26;
 /**
  * Pop the Lie: one story in three glass capsules, each with a sphere of its own. Two are troo,
  * one is a lie. Tap (or flick) the lie and Oo's eyes fire: it bursts, and the two truths light up. Pick
- * a truth and the beams glance off it, and the lie gives itself away.
+ * a truth and the beams glance off it, and the lie gives itself away. `hunt`: it's a line-up (Hunt.tsx),
+ * three stories that have nothing to do with each other: what pictures it, where the lie's own emoji would
+ * give it away, and what the button under its story says.
  */
-export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDone }: RoundProps<Trio>) {
+export function TrioRound({
+  story,
+  l,
+  still,
+  hint,
+  last,
+  hunt,
+  onAnswer,
+  onShake,
+  onDone,
+}: Pick<RoundProps<Trio>, "story" | "l" | "still" | "hint" | "last" | "onShake" | "onDone"> & {
+  hunt?: { sign: string | null; next: string };
+  onAnswer(ok: boolean, worth: number, at: Spot): Pick<Outcome, "points" | "times">;
+}) {
   const loaded = useSciFi();
   const later = useLater();
   const [shot, setShot] = useState<number | null>(null);
   const [hit, setHit] = useState(false);
   const [told, setTold] = useState(false);
   const hitAt = useRef(0);
-  const [out, setOut] = useState<Outcome | null>(null);
+  const [out, setOut] = useState<Pick<Outcome, "points" | "times"> | null>(null);
   const lookX = useRef(new Animated.Value(0)).current;
   const lookY = useRef(new Animated.Value(0.5)).current;
   const lie = Math.max(0, story.says.findIndex((s) => s.lie));
@@ -103,7 +118,8 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
         points={out.points}
         about={{ text: story.says[lie]!.text, troo: false, ours: story.ours }}
         trick={story.trick}
-        next={last ? "LAND" : "FLY ON"}
+        next={hunt ? hunt.next : last ? "LAND" : "FLY ON"}
+        collecting={!hunt}
         onNext={onDone}
         more={{ title: "The other two", body: (size) => <Truths story={story} picked={shot} size={size} /> }}
       />
@@ -118,9 +134,9 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
         </Poke>
       </View>
       <View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: headTop, height: headH, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 }}>
-        <Bubble size={headH - 4} emoji={story.emoji} color={N.hue.violet} />
+        <Bubble size={headH - 4} emoji={hunt?.sign ?? story.emoji} color={N.hue.violet} />
         <View style={{ flexShrink: 1 }}>
-          {story.fresh ? (
+          {story.fresh && !hunt ? (
             <Text maxFontSizeMultiplier={1.1} style={[styles.week, sciFi(loaded, 1.2)]}>
               THIS WEEK
             </Text>
@@ -129,7 +145,7 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
             {story.title}
           </Text>
           <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit style={[styles.how, sciFi(loaded, 0.7)]}>
-            TWO ARE TROO. {hint ? "TAP THE LIE." : "POP THE LIE."}
+            {hunt?.sign ? "THE OTHER TWO ARE TROO." : `TWO ARE TROO. ${hint ? "TAP" : "POP"} THE LIE.`}
           </Text>
         </View>
       </View>

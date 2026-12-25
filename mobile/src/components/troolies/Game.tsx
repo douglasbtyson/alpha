@@ -4,8 +4,9 @@ import { seeded } from "../../lib/stars";
 import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
 import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
 import { planetOf, type PlanetId } from "../../lib/troolies/days";
-import { comingUp, dailyFlight, dayOf, fliesOn, firstFlight, freeFlight, freePlanet, gently, nextFlight, quarry, rushClaims, seedOf, steered, whoseFlight } from "../../lib/troolies/flight";
+import { comingUp, dailyFlight, dayOf, fliesOn, firstFlight, freeFlight, freePlanet, gently, nextFlight, rushClaims, seedOf, steered, untoldOf, whoseFlight } from "../../lib/troolies/flight";
 import { canRush, startRun, tipsFor, type Mode, type Run, type RushRun } from "../../lib/troolies/game";
+import { afterHunt, lineUp, type LineUp } from "../../lib/troolies/hunt";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
 import { dressed, type LookId } from "../../lib/troolies/looks";
 import { afterFlight, afterRush, afterStop, givenUp, landLeft, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
@@ -17,6 +18,7 @@ import type { Next } from "./Coming";
 import { feel } from "./feel";
 import { Flight } from "./Flight";
 import { Home } from "./Home";
+import { Hunt } from "./Hunt";
 import { Landing } from "./Landing";
 import type { Mood } from "./look";
 import { Looks } from "./Looks";
@@ -25,6 +27,7 @@ import { MySky } from "./MySky";
 import { Rush } from "./Rush";
 import { Table } from "./Table";
 import { WarpSky, type SkyHandle } from "./WarpSky";
+import { Where } from "./Where";
 
 /** The places in the game, all in the one sky. */
 type Place =
@@ -32,7 +35,11 @@ type Place =
   | { name: "flight"; run: Run }
   | { name: "landing"; run: Run; before: Progress; again?: boolean }
   | { name: "rush"; claims: Claim[]; hint: boolean }
+  /** `back`: where it was set off from. */
+  | { name: "hunt"; trick: Trick; first: LineUp; back: Place }
   | { name: "table" }
+  /** `news`: how many stories about each topic are new to you. */
+  | { name: "where"; news: Record<Topic, number> }
   | { name: "sky" }
   | { name: "looks" };
 
@@ -74,7 +81,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
     Animated.spring(shake, { toValue: 0, friction: 3.2, tension: 260, useNativeDriver: true }).start();
   };
 
-  const moodOf = (p: Place): Mood => (p.name === "flight" ? (p.run.stops[p.run.at]?.kind ?? "landing") : p.name);
+  const moodOf = (p: Place): Mood => (p.name === "flight" ? (p.run.stops[p.run.at]?.kind ?? "landing") : p.name === "hunt" ? "trio" : p.name === "where" ? "sky" : p.name);
   /** Flies on to another place: what's here rushes past, and the next comes out of the distance. */
   const busy = useRef(false);
   const go = (next: Place, hops = 1) => {
@@ -134,14 +141,18 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
     }
     return { planet: planetOf(day), boss: ahead.get(day)!, today: day === today };
   };
-  /** A free flight: back to a planet you've flown on its day, or into open space. `hidden`: a story you're after, somewhere along the way. */
-  const free = (hidden?: Story) => {
-    const { days, met, flights } = currentProgress();
-    if (!flights && !hidden && !open) return depart("free", firstFlight(BUILT_IN), null, Math.random);
+  /** What picks the stories, wherever you go between the days' flights. */
+  const how = () => ({ met: currentProgress().met, month, rand: Math.random, soon: soon() });
+  /** A free flight: back to a planet you've flown on its day, or into open space. */
+  const free = () => {
+    const { days, flights } = currentProgress();
+    if (!flights && !open) return depart("free", firstFlight(BUILT_IN), null, Math.random);
     const planet = freePlanet(days, Math.random, been.current);
-    return depart("free", freeFlight(deck, { met, month, rand: Math.random, soon: soon(), planet, day: today, hidden }), planet, Math.random);
+    return depart("free", freeFlight(deck, { ...how(), planet, day: today }), planet, Math.random);
   };
   const flyFree = () => fly(openFree ?? free());
+  /** Where a free flight goes is yours to pick, once you know what a flight is. */
+  const where = () => (progress.flights ? go({ name: "where", news: untoldOf(deck, how()) }) : flyFree());
   /** Off on a new free flight, always from its start: one left partway is given up for it, though what that had earned still counts. */
   const flyNew = (run: Run) => {
     keepProgress(givenUp);
@@ -158,19 +169,19 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   };
   /** Off to one corner of the sky: a flight all about it, as far as there are stories, with `story` on it if you're out to find that one. */
   const flyThere = (topic: Topic, story?: Story) => {
-    const how = { met: currentProgress().met, month, rand: Math.random, soon: soon() };
-    const stops = steered(freeFlight(deck, { ...how, hidden: story }), deck, topic, how);
+    const by = how();
+    const stops = steered(freeFlight(deck, { ...by, hidden: story }), deck, topic, by);
     flyNew({ ...depart("free", stops, null, Math.random), topic });
   };
-  /** Off after one more lie of a kind, for the look it earns: on a flight with one hidden on it. Null when there's none to find. */
+  /** Off after one more lie of a kind, for the look it earns, and back to where you were. Null when there's none to find. */
   const hunt = (trick: Trick): (() => void) | null => {
-    const story = quarry(deck, trick, { met: progress.met, month, rand: Math.random, soon: soon() });
-    return story && (() => flyNew({ ...free(story), hunt: trick }));
+    const first = lineUp(deck, trick, how());
+    return first && (() => go({ name: "hunt", trick, first, back: place.name === "landing" ? { ...place, again: true } : { name: "looks" } }));
   };
-  const rush = () => go({ name: "rush", hint: !currentProgress().hints.rush, claims: rushClaims(deck, { met: currentProgress().met, month, rand: Math.random, soon: soon() }) }, 1.6);
+  const rush = () => go({ name: "rush", hint: !currentProgress().hints.rush, claims: rushClaims(deck, how()) }, 1.6);
 
   const at = (
-    <Act key={n} l={l} leaving={leaving} still={still} here={place.name === "flight"}>
+    <Act key={n} l={l} leaving={leaving} still={still} here={place.name === "flight" || place.name === "hunt"}>
       {place.name === "home" ? (
         <Home
           l={l}
@@ -186,7 +197,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
           total={storiesOf(deck).length}
           rush={canRush(deck)}
           onDaily={flyDaily}
-          onFree={flyFree}
+          onFree={where}
           onRush={rush}
           onSky={() => go({ name: "sky" })}
           onTable={() => go({ name: "table" }, 1.6)}
@@ -223,7 +234,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
           }}
         />
       ) : place.name === "landing" ? (
-        <Landing l={l} still={still} run={place.run} before={place.before} progress={progress} again={place.again} coming={place.run.mode === "daily" ? coming(place.run.day) : null} onAgain={flyFree} onHunt={hunt} onLooks={looks} onHome={home} />
+        <Landing l={l} still={still} run={place.run} before={place.before} progress={progress} again={place.again} coming={place.run.mode === "daily" ? coming(place.run.day) : null} onAgain={place.run.topic ? () => flyThere(place.run.topic!) : flyFree} onHunt={hunt} onLooks={looks} onHome={home} />
       ) : place.name === "rush" ? (
         <Rush
           l={l}
@@ -239,12 +250,27 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
           onHome={home}
           find={find}
         />
+      ) : place.name === "hunt" ? (
+        <Hunt
+          l={l}
+          still={still}
+          trick={place.trick}
+          first={place.first}
+          progress={progress}
+          deal={() => lineUp(deck, place.trick, how())}
+          onTold={(line, ok) => keepProgress((p) => afterHunt(p, line, ok, today))}
+          onHop={() => sky.current?.hop()}
+          onShake={jolt}
+          onDone={() => go(place.back)}
+        />
+      ) : place.name === "where" ? (
+        <Where l={l} still={still} news={place.news} open={openFree} onTopic={flyThere} onAnywhere={flyFree} onHome={home} />
       ) : place.name === "table" ? (
         <Table
           l={l}
           still={still}
           today={today}
-          deal={(people, laps) => dealTable(deck, people, laps, { met: currentProgress().met, month, rand: Math.random, soon: soon() }, heardAtATable(currentProgress().met))}
+          deal={(people, laps) => dealTable(deck, people, laps, how(), heardAtATable(currentProgress().met))}
           onHeard={(claims) => keepProgress((p) => withHeard(p, claims, today))}
           onHop={(times) => sky.current?.hop(times)}
           onShake={jolt}

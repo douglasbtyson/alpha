@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { ruleAt } from "../../lib/troolies/days";
-import { dayOf, isRematch } from "../../lib/troolies/flight";
+import { isRematch } from "../../lib/troolies/flight";
 import { SCORE, afterAnswer, answer, ask, blown, boom, canAsk, canStar, darkness, isDark, isStarred, landed, lastStar, lockIn, multiplier, spheresLit, starWas, starWorth, tipOn, withStar, type Outcome, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
-import { newLooks, wornOn, type LookId } from "../../lib/troolies/looks";
+import { newLooks } from "../../lib/troolies/looks";
 import { commas } from "../../lib/troolies/share";
 import { currentProgress } from "../../lib/troolies/store";
-import { TOPICS, TRICKS } from "../../lib/troolies/tricks";
+import { TOPICS } from "../../lib/troolies/tricks";
 import type { StopKind, Story, Trick } from "../../lib/troolies/types";
 import { ACT, Act } from "./Act";
 import { BallparkRound } from "./BallparkRound";
@@ -19,15 +19,12 @@ import { Hud, type Note } from "./Hud";
 import { GOLD, glowText, sciFi } from "./look";
 import { glide, useArrive, useLater } from "./motion";
 import { Night } from "./Night";
-import { OoDressing } from "./Oo";
+import { OoDressing, asItCame } from "./Oo";
 import { useWantPhotos } from "./photos";
 import type { Spot } from "./round";
 import { TrioRound } from "./TrioRound";
 import { WarpRound } from "./WarpRound";
 import { oathOn, type Told } from "./Whisper";
-
-/** What Oo has on as a stop begins, and none of it earned there yet. */
-const dressed = (): { on: LookId | null; won: readonly LookId[] } => ({ on: wornOn(currentProgress(), dayOf(new Date())), won: [] });
 
 /** How many times a trick is met before how it works isn't told again with every story it's in. */
 const KNOWN = 2;
@@ -104,7 +101,7 @@ export function Flight({
   const [newAsk] = useState(() => currentProgress().flights === 0);
   const [note, setNote] = useState<Note | null>(null);
   // Oo keeps on what it had as the stop began, until its story is told: a look just earned is put on there, to be seen.
-  const [dressing, setDressing] = useState(dressed);
+  const [dressing, setDressing] = useState(asItCame);
   // The run past the stop it's at, once that has been answered: it's kept already, and flown on to when its story has been read.
   const past = useRef<Run | null>(null);
   const [answered, setAnswered] = useState(false);
@@ -138,8 +135,8 @@ export function Flight({
     setNote({ ...says, n });
     later(() => setNote((x) => (x?.n === n ? null : x)), ms);
   };
-  // What it's after or where it's off to, or the planet's rule, as the flight starts, and that again at the one stop it's about.
-  const off = useRef(first.hunt ? `HUNTING ${TRICKS[first.hunt].many.toUpperCase()}! One’s on board.` : first.topic ? `OFF TO ${TOPICS[first.topic].sky.toUpperCase()}! Go light some stars.` : null);
+  // Where it's off to, or the planet's rule, as the flight starts, and that again at the one stop it's about.
+  const off = useRef(first.topic ? `OFF TO ${TOPICS[first.topic].sky.toUpperCase()}! Go light some stars.` : null);
   useEffect(() => {
     const kind = run.stops[run.at]?.kind;
     const after = off.current;
@@ -226,7 +223,7 @@ export function Flight({
             if (left.current) return;
             keep(next);
             setAnswered(false);
-            setDressing(dressed());
+            setDressing(asItCame());
             setLeaving(false);
             if (landed(next)) onLand(next);
           },

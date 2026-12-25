@@ -1,0 +1,128 @@
+import { useState } from "react";
+import { Animated, StyleSheet, Text, View } from "react-native";
+import { useSciFi } from "../../lib/fonts";
+import { SCORE } from "../../lib/troolies/game";
+import type { LineUp } from "../../lib/troolies/hunt";
+import type { Layout } from "../../lib/troolies/layout";
+import { fitted, lookFor, lookProgress, newLooks, toEarn } from "../../lib/troolies/looks";
+import type { Progress } from "../../lib/troolies/progress";
+import { currentProgress } from "../../lib/troolies/store";
+import type { Trick } from "../../lib/troolies/types";
+import { ACT, Act } from "./Act";
+import { feel } from "./feel";
+import { Close } from "./Hud";
+import { GOLD, LOCKED, N, sciFi } from "./look";
+import { useArrive, useLater } from "./motion";
+import { Dots } from "./NewLooks";
+import { Oo, OoDressing, asItCame, ooWidth } from "./Oo";
+import { useWantPhotos } from "./photos";
+import { TrioRound } from "./TrioRound";
+
+/**
+ * The hunt: off after one more lie of a kind, for the look it earns Oo. Three stories come up in a
+ * line-up, two of them true, and a tap picks out the one you're after (TrioRound.tsx). One question, its
+ * story, and you're one closer; then the next, as long as you like. What it's all for waits at the top, only
+ * a shape until it's yours, with a dot for each one caught.
+ */
+export function Hunt({
+  l,
+  still,
+  trick,
+  first,
+  progress,
+  deal,
+  onTold,
+  onHop,
+  onShake,
+  onDone,
+}: {
+  l: Layout;
+  still: boolean;
+  trick: Trick;
+  first: LineUp;
+  progress: Progress;
+  /** Another line-up; null when there's none to find. */
+  deal(): LineUp | null;
+  /** One has been answered: what comes of it is kept at once. */
+  onTold(line: LineUp, ok: boolean): void;
+  onHop(): void;
+  onShake(): void;
+  onDone(): void;
+}) {
+  const loaded = useSciFi();
+  const later = useLater();
+  const [at, setAt] = useState({ n: 0, line: first });
+  // What comes after this one, once it's answered: another, until the look is earned.
+  const [then, setThen] = useState<LineUp | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [dressing, setDressing] = useState(asItCame);
+  const top = useArrive(still, 200, 700);
+  useWantPhotos([at.line.trio]);
+  const look = lookFor(trick);
+  const { have, goal, earned } = lookProgress(look, progress);
+  const fit = fitted(EYE, look.up, 14);
+  const says = earned ? `You got Oo ${look.prize}!` : toEarn(look, progress);
+
+  const answered = (ok: boolean) => {
+    const before = currentProgress();
+    onTold(at.line, ok);
+    const now = currentProgress();
+    const won = newLooks(before, now);
+    if (won.length) setDressing((d) => ({ ...d, won: [...d.won, ...won] }));
+    setThen(now.looks.includes(look.id) ? null : deal());
+    return { points: ok ? SCORE.trio : 0, times: 1 };
+  };
+  const on = () => {
+    if (!then) {
+      onDone();
+      return;
+    }
+    setLeaving(true);
+    feel.hop();
+    onHop();
+    later(
+      () => {
+        setAt(({ n }) => ({ n: n + 1, line: then }));
+        setThen(null);
+        setDressing(asItCame());
+        setLeaving(false);
+      },
+      still ? 210 : ACT.outMs + 40,
+    );
+  };
+
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      <OoDressing.Provider value={dressing}>
+        <Act key={at.n} l={l} leaving={leaving} still={still}>
+          <TrioRound story={at.line.trio} l={l} still={still} hint={false} last={false} hunt={{ sign: at.line.sign, next: then ? "HUNT AGAIN" : "DONE" }} onAnswer={answered} onShake={onShake} onDone={on} />
+        </Act>
+      </OoDressing.Provider>
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: top }]} pointerEvents="box-none">
+        <Close l={l} label="Stop hunting" onPress={onDone} />
+        <View pointerEvents="none" accessible accessibilityLiveRegion="polite" accessibilityLabel={`The hunt. ${says}`} style={{ position: "absolute", left: l.left + SIDE, width: l.cw - 2 * SIDE, top: l.hud.y, minHeight: l.hud.h, alignItems: "center", justifyContent: "center" }}>
+          <Text allowFontScaling={false} style={[sciFi(loaded, 2), { color: "#ffffff", fontSize: 17 }]}>
+            THE HUNT
+          </Text>
+          <Text maxFontSizeMultiplier={1.15} style={{ color: earned ? GOLD : N.text2, fontSize: 13.5, lineHeight: 17, marginTop: 2, textAlign: "center" }}>
+            {says}
+          </Text>
+        </View>
+        <View pointerEvents="none" style={{ position: "absolute", right: l.w - l.left - l.cw + 12, width: SIDE - 16, top: l.hud.y + 6, alignItems: "center" }}>
+          <View style={{ height: EYE, paddingTop: fit.down }}>
+            <View style={{ width: ooWidth(fit.eye) }}>
+              <Oo size={fit.eye} still wear={look.id} thick={false} color={earned ? undefined : LOCKED.oo} ink={earned ? null : LOCKED.ink} />
+            </View>
+          </View>
+          <View style={{ marginTop: 9 }}>
+            <Dots have={have} goal={goal} size={6.5} />
+          </View>
+        </View>
+      </Animated.View>
+    </View>
+  );
+}
+
+/** How tall Oo's eyes are at the top right, and the room there is on each side of what's said in the middle. */
+const EYE = 21;
+const SIDE = 72;

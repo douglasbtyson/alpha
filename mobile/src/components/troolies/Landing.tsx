@@ -318,15 +318,17 @@ function Nearest({ progress, onHunt, onOpen }: { progress: Progress; onHunt(tric
             <Oo size={eye} still wear={look.id} thick={false} color={LOCKED.oo} ink={LOCKED.ink} />
           </View>
           <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <Text maxFontSizeMultiplier={1.1} style={[sciFi(loaded, 1.2), { color, fontSize: 11.5 }]}>
-                {left === 1 ? "ONE TO GO" : "NEXT LOOK"}
-              </Text>
-              {goal > 1 ? <Dots have={have} goal={goal} size={6.5} color={color} /> : null}
-            </View>
+            <Text maxFontSizeMultiplier={1.1} style={[sciFi(loaded, 1.2), { color, fontSize: 11.5 }]}>
+              {left === 1 ? "ONE TO GO" : "NEXT LOOK"}
+            </Text>
             <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.cardTitle, { marginTop: 4 }]}>
               {toEarn(look, progress)}
             </Text>
+            {goal > 1 ? (
+              <View style={{ marginTop: 7 }}>
+                <Dots have={have} goal={goal} size={6.5} color={color} />
+              </View>
+            ) : null}
           </View>
         </Pressable>
         {go && trick ? <HuntPill trick={trick} color={color} onPress={go} /> : null}

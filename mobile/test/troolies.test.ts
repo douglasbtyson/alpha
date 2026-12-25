@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BUILT_IN, flipped, storiesOf, storyOf, toldAs, withKinds } from "../src/lib/troolies/deck";
 import { DAY_PLANETS, ROUTE, ROUTES, dayNamed, planetBy, planetOf, planetsSeen, ruleAt, stopsOf, type PlanetId } from "../src/lib/troolies/days";
 import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/lines";
-import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, whoseFlight, type Met } from "../src/lib/troolies/flight";
+import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, type Met } from "../src/lib/troolies/flight";
 import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, boom, canAsk, canRush, finalScore, canStar, darkness, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { bossSpots, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, NOTE, noteSize, PRINT, SHOT, wordWidth } from "../src/lib/troolies/layout";
 import { FLY, appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
@@ -258,6 +258,20 @@ describe("picking a Troolies flight", () => {
     const stops = steered(dealt, BUILT_IN, "space", how);
     for (const s of stops) if (s.kind === "claim") expect(left).toContain(s);
     expect(steered(stops, BUILT_IN, "space", how)).toEqual(stops);
+  });
+  it("counts what's new to you in each corner of the sky, less what the next week's flights bring", () => {
+    const day = "2027-01-05";
+    const soon = comingUp(BUILT_IN, day);
+    const all = untoldOf(BUILT_IN, { met: {}, month: 1 });
+    const now = untoldOf(BUILT_IN, { met: {}, month: 1, soon });
+    const sum = (n: Record<string, number>) => Object.values(n).reduce((a, b) => a + b, 0);
+    expect(Object.keys(all).sort()).toEqual([...TOPIC_IDS].sort());
+    expect(sum(all)).toBe(storiesOf(BUILT_IN).filter((s) => inSeason(s, 1)).length);
+    expect(sum(now)).toBeLessThan(sum(all));
+    // There's something new in every corner, for a while.
+    for (const t of TOPIC_IDS) expect(now[t], t).toBeGreaterThan(3);
+    const met = Object.fromEntries(storiesOf(BUILT_IN).filter((s) => s.topic === "space").map((s) => [s.id, { n: 1, ok: 1, last: day }]));
+    expect(untoldOf(BUILT_IN, { met, month: 1, soon })).toEqual({ ...now, space: 0 });
   });
   it("fills a Rush with claims you've met, those that fooled you first, and one new one in four", () => {
     const short = storiesOf(BUILT_IN).filter((s): s is Claim => s.kind === "claim" && s.say.length <= 82 && inSeason(s, 4));
@@ -621,10 +635,9 @@ describe("what Troolies keeps", () => {
     expect(readProgress('{"open":{"daily":{"day":"2027-01-05","ids":["a"],"at":4,"lit":[1,1,1],"marks":[]},"free":7}}').open).toEqual({});
     // A free flight can wait until another day.
     const free = withOpen(EMPTY, { ...startRun("free", "2027-01-05", dailyFlight(deck, "2027-01-05")), at: 1, marks: [{ id: "x", kind: "claim", ok: true, points: 1 }] });
-    // What a flight was after, or where it was off to, is said once as it sets off: picked up again, it isn't.
-    const setOff = withOpen(EMPTY, { ...startRun("free", "2027-01-05", dailyFlight(deck, "2027-01-05")), at: 1, hunt: "ai", topic: "space" });
+    // Where a flight was off to is said once as it sets off: picked up again, it isn't.
+    const setOff = withOpen(EMPTY, { ...startRun("free", "2027-01-05", dailyFlight(deck, "2027-01-05")), at: 1, topic: "space" });
     expect(setOff.open.free).toBeDefined();
-    expect(Object.keys(setOff.open.free!)).not.toEqual(expect.arrayContaining(["hunt"]));
     expect(Object.keys(setOff.open.free!)).not.toEqual(expect.arrayContaining(["topic"]));
     expect(resumed(free, "free", "2027-01-09", find)?.at).toBe(1);
   });

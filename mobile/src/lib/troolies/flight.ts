@@ -6,6 +6,7 @@
 import { seeded } from "../stars";
 import { DAY_PLANETS, planetOf, planetsSeen, routeOf, stopsOf, weekday, type PlanetId } from "./days";
 import { flipped, storiesOf, storyOf } from "./deck";
+import { TOPIC_IDS } from "./tricks";
 import type { Claim, Deck, Guess, StopKind, Story, Topic, Trick, Trio } from "./types";
 
 /** The day of the first flight: Christmas Eve 2026. */
@@ -364,8 +365,15 @@ export function steered(stops: readonly Story[], deck: Deck, topic: Topic, how: 
   return stops.map((s) => turned.get(s) ?? s);
 }
 
+/** How many stories about each topic are still new to you, of those a free flight there could have. */
+export function untoldOf(deck: Deck, { met, month, soon }: Pick<Picking, "met" | "month" | "soon">): Record<Topic, number> {
+  const n = Object.fromEntries(TOPIC_IDS.map((t) => [t, 0])) as Record<Topic, number>;
+  for (const s of storiesOf(deck)) if (!met[s.id] && inSeason(s, month) && !spoils(s, soon)) n[s.topic]++;
+  return n;
+}
+
 /** A lie of one kind to go after, for the look it earns: one you haven't met if there's one left, and none that's on the next week's flights. Null when there's none. */
-export function quarry(deck: Deck, trick: Trick, how: Picking): Story | null {
+export function quarry(deck: Deck, trick: Trick, how: Picking): Claim | Trio | null {
   const of = [...deck.claims, ...deck.trios].filter((s) => s.trick === trick && inSeason(s, how.month) && !spoils(s, how.soon));
   return inPlayOrder<Claim | Trio>(of, how)[0] ?? null;
 }

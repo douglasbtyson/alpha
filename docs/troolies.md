@@ -151,7 +151,9 @@ Flying on all seven days earns Oo a ring like Saturn's.
 
 ## Beside the daily flight
 
-- **Free Flight**: as many as you like, stories you haven't seen first, then ones you missed.
+- **Free Flight**: as many as you like, stories you haven't seen first, then ones you missed. It asks
+  **Where to?** first (`Where.tsx`): ten bubbles, one for each subject, with how many of its stories are new
+  to you (`untoldOf`), or ANYWHERE, or on with one left partway. On a very first visit it just flies.
 - **Rush**: a minute on the clock, swipe left for a lie and right for troo; three misses end it. The clock
   stands still while a story's punch line shows, big. It deals mostly stories you've met, the ones that
   fooled you first, and one new one in four (`rushClaims`), so it's about how much of it stuck, and doesn't
@@ -167,9 +169,11 @@ Flying on all seven days earns Oo a ring like Saturn's.
   free flight already under way turns that way and keeps its score. **A Big One you cracked is a planet
   there**, the planet of the day you cracked it on (its card says which), and one still hidden has a faint
   ring. The first one ever cracked says so on its story.
-- **Hunt one**: from Oo's Looks and the landing, a flight with one of the kind of lie you still need
-  hidden somewhere along the way (`quarry`, `HuntPill.tsx`). Like flying to a constellation, it's always a
-  new flight.
+- **Hunt one**: from Oo's Looks and the landing, for a look that takes one more of some kind of lie. A line-up
+  (`hunt.ts`, `Hunt.tsx`): three things people say, one of them the kind you're after ("Find the AI fake."),
+  and the other two true. One tap, its story, and HUNT AGAIN until the look is earned, how far you've got at
+  the top the whole way. (It used to be a whole flight with one such lie hidden somewhere along it, and never
+  said when it had gone by: a player called that the game's worst moment.)
 
 ## Lie to the Table
 
@@ -399,6 +403,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | --- | --- |
 | `types.ts`, `deck.json`, `deck.ts`, `tricks.ts` | The stories, their form, and the tricks and topics |
 | `flight.ts` | Which stories a flight stops at: the day's, a free one, one to a constellation, a Rush |
+| `hunt.ts` | A hunt's line-up: one lie of the kind a look needs, and two true ones beside it |
 | `game.ts` | The rules: points, the streak, the spheres, the star, asking Oo, how far a flight has got. All the numbers are at the top, in `SCORE` and `RUSH` |
 | `ballpark.ts` | Ballpark: the dial of powers of ten, what counts as close, the swarm, and how a big number is written |
 | `table.ts` | Lie to the Table: the hats, the dares, dealing the turns, the last lap, and everybody's points |
@@ -427,6 +432,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `flick.ts`, `Heat.tsx`, `GoldStar.tsx`, `StarBadge.tsx`, `Whisper.tsx`, `Poke.tsx` | Throwing the bubble, how it burns on a streak, the star, asking Oo, and poking Oo |
 | `Reveal.tsx`, `Scene.tsx`, `RealPicture.tsx`, `photos.ts` | The answer card: the picture it opens on, the punch line and the true story; and its photo up close |
 | `Landing.tsx`, `Pilot.tsx`, `HuntPill.tsx`, `StoryRow.tsx`, `Stump.tsx` | The landing, Oo on it, "hunt one", a story in a list, and "Stump a friend" |
+| `Where.tsx`, `Hunt.tsx` | Where a free flight goes, and a hunt |
 | `Rush.tsx`, `RushEnd.tsx`, `clock.ts`, `MySky.tsx`, `Looks.tsx` | Rush, its end and its clock, My Sky, and Oo's looks |
 | `Table.tsx`, `TableTurn.tsx`, `TableEnd.tsx`, `TableBits.tsx` | Lie to the Table: the hats and whose turn it is; a turn, from the card for one pair of eyes to who fell for it; the last lap and the crown; and what they share |
 | `Oo.tsx`, `Wear.tsx`, `NewLooks.tsx` | Oo, what it wears, and a new look being earned |

@@ -89,6 +89,7 @@ export function Reveal({
   more,
   oo,
   party,
+  collecting = true,
   next,
   onNext,
   extra,
@@ -117,6 +118,8 @@ export function Reveal({
   oo?: string;
   /** Told to a room full of people (Table.tsx): nothing about your own looks, or for one friend. */
   party?: boolean;
+  /** How far along the trick's look is, is told on the card. (A hunt has it over everything.) */
+  collecting?: boolean;
   next: string;
   /** (False when it isn't going anywhere yet: it can be asked again.) */
   onNext(): boolean | void;
@@ -195,7 +198,7 @@ export function Reveal({
   const came = useWorn();
   const won = useContext(OoDressing)?.won ?? NONE;
   // How far along Oo's next look is, is for those who've flown a couple of times: at first there's enough to take in.
-  const [collecting] = useState(() => currentProgress().flights >= 2);
+  const [seasoned] = useState(() => currentProgress().flights >= 2);
   const [put, setPut] = useState(0);
   const [amazed, setAmazed] = useState(false);
   const on = put ? won[put - 1]! : came;
@@ -280,7 +283,7 @@ export function Reveal({
   // One thing at most is folded away: what else the stop has to tell, or how the trick works.
   const how = trick ? TRICKS[trick] : null;
   const folded = more ?? (how && tip ? { title: ok ? how.name : "How it got you", body: (n: number) => <How trick={trick!} size={n} named={!ok} /> } : null);
-  const toward = trick && ok && !party && (collecting || won.length > 0);
+  const toward = trick && ok && !party && collecting && (seasoned || won.length > 0);
 
   return (
     <View style={StyleSheet.absoluteFill} {...flick.panHandlers}>

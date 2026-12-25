@@ -122,8 +122,7 @@ export interface Run {
   tips: Tip[];
   asks: number;
   asked: number[];
-  /** The kind of lie you're after: there's one hidden on it. Or the corner of the sky it's off to. (Only said as it sets off, so neither is kept.) */
-  hunt?: Trick;
+  /** The corner of the sky it's off to. (Only said as it sets off, so it isn't kept.) */
   topic?: Topic;
 }
 

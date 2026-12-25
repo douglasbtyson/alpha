@@ -250,7 +250,7 @@ export function Home({
 
       <View style={{ position: "absolute", left: l.left + 8, width: l.cw - 16, top: yMenu, flexDirection: "row", justifyContent: "space-evenly" }}>
         <MenuOrb i={0} color={SPHERE_COLORS[0]} mark="60" title="RUSH" sub={progress.best.rush ? `Best ${commas(progress.best.rush)}` : "60 seconds"} label="Rush: as many as you can in 60 seconds" small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} disabled={!rush} onPress={onRush} />
-        <MenuOrb i={1} color={SPHERE_COLORS[1]} mark="∞" title="FREE FLIGHT" sub={openFree ? `At stop ${openFree.at + 1}` : "More stories"} label={openFree ? "Go on with your free flight" : "Free flight: more stories, any time"} small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} onPress={onFree} />
+        <MenuOrb i={1} color={SPHERE_COLORS[1]} mark="∞" title="FREE FLIGHT" sub={openFree && openFree.day === today ? `At stop ${openFree.at + 1}` : progress.flights ? "Pick a topic" : "More stories"} label={`Free flight: more stories${openFree ? `. You’re at stop ${openFree.at + 1} of one` : progress.flights ? ", about what you like" : ", any time"}`} small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} onPress={onFree} />
         <MenuOrb i={2} color={SPHERE_COLORS[2]} mark="✦" title="MY SKY" sub={uncovered ? `${uncovered} of ${total} found` : "Your stories"} label={`My Sky: ${uncovered} of ${total} true stories uncovered`} small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} onPress={onSky} />
       </View>
       {company ? (
