@@ -12,6 +12,7 @@ import { streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas } from "../../lib/troolies/share";
 import { tagline } from "../../lib/troolies/taglines";
 import type { Story } from "../../lib/troolies/types";
+import { toBeat } from "../../lib/troolies/week";
 import { Coming, type Next } from "./Coming";
 import { feel } from "./feel";
 import { GlassButton, buttonHeight } from "./Glass";
@@ -23,8 +24,12 @@ import { Planet, skinOf } from "./Planet";
 import { RankBar } from "./RankBar";
 import { Title, ooDown } from "./Title";
 
-/** How many times the title screen has been come to since the app was opened: a new line under the title each time. */
-let visits = 0;
+/** How many times the title screen has been come to today, since the app was opened: a new line under the title each time. */
+const visits = { day: "", n: 0 };
+function visit(today: string): number {
+  if (visits.day !== today) Object.assign(visits, { day: today, n: 0 });
+  return visits.n++;
+}
 
 /** How long until the next day's flight, in words. */
 export function untilTomorrow(now: Date): string {
@@ -39,7 +44,8 @@ export function untilTomorrow(now: Date): string {
  * planet to tap (days.ts), the Big One it ends on, and three spheres under it, as at the top of
  * troonooz's pages: Rush, a free flight, and My Sky. Once today's is flown, the planet shows how it went, and what's under it is
  * tomorrow's, with how long until then. Under it all, for when there's company, is Lie to the Table. Oo,
- * and the pill at the top right, lead to everything Oo can wear.
+ * and the pill at the top right, lead to everything Oo can wear. A week that's over is announced in gold
+ * right under the title, until you've been told what kind of flier you were (Week.tsx).
  */
 export function Home({
   l,
@@ -60,6 +66,7 @@ export function Home({
   onSky,
   onTable,
   onLooks,
+  onWeek,
   onClose,
 }: {
   l: Layout;
@@ -84,6 +91,8 @@ export function Home({
   onSky(): void;
   onTable(): void;
   onLooks(): void;
+  /** To the week that's over; null when there's none to tell. */
+  onWeek: (() => void) | null;
   onClose(): void;
 }) {
   const loaded = useSciFi();
@@ -94,7 +103,7 @@ export function Home({
     const t = setInterval(() => setLeft(untilTomorrow(new Date())), 20_000);
     return () => clearInterval(t);
   }, []);
-  const [line] = useState(() => tagline(today, visits++, !progress.flights));
+  const [line] = useState(() => tagline(today, visit(today), !progress.flights, done ? null : toBeat(progress.days, today)));
   const rise = useArrive(still, 620, 900);
   const low = useArrive(still, 1000, 700);
 
@@ -155,7 +164,7 @@ export function Home({
   // The day's planet comes with the second flight: the first has enough to take in.
   const planetToday = progress.flights ? planetOf(today) : null;
   const skin = done ? { ...skinOf(planetOf(today).id), ring: GOLD } : skinOf(planetToday?.id ?? null);
-  const under = done ? "Tap the planet for its stories" : open ? `You're at stop ${open.at + 1} of ${open.stops.length}` : planetToday ? ruleFor(planetToday, progress.flights) : `${daily.length} stories. Some troo, some lies.`;
+  const under = done ? "Tap the planet for its stories" : open ? `You’re at stop ${open.at + 1} of ${open.stops.length}` : planetToday ? ruleFor(planetToday, progress.flights) : `${daily.length} stories. Some troo, some lies.`;
   const fresh = progress.looks.length > progress.seen;
   const looks = () => {
     feel.tap();
@@ -184,10 +193,27 @@ export function Home({
       <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, top: y.title }}>
         <Title size={title} still={still} room={y.title + ooDown(title) - l.top - 2} onOo={looks} />
       </View>
-      <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: y.tag, alignItems: "center", opacity: rise }}>
-        <Text maxFontSizeMultiplier={1.15} style={styles.tag}>
-          {line}
-        </Text>
+      <Animated.View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, top: y.tag, alignItems: "center", opacity: rise }}>
+        {onWeek ? (
+          <Pressable
+            onPress={() => {
+              feel.tap();
+              onWeek();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Your week is in. See what kind of flier you were"
+            hitSlop={10}
+            style={({ pressed }) => [styles.pill, { height: 29, marginTop: -4, paddingHorizontal: 15, borderColor: GOLD, boxShadow: `0px 0px 14px ${withAlpha(GOLD, 0.5)}`, opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Text allowFontScaling={false} style={[sciFi(loaded, 0.8), { color: GOLD, fontSize: 12.5 }]}>
+              YOUR WEEK IS IN
+            </Text>
+          </Pressable>
+        ) : (
+          <Text maxFontSizeMultiplier={1.15} style={styles.tag}>
+            {line}
+          </Text>
+        )}
       </Animated.View>
 
       <Animated.View style={{ position: "absolute", left: l.cx - planet / 2, top: y.planet, opacity: rise, transform: [{ scale: from01(rise, 0.5, 1) }] }}>

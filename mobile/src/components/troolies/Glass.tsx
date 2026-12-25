@@ -146,7 +146,7 @@ export function GlassButton({
               },
             ]}
           >
-            <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={1} adjustsFontSizeToFit style={[sciFi(loaded, tight ? 0.8 : 1.6), { color: main ? "#04201d" : quiet ? mix(color, "#ffffff", 0.72) : "#ffffff", fontSize: size }]}>
+            <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={1} adjustsFontSizeToFit style={[sciFi(loaded, tight ? 0.8 : 1.6), { color: main ? (gold ? "#2b1a02" : "#04201d") : quiet ? mix(color, "#ffffff", 0.72) : "#ffffff", fontSize: size }]}>
               {zeros(icon ? `${icon}  ${title}` : title, loaded)}
             </Text>
           </View>

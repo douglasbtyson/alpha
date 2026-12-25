@@ -14,6 +14,7 @@ import { currentProgress, keepProgress, loadProgress, useProgress } from "../../
 import { useToday } from "../../lib/troolies/useToday";
 import { dealTable, heardAtATable, withHeard } from "../../lib/troolies/table";
 import type { Claim, Story, Topic, Trick } from "../../lib/troolies/types";
+import { dinnerStory, heard, weekToTell, type Told } from "../../lib/troolies/week";
 import { ACT, Act } from "./Act";
 import type { Next } from "./Coming";
 import { feel } from "./feel";
@@ -28,6 +29,7 @@ import { MySky } from "./MySky";
 import { Rush } from "./Rush";
 import { Table } from "./Table";
 import { WarpSky, type SkyHandle } from "./WarpSky";
+import { Week } from "./Week";
 import { Where } from "./Where";
 
 /** The places in the game, all in the one sky. */
@@ -42,6 +44,8 @@ type Place =
   /** `news`: how many stories about each topic are new to you. */
   | { name: "where"; news: Untold }
   | { name: "sky"; /** The corner in front. */ to?: Topic }
+  /** `story`: the one to tell at dinner. */
+  | { name: "week"; told: Told; story: Claim | null }
   | { name: "looks" };
 
 /**
@@ -83,7 +87,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
     Animated.spring(shake, { toValue: 0, friction: 3.2, tension: 260, useNativeDriver: true }).start();
   };
 
-  const moodOf = (p: Place): Mood => (p.name === "flight" ? (p.run.stops[p.run.at]?.kind ?? "landing") : p.name === "hunt" ? "trio" : p.name === "where" ? "sky" : p.name);
+  const moodOf = (p: Place): Mood => (p.name === "flight" ? (p.run.stops[p.run.at]?.kind ?? "landing") : p.name === "hunt" ? "trio" : p.name === "where" ? "sky" : p.name === "week" ? "looks" : p.name);
   /** Flies on to another place: what's here rushes past, and the next comes out of the distance. */
   const busy = useRef(false);
   const go = (next: Place, hops = 1) => {
@@ -105,6 +109,9 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   };
   const home = () => go({ name: "home" });
   const looks = () => go({ name: "looks" });
+  /** The week that's over, until you've been told what kind of flier you were: Saturday's landing leads to it, and so does the title screen. */
+  const week = useMemo(() => weekToTell(progress, today), [progress, today]);
+  const toWeek = week && (() => go({ name: "week", told: week, story: dinnerStory(storiesOf(deck), currentProgress().met, week.tally.of) }));
   const wear = useCallback((id: LookId | "none" | null) => keepProgress((p) => dressed(p, id)), []);
 
   const flyDaily = () => {
@@ -211,6 +218,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
           onSky={() => go({ name: "sky" })}
           onTable={() => go({ name: "table" }, 1.6)}
           onLooks={looks}
+          onWeek={toWeek}
           onClose={onClose}
         />
       ) : place.name === "flight" ? (
@@ -247,7 +255,9 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
           }}
         />
       ) : place.name === "landing" ? (
-        <Landing l={l} still={still} run={place.run} before={place.before} progress={progress} again={place.again} coming={place.run.mode === "daily" ? coming(place.run.day) : null} onAgain={place.run.topic ? () => flyThere(place.run.topic!) : flyFree} stories={storiesOf(deck)} onHunt={hunt} onLooks={looks} onSky={(to) => go({ name: "sky", to })} onHome={home} />
+        <Landing l={l} still={still} run={place.run} before={place.before} progress={progress} again={place.again} coming={place.run.mode === "daily" ? coming(place.run.day) : null} onAgain={place.run.topic ? () => flyThere(place.run.topic!) : flyFree} stories={storiesOf(deck)} onHunt={hunt} onLooks={looks} onSky={(to) => go({ name: "sky", to })} onHome={home} onWeek={place.run.mode === "daily" ? toWeek : null} />
+      ) : place.name === "week" ? (
+        <Week l={l} still={still} told={place.told} story={place.story} met={progress.met} onTold={() => keepProgress((p) => ({ ...p, weeks: heard(p.weeks, place.told) }))} onHome={home} />
       ) : place.name === "rush" ? (
         <Rush
           l={l}

@@ -121,7 +121,7 @@ function Ready({ l, still, hint, onGo, onHome }: { l: Layout; still: boolean; hi
               {[
                 ["60", "seconds on the clock"],
                 ["‹ ›", "Swipe left for LIE, right for TROO"],
-                ["3", "misses and it's over"],
+                ["3", "misses and it’s over"],
               ].map(([mark, text]) => (
                 <View key={text} style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 6 }}>
                   <Text allowFontScaling={false} accessibilityLabel={mark} style={[sciFi(loaded, 0.5), { color: N.hue.sky, fontSize: 18, width: 46, textAlign: "center" }]}>

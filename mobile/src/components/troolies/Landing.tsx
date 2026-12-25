@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Pressable, Share, StyleSheet, Text, View, type HostInstance, type ScrollViewInstance } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
+import { dayNamed, planetOf } from "../../lib/troolies/days";
 import { FIGURES, drewOn, saidOf, starsIn, type Drew } from "../../lib/troolies/figures";
 import { SCORE, finalScore, inARow, perfect, spheresLit, verdictOn, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
@@ -10,6 +11,7 @@ import { rankOf, streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas, flightText } from "../../lib/troolies/share";
 import { TOPICS } from "../../lib/troolies/tricks";
 import { asSentence, headlineOf, type Story, type Topic, type Trick } from "../../lib/troolies/types";
+import { bestOn } from "../../lib/troolies/week";
 import { ACT } from "./Act";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
@@ -59,6 +61,7 @@ export function Landing({
   onLooks,
   onSky,
   onHome,
+  onWeek,
 }: {
   l: Layout;
   still: boolean;
@@ -78,6 +81,8 @@ export function Landing({
   /** To My Sky, with this corner of it in front. */
   onSky(topic: Topic): void;
   onHome(): void;
+  /** Saturday's flight has landed: on to what kind of flier you were this week. */
+  onWeek: (() => void) | null;
 }) {
   const loaded = useSciFi();
   const still = calm || Boolean(again);
@@ -91,7 +96,11 @@ export function Landing({
   const row = inARow(run.marks);
   const flawless = perfect(run);
   const crashed = lit === 0;
+  // Your best, of all your flights, and on this day's planet: there's more to win on some than on others.
   const best = total > before.best.flight && before.flights > 0;
+  const there = run.mode === "daily" ? bestOn(before.days, run.day) : 0;
+  const day = dayNamed(planetOf(run.day));
+  const record = best || (there > 0 && total > there);
   const was = rankOf(before.points);
   const now = rankOf(progress.points);
   const up = was.name !== now.name;
@@ -144,20 +153,22 @@ export function Landing({
   // Oo stands on the word, with room for a hat under the iPhone's own corner of the screen.
   const pilot = l.small ? { eye: 28, room: 16 } : { eye: 40, room: 27 };
   const headY = l.hud.y + (l.small ? 46 : 64);
-  const short = before.best.flight - total;
+  const mark = there || before.best.flight;
+  const short = mark - total;
+  const yours = there ? `your best ${day}` : "your best";
   // Under the score, the one thing most worth saying, if there is one.
   const said = up
     ? { text: `New rank: ${now.name}!`, gold: true }
     : before.flights === 0
       ? { text: "That’s the score to beat.", gold: false }
-      : best
-        ? { text: "Your best flight yet!", gold: true }
+      : record
+        ? { text: best ? "Your best flight yet!" : `Your best ${day} yet!`, gold: true }
         : flawless
           ? { text: "Take a bow.", gold: true }
           : short === 0
-            ? { text: "Level with your best.", gold: false }
-            : short <= before.best.flight * CLOSE
-              ? { text: `So close: ${commas(short)} short of your best.`, gold: false }
+            ? { text: `Level with ${yours}.`, gold: false }
+            : short <= mark * CLOSE
+              ? { text: `So close: ${commas(short)} short of ${yours}.`, gold: false }
               : null;
   const more3 = (again ? progress.flights : before.flights + 1) >= MORE_FROM;
   const plate = coming ? (l.small ? COMING_H.small : COMING_H.tall) + 16 : 0;
@@ -206,7 +217,7 @@ export function Landing({
               {said.text}
             </Text>
           ) : null}
-          {cheer && (best || flawless || up) && !still ? <Burst x={wide / 2} y={l.small ? 150 : 190} reach={wide * 0.6} color={GOLD} count={34} rings={2} still={still} seed={total} ms={1600} /> : null}
+          {cheer && (record || flawless || up) && !still ? <Burst x={wide / 2} y={l.small ? 150 : 190} reach={wide * 0.6} color={GOLD} count={34} rings={2} still={still} seed={total} ms={1600} /> : null}
         </View>
 
         <Animated.View style={{ opacity: more, transform: [{ translateY: from01(more, 30, 0) }] }} onLayout={(e) => (at.current.list = e.nativeEvent.layout.y)}>
@@ -255,7 +266,7 @@ export function Landing({
       <View style={{ position: "absolute", left: l.left + 24, width: wide, top: l.next.y, flexDirection: "row", gap: 12 }}>
         <GlassButton title="SHARE" color={GOLD} quiet onPress={share} style={{ flex: 1 }} />
         {run.mode === "daily" ? (
-          <GlassButton title="FLY HOME" onPress={onHome} style={{ flex: 1.25 }} />
+          <GlassButton title={onWeek ? "YOUR WEEK" : "FLY HOME"} main={onWeek !== null} color={onWeek ? GOLD : undefined} hint={onWeek ? "What kind of flier you were" : undefined} onPress={onWeek ?? onHome} style={{ flex: 1.25 }} />
         ) : (
           <GlassButton
             title="FLY AGAIN"
@@ -431,7 +442,7 @@ function PaidOut({ color, orb, still }: { color: string; orb: number; still: boo
 const styles = StyleSheet.create({
   verdict: { color: N.text, fontSize: 17, lineHeight: 23, fontWeight: "600", textAlign: "center", marginTop: 8 },
   right: { color: N.text, fontSize: 16, lineHeight: 21, fontWeight: "700" },
-  best: { color: N.text2, fontSize: 15, lineHeight: 21, fontWeight: "600", marginTop: 1 },
+  best: { textAlign: "center", color: N.text2, fontSize: 15, lineHeight: 21, fontWeight: "600", marginTop: 1 },
   cardTitle: { color: "#ffffff", fontSize: 16.5, lineHeight: 21.5, fontWeight: "800" },
   section: { color: N.text2, fontSize: 12.5, marginTop: 26, marginBottom: 2 },
 });

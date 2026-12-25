@@ -1,0 +1,263 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AccessibilityInfo, Animated, Platform, Pressable, Share, StyleSheet, Text, View, type HostInstance, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { useSciFi } from "../../lib/fonts";
+import { mix, withAlpha } from "../../lib/glass";
+import { dayNamed, planetOf } from "../../lib/troolies/days";
+import { dayInText, type Met } from "../../lib/troolies/flight";
+import { wordWidth, type Layout } from "../../lib/troolies/layout";
+import { fitted } from "../../lib/troolies/looks";
+import { commas } from "../../lib/troolies/share";
+import { TRICKS } from "../../lib/troolies/tricks";
+import type { Claim } from "../../lib/troolies/types";
+import { FLIERS, calledAs, weekText, type Told } from "../../lib/troolies/week";
+import { BigType } from "./BigType";
+import { Burst } from "./Burst";
+import { feel } from "./feel";
+import { GlassButton, Pane } from "./Glass";
+import { Close } from "./Hud";
+import { GOLD, MAX_TEXT, N, OO, sciFi } from "./look";
+import { bounce, from01, useArrive, useLater } from "./motion";
+import { Oo, hangOf, upOf, useWorn, type OoMood } from "./Oo";
+import { SmallPlanet } from "./Planet";
+import { StoryRow } from "./StoryRow";
+import { Pop } from "./TableBits";
+import { BottomFade, TopFade, useBringUp, useScrolled } from "./TopFade";
+
+/** How it's told (ms): when the first of the seven planets lights up, how long from one to the next, the breath held before you're told what you were, and when what Oo says and the rest come after that. */
+const TELL = { from: 700, each: 150, breath: 1000, says: 750, rest: 1500 };
+
+/**
+ * Your week, over (week.ts): its seven planets light up one by one, the ones you flew, each with its
+ * score; a breath; and down comes what kind of flier you were, with Oo dressed for it. Then what Oo has
+ * to say about that, how many you got right, and the one story of the week to tell at dinner. A tap
+ * tells it all at once. `story`: that one, and how it went.
+ */
+export function Week({ l, still, told, story, met, onTold, onHome }: { l: Layout; still: boolean; told: Told; story: Claim | null; met: Record<string, Met | undefined>; onTold(): void; onHome(): void }) {
+  const loaded = useSciFi();
+  const later = useLater();
+  const scrolled = useScrolled();
+  const s = l.small;
+  const { tally, id, days, best, trick, was } = told;
+  const { name, wears, says } = FLIERS[id];
+  const flew = days.filter((d) => d.score !== null);
+  // How far it has been told: how many of the days, the name, what Oo says, and all the rest.
+  const [lit, setLit] = useState(still ? days.length : 0);
+  const [step, setStep] = useState(still ? 3 : 0);
+  const [mood, setMood] = useState<OoMood>("calm");
+  const at = useRef(0);
+  /** On to a step, unless it's already past it (it was tapped through). */
+  const upTo = (n: number) => {
+    if (at.current >= n) return;
+    const from = at.current;
+    at.current = n;
+    setLit(days.length);
+    setStep(n);
+    if (from > 0) return;
+    feel.win();
+    onTold();
+    setMood("wow");
+    later(() => setMood("wink"), 1100);
+    if (Platform.OS !== "web") AccessibilityInfo.announceForAccessibility(`This week you were ${calledAs(id)}. ${says(tally)}`);
+  };
+  useEffect(() => {
+    if (still) {
+      later(() => upTo(3), 300);
+      return;
+    }
+    days.forEach((d, i) =>
+      later(() => {
+        if (at.current) return;
+        setLit(i + 1);
+        if (d.score !== null) feel.tick();
+      }, TELL.from + i * TELL.each),
+    );
+    const name = TELL.from + days.length * TELL.each + TELL.breath;
+    later(() => upTo(1), name);
+    later(() => upTo(2), name + TELL.says);
+    later(() => upTo(3), name + TELL.rest);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const wide = l.cw - 48;
+  const [first, ...words] = name;
+  const size = Math.min(s ? 38 : Math.min(54, l.h * 0.0565), ...words.map((w) => (wide - 6) / wordWidth(w.toUpperCase())));
+  const worn = useWorn();
+  const on = step ? wears : worn;
+  // Oo stands on the name, with room over it for the hat it's about to get, and under it for what hangs down.
+  const room = s ? 18 : 30;
+  const fit = fitted(s ? 36 : 50, Math.max(upOf(worn), upOf(wears)), room);
+  const hang = Math.max(hangOf(worn), hangOf(wears)) * fit.eye;
+  const small = Math.min(s ? 27 : 32, (l.cw - 28) / days.length / 1.56);
+
+  const frame = useRef<HostInstance>(null);
+  const page = useRef<ScrollViewInstance>(null);
+  const bringUp = useBringUp({ frame, page, at: scrolled.at, top: l.hud.y + l.hud.h + 8, bottom: l.next.y - 14, calm: still });
+  const share = () => void Share.share({ message: weekText(told) }).catch(() => {});
+  const right = tally.right.join(" of ");
+  const bestDay = days.find((d) => d.score === best);
+  const m = story && met[story.id];
+  return (
+    <View ref={frame} collapsable={false} style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      <Animated.ScrollView
+        ref={page}
+        style={StyleSheet.absoluteFill}
+        scrollEnabled={step > 2}
+        onScroll={scrolled.onScroll}
+        scrollEventThrottle={scrolled.scrollEventThrottle}
+        contentContainerStyle={{ paddingTop: l.hud.y + l.hud.h + (s ? 10 : 20), paddingBottom: l.h - l.next.y + 26, paddingLeft: l.left + 24, width: l.left + 24 + wide }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View accessible accessibilityLabel={`You flew ${flew.length} of its 7 days.${bestDay ? ` Your best flight: ${commas(best)} points, on ${dayNamed(planetOf(bestDay.day))}.` : ""}`} style={{ flexDirection: "row", justifyContent: "space-between", marginHorizontal: -12 }}>
+          {days.map((d, i) => (
+            <Day key={d.day} {...d} on={i < lit} best={d.score === best} size={small} wide={(wide + 24) / days.length} still={still} />
+          ))}
+        </View>
+        <View pointerEvents="none" style={{ alignItems: "center", marginTop: room + (s ? 4 : 8), paddingTop: fit.down }}>
+          <Oo size={fit.eye} still={still} mood={mood} wear={on} />
+        </View>
+        {/* (The room for it is there from the start, so nothing jumps as it comes down.) */}
+        <View style={{ alignItems: "center", marginTop: hang ? hang + 3 : 0, height: (s ? 18 : 23) + words.length * size * 1.2 + 6 }}>
+          {step ? (
+            <Pop still={still}>
+              <View accessible accessibilityRole="header" accessibilityLabel={`This week you were ${calledAs(id)}`} style={{ alignItems: "center" }}>
+                <Text allowFontScaling={false} style={[sciFi(loaded, 1), { color: "#ffffff", fontSize: s ? 13.5 : 16, lineHeight: s ? 18 : 23 }]}>
+                  {first}
+                </Text>
+                {words.map((w) => (
+                  <BigType key={w} text={w} size={size} color={GOLD} silent style={{ marginTop: -size * 0.6 - 0.02 * size }} />
+                ))}
+              </View>
+            </Pop>
+          ) : (
+            <Drum still={still} on={lit >= days.length} text={s ? "SO, YOU WERE…" : "THIS WEEK, YOU WERE…"} />
+          )}
+          {step ? <Burst x={wide / 2} y={size * 0.9} reach={wide * 0.62} color={GOLD} count={36} rings={3} still={still} seed={tally.right[1] * 7 + tally.right[0]} ms={1500} /> : null}
+        </View>
+        {step > 1 ? (
+          <Rise still={still}>
+            <View style={{ marginTop: s ? 8 : 14 }}>
+              <Pane color={OO} fill="#0a1826" solid={0.96} pad={0} depth={12} radius={18}>
+                <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.says, s ? { fontSize: 17, lineHeight: 22.5, paddingVertical: 10 } : null]}>
+                  {says(tally)}
+                </Text>
+              </Pane>
+              {/* (Over the glass, whose edge opens where it points up at Oo.) */}
+              <View pointerEvents="none" style={styles.tail}>
+                <View style={styles.point} />
+              </View>
+            </View>
+          </Rise>
+        ) : null}
+        {step > 2 ? (
+          <Rise still={still}>
+            <View style={{ alignItems: "center", marginTop: s ? 13 : 20 }}>
+              <Line style={styles.right} parts={was?.better ? [`${right} right.`, "Better than last week!"] : [`${right} right`]} />
+              {trick ? <Line style={styles.quiet} parts={["What got you most:", TRICKS[trick.id].many]} /> : null}
+              {was ? (
+                <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.quiet}>
+                  {`Last week you were ${calledAs(was.id)}.`}
+                </Text>
+              ) : null}
+            </View>
+            {story ? (
+              <>
+                <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" style={[sciFi(loaded, 1.2), styles.section, s ? { marginTop: 18 } : null]}>
+                  TELL THIS ONE AT DINNER
+                </Text>
+                <StoryRow story={story} ok={m?.n ? m.ok > 0 : null} joke onOpen={bringUp} />
+              </>
+            ) : null}
+          </Rise>
+        ) : null}
+      </Animated.ScrollView>
+      <TopFade l={l} y={scrolled.y} />
+      <View pointerEvents="none" style={{ position: "absolute", left: l.left + 60, width: l.cw - 120, top: l.hud.y, height: l.hud.h, alignItems: "center", justifyContent: "center" }}>
+        <Text accessibilityRole="header" allowFontScaling={false} style={[sciFi(loaded, 2), { color: "#ffffff", fontSize: 17 }]}>
+          YOUR WEEK
+        </Text>
+        <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: 13.5, marginTop: 2 }}>
+          {`${dayInText(days[0]!.day)} to ${dayInText(days.at(-1)!.day)}`}
+        </Text>
+      </View>
+      {step > 2 ? (
+        <Rise still={still} style={StyleSheet.absoluteFill}>
+          <BottomFade l={l} />
+          <View style={{ position: "absolute", left: l.left + 24, width: wide, top: l.next.y, flexDirection: "row", gap: 12 }}>
+            <GlassButton title="SHARE" color={GOLD} quiet onPress={share} style={{ flex: 1 }} />
+            <GlassButton title="FLY HOME" onPress={onHome} style={{ flex: 1.25 }} />
+          </View>
+        </Rise>
+      ) : (
+        <Pressable onPress={() => upTo(3)} accessible={false} style={StyleSheet.absoluteFill} />
+      )}
+      <Close l={l} label="Back to the start" onPress={onHome} />
+    </View>
+  );
+}
+
+/** One of the seven days: a dark spot, where its planet lights up if you flew it, with its score, the best one's in gold. */
+function Day({ planet, score, on, best, size, wide, still }: Told["days"][number] & { on: boolean; best: boolean; size: number; wide: number; still: boolean }) {
+  const v = useRef(new Animated.Value(still ? 1 : 0)).current;
+  useEffect(() => {
+    if (on && !still) bounce(v, 1, 5, 120).start();
+  }, [on, still, v]);
+  const flew = score !== null;
+  return (
+    <View style={{ width: wide, alignItems: "center" }}>
+      <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 1.2, borderColor: withAlpha("#94a3b8", 0.4), backgroundColor: withAlpha("#0b1220", 0.6) }}>
+        {flew ? (
+          <Animated.View style={{ position: "absolute", left: -1.2, top: -1.2, opacity: from01(v, 0, 1), transform: [{ scale: from01(v, 0.3, 1, true) }] }}>
+            <SmallPlanet id={planet} size={size} />
+          </Animated.View>
+        ) : null}
+      </View>
+      <Animated.Text allowFontScaling={false} numberOfLines={1} style={{ color: best ? GOLD : N.text2, fontSize: 12, lineHeight: 16, fontWeight: best ? "900" : "700", marginTop: 8, opacity: from01(v, 0, 1) }}>
+        {flew ? commas(score) : ""}
+      </Animated.Text>
+    </View>
+  );
+}
+
+/** What's said while the breath is held. */
+function Drum({ on, text, still }: { on: boolean; text: string; still: boolean }) {
+  const loaded = useSciFi();
+  const v = useRef(new Animated.Value(still ? 1 : 0)).current;
+  useEffect(() => {
+    if (on && !still) bounce(v, 1, 9, 50).start();
+  }, [on, still, v]);
+  return (
+    <Animated.Text allowFontScaling={false} style={[sciFi(loaded, 1), { color: N.text, fontSize: 15.5, lineHeight: 22, marginTop: 12, opacity: v }]}>
+      {text}
+    </Animated.Text>
+  );
+}
+
+/** A line in the middle that breaks between its parts, on a narrow screen, and not inside one. */
+const Line = ({ parts, style }: { parts: string[]; style: StyleProp<TextStyle> }) => (
+  <View accessible accessibilityLabel={parts.join(" ")} style={styles.line}>
+    {parts.map((x) => (
+      <Text key={x} maxFontSizeMultiplier={MAX_TEXT} style={style}>
+        {x}
+      </Text>
+    ))}
+  </View>
+);
+
+/** Something more, coming up from below. */
+function Rise({ still, style, children }: { still: boolean; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const v = useArrive(still, 0, 560);
+  return (
+    <Animated.View pointerEvents="box-none" style={[style, { opacity: v, transform: [{ translateY: from01(v, 22, 0) }] }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  says: { color: "#ffffff", fontSize: 19, lineHeight: 25, fontWeight: "800", textAlign: "center", paddingHorizontal: 18, paddingVertical: 14 },
+  tail: { position: "absolute", alignSelf: "center", top: -10.5, width: 30, height: 12.2, overflow: "hidden", alignItems: "center" },
+  point: { marginTop: 3.6, width: 18, height: 18, borderTopLeftRadius: 3, borderTopWidth: 1.5, borderLeftWidth: 1.5, borderColor: withAlpha(OO, 0.85), backgroundColor: mix("#0a1826", "#ffffff", 0.16), transform: [{ rotate: "45deg" }] },
+  line: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: 5 },
+  right: { color: "#ffffff", fontSize: 17.5, lineHeight: 24, fontWeight: "800", textAlign: "center" },
+  quiet: { color: N.text2, fontSize: 15.5, lineHeight: 22, fontWeight: "600", textAlign: "center" },
+  section: { color: N.text2, fontSize: 12.5, marginTop: 26, marginBottom: 2 },
+});

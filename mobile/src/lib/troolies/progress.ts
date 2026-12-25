@@ -1,16 +1,17 @@
 /**
  * What Troolies keeps on the iPhone: the stories you've uncovered (each a star in My Sky), your
- * daily streak, points and rank, best scores, which tricks catch you, and Oo's looks
+ * daily streak, points and rank, best scores, which tricks catch you, how your week goes, and Oo's looks
  * (docs/troolies.md). No React Native imports, so it is unit-tested; store.ts reads and writes it.
  */
 import { DAY_PLANETS } from "./days";
 import { tellingOf, toldAs } from "./deck";
-import { daysBetween, type Met } from "./flight";
+import { daysBetween, isRematch, type Met } from "./flight";
 import { parseFresh } from "./fresh";
 import { SCORE, finalScore, perfect, spheresLit, trickOf, type Mark, type Mode, type Part, type Run, type RushRun } from "./game";
 import { isLook, withLooks, type LookId } from "./looks";
 import { TRICK_IDS } from "./tricks";
 import type { Story, Trick } from "./types";
+import { NO_WEEKS, evened, weeksFrom, withFlight, type Weeks } from "./week";
 
 /** A day's flight, once flown. */
 export interface DayResult {
@@ -56,6 +57,8 @@ export interface Progress {
   lastLook: string | null;
   wear: LookId | "none" | null;
   seen: number;
+  /** How this week goes, and last week until you've been told what kind of flier you were (week.ts). */
+  weeks: Weeks;
 }
 
 /** At most this many of the server's stories are kept: the newest. */
@@ -81,6 +84,7 @@ export const EMPTY: Progress = {
   lastLook: null,
   wear: null,
   seen: 0,
+  weeks: NO_WEEKS,
 };
 
 const num = (v: unknown, least = 0) => (typeof v === "number" && Number.isFinite(v) ? Math.max(least, v) : least);
@@ -131,6 +135,7 @@ export function readProgress(text: string | null | undefined): Progress {
     lastLook: DAY.test(String(d.lastLook)) ? d.lastLook! : null,
     wear: d.wear === "none" || (isLook(d.wear) && looks.includes(d.wear)) ? d.wear : null,
     seen: Math.min(looks.length, num(d.seen)),
+    weeks: weeksFrom(d.weeks),
   };
   // Kept before there were looks, or before one of them was added: what was already done counts.
   return withLooks(kept, null);
@@ -280,13 +285,16 @@ function withTrick(tricks: Progress["tricks"], story: Story | undefined, ok: boo
 /** A stop's question has been answered, and its story told: it's a star in My Sky from now on, whether or not the answer was right. A trick caught often enough earns Oo a look. `off`: for Time Warp and Ballpark, how far off (`Mark`); `called`: right against what Oo whispered. */
 export function afterStop(p: Progress, story: Story, ok: boolean, day: string, { off, called }: { off?: number; called?: boolean } = {}): Progress {
   const exacts = p.exacts + (story.kind === "warp" && off === 0 ? 1 : 0);
-  return withLooks({ ...p, met: withMet(p, story.id, ok, day), tricks: withTrick(p.tricks, story, ok), kept: withKept(p.kept, [story]), exacts, called: p.called + (called ? 1 : 0) }, day);
+  const weeks = ok && isRematch(p.met[story.id], day) ? evened(p.weeks, day) : p.weeks;
+  return withLooks({ ...p, met: withMet(p, story.id, ok, day), tricks: withTrick(p.tricks, story, ok), kept: withKept(p.kept, [story]), exacts, called: p.called + (called ? 1 : 0), weeks }, day);
 }
 
 /** The flight has landed, `today`. The day's flight counts for the streak, on its own day, and keeps its first score; flown again, it's only for fun. */
 export function afterFlight(p: Progress, run: Run, today: string): Progress {
   const score = finalScore(run);
   const first = run.mode === "daily" && !p.days[run.day];
+  // (A free flight may have been left partway days ago.)
+  const day = run.mode === "daily" ? run.day : today;
   let streak = p.streak;
   if (first) {
     const n = streak.last && daysBetween(streak.last, run.day) === 1 ? streak.n + 1 : streak.last === run.day ? streak.n : 1;
@@ -303,9 +311,9 @@ export function afterFlight(p: Progress, run: Run, today: string): Progress {
       perfects: p.perfects + (perfect(run) ? 1 : 0),
       last: first ? packed(run) : p.last,
       open: without(p.open, run.mode),
+      weeks: withFlight(p.weeks, run, day),
     },
-    // (A free flight may have been left partway days ago.)
-    run.mode === "daily" ? run.day : today,
+    day,
     true,
   );
 }

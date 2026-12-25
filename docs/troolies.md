@@ -177,7 +177,9 @@ someone who's fooled a lot has one on most days, and gets to settle it.
 
 **The landing.** Oo lands with you (`Pilot.tsx`): two bows for a perfect flight, crooked and smoking after a
 crash. Then your score, and that it's your best yet, or how close it came, but only when it was close: nobody
-wants to hear by how much they missed. Then what fooled you, and tomorrow's planet, with its Big One by name
+wants to hear by how much they missed. A day's flight is measured against your best on the same planet (`bestOn` in
+`week.ts`), and from your second week on the title screen says what there is to beat ("Troosday best: 4,450. Beat
+it."). Then what fooled you, and tomorrow's planet, with its Big One by name
 and how long until it's there (`Coming.tsx`). After the day's flight the way on is home: the title
 screen then shows tomorrow in FLY's place, so the day's flight is something to come back for, and Free
 Flight and Rush are beside it for anyone who wants more now.
@@ -213,6 +215,30 @@ headlights, with one the stop is dim, with two nearly day.
 It's said under FLY and as the flight starts. A Free Flight goes back to a planet you've flown on its day,
 or out into open space (`freePlanet`). All of it is one table and a few short functions in `days.ts`.
 Flying on all seven days earns Oo a ring like Saturn's.
+
+## Your week
+
+A week runs from Sun Day to Saturn Day, and once it's over Oo tells you what kind of flier you were (`week.ts`,
+`Week.tsx`). Its seven planets light up one by one with your scores; "THIS WEEK, YOU WERE…"; then the name drops in
+gold, with Oo dressed for it, and Oo says why:
+
+- THE TIME TRAVELER: "6 of 6 Time Warps right. So who wins the next World Series?"
+- THE BELIEVER: "You said troo 22 times out of 30. Lies love you."
+- Oo'S BEST FRIEND: "I bluffed, and you believed me 4 times. I feel awful. Mostly."
+
+Under it: how many you got right, what got you most, and one story to tell at dinner. SHARE sends the name, the reason and
+"What would you be?".
+
+- **It goes by nothing but what you did.** A small tally is kept as each flight lands (`withFlight`). Each of the 21
+  kinds has a rule for when it's so (`how`), and what Oo says has the numbers it goes by (`says`); a test holds every
+  line to them. What stood out the most wins, but something you've been lately has to stand out more to be
+  told again (`AGAIN`): forty made-up players over eight weeks never heard the same thing twice running.
+- **It comes once.** On Saturday, when the day's flight has landed, the way on is YOUR WEEK in place of FLY HOME; in the
+  week after, it's a gold pill under the title. A tap tells all of it at once.
+- **Nobody is scolded.** A day you didn't fly is only a dark spot, "better than last week" is said and worse isn't, and a
+  week with fewer than three days flown isn't told at all, or mentioned.
+
+A new kind of flier is one line in `FLIERS`: what it's called, what Oo wears, when it's so, and what Oo says.
 
 ## Beside the daily flight
 
@@ -381,7 +407,9 @@ things anybody can look up (NASA was founded in 1958). Someone who had those tex
 times: none of the 93 answers was wrong, and about 50 lines were put right or made plainer (a made-up answer that was
 true after all, a reason that said more than its story does). Someone who had neither the texts nor the answers then
 picked the same 87 of 93, which says the answers are right, and also that they were too easy to guess; about 60 made-up
-answers have been rewritten since, and those had no blind reading of their own.
+answers have been rewritten since. A small model that saw only the wording of all 186 questions, each with two
+answers, then guessed 73% of the first round's right where it didn't know, and 65% of the second's, and could hardly
+ever say what gave one away: so the second round gives less away than the first.
 
 **How the jokes were picked.** A comedy writer went through every punch line and story, and two readers (15
 and 68) through all of them again; the ones that fell flat were rewritten from the same facts. A judge who
@@ -531,6 +559,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `ballpark.ts` | Ballpark: the dial of powers of ten, what counts as close, the swarm, and how a big number is written |
 | `table.ts` | Lie to the Table: the hats, the dares, dealing the turns, the last lap, and everybody's points |
 | `days.ts` | Each day's planet: its name, its route, and what's different there |
+| `week.ts` | Your week: what's kept of it, the 21 kinds of flier and when each is so, and what there is to beat on each planet |
 | `progress.ts`, `store.ts` | What's kept on the iPhone, and keeping it |
 | `fresh.ts`, `useFresh.ts` | This week's stories from the server |
 | `useToday.ts` | What day it is, also in a game left open past midnight |
@@ -557,6 +586,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `flick.ts`, `Heat.tsx`, `GoldStar.tsx`, `StarBadge.tsx`, `Whisper.tsx`, `Poke.tsx` | Throwing the bubble, how it burns on a streak, the star, asking Oo, and poking Oo |
 | `Reveal.tsx`, `Scene.tsx`, `RealPicture.tsx`, `photos.ts` | The answer card: the picture it opens on, the punch line and the true story; and its photo up close |
 | `Landing.tsx`, `Pilot.tsx`, `HuntPill.tsx`, `StoryRow.tsx`, `Stump.tsx` | The landing, Oo on it, "hunt one", a story in a list, and "Stump a friend" |
+| `Week.tsx` | Your week, as it's told |
 | `Where.tsx`, `Hunt.tsx` | Where a free flight goes, and a hunt |
 | `Rush.tsx`, `RushEnd.tsx`, `clock.ts`, `MySky.tsx`, `Drawing.tsx`, `Looks.tsx` | Rush, its end and its clock, My Sky and the pictures in it, and Oo's looks |
 | `Table.tsx`, `TableTurn.tsx`, `TableEnd.tsx`, `TableBits.tsx` | Lie to the Table: the hats and whose turn it is; a turn, from the card for one pair of eyes to who fell for it; the last lap and the crown; and what they share |
@@ -709,7 +739,8 @@ Day one got 9 out of 10, day seven 7, week five 5. By day four it felt samey: th
 the last claim, the same bomb, and "All three. It never had a chance." after every Big One. So a Big One comes back
 with three new questions and a closing line of its own; a story that fooled you comes back for a rematch, one a day; the
 star and the bomb became real bets; the stops come in another order each day; what makes a day different reaches every
-stop; and each subject in My Sky is a picture to finish. (That critic hasn't played the game with those in it.) Not to be
+stop; each subject in My Sky is a picture to finish; and a week ends with what kind of flier you were, and
+each planet has a best to beat. (That critic hasn't played the game with those in it.) Not to be
 touched, they said: a story one second after FLY, the punch lines, the two-sentence answer card, Oo's bluffing eyes,
 gentle misses, going home with tomorrow's Big One, Rush's flips, and Lie to the Table.
 
@@ -742,4 +773,5 @@ Ideas, the ones likely to add the most fun first:
 - **Play while a review runs**: from HQ's in-progress block into a one-minute round, and back when it's done.
 - **From your reviews**: rounds made from the claims your own reviews settled (`GET /api/claims` has them).
 - **Dare a friend**: a link that opens the same flight, with your score to beat.
+- **You've been**: everything Oo has called you, week by week, as a collection to fill (it's kept: `weeks.been`).
 - **Your sky in the app's sky**: the stories you've uncovered shining among the stars behind HQ and the reviews.

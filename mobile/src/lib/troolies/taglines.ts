@@ -1,7 +1,8 @@
 /**
  * The line under Troolies' title: a small joke, a different one each time you come to it. The first
  * is what the game says of itself, and is always there before the first flight; the first of a day says
- * how that day got its name. None of them gives a story away. No React Native imports, so it is unit-tested.
+ * how that day got its name, or, once you've flown to its planet, what there is to beat. None of them gives
+ * a story away. No React Native imports, so it is unit-tested.
  */
 import { planetOf } from "./days";
 import { FIRST_DAY, daysBetween } from "./flight";
@@ -49,10 +50,10 @@ export const DAY_LINES: Readonly<Record<string, string>> = {
   "12-31": "Three, two, one, troo!",
 };
 
-/** The line for this visit to the title screen: `visit` counts them since the app was opened. `first`: no flight has landed yet. */
-export function tagline(day: string, visit: number, first: boolean): string {
+/** The line for this visit to the title screen: `visit` counts the day's. `first`: no flight has landed yet. `beat`: your best on the day's planet (week.ts), if there's one to beat. */
+export function tagline(day: string, visit: number, first: boolean, beat: string | null = null): string {
   if (first) return TAGLINES[0]!;
-  if (visit === 0) return DAY_LINES[day.slice(5)] ?? planetOf(day).why;
+  if (visit === 0) return DAY_LINES[day.slice(5)] ?? beat ?? planetOf(day).why;
   const n = TAGLINES.length;
   // A stride that shares nothing with their number, so every one comes up before any comes back.
   return TAGLINES[(((daysBetween(FIRST_DAY, day) * 5 + visit) % n) + n) % n]!;
