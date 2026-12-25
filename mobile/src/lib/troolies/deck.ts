@@ -4,6 +4,7 @@
  * unit-tested.
  */
 import raw from "./deck.json";
+import { asFib } from "./fib";
 import type { Boss, Claim, Deck, Guess, Story, Trio, Warp } from "./types";
 
 type Bare<T> = Omit<T, "kind">;
@@ -28,7 +29,7 @@ export function withKinds(d: RawDeck): Deck {
 
 export const BUILT_IN: Deck = withKinds(raw as unknown as RawDeck);
 
-/** Every story in a deck. */
+/** Every story in a deck, once. (A Fix the Fib is a Troo or Lie told another way: `fibsOf`.) */
 export function storiesOf(deck: Deck): Story[] {
   return [...deck.claims, ...deck.trios, ...deck.warps, ...deck.guesses, ...deck.bosses];
 }
@@ -48,14 +49,15 @@ export function flipped(s: Claim): Claim {
 /** What people say, or how it really goes, for a claim that was told the other way around: as it was first written. As it was told, when that would be a lie of the game's own. */
 export const shownAs = (s: Claim): Claim => (s.flipped && !s.flipped.ours ? s.flipped : s);
 
-/** What a telling of a story is kept as: the story's id, with a "~" after it when it was flipped; and the story's id, from that. */
-export const tellingOf = (s: { id: string; flipped?: unknown }): string => (s.flipped ? `${s.id}~` : s.id);
-export const idOf = (telling: string): string => (telling.endsWith("~") ? telling.slice(0, -1) : telling);
+/** What a telling of a story is kept as: the story's id, with a "~" after it when it was flipped, and a "*" when it was a Fix the Fib; and the story's id, from that. */
+export const tellingOf = (s: { id: string; kind?: string; flipped?: unknown }): string => (s.kind === "fib" ? `${s.id}*` : s.flipped ? `${s.id}~` : s.id);
+export const idOf = (telling: string): string => telling.replace(/[~*]$/, "");
 
 /** The story as it was told (`tellingOf`), or null when it's no longer here. */
 export function toldAs(telling: string, find: (id: string) => Story | null): Story | null {
   const s = find(idOf(telling));
-  return s?.kind === "claim" && telling.endsWith("~") ? flipped(s) : s;
+  if (s?.kind !== "claim") return s;
+  return telling.endsWith("~") ? flipped(s) : telling.endsWith("*") ? asFib(s) : s;
 }
 
 const byId = new WeakMap<Deck, Map<string, Story>>();

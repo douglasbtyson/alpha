@@ -120,7 +120,7 @@ describe("Troolies' stories from the server", () => {
 
   const many = (n: number, make: (i: number) => object) => Array.from({ length: n }, (_, i) => make(i));
   const deck = withKinds({
-    claims: many(60, (i) => bare(`c${i}`, { troo: i % 2 === 0 })),
+    claims: many(60, (i) => bare(`c${i}`, { troo: i % 2 === 0, ...(i >= 50 ? { fib: { say: "One [a] and [b|c] and [d]." } } : {}) })),
     trios: many(20, (i) => trio(`t${i}`)),
     warps: many(12, (i) => ({ ...bare(`w${i}`), year: 1990, from: 1950, to: 2026 })),
     guesses: many(12, (i) => ({ ...bare(`g${i}`), n: 300, unit: "things", from: 1, to: 10_000 })),
@@ -136,7 +136,7 @@ describe("Troolies' stories from the server", () => {
   it("never brings back news you've had, and doesn't change the flight while you're on it", () => {
     const had = (day: string, ...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { n: 1, ok: 1, last: day }]));
     expect(news("2026-12-25", had("2026-12-25", "n0", "m0"))).toEqual(["m0", "n0", "n1"]);
-    expect(news("2026-12-26", had("2026-12-25", "n0", "n1", "m0"))).toEqual(["n2", "n3", "m1"]);
+    expect(news("2026-12-26", had("2026-12-25", "n0", "n1", "m0"))).toEqual(["n2", "m1", "n3"]);
     expect(news("2026-12-28", had("2026-12-27", "n0", "n1", "n2", "n3", "n4", "m0", "m1"))).toEqual([]);
     expect(dailyFlight(deck, "2026-12-28", fresh, had("2026-12-27", "n0", "n1", "n2", "n3", "n4", "m0", "m1"))).toHaveLength(8);
   });

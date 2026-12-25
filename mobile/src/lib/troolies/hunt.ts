@@ -59,7 +59,7 @@ export function lineUp(deck: Deck, trick: Trick, how: Picking): LineUp | null {
   const [one] = near;
   const two = near.find((s) => s.topic !== one!.topic) ?? near[1];
   if (!one || !two) return null;
-  const { say, troo: _troo, kind: _kind, year: _year, flip: _flip, flipped: _flipped, sounds: _sounds, fun: _fun, fresh: _fresh, trick: _trick, ...told } = after;
+  const { say, troo: _troo, kind: _kind, year: _year, flip: _flip, flipped: _flipped, sounds: _sounds, fun: _fun, fresh: _fresh, fib: _fib, trick: _trick, ...told } = after;
   return {
     after,
     beside: [one, two],

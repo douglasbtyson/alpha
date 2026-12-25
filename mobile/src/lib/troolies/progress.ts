@@ -341,6 +341,7 @@ export function gridOf(marks: readonly Mark[]): string {
       if (m.kind === "warp") return m.off === 0 ? "🎯" : m.ok ? "🟢" : "⚫";
       if (m.kind === "guess") return m.off === 0 ? "🎯" : m.ok ? "⚾" : "⚫";
       if (m.kind === "trio") return m.ok ? "💥" : "⚫";
+      if (m.kind === "fib") return m.ok ? "🔧" : "⚫";
       if (m.kind === "boss") return m.hits === 3 ? "🌟" : m.ok ? "🟢" : "⚫";
       return m.ok ? (m.gold ? "🟡" : "🟢") : "⚫";
     })

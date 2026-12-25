@@ -10,7 +10,7 @@ import type { Claim, Story } from "../src/lib/troolies/types";
 function lines(s: Story): [string, string, number][] {
   const all: [string, string, number][] = [["punch", s.punch, 48], ["story", s.story, s.kind === "boss" ? 260 : 170], ["source", s.source.name, 32]];
   if (s.kind === "claim" || s.kind === "warp" || s.kind === "guess") all.push(["say", s.say, 90]);
-  else all.push(["title", s.title, 30]);
+  else if (s.kind === "trio" || s.kind === "boss") all.push(["title", s.title, 30]);
   // (Told the other way around it's only ever in a Rush or on a later flight, and a Rush has room for 82.)
   if (s.kind === "claim" && s.flip) all.push(["flipped", s.flip.say, 82], ...(s.flip.punch === undefined ? [] : [["flipped punch", s.flip.punch, 48] as [string, string, number]]));
   if (s.kind === "trio" && s.setup !== undefined) all.push(["setup", s.setup, 44]);

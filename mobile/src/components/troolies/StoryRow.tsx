@@ -4,10 +4,11 @@ import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import { told } from "../../lib/troolies/ballpark";
 import { shownAs } from "../../lib/troolies/deck";
+import { fibIn } from "../../lib/troolies/fib";
 import { unstranded } from "../../lib/troolies/quotes";
 import { asSentence, headlineOf, type Story } from "../../lib/troolies/types";
 import { feel } from "./feel";
-import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, WON, girth } from "./look";
+import { GOLD, KIND_COLOR, LIE, LOST, MAX_TEXT, N, TROO, WON, girth } from "./look";
 import { StoryPicture } from "./RealPicture";
 import { Stump } from "./Stump";
 import { Truths } from "./TrioRound";
@@ -15,6 +16,7 @@ import { Truths } from "./TrioRound";
 /** What a story turned out to be, in a word: for its row and its card. */
 export function verdictOf(s: Story): { text: string; color: string } {
   if (s.kind === "claim") return s.troo ? { text: "Troo", color: TROO } : { text: "Lie", color: LIE };
+  if (s.kind === "fib") return { text: "Fix the Fib", color: KIND_COLOR.fib };
   if (s.kind === "warp") return { text: String(s.year), color: GOLD };
   if (s.kind === "guess") return { text: told(s), color: GOLD };
   return s.kind === "trio" ? { text: "Pop the Lie", color: N.hue.violet } : { text: "The Big One", color: N.hue.rose };
@@ -25,7 +27,8 @@ export function StoryBody({ story: s, bare }: { story: Story; bare?: boolean }) 
   const story = s.kind === "claim" ? shownAs(s) : s;
   const first = story !== s && story.kind === "claim" ? story : undefined;
   const lie = story.kind === "trio" ? story.says.find((x) => x.lie)?.text : null;
-  const over = first ? { color: first.troo ? TROO : LIE, is: first.troo ? "Troo: " : "Lie: ", text: first.say } : lie ? { color: LIE, is: "The lie: ", text: lie } : null;
+  const fib = story.kind === "fib" ? fibIn(story.parts).said : null;
+  const over = first ? { color: first.troo ? TROO : LIE, is: first.troo ? "Troo: " : "Lie: ", text: first.say } : lie ? { color: LIE, is: "The lie: ", text: lie } : fib ? { color: LIE, is: "The fib: ", text: fib } : null;
   return (
     <View>
       {over ? (

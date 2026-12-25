@@ -35,20 +35,21 @@ a lie got it right, so nothing about winning may be drawn in the lie's color (`W
 ## A flight
 
 About three minutes and seven or eight stops, dealt by the day (stories you've already had are swapped for
-new ones). Five kinds of stop:
+new ones). Six kinds of stop:
 
 **The very first flight is picked by hand, and the same for everyone** (`FIRST_FLIGHT` in `flight.ts`): the
 Louvre's password, Glasgow's Wonka event, the eagle in Montreal, the first "OMG", the officer who turned into a
 frog, a trick your own memory plays, and Jimothy the raccoon. They're the stories the two readers laughed at
 and would retell the most, and someone's first minute shouldn't hang on what the day happened to deal. It's the game at
-its plainest: seven stops, with no star, no Ballpark, no planet's rule and one Big One (`gently` sees to that for
-any other flight someone starts with). The star comes with the second flight, and the way to a look you still
-need with the third.
+its plainest: seven stops, with no star, no Ballpark, no Fix the Fib, no planet's rule and one Big One (`gently`
+sees to that for any other flight someone starts with). The star comes with the second flight, and Fix the Fib and
+the way to a look you still need with the third.
 
 | Round | What you do |
 | --- | --- |
 | **Troo or Lie** | A claim floats on glass with its picture in a bubble. Flick the bubble into the LIE portal (left) or the TROO portal (right), or tap a portal. |
 | **Pop the Lie** | Three statements about one story, two of them true. Tap or flick the lie and Oo's beams burst it. A story you may never have heard of says what it is under its title, in one short line (`setup`). |
+| **Fix the Fib** | A sentence in big letters, all of it true but for one bit, which is a lie. Three or four of its bits are glass tiles; tap the one that's bent. A first tap on a true bit only turns it green, and there's one more. |
 | **Time Warp** | "When did this really happen?" Spin through the years and lock one in. The closer, the more points; the dial then runs from your year to the real one. |
 | **Ballpark** | "How many KitKats got stolen?" A number on a dial of tens, hundreds, thousands and millions, with that many of the thing piling up in the sky as you turn it. Half to double counts, and there are two shots: after the first, it's HIGHER! or LOWER!. |
 | **The Big One** | Always last: a fight with a planet that's hiding a famous misunderstood story, over up to three questions. Throw the bubble at one of two glass targets; every right answer cracks the planet. |
@@ -67,6 +68,21 @@ from dozens to millions, and what's counted swarms in rings the bigger the numbe
 to the real one by itself at the end, and says how far off you were in words ("3.4 times too low"). Many of
 its questions come from a story in the deck told another way: the two never fly within a week of each other
 (`of` on a guess, `spoils`), and none is on the very first flight.
+
+**Fix the Fib is a word hunt** (`fib.ts`, `FibRound.tsx`): "Scientists taught **six** **hamsters** to **drive** in
+about **ten lessons** each." Which bit gives you pause? Oo's eyes fire at the one you tap; the fib bursts, and the
+truth drops into its place in gold: goldfish. It's the one stop where you put something right instead of
+calling it, and where knowing half the story helps. Finding it on the second tap pays half and still counts as
+right. The answer card has the whole sentence across its picture, the fib struck out and the truth beside it.
+- **A fib is another telling of a Troo or Lie** (`fib` on a claim in `deck.json`: `"Scientists taught [six]
+  [hamsters|goldfish] to [drive] in about [ten lessons] each."`): the bits in brackets, and the bent one with
+  what's so after the bar. Its story, its star in My Sky and what's kept about it are the claim's own; a flight
+  keeps it as `goldfish-drivers*`. 43 stories have one, and those have their day as a Fix the Fib, never as a
+  Troo or Lie; Rush, the table and a rematch still tell them the plain way. One a day, but on Thor's Day.
+- **What makes a good one** (a test player tried 72 of them): four suspects, one of them the lie, and a truth
+  stranger than the lie. A fib that only changes a number falls flat. The lie is in each of the four places
+  about equally often, never in the same one two days in a row, and nothing about how long or how odd a bit
+  is says which it is; the tests hold the deck to that.
 
 **The picture is the reveal** (`Reveal.tsx`, `Scene.tsx`). After every answer, two beats. First how it went
 ("BUSTED"), and the glass turns over with nothing on it but the story's own photo, filling the card: what was
@@ -93,7 +109,7 @@ somebody's grin (`props` on every story in `deck.json`; `PROPS` in `Scene.tsx`).
 nothing shows them before it.
 
 **The gold star.** You carry one star a flight (two on Saturn), for the Troo or Lie you're surest of: put
-it on before you answer. Right pays 400 more, and it grows with every one you hold it past (700, 1,000,
+it on before you answer. Right pays 400 more, and it grows with every one you hold it past (800, then
 1,500), so there's a reason to wait and a risk in waiting; wrong burns it. The last claim of the flight
 says it's the last chance to use it (`star` in `SCORE`, `canStar`, `lastStar`).
 
@@ -164,7 +180,7 @@ Flying on all seven days earns Oo a ring like Saturn's.
 - **Rush**: a minute on the clock, swipe left for a lie and right for troo; three misses end it. The clock
   stands still while a story's punch line shows, big. It deals mostly stories you've met, the ones that
   fooled you first, and one new one in four (`rushClaims`), so it's about how much of it stuck, and doesn't
-  use up the flights' stories. **About half of the ones you've met come back flipped** (see the stories,
+  use up the flights' stories (a second one the same day is mostly new ones). **About half of the ones you've met come back flipped** (see the stories,
   below): "Oo flipped that one. You noticed." It starts again at once, and its end shows the best of what you
   just learned.
 - **My Sky**: every true story you've uncovered is a star in a globe you can spin, each subject a
@@ -231,7 +247,7 @@ while it's open.
 
 ## Scoring
 
-- Troo or Lie: 100. Pop the Lie: 200. Time Warp: up to 300 by closeness, 500 for the exact year. Ballpark: up
+- Troo or Lie: 100. Pop the Lie: 200. Fix the Fib: 200, or 100 on the second tap. Time Warp: up to 300 by closeness, 500 for the exact year. Ballpark: up
   to 300 by closeness and 500 on the nose (within a tenth), half on the second shot. The Big One: 150 a
   question, plus the bomb's 300 or 900.
 - An answer Oo gave you pays half. A streak multiplies: ×2 from two in a row, up to ×5; the star's points
@@ -263,12 +279,12 @@ those days.
 ## The stories
 
 372 come with the app, in `mobile/src/lib/troolies/deck.json`, so the game works offline, at once, and
-at no cost: 201 claims (100 troo, 101 lies), 52 trios, 40 warps, 48 guesses (Ballpark) and 31 big ones, about
+at no cost: 201 claims (106 troo, 95 lies; 43 of them also a Fix the Fib), 52 trios, 40 warps, 48 guesses (Ballpark) and 31 big ones, about
 a third of them about things that went around in 2024, 2025 and 2026.
 
-**How long they last.** A week of daily flights uses 26 claims, 8 trios, 7 warps, 6 guesses and 8 big ones,
-so the first big ones come around again after four weeks, warps and trios after about six, claims and guesses
-after about eight, each time in a new order. Free Flights and Rush use them up sooner. More big ones are what
+**How long they last.** A week of daily flights uses 21 claims, 6 fibs, 7 trios, 7 warps, 6 guesses and 8 big
+ones, so the first big ones come around again after not quite four weeks, warps after five, and the rest after
+seven or eight, each time in a new order. Free Flights and Rush use them up sooner. More big ones are what
 would make it last longest.
 
 **Every Troo or Lie can be told the other way around** (`flip` in `deck.json`: the same story, the opposite
@@ -313,8 +329,11 @@ meant troo and "first", "only" and "officially" meant lie. The statements were r
 from the words alone is barely better than a coin flip (59%; it was 65%). When adding stories, write the
 lies with the same care for detail as the true ones, and keep them certainly wrong. **The Big One's wrong
 answers have to be believable**: they were jokes for a while (a chess machine run by "magnets and a monkey"),
-and a joke is never the answer. Now they're things that could well have happened, though they didn't:
-always tapping the odd one is right a third of the time, and a gut feeling about two times out of three. **So can its picture**: the emoji in the bubble shows what the
+and a joke is never the answer. Now they're things that could well have happened, though they didn't: always
+tapping the odd one is right a third of the time, and a gut feeling about two times out of three. The answer that
+makes the better story was right too often as well (14 times out of 15 for one player), so about 60 of the made-up
+ones were rewritten to be good stories themselves; and which side the true one is on, which is shorter, and yes or
+no say nothing (a test holds the deck to that). **So can its picture**: the emoji in the bubble shows what the
 story is about, never how it ends (no 🚫, and no 🤖 on a video that turns out to be AI's). How it ends is what its
 `props` are for.
 
@@ -324,7 +343,9 @@ wild truths are now told as wild lies, with the truth as the punch line ("The Po
 was a bear." "Don't be silly. He was a corporal."). Nineteen myths are now told as the truth behind them ("In the
 first “Oz” book, Dorothy's magic shoes were silver."), and the myth is their other telling, with its `trick`
 (`flip.trick`), so it can still be hunted for. Going by how likely readers find each one (`sounds`), or against it,
-now gets about half of them right, and a test holds the deck to that. When adding stories, add odd lies and
+now gets about half of them right. And because the next player still did well on "if my mom told me, it's a lie",
+17 everyday sayings that hold up were turned to troo, so whatever a claim sounds like (likely, could be, or nuts),
+about half of them are true: the tests hold each of the three to that. When adding stories, add odd lies and
 plain-sounding truths too, not only the other two kinds.
 
 A Pop the Lie a reader may never have heard of has a `setup`: what it is, in one line of 44 letters at
@@ -426,6 +447,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `flight.ts` | Which stories a flight stops at: the day's, a free one, one to a constellation, a Rush |
 | `hunt.ts` | A hunt's line-up: one lie of the kind a look needs, and two true ones beside it |
 | `game.ts` | The rules: points, the streak, the spheres, the star, asking Oo, how far a flight has got. All the numbers are at the top, in `SCORE` and `RUSH` |
+| `fib.ts` | Fix the Fib: how a sentence is written with its fib in it, and laid out in lines so a tile is never cut by the screen's edge |
 | `ballpark.ts` | Ballpark: the dial of powers of ten, what counts as close, the swarm, and how a big number is written |
 | `table.ts` | Lie to the Table: the hats, the dares, dealing the turns, the last lap, and everybody's points |
 | `days.ts` | Each day's planet: its name, its route, and what's different there |
@@ -448,7 +470,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `Game.tsx` | The game: one sky and the places in it |
 | `Home.tsx`, `Planet.tsx`, `Title.tsx`, `RankBar.tsx`, `Coming.tsx` | The title screen, and tomorrow's flight on it |
 | `Flight.tsx`, `Hud.tsx`, `Act.tsx` | A flight, the row at its top, and how a place arrives and passes |
-| `ClaimRound.tsx`, `TrioRound.tsx`, `WarpRound.tsx`, `BallparkRound.tsx`, `BossRound.tsx`, `round.ts` | The five kinds of stop |
+| `ClaimRound.tsx`, `TrioRound.tsx`, `FibRound.tsx`, `WarpRound.tsx`, `BallparkRound.tsx`, `BossRound.tsx`, `round.ts` | The six kinds of stop |
 | `Dial.tsx`, `Swarm.tsx` | The dial Time Warp and Ballpark turn, and Ballpark's pile of whatever is being counted |
 | `flick.ts`, `Heat.tsx`, `GoldStar.tsx`, `StarBadge.tsx`, `Whisper.tsx`, `Poke.tsx` | Throwing the bubble, how it burns on a streak, the star, asking Oo, and poking Oo |
 | `Reveal.tsx`, `Scene.tsx`, `RealPicture.tsx`, `photos.ts` | The answer card: the picture it opens on, the punch line and the true story; and its photo up close |
@@ -551,6 +573,24 @@ on December 26 ("Christmas is over") and first questions that were too easy are 
 things that looked broken: a crown floating over a blink, flames over The Big One's answers, a red LIE for a
 right answer in a Rush.
 
+**Someone on their commute** (31) flew four mornings and gave it 8.5 out of 10: "Quick, actually funny, and I
+leave with something to repeat." Best of all was seeing through Oo's bluff, and betting 900 points that "Lisa Birgit
+Holst" unscrambles to "This is a big troll." They'd probably still play in a month; what would lose them is
+"autopilot, and digging to the bottom of another app's Settings." So "everybody knows that" is true about half the
+time now, The Big One's made-up answers got as good as its true ones, a second Rush the same day is mostly new
+stories, a Time Warp that just misses says "so close," and every drawn picture became a little scene.
+
+**An art director** looked at every screen: "It looks like a game with a real character, not a web page: Oo, the
+raised letters and the night sky belong together. Next to a good App Store game I'd give it 7 out of 10 for finish."
+What held it down was "muddy gold", then crowding after an answer. So gold is only ever solid with dark letters, or an
+edge on navy, never mixed into a dark color, and nothing at a stop is gold before you're right; FLY is the brightest
+button; the zeros in the game's lettering are drawn as an O, since the font strikes its own through; and the answer
+card and the landing lost everything that wasn't needed.
+
+**A tester of Fix the Fib** tried its first 72 sentences on paper and gave the idea 7 out of 10. The lie was the
+plainest of the bits too often, sat at the end too often, and fell flat when it only changed a number, so 43 were
+kept, and many of those were bent somewhere else.
+
 What the designer said not to do, and it hasn't been done: no clock on a flight, no coins, shop or
 energy, no made-up percentages or pretend rivals, no longer flights, no quiz after the story, no scolding
 for a day missed. What the critic said not to touch: no tutorial, with a story one second after FLY; the
@@ -560,8 +600,8 @@ flick; Oo's laser; the dial running from your year to the real one; ×5 snapping
 
 Questions for the owner, each with what it does until they say otherwise:
 
-1. **Where should the game live later?** For now, the bottom of Settings, as asked. Two of the players
-   said they would never have looked there, or would forget it.
+1. **Where should the game live later?** For now, the bottom of Settings, as asked. Four of the players
+   said they would never have looked there, would forget it, or would tire of going there.
 2. **May Oo, the app's logo, bluff?** In the game only, it does.
 3. **Should people who share a troonooz see each other's scores?** Not built. The same goes for how many
    people each story fools, which needs a count shared between players: nothing in the game is made up.

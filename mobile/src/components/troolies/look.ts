@@ -44,6 +44,7 @@ export type Mood = "home" | StopKind | "rush" | "table" | "sky" | "looks" | "lan
 export const MOODS: Record<Mood, [string, string]> = {
   home: ["#1d4ed8", "#0f766e"],
   claim: ["#0e7490", "#1d4ed8"],
+  fib: ["#4f46e5", "#0e7490"],
   trio: ["#7c3aed", "#0e7490"],
   warp: ["#4338ca", "#0f766e"],
   guess: ["#a83e6a", "#1d4ed8"],
@@ -56,7 +57,7 @@ export const MOODS: Record<Mood, [string, string]> = {
 };
 
 /** The color each kind of stop goes by. */
-export const KIND_COLOR: Record<StopKind, string> = { claim: N.hue.sky, trio: N.hue.violet, warp: N.accent, guess: N.hue.orange, boss: N.hue.rose };
+export const KIND_COLOR: Record<StopKind, string> = { claim: N.hue.sky, fib: "#a9bcff", trio: N.hue.violet, warp: N.accent, guess: N.hue.orange, boss: N.hue.rose };
 
 /** A light that has gone out: only its rim, and the dark in it. */
 export function burnt(color: string, size: number) {

@@ -4,7 +4,7 @@ import { seeded } from "../../lib/stars";
 import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
 import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
 import { planetOf, type PlanetId } from "../../lib/troolies/days";
-import { comingUp, dailyFlight, dayOf, fliesOn, firstFlight, freeFlight, freePlanet, gently, monthOf, nextFlight, rushClaims, seedOf, steered, untoldOf, whoseFlight } from "../../lib/troolies/flight";
+import { comingUp, dailyFlight, dayOf, fliesOn, firstFlight, freeFlight, freePlanet, gently, monthOf, nextFlight, plainly, rushClaims, seedOf, steered, untoldOf, whoseFlight } from "../../lib/troolies/flight";
 import { canRush, startRun, tipsFor, type Mode, type Run, type RushRun } from "../../lib/troolies/game";
 import { afterHunt, lineUp, type LineUp } from "../../lib/troolies/hunt";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
@@ -42,6 +42,9 @@ type Place =
   | { name: "where"; news: Record<Topic, number> }
   | { name: "sky" }
   | { name: "looks" };
+
+/** Fix the Fib comes with your third flight: until then its story is told as a Troo or Lie. */
+const FIB_FROM = 2;
 
 /**
  * Troolies, whole: one sky, and the places in it. You fly from one to the next (Act.tsx), the stars
@@ -126,7 +129,11 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
    * the planet, and Oo's one tip is a bluff.
    */
   const depart = (mode: Mode, stops: Story[], planet: PlanetId | null, rand: () => number): Run => {
-    if (currentProgress().flights) return startRun(mode, today, stops, planet, tipsFor(stops, planet, rand));
+    const { flights } = currentProgress();
+    if (flights) {
+      const told = flights < FIB_FROM ? plainly(stops) : stops;
+      return startRun(mode, today, told, planet, tipsFor(told, planet, rand));
+    }
     const plain = gently(stops);
     return startRun(mode, today, plain, null, tipsFor(plain, null, rand, true), 0);
   };

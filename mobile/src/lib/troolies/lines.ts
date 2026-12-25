@@ -28,6 +28,12 @@ export const LINES = {
   /** Pop the Lie: the lie, popped; and one of the true ones, popped. */
   popped: ["POPPED IT", "FOUND IT", "KABLOOEY", "BURST IT", "LIE DOWN", "ZAPPED", "THERE IT IS", "NICE AIM", "TOAST"],
   missed: ["GOT YOU", "IT HID WELL", "BOUNCED OFF", "SLIPPED BY", "WRONG BUBBLE", "POOR TRUTH", "SO SNEAKY", "BOINK"],
+  /** Fix the Fib: found on the first tap, or the second; a word on each; and both taps on true bits. */
+  fixed: ["FIXED IT", "ALL BETTER", "NICE EDIT", "SHARP EYES", "GOOD AS TRUE", "RED PEN!", "CAUGHT IT", "NO MORE FIB"],
+  mended: ["FIXED IT", "ALL BETTER", "GOT THERE", "PATCHED UP", "GOOD AS TRUE"],
+  first: ["First try!", "Straight to it.", "Out of a whole lineup.", "You read the fine print.", "Never even blinked.", "Truth, restored."],
+  second: ["Second tap, still counts.", "Took a detour. Got there.", "Fixed on the rebound."],
+  unfixed: ["IT HID WELL", "SLY FIB", "SLIPPED BY", "SO SNEAKY", "SMOOTH ONE", "BLENDED IN"],
   /** Time Warp, to the very year. */
   exact: ["The exact year!", "Do you own a DeLorean?", "To the very year!", "Were you there?!", "Time traveler!"],
   /** Ballpark: on the nose; near enough. What's called after a first shot that missed: which way, and with a long way to go. */

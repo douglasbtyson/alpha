@@ -7,8 +7,8 @@
  *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--table=4] [--still]
  *
  * `--right` is the share of stops it gets right. `--day` plays as if it were that day, by someone who
- * has flown before, so the day's planet has its own rule and route and Oo has tips to give (without
- * it, it's someone's very first flight). `--flights` more than one goes on with Free Flights, and
+ * has flown twice before, so the day's planet has its own rule and route, Oo has tips to give, and
+ * there's a Fix the Fib (without it, it's someone's very first flight). `--flights` more than one goes on with Free Flights, and
  * `--table` plays Lie to the Table after them, with that many people. `--still` turns Reduce Motion on,
  * and the pictures go in <folder>/shots. It needs Playwright and its browser (Claude Code's cloud sessions have both;
  * elsewhere: npm install --no-save playwright, then npx playwright install chromium). It ends with
@@ -28,6 +28,13 @@ const day = option("day", null);
 const deck = JSON.parse(readFileSync(fileURLToPath(new URL("../../mobile/src/lib/troolies/deck.json", import.meta.url)), "utf8"));
 // (Told the other way around, as those that come back sometimes are, a Troo or Lie has the opposite answer.)
 const claims = deck.claims.flatMap((s) => [s, { ...s, say: s.flip.say, troo: !s.troo }]);
+// The bits of each Fix the Fib as they're said, and which one is bent.
+const fibs = deck.claims
+  .filter((s) => s.fib)
+  .map((s) => {
+    const bits = s.fib.say.match(/\[[^\]]*\]/g).map((x) => x.slice(1, -1));
+    return { ...s, bits: bits.map((x) => x.split("|")[0]), bent: bits.findIndex((x) => x.includes("|")) };
+  });
 const shots = join(folder, "shots", [day ?? "first", option("size", "")].filter(Boolean).join("-"));
 mkdirSync(shots, { recursive: true });
 
@@ -46,7 +53,7 @@ if (day)
       }
     };
     const before = new Real(Real.parse(`${today}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
-    localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, days: { [before]: { score: 2100, lit: 2, grid: "🟢⚫" } }, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 0, rushRight: 0 }, flights: 1, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
+    localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, days: { [before]: { score: 2100, lit: 2, grid: "🟢⚫" } }, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 0, rushRight: 0 }, flights: 2, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
   }, day);
 const page = await context.newPage();
 const fingers = await context.newCDPSession(page);
@@ -134,6 +141,7 @@ function onScreen(text) {
     ["trio", find(deck.trios, (s) => [s.title, ...s.says.map((x) => x.text)])],
     ["warp", find(deck.warps, (s) => [s.say, "LOCK IN"])],
     ["guess", find(deck.guesses, (s) => [s.say, "LOCK IN"])],
+    ["fib", find(fibs, (s) => ["FIX THE FIB", ...s.bits])],
     ["claim", find(claims, (s) => [s.say])],
     ["boss", find(deck.bosses, (s) => [s.title, s.intro, "TAKE IT ON"])],
   ])
@@ -166,6 +174,21 @@ const play = {
     await tap(s.says[right() ? lie : (lie + 1) % 3].text);
     await wait(700);
     await shot("trio-hit");
+  },
+  async fib(s) {
+    // Sometimes at once; or a true bit first, and then the fib, or another true one.
+    const hit = (bit) => page.getByRole("button", { name: s.bits[bit], exact: true }).first().tap({ force: true, timeout: 3000 });
+    const others = s.bits.map((_x, i) => i).filter((i) => i !== s.bent);
+    const wins = right();
+    if (!wins || chance(0.4)) {
+      await hit(others[0]);
+      if (!(await until((t) => /One more tap/.test(t)))) throw new Error("it never gave a second tap");
+      await wait(500);
+      await shot("fib-true-bit");
+    }
+    await hit(wins ? s.bent : others[1]);
+    await wait(750);
+    await shot(wins ? "fib-fixed" : "fib-missed");
   },
   async warp() {
     await tap(/^LOCK IN/);
@@ -363,8 +386,9 @@ for (let flight = 1; flight <= Number(option("flights", "1")); flight++) {
   }
   await wait(2500);
   await shot("landed");
-  const [, score = "?", hit = "?", of = "?"] = (await words()).match(/([\d,]+) (\d) of (\d) right/) ?? [];
-  console.log(`flight ${flight}: ${flown.join(", ")}: ${score} points, ${hit} of ${of} right`);
+  // (The game's own lettering has its zeros drawn as an O.)
+  const [, score = "?", hit = "?", of = "?"] = (await words()).match(/([\dO,]+) (\d) of (\d) right/) ?? [];
+  console.log(`flight ${flight}: ${flown.join(", ")}: ${score.replace(/O/g, "0")} points, ${hit} of ${of} right`);
 }
 const people = Number(option("table", "0"));
 if (people) {

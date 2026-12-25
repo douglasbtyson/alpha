@@ -7,7 +7,7 @@ import { fitted, type LookId } from "../../lib/troolies/looks";
 import { unstranded } from "../../lib/troolies/quotes";
 import { commas } from "../../lib/troolies/share";
 import { TRICKS } from "../../lib/troolies/tricks";
-import type { Story, Trick } from "../../lib/troolies/types";
+import type { Part, Story, Trick } from "../../lib/troolies/types";
 import { useSciFi } from "../../lib/fonts";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
@@ -61,6 +61,8 @@ export interface About {
   text: string;
   troo?: boolean;
   ours?: boolean;
+  /** A Fix the Fib's sentence in its pieces: what was bent is struck out, and what's so stands next to it. */
+  parts?: readonly Part[];
 }
 
 /**
@@ -340,7 +342,7 @@ export function Reveal({
                   <View style={[styles.aboutRow, { paddingHorizontal: pad, paddingTop: put ? 18 : 13 }]}>
                     {about.troo === undefined ? null : <TruthMark troo={about.troo} size={19} />}
                     <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.aboutText, line(words.said, 1.3)]}>
-                      {unstranded(about.text)}
+                      {about.parts ? <Mended parts={about.parts} color={color} /> : unstranded(about.text)}
                       {about.ours ? <Text style={{ color: mix(N.hue.violet, "#ffffff", 0.4), fontWeight: "800" }}>{"  Oo made that up."}</Text> : null}
                     </Text>
                   </View>
@@ -428,6 +430,23 @@ function How({ trick, size, named }: { trick: Trick; size: number; /** Its name 
 function Unfold({ still, children }: { still: boolean; children: ReactNode }) {
   const v = useArrive(still, 120, 300);
   return <Animated.View style={{ marginTop: 5, opacity: v }}>{children}</Animated.View>;
+}
+
+/** A Fix the Fib's sentence, mended: the fib struck out, and in its place, brighter than the rest, how it really goes. */
+function Mended({ parts, color }: { parts: readonly Part[]; color: string }) {
+  return (
+    <>
+      {parts.map((p, i) =>
+        p.fib === undefined ? (
+          p.text
+        ) : (
+          <Text key={i}>
+            <Text style={{ color: withAlpha(LIE, 0.9), textDecorationLine: "line-through" }}>{p.fib}</Text> <Text style={{ color: mix(color, "#ffffff", 0.25), fontWeight: "900" }}>{p.text}</Text>
+          </Text>
+        ),
+      )}
+    </>
+  );
 }
 
 /** Something that was said, to read again: with the mark of what it was, the true story behind it, and whether it's the one you picked. */

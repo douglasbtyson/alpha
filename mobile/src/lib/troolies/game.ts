@@ -13,6 +13,8 @@ export const SCORE = {
   claim: 100,
   /** Pop the Lie. */
   trio: 200,
+  /** Fix the Fib: half of it on the second tap. */
+  fib: 200,
   /** Time Warp: the most for being close, and for the exact year. */
   warp: 300,
   warpExact: 500,
@@ -26,7 +28,7 @@ export const SCORE = {
   /** The Big One's questions. The first two both right, and the bomb can be thrown without the last. */
   bossAsks: 3,
   /** A gold star, by how many Troo or Lies you've held it past: right, it adds this, whatever the streak; wrong, it burns. */
-  star: [400, 700, 1000, 1500],
+  star: [400, 800, 1500],
   /** What's left of an answer's points when Oo told you it. (A bluff you saw through costs nothing.) */
   asked: 0.5,
   /** Each sphere still lit at the end. */
@@ -68,6 +70,9 @@ export function warpAlmost(off: number, span: number): boolean {
   return !warpClose(off, span) && Math.abs(off) <= warpReach(span) + Math.max(1, Math.floor(warpReach(span) / 4));
 }
 
+/** What finding a fib pays: half on the second tap. */
+export const fibPoints = (tap: 1 | 2): number => SCORE.fib / tap;
+
 /** One answer on a flight. */
 export interface Mark {
   id: string;
@@ -77,7 +82,7 @@ export interface Mark {
   points: number;
   /** For The Big One, how many of its three questions were right. */
   hits?: number;
-  /** For Time Warp, how many years off. For Ballpark, 0 on the nose, or else which shot it was (1 or 2). */
+  /** For Time Warp, how many years off. For Ballpark, 0 on the nose, or else which shot it was (1 or 2). For Fix the Fib, which tap it was. */
   off?: number;
   /** A gold star was on it. */
   gold?: boolean;
@@ -116,7 +121,7 @@ export interface Run {
   marks: Mark[];
   /** The Big One, while it's under way. */
   part: Part | null;
-  /** What was locked in at the stop you're at, on a dial that's still running on to its answer: a Time Warp's year, a Ballpark's one or two numbers. (Leaving and coming back isn't another shot.) */
+  /** What was locked in at the stop you're at, on a dial that's still running on to its answer: a Time Warp's year, a Ballpark's one or two numbers. On a Fix the Fib, the first tap, counting its pieces from 1, once it has missed. (Leaving and coming back isn't another shot.) */
   locked: number[];
   /** The gold stars still in hand, and the stops the others were put on. */
   stars: number;

@@ -56,6 +56,27 @@ export interface Claim extends Told {
   flip?: { say: string; punch?: string; trick?: Trick; sounds?: number };
   /** This is that telling, of this story. */
   flipped?: Claim;
+  /** The same story as a Fix the Fib (`asFib`, fib.ts): one sentence, its bits in brackets, and in the bent one what's said and what's so: "In 1987, [sea lions|killer whales] near [Seattle]…"; and a punch line of its own where the story's wouldn't follow. */
+  fib?: { say: string; punch?: string };
+}
+
+/** A piece of a Fix the Fib's sentence: plain words, or one of its bits, which can be tapped. */
+export interface Part {
+  text: string;
+  bit?: boolean;
+  /** Only on the bent bit: what's said in place of `text`. */
+  fib?: string;
+}
+
+/** Fix the Fib: a true sentence with one bit of it bent. It's a Troo or Lie's story told another way, and one star with it. */
+export interface Fib extends Told {
+  kind: "fib";
+  /** The whole sentence as it really goes, and the same in its pieces. */
+  say: string;
+  parts: readonly Part[];
+  level: 1 | 2 | 3;
+  /** The Troo or Lie whose story it is. */
+  of: Claim;
 }
 
 /** Pop the Lie: one story, two true statements and one lie. */
@@ -118,7 +139,7 @@ export interface Boss extends Told {
   dare: { at: 0 | 1 | 2; ask: string };
 }
 
-export type Story = Claim | Trio | Warp | Guess | Boss;
+export type Story = Claim | Fib | Trio | Warp | Guess | Boss;
 export type StopKind = Story["kind"];
 
 export interface Deck {

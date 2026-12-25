@@ -16,6 +16,7 @@ import { BallparkRound } from "./BallparkRound";
 import { BossRound } from "./BossRound";
 import { ClaimRound } from "./ClaimRound";
 import { feel } from "./feel";
+import { FibRound } from "./FibRound";
 import { Hud, type Note } from "./Hud";
 import { GOLD, sciFi, numerals } from "./look";
 import { glide, useArrive, useLater } from "./motion";
@@ -280,6 +281,7 @@ function whispered(run: Run): Told | null {
 type RoundCommon = Omit<Parameters<typeof ClaimRound>[0], "story">;
 function Round({ story, ...rest }: RoundCommon & { story: Story }) {
   if (story.kind === "claim") return <ClaimRound story={story} {...rest} />;
+  if (story.kind === "fib") return <FibRound story={story} {...rest} />;
   if (story.kind === "trio") return <TrioRound story={story} {...rest} />;
   if (story.kind === "warp") return <WarpRound story={story} {...rest} />;
   if (story.kind === "guess") return <BallparkRound story={story} {...rest} />;

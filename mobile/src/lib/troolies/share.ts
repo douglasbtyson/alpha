@@ -5,6 +5,7 @@
  * (`answerText`). No React Native imports, so it is unit-tested.
  */
 import { commas, counted, inWords } from "./ballpark";
+import { bent, fibIn } from "./fib";
 import { dayInText } from "./flight";
 import type { Run } from "./game";
 import type { Claim, Story } from "./types";
@@ -13,11 +14,17 @@ export { commas };
 
 const NO_PEEKING = "Take a guess. No looking it up!";
 
+/** In quotes: with single ones inside, where it has quotes of its own; and at the end of a sentence. */
+const quoted = (text: string) => `“${text.replace(/“/g, "‘").replace(/”/g, "’")}”`;
+const ending = (text: string) => quoted(/[.”]$/.test(text) ? text : `${text}.`);
+
 /** A story as a question, its answer nowhere in it. */
 function question(s: Story): string {
   switch (s.kind) {
     case "claim":
       return `Troo or lie?\n“${s.say}”`;
+    case "fib":
+      return `One bit of this is a lie. Which one?\n${quoted(bent(s.parts))}`;
     case "warp":
       return `What year was this?\n“${s.say}”`;
     case "guess":
@@ -31,7 +38,8 @@ function question(s: Story): string {
 
 /** One story to stump a friend with. */
 export function askText(s: Story): string {
-  return `${s.emoji} ${question(s)}\n\n${NO_PEEKING}`;
+  // (A Fix the Fib's own emoji is of what's so: a dancer, where it says they were laughing.)
+  return `${s.kind === "fib" ? "🔧" : s.emoji} ${question(s)}\n\n${NO_PEEKING}`;
 }
 
 /** Once they've guessed: the answer, the true story, and the page that settles it. */
@@ -43,6 +51,10 @@ function answerOf(s: Story): string {
   switch (s.kind) {
     case "claim":
       return s.troo ? "It’s TROO." : "It’s a LIE.";
+    case "fib": {
+      const { said, so } = fibIn(s.parts);
+      return `The lie was ${ending(said)} It’s really ${ending(so)}`;
+    }
     case "warp":
       return `It was ${s.year}.`;
     case "guess":
@@ -56,13 +68,13 @@ function answerOf(s: Story): string {
   }
 }
 
-/** The story of a flight for friends to try: the first Troo or Lie, Time Warp or Ballpark that got you, or the hardest one that didn't. */
+/** The story of a flight for friends to try: the first one that got you, or the hardest one that didn't (not a Pop the Lie or a Big One: too much to read for somebody who hasn't heard of the game). */
 export function dareOf(run: Pick<Run, "stops" | "marks">): { story: Story; got: boolean } | null {
   const short = run.marks.flatMap((m, i) => {
     const story = run.stops[i];
     return story && story.kind !== "trio" && story.kind !== "boss" ? [{ story, got: !m.ok }] : [];
   });
-  const hard = (s: Story) => (s.kind === "claim" ? s.level : 1);
+  const hard = (s: Story) => (s.kind === "claim" || s.kind === "fib" ? s.level : 1);
   return short.find((x) => x.got) ?? short.sort((a, b) => hard(b.story) - hard(a.story))[0] ?? null;
 }
 
