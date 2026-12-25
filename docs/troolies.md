@@ -307,6 +307,9 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
   a second is given only the statements, without the answers, and looks each one up for itself. Only
   what both agree on, and what the second finds fit for all ages, gets in; a story's page has to have
   come up in the searches.
+- **They're written by the same rules as the built-in ones**: the first Claude is told what readers liked in a
+  punch line, that a lie gets the same odd details as a true one, that the emoji never shows the ending, and
+  to give each of a trio's true statements its own `note`.
 - **What it costs**: up to about 12 cents a look-up, nearly all of it searches (a cent each, at most 5
   and then 7), at most once every `TROONOOZ_TROOLIES_HOURS` (20; `0` turns it off), and only while
   someone plays: when the game is opened, and when HQ is opened within three days of a game. One

@@ -41,6 +41,7 @@ export const TROOLIES_LIMITS = {
   story: 200,
   title: 34,
   text: 82,
+  note: 64,
   sourceName: 36,
 } as const;
 
@@ -72,7 +73,8 @@ export interface WeekClaim extends WeekStory {
 /** Pop the Lie: two true statements and one lie about the same story. */
 export interface WeekTrio extends WeekStory {
   title: string;
-  says: { text: string; lie?: true }[];
+  /** `note`: what's behind a true one, in a few words. */
+  says: { text: string; lie?: true; note?: string }[];
   trick: (typeof TRICKS)[number];
 }
 
@@ -84,10 +86,14 @@ export interface Week {
 export const TROOLIES_TOOL = "list_rounds";
 export const CHECK_TOOL = "give_verdicts";
 
-const emoji = z.string().describe('One emoji that pictures it: "🦝", "🚀". Just the emoji.');
+const emoji = z.string().describe('One emoji that pictures what it\'s about, never how it ends (no 🚫, and no 🤖 on a video that turns out to be AI\'s): "🦝", "🚀". Just the emoji.');
 const topic = z.enum(TOPICS).describe('What it\'s about. "photos" is for pictures and videos, "nature" for animals, weather and Earth, "culture" for movies, music and sports, "money" for brands, shopping and scams.');
 const level = z.number().describe("1: most people get it right. 2: a coin flip. 3: fools most people. Mostly 2 and 3.");
-const punch = z.string().describe('The bold line when the answer shows: a small surprise or a dry joke, under 48 characters ("He slept it off. No charges."). Never an insult, never "you were fooled".');
+const punch = z
+  .string()
+  .describe(
+    'The bold line when the answer shows, under 48 characters: one new, everyday detail told with a straight face ("He slept it off. No charges."). Not a second "no", not the answer said again, not a pun for its own sake, and nobody and nothing the statement hasn\'t mentioned. Never an insult, never "you were fooled".',
+  );
 const story = z.string().describe("The true story in one or two short sentences, under 170 characters. For a lie, what's true instead, and where it came from if that's the fun part.");
 const sourceName = z.string().describe('Who settles it, short: "AP News", "NASA", "Snopes".');
 const sourceUrl = z.string().describe("The page that settles it, exactly as it appeared in your search results.");
@@ -113,7 +119,13 @@ const ClaimInput = z.object({
 const TrioInput = z.object({
   title: z.string().describe('What the three statements are about, under 30 characters: "The Louvre jewel heist".'),
   statements: z
-    .array(z.object({ text: z.string().describe("One statement about the story, a full sentence under 72 characters that makes sense by itself."), lie: z.boolean() }))
+    .array(
+      z.object({
+        text: z.string().describe("One statement about the story, a full sentence under 72 characters that makes sense by itself."),
+        lie: z.boolean(),
+        note: z.string().nullish().describe('For a true one: what\'s behind it, in a few words under 60 characters ("His name was The Unknown."). null for the lie: the punch line and the story tell that one.'),
+      }),
+    )
     .describe("Exactly three: two true, one a lie, all sounding equally wild. The lie in a different place each time."),
   trick,
   punch,
@@ -147,8 +159,9 @@ Rules:
 - Each statement makes sense to someone who hasn't read the news: say who or what, and where, in it.
 - The best true ones sound made up. The best lies are ones most people would believe. About half and half.
 - Leave out ${KEEP_OUT}. Public figures only for light things.
+- The words don't give the answer away: a lie gets the same odd, exact details as a true one, and "first", "only" and "officially" don't turn up only in lies.
 - Kind: never make fun of people who believed it. Most of us did.
-- The source is a page from your search results that really says it: the original (NASA, a museum, the company), a news agency or big outlet, or a fact-checker. Never make up a round or a link: list fewer rather than guess.
+- The source is a page from your search results that really says it: the original (NASA, a museum, the company), a news agency or big outlet, or a fact-checker. The punch line, the story and the notes say only what it says. Never make up a round or a link: list fewer rather than guess.
 - Plain, vivid, short American English, like a witty friend, not a textbook. Never use the word "viral" (say "widely shared") or "debunked", and no long dashes.
 - When you're done searching, call the tool once with everything. Don't write anything else.`;
 
@@ -265,10 +278,10 @@ export function cleanWeek(input: unknown, ledger: Pick<UrlLedger, "has">, day: s
   const trios: WeekTrio[] = [];
   for (const r of each(lists.trios, TrioInput)) {
     const title = fit(r.title, TROOLIES_LIMITS.title);
-    const says = r.statements.map((s) => ({ text: fit(s.text, TROOLIES_LIMITS.text), lie: s.lie }));
+    const says = r.statements.map((s) => ({ text: fit(s.text, TROOLIES_LIMITS.text), lie: s.lie, note: s.lie ? null : fit(s.note ?? "", TROOLIES_LIMITS.note) }));
     if (!title || says.length !== 3 || says.some((s) => !s.text) || says.filter((s) => s.lie).length !== 1) continue;
     const base = told(r, title);
-    if (base) trios.push({ ...base, title, says: says.map((s) => (s.lie ? { text: s.text!, lie: true as const } : { text: s.text! })), trick: r.trick });
+    if (base) trios.push({ ...base, title, says: says.map((s) => ({ text: s.text!, ...(s.lie ? { lie: true as const } : {}), ...(s.note ? { note: s.note } : {}) })), trick: r.trick });
   }
   return { claims, trios };
 }
@@ -376,7 +389,11 @@ export function demoWeek(day: string): Week {
       {
         id: weekId("sample venus trio", day),
         title: "Venus, our odd neighbor",
-        says: [{ text: "Its clouds are made of sulfuric acid." }, { text: "It has two small moons.", lie: true }, { text: "It spins backward compared with most planets." }],
+        says: [
+          { text: "Its clouds are made of sulfuric acid.", note: "Too thick to see the ground through." },
+          { text: "It has two small moons.", lie: true },
+          { text: "It spins backward compared with most planets.", note: "The Sun comes up in the west." },
+        ],
         trick: "madeup",
         emoji: "🌋",
         topic: "space",

@@ -119,6 +119,16 @@ describe("Troolies' stories of the week", () => {
     expect(week.trios[0]).toMatchObject({ title: "The runaway kangaroo", trick: "stretched", says: [{ text: "It got out of its pen on a farm in Ohio." }, { text: "It boarded a city bus by itself.", lie: true }, { text: "Police caught it with a bag of apples." }] });
   });
 
+  it("keeps what's behind the two true ones, never a note on the lie, and drops one too long without its round", () => {
+    const noted = (notes: (string | null | undefined)[]) => ({ statements: trio().statements.map((s, i) => ({ ...s, ...(notes[i] === undefined ? {} : { note: notes[i] }) })) });
+    const says = (notes: (string | null | undefined)[]) => cleanWeek({ trios: [trio(noted(notes))] }, ledger, "2026-12-24").trios[0]!.says.map((s) => s.note);
+    expect(says(["It had been out for “three” days.", "It never did.", "Green ones."])).toEqual(['It had been out for "three" days.', undefined, "Green ones."]);
+    expect(says([null, null, undefined])).toEqual([undefined, undefined, undefined]);
+    expect(says(["a".repeat(TROOLIES_LIMITS.note + 1), null, "Green ones."])).toEqual([undefined, undefined, "Green ones."]);
+    // The second look is asked about the statements alone.
+    const week = cleanWeek({ trios: [trio(noted(["Three days out.", null, null]))] }, ledger, "2026-12-24");
+    expect(checkInstruction(statementsOf(week), "2026-12-24")).not.toContain("Three days out");
+  });
   it("leaves out a round with a page nobody saw, a line too long for the screen, two lies, or one the game has had, and only that round", () => {
     const week = cleanWeek(
       {

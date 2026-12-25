@@ -29,7 +29,7 @@ describe("Troolies' stories from the server", () => {
         trios: [
           {
             title: long(TROOLIES_LIMITS.title),
-            statements: [0, 1, 2].map((i) => ({ text: long(TROOLIES_LIMITS.text), lie: i === 1 })),
+            statements: [0, 1, 2].map((i) => ({ text: long(TROOLIES_LIMITS.text), lie: i === 1, note: long(TROOLIES_LIMITS.note) })),
             trick: "ai",
             punch: "P.",
             story: "S.",
@@ -47,6 +47,7 @@ describe("Troolies' stories from the server", () => {
     const read = parseFresh(longest);
     expect(read.claims).toHaveLength(1);
     expect(read.trios).toHaveLength(1);
+    expect(read.trios[0]!.says.map((s) => s.note?.length)).toEqual([TROOLIES_LIMITS.note, undefined, TROOLIES_LIMITS.note]);
   });
 
   it("sets its lines with a typesetter's quotes", () => {
