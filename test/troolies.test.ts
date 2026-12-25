@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   agreedWeek,
+  asPlayed,
   borneOut,
   CHECK_SYSTEM,
   CHECK_TOOL,
@@ -25,6 +26,7 @@ import {
   TROOLIES_TOOL,
   weekId,
   weekParams,
+  type Week,
 } from "../src/analysis/troolies.js";
 import { TROOLIES_KEPT, TrooliesKeeper } from "../src/server/troolies.js";
 import { message, scripted, testConfig } from "./helpers.js";
@@ -93,6 +95,13 @@ const bigOne = (over: Record<string, unknown> = {}) => ({
   source_url: "https://petapixel.com/wolf",
   ...over,
 });
+
+/** The same with all four of the questions that are asked for: this one third, before the best one. */
+const FOURTH = { ask: "How did the hunt end?", right: "He was caught after nine days", wrong: "He walked back in by himself", because: "He'd gotten a little thinner." };
+const four = (over: Record<string, unknown> = {}, ...questions: Record<string, unknown>[]) => {
+  const [one, two, three] = bigOne().questions;
+  return bigOne({ questions: questions.length ? questions : [one, two, FOURTH, { ...three, ask: "Where did the photo of him in the city come from?" }], ...over });
+};
 
 /** The pages these rounds rest on, as a search would bring them up. */
 const PAGES = ["https://apnews.com/raccoon", "https://www.smithsonianmag.com/oarfish", "https://www.nbcnews.com/kangaroo", "https://petapixel.com/wolf"];
@@ -219,12 +228,58 @@ describe("Troolies' stories of the week", () => {
     expect([...ways].sort()).toEqual(["001", "010", "011", "100", "101", "110"]);
   });
 
+  it("writes a Big One with a question to spare, and plays the three that hold up", () => {
+    const answers = (week: Week) => week.bosses.map((b) => b.steps.map((q) => q.options[q.right]));
+    const [dug, texted, caught, man] = four().questions.map((q) => (q as { right: string }).right.replace(/\.$/, "")) as [string, string, string, string];
+    const week = cleanWeek({ big_one: four() }, ledger, "2026-12-24");
+    expect(answers(week)).toEqual([[dug, texted, caught, man]]);
+    // All four hold up: the first and the best one, which comes last, are always among the three.
+    expect(answers(asPlayed(week))).toEqual([[dug, caught, man]]);
+    expect(asPlayed(cleanWeek({ big_one: bigOne() }, ledger, "2026-12-24"))).toEqual(cleanWeek({ big_one: bigOne() }, ledger, "2026-12-24"));
+    // Whichever three are left, their right answers never all stand on one side.
+    for (let i = 0; i < 60; i++) {
+      const { steps } = cleanWeek({ big_one: four({ title: `Wolf number ${i}000` }) }, ledger, "2026-12-24").bosses[0]!;
+      expect(steps.map((q) => q.right as number).reduce((a, b) => a + b, 0)).toBe(2);
+    }
+    // One that doesn't fit its button, or that the intro has given away, is left out; two of them take the story along.
+    const long = { ...FOURTH, right: "He was caught after nine long days of hiding" };
+    const [one, two, three, last] = four().questions;
+    expect(answers(cleanWeek({ big_one: four({}, one!, two!, long, last!) }, ledger, "2026-12-24"))).toEqual([[dug, texted, man]]);
+    const told = "In 2026 a wolf got out of a zoo, and a man playing with AI made a photo of him.";
+    expect(answers(cleanWeek({ big_one: four({ intro: told }) }, ledger, "2026-12-24"))).toEqual([[dug, texted, caught]]);
+    expect(cleanWeek({ big_one: four({ intro: told }, one!, two!, long, last!) }, ledger, "2026-12-24").bosses).toEqual([]);
+
+    // The second look can't settle one of them, or says it's the other answer: the story stays without it.
+    const statements = statementsOf(week);
+    const good = statements.map((s) => s.want as string);
+    const say = (list: string[], fits: (i: number) => boolean = () => true) => ({ verdicts: list.map((verdict, i) => ({ n: i + 1, verdict, because: "A page says so.", fits: fits(i) })) });
+    const but = (...at: number[]) => good.map((v, i) => (at.includes(i) ? "unclear" : v));
+    expect(statements).toHaveLength(5);
+    expect(answers(agreedWeek(week, statements, say(good)).week)).toEqual([[dug, texted, caught, man]]);
+    const some = agreedWeek(week, statements, say(but(2)));
+    expect(answers(some.week)).toEqual([[dug, caught, man]]);
+    expect(some.dropped).toHaveLength(1);
+    expect(some.rejected).toEqual([]);
+    // Two of them, what sets it up, or one that isn't for a light game: it goes, and isn't written again.
+    for (const off of [say(but(2, 4)), say(but(0)), say(good, (i) => i !== 3)]) expect(agreedWeek(week, statements, off)).toMatchObject({ week: { bosses: [] }, rejected: ["The great wolf hunt"] });
+
+    // And the third look: what its page doesn't bear out goes as well, while there are three without it.
+    const lines = toldLines(week);
+    const read = (...no: number[]) => ({ readings: lines.map((_, i) => ({ n: i + 1, reading: no.includes(i) ? "no" : "yes", because: "It says otherwise." })) });
+    expect(answers(borneOut(week, lines, read(0)).week)).toEqual([[texted, caught, man]]);
+    expect(borneOut(week, lines, read(0)).rejected).toEqual([]);
+    for (const no of [read(0, 1), read(4)]) expect(borneOut(week, lines, no)).toMatchObject({ week: { bosses: [] }, rejected: ["The great wolf hunt"] });
+    // One after the other: what the second look left out is no longer there for the third to read.
+    expect(toldLines(some.week).map((x) => x.step)).toEqual([0, 1, 2, undefined]);
+    expect(borneOut(some.week, toldLines(some.week), read(1)).week.bosses).toEqual([]);
+  });
+
   it("leaves out a Big One that isn't whole, doesn't fit its buttons, or gives an answer away before it's asked", () => {
     const kept = (over: Record<string, unknown>) => cleanWeek({ big_one: bigOne(over) }, ledger, "2026-12-24").bosses.length;
     const with3 = (over: Record<string, unknown>) => ({ questions: [...bigOne().questions.slice(0, 2), { ...bigOne().questions[2], ...over }] });
     expect(kept({})).toBe(1);
     expect(kept({ questions: bigOne().questions.slice(0, 2) })).toBe(0);
-    expect(kept({ questions: [...bigOne().questions, bigOne().questions[0]] })).toBe(0);
+    expect(kept({ questions: [...bigOne().questions, bigOne().questions[0]] })).toBe(1); // (The fourth has been told: it goes by itself.)
     expect(kept({ source_url: "https://nowhere.example/x" })).toBe(0);
     expect(kept({ intro: "x".repeat(TROOLIES_LIMITS.intro + 1) })).toBe(0);
     expect(kept(with3({ right: "A photographer with an extraordinarily long lens" }))).toBe(0);
@@ -409,6 +464,13 @@ describe("Troolies' stories of the week", () => {
     expect(String(good.calls[0]!.messages[0]!.content)).toContain("Write one Big One too");
     expect(found.week.bosses.map((b) => b.title)).toEqual(["The great wolf hunt"]);
     expect(found.week.claims).toHaveLength(1);
+    // Of four questions that all held up, the game gets three; and it gets three when the third look fails.
+    const sided = cleanWeek({ big_one: four() }, ledger, "2026-12-24").bosses[0]!.steps.map((q): [string] => [q.right ? "second" : "first"]);
+    for (const last of [[readings()], []]) {
+      const { week, unread } = await findWeek(testConfig(), scripted([listed([claim()], [], four()), verdicts(["true"], ["true"], ...sided), ...last]).streamer, [], now, { boss: true });
+      expect(week.bosses[0]!.steps.map((q) => q.ask)).toEqual(["How did Neukgu the wolf get out?", "How did the hunt end?", "Where did the photo of him in the city come from?"]);
+      expect(unread === null).toBe(last.length > 0);
+    }
     const bad = await findWeek(testConfig(), look("yes", "yes", "no", "yes", "yes").streamer, [], now, { boss: true });
     expect(bad.week).toMatchObject({ bosses: [], claims: [{ say: claim().say }] });
     expect(bad.rejected).toEqual(["The great wolf hunt"]);

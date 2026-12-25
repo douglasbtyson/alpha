@@ -51,6 +51,9 @@ export const TROOLIES_LIMITS = {
   text: 82,
   note: 64,
   sourceName: 36,
+  /** A Big One's questions: how many one look-up writes, since not every one holds up, and how many the game plays. */
+  questions: 4,
+  steps: 3,
   /** A Big One's own lines: what sets it up, a question, an answer (which goes on a small button) and its longest word, what's said after, and how it all turned out. */
   intro: 130,
   ask: 90,
@@ -101,7 +104,7 @@ export interface WeekTrio extends WeekStory {
   ours?: true;
 }
 
-/** A Big One: one story in three questions, each with two answers. */
+/** A Big One: one story in three questions, each with two answers. (Until the last look has read it there may be a fourth, in case one doesn't hold up: `asPlayed`.) */
 export interface WeekBoss extends Omit<WeekStory, "level"> {
   title: string;
   /** What sets it up, all of it true. */
@@ -190,15 +193,15 @@ const BigOneInput = z.object({
   questions: z
     .array(
       z.object({
-        ask: z.string().describe("The question, under 85 characters."),
+        ask: z.string().describe("The question, under 85 characters, that makes sense right after the intro even when the others are left out."),
         right: z.string().describe("The right answer, under 32 characters, in short words: it goes on a small button."),
         wrong: z.string().describe("The wrong answer, about as long and just as easy to believe: something that could well have happened. A \"nobody,\" a \"nowhere\" or a \"no\" gives itself away."),
         because: z.string().describe("What's said once it's answered, under 125 characters: why that's so, with one detail worth telling."),
       }),
     )
-    .describe("Exactly three, in the order they're asked."),
+    .describe("Exactly four, in the order they're asked, the best one last. The game plays three of them."),
   punch,
-  story: z.string().describe("How it all turned out, in one or two short sentences under 220 characters, with something the three answers haven't said yet."),
+  story: z.string().describe("How it all turned out, in one or two short sentences under 220 characters, with something the answers haven't said yet."),
   emoji,
   props,
   topic,
@@ -268,23 +271,26 @@ Rules:
 - Open each page once: several lines can rest on the same one. Then call the tool once, with a reading for every line. Don't write anything else.`;
 
 /** What a Big One takes, told to a look-up that writes one too. What it says comes from what test players found in the built-in ones (docs/troolies.md). */
-const BIG_ONE = `Write one Big One too. It ends a flight: one story, told in three questions. Pick what people have been talking about the most lately and getting wrong, or a true story with a twist nobody sees coming, and nothing the other rounds are about. One finished, to show how it goes:
+const BIG_ONE = `Write one Big One too. It ends a flight: one story, told in questions. Write four of them: the game leaves out one that doesn't hold up, and plays three. Pick what people have been talking about the most lately and getting wrong, or a true story with a twist nobody sees coming, and nothing the other rounds are about. One finished, to show how it goes:
 
 <example>
 Title: The great wolf hunt
 Intro: In April 2026, a young wolf slipped out of a zoo in South Korea, and a whole city went looking for him.
 1. How did Neukgu the wolf get out? Right: He dug a hole under the fence. Wrong: He learned to open the gate. Because: The two-year-old dug his way out of his enclosure in the city of Daejeon on April 8.
-2. Then a photo showed him trotting through a city intersection. What did the city do? Right: Texted a warning to residents. Wrong: Closed downtown for a day. Because: An emergency text went out saying he was nearby. The photo was even shown at a press briefing.
-3. And where did that photo come from? Right: A man playing around with AI. Wrong: A taxi's dashboard camera. Because: A man told police he made it "just for fun." They said it slowed the search down.
+2. A photo showed him trotting through a city intersection. What did the city do? Right: Texted a warning to residents. Wrong: Closed downtown for a day. Because: An emergency text went out saying he was nearby. The photo was even shown at a press briefing.
+3. How did the hunt end? Right: He was caught after nine days. Wrong: He walked back in by himself. Because: He'd gotten a little thinner. Nobody brings you dinner out there.
+4. Where did the photo of him in a city intersection come from? Right: A man playing around with AI. Wrong: A taxi's dashboard camera. Because: A man told police he made it "just for fun." They said it slowed the search down.
 Punch: The wolf was real. The photo wasn't.
-Story: More than 300 people joined the hunt. After nine days on the run, the real Neukgu was caught and went home to the zoo.
+Story: More than 300 people had joined the hunt. Neukgu went home to the zoo, and the man behind the picture was arrested.
 </example>
 
-- The three questions go deeper into the story one after another, and the best one comes last. Nothing said before a question gives its answer away: not the title, not the intro, not what's said after an earlier one.
+- The questions go deeper into the story one after another, and the best one comes last. Any of the others may be left out, so each makes sense right after the intro ("that photo" won't do if nobody has heard of it yet).
+- Nothing said before a question gives its answer away: not the title, not the intro, not what's said after an earlier one. When the intro says visitors keep asking for the hot springs, "What did the website promise them?" is no question anymore.
 - Someone who hasn't read about it can't tell the two answers apart: about the same length, in the same voice, and the wrong one as good a story as the right one. Someone who looks it up can: one is plainly right, and the other plainly wrong.
-- Ask how, why, who, where it came from or what happened next, not for a bare number, date or name, and never what can be answered with yes or no.
+- Ask how, why, who, where it came from or what happened next, not for a bare number, date or name, and never what can be answered with yes or no. Every answer is something you'd tell a friend, never a line from a press release.
 - No answer hedges ("Probably not", "There's no proof it did"): players know that the careful one is the right one. Ask about something that can be said flat out.
-- If no story this week is worth three questions, or you can't settle all three with pages you found, leave it out (null).`;
+- Read it all once more before you hand it in, from the title down, the way a player gets it: is there an answer you could give because you'd already been told?
+- If no story this week is worth four questions, or you can't settle them with pages you found, leave it out (null).`;
 
 /** What to look for: this week's rounds, none of them about something the game has had lately (`have`), and, if it's time for one, a Big One (`boss`). */
 export function trooliesInstruction(today: string, have: readonly string[] = [], boss = false): string {
@@ -403,8 +409,8 @@ function answer(raw: string): string | null {
   return s && s.split(/\s+/).every((w) => [...w].length <= TROOLIES_LIMITS.word) ? s : null;
 }
 
-/** Where a Big One's three right answers fall, left (0) and right (1): never all on one side. */
-const SIDES = ["001", "010", "011", "100", "101", "110"].map((s) => [...s].map(Number) as (0 | 1)[]);
+/** Where the right answers of a Big One's four questions fall, left (0) and right (1): two on each side, so whichever three are played, they're never all on one. */
+const SIDES = ["0011", "0101", "0110", "1001", "1010", "1100"].map((s) => [...s].map(Number) as (0 | 1)[]);
 /** Which of those a story has: always the same for the same one. */
 const sidesFor = (id: string) => SIDES[[...id].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7) % SIDES.length]!;
 
@@ -423,7 +429,7 @@ export function givenAway({ ask, right, wrong }: { ask: string; right: string; w
   return own.length > 0 && own.every((w) => said.has(w));
 }
 
-/** The rounds Claude wrote, checked: each whole, each line fitting its place, settled by a page the searches surfaced, none the game has had lately, and no Big One that gives an answer away before it's asked. */
+/** The rounds Claude wrote, checked: each whole, each line fitting its place, settled by a page the searches surfaced, and none the game has had lately. A Big One goes without a question that doesn't fit, or whose answer has been given away before it's asked, as long as there are three without it. */
 export function cleanWeek(input: unknown, ledger: Pick<UrlLedger, "has">, day: string, have: readonly string[] = []): Week {
   const lists = (input && typeof input === "object" ? input : {}) as { claims?: unknown; trios?: unknown; big_one?: unknown };
   const taken = new Set(have.map(key));
@@ -463,13 +469,13 @@ export function cleanWeek(input: unknown, ledger: Pick<UrlLedger, "has">, day: s
     const title = fit(r.title, TROOLIES_LIMITS.title);
     const intro = fit(r.intro, TROOLIES_LIMITS.intro);
     let before = `${title} ${intro}`;
-    const asked = r.questions.flatMap((q) => {
+    const asked = r.questions.slice(0, TROOLIES_LIMITS.questions).flatMap((q) => {
       const [ask, right, wrong, because] = [fit(q.ask, TROOLIES_LIMITS.ask), answer(q.right), answer(q.wrong), fit(q.because, TROOLIES_LIMITS.because)];
       if (!ask || !right || !wrong || !because || key(right) === key(wrong) || givenAway({ ask, right, wrong }, before)) return [];
       before += ` ${ask} ${right} ${because}`;
       return [{ ask, right, wrong, because }];
     });
-    if (!title || !intro || r.questions.length !== 3 || asked.length !== 3) continue;
+    if (!title || !intro || asked.length < TROOLIES_LIMITS.steps) continue;
     const base = told(r, title, TROOLIES_LIMITS.bossStory);
     if (!base) continue;
     const sides = sidesFor(base.id);
@@ -490,6 +496,8 @@ export interface Statement {
   want: "true" | "false" | "first" | "second";
   /** It's the line that sets a trio up: one that doesn't hold up goes, and the round stays. */
   setup?: true;
+  /** It's one of a Big One's questions (which one): one that doesn't hold up goes, and the round stays while there are three left. */
+  step?: number;
 }
 
 /** Everything the week's rounds ask about, and what sets a trio or a Big One up. */
@@ -498,7 +506,7 @@ export function statementsOf(week: Week): Statement[] {
   return [
     ...week.claims.map((c) => ({ id: c.id, about: null, text: c.say, want: said(c.troo) })),
     ...week.trios.flatMap((t) => [...(t.setup ? [{ id: t.id, about: t.title, text: t.setup, want: said(true), setup: true as const }] : []), ...t.says.map((s) => ({ id: t.id, about: t.title, text: s.text, want: said(!s.lie) }))]),
-    ...week.bosses.flatMap((b) => [{ id: b.id, about: b.title, text: b.intro, want: said(true) }, ...b.steps.map((q) => ({ id: b.id, about: b.title, text: q.ask, options: q.options, want: q.right ? ("second" as const) : ("first" as const) }))]),
+    ...week.bosses.flatMap((b) => [{ id: b.id, about: b.title, text: b.intro, want: said(true) }, ...b.steps.map((q, step) => ({ id: b.id, about: b.title, text: q.ask, options: q.options, want: q.right ? ("second" as const) : ("first" as const), step }))]),
   ];
 }
 
@@ -526,9 +534,9 @@ export function checkParams(config: Config, statements: readonly Statement[], no
 }
 
 /**
- * The rounds both looks agree on, every statement of them; why each of the others was left out
- * (`dropped`, for the log); and what those were, so they aren't written again (`rejected`: only what
- * the second look spoke against, not what it said nothing about).
+ * The rounds both looks agree on, every statement of them (a Big One may do without a question); why
+ * each of the others was left out (`dropped`, for the log); and what those were, so they aren't written
+ * again (`rejected`: only what the second look spoke against, not what it said nothing about).
  */
 export function agreedWeek(week: Week, statements: readonly Statement[], input: unknown): { week: Week; dropped: string[]; rejected: string[] } {
   const list = (input && typeof input === "object" ? (input as { verdicts?: unknown }).verdicts : null) as unknown;
@@ -541,22 +549,40 @@ export function agreedWeek(week: Week, statements: readonly Statement[], input: 
   const out = new Set<string>();
   const unset = new Set<string>();
   const against = new Set<string>();
+  const off = new Set<string>();
   statements.forEach((s, i) => {
     const v = verdicts.get(i + 1);
     const agrees = v?.verdict === s.want;
     if (agrees && v?.fits) return;
-    (s.setup ? unset : out).add(s.id);
+    if (s.setup) unset.add(s.id);
+    // (A question that isn't for a light game says the story isn't, either.)
+    else if (s.step !== undefined && v?.fits !== false) off.add(`${s.id}:${s.step}`);
+    else out.add(s.id);
     if (v && !s.setup) against.add(s.id);
     dropped.push(`"${s.text}" (${!v ? "no verdict" : !agrees ? `written as ${s.want}, found ${v.verdict}: ${v.because}` : "doesn't fit the game"})`);
   });
-  const kept = weekWithout(week, out);
-  return { week: { ...kept, trios: kept.trios.map(({ setup, ...t }) => (setup && !unset.has(t.id) ? { ...t, setup } : t)) }, dropped, rejected: namesOf(week, against) };
+  const kept = weekWithout(week, out, off);
+  const left = idsOf(kept);
+  return {
+    week: { ...kept, trios: kept.trios.map(({ setup, ...t }) => (setup && !unset.has(t.id) ? { ...t, setup } : t)) },
+    dropped,
+    rejected: namesOf(week, new Set([...against].filter((id) => !left.has(id)))),
+  };
 }
 
-/** The week without some of its rounds. */
-function weekWithout(week: Week, out: ReadonlySet<string>): Week {
+const idsOf = (week: Week) => new Set([...week.claims, ...week.trios, ...week.bosses].map((s) => s.id));
+
+/** The week without some of its rounds (`out`), and without some of a Big One's questions (`off`: "its id:which one"), which goes as a whole when that leaves too few to play. */
+function weekWithout(week: Week, out: ReadonlySet<string>, off: ReadonlySet<string> = new Set()): Week {
   const left = <T extends { id: string }>(list: T[]) => list.filter((s) => !out.has(s.id));
-  return { claims: left(week.claims), trios: left(week.trios), bosses: left(week.bosses) };
+  const asked = week.bosses.map((b) => ({ ...b, steps: b.steps.filter((_, i) => !off.has(`${b.id}:${i}`)) }));
+  return { claims: left(week.claims), trios: left(week.trios), bosses: left(asked).filter((b) => b.steps.length >= TROOLIES_LIMITS.steps) };
+}
+
+/** The week as the game plays it: where all four of a Big One's questions held up, the second gives way, so it still starts at the beginning and ends on the best one. */
+export function asPlayed(week: Week): Week {
+  const { steps } = TROOLIES_LIMITS;
+  return { ...week, bosses: week.bosses.map((b) => (b.steps.length > steps ? { ...b, steps: [b.steps[0]!, ...b.steps.slice(1 - steps)] } : b)) };
 }
 
 /** What the next look-ups are told not to write again: a claim's statement, or a title. */
@@ -571,13 +597,15 @@ export interface ToldLine {
   url: string;
   /** It's what's behind a trio's statement (which one): one that isn't borne out goes, and the round stays. */
   note?: number;
+  /** It's one of a Big One's questions and its answer (which one): the same, while there are three left. */
+  step?: number;
 }
 
 /** Everything the week's rounds tell once they're answered: the Big One first, which tells the most, so its page is the first to be opened. */
 export function toldLines(week: Week): ToldLine[] {
   const end = (s: WeekClaim | WeekTrio | WeekBoss): ToldLine => ({ id: s.id, text: `${s.punch} ${s.story}`, url: s.source.url });
   return [
-    ...week.bosses.flatMap((b) => [...b.steps.map((q) => ({ id: b.id, text: `${q.ask} ${q.options[q.right]}. ${q.because}`, url: b.source.url })), end(b)]),
+    ...week.bosses.flatMap((b) => [...b.steps.map((q, step) => ({ id: b.id, text: `${q.ask} ${q.options[q.right]}. ${q.because}`, url: b.source.url, step })), end(b)]),
     ...week.trios.flatMap((t) => [...t.says.flatMap((s, i) => (s.note ? [{ id: t.id, text: `${s.text} ${s.note}`, url: t.source.url, note: i }] : [])), end(t)]),
     ...week.claims.map(end),
   ];
@@ -608,26 +636,30 @@ export function proofParams(config: Config, lines: readonly ToldLine[], now = ne
 
 /**
  * The rounds whose every line is borne out, as far as its page could be read: one that couldn't be
- * stands as the first two looks left it. A trio only loses the note that isn't.
+ * stands as the first two looks left it. A trio only loses the note that isn't, and a Big One the
+ * question, while there are three left.
  */
 export function borneOut(week: Week, lines: readonly ToldLine[], input: unknown): { week: Week; dropped: string[]; rejected: string[] } {
   const list = (input && typeof input === "object" ? (input as { readings?: unknown }).readings : null) as unknown;
   const dropped: string[] = [];
   const out = new Set<string>();
   const unnoted = new Set<string>();
+  const off = new Set<string>();
   for (const r of Array.isArray(list) ? list : []) {
     const read = ReadingInput.safeParse(r);
     const line = read.success && read.data.reading === "no" ? lines[read.data.n - 1] : undefined;
     if (!read.success || !line) continue;
-    if (line.note === undefined) out.add(line.id);
-    else unnoted.add(`${line.id}:${line.note}`);
+    if (line.note !== undefined) unnoted.add(`${line.id}:${line.note}`);
+    else if (line.step !== undefined) off.add(`${line.id}:${line.step}`);
+    else out.add(line.id);
     dropped.push(`"${line.text}" (its page doesn't bear it out: ${read.data.because})`);
   }
-  const kept = weekWithout(week, out);
+  const kept = weekWithout(week, out, off);
+  const left = idsOf(kept);
   return {
     week: { ...kept, trios: kept.trios.map((t) => ({ ...t, says: t.says.map(({ note, ...s }, i) => (note && !unnoted.has(`${t.id}:${i}`) ? { ...s, note } : s)) })) },
     dropped,
-    rejected: namesOf(week, out),
+    rejected: namesOf(week, new Set([...idsOf(week)].filter((id) => !left.has(id)))),
   };
 }
 
@@ -650,13 +682,13 @@ export async function findWeek(config: Config, streamer: Streamer, have: readonl
   if (!statements.length) return { week: written, dropped: [], rejected: [], searches: first.ledger.queries.length, unread: null };
   const second = await runFind(checkParams(config, statements, now), CHECK_TOOL, streamer, signal);
   const agreed = agreedWeek(written, statements, second.input);
-  const found = { ...agreed, searches: first.ledger.queries.length + second.ledger.queries.length, unread: null };
+  const found = { ...agreed, week: asPlayed(agreed.week), searches: first.ledger.queries.length + second.ledger.queries.length, unread: null };
   const lines = toldLines(agreed.week);
   if (!lines.length) return found;
   try {
     const third = await runFind(proofParams(config, lines, now), PROOF_TOOL, streamer, signal);
     const { week, dropped, rejected } = borneOut(agreed.week, lines, third.input);
-    return { ...found, week, dropped: [...agreed.dropped, ...dropped], rejected: [...agreed.rejected, ...rejected] };
+    return { ...found, week: asPlayed(week), dropped: [...agreed.dropped, ...dropped], rejected: [...agreed.rejected, ...rejected] };
   } catch (err) {
     if (signal?.aborted) throw err;
     return { ...found, unread: (err as Error).message };

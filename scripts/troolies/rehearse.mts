@@ -17,7 +17,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { agreedWeek, borneOut, checkParams, cleanWeek, proofParams, statementsOf, toldLines, weekParams, type Week } from "../../src/analysis/troolies.js";
+import { agreedWeek, asPlayed, borneOut, checkParams, cleanWeek, proofParams, statementsOf, toldLines, weekParams, type Week } from "../../src/analysis/troolies.js";
 import { loadConfig } from "../../src/config.js";
 
 const folder = process.argv[2];
@@ -71,7 +71,7 @@ else {
     else {
       const left = borneOut(agreed.week, lines, third);
       show("Borne out by their pages", left.week, left.dropped);
-      told(left.week);
+      told(asPlayed(left.week));
     }
   }
 }
