@@ -54,6 +54,8 @@ export const weekday = (day: string): number => new Date(`${day}T12:00:00Z`).get
 
 export const planetOf = (day: string): DayPlanet => DAY_PLANETS[weekday(day)]!;
 export const planetBy = (id: PlanetId): DayPlanet => DAY_PLANETS.find((p) => p.id === id)!;
+/** What the day is called here, in a sentence: "Troosday", "Thor’s Day". */
+export const dayNamed = ({ name }: Pick<DayPlanet, "name">): string => name.toLowerCase().replace(/(^| )[a-z]/g, (m) => m.toUpperCase());
 
 /** What's said as a stop begins: the planet's rule on the first (`free`: it isn't its day), and a word as the second Time Warp or the second Big One comes up. */
 export function ruleAt(planet: PlanetId | null, at: number, stops: readonly { kind: StopKind }[], free = false): string | null {

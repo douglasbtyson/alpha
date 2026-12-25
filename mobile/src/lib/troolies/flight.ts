@@ -34,6 +34,8 @@ const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 
 /** A day as it's written on today's planet: "DEC 24". */
 export const shortDay = (day: string) => `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
+/** The same in a sentence: "Dec 24". */
+export const dayInText = (day: string) => shortDay(day).replace(/[A-Z]+/, (m) => m[0] + m.slice(1).toLowerCase());
 
 /** Whose flight it is, `day` seen from `today`: "today's", "tomorrow's", "Saturday's" (within the week). */
 export function whoseFlight(day: string, today: string): string {

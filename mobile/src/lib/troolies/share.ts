@@ -5,7 +5,7 @@
  * (`answerText`). No React Native imports, so it is unit-tested.
  */
 import { commas, counted, inWords } from "./ballpark";
-import { shortDay } from "./flight";
+import { dayInText } from "./flight";
 import type { Run } from "./game";
 import type { Claim, Story } from "./types";
 
@@ -78,7 +78,7 @@ export function flightText(run: Pick<Run, "stops" | "marks" | "mode" | "day">): 
   const { marks } = run;
   const right = marks.filter((m) => m.ok).length;
   // ("Dec 25": the game's own lettering has it in capitals.)
-  const day = shortDay(run.day).replace(/[A-Z]+/, (m) => m[0] + m.slice(1).toLowerCase());
+  const day = dayInText(run.day);
   const lines = [`Troolies${run.mode === "daily" ? `, ${day}` : ""}: ${right} of ${marks.length}${right === marks.length ? " 👀" : ""}`, marks.map((m) => (m.ok ? "🟡" : "🟣")).join("")];
   const dare = dareOf(run);
   if (dare) lines.push("", `${dare.got ? "This one fooled me" : "Now you"}. ${question(dare.story)}`, NO_PEEKING);

@@ -116,8 +116,8 @@ function Marks({ size, marks, times = 1 }: { size: number; marks: readonly Mark[
   );
 }
 
-/** A day's planet, small and still: what tomorrow brings. */
-export function SmallPlanet({ id, size }: { id: PlanetId; size: number }) {
+/** A day's planet, small and still: what tomorrow brings. `plain`: with no stripes or craters, at a size where they couldn't be made out. */
+export function SmallPlanet({ id, size, plain }: { id: PlanetId; size: number; plain?: boolean }) {
   const { color, ring, marks, band = 1 } = skinOf(id);
   const R = size * 0.76;
   const half = (near: boolean) => (
@@ -131,8 +131,8 @@ export function SmallPlanet({ id, size }: { id: PlanetId; size: number }) {
     <View style={{ width: size, height: size }}>
       {half(false)}
       <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, overflow: "hidden", boxShadow: `0px 0px ${Math.round(size * 0.36)}px ${withAlpha(color, 0.65)}` }}>
-        <Marks size={size} marks={marks} />
-        <View style={[StyleSheet.absoluteFill, { backgroundImage: shine(color) }]} />
+        {plain ? null : <Marks size={size} marks={marks} />}
+        <View style={[StyleSheet.absoluteFill, { backgroundImage: shine(plain ? mix(color, "#ffffff", 0.25) : color) }]} />
       </View>
       {half(true)}
     </View>

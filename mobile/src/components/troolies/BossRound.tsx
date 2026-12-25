@@ -3,12 +3,16 @@ import { AccessibilityInfo, Animated, Easing, Platform, Pressable, ScrollView, S
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { seeded } from "../../lib/stars";
+import { planetOf } from "../../lib/troolies/days";
+import { BUILT_IN } from "../../lib/troolies/deck";
+import { dayOf } from "../../lib/troolies/flight";
 import { SCORE, isDark, multiplier } from "../../lib/troolies/game";
 import { bossSpots } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
 import { fitted } from "../../lib/troolies/looks";
 import { commas } from "../../lib/troolies/share";
 import { flickSide, flickUp } from "../../lib/troolies/space";
+import { currentProgress } from "../../lib/troolies/store";
 import type { Boss } from "../../lib/troolies/types";
 import { Beams } from "./Beams";
 import { BigType } from "./BigType";
@@ -23,6 +27,7 @@ import { GOLD, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, girth, sciFi } from "
 import { bounce, from01, glide, useArrive, useFloat, useLater, useTurn } from "./motion";
 import { Lamp } from "./Night";
 import { OO_SHAPE, Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
+import { SmallPlanet } from "./Planet";
 import { Reveal } from "./Reveal";
 import type { RoundProps } from "./round";
 
@@ -62,6 +67,8 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
   const [marks, setMarks] = useState<boolean[]>(() => Array.from({ length: part?.asked ?? 0 }, (_, i) => i < (part?.hits ?? 0)));
   const [picked, setPicked] = useState<0 | 1 | null>(null);
   const [earned, setEarned] = useState(part?.points ?? 0);
+  // Whether none was ever cracked before this one: only then is it told what becomes of it.
+  const [firstOne] = useState(() => !BUILT_IN.bosses.some((b) => currentProgress().met[b.id]?.ok));
   const [shots, setShots] = useState(0);
   // How hot the streak is, and whether every sphere is out: both change from one question to the next.
   const [sky, setSky] = useState({ heat, dark });
@@ -262,6 +269,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
         ok={cracked}
         word={howItWent({ hits, early, cracked, dud })}
         points={earned}
+        extra={cracked && firstOne ? (size) => <NowAPlanet size={size} /> : undefined}
         next={last ? "LAND" : "FLY ON"}
         onNext={onDone}
       />
@@ -414,6 +422,18 @@ function howItWent({ hits, early, cracked, dud }: { hits: number; early: boolean
   if (hits === SCORE.bossAsks) return "All three. It never had a chance.";
   return hits === 1 ? "Down to your last throw. What a save." : "Cracked it at the last second.";
 }
+/** Under the first Big One ever cracked: what became of it (MySky.tsx). */
+function NowAPlanet({ size }: { size: number }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 14, marginTop: 14, marginLeft: 7 }}>
+      <SmallPlanet id={planetOf(dayOf(new Date())).id} size={20} />
+      <Text maxFontSizeMultiplier={MAX_TEXT} style={{ flex: 1, color: mix(GOLD, "#ffffff", 0.35), fontSize: size, lineHeight: Math.round(size * 1.34), fontWeight: "700" }}>
+        It’s a planet in My Sky now.
+      </Text>
+    </View>
+  );
+}
+
 /** The dark shell of what everyone gets wrong, as it flies off. */
 const SHELL = "#7c4a86";
 

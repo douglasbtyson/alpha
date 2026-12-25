@@ -143,7 +143,9 @@ Flying on all seven days earns Oo a ring like Saturn's.
   constellation. Tap a star to read it again or share it. **Tap a constellation's name to fly there**: a
   flight all about that subject, as far as there are stories (`steered`). A star still hidden says which
   of this week's flights it's on, or **Fly to find it** takes you to its corner (`fliesOn`, `aboard`). A
-  free flight already under way turns that way and keeps its score.
+  free flight already under way turns that way and keeps its score. **A Big One you cracked is a planet
+  there**, the planet of the day you cracked it on (its card says which), and one still hidden has a faint
+  ring. The first one ever cracked says so on its story.
 - **Hunt one**: from Oo's Looks and the landing, a flight with one of the kind of lie you still need
   hidden somewhere along the way (`quarry`, `HuntPill.tsx`). Like flying to a constellation, it's always a
   new flight.
@@ -247,9 +249,10 @@ that wrote them.** Ballpark's 48 numbers come from the same checked stories and 
 didn't have a blind check of their own. If someone reports a story as wrong, open its page first.
 
 **How the jokes were picked.** A comedy writer went through every punch line and story, and two readers (15
-and 68) through all of them again; the ones that fell flat were rewritten from the same facts. What works on
-both readers: one new, everyday detail, told with a straight face ("They kept a sheep quiet for seven
-months."). What doesn't: a second "no", saying the answer again, a name or a date nobody has mentioned yet, a
+and 68) through all of them again; the ones that fell flat were rewritten from the same facts. A judge who
+wasn't told which version was which then picked the new one 119 times out of 152; where the old one won, or the
+judge had a better word, the best of both was kept. What works on both readers: one new, everyday detail, told
+with a straight face ("Scientists kept a sheep quiet for seven months."). What doesn't: a second "no", saying the answer again, a name or a date nobody has mentioned yet, a
 pun for its own sake, and keeping the best line for the small print.
 
 Rules for every story: the answer is plainly true or plainly false as worded; a page people can open
@@ -259,9 +262,11 @@ Table (what they are is told there); without them the deal goes by its level.
 
 **Wording can give an answer away.** Three test players noticed, on their own, that long odd details
 meant troo and "first", "only" and "officially" meant lie. The statements were rewritten so that guessing
-from the words alone is barely better than a coin flip (59%; it was 65%), and The Big One's wrong answers
-are now as odd as the right ones. When adding stories, write the lies with the same care for detail as
-the true ones, and keep them certainly wrong. **So can its picture**: the emoji in the bubble shows what the
+from the words alone is barely better than a coin flip (59%; it was 65%). When adding stories, write the
+lies with the same care for detail as the true ones, and keep them certainly wrong. **The Big One's wrong
+answers have to be believable**: they were jokes for a while (a chess machine run by "magnets and a monkey"),
+and a joke is never the answer. Now they're things that could well have happened, though they didn't:
+always tapping the odd one is right a third of the time, and a gut feeling about two times out of three. **So can its picture**: the emoji in the bubble shows what the
 story is about, never how it ends (no 🚫, and no 🤖 on a video that turns out to be AI's).
 
 **What sounds likely is wrong two times out of three.** Going only by how likely two readers found each of the
@@ -444,7 +449,7 @@ read out loud.
 **Someone who does the daily puzzles** (45) flew five mornings, and gave it Strands' place, not Wordle's: "I'd
 miss the stories, not the game. I can win it without knowing anything." They'd watched Oo's eyes, and gone 15
 for 15 on The Big One by picking the odder answer. So Oo has to be asked now, for half the points; The Big
-One's wrong answers were made as odd as its right ones; what's shared is eight dots and one question; the day's
+One's wrong answers were rewritten, twice; what's shared is eight dots and one question; the day's
 Big One is named under FLY; and Ballpark came, a stop nobody can win on wording alone. Not to be touched: the
 headline before the story, the one-liners, misses that name what you were thinking, no clock.
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN, storiesOf, storyOf, withKinds } from "../src/lib/troolies/deck";
-import { DAY_PLANETS, ROUTE, ROUTES, planetBy, planetOf, planetsSeen, ruleAt, stopsOf, type PlanetId } from "../src/lib/troolies/days";
+import { DAY_PLANETS, ROUTE, ROUTES, dayNamed, planetBy, planetOf, planetsSeen, ruleAt, stopsOf, type PlanetId } from "../src/lib/troolies/days";
 import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/lines";
-import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, whoseFlight, type Met } from "../src/lib/troolies/flight";
+import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, whoseFlight, type Met } from "../src/lib/troolies/flight";
 import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, boom, canAsk, canRush, finalScore, canStar, darkness, inARow, isDark, isStarred, jokeMs, landed, lastStar, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { bossSpots, layoutFor, lineWidth, printSize, printSpot, trioTops, claimSize, COLUMN, NOTE, noteSize, PRINT, wordWidth } from "../src/lib/troolies/layout";
 import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
@@ -200,6 +200,7 @@ describe("picking a Troolies flight", () => {
     expect([nextFlight(today, today), nextFlight(today, "2027-01-06"), nextFlight(today, "2027-01-09")]).toEqual(["2027-01-06", "2027-01-06", "2027-01-09"]);
     expect([today, "2027-01-06", "2027-01-09"].map((day) => whoseFlight(day, today))).toEqual(["today’s", "tomorrow’s", "Saturday’s"]);
     expect([FIRST_DAY, "2027-01-05"].map(shortDay)).toEqual(["DEC 24", "JAN 5"]);
+    expect([FIRST_DAY, "2027-01-05"].map(dayInText)).toEqual(["Dec 24", "Jan 5"]);
     // One of each kind, whatever else is on it, and still with a story at every stop, none of them twice.
     for (const id of ["c20", "t5", "w3", "g4", "b4"]) {
       const f = freeFlight(deck, { met: {}, month: 1, rand: seeded(3), day: today, hidden: storyOf(deck, id)! });
@@ -669,6 +670,7 @@ describe("each day's own planet", () => {
     expect(["2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30"].map((d) => planetOf(d).name)).toEqual(["THOR’S DAY", "LIE-DAY", "SATURN DAY", "SUN DAY", "MOON DAY", "TROOSDAY", "WHENSDAY"]);
     expect(new Set(DAY_PLANETS.map((p) => p.id)).size).toBe(7);
     for (const p of DAY_PLANETS) expect(planetBy(p.id)).toBe(p);
+    expect(DAY_PLANETS.map(dayNamed)).toEqual(["Sun Day", "Moon Day", "Troosday", "Whensday", "Thor’s Day", "Lie-day", "Saturn Day"]);
     expect(planetsSeen({ "2026-12-24": 1, "2026-12-31": 1, "2027-01-01": 1 })).toEqual(new Set(["jupiter", "venus"]));
   });
   it("never changes what an answer pays: only what you know, or what there is of it", () => {

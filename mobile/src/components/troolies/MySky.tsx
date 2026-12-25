@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, PanResponder, Pressable, ScrollView, SectionList, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
+import { dayNamed, planetOf, type DayPlanet } from "../../lib/troolies/days";
+import { dayInText } from "../../lib/troolies/flight";
 import { wordWidth, type Layout } from "../../lib/troolies/layout";
 import type { Progress } from "../../lib/troolies/progress";
 import { GLOBE, constellation, cornerOf, cornerPose, overTurn, starAt, starNear, starSpot, starsApart, turnToFront } from "../../lib/troolies/space";
@@ -13,6 +15,7 @@ import { Close } from "./Hud";
 import { GOLD, LIE, MAX_TEXT, N, girth, sciFi } from "./look";
 import { from01, glide, useArrive } from "./motion";
 import { Oo } from "./Oo";
+import { SmallPlanet } from "./Planet";
 import { StoryBody, StoryRow, verdictOf } from "./StoryRow";
 
 /** A star that got past you: a warm amber, until you catch it another time. */
@@ -26,6 +29,9 @@ interface Star {
   /** Uncovered, and whether it was right more often than not: null when it was only told at the table. */
   met: boolean;
   ok: boolean | null;
+  /** A Big One that was cracked: a planet, the one of the day it was last flown at (`day`). */
+  planet: DayPlanet | null;
+  day: string | null;
   corner: { lon: number; lat: number };
   spot: { u: number; v: number };
 }
@@ -38,7 +44,8 @@ export function cornersOf(stories: readonly Story[], met: Progress["met"]): { to
     const mine = stories.filter((s) => s.topic === topic).sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9) || (a.id < b.id ? -1 : 1));
     const stars = mine.map((story, i) => {
       const m = met[story.id];
-      return { story, met: Boolean(m), ok: m?.n ? m.ok * 2 >= m.n : null, corner, spot: starSpot(i, mine.length) };
+      const ok = m?.n ? m.ok * 2 >= m.n : null;
+      return { story, met: Boolean(m), ok, planet: story.kind === "boss" && m && ok ? planetOf(m.last) : null, day: m?.last ?? null, corner, spot: starSpot(i, mine.length) };
     });
     return { topic, stars, lit: stars.filter((s) => s.met).length };
   });
@@ -46,7 +53,8 @@ export function cornersOf(stories: readonly Story[], met: Progress["met"]): { to
 
 /**
  * My Sky: a globe of stars to spin with a finger, one for each story, in ten corners by topic. The
- * ones you've uncovered shine, each corner's joined up as a constellation; the rest are faint dust.
+ * ones you've uncovered shine, each corner's joined up as a constellation; the rest are faint dust. A
+ * Big One you cracked is a planet, the one of the day it happened, and one still hidden has a faint ring.
  * Tap a star for its true story, or a constellation's name to fly there. Each corner is a flat patch laid on the sphere with our own math
  * (`cornerPose`), so the whole globe turns on the phone's animation thread.
  */
@@ -286,6 +294,8 @@ function Globe({ R }: { R: number }) {
 /** How far under a corner's middle its name is, with `n` stars, and how big its letters are, on a globe of radius `R` (points). */
 const nameDown = (n: number, R: number) => starsApart(n) * Math.sqrt(n + 0.5) * R + 10;
 const nameSize = (R: number) => Math.max(11, Math.min(15, R * 0.08));
+/** A cracked Big One's planet (points across). */
+const PLANET = 17;
 
 /** One topic's corner, laid flat on the globe: all its stars turn as one. */
 function Corner({ topic, stars, lit, R, turn, picked, named }: { topic: Topic; stars: Star[]; lit: number; R: number; turn: Animated.Value; picked: string | null; /** Its name was tapped. */ named: boolean }) {
@@ -328,14 +338,22 @@ function Corner({ topic, stars, lit, R, turn, picked, named }: { topic: Topic; s
         const long = Math.hypot(dx, dy);
         return <View key={`${a}-${b}`} style={{ position: "absolute", left: c + ((p.u + q.u) / 2) * R - long / 2, top: c - ((p.v + q.v) / 2) * R - 0.6, width: long, height: 1.2, backgroundColor: withAlpha(full ? GOLD : "#c4b5fd", 0.5), transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }] }} />;
       })}
-      {stars.map((s) => {
+      {/* (Its planets last, over the stars next to them.) */}
+      {[...stars.filter((s) => !s.planet), ...stars.filter((s) => s.planet)].map((s) => {
         const size = s.met ? (s.ok === false ? 6.5 : 7.5) : 3;
         const color = !s.met ? withAlpha("#c7d2fe", 0.55) : s.ok === false ? MISSED : full ? "#fff3c4" : "#ffffff";
         const x = c + s.spot.u * R;
         const y = c - s.spot.v * R;
         const me = picked === s.story.id;
+        if (s.planet)
+          return (
+            <View key={s.story.id} style={{ position: "absolute", left: x - 16, top: y - 16, width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: me ? withAlpha(N.hue.violet, 0.4) : undefined, borderWidth: me ? 1.5 : 0, borderColor: "#ffffff" }}>
+              <SmallPlanet id={s.planet.id} size={PLANET} plain />
+            </View>
+          );
         return (
           <View key={s.story.id} style={{ position: "absolute", left: x - 9, top: y - 9, width: 18, height: 18, alignItems: "center", justifyContent: "center" }}>
+            {s.story.kind === "boss" && !s.met ? <View style={{ position: "absolute", left: 2, top: 2, width: 14, height: 14, borderRadius: 7, borderWidth: 1.4, borderColor: withAlpha("#c7d2fe", 0.5), transform: [{ rotate: "-15deg" }, { scaleY: 0.34 }] }} /> : null}
             {s.met || me ? <View style={{ position: "absolute", left: me ? -3 : 1, top: me ? -3 : 1, right: me ? -3 : 1, bottom: me ? -3 : 1, borderRadius: 12, backgroundColor: withAlpha(s.ok === false ? MISSED : full ? GOLD : "#a5b4fc", me ? 0.35 : 0.22), borderWidth: me ? 1.5 : 0, borderColor: "#ffffff" }} /> : null}
             <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />
           </View>
@@ -405,6 +423,14 @@ function Picked({ star, l, still, whose, onClose, onFly }: { star: Star; l: Layo
                 <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.text2, fontSize: 15, lineHeight: 20 }}>
                   {headlineOf(story)} <Text style={{ color: verdict.color, fontWeight: "800" }}>{verdict.text}</Text>
                 </Text>
+                {star.planet && star.day ? (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 11, marginTop: 6, marginLeft: 6 }}>
+                    <SmallPlanet id={star.planet.id} size={16} plain />
+                    <Text maxFontSizeMultiplier={MAX_TEXT} style={{ flex: 1, color: mix(GOLD, "#ffffff", 0.3), fontSize: 14, lineHeight: 19, fontWeight: "600" }}>
+                      Cracked on {dayNamed(star.planet)}, {dayInText(star.day)}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
             </View>
             <StoryBody story={story} />
@@ -413,7 +439,7 @@ function Picked({ star, l, still, whose, onClose, onFly }: { star: Star; l: Layo
           <View style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingRight: 26 }}>
             <Oo size={30} still={still} mood="wow" />
             <Text maxFontSizeMultiplier={MAX_TEXT} style={{ flex: 1, color: "#ffffff", fontSize: 16.5, lineHeight: 22, fontWeight: "700" }}>
-              Still hidden: a story about {TOPICS[story.topic].name.toLowerCase() === "ai" ? "AI" : TOPICS[story.topic].name.toLowerCase()}.{whose ? ` It’s on ${whose} flight.` : ""}
+              Still hidden: {story.kind === "boss" ? "a Big One" : "a story"} about {TOPICS[story.topic].name.toLowerCase() === "ai" ? "AI" : TOPICS[story.topic].name.toLowerCase()}.{whose ? ` It’s on ${whose} flight.` : ""}{story.kind === "boss" ? " Crack it, and it’s a planet." : ""}
             </Text>
           </View>
         )}
