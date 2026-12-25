@@ -3,7 +3,7 @@ import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, T
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { seeded } from "../../lib/stars";
-import { AT, FISH, bitsOf, fishyOnes, haulOf, isFree, namedAs, sharedBy, sharesText } from "../../lib/troolies/fishy";
+import { AT, FISH, aloud, bitsOf, fishyOnes, haulOf, isFree, namedAs, sharedBy, sharesText } from "../../lib/troolies/fishy";
 import { fishyPoints, type Outcome } from "../../lib/troolies/game";
 import { capsSize, lineSize, saidIn, sizeIn } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
@@ -187,6 +187,7 @@ export function FishyRound({ story, l, still, hint, last, locked, onLock, onAnsw
       <Says key={says.n} text={says.text} still={still} first={!says.n} left={speech.left} top={top} width={left + width - speech.left} height={speech.h} small={l.small} />
 
       <Title key={head.text} {...head} still={still} left={left} top={rowTop} height={slot} width={width - FISH * (slot + 6) - 6} size={l.small ? 17 : 22} loaded={loaded} />
+      <View pointerEvents="none" accessible accessibilityLabel={`${caught.length} of ${FISH} found`} style={{ position: "absolute", left: slots[0]!.x - slot / 2, top: rowTop, width: slots[FISH - 1]!.x - slots[0]!.x + slot, height: slot }} />
       {slots.map((s, i) => (
         <Slot key={i} at={s} size={slot} full={i < landed} still={still} />
       ))}
@@ -228,7 +229,7 @@ function Shown({ post, width, room, still, small, misses, shares, everywhere, st
         <Pane color={COLOR} pad={0} radius={small ? 18 : 22} solid={0.93} fill="#131d30" depth={18} style={StyleSheet.absoluteFill} />
         <View style={{ padding: pad, paddingBottom: small ? 7 : 10, gap, flexShrink: 1 }} pointerEvents="box-none">
           <View style={styles.header} pointerEvents="box-none">
-            <Tap i={AT.who} {...wraps} label={`${post.who.text}, ${post.who.at}`} style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1, paddingRight: 8 }}>
+            <Tap i={AT.who} {...wraps} label={aloud(post.who)} style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1, paddingRight: 8 }}>
               <View style={[styles.face, { width: face, height: face, borderRadius: face / 2 }]}>
                 <Text allowFontScaling={false} style={{ fontSize: face * 0.54, lineHeight: face * 0.72, textAlign: "center" }}>
                   {post.who.face}
@@ -274,7 +275,7 @@ function Shown({ post, width, room, still, small, misses, shares, everywhere, st
                 h={box.h}
                 still={still}
                 thing={(d, i, drawn) => (
-                  <Tap i={AT.drawn + i} {...wraps} label={d.is[0]!.toUpperCase() + d.is.slice(1)} style={StyleSheet.absoluteFill} snug>
+                  <Tap i={AT.drawn + i} {...wraps} label={aloud(d)} style={StyleSheet.absoluteFill} snug>
                     {drawn}
                   </Tap>
                 )}
@@ -391,7 +392,7 @@ function Slot({ at, size, full, still }: { at: Spot; size: number; full: boolean
     if (full) (still ? glide(pop, 1, 160) : bounce(pop, 1, 4, 150)).start();
   }, [full]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <View pointerEvents="none" style={[styles.slot, { left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, borderRadius: size / 2, borderColor: withAlpha(full ? GOLD : COLOR, full ? 0.95 : 0.5), backgroundColor: withAlpha(full ? GOLD : "#0a1826", full ? 0.22 : 0.7) }]}>
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.slot, { left: at.x - size / 2, top: at.y - size / 2, width: size, height: size, borderRadius: size / 2, borderColor: withAlpha(full ? GOLD : COLOR, full ? 0.95 : 0.5), backgroundColor: withAlpha(full ? GOLD : "#0a1826", full ? 0.22 : 0.7) }]}>
       <Text allowFontScaling={false} style={{ position: "absolute", fontSize: size * 0.52, lineHeight: size * 0.68, opacity: full ? 0 : 0.2 }}>
         🐟
       </Text>

@@ -347,14 +347,16 @@ const chip = { alignItems: "center", borderRadius: 20, borderWidth: 1.4, borderC
 /** Half of the widest chip at its biggest, and a little air: no nearer than this to the screen's edge. */
 const CHIP_HALF = 122;
 
-/** Points just earned: they swell up where they were won and fly to the score. */
+/** Points just earned: they swell up where they were won and fly to the score, after long enough to read what else is in them. */
 export function Points({ points, times, also = [], x, y, to, still }: { points: number; times: number; also?: readonly string[]; x: number; y: number; to: { x: number; y: number }; still: boolean }) {
   const loaded = useSciFi();
   const t = useRef(new Animated.Value(0)).current;
+  const more = also.length > 0;
+  const off = more ? 0.6 : 0.42;
   useEffect(() => {
-    glide(t, 1, still ? 700 : 1150, Easing.inOut(Easing.quad)).start();
-  }, [t, still]);
-  const big = times >= 3 || also.length > 0;
+    glide(t, 1, (still ? 700 : 1150) + (more ? 700 : 0), Easing.inOut(Easing.quad)).start();
+  }, [t, still, more]);
+  const big = times >= 3 || more;
   return (
     <Animated.View
       pointerEvents="none"
@@ -368,9 +370,9 @@ export function Points({ points, times, also = [], x, y, to, still }: { points: 
         transform: still
           ? []
           : [
-              { translateX: t.interpolate({ inputRange: [0, 0.42, 1], outputRange: [0, 0, to.x - x] }) },
-              { translateY: t.interpolate({ inputRange: [0, 0.42, 1], outputRange: [6, -26, to.y - y] }) },
-              { scale: t.interpolate({ inputRange: [0, 0.16, 0.42, 1], outputRange: [0.3, also.length ? 1.25 : big ? 1.45 : 1.2, 1, 0.42] }) },
+              { translateX: t.interpolate({ inputRange: [0, off, 1], outputRange: [0, 0, to.x - x] }) },
+              { translateY: t.interpolate({ inputRange: [0, off, 1], outputRange: [6, -26, to.y - y] }) },
+              { scale: t.interpolate({ inputRange: [0, 0.16, off, 1], outputRange: [0.3, more ? 1.25 : big ? 1.45 : 1.2, 1, 0.42] }) },
             ],
       }}
     >

@@ -72,7 +72,7 @@ export const LINES = {
    */
   liesRight: ["I never wink.", "Wrong. So, so wrong.", "We’ve never met.", "I’m a duck, by the way.", "You’re terrible at this.", "My knees are killing me.", "I’m very tall in person.", "I slept through that.", "This is my serious face.", "I’m a real doctor.", "I went to college in Ohio.", "I’m not impressed. At all."],
   liesWrong: ["Correct! Genius!", "You got it. Trust me.", "Best guess I’ve ever seen.", "Exactly what I’d have said.", "I’m not laughing.", "That’s what I had, too."],
-  truthsRight: ["You got it. I can’t lie.", "I have no knees. It’s fine.", "I’m mostly two circles.", "I was staring. Sorry.", "This is my only face.", "I live in a settings menu.", "I’m not a real doctor.", "I’ve never been to Ohio.", "I wink when I’m happy.", "I’ve never met a duck."],
+  truthsRight: ["You got it. I can’t lie.", "I have no knees. It’s fine.", "I’m mostly two circles.", "I was staring. Sorry.", "This is my only face.", "I live in a settings menu.", "I’m not a real doctor.", "I’d smile, but no mouth.", "I wink when I’m happy.", "I’ve never met a duck."],
   truthsWrong: ["I wanted to warn you.", "I saw it coming. Sorry.", "I can’t say you got it.", "I still like you. Really.", "That was wrong. I can’t lie.", "I winced. You saw it."],
   dark: ["Did you hear that?", "Is that your elbow?", "I can’t see my own nose.", "Hello? Anyone?", "I’m not scared. You are.", "Who’s breathing?"],
   light: ["Oh, there you are.", "I wasn’t scared. Much.", "So that’s your face.", "Ahh. Much better."],

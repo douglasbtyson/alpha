@@ -32,7 +32,7 @@ export function Fought({ l, still, duel, onAgain, onHome }: { l: Layout; still: 
           {zeros(score, loaded)}
         </Text>
         <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: 15.5, fontWeight: "600", textAlign: "center", marginTop: 4, marginBottom: 14 }}>
-          Every one of them, with the true story.
+          Tap one for its true story.
         </Text>
         {duel.bouts.map((b) => (
           <StoryRow key={b.claim.id} story={b.claim} ok={null} light={b.light === null ? null : { color: SIDES[b.light], name: SIDE_NAMES[b.light] }} joke onOpen={bringUp} />

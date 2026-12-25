@@ -42,9 +42,11 @@ Louvre's password, Glasgow's Wonka event, the eagle in Montreal, the first "OMG"
 frog, a trick your own memory plays, and Jimothy the raccoon. They're the stories the two readers laughed at
 and would retell the most, and someone's first minute shouldn't hang on what the day happened to deal. It's the game at
 its plainest: seven stops, with no star, no Ballpark, no Fix the Fib, no planet's rule and one Big One (`gently`
-sees to that for any other flight someone starts with). The star comes with the second flight, Fix the Fib and
-the way to a look you still need with the third, and Chicken or Egg with the eighth: something new for the second
-week. Your Turn to Lie waits for the first Lie-day after that, and Smells Fishy for the twelfth.
+sees to that for any other flight someone starts with). The star comes with the second flight. From the third on there's
+Fix the Fib, Your Turn to Lie and Smells Fishy on their days, and the way to a look you still need; and Chicken or Egg
+comes with the eighth, something new for the second week. (Lying to Oo and sniffing at posts used to wait for weeks two
+and three. They're what players like best, and one said they might have quit before they got there. Two new games on one
+flight are one too many, though, so a third flight with a post aboard keeps its Fix the Fib for the next: `fibless`.)
 
 | Round | What you do |
 | --- | --- |
@@ -124,7 +126,7 @@ then it says out loud whether it fell for it: "OO BOUGHT IT" in gold, or "OO'S N
   caught is kept twice, as it's told and once Oo has had its say, so its comeback is never missed). Caught both
   times, it costs a light like any miss, but the story never counts as one that fooled you: you were told what's so. A
   friend gets it as the Fix the Fib.
-- It comes to someone who has landed eight flights (`BEND_FROM`); until then Lie-day has the Fix the Fib (`known`).
+- It comes from somebody's third flight on (`BEND_FROM`); until then Lie-day has the Fix the Fib (`known`).
 
 **Chicken or Egg is two surprises and the gap between them** (`eggs.ts`, `EggRound.tsx`, `Egg.tsx`): "Which came
 first?" The fax machine or the telephone? The fax, by 33 years. It's the quickest stop there is, and the wait while
@@ -134,8 +136,9 @@ star and Oo's help aren't for it.
 - **It's made only of years the game's stories already tell**, 48 pairs of them (`eggs` in `deck.json`; `of` says which
   story each year is from, and the opened story links to the page behind each one). So a pair stays four
   days clear of a story that gives one of its years away, before it or after it, and a week on a Free Flight
-  (`tellersOf`, `justTold`, `comingUp` in `flight.ts`; the same goes for a Time Warp's year and a Ballpark's number). A Free Flight has a pair only when there's
-  one that's new to you, or that you haven't had for weeks.
+  (`tellersOf`, `justTold`, `comingUp` in `flight.ts`). The same goes for any two stories that tell each other's number
+  (`numberTold`): a Ballpark and the story it comes from, or two pairs with a year in common. A Free Flight has a pair only
+  when there's one that's new to you, or that you haven't had for weeks.
 - **A hunch is worth nothing**: three judges who didn't know the answers said which one they'd have guessed, and how
   sure they were. In the pairs that were kept, the hunch is right for 22 of 48. Which side is first says nothing
   either.
@@ -146,20 +149,24 @@ star and Oo's help aren't for it.
 **Smells Fishy takes a sharp eye, not a good memory** (`fishy.ts`, `posts.json`, `FishyRound.tsx`, `PostPicture.tsx`).
 "This February has FOUR of every day. Once in 823 years!", says Fun Fact Fairy, and you're to send it to 8 friends for
 good luck. The board behind it says 28 ÷ 7 = 823. Knowing the story is no help: everything there is to know is on the
-screen, which is what makes it a change by the third week. It's also what troonooz does with a screenshot, as a game.
+screen, which is what makes it a change from the rest. It's also what troonooz does with a screenshot, as a game.
 - **Everything on it can be tapped** but the rumor itself (and what's plainly the rumor in the picture: `free`. It's what
   anybody taps first, so that costs nothing, and Oo says so: `star` in `lines.ts`), and Oo
   has a word on all of it, fishy or not. There's no clock. How many times it has been shared is at its foot, and each
   wrong tap sends that up: 1,508, 55,796, 2.1 million, everywhere.
 - **The post is ours, the rumor isn't**, and the answer card says so. So that no post could be anybody's, every account has
-  a hyphen in its name and every link in its ending (no app and no website allows those), a phone number starts with +00,
-  and no real news outlet, company or person is ever the one posting.
+  a "~" in its name and every link a hyphen in its ending (no app and no website allows those), a phone number starts with
+  +00, and no real news outlet, company or person is ever the one posting.
 - **It's another telling of a Troo or Lie**, one that's a lie and has no Fix the Fib (its key in `posts.json` is the claim's
   id). The story, its star in My Sky and what's kept about it are the claim's own; a flight keeps it as `second-moon#`, and a
   friend gets it as the Troo or Lie. It has the seat of a Troo or Lie on Sun Day, Troosday and Thor's Day
   (`FISHY_FOR` in `days.ts`), never the first stop's or that of a story of the week, and keeps what was there as `instead`, for
-  somebody who hasn't landed eleven flights yet (`FISHY_FROM`, `known`). Posts you haven't had come first, and of
-  stories you've never met, or not for weeks (`gives` in `flight.ts`).
+  somebody who hasn't landed two flights yet (`FISHY_FROM`, `known`). Posts you haven't had come first, and of
+  stories you've never met, or not for weeks (`gives` in `flight.ts`). A post that gets away isn't a story that fooled
+  you, and catching one doesn't settle it with a story that did (`withTold` in `progress.ts`).
+- **VoiceOver plays it too**: whatever can be tapped is read out, and what's said of a thing in the picture gives nothing
+  away ("a white bear", not "the same bear, now white"), but for a word on a sign, which is spelled out so that a wrong
+  one can be heard (`aloud`).
 - **What makes a good one**: three bits of different kinds, each with its reason on the post or in plain sense (a traffic
   light with red, yellow and green all on, a sign that says the opposite, a witness who saw a pigeon), and five or more that
   only look a little odd. Something odder than the clues that isn't one is unfair: make that the clue. So the tower in the post
@@ -347,7 +354,10 @@ A new kind of flier is one line in `FLIERS`: what it's called, what Oo wears, wh
 - **Rush**: a minute on the clock, swipe left for a lie and right for troo; three misses end it. The clock
   stands still while a story's punch line shows, big. It deals mostly stories you've met, the ones that
   fooled you first, and one new one in four (`rushClaims`), so it's about how much of it stuck, and doesn't
-  use up the flights' stories (a second one the same day is mostly new ones). **About half of the ones you've met come back flipped** (see the stories,
+  use up the flights' stories. (A second one the same day is mostly new ones, and while what there is to bring back is
+  only what you got right these last two days, every other one is new: any more of that was a memory test.) A tap still
+  meant for the countdown, or for the claim the time ran out on, isn't an answer, and the end screen's buttons wait a
+  moment: they come up right under a swiping thumb. **About half of the ones you've met come back flipped** (see the stories,
   below): "Oo flipped that one. You noticed." It starts again at once, and its end shows the best of what you
   just learned.
 - **My Sky**: every true story you've uncovered is a star in a globe you can spin, each subject a
@@ -577,7 +587,10 @@ makes the better story was right too often as well (14 times out of 15 for one p
 ones were rewritten to be good stories themselves; and which side the true one is on, which is shorter, and yes or
 no say nothing (a test holds the deck to that, in both rounds). What gave the second round away, so watch for it: a
 made-up answer with a "no" in it, a place or a name on the true one only, a made-up number ten times the true one, a
-price that ends in .50, and a true answer that nobody would think of making up. **A dial can, too**: the answer used to be a little past
+price that ends in .50, and a true answer that nobody would think of making up. A true answer mustn't hedge either
+("There's no proof it did", "A live fish, likely a shark"): careful is how the truth talks, and a player picked it every
+time. No question that can be answered with yes or no, and no round that ends on a price or a bare year: the last one is
+what the truth bomb is bet on, so it has to be something you can turn over in your mind. **A dial can, too**: the answer used to be a little past
 the middle of nearly every Time Warp, so staying put was a good guess. Now it's in each fifth of the dials about
 equally often, and where a dial starts is drawn by lot (`startYear`). **So can its picture**: the emoji in the bubble shows what the
 story is about, never how it ends (no 🚫, and no 🤖 on a video that turns out to be AI's). How it ends is what its
@@ -1003,6 +1016,24 @@ into nearly switching. What they'd change first was The Big One: five of the twe
 because nobody would pick "A sheepdog chased them" or "Neil Armstrong's attic", so betting on one was rarely a bet. The nine
 silliest wrong answers are ones somebody might believe now ("A fox was after them", "The Smithsonian's basement"). A wrong
 answer has to be a good story, and one worth picking.
+
+**A fresh player, from zero** (41) flew the first three days and then two of the third week: 8, 8 and 8 out of 10, then 9
+and 9. Best moment: lying to Oo ("Häagen-Dazs" became "Steve"); next, the tortoise with a shopping list. They had met
+neither before week three, and that was the first thing to change: both come from the third flight on now. The second was
+that nothing fooled them: 38 of 39 stops, and all 15 of The Big One's questions. "What would end it is always being right."
+The three newest rules for Big Ones come from that. The third was Rush: the end came up under their finger, so a swipe sent
+a dare to a friend; a tap meant for the countdown answered a claim they hadn't read; and 12 of 16 claims were yesterday's.
+And a dozen small things, all changed: Sunday's line didn't say what was new, "bluff called" was gone before they'd read it,
+everybody at the table wore a "+1" under WHO GOT FOOLED?, Oo's asides faded while they were reading the headline, and a pile
+of black phones on a black sky. The one stop that did get them, Black Friday, was about their own trade, "and it's the story
+I'd tell people": what people in a trade are sure of is worth looking for.
+
+**One more bug hunter** read Smells Fishy and what deals the stories, and found seven things, all fixed, with a test wherever
+one can hold it: a story told in a Rush that morning and dealt as new on that day's flight, a post that got away counted as
+its story fooling you, a last Troo or Lie that was always the opposite of the first on a day with a post, a post right after
+its own story, account names that some apps do allow, a shadow drawn over a clue, and clues that VoiceOver gave away or never
+said. Looking into the fourth turned up its big brother: one stop in 22 came within four days of another that tells its
+answer. Now none does (`numberTold`, `apartFrom`).
 
 ## Open questions and ideas
 

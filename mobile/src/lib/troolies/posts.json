@@ -1,6 +1,6 @@
 {
   "sixteen-billion-passwords": {
-    "who": { "text": "Cyber Watch", "at": "@cyber-watch", "face": "🛡️", "oo": "Somebody should be watching. Fair enough." },
+    "who": { "text": "Cyber Grandpa", "at": "@cyber~grandpa", "face": "👴", "oo": "Every family should have one." },
     "when": { "text": "1h", "oo": "An hour ago. Clocks are innocent." },
     "open": { "text": "This one’s bad, folks.", "oo": "Folks do say “folks.”" },
     "rumor": "Apple, Google, and Facebook HACKED! 16 billion passwords gone!",
@@ -15,7 +15,7 @@
     "likes": "52K"
   },
   "second-moon": {
-    "who": { "text": "N4SA Official", "at": "@n4sa-official", "face": "🚀", "oo": "N-four-S-A. The other space agency.", "fishy": true },
+    "who": { "text": "N4SA Official", "at": "@n4sa~official", "face": "🚀", "oo": "N-four-S-A. The other space agency.", "fishy": true },
     "when": { "text": "3h", "oo": "Three hours. That’s new, for a moon." },
     "open": { "text": "Look up tonight! 🔭", "oo": "From up here, it’s more of a look down." },
     "rumor": "It’s official: Earth has a SECOND MOON until 2083!",
@@ -31,7 +31,7 @@
     "likes": "48K"
   },
   "titanic-2": {
-    "who": { "text": "Movie Buzz", "at": "@movie-buzz", "face": "🍿", "oo": "They gave the popcorn five stars." },
+    "who": { "text": "Sticky Floor Cinema", "at": "@sticky~floor", "face": "🍿", "oo": "They gave the popcorn five stars." },
     "when": { "text": "2h", "oo": "Two hours. Shorter than the movie." },
     "open": { "text": "I’m not ready. 😭", "oo": "Nobody was ready the first time, either." },
     "rumor": "Leonardo DiCaprio is BACK in “Titanic 2: The Return of Jack”!",
@@ -47,7 +47,7 @@
     "likes": "91K"
   },
   "sky-octopus-film-2026": {
-    "who": { "text": "Look Up Club", "at": "@look-up-club", "face": "🌤️", "oo": "A club for looking up. Cheap to join." },
+    "who": { "text": "Look Up Club", "at": "@look~up~club", "face": "🌤️", "oo": "A club for looking up. Cheap to join." },
     "when": { "text": "May 9", "oo": "May has a ninth. Every year." },
     "open": { "text": "I KNEW it.", "oo": "Everybody knew it. Afterward." },
     "rumor": "The Pentagon just released a 1966 film of a FLYING OCTOPUS!",
@@ -63,7 +63,7 @@
     "likes": "66K"
   },
   "costco-hot-dog-price-2026": {
-    "who": { "text": "Hot Dog Watch", "at": "@hot-dog-watch", "face": "👀", "oo": "Somebody has to." },
+    "who": { "text": "Hot Dog Watch", "at": "@hot~dog~watch", "face": "👀", "oo": "Somebody has to." },
     "when": { "text": "1h", "oo": "An hour. The mustard’s barely dry." },
     "open": { "text": "My neighbor’s dentist told me.", "oo": "Always ask a dentist about hot dogs.", "fishy": true },
     "rumor": "Costco just RAISED the price of the hot dog combo!",
@@ -80,7 +80,7 @@
     "likes": "37K"
   },
   "bear-ambulance-2026": {
-    "who": { "text": "Warm Fuzzy Stories", "at": "@warm-fuzzy-stories", "face": "🧸", "oo": "Like soup, if soup wore a sweater." },
+    "who": { "text": "Warm Fuzzy Stories", "at": "@warm~fuzzy~stories", "face": "🧸", "oo": "Like soup, if soup wore a sweater." },
     "when": { "text": "5h", "oo": "Five hours. Nobody rushes a bear." },
     "open": { "text": "I’m not crying. YOU’RE crying.", "oo": "Crying’s fine. Drink some water." },
     "rumor": "A bear carried two hurt animals to the clinic that once saved HIM!",
@@ -90,13 +90,13 @@
       { "text": "🐻", "is": "the bear", "x": 0.18, "y": 0.52, "size": 0.44, "oo": "", "free": true },
       { "text": "🦊", "is": "a fox", "x": 0.4, "y": 0.72, "size": 0.27, "oo": "The fox tipped him two blueberries." },
       { "text": "🦝", "is": "a raccoon", "x": 0.57, "y": 0.72, "size": 0.27, "oo": "A raccoon. Already eyeing the trash." },
-      { "text": "🐻‍❄️", "is": "the same bear, now white", "x": 0.82, "y": 0.52, "size": 0.44, "oo": "Same bear, they say. He’s a polar bear now.", "fishy": true }
+      { "text": "🐻‍❄️", "is": "the same bear, now white", "aloud": "a white bear", "x": 0.82, "y": 0.52, "size": 0.44, "oo": "Same bear, they say. He’s a polar bear now.", "fishy": true }
     ],
     "reply": { "by": "jo", "text": "I asked which clinic. Crickets.", "oo": "No name, no town, and the bear won’t talk.", "fishy": true },
     "likes": "210K"
   },
   "lego-taj-mahal-2026": {
-    "who": { "text": "Epic Oops", "at": "@epic-oops", "face": "🙈", "oo": "Oops is an honest name." },
+    "who": { "text": "Epic Oops", "at": "@epic~oops", "face": "🙈", "oo": "Oops is an honest name." },
     "when": { "text": "9h", "oo": "Nine hours. Plenty of time to sweep up." },
     "open": { "text": "I have to sit down.", "oo": "Take your time. Watch for bricks." },
     "rumor": "A 5-year-old just SMASHED a man’s $100,000 LEGO Taj Mahal!",
@@ -113,7 +113,7 @@
     "likes": "143K"
   },
   "moon-melon": {
-    "who": { "text": "Fruit Facts", "at": "@fruit-facts", "face": "🍓", "oo": "Fruit has facts. So far, so good." },
+    "who": { "text": "Fruit Facts", "at": "@fruit~facts", "face": "🍓", "oo": "Fruit has facts. So far, so good." },
     "when": { "text": "4h", "oo": "Four hours. Still ripe." },
     "open": { "text": "It changes flavor AFTER you swallow!", "oo": "After? Then how would you know?", "fishy": true },
     "rumor": "Japan’s MOON MELON is bright blue inside!",
@@ -129,7 +129,7 @@
     "likes": "74K"
   },
   "tortoise-hoax": {
-    "who": { "text": "Jonathan’s REAL Vet", "at": "@the-real-vet", "face": "🩺", "oo": "Real vets don’t have to say “real.”", "fishy": true },
+    "who": { "text": "Jonathan’s REAL Vet", "at": "@the~real~vet", "face": "🩺", "oo": "Real vets don’t have to say “real.”", "fishy": true },
     "when": { "text": "40m", "oo": "Forty minutes. Fast, for tortoise news." },
     "open": { "text": "I have some sad news.", "oo": "That’s how sad news starts. Fine." },
     "rumor": "Jonathan, the world’s oldest tortoise, has died.",
@@ -139,14 +139,14 @@
       { "text": "🌳", "is": "a tree", "x": 0.24, "y": 0.45, "size": 0.72, "oo": "The tree’s the young one here." },
       { "text": "🐢", "is": "Jonathan, under the tree", "x": 0.52, "y": 0.7, "size": 0.4, "oo": "", "free": true },
       { "text": "💤", "is": "little Zs over his head", "x": 0.68, "y": 0.4, "size": 0.26, "oo": "He’s snoring. That’s a very good sign.", "fishy": true },
-      { "text": "SLOW", "as": "sign", "is": "a road sign: Slow", "x": 0.87, "y": 0.62, "size": 0.15, "oo": "The sign says SLOW. The sign’s right." },
+      { "text": "SLOW", "as": "sign", "is": "a road sign: S-L-O-W", "x": 0.87, "y": 0.62, "size": 0.15, "oo": "The sign says SLOW. The sign’s right." },
       { "text": "ST. HELENA", "as": "print", "is": "small print: Saint Helena", "x": 0.88, "y": 0.1, "size": 0.1, "oo": "That’s his island. So far, so true." }
     ],
     "reply": { "by": "ana", "text": "Rest easy, old friend. 💔", "oo": "Ana means well." },
     "likes": "188K"
   },
   "once-in-823-years-2026": {
-    "who": { "text": "Fun Fact Fairy", "at": "@fun-fact-fairy", "face": "🧚", "oo": "Takes a tooth, leaves a fact." },
+    "who": { "text": "Fun Fact Fairy", "at": "@fun~fact~fairy", "face": "🧚", "oo": "Takes a tooth, leaves a fact." },
     "when": { "text": "1h", "oo": "One hour. It has 60 of every minute." },
     "open": { "text": "Look at your calendar!", "oo": "Mine just says “blink.” Every day." },
     "rumor": "This February has FOUR of every day. Once in 823 years!",
@@ -161,7 +161,7 @@
     "likes": "33K"
   },
   "juarez-pterodactyl-2026": {
-    "who": { "text": "City Sky Cam", "at": "@city-sky-cam", "face": "📹", "oo": "Its last big hit was a cloud." },
+    "who": { "text": "City Sky Cam", "at": "@city~sky~cam", "face": "📹", "oo": "Its last big hit was a cloud." },
     "when": { "text": "now", "oo": "You can’t argue with now." },
     "open": { "text": "WHAT did I just see?", "oo": "I get that a lot." },
     "rumor": "A PTERODACTYL just flew over our city!",
@@ -178,7 +178,7 @@
     "likes": "59K"
   },
   "taylor-swift-cookware": {
-    "who": { "text": "Taylor’s Pots Dept.", "at": "@taylors-free-pots", "face": "🍲", "oo": "Singers don’t have a pots department.", "fishy": true },
+    "who": { "text": "Taylor’s Pots Dept.", "at": "@taylors~free~pots", "face": "🍲", "oo": "Singers don’t have a pots department.", "fishy": true },
     "when": { "text": "2h", "oo": "Two hours. Just enough for a stew." },
     "open": { "text": "Swifties, this one’s for you! 💜", "oo": "They’ve already made the bracelets." },
     "rumor": "Taylor Swift is giving away FREE Le Creuset pots!",
@@ -195,7 +195,7 @@
     "likes": "120K"
   },
   "trampoline-bunnies": {
-    "who": { "text": "Bunny Clips", "at": "@bunnies-by-ai", "face": "🐰", "oo": "“By AI.” That’s not where bunnies come from.", "fishy": true },
+    "who": { "text": "Bunny Clips", "at": "@bunnies~by~ai", "face": "🐰", "oo": "“By AI.” That’s not where bunnies come from.", "fishy": true },
     "when": { "text": "6h", "oo": "Six hours ago. Bunnies were up." },
     "open": { "text": "Checked the backyard camera and 😂", "oo": "People do check those. It’s mostly raccoons." },
     "rumor": "BUNNIES were on our trampoline ALL NIGHT!",
@@ -212,7 +212,7 @@
     "likes": "1.1M"
   },
   "amd-buys-intel-2026": {
-    "who": { "text": "Chip Chat", "at": "@chip-chat-daily", "face": "💻", "oo": "I brought salsa. Wrong chips." },
+    "who": { "text": "Chip Gossip", "at": "@chip~gossip", "face": "💻", "oo": "I brought salsa. Wrong chips." },
     "when": { "text": "Apr 1", "oo": "Of all the days they could pick.", "fishy": true },
     "open": { "text": "Didn’t see this coming. 😳", "oo": "I did. I’m basically binoculars." },
     "rumor": "It’s official: AMD is BUYING its old rival Intel!",
@@ -228,7 +228,7 @@
     "likes": "18K"
   },
   "oarfish-forecast": {
-    "who": { "text": "Beach News", "at": "@beach-news-now", "face": "🏖️", "oo": "News, from a beach. Nice job to have." },
+    "who": { "text": "Beach News", "at": "@beach~news~now", "face": "🏖️", "oo": "News, from a beach. Nice job to have." },
     "when": { "text": "30m", "oo": "Half an hour ago. High tide." },
     "open": { "text": "My cousin’s roommate’s boss saw it.", "oo": "Three people deep, and still no name.", "fishy": true },
     "rumor": "An OARFISH washed up. A huge earthquake is coming!",
@@ -244,7 +244,7 @@
     "likes": "41K"
   },
   "free-yeti-wagon-2026": {
-    "who": { "text": "Costcoo Gifts", "at": "@costcoo-gifts", "face": "🎁", "oo": "Two o’s. As in “oh, no.”", "fishy": true },
+    "who": { "text": "Costcoo Gifts", "at": "@costcoo~gifts", "face": "🎁", "oo": "Two o’s. As in “oh, no.”", "fishy": true },
     "when": { "text": "20m", "oo": "Twenty minutes ago. No crime in that." },
     "open": { "text": "A little thank-you from us! 💙", "oo": "Aw. I didn’t get them anything." },
     "rumor": "FREE YETI beach wagon for EVERY member!",
@@ -260,7 +260,7 @@
     "likes": "29K"
   },
   "eiffel-teardown-2026": {
-    "who": { "text": "The Daily Custard", "at": "@daily-custard", "face": "🍮", "oo": "Yesterday’s top story was pudding.", "fishy": true },
+    "who": { "text": "The Daily Custard", "at": "@daily~custard", "face": "🍮", "oo": "Yesterday’s top story was pudding.", "fishy": true },
     "when": { "text": "1h", "oo": "An hour ago, Paris time." },
     "open": { "text": "Say it ain’t so. 💔", "oo": "It ain’t so. But that’s not why." },
     "rumor": "Paris is TEARING DOWN the Eiffel Tower in 2026!",
@@ -292,7 +292,7 @@
     "likes": "83K"
   },
   "stonehenge-ring-2026": {
-    "who": { "text": "Sky Chasers", "at": "@sky-chasers", "face": "🌌", "oo": "They chase the sky. It’s a hobby." },
+    "who": { "text": "Sky Chasers", "at": "@sky~chasers", "face": "🌌", "oo": "They chase the sky. It’s a hobby." },
     "when": { "text": "Aug 12", "oo": "Right day for it. No problem there." },
     "open": { "text": "I didn’t even need a camera!", "oo": "No camera. That explains the picture.", "fishy": true },
     "rumor": "A perfect RING OF FIRE, right over Stonehenge!",
@@ -309,7 +309,7 @@
     "likes": "156K"
   },
   "burger-king-ai-interview": {
-    "who": { "text": "Chad", "at": "@chad-does-skits", "face": "🎭", "oo": "He already has a job: doing skits.", "fishy": true },
+    "who": { "text": "Chad", "at": "@chad~does~skits", "face": "🎭", "oo": "He already has a job: doing skits.", "fishy": true },
     "when": { "text": "1d", "oo": "Yesterday. Fine by me." },
     "open": { "text": "So this happened. 😅", "oo": "Things do happen." },
     "rumor": "An AI at Burger King interviewed me and offered $4 an hour!",
@@ -318,7 +318,7 @@
     "drawn": [
       { "text": "🤖", "is": "the interviewer", "x": 0.2, "y": 0.56, "size": 0.5, "oo": "", "free": true },
       { "text": "🍔", "is": "a burger", "x": 0.46, "y": 0.72, "size": 0.34, "oo": "The only one here with experience." },
-      { "text": "ORDER HERE", "as": "sign", "is": "a sign: Order here", "x": 0.6, "y": 0.18, "size": 0.15, "oo": "Spelled right and everything." },
+      { "text": "ORDER HERE", "as": "sign", "is": "a sign: O-R-D-E-R here", "x": 0.6, "y": 0.18, "size": 0.15, "oo": "Spelled right and everything." },
       { "text": "🎬", "is": "a movie clapperboard on the counter", "x": 0.8, "y": 0.66, "size": 0.38, "turn": -6, "oo": "Real interviews don’t get a take two.", "fishy": true },
       { "text": "OPEN LATE", "as": "print", "is": "small print: Open late", "x": 0.86, "y": 0.93, "size": 0.1, "oo": "The robot doesn’t mind the hours." }
     ],
@@ -326,7 +326,7 @@
     "likes": "64K"
   },
   "baby-peacock-blue": {
-    "who": { "text": "Baby Animals!!", "at": "@baby-animals", "face": "🐥", "oo": "Babies. Animals. Exclamation points." },
+    "who": { "text": "Baby Animals!!", "at": "@baby~animals", "face": "🐥", "oo": "Babies. Animals. Exclamation points." },
     "when": { "text": "7h", "oo": "Seven hours old, and already famous." },
     "open": { "text": "My heart. 💙", "oo": "Same, and I don’t even have one." },
     "rumor": "A newborn peacock: bright blue, just like Dad!",
@@ -342,7 +342,7 @@
     "likes": "302K"
   },
   "support-kangaroo": {
-    "who": { "text": "Airport Moments", "at": "@airport-moments", "face": "✈️", "oo": "Airports have moments. Long ones." },
+    "who": { "text": "Airport Moments", "at": "@airport~moments", "face": "✈️", "oo": "Airports have moments. Long ones." },
     "when": { "text": "2h", "oo": "Two hours. So: now boarding." },
     "open": { "text": "This broke my heart. 💔", "oo": "Wait till you see what a sandwich costs." },
     "rumor": "They wouldn’t let her emotional support KANGAROO on the plane!",
@@ -351,7 +351,7 @@
     "drawn": [
       { "text": "🦘", "is": "the kangaroo", "x": 0.18, "y": 0.6, "size": 0.62, "oo": "", "free": true },
       { "text": "TO: BLORP", "as": "ticket", "is": "a boarding pass to B-L-O-R-P", "x": 0.42, "y": 0.26, "size": 0.18, "turn": -6, "oo": "Nobody flies to Blorp.", "fishy": true },
-      { "text": "🧔👩‍🦰🧔", "is": "the line, with the same bearded man in it twice", "x": 0.68, "y": 0.62, "size": 0.32, "oo": "The guy with the beard is in line twice.", "fishy": true },
+      { "text": "🧔👩‍🦰🧔", "is": "the line, with the same bearded man in it twice", "aloud": "the line: a man with a beard, a woman with red hair, a man with a beard", "x": 0.68, "y": 0.62, "size": 0.32, "oo": "The guy with the beard is in line twice.", "fishy": true },
       { "text": "🧳", "is": "a suitcase", "x": 0.93, "y": 0.78, "size": 0.28, "oo": "A suitcase. One, so far." },
       { "text": "GATE 12", "as": "print", "is": "small print: Gate 12", "x": 0.91, "y": 0.1, "size": 0.1, "oo": "Gate 12. It’s always the far one." }
     ],
@@ -359,7 +359,7 @@
     "likes": "1.4M"
   },
   "goodbye-meta-ai": {
-    "who": { "text": "Aunt Linda", "at": "@lindas-garden", "face": "🌻", "oo": "Linda’s only trying to help. Hi, Linda." },
+    "who": { "text": "Aunt Linda", "at": "@lindas~garden", "face": "🌻", "oo": "Linda’s only trying to help. Hi, Linda." },
     "when": { "text": "5m", "oo": "Linda’s quick. That’s not fishy." },
     "open": { "text": "A lawyer on TV told us to post this.", "oo": "Which lawyer? On which TV?", "fishy": true },
     "rumor": "Goodbye Meta AI. You may NOT use my photos.",
@@ -375,7 +375,7 @@
     "likes": "12K"
   },
   "green-screen-moon-crew": {
-    "who": { "text": "Space Fans", "at": "@space-fans", "face": "🌠", "oo": "Fans of space. There’s plenty of it." },
+    "who": { "text": "Space Fans", "at": "@space~fans", "face": "🌠", "oo": "Fans of space. There’s plenty of it." },
     "when": { "text": "3h", "oo": "Three hours. That’s barely takeoff." },
     "open": { "text": "A guy who knows a guy sent me this.", "oo": "So: nobody.", "fishy": true },
     "rumor": "LEAKED: the Artemis crew FAKING their Moon flight!",
@@ -383,7 +383,7 @@
     "place": "studio",
     "drawn": [
       { "text": "🧑‍🚀", "is": "an astronaut", "x": 0.3, "y": 0.58, "size": 0.62, "oo": "", "free": true },
-      { "text": "hand", "as": "hand", "is": "a hand waving, with six fingers", "x": 0.55, "y": 0.6, "size": 0.5, "turn": 8, "oo": "Count the fingers. I’ll wait.", "fishy": true },
+      { "text": "hand", "as": "hand", "is": "a hand waving, with six fingers", "aloud": "a hand waving: a thumb and five fingers", "x": 0.55, "y": 0.6, "size": 0.5, "turn": 8, "oo": "Count the fingers. I’ll wait.", "fishy": true },
       { "text": "EXTI", "as": "sign", "is": "a sign over the door: E-X-T-I", "x": 0.82, "y": 0.2, "size": 0.17, "oo": "Robots can draw. They can’t spell.", "fishy": true },
       { "text": "☕", "is": "a cup of coffee", "x": 0.84, "y": 0.74, "size": 0.32, "oo": "A coffee. Somebody’s on a break." }
     ],
@@ -391,7 +391,7 @@
     "likes": "45K"
   },
   "einstein-bike-blast": {
-    "who": { "text": "Joke of the Day", "at": "@joke-of-the-day", "face": "🃏", "oo": "“Joke.” It’s the very first word.", "fishy": true },
+    "who": { "text": "Joke of the Day", "at": "@joke~of~the~day", "face": "🃏", "oo": "“Joke.” It’s the very first word.", "fishy": true },
     "when": { "text": "1d", "oo": "One day ago. Relatively speaking." },
     "open": { "text": "They never taught me THIS in school.", "oo": "They also skipped taxes." },
     "rumor": "REAL photo of Einstein biking past a nuclear test!",
@@ -399,8 +399,8 @@
     "place": "desert",
     "drawn": [
       { "text": "💥", "is": "the blast, on the right", "x": 0.82, "y": 0.38, "size": 0.6, "oo": "", "free": true },
-      { "text": "shadow", "as": "shadow", "is": "the bike’s shadow, falling toward the blast", "x": 0.46, "y": 0.84, "size": 0.12, "wide": 4.2, "oo": "His shadow points AT the big light.", "fishy": true },
       { "text": "🚴", "is": "a man on a bike", "x": 0.32, "y": 0.63, "size": 0.46, "flip": true, "oo": "", "free": true },
+      { "text": "shadow", "as": "shadow", "is": "the bike’s shadow, falling toward the blast", "x": 0.46, "y": 0.84, "size": 0.12, "wide": 4.2, "oo": "His shadow points AT the big light.", "fishy": true },
       { "text": "🌵", "is": "a cactus", "x": 0.1, "y": 0.62, "size": 0.38, "oo": "A cactus. It minds its own business." },
       { "text": "1933 + 1962", "as": "print", "is": "small print: 1933 plus 1962", "x": 0.17, "y": 0.1, "size": 0.11, "oo": "29 years apart. That’s one slow camera.", "fishy": true }
     ],
@@ -416,14 +416,14 @@
     "place": "street",
     "drawn": [
       { "text": "🚗", "is": "a car", "x": 0.3, "y": 0.76, "size": 0.38, "oo": "A car, on a road. As it should be." },
-      { "text": "TOLL", "as": "sign", "is": "a sign: Toll", "x": 0.6, "y": 0.34, "size": 0.2, "oo": "That is how you spell toll." },
+      { "text": "TOLL", "as": "sign", "is": "a sign: T-O-L-L", "x": 0.6, "y": 0.34, "size": 0.2, "oo": "That is how you spell toll." },
       { "text": "🌳", "is": "a tree", "x": 0.87, "y": 0.5, "size": 0.54, "oo": "Just a tree. It paid its toll." }
     ],
     "link": { "text": "pay-your-toll.quick-quick", "oo": "“Quick-quick” is how a scam says “please.”", "fishy": true },
     "likes": ""
   },
   "mars-big-as-moon": {
-    "who": { "text": "Night Sky Pals", "at": "@night-sky-pals", "face": "🔭", "oo": "Everybody needs pals." },
+    "who": { "text": "Night Sky Pals", "at": "@night~sky~pals", "face": "🔭", "oo": "Everybody needs pals." },
     "when": { "text": "Aug 2003", "oo": "“Tonight,” it says. Posted in 2003.", "fishy": true },
     "open": { "text": "Fwd: Fwd: Fwd: Fwd: LOOK!", "oo": "Forwarded four times. Checked zero times.", "fishy": true },
     "rumor": "Tonight Mars will look as BIG as the full Moon!",
@@ -439,7 +439,7 @@
     "likes": "24K"
   },
   "mgm-lion-strapped": {
-    "who": { "text": "Old Movie Secrets", "at": "@old-movie-secrets", "face": "🎞️", "oo": "Old movies have secrets. Sure." },
+    "who": { "text": "Old Movie Secrets", "at": "@old~movie~secrets", "face": "🎞️", "oo": "Old movies have secrets. Sure." },
     "when": { "text": "2d", "oo": "Two days. That’s one long matinee." },
     "open": { "text": "That logo will never look the same.", "oo": "It’ll still sound the same." },
     "rumor": "How MGM filmed its lion: STRAPPED to a table!",
@@ -456,7 +456,7 @@
     "likes": "58K"
   },
   "horses-in-insulation": {
-    "who": { "text": "Save the Horses", "at": "@save-the-h0rses", "face": "🐴", "oo": "That o is a zero. So is their horse count.", "fishy": true },
+    "who": { "text": "Save the Horses", "at": "@save~the~h0rses", "face": "🐴", "oo": "That o is a zero. So is their horse count.", "fishy": true },
     "when": { "text": "3h", "oo": "Three hours ago. Brr." },
     "open": { "text": "QUICK! Send duct tape and gift cards!", "oo": "What does a horse want with a gift card?", "fishy": true },
     "rumor": "Rescuers wrapped the wild horses in insulation for the storm!",
@@ -473,7 +473,7 @@
     "likes": "86K"
   },
   "polybius-arcade": {
-    "who": { "text": "Arcade Attic", "at": "@arcade-attic", "face": "🕹️", "oo": "An attic full of arcade games. Jealous." },
+    "who": { "text": "Arcade Attic", "at": "@arcade~attic", "face": "🕹️", "oo": "An attic full of arcade games. Jealous." },
     "when": { "text": "1d", "oo": "A day ago. It’s been a long one." },
     "open": { "text": "My uncle says only one is left.", "oo": "Uncles say a lot of things.", "fishy": true },
     "rumor": "We found POLYBIUS, the 1981 game that made players sick!",
@@ -490,7 +490,7 @@
     "likes": "22K"
   },
   "coyote-crosswalk-2026": {
-    "who": { "text": "Desert Cam", "at": "@learn-ai-video", "face": "🎓", "oo": "They teach a class in making these.", "fishy": true },
+    "who": { "text": "Desert Cam", "at": "@learn~ai~video", "face": "🎓", "oo": "They teach a class in making these.", "fishy": true },
     "when": { "text": "4h", "oo": "Four hours. That’s a long red light." },
     "open": { "text": "Smarter than some drivers.", "oo": "Low bar. Moving on." },
     "rumor": "This coyote pressed the crosswalk button 147 TIMES!",
@@ -499,21 +499,21 @@
     "drawn": [
       { "text": "🐺", "is": "the coyote", "x": 0.36, "y": 0.66, "size": 0.44, "oo": "", "free": true },
       { "text": "🚦", "is": "a traffic light: red, yellow, and green, all on", "x": 0.14, "y": 0.42, "size": 0.56, "oo": "Red, yellow, AND green. Good luck, everybody.", "fishy": true },
-      { "text": "PUSH TO CROSS", "as": "sign", "is": "a crosswalk sign: Push to cross", "x": 0.64, "y": 0.28, "size": 0.15, "oo": "It doesn’t say how many times." },
+      { "text": "PUSH TO CROSS", "as": "sign", "is": "a crosswalk sign: Push to C-R-O-S-S", "x": 0.64, "y": 0.28, "size": 0.15, "oo": "It doesn’t say how many times." },
       { "text": "🌵", "is": "a cactus", "x": 0.89, "y": 0.58, "size": 0.46, "oo": "A cactus. It’s Arizona." }
     ],
     "reply": { "by": "kit", "text": "Who counted?", "oo": "Nobody. That’s who.", "fishy": true },
     "likes": "940K"
   },
   "ten-story-sledding-2026": {
-    "who": { "text": "Wild Winter Clips", "at": "@wild-winter", "face": "🧣", "oo": "Winter does get wild." },
+    "who": { "text": "Wild Winter Clips", "at": "@wild~winter", "face": "🧣", "oo": "Winter does get wild." },
     "when": { "text": "Jan 20", "oo": "January. When winter usually is." },
     "open": { "text": "Would you try it?", "oo": "I have no knees. So, yes." },
     "rumor": "Snow so deep that people are SLEDDING off 10-story buildings!",
     "push": { "text": "Winter wins again.", "oo": "It’s winning by a lot." },
     "place": "snow",
     "drawn": [
-      { "text": "🏠", "is": "the ten-story building: a small house", "x": 0.28, "y": 0.52, "size": 0.62, "oo": "Ten stories? I count one.", "fishy": true },
+      { "text": "🏠", "is": "the ten-story building: a small house", "aloud": "a small house", "x": 0.28, "y": 0.52, "size": 0.62, "oo": "Ten stories? I count one.", "fishy": true },
       { "text": "🛷", "is": "the sled", "x": 0.55, "y": 0.42, "size": 0.34, "turn": 24, "oo": "", "free": true },
       { "text": "⛄", "is": "a snowman", "x": 0.84, "y": 0.66, "size": 0.42, "oo": "A snowman. He’s judging the landings." },
       { "text": "SLED ADDED LATER", "as": "print", "is": "small print: Sled added later", "x": 0.79, "y": 0.1, "size": 0.1, "oo": "At least the snow showed up.", "fishy": true }

@@ -111,8 +111,10 @@ export type Place = "day" | "night" | "space" | "sea" | "beach" | "snow" | "stre
 
 /** Something in a post's picture. */
 export interface Drawn extends Bit {
-  /** What it is, for VoiceOver: everything there is to see in it, fishy or not. */
+  /** What it is, for VoiceOver: everything there is to see in it, fishy or not. (The one word of a sign is spelled out, right or wrong.) */
   is: string;
+  /** What VoiceOver calls it while it's still to be found, when what it `is` says what's wrong with it. */
+  aloud?: string;
   /** How it's drawn, when it isn't simply its emoji: words on a sign, on a boarding pass or a blackboard, melting off a wall, or in small print in a corner; two of its emoji melting into each other; and what no emoji shows, its `text` then being just a name for it. */
   as?: "sign" | "ticket" | "board" | "melt" | "print" | "ghost" | "hand" | "melon" | "ring" | "trampoline" | "shadow";
   /** Where its middle is, in shares of the picture's width and height; how tall it is, in shares of its height; how far it's turned, in degrees; and how much wider than tall it is than its emoji. */

@@ -157,12 +157,26 @@ describe("picking a Troolies flight", () => {
       expect(instead).toHaveLength(1);
       expect(plain.filter((s) => !mine.includes(s))).toEqual([had]);
       if (had.kind === "claim") expect((instead[0] as Claim).troo).toBe(had.troo);
-      // One you've met on the flight itself stays where it is.
-      expect(dailyFlight(deck, day, null, { [had.id]: { n: 1, ok: 1, last: day } })).toEqual(plain);
+      // The same goes for one you were told earlier that day, in a Rush. (The flight you're on is kept as it was dealt: `withOpen`.)
+      expect(dailyFlight(deck, day, null, { [had.id]: { n: 1, ok: 1, last: day } })).toEqual(mine);
     }
     // With everything met, the day's own come around again (The Big One with its second round).
     const all = Object.fromEntries(storiesOf(deck).map((s) => [s.id, { n: 1, ok: 1, last: "2027-01-02" }]));
     expect(dailyFlight(deck, day, null, all)).toEqual(plain.map((s) => (s.kind === "boss" ? secondRound(s) : s)));
+  });
+  it("doesn't retell on the day's flight what a Rush or a free flight told you minutes before", () => {
+    // Somebody months in, who has met everything there is; before each day's flight they play a Rush, and fly free.
+    const long = Object.fromEntries(storiesOf(BUILT_IN).map((s, i) => [s.id, { n: 1, ok: 1, last: `2027-0${2 + (i % 3)}-1${i % 9}` }]));
+    for (let i = 0; i < 28; i++) {
+      const day = `2027-06-${String(i + 1).padStart(2, "0")}`;
+      const today = dailyFlight(BUILT_IN, day, null, long).map((s) => s.id);
+      const rand = seeded(i);
+      const soon = comingUp(BUILT_IN, day, long);
+      const told = [...rushClaims(BUILT_IN, { met: long, month: 6, rand, soon, today: day }).slice(0, 15), ...freeFlight(BUILT_IN, { met: long, month: 6, rand, soon, today: day })].map((s) => s.id);
+      expect(told.filter((id) => today.includes(id)), day).toEqual([]);
+      const after = dailyFlight(BUILT_IN, day, null, { ...long, ...Object.fromEntries(told.map((id) => [id, { n: 2, ok: 2, last: day }])) });
+      expect(after.filter((s) => told.includes(s.id)).map((s) => s.id), day).toEqual([]);
+    }
   });
   it("has a first-ever flight open with a Troo or Lie, whatever the day's route", () => {
     const a = dailyFlight(deck, "2027-01-05");
@@ -389,9 +403,9 @@ describe("picking a Troolies flight", () => {
         expect(stops.slice(0, -1).filter((s) => s.topic !== topic).map((s) => s.id), topic).toEqual([]);
         if (own.some((s) => s.kind === "boss")) expect(stops.at(-1)!.topic).toBe(topic);
         soundRoute(kindsOf(stops), topic);
-        // Still a mix of troo and lies.
+        // Still a mix of troo and lies. (Two next to a Smells Fishy may be alike.)
         const answers = stops.filter((s) => s.kind === "claim").map((s) => s.troo);
-        expect(new Set(answers).size, topic).toBe(2);
+        if (answers.length > 2) expect(new Set(answers).size, topic).toBe(2);
       }
     }
     // The ones you haven't met first, and a story that's already about it stays.
@@ -500,6 +514,19 @@ describe("picking a Troolies flight", () => {
     const first = rushClaims(BUILT_IN, { met: both, month: 4, day, rand: seeded(7) }).slice(0, 16);
     expect(first.filter((s) => both[s.id]?.last === day)).toHaveLength(0);
     expect(first.filter((s) => both[s.id])).toHaveLength(12);
+  });
+  it("has no more than half of a Rush be what you got right only yesterday", () => {
+    const short = storiesOf(BUILT_IN).filter((s): s is Claim => s.kind === "claim" && s.say.length <= 82 && inSeason(s, 4));
+    const day = "2027-04-10";
+    const had = (from: number, to: number, last: string, ok = 1): Record<string, Met> => Object.fromEntries(short.slice(from, to).map((s) => [s.id, { n: 1, ok, last }]));
+    const rush = (met: Record<string, Met>) => rushClaims(BUILT_IN, { met, month: 4, day, rand: seeded(7) }).slice(0, 16).filter((s) => met[s.id]).length;
+    expect(rush(had(0, 30, "2027-04-09"))).toBe(8);
+    expect(rush(had(0, 30, "2027-04-08"))).toBe(8);
+    // From a few days ago on it's three in four again, and so it is for the ones that fooled you.
+    expect(rush(had(0, 30, "2027-04-07"))).toBe(12);
+    expect(rush(had(0, 30, "2027-04-09", 0))).toBe(12);
+    // The ones from longest ago come first, and yesterday's after them.
+    expect(rush({ ...had(0, 6, "2027-04-01"), ...had(6, 30, "2027-04-09") })).toBe(10);
   });
   it("tells about half of a Rush's stories you've met the other way around, and never one that's new to you", () => {
     const met: Record<string, Met> = Object.fromEntries(BUILT_IN.claims.slice(0, 80).map((s) => [s.id, { n: 1, ok: 1, last: "2027-01-10" }]));
@@ -1101,7 +1128,7 @@ describe("each day's own planet", () => {
     expect(ruleAt("venus", 0, stops)).toBe("LIE-DAY! Oo only lies today. Ask it anyway.");
     expect(ruleAt("venus", 1, stops)).toBeNull();
     // On the title: gold stars are news until you've flown with one.
-    expect([0, 1, 2].map((n) => ruleFor(planetBy("saturn"), n))).toEqual(["New today: gold stars. You get two.", "New today: gold stars. You get two.", planetBy("saturn").rule]);
+    expect([0, 1, 2].map((n) => ruleFor(planetBy("saturn"), n))).toEqual(["New: gold stars, for when you’re sure.", "New: gold stars, for when you’re sure.", planetBy("saturn").rule]);
     expect(ruleFor(planetBy("mars"), 1)).toBe(planetBy("mars").rule);
     const warps = of("mercury");
     const [w1, w2] = warps.flatMap((s, i) => (s.kind === "warp" ? [i] : []));

@@ -165,6 +165,9 @@ function Count({ n, still }: { n: number; still: boolean }) {
 const flippedWord = (ok: boolean | null) => (ok ? "Oo flipped that one. You noticed." : ok === null ? "Oo had flipped that one." : "You’ve met this one. Oo flipped it!");
 const FLIPPED_MS = 650;
 
+/** How long the one the time ran out on stays, whatever's tapped (ms). */
+const LAST_MS = 750;
+
 /** The answer to a claim, as it's told: right, wrong, or (null) the one you were on when the time ran out. */
 interface Joke {
   n: number;
@@ -197,8 +200,10 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
 
   // What comes after the joke that's up: once it has been up long enough, or at a touch.
   const next = useRef<(() => void) | null>(null);
-  /** When the last joke went: a tap that was still meant for it isn't an answer to the claim that has only just come up. */
-  const went = useRef(0);
+  /** When the last joke went, or the count before the first claim: a tap that was still meant for that isn't an answer to the claim that has only just come up. */
+  const went = useRef(Date.now());
+  /** When the one the time ran out on came up: a touch that was still an answer to it doesn't take it away unread. */
+  const lastUp = useRef(0);
   const goOn = () => {
     const f = next.current;
     next.current = null;
@@ -206,8 +211,12 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
     setJoke(null);
     f?.();
   };
+  const touched = () => {
+    if (Date.now() - lastUp.current >= LAST_MS) goOn();
+  };
   const tell = (j: Omit<Joke, "n">, then: () => void) => {
     next.current = then;
+    if (j.ok === null) lastUp.current = Date.now();
     setJoke({ ...j, n: atRef.current });
     const { punch, troo, flipped } = j.claim;
     if (slow.current) AccessibilityInfo.announceForAccessibility(`${j.ok === null ? "Time’s up." : j.ok ? "Right." : "Wrong."} It’s ${troo ? "troo" : "a lie"}. ${punch}${flipped ? ` ${flippedWord(j.ok)}` : ""}`);
@@ -247,7 +256,7 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
   const reply = (side: -1 | 1, dx = 0): boolean => {
     // While a joke is up, a tap on a side goes on, like any touch.
     if (next.current) {
-      goOn();
+      touched();
       return false;
     }
     const c = claims[atRef.current];
@@ -281,8 +290,8 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
     });
     return true;
   };
-  const now = useRef({ reply, goOn });
-  now.current = { reply, goOn };
+  const now = useRef({ reply, touched });
+  now.current = { reply, touched };
 
   const pan = useMemo(() => {
     const back = () => Animated.parallel([bounce(x, 0, 6, 90), bounce(lean, 0, 6, 90)]).start();
@@ -294,7 +303,7 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         spent = next.current !== null;
-        if (spent) now.current.goOn();
+        if (spent) now.current.touched();
       },
       onPanResponderMove: (_e, g) => {
         if (spent || over.current) return;

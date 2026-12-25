@@ -44,6 +44,13 @@ export const AT = { who: 0, when: 1, open: 2, push: 3, drawn: 4 } as const;
 /** Everything on a post that can be tapped, but for the rumor itself. */
 export const bitsOf = (p: Post): readonly (Bit | Drawn)[] => [p.who, p.when, p.open, p.push, ...p.drawn, (p.link ?? p.reply)!];
 
+/** What VoiceOver calls the account, or something in the picture: all there is to see of it, and not what's fishy about it. (The `~` in a handle isn't read.) */
+export function aloud(b: Post["who"] | Drawn): string {
+  if ("at" in b) return `${b.text}, ${b.at.replace(/~/g, " ")}`;
+  const it = b.aloud ?? b.is;
+  return it[0]!.toUpperCase() + it.slice(1);
+}
+
 /** What the rumor is about, in the picture: a tap on it costs nothing. */
 export const isFree = (b: Bit | Drawn): boolean => "free" in b && b.free === true;
 

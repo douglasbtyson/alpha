@@ -4,10 +4,10 @@
  * takes a picture of each kind of screen on the way.
  *
  *   node scripts/troolies/preview.mjs <folder> --debug
- *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--table=4] [--faceoff] [--text=1.25] [--still]
+ *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--flown=12] [--table=4] [--faceoff] [--text=1.25] [--still]
  *
  * `--right` is the share of stops it gets right. `--day` plays as if it were that day, by someone who
- * has flown for twelve days before, so the day's planet has its own rule and route, Oo has tips to give, and
+ * has flown for twelve days before (`--flown`: or for how many), so the day's planet has its own rule and route, Oo has tips to give, and
  * there's a Chicken or Egg and mostly a Fix the Fib, or on a Friday a Your Turn to Lie, and on Sunday, Tuesday and Thursday a
  * Smells Fishy (without it, it's someone's very first flight).
  * `--flights` more than one goes on with Free Flights, `--table` plays Lie to the Table after them, with that many people, and `--faceoff` a Face-Off, with two hands. `--text` grows its text, as an
@@ -27,6 +27,7 @@ const option = (name, normal) => process.argv.find((a) => a.startsWith(`--${name
 const [width, height] = option("size", "393x852").split("x").map(Number);
 const share = Number(option("right", "0.7"));
 const day = option("day", null);
+const before = Number(option("flown", "12"));
 const read = (file) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../mobile/src/lib/troolies/${file}.json`, import.meta.url)), "utf8"));
 const deck = read("deck");
 // (Told the other way around, as those that come back sometimes are, a Troo or Lie has the opposite answer.)
@@ -50,22 +51,22 @@ const posts = Object.entries(read("posts")).map(([id, p]) => ({
   ...deck.claims.find((s) => s.id === id),
   rumor: p.rumor,
   bits: [
-    { ...p.who, name: `${p.who.text}, ${p.who.at}` },
+    { ...p.who, name: `${p.who.text}, ${p.who.at.replaceAll("~", " ")}` },
     ...[p.when, p.open, p.push].map((b) => ({ ...b, name: b.text })),
-    ...p.drawn.filter((d) => !d.free).map((d) => ({ ...d, name: d.is[0].toUpperCase() + d.is.slice(1) })),
+    ...p.drawn.filter((d) => !d.free).map((d) => ({ ...d, name: (d.aloud ?? d.is).replace(/^./, (c) => c.toUpperCase()) })),
     p.link ? { ...p.link, name: `Link: ${p.link.text}` } : { ...p.reply, name: `${p.reply.by} answered: ${p.reply.text}` },
   ],
 }));
 // A Chicken or Egg's names, as they stand on their plates.
 const plate = (name) => name.replace(/^([“‘]?)([a-z])/, (_m, q, c) => q + c.toUpperCase());
 const text = option("text", "");
-const shots = join(folder, "shots", [day ?? "first", option("size", ""), text].filter(Boolean).join("-"));
+const shots = join(folder, "shots", [day ?? "first", before === 12 ? "" : `after${before}`, option("size", ""), text].filter(Boolean).join("-"));
 mkdirSync(shots, { recursive: true });
 
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: process.argv.includes("--still") ? "reduce" : "no-preference" });
 if (day)
-  await context.addInitScript((today) => {
+  await context.addInitScript(([today, flown]) => {
     const Real = Date;
     const ahead = Real.parse(`${today}T12:00:00`) - Real.now();
     globalThis.Date = class extends Real {
@@ -77,8 +78,8 @@ if (day)
       }
     };
     const before = new Real(Real.parse(`${today}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
-    localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, days: { [before]: { score: 2100, lit: 2, grid: "🟢⚫" } }, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 0, rushRight: 0 }, flights: 12, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
-  }, day);
+    localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, days: { [before]: { score: 2100, lit: 2, grid: "🟢⚫" } }, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 0, rushRight: 0 }, flights: flown, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
+  }, [day, before]);
 const page = await context.newPage();
 const fingers = await context.newCDPSession(page);
 let problems = 0;

@@ -282,7 +282,8 @@ Story: More than 300 people joined the hunt. After nine days on the run, the rea
 
 - The three questions go deeper into the story one after another, and the best one comes last. Nothing said before a question gives its answer away: not the title, not the intro, not what's said after an earlier one.
 - Someone who hasn't read about it can't tell the two answers apart: about the same length, in the same voice, and the wrong one as good a story as the right one. Someone who looks it up can: one is plainly right, and the other plainly wrong.
-- Ask how, why, who, where it came from or what happened next, not for a bare number, date or name.
+- Ask how, why, who, where it came from or what happened next, not for a bare number, date or name, and never what can be answered with yes or no.
+- No answer hedges ("Probably not", "There's no proof it did"): players know that the careful one is the right one. Ask about something that can be said flat out.
 - If no story this week is worth three questions, or you can't settle all three with pages you found, leave it out (null).`;
 
 /** What to look for: this week's rounds, none of them about something the game has had lately (`have`), and, if it's time for one, a Big One (`boss`). */

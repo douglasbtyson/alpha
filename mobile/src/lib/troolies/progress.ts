@@ -282,6 +282,13 @@ function withMet(p: Progress, id: string, ok: boolean, day: string, asPost = fal
   return { ...p.met, [id]: { n: (m?.n ?? 0) + 1, ok: (m?.ok ?? 0) + (ok ? 1 : 0), last: day, ...(won ? { won } : {}), ...(post ? { post } : {}) } };
 }
 
+/** The same for a story you were told without being asked whether it's so. One that had fooled you still has, and still has its rematch coming. */
+function withTold(p: Progress, id: string, day: string, asPost: boolean): Progress["met"] {
+  const m = p.met[id];
+  if (!m?.n || m.ok) return withMet(p, id, true, day, asPost);
+  return { ...p.met, [id]: { ...m, got: answeredOn(m), last: day, ...(asPost ? { post: day } : {}) } };
+}
+
 function withTrick(tricks: Progress["tricks"], story: Story | undefined, ok: boolean): Progress["tricks"] {
   const t = story ? trickOf(story) : null;
   if (!t) return tricks;
@@ -289,12 +296,12 @@ function withTrick(tricks: Progress["tricks"], story: Story | undefined, ok: boo
   return { ...tricks, [t]: ok ? [caught + 1, missed] : [caught, missed + 1] };
 }
 
-/** A stop's question has been answered, and its story told: it's a star in My Sky from now on, whether or not the answer was right. A trick caught often enough earns Oo a look. `off`: for Time Warp and Ballpark, how far off (`Mark`); `called`: right against what Oo whispered. (On a Your Turn to Lie you're told what's so, and it's Oo who may be fooled: the story itself never got you.) */
+/** A stop's question has been answered, and its story told: it's a star in My Sky from now on, whether or not the answer was right. A trick caught often enough earns Oo a look. `off`: for Time Warp and Ballpark, how far off (`Mark`); `called`: right against what Oo whispered. (On a Your Turn to Lie you're told what's so, and it's Oo who may be fooled, and on a Smells Fishy nobody asks whether it's so, only what gives it away: the story itself never got you, nor did you get even with one that had.) */
 export function afterStop(p: Progress, story: Story, ok: boolean, day: string, { off, called }: { off?: number; called?: boolean } = {}): Progress {
   const exacts = p.exacts + (story.kind === "warp" && off === 0 ? 1 : 0);
-  const told = story.kind === "bend";
+  const told = story.kind === "bend" || story.kind === "fishy";
   const weeks = ok && !told && isRematch(p.met[story.id], day) ? evened(p.weeks, day) : p.weeks;
-  return withLooks({ ...p, met: withMet(p, story.id, ok || told, day, story.kind === "fishy"), tricks: withTrick(p.tricks, story, ok), kept: withKept(p.kept, [story]), exacts, called: p.called + (called ? 1 : 0), weeks }, day);
+  return withLooks({ ...p, met: told ? withTold(p, story.id, day, story.kind === "fishy") : withMet(p, story.id, ok, day), tricks: withTrick(p.tricks, story, ok), kept: withKept(p.kept, [story]), exacts, called: p.called + (called ? 1 : 0), weeks }, day);
 }
 
 /** The flight has landed, `today`. The day's flight counts for the streak, on its own day, and only its first landing is kept. */

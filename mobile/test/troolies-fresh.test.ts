@@ -179,9 +179,9 @@ describe("Troolies' stories from the server", () => {
     expect(news(FIRST_DAY)).toEqual(["n0", "m0", "n1"]);
   });
 
-  it("never brings back news you've had, and doesn't change the flight while you're on it", () => {
+  it("never brings back news you've had, not even earlier the same day", () => {
     const had = (day: string, ...ids: string[]) => Object.fromEntries(ids.map((id) => [id, { n: 1, ok: 1, last: day }]));
-    expect(news("2026-12-25", had("2026-12-25", "n0", "m0"))).toEqual(["m0", "n0", "n1"]);
+    expect(news("2026-12-25", had("2026-12-25", "n0", "m0"))).toEqual(["m1", "n1", "n2"]);
     expect(news("2026-12-26", had("2026-12-25", "n0", "n1", "m0"))).toEqual(["n2", "m1", "n3"]);
     expect(news("2026-12-28", had("2026-12-27", "n0", "n1", "n2", "n3", "n4", "m0", "m1"))).toEqual([]);
     expect(dailyFlight(deck, "2026-12-28", fresh, had("2026-12-27", "n0", "n1", "n2", "n3", "n4", "m0", "m1"))).toHaveLength(8);
@@ -196,8 +196,7 @@ describe("Troolies' stories from the server", () => {
     expect(end("2026-12-26")).toEqual(own("2026-12-26"));
     expect(end("2026-12-27")).toMatchObject({ id: "k0", fresh: true });
     expect(end("2026-12-28", had("k0", "2026-12-27"))).toEqual(own("2026-12-28", had("k0", "2026-12-27")));
-    // Met on the day's flight itself, it stays where it is.
-    expect(end("2026-12-29", { ...had("k0", "2026-12-27"), ...had("k1", "2026-12-29") }).id).toBe("k1");
+    expect(end("2026-12-29", { ...had("k0", "2026-12-27"), ...had("k1", "2026-12-29") }).id).toMatch(/^b/);
     expect(end("2026-12-30", { ...had("k0", "2026-12-27"), ...had("k1", "2026-12-29") }).id).toMatch(/^b/);
     // With two of them waiting, the newest goes first.
     expect([end("2026-12-30"), end("2026-12-31", had("k1", "2026-12-30"))].map((s) => s.id)).toEqual(["k1", "k0"]);

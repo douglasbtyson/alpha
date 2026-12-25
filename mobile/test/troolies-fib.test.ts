@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN, flipped, idOf, storyOf, tellingOf, toldAs } from "../src/lib/troolies/deck";
 import { TILE, asFib, bent, chunksOf, fibIn, fibSize, fibsOf, firstTap, laidOut, mended, partsOf, type Chunk } from "../src/lib/troolies/fib";
-import { EGGS_FROM, FIRST_DAY, comingUp, dailyFlight, dayAfter, freeFlight, gently, known, steered } from "../src/lib/troolies/flight";
+import { EGGS_FROM, FIB_FROM, FIRST_DAY, comingUp, dailyFlight, dayAfter, freeFlight, gently, known, steered } from "../src/lib/troolies/flight";
 import { SCORE, answer, canAsk, canStar, fibPoints, lockIn, startRun, stopDone } from "../src/lib/troolies/game";
 import { layoutFor } from "../src/lib/troolies/layout";
 import { EMPTY, afterStop, gridOf, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
 import { answerText, askText, dareOf } from "../src/lib/troolies/share";
-import { planetOf } from "../src/lib/troolies/days";
+import { FISHY_FOR, planetOf } from "../src/lib/troolies/days";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
 import type { Fib } from "../src/lib/troolies/types";
 import { seeded } from "../src/lib/stars";
@@ -184,7 +184,8 @@ describe("where it flies", () => {
   it("one a day but on Thor's Day, another one each time, never beside its own Ballpark or another of its topic", () => {
     const flown: string[] = [];
     for (const { d, f } of flights) {
-      const on = f.filter((s) => s.kind === "fib");
+      // (On Venus it's yours to bend.)
+      const on = f.filter((s) => s.kind === (planetOf(d).id === "venus" ? "bend" : "fib"));
       expect(on.length, d).toBe(planetOf(d).id === "jupiter" ? 0 : 1);
       for (const s of on) {
         flown.push(s.id);
@@ -197,6 +198,23 @@ describe("where it flies", () => {
   });
   it("never as a Troo or Lie on a day's flight: that would tell it", () => {
     for (const { d, f } of flights) for (const s of f) if (s.kind === "claim") expect(s.fib, d).toBeUndefined();
+  });
+  it("on somebody's third flight at the earliest, and on the fourth when the third has a Smells Fishy: one new kind of stop at a time", () => {
+    expect(FIB_FROM).toBe(2);
+    let waited = 0;
+    for (const d of days) {
+      const f = dailyFlight(BUILT_IN, d);
+      const newKinds = (flights: number) => known(f, flights).filter((s) => s.kind === "fib" || s.kind === "fishy" || s.kind === "bend").map((s) => s.kind);
+      const { id } = planetOf(d);
+      expect(newKinds(1), d).toEqual([]);
+      expect(newKinds(2), d).toHaveLength(1);
+      expect(newKinds(2), d).toEqual(FISHY_FOR[id] !== undefined ? ["fishy"] : id === "venus" ? ["bend"] : ["fib"]);
+      if (FISHY_FOR[id] !== undefined && id !== "jupiter") {
+        waited++;
+        expect([...newKinds(3)].sort(), d).toEqual(["fib", "fishy"]);
+      }
+    }
+    expect(waited).toBe(12);
   });
   it("not on a first flight, whose story is then told as the Troo or Lie it also is", () => {
     for (const { d, f } of flights.slice(0, 14)) {

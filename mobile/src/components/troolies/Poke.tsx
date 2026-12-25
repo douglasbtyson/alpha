@@ -18,8 +18,8 @@ const SAYS: readonly [string, OoMood][] = [
   ["Fine. Once more.", "wink"],
 ];
 
-/** When Oo speaks up by itself, and how long that stays (ms). */
-const PIPE = { up: 900, stays: 4200 };
+/** When Oo speaks up by itself, and how long that stays (ms): there's the stamp and the punch line to read first. */
+const PIPE = { up: 900, stays: 8000 };
 
 /** Oo can be poked, anywhere it is: it jumps, winks or gets dizzy, and says something. `children` draws it in the mood it's in (null: its own). `say`: something it has to say by itself, soon after it's there; that comes up under it. */
 export function Poke({ still, size, right, wear, say, low = 0, children }: { still: boolean; /** Oo's eyes' height. */ size: number; /** It's at the screen's right edge: its words end there too. */ right?: boolean; /** What it has on, if that isn't what it's wearing everywhere: its words start over it. */ wear?: LookId | null; say?: string; /** How much lower that comes up, clear of the words beside it. */ low?: number; children: (mood: OoMood | null) => ReactNode }) {
@@ -55,12 +55,15 @@ export function Poke({ still, size, right, wear, say, low = 0, children }: { sti
 /** What it said, in a little bubble that floats up and away. */
 function Words({ text, ms, still, top, up, right }: { text: string; ms: number; still: boolean; /** Where they start, and how far up they float. */ top: number; up: number; right?: boolean }) {
   const t = useRef(new Animated.Value(0)).current;
+  const seen = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    glide(t, 1, ms, Easing.out(Easing.quad)).start();
-  }, [t, ms]);
+    const out = Math.min(600, ms * 0.36);
+    glide(t, 1, Math.min(ms, 1250), Easing.out(Easing.quad)).start();
+    Animated.sequence([glide(seen, 1, 110), Animated.delay(ms - 110 - out), glide(seen, 0, out)]).start();
+  }, [t, seen, ms]);
   return (
     <View pointerEvents="none" style={[styles.words, { top, alignItems: right ? "flex-end" : "center" }, right ? { right: -2 } : null]}>
-      <Animated.View style={[styles.bubble, { opacity: t.interpolate({ inputRange: [0, 0.12, 0.72, 1], outputRange: [0, 1, 1, 0] }), transform: still ? [] : [{ translateY: from01(t, 0, -up) }, { scale: t.interpolate({ inputRange: [0, 0.14, 1], outputRange: [0.5, 1.08, 1] }) }] }]}>
+      <Animated.View style={[styles.bubble, { opacity: seen, transform: still ? [] : [{ translateY: from01(t, 0, -up) }, { scale: t.interpolate({ inputRange: [0, 0.14, 1], outputRange: [0.5, 1.08, 1] }) }] }]}>
         <Text allowFontScaling={false} numberOfLines={1} style={styles.text}>
           {text}
         </Text>

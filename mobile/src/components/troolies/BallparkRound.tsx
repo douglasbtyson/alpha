@@ -258,7 +258,7 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
         <View
           accessible={!flying}
           accessibilityRole="adjustable"
-          accessibilityLabel={what ? `How many ${what}` : "How much"}
+          accessibilityLabel={unit === "$" ? "How much" : `How many ${counted(story)}`}
           accessibilityValue={{ text: inWords(n, unit) }}
           accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
           onAccessibilityAction={(e) => goTo(roundStep(n, e.nativeEvent.actionName === "increment" ? 1 : -1))}

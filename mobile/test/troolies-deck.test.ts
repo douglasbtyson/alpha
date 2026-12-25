@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN, flipped, secondRound, storiesOf } from "../src/lib/troolies/deck";
 import { ROUTES, planetOf } from "../src/lib/troolies/days";
-import { EGGS_FROM, FIRST_DAY, FIRST_FLIGHT, dailyFlight, firstFlight, gently, known } from "../src/lib/troolies/flight";
+import { EGGS_FROM, FIRST_DAY, FIRST_FLIGHT, dailyFlight, firstFlight, gently, known, type Met } from "../src/lib/troolies/flight";
 import { canRush } from "../src/lib/troolies/game";
 import { TOPIC_IDS, TRICK_IDS } from "../src/lib/troolies/tricks";
 import type { Claim, Story } from "../src/lib/troolies/types";
@@ -128,7 +128,7 @@ describe("Troolies' built-in stories", () => {
     }
   });
 
-  it.each(ROUNDS.map((bosses, i) => ({ round: i + 1, bosses })))("gives nothing away in how The Big One's answers look: their sides, their lengths, or a yes or no (round $round)", ({ bosses }) => {
+  it.each(ROUNDS.map((bosses, i) => ({ round: i + 1, bosses })))("gives nothing away in how The Big One's answers look: their sides or their lengths (round $round)", ({ bosses }) => {
     // Three answers can fall left and right in eight ways, and each comes up about as often as the others.
     const ways = bosses.map((s) => s.steps.map((x) => x.right).join(""));
     const each = Object.values(Object.groupBy(ways, (w) => w)).map((w) => w!.length);
@@ -139,8 +139,18 @@ describe("Troolies' built-in stories", () => {
     const shorter = uneven.filter((p) => p.yes.length < p.no.length).length / uneven.length;
     expect(shorter).toBeGreaterThan(0.4);
     expect(shorter).toBeLessThan(0.6);
-    const starting = (word: RegExp) => pairs.filter((p) => word.test(p.yes)).length;
-    expect(Math.abs(starting(/^Yes\b/) - starting(/^No\b/))).toBeLessThanOrEqual(2);
+  });
+
+  it("asks nothing of The Big One that's yes or no, has no true answer that hedges, and ends no round on a price or a year", () => {
+    const price = /^(\w+ )?(\$[\d,.]+( \w+)?|1\d{3}|20\d{2})$/;
+    for (const s of ROUNDS.flat()) {
+      for (const x of s.steps) {
+        expect(x.options.filter((o) => /^(Yes\b|No$|No,)/.test(o)), `${s.id}: ${x.ask}`).toEqual([]);
+        // (Careful is how the truth talks: whoever has noticed needs no story.)
+        expect(x.options[x.right], s.id).not.toMatch(/\b(likely|probably|maybe|perhaps|might|proof|according)\b/i);
+      }
+      expect(s.steps[s.steps.length - 1]!.options.every((o) => price.test(o)), s.id).toBe(false);
+    }
   });
 
   it("has nothing in a Big One's second round word for word as it was in the first, nor its answers where they were", () => {
@@ -158,10 +168,17 @@ describe("Troolies' built-in stories", () => {
 
 describe("the flights the built-in stories make", () => {
   // (As they are until you've flown a week. What a Chicken or Egg takes the place of is in troolies-eggs.test.ts.)
-  const days = Array.from({ length: 24 }, (_, n) => known(dailyFlight(BUILT_IN, addDays(FIRST_DAY, n)), EGGS_FROM - 1));
+  const met: Record<string, Met> = {};
+  const days = Array.from({ length: 24 }, (_, n) => {
+    const day = addDays(FIRST_DAY, n);
+    const f = known(dailyFlight(BUILT_IN, day, null, met), EGGS_FROM - 1);
+    for (const s of f) met[s.id] = { n: 1, ok: 1, last: day };
+    return f;
+  });
 
   it("has every stop, every day", () => {
-    days.forEach((f, n) => expect(f.map((s) => s.kind)).toEqual([...ROUTES[planetOf(addDays(FIRST_DAY, n)).id]]));
+    // (A Smells Fishy has a Troo or Lie's seat, and Your Turn to Lie a Fix the Fib's.)
+    days.forEach((f, n) => expect(f.map((s) => (s.kind === "fishy" ? "claim" : s.kind === "bend" ? "fib" : s.kind))).toEqual([...ROUTES[planetOf(addDays(FIRST_DAY, n)).id]]));
   });
   it("never tells a story twice in the first weeks, and never has two claims on one topic in a day", () => {
     const told = days.flat().map((s) => s.id);
@@ -174,8 +191,11 @@ describe("the flights the built-in stories make", () => {
   it("mixes true and untrue every day, and starts with the easiest", () => {
     for (const f of days) {
       const claims = f.filter((s): s is Claim => s.kind === "claim");
-      expect(claims.filter((s) => s.troo).length).toBeGreaterThanOrEqual(1);
-      expect(claims.filter((s) => !s.troo).length).toBeGreaterThanOrEqual(1);
+      // (With a Smells Fishy among them, which is about one that isn't, the two others may be alike.)
+      if (!f.some((s) => s.kind === "fishy")) {
+        expect(claims.filter((s) => s.troo).length).toBeGreaterThanOrEqual(1);
+        expect(claims.filter((s) => !s.troo).length).toBeGreaterThanOrEqual(1);
+      }
       expect(claims[0]!.level).toBeLessThanOrEqual(claims.at(-1)!.level);
     }
   });

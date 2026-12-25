@@ -3,7 +3,7 @@ import { SLIPS, asBend, bendsOf, bentAt, echoed, foldedUnder, howItWorks, lieSiz
 import { planetOf, ruleAt } from "../src/lib/troolies/days";
 import { BUILT_IN, flipped, idOf, storyOf, tellingOf, toldAs } from "../src/lib/troolies/deck";
 import { TILE, asFib, bent, fibSize, fibsOf, laidOut, mended } from "../src/lib/troolies/fib";
-import { BEND_FROM, EGGS_FROM, FIB_FROM, FIRST_DAY, dailyFlight, dayAfter, freeFlight, gently, known, steered } from "../src/lib/troolies/flight";
+import { BEND_FROM, FIB_FROM, FIRST_DAY, dailyFlight, dayAfter, freeFlight, gently, known, steered } from "../src/lib/troolies/flight";
 import { answer, canAsk, canStar, fibPoints, lockIn, startRun, stopDone } from "../src/lib/troolies/game";
 import { LANDINGS, landingLine } from "../src/lib/troolies/landings";
 import { LIGHTER, layoutFor, lineWidth, wordWidth } from "../src/lib/troolies/layout";
@@ -207,15 +207,15 @@ describe("where it flies", () => {
     }
     expect(ruleAt("venus", 1, [{ kind: "trio" }, whales])).toBe("Oo’s lied all day. Payback time.");
   });
-  it("once you've landed eight flights: until then it's the Fix the Fib, or the Troo or Lie, it also is", () => {
-    expect(BEND_FROM).toBeGreaterThan(EGGS_FROM);
+  it("from your third flight on: until then it's the Troo or Lie it also is", () => {
+    expect(BEND_FROM).toBe(2);
+    expect(FIB_FROM).toBe(BEND_FROM);
     for (const { d, f } of flights) {
       const i = f.findIndex((s) => s.kind === "bend");
       if (i < 0) continue;
       const own = f[i] as Bend;
       expect(known(f, BEND_FROM)[i], d).toBe(own);
-      expect(known(f, BEND_FROM - 1)[i], d).toEqual(asFib(own.of));
-      expect(known(f, FIB_FROM - 1)[i], d).toBe(own.of);
+      expect(known(f, BEND_FROM - 1)[i], d).toBe(own.of);
       expect(gently(known(f, 0)).some((s) => s.kind === "bend"), d).toBe(false);
     }
   });

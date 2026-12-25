@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { seeded } from "../src/lib/stars";
 import { BUILT_IN, storiesOf, storyOf } from "../src/lib/troolies/deck";
 import { planetOf } from "../src/lib/troolies/days";
-import { FISHY_FROM, dailyFlight, known, seedOf } from "../src/lib/troolies/flight";
+import { dailyFlight, known, seedOf } from "../src/lib/troolies/flight";
 import { SAID, SURE, afterAnswer, answer, ask, lockIn, startRun, sureAt, tipsFor, willAsk, withStar, type Run } from "../src/lib/troolies/game";
 import { LINES, stampFor, swayed } from "../src/lib/troolies/lines";
 import { EMPTY, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
@@ -46,10 +46,8 @@ describe("“You sure?”", () => {
   it("is new to somebody's second week, the same for everybody after that, and leaves Oo's tips as they were", () => {
     for (const d of DAYS.slice(0, 30)) {
       expect(flight(d, SURE.from - 1).sure).toBeNull();
-      const [a, b] = [flight(d, FISHY_FROM), flight(d, 200)];
-      expect(a.sure).toBe(b.sure);
-      // (Before that, there's a Troo or Lie in a Smells Fishy's seat, and Oo may stop you there.)
-      if (!b.stops.some((s) => s.kind === "fishy")) expect(flight(d, SURE.from).sure).toBe(b.sure);
+      const b = flight(d, 200);
+      expect(flight(d, SURE.from).sure).toBe(b.sure);
       const stops = known(dailyFlight(BUILT_IN, d), 200);
       expect(b.tips).toEqual(tipsFor(stops, planetOf(d).id, seeded(seedOf(`tips:${d}`))));
     }

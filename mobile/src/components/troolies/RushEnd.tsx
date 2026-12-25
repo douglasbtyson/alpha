@@ -47,8 +47,8 @@ export function RushEnd({ l, still, run, best, came, won, onAgain, onLooks, onHo
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const { eye, down } = fitted(l.small ? 48 : 60, Math.max(upOf(came), upOf(latest)), l.small ? 34 : 56);
   const wide = l.cw - 48;
-  // (The touch that went on from the last joke, or one tap too many in the rush of it, isn't for these buttons.)
-  const listening = useListening(280);
+  // (One tap too many, in the rush of it, isn't for these buttons: they come up right under a swiping thumb.)
+  const listening = useListening(680);
   // (Missed ones are shown as they were told; the ones to tell people, the way the story goes.)
   const missed = run.missed.map((id) => toldAs(id, find)).filter(isClaim);
   const caught = run.answered.filter((a) => a.ok).map((a) => find(idOf(a.id))).filter(isClaim);

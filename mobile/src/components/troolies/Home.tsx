@@ -205,7 +205,7 @@ export function Home({
             accessibilityRole="button"
             accessibilityLabel="Your week is in. See what kind of flier you were"
             hitSlop={10}
-            style={({ pressed }) => [styles.pill, { height: 29, marginTop: -4, paddingHorizontal: 15, borderColor: GOLD, boxShadow: `0px 0px 14px ${withAlpha(GOLD, 0.5)}`, opacity: pressed ? 0.6 : 1 }]}
+            style={({ pressed }) => [styles.pill, { height: 29, marginTop: hang > 4 ? 2 : -4, paddingHorizontal: 15, borderColor: GOLD, boxShadow: `0px 0px 14px ${withAlpha(GOLD, 0.5)}`, opacity: pressed ? 0.6 : 1 }]}
           >
             <Text allowFontScaling={false} style={[sciFi(loaded, 0.8), { color: GOLD, fontSize: 12.5 }]}>
               YOUR WEEK IS IN
@@ -281,7 +281,7 @@ export function Home({
 
       <View style={{ position: "absolute", left: l.left + 8, width: l.cw - 16, top: yMenu, flexDirection: "row", justifyContent: "space-evenly" }}>
         <MenuOrb i={0} color={SPHERE_COLORS[0]} mark="60" title="RUSH" sub={progress.best.rush ? `Best ${commas(progress.best.rush)}` : "60 seconds"} label="Rush: as many as you can in 60 seconds" small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} disabled={!rush} onPress={onRush} />
-        <MenuOrb i={1} color={SPHERE_COLORS[1]} mark="∞" title="FREE FLIGHT" sub={openFree && openFree.day === today ? `At stop ${openFree.at + 1}` : progress.flights ? "Pick a topic" : "More stories"} label={`Free flight: more stories${openFree ? `. You’re at stop ${openFree.at + 1} of the one you left` : progress.flights ? ", about what you like" : ", any time"}`} small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} onPress={onFree} />
+        <MenuOrb i={1} color={SPHERE_COLORS[1]} mark="∞" title="FREE FLIGHT" sub={openFree ? `At stop ${openFree.at + 1}` : progress.flights ? "Pick a topic" : "More stories"} label={`Free flight: more stories${openFree ? `. You’re at stop ${openFree.at + 1} of the one you left` : progress.flights ? ", about what you like" : ", any time"}`} small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} onPress={onFree} />
         <MenuOrb i={2} color={SPHERE_COLORS[2]} mark="✦" title="MY SKY" sub={uncovered ? `${uncovered} of ${total} found` : "Your stories"} label={`My Sky: ${uncovered} of ${total} true stories uncovered`} small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} onPress={onSky} />
       </View>
       {company ? (

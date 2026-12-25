@@ -631,7 +631,8 @@ export function Tally({ l, still, hats, turn, each, was, dared, pick, onTold, on
                   i={i - 4}
                   still={still}
                   color={on ? N.hue.violet : null}
-                  badge={on ? undefined : `+${each}`}
+                  // (Not before anybody's been tapped: under "who got fooled?", a badge on everybody looked like the answer.)
+                  badge={got && !on ? `+${each}` : undefined}
                   mood={on ? "dizzy" : undefined}
                   label={`${Called(hats[p]!)}${on ? ", fooled" : ""}`}
                   onPress={() => {
