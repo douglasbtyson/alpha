@@ -45,6 +45,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
   // Wrong: it has been spat back.
   const [spat, setSpat] = useState(false);
   // (As it was when the claim came up: answered right, it's won back.)
+  // (When it got you: once it's answered, that's no longer kept.)
   const [rematch] = useState(again);
   const [retold] = useState(Boolean(story.flipped && had));
   const golden = star === "on" || !!result?.out.gold;
@@ -79,7 +80,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
       // (Its points come up under the portal, clear of its word.)
       const out = onAnswer(ok, ok ? SCORE.claim : 0, { x: to.x, y: p.y + p.size / 2 + (l.small ? 34 : 42) });
       const word = ok ? (rematch ? (story.troo ? "It forgives you." : "It had this coming.") : nextOf(story.troo ? "knew" : "caught")) : out.gold && !l.small ? "Bye, star." : undefined;
-      setResult({ side, ok, out, word, stamp: stampFor({ ok, troo: story.troo, golden: out.gold, rematch, asked: tip }), oo: tip ? oosWord(tip, ok, planet) : undefined });
+      setResult({ side, ok, out, word, stamp: stampFor({ ok, troo: story.troo, golden: out.gold, rematch: Boolean(rematch), asked: tip }), oo: tip ? oosWord(tip, ok, planet) : undefined });
       go("hit");
       if (ok) {
         feel.right(out.times);
@@ -139,7 +140,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
   const says = (() => {
     if (hint) return line("Tap LIE or TROO, or flick the bubble");
     if (star === "on") return line(`Right: ${commas(starPays)} extra. Wrong: it burns up.`, true);
-    if (rematch) return line("This one got you last time.");
+    if (rematch) return line(`This one got you ${rematch}.`);
     if (ask && newAsk) return line("Stuck? Ask Oo. It’s usually honest.");
     if (star && newStar) return line("New: a gold star. Tap it when you’re sure.", true);
     if (star && lastStar) return line("Last chance to use your star", true);
@@ -250,6 +251,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
             <AskMe
               at={beside}
               asked={asked}
+              star={star !== null}
               tight={tight}
               still={still}
               onAsk={() => {

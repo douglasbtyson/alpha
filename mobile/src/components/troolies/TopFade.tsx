@@ -1,12 +1,44 @@
-import { useMemo, useRef } from "react";
-import { Animated, View } from "react-native";
+import { useCallback, useMemo, useRef, type RefObject } from "react";
+import { Animated, View, type HostInstance, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 import { withAlpha } from "../../lib/glass";
 import type { Layout } from "../../lib/troolies/layout";
+import { useLater } from "./motion";
 
-/** How far a page has been scrolled, for the fade over it: `onScroll` goes on its Animated.ScrollView. */
+/** How far a page has been scrolled, for the fade over it (`y`) and as a number (`at`): `onScroll` goes on its Animated.ScrollView. */
 export function useScrolled() {
   const y = useRef(new Animated.Value(0)).current;
-  return useMemo(() => ({ y, onScroll: Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: true }), scrollEventThrottle: 16 }), [y]);
+  const at = useRef(0);
+  return useMemo(
+    () => ({
+      y,
+      at,
+      onScroll: Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: true, listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => (at.current = e.nativeEvent.contentOffset.y) }),
+      scrollEventThrottle: 16,
+    }),
+    [y],
+  );
+}
+
+/**
+ * For a page of stories that open where they are: brings one that was just opened into view, up over
+ * whatever stays put along the page's foot (from `bottom` down), but never so far that its top is over
+ * `top`. `frame`: the page itself, which doesn't scroll.
+ */
+export function useBringUp({ frame, page, at, top, bottom, calm }: { frame: RefObject<HostInstance | null>; page: RefObject<ScrollViewInstance | null>; at: RefObject<number>; top: number; bottom: number; calm: boolean }): (row: HostInstance | null) => void {
+  const later = useLater();
+  return useCallback(
+    (row) =>
+      // (Once it has opened, and the page is as long as it gets.)
+      later(() => {
+        frame.current?.measureInWindow((_x, from) =>
+          row?.measureInWindow((_left, y, _w, h) => {
+            const by = Math.min(y - from - top, y - from + h - bottom);
+            if (by > 4) page.current?.scrollTo({ y: at.current + by, animated: !calm });
+          }),
+        );
+      }, 90),
+    [frame, page, at, top, bottom, calm, later],
+  );
 }
 
 /** The dark a page scrolls up into, behind the ✕ at the top, so nothing on it is ever under the ✕. Not there until it has been scrolled. */

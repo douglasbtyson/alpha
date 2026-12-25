@@ -50,7 +50,7 @@ const LAST = SCORE.bossAsks - 1;
  * inside. Three questions about it, two answers to each: throw the bubble at one. A right one has Oo's
  * eyes crack the planet open a little more; a wrong one has it lunge and throw the bubble back. The
  * last one decides. With the first two both right the truth bomb is armed, and it's your call: throw it
- * now, or go for one more, worth three times as much, and a dud if it's wrong. With a miss behind you
+ * now for a sure thing, or go for one more, worth half as much again, and a dud if it's wrong. With a miss behind you
  * it's your last chance: right, and you get the bomb after all. If it gets away, its true story is
  * still told.
  */
@@ -364,7 +364,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
         {bomb ? <Twinkles x={b.x} y={b.y} r={b.size / 2 + 27} still={still} /> : null}
         {bomb || (hint && step === 0) ? (
           <Text maxFontSizeMultiplier={1.15} style={[styles.hint, l.small ? { fontSize: 14 } : null, { top: b.y + b.size / 2 + (l.small ? 17 : 20), left: l.left, width: l.cw }, bomb ? { color: GOLD } : null]}>
-            {bomb ? `Flick it up for +${commas(bombPays(hits))}!` : "Flick the bubble at your answer, or tap it"}
+            {bomb ? `Flick it up for +${commas(bombPays({ asked: marks.length, hits }))}!` : "Flick the bubble at your answer, or tap it"}
           </Text>
         ) : null}
       </Animated.View>
@@ -520,7 +520,7 @@ function Armed({ l, loaded, still, dud, onTake }: { l: RoundProps<Boss>["l"]; lo
         pressRetentionOffset={{ top: 500, left: 260, right: 160, bottom: 60 }}
         hitSlop={{ top: l.small ? 2 : 12, bottom: 30, left: 14, right: 20 }}
         accessibilityRole="button"
-        accessibilityLabel={`Throw the truth bomb now instead, for ${SCORE.bomb} points`}
+        accessibilityLabel={`Throw the truth bomb now instead, for a sure ${SCORE.bombNow} points`}
         style={({ pressed }) => ({ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size, transform: [{ scale: pressed ? 1.12 : 1 }] })}
       >
         <Animated.View style={{ opacity: fade, transform: [{ rotate: out.interpolate({ inputRange: [0, 0.18, 0.5], outputRange: ["0deg", "-14deg", "60deg"], extrapolate: "clamp" }) }, { translateY: out.interpolate({ inputRange: [0, 0.18, 0.5], outputRange: [0, -8, 46], extrapolate: "clamp" }) }, { scale: from01(beat, 1, 1.07) }] }}>
@@ -533,7 +533,7 @@ function Armed({ l, loaded, still, dud, onTake }: { l: RoundProps<Boss>["l"]; lo
           OR THROW IT
         </Text>
         <Text allowFontScaling={false} style={styles.pays}>
-          +{SCORE.bomb}
+          +{SCORE.bombNow}
         </Text>
         <Text allowFontScaling={false} style={styles.sure}>
           for sure

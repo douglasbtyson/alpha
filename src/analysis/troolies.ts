@@ -419,7 +419,7 @@ export function demoWeek(day: string): Week {
   const nasa = { name: "NASA", url: "https://science.nasa.gov/venus/venus-facts/" };
   return {
     claims: [
-      { id: weekId("sample venus day", day), say: "On Venus, a day lasts longer than a year.", troo: true, emoji: "🪐", props: ["🐌", "☀️", "📅"], topic: "space", level: 2, punch: "Worst Monday in the solar system.", story: "Venus takes 243 Earth days to turn once, and only 225 to go around the Sun. (Sample story: demo mode.)", source: nasa },
+      { id: weekId("sample venus day", day), say: "On Venus, one spin takes longer than a whole year.", troo: true, emoji: "🪐", props: ["🐌", "☀️", "📅"], topic: "space", level: 2, punch: "Worst Monday in the solar system.", story: "Venus takes 243 Earth days to turn once, and only 225 to go around the Sun. (Sample story: demo mode.)", source: nasa },
       { id: weekId("sample hottest mercury", day), say: "Mercury is the hottest planet, since it's closest to the Sun.", troo: false, trick: "half", emoji: "🔥", props: ["🥵", "☁️", "🏆"], topic: "space", level: 3, punch: "Venus wins, thanks to a thick blanket.", story: "Mercury is closest, but Venus traps its heat under thick clouds and stays about 900 degrees Fahrenheit. (Sample story: demo mode.)", source: nasa },
     ],
     trios: [

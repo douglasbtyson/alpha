@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Animated, Share, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Animated, Share, StyleSheet, Text, View, type HostInstance, type ScrollViewInstance } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { idOf, toldAs } from "../../lib/troolies/deck";
 import { wildest, type RushRun } from "../../lib/troolies/game";
@@ -17,7 +17,7 @@ import { useLater, useRolling } from "./motion";
 import { NewLooks } from "./NewLooks";
 import { Oo, upOf } from "./Oo";
 import { StoryRow } from "./StoryRow";
-import { TopFade, useScrolled } from "./TopFade";
+import { TopFade, useBringUp, useScrolled } from "./TopFade";
 
 const isClaim = (s: Story | null): s is Claim => s?.kind === "claim";
 
@@ -29,6 +29,9 @@ export function RushEnd({ l, still, run, best, came, won, onAgain, onLooks, onHo
   const loaded = useSciFi();
   const later = useLater();
   const scrolled = useScrolled();
+  const frame = useRef<HostInstance>(null);
+  const page = useRef<ScrollViewInstance>(null);
+  const bringUp = useBringUp({ frame, page, at: scrolled.at, top: l.hud.y + l.hud.h + 8, bottom: l.h - Math.max(l.bottom, 14), calm: still });
   const [go, setGo] = useState(still);
   const score = useRolling(go ? run.score : 0, still, 900);
   const record = run.score > best && run.score > 0;
@@ -62,8 +65,8 @@ export function RushEnd({ l, still, run, best, came, won, onAgain, onLooks, onHo
     </Text>
   );
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents={listening ? "box-none" : "none"}>
-      <Animated.ScrollView style={StyleSheet.absoluteFill} onScroll={scrolled.onScroll} scrollEventThrottle={scrolled.scrollEventThrottle} contentContainerStyle={{ paddingTop: l.hud.y + (l.small ? 40 : 62), paddingBottom: Math.max(l.bottom, 14) + 26, paddingLeft: l.left + 24, width: l.left + 24 + wide }} showsVerticalScrollIndicator={false}>
+    <View ref={frame} collapsable={false} style={StyleSheet.absoluteFill} pointerEvents={listening ? "box-none" : "none"}>
+      <Animated.ScrollView ref={page} style={StyleSheet.absoluteFill} onScroll={scrolled.onScroll} scrollEventThrottle={scrolled.scrollEventThrottle} contentContainerStyle={{ paddingTop: l.hud.y + (l.small ? 40 : 62), paddingBottom: Math.max(l.bottom, 14) + 26, paddingLeft: l.left + 24, width: l.left + 24 + wide }} showsVerticalScrollIndicator={false}>
         <View style={{ alignItems: "center" }}>
           <View style={{ paddingTop: down }}>
             <Oo size={eye} still={still} mood={record && !latest ? "wink" : "wow"} wear={on} />
@@ -101,7 +104,7 @@ export function RushEnd({ l, still, run, best, came, won, onAgain, onLooks, onHo
           <>
             {heading("GOT PAST YOU")}
             {missed.map((s) => (
-              <StoryRow key={s.id} story={s} ok={false} joke />
+              <StoryRow key={s.id} story={s} ok={false} joke onOpen={bringUp} />
             ))}
           </>
         ) : null}
@@ -109,7 +112,7 @@ export function RushEnd({ l, still, run, best, came, won, onAgain, onLooks, onHo
           <>
             {heading("TOO GOOD TO KEEP TO YOURSELF")}
             {tell.map((s) => (
-              <StoryRow key={s.id} story={s} ok joke />
+              <StoryRow key={s.id} story={s} ok joke onOpen={bringUp} />
             ))}
           </>
         ) : null}

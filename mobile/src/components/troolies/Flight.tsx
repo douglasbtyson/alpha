@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { ruleAt } from "../../lib/troolies/days";
-import { isRematch } from "../../lib/troolies/flight";
+import { gotYouOn, isRematch } from "../../lib/troolies/flight";
 import { SCORE, afterAnswer, answer, ask, blown, boom, canAsk, canStar, darkness, homeUnused, isDark, isStarred, landed, lastStar, lockIn, multiplier, spheresLit, starWas, starWorth, tipOn, withStar, type Outcome, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { newLooks } from "../../lib/troolies/looks";
@@ -156,6 +156,11 @@ export function Flight({
   const story = run.stops[run.at];
   // The real pictures of this story and the next, looked up while the question is on.
   useWantPhotos(run.stops.slice(run.at, run.at + 2));
+  // Whether it's a rematch, and when it got you ("on Dec 28"): settled as you get here, before your answer changes what's kept.
+  const again = useMemo(() => {
+    const met = story && currentProgress().met[story.id];
+    return met && isRematch(met, run.day) ? gotYouOn(met.last, run.day) : null;
+  }, [story, run.day]);
   const starred = isStarred(run);
   const claims = run.stops.slice(0, run.at).filter((s) => s.kind === "claim").length;
   const props = useMemo(
@@ -163,7 +168,8 @@ export function Flight({
       l,
       still,
       last: run.at === run.stops.length - 1,
-      star: starred ? ("on" as const) : canStar(live.current) && !(newStar && claims === 0) ? ("hand" as const) : null,
+      // (Neither the star nor Oo's help goes on a rematch: you've seen its answer.)
+      star: starred ? ("on" as const) : canStar(live.current) && !again && !(newStar && claims === 0) ? ("hand" as const) : null,
       newStar: newStar && claims === 1,
       lastStar: lastStar(live.current),
       onStar: (on: boolean) => {
@@ -175,7 +181,7 @@ export function Flight({
       heat: multiplier(live.current.streak + 1),
       planet: live.current.planet,
       dark: isDark(live.current),
-      ask: canAsk(live.current),
+      ask: canAsk(live.current) && !again,
       newAsk,
       onAsk: () => {
         if (past.current || !canAsk(live.current)) return;
@@ -190,7 +196,7 @@ export function Flight({
       },
       tip: whispered(live.current),
       early,
-      rematch: story ? isRematch(currentProgress().met[story.id], run.day) : false,
+      rematch: again,
       had: Boolean(story && currentProgress().met[story.id]),
       knows: knownTricks(),
       onAnswer: (ok: boolean, worth: number, at: Spot, off?: number) => {

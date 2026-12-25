@@ -141,10 +141,15 @@ export function yearAfter(start: number, dx: number, per: number, from: number, 
   return Math.max(from, Math.min(to, start - dx / per));
 }
 
-/** Where the dial starts: a little off the middle, and never on the answer. */
-export function startYear(from: number, to: number, answer: number): number {
-  const mid = Math.round((from + to) / 2);
-  return mid === answer ? mid + (answer - from > to - answer ? -2 : 2) : mid;
+/**
+ * Where the dial starts: anywhere along it (`seed` says where), but never where it would already be a
+ * hit (within `reach` years), nor right beside that. (When it was always the middle, a player noticed
+ * that the answer never was, and about how far off it tended to be.)
+ */
+export function startYear(from: number, to: number, answer: number, reach: number, seed: number): number {
+  const edge = Math.round((to - from) * 0.08);
+  const years = Array.from({ length: to - from - 2 * edge + 1 }, (_, i) => from + edge + i).filter((y) => Math.abs(y - answer) > reach * 1.25);
+  return years[Math.floor(seeded(seed)() * years.length)] ?? (answer - from > to - answer ? from : to);
 }
 
 /** The labeled years on a dial: every 5, 10 or 20, whichever leaves room. */

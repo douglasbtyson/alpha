@@ -54,7 +54,7 @@ describe("a sentence with a fib in it", () => {
 
 describe("a first tap", () => {
   it("on a true bit is kept: leaving and coming back isn't another one", () => {
-    const at = fish.parts.findIndex((p) => p.text === "six");
+    const at = fish.parts.findIndex((p) => p.text === "drive");
     const fib = fish.parts.findIndex((p) => p.fib);
     expect(firstTap(fish.parts, undefined)).toBeNull();
     expect(firstTap(fish.parts, at + 1)).toBe(at);
@@ -168,6 +168,12 @@ describe("the sentences", () => {
     const share = longer.filter(Boolean).length / longer.length;
     expect(share).toBeGreaterThan(0.35);
     expect(share).toBeLessThan(0.65);
+    // A number on it: one is the lie about as often as any other tile. (A player once found that it never was.)
+    const number = /\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|twenty|hundreds?|thousands?|half|first|second|third)\b/i;
+    const numbers = fibs.flatMap((f) => bits(f).filter((p) => number.test(p.fib ?? p.text)));
+    const bentOnes = numbers.filter((p) => p.fib).length / numbers.length;
+    expect(bentOnes).toBeGreaterThan(0.22);
+    expect(bentOnes).toBeLessThan(0.42);
   });
 });
 

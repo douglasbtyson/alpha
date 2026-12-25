@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Pressable, Share, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
+import { Animated, Pressable, Share, StyleSheet, Text, View, type HostInstance, type ScrollViewInstance } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { SCORE, finalScore, inARow, perfect, spheresLit, verdictOn, type Run } from "../../lib/troolies/game";
@@ -23,7 +23,7 @@ import { Oo, ooWidth, upOf } from "./Oo";
 import { Pilot } from "./Pilot";
 import { RankBar } from "./RankBar";
 import { GotYou, StoryRow } from "./StoryRow";
-import { BottomFade, TopFade, useScrolled } from "./TopFade";
+import { BottomFade, TopFade, useBringUp, useScrolled } from "./TopFade";
 
 /** When each sphere still lit pays out, and how far apart (ms). */
 const PAY = { first: 900, apart: 330 };
@@ -151,8 +151,10 @@ export function Landing({
               : null;
   const more3 = (again ? progress.flights : before.flights + 1) >= MORE_FROM;
   const plate = coming ? (l.small ? COMING_H.small : COMING_H.tall) + 16 : 0;
+  const frame = useRef<HostInstance>(null);
+  const bringUp = useBringUp({ frame, page, at: scrolled.at, top: l.hud.y + l.hud.h + 8, bottom: l.next.y - plate - 14, calm });
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    <View ref={frame} collapsable={false} style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Animated.ScrollView
         ref={page}
         style={StyleSheet.absoluteFill}
@@ -218,7 +220,7 @@ export function Landing({
                   if (i === 0) at.current.first = e.nativeEvent.layout.y;
                 }}
               >
-                <StoryRow key={opened === i ? "open" : "shut"} story={s} ok={m.ok} open={opened === i} />
+                <StoryRow key={opened === i ? "open" : "shut"} story={s} ok={m.ok} open={opened === i} onOpen={bringUp} />
               </View>
             ) : null;
           })}

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, View, type HostInstance, type StyleProp, type ViewStyle } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import { told } from "../../lib/troolies/ballpark";
@@ -78,17 +78,19 @@ export function GotYou({ style }: { style?: StyleProp<ViewStyle> }) {
   );
 }
 
-/** One story in a list: how it went (`ok`; null when it was only told at the table), its picture and what it said. Tap it for the true story. `joke`: its punch line is there from the start, big. */
-export function StoryRow({ story, ok, open: startsOpen = false, joke }: { story: Story; ok: boolean | null; open?: boolean; joke?: boolean }) {
+/** One story in a list: how it went (`ok`; null when it was only told at the table), its picture and what it said. Tap it for the true story. `joke`: its punch line is there from the start, big. `onOpen`: it was tapped open, and this is the row. */
+export function StoryRow({ story, ok, open: startsOpen = false, joke, onOpen }: { story: Story; ok: boolean | null; open?: boolean; joke?: boolean; onOpen?(row: HostInstance | null): void }) {
   const [open, setOpen] = useState(startsOpen);
+  const row = useRef<HostInstance>(null);
   const v = verdictOf(story);
   const color = ok === null ? N.hue.sky : ok ? WON : LOST;
   return (
-    <View style={[styles.row, { borderColor: withAlpha(color, open ? 0.9 : 0.5), backgroundColor: withAlpha(ok === false ? mix("#0b1220", LOST, 0.12) : "#111a30", 0.76) }]}>
+    <View ref={row} style={[styles.row, { borderColor: withAlpha(color, open ? 0.9 : 0.5), backgroundColor: withAlpha(ok === false ? mix("#0b1220", LOST, 0.12) : "#111a30", 0.76) }]}>
       <Pressable
         onPress={() => {
           feel.tap();
-          setOpen((o) => !o);
+          setOpen(!open);
+          if (!open) onOpen?.(row.current);
         }}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}

@@ -38,8 +38,8 @@ export interface RoundProps<S extends Story> {
   dark: boolean;
   /** One of your first flights: what's going on is still explained. */
   early: boolean;
-  /** It fooled you on another day, and you haven't won it back. */
-  rematch: boolean;
+  /** When it fooled you ("on Dec 28"), if you haven't won it back since. */
+  rematch: string | null;
   /** You've met it before, on any day. */
   had: boolean;
   /** Whether Oo can be asked about it, and the first time ever that it can. What it whispered, once it has been. */

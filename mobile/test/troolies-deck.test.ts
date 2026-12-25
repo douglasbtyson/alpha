@@ -58,6 +58,13 @@ describe("Troolies' built-in stories", () => {
     expect(BUILT_IN.claims.filter((s) => (s.troo ? s.trick !== undefined : !TRICK_IDS.includes(s.trick!)) || ![1, 2, 3].includes(s.level)).map((s) => s.id)).toEqual([]);
     expect(BUILT_IN.trios.filter((s) => s.says.length !== 3 || s.says.filter((x) => x.lie).length !== 1 || !TRICK_IDS.includes(s.trick) || ![1, 2, 3].includes(s.level)).map((s) => s.id)).toEqual([]);
     expect(BUILT_IN.warps.filter((s) => !(s.from < s.year && s.year < s.to) || s.to - s.from < 15 || s.to - s.from > 130 || s.to > 2026 || s.say.includes(String(s.year))).map((s) => s.id)).toEqual([]);
+    // Where on its dial a year is says nothing: it's anywhere, as often near the middle as not. (It never used to be.)
+    const places = BUILT_IN.warps.map((s) => (s.year - s.from) / (s.to - s.from));
+    for (const fifth of [0, 1, 2, 3, 4]) {
+      const share = places.filter((p) => Math.floor(p * 5) === fifth).length / places.length;
+      expect(share, `fifth ${fifth + 1}`).toBeGreaterThan(0.1);
+      expect(share, `fifth ${fifth + 1}`).toBeLessThan(0.3);
+    }
     for (const s of BUILT_IN.bosses) {
       // What goes to a friend is one of its questions, and doesn't tell them the answer.
       const { options, right } = s.steps[s.dare.at];

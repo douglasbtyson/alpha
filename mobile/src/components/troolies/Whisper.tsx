@@ -92,13 +92,13 @@ function Speech({ still, tight, says, under, after = 0, faint = false }: Shown &
   );
 }
 
-/** Oo offering to help with a Troo or Lie: tap it and it whispers. (Oo itself is for poking.) `asked`: it's thinking. */
-export function AskMe({ at, asked, onAsk, ...shown }: Shown & { at: At; asked: boolean; onAsk(): void }) {
+/** Oo offering to help with a Troo or Lie: tap it and it whispers. (Oo itself is for poking.) `asked`: it's thinking. `star`: there's a gold star in hand, which can't go on an answer that Oo helped with. */
+export function AskMe({ at, asked, star, onAsk, ...shown }: Shown & { at: At; asked: boolean; star: boolean; onAsk(): void }) {
   // (Not before it can be seen: a tap that asks can't be taken back.)
   const seen = useListening(WHISPER.offer);
   return (
-    <Pressable onPress={onAsk} disabled={asked || !seen} hitSlop={8} accessibilityRole="button" accessibilityLabel="Ask Oo" accessibilityHint="Oo whispers which one it is, for half the points. It may be bluffing" style={[styles.at, at]}>
-      <Speech {...shown} after={asked ? 0 : WHISPER.offer} says={asked ? "Hmm…" : "Ask me"} under={asked ? "Let me think." : "Half the points"} faint={!asked} />
+    <Pressable onPress={onAsk} disabled={asked || !seen} hitSlop={8} accessibilityRole="button" accessibilityLabel="Ask Oo" accessibilityHint={`Oo whispers which one it is, for half the points${star ? ", and your gold star can't go on this one" : ""}. It may be bluffing`} style={[styles.at, at]}>
+      <Speech {...shown} after={asked ? 0 : WHISPER.offer} says={asked ? "Hmm…" : "Ask me"} under={asked ? "Let me think." : star ? (shown.tight ? "½ points, no star" : "Half points, no star") : "Half the points"} faint={!asked} />
     </Pressable>
   );
 }

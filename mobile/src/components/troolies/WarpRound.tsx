@@ -15,7 +15,7 @@ import { GlassButton, Pane } from "./Glass";
 import { GOLD, KIND_COLOR, LOST, MAX_TEXT, N, WON, sciFi, zeros } from "./look";
 import { bounce, from01, glide, useArrive, useLater } from "./motion";
 import { Reveal } from "./Reveal";
-import type { RoundProps } from "./round";
+import { seedOfId, type RoundProps } from "./round";
 
 /**
  * Time Warp: when did it really happen? You fly through a tunnel of years: drag anywhere, or the ruler
@@ -33,7 +33,7 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, onAnswe
   const reach = warpReach(span);
   // (Left while it was flying to its year, it flies on from the one that was locked in.)
   const [left] = useState(() => (locked[0] === undefined ? null : Math.max(from, Math.min(to, Math.round(locked[0])))));
-  const first = useMemo(() => left ?? startYear(from, to, story.year), [left, from, to, story.year]);
+  const first = useMemo(() => left ?? startYear(from, to, story.year, reach, seedOfId(story.id)), [left, from, to, story.year, reach, story.id]);
   const [year, setYear] = useState(first);
   const [phase, setPhase] = useState<"ask" | "fly" | "there" | "told">(left === null ? "ask" : "fly");
   const [guess, setGuess] = useState<number | null>(left);

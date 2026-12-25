@@ -3,8 +3,8 @@ import { BUILT_IN, flipped, storiesOf, storyOf, toldAs, withKinds } from "../src
 import { fibsOf } from "../src/lib/troolies/fib";
 import { DAY_PLANETS, ROUTE, ROUTES, dayNamed, planetBy, planetOf, planetsSeen, ruleAt, ruleFor, stopsOf, type PlanetId } from "../src/lib/troolies/days";
 import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/lines";
-import { AHEAD, EGGS_FROM, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, known, monthOf, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, type Untold, type Met } from "../src/lib/troolies/flight";
-import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
+import { AHEAD, EGGS_FROM, FIRST_DAY, KEEP, REMATCH_FROM, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, gotYouOn, inPlayOrder, inSeason, isRematch, known, monthOf, nextFlight, numberTold, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, withRematch, type Untold, type Met } from "../src/lib/troolies/flight";
+import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, bombPays, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { bossSpots, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, NOTE, noteSize, PRINT, SHOT, wordWidth } from "../src/lib/troolies/layout";
 import { FLY, appOpacity, appScale, cameFrom, cardGrew, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, titleAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
 import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
@@ -30,6 +30,13 @@ const deck: Deck = withKinds({
 });
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const kindsOf = (stops: readonly { kind: string }[]) => stops.map((s) => s.kind);
+/** What any flight's stops are like, in whatever order: a Troo or Lie first, The Big One last, a couple of Troo or Lies at least, and nothing else more than twice, or twice running. */
+const soundRoute = (kinds: readonly string[], what?: string) => {
+  expect([kinds[0], kinds.at(-1)], what).toEqual(["claim", "boss"]);
+  for (const kind of new Set(kinds)) if (kind !== "claim") expect(kinds.filter((k) => k === kind).length, `${what} ${kind}`).toBeLessThanOrEqual(2);
+  expect(kinds.filter((k) => k === "claim").length, what).toBeGreaterThanOrEqual(2);
+  expect(kinds.filter((k, i) => i && k !== "claim" && k === kinds[i - 1]), what).toEqual([]);
+};
 
 describe("picking a Troolies flight", () => {
   it("counts flights by the iPhone's own calendar day", () => {
@@ -184,7 +191,7 @@ describe("picking a Troolies flight", () => {
     for (let i = 0; i < 22; i++) met[`c${i}`] = { n: 1, ok: i === 3 ? 0 : 1, last: "2027-01-01" };
     const soon = comingUp(deck, "2027-01-05", met, 1);
     const f = freeFlight(deck, { met, month: 1, rand: seeded(4), soon });
-    expect(kindsOf(f)).toEqual([...ROUTE]);
+    expect(kindsOf(f).sort()).toEqual([...ROUTE].sort());
     expect(f.some((s) => soon.has(s.id))).toBe(false);
     const order = inPlayOrder(deck.claims, { met, rand: seeded(1) }).map((s) => s.id);
     expect(order.indexOf("c3")).toBeGreaterThan(order.indexOf("c25"));
@@ -209,7 +216,7 @@ describe("picking a Troolies flight", () => {
     for (let seed = 1; seed < 12; seed++) {
       const f = freeFlight(deck, { met, month: 1, rand: seeded(seed), day: "2027-01-05" });
       expect(f[0]!.id).toBe("c7");
-      expect(f.map((s) => s.kind)).toEqual([...ROUTE]);
+      expect(kindsOf(f).sort()).toEqual([...ROUTE].sort());
       expect(new Set(f.map((s) => s.id)).size).toBe(f.length);
       // The four claims still aren't all the same answer.
       expect(new Set(f.flatMap((s) => (s.kind === "claim" ? [s.troo] : []))).size).toBe(2);
@@ -219,6 +226,35 @@ describe("picking a Troolies flight", () => {
     expect(freeFlight(deck, { met: { c11: met.c11! }, month: 1, rand: seeded(2), day: "2027-01-05" }).some((s) => s.id === "c11")).toBe(false);
     expect([met.c7, met.c9, met.c11, undefined].map((m) => isRematch(m, "2027-01-05"))).toEqual([true, false, false, false]);
     expect(["2026-12-31", "2027-02-28", "2028-02-28"].map(dayAfter)).toEqual(["2027-01-01", "2027-03-01", "2028-02-29"]);
+  });
+  it("brings back a story that fooled you, one a day: the longest ago, some days later, in the seat of one with the same answer", () => {
+    const day = "2027-01-20";
+    const stops = dailyFlight(deck, day);
+    const claimsOf = (list: readonly Story[]) => list.filter((s): s is Claim => s.kind === "claim");
+    const aboard = claimsOf(stops);
+    const spare = deck.claims.filter((s) => !s.fib && !s.months && !stops.some((x) => x.id === s.id));
+    const [a, b, c, d] = [spare.find((s) => s.troo)!, spare.find((s) => !s.troo)!, spare.filter((s) => s.troo)[1]!, spare.filter((s) => s.troo)[2]!];
+    const met: Record<string, Met> = { [a.id]: { n: 1, ok: 0, last: "2027-01-12" }, [b.id]: { n: 1, ok: 0, last: "2027-01-05" }, [c.id]: { n: 2, ok: 1, last: "2027-01-02" }, [d.id]: { n: 1, ok: 0, last: "2027-01-19" } };
+    const on = (known: Record<string, Met>, flights = REMATCH_FROM, from: readonly Story[] = stops) => withRematch(from, deck, { met: known, day, flights });
+    // The one from longest ago, and only that one; not one you've won back, nor one from yesterday.
+    const got = on(met);
+    const came = got.flatMap((s, i) => (s !== stops[i] ? [{ s, i }] : []));
+    expect(came.map(({ s }) => s.id)).toEqual([b.id]);
+    expect(kindsOf(got)).toEqual(kindsOf(stops));
+    // In place of a lie, where there's one that isn't the last Troo or Lie: a gold star still in hand has to go there.
+    expect(came[0]!.i).toBeLessThan(stops.indexOf(aboard.at(-1)!));
+    if (aboard.slice(0, -1).some((s) => !s.troo)) expect((stops[came[0]!.i] as Claim).troo).toBe(false);
+    expect(new Set(claimsOf(got).map((s) => s.troo)).size).toBe(2);
+    expect(on({ [d.id]: met[d.id]!, [c.id]: met[c.id]! })).toEqual(stops);
+    // Not yet in your first flights; and not one that's aboard already, or told by a Ballpark that is.
+    expect(on(met, REMATCH_FROM - 1)).toEqual(stops);
+    expect(on({ [aboard[0]!.id]: { n: 1, ok: 0, last: "2027-01-02" } })).toEqual(stops);
+    const guess = { ...deck.guesses[0]!, of: b.id };
+    expect(on({ [b.id]: met[b.id]! }, REMATCH_FROM, stops.map((s) => (s.kind === "guess" || s.kind === "trio" ? guess : s))).map((s) => s.id)).not.toContain(b.id);
+    // The week's news and the season's stories keep their seats.
+    const all = stops.map((s) => (s.kind === "claim" ? { ...s, fresh: true } : s));
+    expect(on(met, REMATCH_FROM, all)).toEqual(all);
+    expect([gotYouOn("2027-01-19", day), gotYouOn("2026-12-28", day)]).toEqual(["yesterday", "on Dec 28"]);
   });
   it("takes you to a hidden star's story: on this week's flights if it's there, else on a free one with it on board", () => {
     const today = "2027-01-05";
@@ -242,7 +278,7 @@ describe("picking a Troolies flight", () => {
     // One of each kind, whatever else is on it, and still with a story at every stop, none of them twice.
     for (const id of ["c20", "t5", "w3", "g4", "b4"]) {
       const f = freeFlight(deck, { met: {}, month: 1, rand: seeded(3), day: today, hidden: storyOf(deck, id)! });
-      expect(f.map((x) => x.kind)).toEqual([...ROUTE]);
+      expect(kindsOf(f).sort()).toEqual([...ROUTE].sort());
       expect(f.filter((x) => x.id === id)).toHaveLength(1);
       expect(new Set(f.map((x) => x.id)).size).toBe(f.length);
     }
@@ -259,7 +295,7 @@ describe("picking a Troolies flight", () => {
       const quarry = storyOf(deck, id)!;
       const at = [1, 2, 3, 4, 5, 6].map((n) => {
         const f = freeFlight(deck, { met: {}, month: 1, rand: seeded(n), day: today, hidden: quarry });
-        expect(f.map((x) => x.kind)).toEqual([...ROUTE]);
+        expect(kindsOf(f).sort()).toEqual([...ROUTE].sort());
         expect(f.filter((x) => x.id === id)).toHaveLength(1);
         expect(f[0]!.id).not.toBe(id);
         return f.filter((x) => x.kind === quarry.kind).indexOf(quarry);
@@ -277,14 +313,12 @@ describe("picking a Troolies flight", () => {
         // (As it is before Chicken or Eggs, and with one in place of its Ballpark.)
         const dealt = known(freeFlight(BUILT_IN, how), n === 1 ? EGGS_FROM - 1 : EGGS_FROM);
         const stops = steered(dealt, BUILT_IN, topic, how);
-        // Where there's no fib to fix, there's one more Troo or Lie.
-        expect(kindsOf(stops).map((k, i) => (kindsOf(dealt)[i] === "fib" && k === "claim" ? "fib" : k))).toEqual(kindsOf(dealt));
-        expect(stops.find((_s, i) => dealt[i]!.kind === "fib")!.topic, topic).toBe(topic);
+        expect(stops.length, topic).toBe(dealt.length);
         expect(new Set(stops.map((s) => s.id)).size).toBe(stops.length);
-        for (const kind of ["claim", "trio", "warp", "guess", "boss"] as const) {
-          const want = Math.min(kindsOf(dealt).filter((k) => k === kind).length, own.filter((s) => s.kind === kind).length);
-          expect(stops.filter((s) => s.kind === kind && s.topic === topic).length, `${topic} ${kind}`).toBeGreaterThanOrEqual(want);
-        }
+        // With everything still new, there's something about it for every stop but The Big One, which it may not have.
+        expect(stops.slice(0, -1).filter((s) => s.topic !== topic).map((s) => s.id), topic).toEqual([]);
+        if (own.some((s) => s.kind === "boss")) expect(stops.at(-1)!.topic).toBe(topic);
+        soundRoute(kindsOf(stops), topic);
         // Still a mix of troo and lies.
         const answers = stops.filter((s) => s.kind === "claim").map((s) => s.troo);
         expect(new Set(answers).size, topic).toBe(2);
@@ -299,6 +333,27 @@ describe("picking a Troolies flight", () => {
     const stops = steered(dealt, BUILT_IN, "space", how);
     for (const s of stops) if (s.kind === "claim" || s.kind === "fib") expect(left.map((x) => x.id)).toContain(s.id);
     expect(steered(stops, BUILT_IN, "space", how)).toEqual(stops);
+  });
+  it("brings what a corner says is new there, whatever kind it is", () => {
+    const month = 4;
+    for (const topic of TOPIC_IDS) {
+      const own = storiesOf(BUILT_IN).filter((s) => s.topic === topic && inSeason(s, month));
+      for (const n of [1, 2, 3, 4, 5]) {
+        // All of it met but three, none of which gives another away.
+        const rand = seeded(n * 7);
+        const fresh: Story[] = [];
+        for (const s of shuffled(own.filter((x) => x.kind !== "boss"), rand)) if (fresh.length < 3 && !fresh.some((x) => numberTold(x).some((id) => numberTold(s).includes(id)))) fresh.push(s);
+        const met = Object.fromEntries(own.filter((s) => !fresh.includes(s)).map((s) => [s.id, { n: 2, ok: 1, last: "2026-12-30" }]));
+        const how = { met, month, rand };
+        for (const flights of [9, EGGS_FROM - 1]) {
+          const stops = steered(known(freeFlight(BUILT_IN, how), flights), BUILT_IN, topic, how, flights);
+          const want = fresh.filter((s) => s.kind !== "eggs" || flights >= EGGS_FROM).filter((s, i, all) => s.kind === "claim" || all.slice(0, i).filter((x) => x.kind === s.kind).length < 2);
+          expect(want.filter((s) => !stops.some((x) => x.id === s.id)).map((s) => `${s.kind} ${s.id}`), `${topic} ${n}, ${flights} flights`).toEqual([]);
+          expect(new Set(stops.map((s) => s.id)).size).toBe(stops.length);
+          soundRoute(kindsOf(stops), `${topic} ${n}`);
+        }
+      }
+    }
   });
   it("counts what's new to you in each corner of the sky, less what the next week's flights bring", () => {
     const day = "2027-01-05";
@@ -492,16 +547,19 @@ describe("Troolies' rules", () => {
     const two = answer(one, true, SCORE.boss).run;
     expect([start, one, two, answer(one, false, 0).run, answer(two, true, SCORE.boss).run].map(armed)).toEqual([false, false, true, false, false]);
     const now = blown(two);
-    expect(now.marks[0]).toMatchObject({ kind: "boss", ok: true, hits: 2, points: 450 + SCORE.bomb });
+    expect(now.marks[0]).toMatchObject({ kind: "boss", ok: true, hits: 2, points: 450 + SCORE.bombNow });
     expect(landed(now)).toBe(true);
     // Good enough to solve it, and not a perfect flight.
     expect(perfect(now)).toBe(false);
-    // Knowing the last one pays; a coin flip about breaks even, a lit sphere's worth counted.
+    // Knowing the last one pays; on a coin flip, the sure thing does: it takes being about three in four sure (a lit sphere's worth counted).
     const sphere = SCORE.sphere;
-    const sure = SCORE.bomb + sphere;
-    const guess = 0.5 * (SCORE.bombAll + 300 + sphere) - 0.5 * sphere;
-    expect(Math.abs(guess - sure)).toBeLessThan(250);
-    expect(SCORE.bombAll + 300 + sphere).toBeGreaterThan(sure * 2);
+    const sure = SCORE.bombNow + sphere;
+    const going = (p: number) => p * (SCORE.bombAll + 300 + sphere) - (1 - p) * sphere;
+    expect(going(0.5)).toBeLessThan(sure * 0.6);
+    expect(going(0.7)).toBeLessThan(sure);
+    expect(going(0.85)).toBeGreaterThan(sure);
+    // A miss behind you, the bomb pays less: it was never offered.
+    expect([bombPays({ asked: 2, hits: 2 }), bombPays({ asked: 3, hits: 3 }), bombPays({ asked: 3, hits: 2 })]).toEqual([SCORE.bombNow, SCORE.bombAll, SCORE.bomb]);
   });
   it("lights a sphere again as The Big One goes, so nobody who cracks it crashes", () => {
     const dark: Run = { ...run(), at: 7, lit: [false, false, false], part: { asked: 3, hits: 1, points: 150 } };
@@ -527,7 +585,9 @@ describe("Troolies' rules", () => {
     expect(stops.map((_s, i) => starWorth({ ...r, at: i }))).toEqual(stops.map((_s, i) => SCORE.star[Math.min(2, claims.filter((c) => c < i).length)]));
     expect(claims.map((at) => starWorth({ ...r, at }))).toEqual([...SCORE.star]);
     expect(claims.map((at) => starWas({ ...r, at }))).toEqual([SCORE.star[0], ...SCORE.star.slice(0, 2)]);
-    expect(answer(withStar({ ...r, at: claims[2]! }, true), true, 130).points).toBe(130 + 1500);
+    expect(answer(withStar({ ...r, at: claims[2]! }, true), true, 130).points).toBe(130 + SCORE.star[2]);
+    // It's worth a little more for waiting, and never so much that waiting is always right: nine in ten sure of this one beats three in four sure of the last.
+    expect(0.9 * SCORE.star[0]).toBeGreaterThanOrEqual(0.75 * SCORE.star[2]);
     expect(answer(bet, false, 130)).toMatchObject({ gold: true, points: 0 });
     const lost = afterAnswer(answer(bet, false, 0).run, false, 0);
     expect(lost.marks[0]).toMatchObject({ ok: false, gold: true });
@@ -808,14 +868,15 @@ describe("what Troolies keeps", () => {
     expect([0, 999, 1000, 12345.4, 1234567].map(commas)).toEqual(["0", "999", "1,000", "12,345", "1,234,567"]);
     const day = "2026-12-25";
     const stops = freeFlight(BUILT_IN, { met: {}, month: 4, rand: seeded(3) });
+    const [claim, trio, fib] = (["claim", "trio", "fib"] as const).map((kind) => stops.findIndex((s, i) => i > 0 && s.kind === kind)) as [number, number, number];
     const flown = (missed: number[]) => ({ ...startRun("daily", day, stops), at: 8, marks: stops.map((s, i) => ({ id: s.id, kind: s.kind, ok: !missed.includes(i), points: 100 })) });
-    const fooled = flightText(flown([1, 2]));
-    const got = stops[1] as Claim;
-    expect(fooled).toBe(`Troolies, Dec 25: 6 of 8\n🟡🟣🟣🟡🟡🟡🟡🟡\n\nThis one fooled me. Troo or lie?\n“${got.say}”\nTake a guess. No looking it up!`);
+    const fooled = flightText(flown([claim, trio]));
+    const got = stops[claim] as Claim;
+    const dots = stops.map((_s, i) => (i === claim || i === trio ? "🟣" : "🟡")).join("");
+    expect(fooled).toBe(`Troolies, Dec 25: 6 of 8\n${dots}\n\nThis one fooled me. Troo or lie?\n“${got.say}”\nTake a guess. No looking it up!`);
     // A Fix the Fib goes out with the fib in it.
-    expect(stops[3]!.kind).toBe("fib");
-    expect(flightText(flown([3]))).toContain(`This one fooled me. One bit of this is a lie. Which one?\n“`);
-    expect(flightText(flown([3]))).not.toContain(headlineOf(stops[3]!));
+    expect(flightText(flown([fib]))).toContain(`This one fooled me. One bit of this is a lie. Which one?\n“`);
+    expect(flightText(flown([fib]))).not.toContain(headlineOf(stops[fib]!));
     // Nothing got past you: the hardest one, then.
     const all = flightText(flown([]));
     expect(all).toMatch(/^Troolies, Dec 25: 8 of 8 👀\n(🟡){8}\n\nNow you\. (Troo or lie|One bit)/u);
@@ -1122,8 +1183,13 @@ describe("Troolies' sky", () => {
     expect(pointsPerYear(1900, 2026)).toBe(4.2);
     expect(yearAfter(2000, -110, 11, 1990, 2026)).toBe(2010);
     expect(yearAfter(2000, 9999, 11, 1990, 2026)).toBe(1990);
-    expect(startYear(1990, 2010, 2000)).not.toBe(2000);
-    expect(startYear(1990, 2010, 1995)).toBe(2000);
+    // Where it starts isn't a hit already, nor right beside one; and it's nowhere in particular.
+    const starts = many(300, (i) => startYear(1900, 2026, 1966, 13, i + 1));
+    for (const y of starts) expect(Math.abs(y - 1966)).toBeGreaterThan(16);
+    expect(startYear(1900, 2026, 1966, 13, 7)).toBe(startYear(1900, 2026, 1966, 13, 7));
+    expect([Math.min(...starts) < 1920, Math.max(...starts) > 2006]).toEqual([true, true]);
+    expect(Math.abs(starts.filter((y) => y > 1966).length / 300 - 0.46)).toBeLessThan(0.1);
+    expect(startYear(2000, 2006, 2002, 9, 1)).toBe(2006);
     expect(labeledYears(1995, 2026)).toEqual([1995, 2000, 2005, 2010, 2015, 2020, 2025]);
     expect(labeledYears(1901, 2000)).toEqual([1920, 1940, 1960, 1980, 2000]);
   });

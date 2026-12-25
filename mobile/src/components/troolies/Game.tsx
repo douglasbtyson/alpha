@@ -4,7 +4,7 @@ import { seeded } from "../../lib/stars";
 import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
 import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
 import { planetOf, type PlanetId } from "../../lib/troolies/days";
-import { EGGS_FROM, comingUp, dailyFlight, dayOf, fliesOn, firstFlight, freeFlight, freePlanet, gently, known, monthOf, nextFlight, rushClaims, seedOf, steered, untoldOf, whoseFlight, type Untold } from "../../lib/troolies/flight";
+import { EGGS_FROM, comingUp, dailyFlight, dayOf, fliesOn, firstFlight, freeFlight, freePlanet, gently, known, monthOf, nextFlight, rushClaims, seedOf, steered, untoldOf, whoseFlight, withRematch, type Untold } from "../../lib/troolies/flight";
 import { canRush, startRun, tipsFor, type Mode, type Run, type RushRun } from "../../lib/troolies/game";
 import { afterHunt, lineUp, type LineUp } from "../../lib/troolies/hunt";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
@@ -71,7 +71,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   const flown = Boolean(progress.days[today]);
   // Today's flight: as it was flown, once it has been. The very first is picked by hand, until any of it has been answered: left partway, it isn't told from its start again another day.
   const begun = progress.flights > 0 || open !== null || openFree !== null || firstFlight(BUILT_IN).some((s) => progress.met[s.id]);
-  const daily = useMemo(() => open?.stops ?? landedOn(progress, today, find)?.stops ?? (begun ? known(dealtToday, progress.flights) : firstFlight(BUILT_IN)), [open, begun, progress, today, dealtToday]); // eslint-disable-line react-hooks/exhaustive-deps
+  const daily = useMemo(() => open?.stops ?? landedOn(progress, today, find)?.stops ?? (begun ? withRematch(known(dealtToday, progress.flights), deck, { met: progress.met, day: today, flights: progress.flights }) : firstFlight(BUILT_IN)), [open, begun, progress, today, dealtToday]); // eslint-disable-line react-hooks/exhaustive-deps
   /** The stories on today's flight, those still ahead on a free one left partway, and the ones coming up, and how soon: a Rush, a free flight or the table doesn't spoil them. */
   const soon = () => new Map([...comingUp(BUILT_IN, today, currentProgress().met), ...[...daily, ...(openFree?.stops.slice(openFree.at) ?? [])].map((s) => [s.id, 0] as const)]);
 
@@ -177,7 +177,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   /** Off to one corner of the sky: a flight all about it, as far as there are stories, with `story` on it if you're out to find that one. */
   const flyThere = (topic: Topic, story?: Story) => {
     const by = how();
-    const stops = steered(known(freeFlight(deck, { ...by, hidden: story }), currentProgress().flights), deck, topic, by);
+    const stops = steered(known(freeFlight(deck, { ...by, hidden: story }), currentProgress().flights), deck, topic, by, currentProgress().flights);
     flyNew({ ...depart("free", stops, null, Math.random), topic });
   };
   /** Off after one more lie of a kind, for the look it earns, and back to where you were. Null when there's none to find. */

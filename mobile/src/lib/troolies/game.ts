@@ -23,14 +23,19 @@ export const SCORE = {
   /** Ballpark: the most for being close, and on the nose; half on the second shot. */
   park: 300,
   parkNose: 500,
-  /** The Big One: each question; and what the truth bomb adds as it goes off, and what it adds after all three right. */
+  /**
+   * The Big One: each question; and what the truth bomb adds as it goes off: with a miss behind you,
+   * thrown without the last question, and after all three right. Not sure of the last one, the sure
+   * thing is the better bet; sure of it, going on is.
+   */
   boss: 150,
   bomb: 300,
+  bombNow: 600,
   bombAll: 900,
   /** The Big One's questions. The first two both right, and the bomb can be thrown without the last. */
   bossAsks: 3,
-  /** A gold star, by how many Troo or Lies you've held it past: right, it adds this, whatever the streak; wrong, it burns. */
-  star: [400, 800, 1500],
+  /** A gold star, by how many Troo or Lies you've held it past: right, it adds this, whatever the streak; wrong, it burns. (It grows only a little: when it more than tripled, holding it to the last one was always right, and there was nothing to decide.) */
+  star: [1000, 1100, 1200],
   /** What's left of an answer's points when Oo told you it. (A bluff you saw through costs nothing.) */
   asked: 0.5,
   /** Each sphere still lit at the end. */
@@ -195,8 +200,8 @@ export const starWas = (run: Held): number => starAfter(heldPast(run) - 1);
 /** Whether the truth bomb is armed: The Big One's first two are both right. It can be thrown now, or kept for one more. */
 export const armed = (run: Pick<Run, "part">): boolean => run.part?.asked === SCORE.bossAsks - 1 && run.part.hits === run.part.asked;
 
-/** What the truth bomb adds as it goes off, with `hits` of The Big One's questions right. */
-export const bombPays = (hits: number): number => (hits === SCORE.bossAsks ? SCORE.bombAll : SCORE.bomb);
+/** What the truth bomb adds as it goes off, with `asked` of The Big One's questions answered and `hits` of them right. */
+export const bombPays = ({ asked, hits }: Pick<Part, "asked" | "hits">): number => (asked < SCORE.bossAsks ? SCORE.bombNow : hits === SCORE.bossAsks ? SCORE.bombAll : SCORE.bomb);
 
 /** Whether a gold star is on the stop you're at. */
 export const isStarred = (run: Pick<Run, "starred" | "at">): boolean => run.starred.includes(run.at);
@@ -282,7 +287,7 @@ export function answer(run: Run, ok: boolean, worth: number): Outcome {
 
 /** The truth bomb goes off: what it adds, with no multiplier, and a sphere lit again whatever the streak, so nobody who cracks The Big One crashes. */
 export function boom(run: Run): { run: Run; points: number; relit: number | null } {
-  const points = bombPays(run.part?.hits ?? 0);
+  const points = bombPays(run.part ?? { asked: SCORE.bossAsks, hits: 0 });
   const relit = nextLit(run.lit);
   return { run: { ...run, score: run.score + points, lit: relit === null ? run.lit : litAgain(run.lit, relit) }, points, relit };
 }
