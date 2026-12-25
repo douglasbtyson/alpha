@@ -78,7 +78,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
     later(() => {
       // (Its points come up under the portal, clear of its word.)
       const out = onAnswer(ok, ok ? SCORE.claim : 0, { x: to.x, y: p.y + p.size / 2 + (l.small ? 34 : 42) });
-      const word = ok ? (rematch ? (story.troo ? "It forgives you." : "It had this coming.") : nextOf(story.troo ? "knew" : "caught")) : out.gold && !l.small ? "Bye, star." : undefined;
+      const word = ok ? nextOf(rematch ? (story.troo ? "forgiven" : "settled") : story.troo ? "knew" : "caught") : out.gold && !l.small ? nextOf("toasted") : undefined;
       setResult({ side, ok, out, word, stamp: stampFor({ ok, troo: story.troo, golden: out.gold, rematch: Boolean(rematch), asked: tip }), oo: tip ? oosWord(tip, ok, planet) : undefined });
       go("hit");
       if (ok) {

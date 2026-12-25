@@ -15,6 +15,17 @@ export const LINES = {
   fell: ["GOT YOU", "FOOLED YOU", "BAMBOOZLED", "SMOOTH LIAR", "GOTCHA", "HOODWINKED", "FAKED OUT", "SNEAKY, HUH?", "NICE BAIT", "IT’S A TRAP", "IF ONLY"],
   /** You doubted a truth. */
   doubted: ["NO, REALLY", "BELIEVE IT", "PINKY SWEAR", "WHOOPS", "IT’S REAL", "NO JOKE", "WEIRD, HUH?", "SURPRISE!", "WE CHECKED", "OH, BUT YES", "SWEAR TO OO", "HONEST!"],
+  /** Your gold star was on it; and a word on one that burned. */
+  golden: ["PURE GOLD", "SOLID GOLD", "STRUCK GOLD", "STAR POWER", "JACKPOT", "WORTH IT", "SHINY"],
+  toasted: ["Bye, star.", "So long, star.", "One star, well done.", "Twinkle no more.", "That star had dreams."],
+  /** A rematch won, with a word for a truth you hadn't believed, or a lie you had; and one lost again. */
+  revenge: ["REVENGE", "PAYBACK", "WE’RE EVEN", "ALL SQUARE", "NOT TWICE", "NOT TODAY"],
+  forgiven: ["It forgives you.", "No hard feelings.", "You two are good now.", "It knew you’d be back.", "Friends at last."],
+  settled: ["It had this coming.", "It thought you’d forget.", "It’s out of tricks.", "Fooled you once. Once.", "That’s one apiece."],
+  again: ["AGAIN?!", "TWICE NOW", "NOT AGAIN", "OH, COME ON", "BEST OF 5?"],
+  /** Oo had bluffed: seen through, or not. */
+  onto: ["CALLED IT", "BUSTED, OO", "NICE TRY, OO", "SAW THAT", "NO SALE"],
+  tricked: ["BLUFFED!", "OO GOT YOU", "PRANKED", "TRUST ISSUES"],
   /** After "It's a lie.", when you caught it. */
   caught: ["Sharp eyes.", "Nice try, lie.", "Caught it mid-air.", "Nothing gets past you.", "One less out there.", "Down it goes.", "It never stood a chance.", "Smelled it a mile off.", "Return to sender.", "Didn’t even blink.", "So long, lie.", "Pants: on fire.", "Blocked and reported.", "Not on your watch.", "It had one job.", "Straight to spam.", "Somebody’s uncle sighed.", "Unsubscribed."],
   /** After "It's troo.", when you knew it. */
@@ -106,9 +117,9 @@ export function voiceOf({ planet, ok, dark, lit }: { planet: PlanetId | null; ok
 
 /** What comes down on a Troo or Lie: the star, a rematch and what Oo told you (`asked`) have stamps of their own. */
 export function stampFor({ ok, troo, golden, rematch, asked }: { ok: boolean; troo: boolean; golden: boolean; rematch: boolean; asked: { bluff: boolean } | null }): string {
-  if (!ok) return rematch ? "AGAIN?!" : asked?.bluff ? "BLUFFED!" : nextOf(troo ? "doubted" : "fell");
-  if (asked) return asked.bluff ? "CALLED IT" : nextOf("helped");
-  return rematch ? "REVENGE" : golden ? "PURE GOLD" : nextOf("right");
+  if (!ok) return nextOf(rematch ? "again" : asked?.bluff ? "tricked" : troo ? "doubted" : "fell");
+  if (asked) return nextOf(asked.bluff ? "onto" : "helped");
+  return nextOf(rematch ? "revenge" : golden ? "golden" : "right");
 }
 
 /** What the claim was, said plainly. */

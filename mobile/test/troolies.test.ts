@@ -1131,12 +1131,12 @@ describe("what's said as a stop is answered", () => {
     expect(readProgress(JSON.stringify({ ...EMPTY, said: null })).said).toEqual({});
   });
   it("keeps the stamps short and in capitals, and the words on one line", () => {
-    const stamps = [...LINES.right, ...LINES.helped, ...LINES.fell, ...LINES.doubted, ...LINES.popped, ...LINES.missed, ...LINES.solved, ...LINES.away];
+    const stamps = [...LINES.right, ...LINES.helped, ...LINES.fell, ...LINES.doubted, ...LINES.popped, ...LINES.missed, ...LINES.solved, ...LINES.away, ...LINES.golden, ...LINES.revenge, ...LINES.again, ...LINES.onto, ...LINES.tricked];
     for (const s of stamps) {
       expect(s).toBe(s.toUpperCase());
       expect(s.length).toBeLessThanOrEqual(12);
     }
-    for (const w of [...LINES.caught, ...LINES.knew, ...LINES.exact]) expect(w.length, w).toBeLessThanOrEqual(25);
+    for (const w of [...LINES.caught, ...LINES.knew, ...LINES.exact, ...LINES.toasted, ...LINES.forgiven, ...LINES.settled]) expect(w.length, w).toBeLessThanOrEqual(25);
     // In Oo's little speech bubble, and beside it on the answer card.
     for (const w of LINES.oath) expect(w.length, w).toBeLessThanOrEqual(20);
     for (const w of [...LINES.called, ...LINES.bluffed, ...LINES.honest, ...LINES.ignored]) expect(w.length, w).toBeLessThanOrEqual(28);
@@ -1146,10 +1146,13 @@ describe("what's said as a stop is answered", () => {
   it("has stamps of their own for the star, a rematch and what Oo told you", () => {
     const plain = { ok: true, troo: false, golden: false, rematch: false, asked: null };
     const [bluff, honest] = [{ bluff: true }, { bluff: false }];
-    expect([stampFor({ ...plain, golden: true }), stampFor({ ...plain, rematch: true }), stampFor({ ...plain, asked: bluff })]).toEqual(["PURE GOLD", "REVENGE", "CALLED IT"]);
+    expect(LINES.golden).toContain(stampFor({ ...plain, golden: true }));
+    expect(LINES.revenge).toContain(stampFor({ ...plain, rematch: true }));
+    expect(LINES.onto).toContain(stampFor({ ...plain, asked: bluff }));
     // Told, it isn't a revenge.
     for (const rematch of [true, false]) expect(LINES.helped).toContain(stampFor({ ...plain, rematch, asked: honest }));
-    expect([stampFor({ ...plain, ok: false, rematch: true }), stampFor({ ...plain, ok: false, asked: bluff })]).toEqual(["AGAIN?!", "BLUFFED!"]);
+    expect(LINES.again).toContain(stampFor({ ...plain, ok: false, rematch: true }));
+    expect(LINES.tricked).toContain(stampFor({ ...plain, ok: false, asked: bluff }));
     expect(LINES.fell).toContain(stampFor({ ...plain, ok: false, asked: honest }));
     expect(LINES.fell).toContain(stampFor({ ...plain, ok: false }));
     expect(LINES.doubted).toContain(stampFor({ ...plain, ok: false, troo: true }));
