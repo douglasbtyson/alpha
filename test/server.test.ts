@@ -27,7 +27,8 @@ afterEach(async () => {
   jobs.close();
   kb?.close();
   kb = null;
-  await rm(dir, { recursive: true, force: true });
+  // (Again, if something was still being written into it: Troolies keeps a page's picture after it has answered.)
+  await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 40 });
 });
 
 async function makeApp(overrides: Parameters<typeof testConfig>[0] = {}, withStreamer = true, withKnowledge = false) {
