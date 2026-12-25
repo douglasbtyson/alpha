@@ -6,7 +6,7 @@ import { dayNamed, planetOf } from "../../lib/troolies/days";
 import { FIGURES, drewOn, saidOf, starsIn, type Drew } from "../../lib/troolies/figures";
 import { SCORE, finalScore, inARow, perfect, spheresLit, type Run } from "../../lib/troolies/game";
 import { landingLine, nthOf } from "../../lib/troolies/landings";
-import type { Layout } from "../../lib/troolies/layout";
+import { LIGHTER, inTwo, type Layout } from "../../lib/troolies/layout";
 import { lookProgress, newLooks, nextLook, toEarn } from "../../lib/troolies/looks";
 import { rankOf, streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas, flightText } from "../../lib/troolies/share";
@@ -22,7 +22,7 @@ import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
 import { Close } from "./Hud";
 import { HuntPill } from "./HuntPill";
-import { GOLD, LOCKED, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, ball, burnt, girth, glowText, numerals, sciFi } from "./look";
+import { GOLD, LOCKED, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, ball, burnt, girth, glowText, numerals, sciFi, useGrown } from "./look";
 import { bounce, from01, glide, useArrive, useLater, useRolling } from "./motion";
 import { Dots, NewLooks } from "./NewLooks";
 import { Oo, ooWidth, upOf } from "./Oo";
@@ -154,6 +154,7 @@ export function Landing({
   const share = () => void Share.share({ message: flightText(run) }).catch(() => {});
   const orb = l.small ? 46 : 56;
   const wide = l.cw - 48;
+  const grown = useGrown();
   // Oo stands on the word, with room for a hat under the iPhone's own corner of the screen.
   const pilot = l.small ? { eye: 28, room: 16 } : { eye: 40, room: 27 };
   const headY = l.hud.y + (l.small ? 46 : 64);
@@ -199,7 +200,7 @@ export function Landing({
           </Down>
           {crashed && cheer && !still ? <Burst x={wide / 2} y={34} reach={150} color="#94a3b8" count={24} rings={1} still={still} seed={9} ms={1300} /> : null}
           <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.verdict, crashed ? { marginTop: 14 } : null]}>
-            {landingLine(run, nth)}
+            {inTwo(landingLine(run, nth), wide, styles.verdict.fontSize * LIGHTER * grown)}
           </Text>
           <View accessible accessibilityLabel={`${lit} of 3 lights still on, ${SCORE.sphere} points each.`} style={{ flexDirection: "row", gap: 26, marginTop: l.small ? 14 : 20 }}>
             {run.lit.map((on, i) => {

@@ -793,8 +793,8 @@ that went on rocking after it had hatched, a pair dealt two days after its years
 Rush with large text on the smallest iPhone, and a globe that stopped turning, among others. **The one after that**
 flew 200 made-up days with ten kinds of players and found four, fixed too and each held by a test: a Rush that had
 stopped bringing back what fooled you that week, a hidden star promised for a day it didn't fly on, the same Ballpark back within days for
-someone taking three free flights a day, and two lines of an answer card trading places for a blink. (Left as it is: on the smallest
-iPhone with large text, Oo's words after an answer cover the points beside them for four seconds; they're at the top of the screen too.)
+someone taking three free flights a day, and two lines of an answer card trading places for a blink. So was a fifth thing:
+Oo's words after an answer covered the points beside them.
 
 What the designer said not to do, and it hasn't been done: no clock on a flight, no coins, shop or
 energy, no made-up percentages or pretend rivals, no longer flights, no quiz after the story, no scolding

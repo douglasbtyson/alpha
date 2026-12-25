@@ -1,3 +1,4 @@
+import { useWindowDimensions } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
 import { SCI_FI } from "../../lib/fonts";
 import { nightColors } from "../../lib/theme";
@@ -106,6 +107,9 @@ export function glowText(color: string, radius = 10, alpha = 0.85, { down = 0, t
 
 /** Lettering in the game grows with the iPhone's text size, but only this far, so nothing falls off the glass. */
 export const MAX_TEXT = 1.25;
+
+/** How many times as large that has it now, up to `most`: for words that are sized to fit. */
+export const useGrown = (most = MAX_TEXT) => Math.min(useWindowDimensions().fontScale, most);
 
 /** A story's emoji, as wide as the story says it is: Jimothy the raccoon really was that round. */
 export const girth = (story: { wide?: number }): { transform?: [{ scaleX: number }] } => (story.wide ? { transform: [{ scaleX: story.wide }] } : {});

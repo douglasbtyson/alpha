@@ -1,9 +1,9 @@
 import { StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import type { DayPlanet } from "../../lib/troolies/days";
-import { lineSize } from "../../lib/troolies/layout";
+import { capsSize, lineSize } from "../../lib/troolies/layout";
 import { Pane } from "./Glass";
-import { NAVY, sciFi, zeros } from "./look";
+import { NAVY, sciFi, useGrown, zeros } from "./look";
 import { SmallPlanet, skinOf } from "./Planet";
 
 /** The next day's flight: its planet, the Big One at its end, and whether its day has begun (the last one landed past midnight). */
@@ -31,16 +31,19 @@ export function Coming({ planet, boss, today, streak, small, left, width }: Next
   const ball = small ? 30 : 34;
   const color = skinOf(planet.id).ring;
   const when = today ? "Today" : "Tomorrow";
+  const room = wordsRoom(width, ball);
+  const grown = useGrown(1.1);
+  const label = left && !today ? `${planet.name} IN ${left.toUpperCase()}` : `${when.toUpperCase()} IS ${planet.name}`;
   return (
     <View accessible accessibilityLabel={`${when} is ${planet.name}${left ? `, in ${left}` : ""}. ${boss ? `The Big One. ${boss}.` : planet.rule} It would be day ${streak + 1} in a row.`}>
       <Pane color={color} fill={NAVY} pad={0} depth={12} solid={0.94} radius={17}>
         <View style={{ height: small ? COMING_H.small : COMING_H.tall, flexDirection: "row", alignItems: "center", gap: GAP, paddingLeft: GAP, paddingRight: END }}>
           <SmallPlanet id={planet.id} size={ball} />
           <View style={{ flex: 1 }}>
-            <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={[sciFi(loaded, 0.9), { color, fontSize: 11.5 }]}>
-              {zeros(left && !today ? `${planet.name} IN ${left.toUpperCase()}` : `${when.toUpperCase()} IS ${planet.name}`, loaded)}
+            <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={[sciFi(loaded, 0.9), { color, fontSize: capsSize(label, room, 11.5, 0.9) }]}>
+              {zeros(label, loaded)}
             </Text>
-            <Text maxFontSizeMultiplier={1.1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.boss, { fontSize: lineSize(boss ?? planet.rule, wordsRoom(width, ball), 16, 12) }]}>
+            <Text maxFontSizeMultiplier={1.1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.boss, { fontSize: lineSize(boss ?? planet.rule, room / grown, 16, 12) }]}>
               {boss ?? planet.rule}
             </Text>
           </View>

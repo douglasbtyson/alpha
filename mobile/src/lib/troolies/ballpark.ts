@@ -123,9 +123,10 @@ export function farOff(said: number, n: number): string {
   return `${r < 9.95 ? Number(r.toFixed(1)) : inWords(numberAt(Math.log10(r)))} times too ${way}`;
 }
 
-/** Under the real number, big, on the answer card: what it counts, and how your own compared ("people · you said 300 · near enough!"). */
+/** Under the real number, big, on the answer card: what it counts, and how your own compared ("people · you said 300 · near enough!"), unless it's the very same number. */
 export function beside(s: Pick<Guess, "n" | "unit">, said: number, cheer: string): string {
-  const yours = `you said ${inWords(said, s.unit)}${cheer ? "" : `: ${farOff(said, s.n)}`}`;
+  const same = cheer && inWords(said, s.unit) === inWords(s.n, s.unit);
+  const yours = same ? "" : `you said ${inWords(said, s.unit)}${cheer ? "" : `: ${farOff(said, s.n)}`}`;
   const all = [counted(s, s.n), yours, cheer ? `${cheer[0]!.toLowerCase()}${cheer.slice(1)}` : ""].filter(Boolean).join(" · ");
   return s.unit === "$" ? `${all[0]!.toUpperCase()}${all.slice(1)}` : all;
 }

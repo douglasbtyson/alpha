@@ -6,7 +6,8 @@ import { LINES, nextOf, stampFor, takeTurnsFrom, turnsSoFar, voiceOf, type LineK
 import { AHEAD, EGGS_FROM, FIRST_DAY, KEEP, REMATCH_FROM, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, known, monthOf, nextFlight, numberTold, quarry, rushClaims, lastTime, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, withRematch, type Untold, type Met } from "../src/lib/troolies/flight";
 import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, bombPays, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { starsIn } from "../src/lib/troolies/figures";
-import { bossSpots, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, NOTE, noteSize, PRINT, SHOT, wordWidth } from "../src/lib/troolies/layout";
+import { LANDINGS } from "../src/lib/troolies/landings";
+import { bossSpots, inTwo, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, LIGHTER, NOTE, noteSize, PRINT, SHOT, wordWidth } from "../src/lib/troolies/layout";
 import { FLY, appOpacity, appScale, cameFrom, cardGrew, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, titleAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
 import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
 import { EMPTY, afterFlight, afterRush, afterStop, givenUp, gridOf, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen, type Progress } from "../src/lib/troolies/progress";
@@ -1398,6 +1399,18 @@ describe("Troolies' sky", () => {
     expect(wordWidth("NAILED IT")).toBeLessThan(wordWidth("GOT AWAY"));
   });
 
+  it("puts the punch of a landing's joke on a line of its own, where there's room for that", () => {
+    for (const text of Object.values(LANDINGS).flat()) {
+      for (const [wide, size] of [[345, 17], [272, 17], [345, 21.25]] as const) {
+        const lines = inTwo(text, wide, size * LIGHTER);
+        expect(lines.replace(/[\n\u00a0]/g, " ")).toBe(text);
+        if (lines.includes("\n")) expect(Math.max(...lines.split("\n").map(lineWidth)) * size * LIGHTER, lines).toBeLessThanOrEqual(wide);
+        if (lines.includes("\n")) expect(lines).toMatch(/[.!?]\n/);
+      }
+    }
+    expect(inTwo("You trusted Oo. Oo is sorry. Oo is also laughing.", 345, 17)).toBe("You trusted Oo. Oo is sorry.\nOo is also laughing.");
+    expect(inTwo("You lit up the whole runway.", 345, 17)).toBe("You lit up the whole\u00a0runway.");
+  });
   it("keeps every planet's note on one line, on the smallest iPhone too", () => {
     const width = layoutFor({ w: 375, h: 667, top: 20, bottom: 0 }).cw - 24;
     for (const { id } of DAY_PLANETS)

@@ -227,6 +227,8 @@ export function Reveal({
   const eye = l.small ? 46 : 56;
   const fit = fitted(eye, Math.max(upOf(came), ...won.map(upOf)), l.small ? 24 : 42);
   const paneTop = top + headH + (l.small ? 6 : 12);
+  // (Beside words that reach further down, on two lines say, Oo's own come up lower, or they'd be over the points at the end of them.)
+  const low = Math.max(0, (headH + headed) / 2 - ((headH - eye) / 2 + fit.down + fit.eye + 15));
   const paneW = l.cw - 36;
   const w = paneW - 2 * RIM;
   const most = l.next.y - paneTop - (l.small ? 14 : 22) - 2 * RIM;
@@ -314,7 +316,7 @@ export function Reveal({
         </View>
         <Animated.View style={{ width: ooWidth(eye), height: eye, marginRight: 2, alignItems: "center", paddingTop: fit.down, transform: [{ scale: flip.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }], opacity: flip }}>
           {put ? <Burst key={put} x={ooWidth(eye) / 2} y={fit.down} reach={96} color={GOLD} count={20} rings={2} still={still} seed={put + 40} ms={1100} /> : null}
-          <Poke still={still} size={fit.eye} right wear={on} say={says}>
+          <Poke still={still} size={fit.eye} right wear={on} say={says} low={low}>
             {(poked) => <Oo size={fit.eye} mood={poked ?? mood} still={still} wear={on} />}
           </Poke>
         </Animated.View>

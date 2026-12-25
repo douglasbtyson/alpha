@@ -3,6 +3,7 @@
  * low, near your thumb, and what you read is in the middle. No React Native imports, so it is
  * unit-tested.
  */
+import { unstranded } from "./quotes";
 
 /** The screen: its size, and the room the iPhone keeps at its top and bottom (points). */
 export interface Frame {
@@ -129,10 +130,16 @@ export function wordWidth(text: string): number {
   return [...text].reduce((n, c) => n + (WIDE[c] ?? 0.83) + 0.05, 0.13);
 }
 
+/** The size at which a line of its capitals, flat and `apart` points from each other, fits its room: `size`, or as much smaller as it takes. */
+export const capsSize = (text: string, width: number, size: number, apart: number) => Math.min(size, (width - apart * text.length) / [...text].reduce((n, c) => n + (WIDE[c] ?? 0.83), 0));
+
 /** About how wide a line is in the iPhone's own heavy lettering, in shares of its size: a little more than it takes, so what's sized by it always fits. */
 export function lineWidth(text: string): number {
   return [...text].reduce((n, c) => n + (c === " " ? 0.27 : /[.,:;’'!|]/.test(c) ? 0.32 : /[A-Z×]/.test(c) ? 0.76 : 0.61), 0);
 }
+
+/** Lettering a step or two lighter than that is about this much narrower. */
+export const LIGHTER = 0.95;
 
 /** On how many lines `text` goes at a size: a word that doesn't fit on a line goes to the next. */
 export function linesAt(text: string, width: number, size: number): number {
@@ -144,6 +151,19 @@ export function linesAt(text: string, width: number, size: number): number {
     used = used && both > width ? w : both;
   }
   return lines;
+}
+
+/**
+ * A few short sentences that need a second line, with the last one on it: a joke's punch gets a line of
+ * its own. Where they don't fit that way, only the last word is kept from ending up alone.
+ */
+export function inTwo(text: string, width: number, size: number): string {
+  const fits = (s: string) => lineWidth(s) * size <= width;
+  for (let i = text.length - 2; !fits(text) && i > 0; i--) {
+    const [before, after] = [text.slice(0, i), text.slice(i + 1)];
+    if (text[i] === " " && /[.!?]$/.test(before) && fits(before) && fits(after)) return `${before}\n${after}`;
+  }
+  return unstranded(text);
 }
 
 /** The largest of `sizes` at which `text`, in heavy lettering with lines `lead` times as far apart, fits a box. */

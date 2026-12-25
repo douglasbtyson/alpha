@@ -4,7 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { dayNamed, planetOf } from "../../lib/troolies/days";
 import { dayInText, type Met } from "../../lib/troolies/flight";
-import { wordWidth, type Layout } from "../../lib/troolies/layout";
+import { inTwo, wordWidth, type Layout } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
 import { commas } from "../../lib/troolies/share";
 import { TRICKS } from "../../lib/troolies/tricks";
@@ -15,7 +15,7 @@ import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
 import { Close } from "./Hud";
-import { GOLD, MAX_TEXT, N, OO, sciFi } from "./look";
+import { GOLD, MAX_TEXT, N, OO, sciFi, useGrown } from "./look";
 import { bounce, from01, useArrive, useLater } from "./motion";
 import { Oo, hangOf, upOf, useWorn, type OoMood } from "./Oo";
 import { SmallPlanet } from "./Planet";
@@ -78,6 +78,7 @@ export function Week({ l, still, told, story, met, onTold, onHome }: { l: Layout
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const wide = l.cw - 48;
+  const grown = useGrown();
   const [first, ...words] = name;
   const size = Math.min(s ? 38 : Math.min(54, l.h * 0.0565), ...words.map((w) => (wide - 6) / wordWidth(w.toUpperCase())));
   const worn = useWorn();
@@ -137,7 +138,7 @@ export function Week({ l, still, told, story, met, onTold, onHome }: { l: Layout
             <View style={{ marginTop: s ? 8 : 14 }}>
               <Pane color={OO} fill="#0a1826" solid={0.96} pad={0} depth={12} radius={18}>
                 <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.says, s ? { fontSize: 17, lineHeight: 22.5, paddingVertical: 10 } : null]}>
-                  {says(tally)}
+                  {inTwo(says(tally), wide - 2 * styles.says.paddingHorizontal - 3, (s ? 17 : styles.says.fontSize) * grown)}
                 </Text>
               </Pane>
               {/* (Over the glass, whose edge opens where it points up at Oo.) */}

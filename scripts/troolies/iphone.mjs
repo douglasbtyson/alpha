@@ -17,7 +17,7 @@ import { join } from "node:path";
 /** Added to the preview's "react-native": the same parts, each looking at its style first. */
 export const IPHONE_RULES = `
   import { createContext, createElement, useContext } from "react";
-  import { Animated as WebAnimated, Pressable as WebPressable, ScrollView as WebScrollView, StyleSheet as Sheet, Text as WebText, View as WebView } from "react-native-web-itself";
+  import { Animated as WebAnimated, Pressable as WebPressable, ScrollView as WebScrollView, StyleSheet as Sheet, Text as WebText, View as WebView, useWindowDimensions as webDimensions } from "react-native-web-itself";
   import KNOWN from "react-native-for-ios/Libraries/Components/View/ReactNativeStyleAttributes";
   const ANIMATES = new Set(["opacity", "transform", "zIndex", "borderRadius", "backgroundColor", "borderColor"]);
   const MOVES = new Set(["translateX", "translateY", "scale", "scaleX", "scaleY", "rotate", "rotateZ", "skewX", "skewY"]);
@@ -74,6 +74,7 @@ export const IPHONE_RULES = `
   };
   const watched = (Of, animated, text) => (props) => { look(typeof props.style === "function" ? props.style({ pressed: false }) : props.style, animated, text); if (props.contentContainerStyle) look(props.contentContainerStyle, animated); return createElement(Of, props); };
   const GROWN = Number(new URLSearchParams(location.search).get("text")) || 1;
+  export const useWindowDimensions = () => ({ ...webDimensions(), fontScale: GROWN });
   const Around = createContext(null);
   /** Text as big as the person's text size has it. Text inside other text grows with it, unless it says otherwise. */
   const GrownText = (props) => {

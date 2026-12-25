@@ -11,10 +11,16 @@ export function curly(text: string): string {
 /**
  * The last word of a line of text kept beside the one before it, so it never ends up alone on a line of
  * its own: "Final score: birds 1, / army 0.", not "Final score: birds 1, army / 0." Two long words stay
- * as they are: held together, they'd leave a hole in the line above.
+ * as they are: held together, they'd leave a hole in the line above. And a line never ends in "Wi-" or
+ * "70-": a hyphen with only a few letters on one side of it is kept with both (by an unseen joiner after it).
  */
 export function unstranded(text: string, longest = 15): string {
   const last = text.lastIndexOf(" ");
   const pair = text.lastIndexOf(" ", last - 1);
-  return last > 0 && text.length - pair - 1 <= longest ? `${text.slice(0, last)}\u00a0${text.slice(last + 1)}` : text;
+  const held = last > 0 && text.length - pair - 1 <= longest ? `${text.slice(0, last)}\u00a0${text.slice(last + 1)}` : text;
+  const few = (part: string | undefined) => (part ?? "").replace(/[^A-Za-z0-9\u00c0-\u024f]/g, "").length <= 3;
+  return held.replace(/[^\s-]+(?:-[^\s-]+)+/g, (word) => {
+    const parts = word.split("-");
+    return parts.reduce((all, part, i) => all + (few(parts[i - 1]) || few(part) ? "-\u2060" : "-") + part);
+  });
 }

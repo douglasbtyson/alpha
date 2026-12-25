@@ -18,7 +18,7 @@ import { Coming, type Next } from "./Coming";
 import { feel } from "./feel";
 import { GlassButton, buttonHeight } from "./Glass";
 import { Close } from "./Hud";
-import { GOLD, KIND_COLOR, LIE, LOST, N, SPHERE_COLORS, WON, ball, burnt, glowText, sciFi, numerals, zeros } from "./look";
+import { GOLD, KIND_COLOR, LIE, LOST, N, SPHERE_COLORS, WON, ball, burnt, glowText, sciFi, numerals, useGrown, zeros } from "./look";
 import { from01, useArrive, useFloat } from "./motion";
 import { Oo, hangOf, useWorn } from "./Oo";
 import { Planet, skinOf } from "./Planet";
@@ -96,6 +96,7 @@ export function Home({
   onWeek: (() => void) | null;
   onClose(): void;
 }) {
+  const grown = useGrown(1.15);
   const loaded = useSciFi();
   const done = progress.days[today] ?? null;
   const streak = streakNow(progress, today);
@@ -266,7 +267,7 @@ export function Home({
       {/* (Once it's flown, right under the planet it's about, not under the little one of the day to come.) */}
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: next ? yButton - 6 : yUnder, alignItems: "center", opacity: low }}>
         {boss ? (
-          <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.under, { color: "#ffffff", fontWeight: "700", lineHeight: UNDER_H, fontSize: lineSize(billing(boss) + boss.title, l.cw - 40, styles.under.fontSize, 12) }]}>
+          <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.under, { color: "#ffffff", fontWeight: "700", lineHeight: UNDER_H, fontSize: lineSize(billing(boss) + boss.title, (l.cw - 40) / grown, styles.under.fontSize, 12) }]}>
             <Text style={{ color: KIND_COLOR.boss }}>{billing(boss)}</Text>
             {boss.title}
           </Text>

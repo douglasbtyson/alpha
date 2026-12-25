@@ -112,6 +112,12 @@ describe("Troolies' stories from the server", () => {
     // Two long words would leave a hole in the line above them.
     expect(unstranded("The chef himself never took responsibility afterward.")).toBe("The chef himself never took responsibility afterward.");
     expect(unstranded("Louvre.")).toBe("Louvre.");
+    // Nor does a line end in half of a short hyphenated word; a long one may be split.
+    const hold = "\u2060";
+    expect(unstranded("One wrong number, 70-odd Christmases.")).toBe(`One wrong number, 70-${hold}odd Christmases.`);
+    expect(unstranded("“Wi-Fi” isn’t short for a single thing.")).toContain(`“Wi-${hold}Fi”`);
+    expect(unstranded("A 5-year-old smashed a man’s LEGO.")).toContain(`5-${hold}year-${hold}old`);
+    expect(unstranded("The elephants were stone-cold sober.")).toContain("stone-cold");
     expect(unstranded("")).toBe("");
   });
 

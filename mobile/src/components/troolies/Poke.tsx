@@ -22,7 +22,7 @@ const SAYS: readonly [string, OoMood][] = [
 const PIPE = { up: 900, stays: 4200 };
 
 /** Oo can be poked, anywhere it is: it jumps, winks or gets dizzy, and says something. `children` draws it in the mood it's in (null: its own). `say`: something it has to say by itself, soon after it's there; that comes up under it. */
-export function Poke({ still, size, right, wear, say, children }: { still: boolean; /** Oo's eyes' height. */ size: number; /** It's at the screen's right edge: its words end there too. */ right?: boolean; /** What it has on, if that isn't what it's wearing everywhere: its words start over it. */ wear?: LookId | null; say?: string; children: (mood: OoMood | null) => ReactNode }) {
+export function Poke({ still, size, right, wear, say, low = 0, children }: { still: boolean; /** Oo's eyes' height. */ size: number; /** It's at the screen's right edge: its words end there too. */ right?: boolean; /** What it has on, if that isn't what it's wearing everywhere: its words start over it. */ wear?: LookId | null; say?: string; /** How much lower that comes up, clear of the words beside it. */ low?: number; children: (mood: OoMood | null) => ReactNode }) {
   const worn = useWorn();
   // (On the answer card there's the score right above it: over a tall look they start a little lower.)
   const over = Math.max(0, upOf(wear === undefined ? worn : wear) * size - (right ? 14 : 0));
@@ -47,7 +47,7 @@ export function Poke({ still, size, right, wear, say, children }: { still: boole
   return (
     <Pressable onPress={poke} hitSlop={6} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ alignItems: "center" }}>
       {children(said?.mood ?? null)}
-      {said ? <Words key={said.n} text={said.text} ms={said.ms} still={still} top={said.mood ? -28 - over : size + 15} up={said.mood ? size * 0.5 : 0} right={right} /> : null}
+      {said ? <Words key={said.n} text={said.text} ms={said.ms} still={still} top={said.mood ? -28 - over : size + 15 + low} up={said.mood ? size * 0.5 : 0} right={right} /> : null}
     </Pressable>
   );
 }
