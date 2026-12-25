@@ -33,7 +33,8 @@ a lie got it right, so nothing about winning may be drawn in the lie's color (`W
 
 ## A flight
 
-About three minutes and seven or eight stops, the same for everyone each day. Four kinds of stop:
+About three minutes and seven or eight stops, dealt by the day (stories you've already had are swapped for
+new ones). Five kinds of stop:
 
 (The very first flight is the game at its plainest: six stops, starting with a Troo or Lie, with no star,
 no planet's rule and one Big One (`gently` in `flight.ts`). The star comes with the second flight, and the
@@ -44,12 +45,21 @@ way to a look you still need with the third.)
 | **Troo or Lie** | A claim floats on glass with its picture in a bubble. Flick the bubble into the LIE portal (left) or the TROO portal (right), or tap a portal. |
 | **Pop the Lie** | Three statements about one story, two of them true. Tap or flick the lie and Oo's beams burst it. |
 | **Time Warp** | "When did this really happen?" Spin through the years and lock one in. The closer, the more points; the dial then runs from your year to the real one. |
+| **Ballpark** | "How many KitKats got stolen?" A number on a dial of tens, hundreds, thousands and millions, with that many of the thing piling up in the sky as you turn it. Half to double counts, and there are two shots: after the first, it's HIGHER! or LOWER!. |
 | **The Big One** | Always last: a fight with a planet that's hiding a famous misunderstood story, over up to three questions. Throw the bubble at one of two glass targets; every right answer cracks the planet. |
 
 **The Big One is a dare** (`bossAsks`, `bomb`, `bombAll` in `game.ts`). The first two right, and you hold the
 **truth bomb**: throw it now for 300 more and the planet bursts open on the true story, or take one more
 question for 900, where a miss makes it a dud. Miss along the way, and the last question is the last
-chance: right, and the bomb goes off after all; wrong, and the planet gets away.
+chance: right, and the bomb goes off after all; wrong, and the planet gets away. Its name is on the title
+screen, under FLY, from the second flight on: it's what you're flying toward.
+
+**Ballpark's numbers are the punch line** (`ballpark.ts`, `Dial.tsx`, `Swarm.tsx`, `BallparkRound.tsx`): 413,793
+KitKat bars, $12.1 million for a gold toilet, 20,000 emus. The dial runs on powers of ten, so a flick goes
+from dozens to millions, and what's counted swarms in rings the bigger the number gets. The number comes up
+to the real one by itself at the end, and says how far off you were in words ("3.4 times too low"). Many of
+its questions come from a story in the deck told another way: the two never fly within a week of each other
+(`of` on a guess, `spoils`), and none is on the very first flight.
 
 After every answer, in two beats: first what happened ("BUSTED", the claim with its mark, a one-line
 punch), then the true story in a sentence or two, how the trick works ("Swapped photo: a real picture
@@ -69,14 +79,29 @@ it on before you answer. Right pays 400 more, and it grows with every one you ho
 1,500), so there's a reason to wait and a risk in waiting; wrong burns it. The last claim of the flight
 says it's the last chance to use it (`star` in `SCORE`, `canStar`, `lastStar`).
 
-**Oo's tips.** Once a flight, Oo whispers which it is, and as often as not it's bluffing. When it bluffs,
-its eyes dart to the portal that's right; catch the bluff and it pays 300 (`tipsFor`, `Whisper.tsx`). On
-your very first flight it's always a bluff: that's how you get to know Oo. In the game only: nothing Oo
-says here is what a review says.
+**Ask Oo.** Once a flight, on a Troo or Lie, you can ask: "Hmm… Let me think." Then: "Psst. It's troo. Would I
+lie to you?" Now and then it would, and then its eyes dart to the portal that's right. An answer that Oo
+gave you pays half; a bluff you saw through pays in full (`tipsFor`, `SCORE.asked`, `Whisper.tsx`). It's never
+said unasked: when Oo still whispered by itself, watching its eyes answered 6 of one test player's 14 Troo or
+Lies for them. A claim you've asked about can't carry the star. On the very first flight, Oo only answers from the
+third claim on, and it's always a bluff: that's how you get to know Oo. In the game only: nothing Oo says
+here is what a review says.
 
 **Stump a friend.** Every true story can be sent as a question, without its answer; tapped again, once
 they've guessed, it sends the answer (`Stump.tsx`, `askText` and `answerText` in `share.ts`). What's
-shared from a landing carries a question too, the one that fooled you, and never its answer (`dareOf`).
+shared from a landing is read in one glance, and carries a question too, the one that fooled you, never its
+answer (`flightText`, `dareOf`):
+
+```
+Troolies, Dec 25: 6 of 8
+🟡🟡🟣🟣🟡🟡🟡🟡
+
+This one fooled me. Troo or lie?
+“A coyote in Arizona pressed a crosswalk button 147 times to cross the road safely.”
+Take a guess. No looking it up!
+```
+
+A Big One goes out as its best question, with what there is to choose from (`dare` on it in the deck).
 
 **Rematches.** A story that has fooled you every time comes back first in a Free Flight on a later day,
 marked REMATCH ("This one got you last time."), and beating it is stamped REVENGE (`isRematch`).
@@ -95,12 +120,12 @@ different there. It changes what you know or what you carry, never what an answe
 
 | Day | Its name here | What's different |
 | --- | --- | --- |
-| Sunday | SUN DAY | Oo is sunstruck: it whispers on every Troo or Lie, and some are bluffs. Watch its eyes. |
-| Monday | MOON DAY | It starts in the dark, and every right answer lights a sphere. |
-| Tuesday (Mars) | TROOSDAY | Oo can't tell a lie: it whispers twice, and it's true both times. |
+| Sunday | SUN DAY | Ask Oo on every Troo or Lie; some of what it says is a bluff. Watch its eyes. |
+| Monday | MOON DAY | It starts in the dark. Every right answer lights a sphere, and the sky brightens a step with it. |
+| Tuesday (Mars) | TROOSDAY | Oo can't tell a lie: ask it once, and it's true. |
 | Wednesday (Mercury) | WHENSDAY | Two Time Warps. |
 | Thursday (Jupiter) | THOR'S DAY | Lightning strikes twice: two Big Ones. |
-| Friday (Venus) | LIE-DAY | Oo does nothing but lie: two whispers, both bluffs. |
+| Friday (Venus) | LIE-DAY | Oo only lies today, so asking it is a trick question. |
 | Saturday (Saturn) | SATURN DAY | Two gold stars. |
 
 It's said under FLY and as the flight starts. A Free Flight goes back to a planet you've flown on its day,
@@ -129,27 +154,33 @@ For a room full of people and one phone (`table.ts`, `Table.tsx`): two to eight 
 under the three spheres on the title screen, there once you've flown a flight.
 
 1. **Everybody picks a hat**, one of Oo's looks: you're the Pirate, the Clown, or on Christmas Eve, the Elf.
-   No names to type.
+   No names to type. Then DEAL, or the link over it, **Or only lies about ourselves**: the whole game
+   without a script (step 7), which is what one table would have picked for a third game.
 2. **The phone goes to the Pirate**, and a card for their eyes only says which of the three things is the
    lie, and what Oo dares them to do as they read: "Nod wisely after each one.", "Whisper one. Don't say
-   why." Not that one? A tap brings another.
+   why.", or, now and then, the best of them: "Don't read the lie. Make up your own!" Not that one? A tap
+   brings another.
 3. **All three are read out loud**, off three cards big enough to be seen across a table. Three, two, one,
    fingers up: everybody shows the number they don't believe. From the second turn on there may be no lie
    at all, and then it's a fist. (Two of you don't count: the other one taps the card.)
 4. **Oo burns the lie.** Its beams go along the three cards, back, and burn one down to ashes; or all three
    light up green, one by one.
-5. **Who didn't say 2?** Tap their hats, with the fingers still in the air, or it's nobody, or everybody. A
-   point for whoever had the phone for each one they fooled, a point for everybody they didn't, and one for
-   the dare if the table says they did it (`scores`).
-6. **The true story**, to read out loud, and a tap on either of the other two tells that one as well ("How
-   does a marathon take 54 years?"). The count can still be put right. The phone goes on, with everybody's
-   points on the screen.
-7. **The last lap has no script**: three things about yourself ("The worst thing you ever ate"), one of them
-   made up, for double. Or straight on to the crown.
+5. **Who got fooled?** Everybody who didn't say 2: tap their hats, with the fingers still in the air, or it's
+   nobody, or everybody. The points land where they go as you tap: a point for whoever had the phone for each
+   one they fooled, a point on every hat they didn't, and one for the dare if the table says they did it
+   (`scores`).
+6. **The true story**, short enough to read out loud, with the other two's punch lines under it, and a tap on
+   either tells that one in full ("How does a marathon take 54 years?"). The count can still be put right.
+   The phone goes on, with everybody's points on the screen.
+7. **The last lap has no script**: three things about yourself ("The worst thing you ever ate"; three others,
+   if you'd rather), one of them made up, for double. Everybody's points go out of sight before it, and only
+   whoever has the phone is told where they stand ("Fool everybody, and the lead is yours."). Or straight on
+   to the crown.
 
-Whoever has the most points gets the crown (the better liar, if it's a tie), and the biggest liar and the
-most trusting get a mention. Everybody reads once and then has the last lap; with two of you it's twice
-(`lapsFor`). Play Again starts with somebody else.
+Then everybody's place is told from the last one up, and the crown comes down on whoever has the most points
+(the better liar, if it's a tie); the biggest liar and the most trusting get a mention. Everybody reads once
+and then has the last lap; with two of you that's once and twice (`lapsFor`). Play Again starts with somebody
+else, and what a table has heard doesn't come back while there's anything it hasn't.
 
 The stories are the deck's own Troo or Lies, so nothing had to be written for it: three on one subject,
 never the ones waiting on a flight, and the ones nobody has met first (`dealTable`). **The lie isn't the most
@@ -166,10 +197,11 @@ while it's open.
 
 ## Scoring
 
-- Troo or Lie: 100. Pop the Lie: 200. Time Warp: up to 300 by closeness, 500 for the exact year. The Big
-  One: 150 a question, plus the bomb's 300 or 900.
-- A streak multiplies: ×2 from two in a row, up to ×5. The star's and a bluff's points aren't multiplied.
-  Each sphere still lit at the end adds 500.
+- Troo or Lie: 100. Pop the Lie: 200. Time Warp: up to 300 by closeness, 500 for the exact year. Ballpark: up
+  to 300 by closeness and 500 on the nose (within a tenth), half on the second shot. The Big One: 150 a
+  question, plus the bomb's 300 or 900.
+- An answer Oo gave you pays half. A streak multiplies: ×2 from two in a row, up to ×5; the star's points
+  aren't multiplied. Each sphere still lit at the end adds 500.
 - Rush starts with 60 seconds; right adds a little time and wrong takes some.
 - Points add up over time to a rank, from Rookie to Lie Detector (`RANKS` in `progress.ts`), about two
   months of daily flights away.
@@ -196,14 +228,14 @@ those days.
 
 ## The stories
 
-324 come with the app, in `mobile/src/lib/troolies/deck.json`, so the game works offline, at once, and
-at no cost: 201 claims (99 troo, 102 lies), 52 trios, 40 warps and 31 big ones, about a third of them
-about things that went around in 2024, 2025 and 2026.
+372 come with the app, in `mobile/src/lib/troolies/deck.json`, so the game works offline, at once, and
+at no cost: 201 claims (99 troo, 102 lies), 52 trios, 40 warps, 48 guesses (Ballpark) and 31 big ones, about
+a third of them about things that went around in 2024, 2025 and 2026.
 
-**How long they last.** A week of daily flights uses 26 claims, 13 trios, 8 warps and 8 big ones, so
-the first big ones and trios come round again after four weeks, warps after five, claims after more than
-seven, each time in a new order. Free Flights and Rush use them up sooner. More trios and big ones are
-what would make it last longest.
+**How long they last.** A week of daily flights uses 26 claims, 8 trios, 7 warps, 6 guesses and 8 big ones,
+so the first big ones come round again after four weeks, warps and trios after about six, claims and guesses
+after about eight, each time in a new order. Free Flights and Rush use them up sooner. More big ones are what
+would make it last longest.
 
 **How they were checked.** Each was researched with web searches and links to the page that settles it.
 Every answer was then checked twice more by someone given only the statement, not the answer; two
@@ -211,7 +243,14 @@ reviewers went through the details of every true story, and what they doubted wa
 the statements reworded since were checked blind once more. No check contradicted an answer; a few,
 mostly odd news from late 2026, came back as "can't tell". **The checks went by what the searches showed
 of each page, and by what the checkers knew: the pages themselves couldn't be opened from the session
-that wrote them.** If someone reports a story as wrong, open its page first.
+that wrote them.** Ballpark's 48 numbers come from the same checked stories and the notes made then; they
+didn't have a blind check of their own. If someone reports a story as wrong, open its page first.
+
+**How the jokes were picked.** A comedy writer went through every punch line and story, and two readers (15
+and 68) through all of them again; the ones that fell flat were rewritten from the same facts. What works on
+both readers: one new, everyday detail, told with a straight face ("They kept a sheep quiet for seven
+months."). What doesn't: a second "no", saying the answer again, a name or a date nobody has mentioned yet, a
+pun for its own sake, and keeping the best line for the small print.
 
 Rules for every story: the answer is plainly true or plainly false as worded; a page people can open
 backs it up; nothing about party politics, religion, war, or people getting hurt; no private people's
@@ -301,7 +340,8 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | --- | --- |
 | `types.ts`, `deck.json`, `deck.ts`, `tricks.ts` | The stories, their form, and the tricks and topics |
 | `flight.ts` | Which stories a flight stops at: the day's, a free one, one to a constellation, a Rush |
-| `game.ts` | The rules: points, the streak, the spheres, the star, Oo's tips, how far a flight has got. All the numbers are at the top, in `SCORE` and `RUSH` |
+| `game.ts` | The rules: points, the streak, the spheres, the star, asking Oo, how far a flight has got. All the numbers are at the top, in `SCORE` and `RUSH` |
+| `ballpark.ts` | Ballpark: the dial of powers of ten, what counts as close, the swarm, and how a big number is written |
 | `table.ts` | Lie to the Table: the hats, the dares, dealing the turns, the last lap, and everybody's points |
 | `days.ts` | Each day's planet: its name, its route, and what's different there |
 | `progress.ts`, `store.ts` | What's kept on the iPhone, and keeping it |
@@ -323,8 +363,9 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `Game.tsx` | The game: one sky and the places in it |
 | `Home.tsx`, `Planet.tsx`, `Title.tsx`, `RankBar.tsx`, `Coming.tsx` | The title screen, and tomorrow's flight on it |
 | `Flight.tsx`, `Hud.tsx`, `Act.tsx` | A flight, the row at its top, and how a place arrives and passes |
-| `ClaimRound.tsx`, `TrioRound.tsx`, `WarpRound.tsx`, `BossRound.tsx`, `round.ts` | The four kinds of stop |
-| `flick.ts`, `Heat.tsx`, `GoldStar.tsx`, `StarBadge.tsx`, `Whisper.tsx`, `Poke.tsx` | Throwing the bubble, how it burns on a streak, the star, Oo's tips, and poking Oo |
+| `ClaimRound.tsx`, `TrioRound.tsx`, `WarpRound.tsx`, `BallparkRound.tsx`, `BossRound.tsx`, `round.ts` | The five kinds of stop |
+| `Dial.tsx`, `Swarm.tsx` | The dial Time Warp and Ballpark turn, and Ballpark's pile of whatever is being counted |
+| `flick.ts`, `Heat.tsx`, `GoldStar.tsx`, `StarBadge.tsx`, `Whisper.tsx`, `Poke.tsx` | Throwing the bubble, how it burns on a streak, the star, asking Oo, and poking Oo |
 | `Reveal.tsx`, `RealPicture.tsx`, `photos.ts` | The true story, and its real picture |
 | `Landing.tsx`, `Pilot.tsx`, `HuntPill.tsx`, `StoryRow.tsx`, `Stump.tsx` | The landing, Oo on it, "hunt one", a story in a list, and "Stump a friend" |
 | `Rush.tsx`, `RushEnd.tsx`, `clock.ts`, `MySky.tsx`, `Looks.tsx` | Rush, its end and its clock, My Sky, and Oo's looks |
@@ -395,6 +436,18 @@ one that sounded normal, only the reader could score, the card turned red for th
 burn was over in half a second. "It's always the boring one," said the 16-year-old. So the round was built
 again around what they'd liked: the secret, the straight face, the silly dares and lying about yourself.
 
+**Four friends on a game night** played that one. "The last lap is a real party game. The first half is a
+trivia quiz, and whoever follows the news wins it." So there's a game that's only the last lap, a dare to make
+up your own lie, points out of sight before the end, a crown that takes its time, and stories short enough to
+read out loud.
+
+**Someone who does the daily puzzles** (45) flew five mornings, and gave it Strands' place, not Wordle's: "I'd
+miss the stories, not the game. I can win it without knowing anything." They'd watched Oo's eyes, and gone 15
+for 15 on The Big One by picking the odder answer. So Oo has to be asked now, for half the points; The Big
+One's wrong answers were made as odd as its right ones; what's shared is eight dots and one question; the day's
+Big One is named under FLY; and Ballpark came, a stop nobody can win on wording alone. Not to be touched: the
+headline before the story, the one-liners, misses that name what you were thinking, no clock.
+
 What the designer said not to do, and it hasn't been done: no clock on a flight, no coins, shop or
 energy, no made-up percentages or pretend rivals, no longer flights, no quiz after the story, no scolding
 for a day missed. What the critic said not to touch: no tutorial, with a story one second after FLY; the
@@ -420,5 +473,4 @@ Ideas, the ones likely to add the most fun first:
 - **Play while a review runs**: from HQ's in-progress block into a one-minute round, and back when it's done.
 - **From your reviews**: rounds made from the claims your own reviews settled (`GET /api/claims` has them).
 - **Dare a friend**: a link that opens the same flight, with your score to beat.
-- **The Price Is Weird**: spin a dial to guess what something absurd sold for.
 - **Your sky in the app's sky**: the stories you've uncovered shining among the stars behind HQ and the reviews.

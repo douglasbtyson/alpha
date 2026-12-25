@@ -299,21 +299,10 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
 /** How long a wrong answer's portal chews on the bubble before it throws it back (ms). */
 const SPIT = { chewMs: 170 };
 
-/** How many marks the dock's ring has. */
-const MARKS = 30;
-
-/** The bubble's dock: a ring of small marks it floats in, all gold once a star is on it. */
+/** The bubble's dock: one faint ring it floats in, gold once a star is on it. (Marks round it, like a dial's, looked as if they counted something.) */
 function Dock({ x, y, size, golden }: { x: number; y: number; size: number; golden: boolean }) {
   const r = size / 2 + 13;
-  const color = golden ? GOLD : N.hue.sky;
-  return (
-    <View style={{ position: "absolute", left: x, top: y, width: 0, height: 0 }}>
-      {Array.from({ length: MARKS }, (_, i) => {
-        const a = (i / MARKS) * Math.PI * 2 - Math.PI / 2;
-        return <View key={i} style={{ position: "absolute", left: Math.cos(a) * r - 1.25, top: Math.sin(a) * r - 3, width: 2.5, height: 6, borderRadius: 1.25, backgroundColor: withAlpha(color, golden ? 0.95 : 0.5), transform: [{ rotate: `${a + Math.PI / 2}rad` }] }} />;
-      })}
-    </View>
-  );
+  return <View style={{ position: "absolute", left: x - r, top: y - r, width: r * 2, height: r * 2, borderRadius: r, borderWidth: golden ? 2 : 1.5, borderColor: withAlpha(golden ? GOLD : N.hue.sky, golden ? 0.9 : 0.28) }} />;
 }
 
 /** The first time: the bubble tugs a little toward one portal, then the other, until it's picked up. */

@@ -631,7 +631,7 @@ describe("what Troolies keeps", () => {
     // The Big One goes out as its best question, asked so that it stands on its own, and the answer says why.
     const real = BUILT_IN.bosses.find((s) => s.id === "eight-spiders-a-year")!;
     expect(askText(real)).toMatch(/Lisa Birgit Holst.*spell\?\n1\. .*\n2\. .*\n\nTake a guess/s);
-    expect(answerText(real)).toMatch(/^🕸️ It’s number 1\. It’s an anagram.*\n\nEven the fact check was a test\./s);
+    expect(answerText(real)).toMatch(/^🕸️ It’s number 1\. It’s an anagram.*\n\nEven the fact check was a troll\./s);
     expect(answerText(boss)).toContain(`It’s number ${boss.steps[1].right + 1}. z\n\n${boss.punch}`);
   });
   it("dares a friend with a Rush, and one to warm up on", () => {

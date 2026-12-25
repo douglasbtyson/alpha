@@ -109,6 +109,12 @@ export function counted(s: Pick<Guess, "unit">, n = 2): string {
   return n === 1 ? s.unit.replace(/^people$/, "person").replace(/s(?= (?:of|a|an) |$)/, "") : s.unit;
 }
 
+/** The number beside its question, as in My Sky: with what it counts, unless the question says that ("53 cents", "18,000"). */
+export function told(s: Pick<Guess, "say" | "n" | "unit">): string {
+  const n = inShort(s.n, s.unit);
+  return s.unit === "$" || s.say.toLowerCase().includes(s.unit.toLowerCase()) ? n : `${n} ${counted(s, s.n)}`;
+}
+
 /** How far off a guess was, in words: "9.2 times too low". */
 export function farOff(said: number, n: number): string {
   const r = Math.max(said, n) / Math.min(said, n);

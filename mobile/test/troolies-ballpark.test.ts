@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PARK, REACH, SWARM, WREATH_AT, WREATH_SEEN, callOf, centerOf, commas, counted, farOff, inPark, inShort, inWords, marksOn, marksPast, nudged, numberAt, onNose, openOf, parkPoints, roundStep, runMs, seedScale, seedsOf, wreathScale, wreathSize, wreathsOf, written } from "../src/lib/troolies/ballpark";
+import { PARK, REACH, SWARM, WREATH_AT, WREATH_SEEN, callOf, centerOf, commas, counted, farOff, inPark, inShort, inWords, marksOn, marksPast, nudged, numberAt, onNose, openOf, parkPoints, roundStep, runMs, seedScale, seedsOf, told, wreathScale, wreathSize, wreathsOf, written } from "../src/lib/troolies/ballpark";
 import { BUILT_IN, storiesOf, storyOf } from "../src/lib/troolies/deck";
 import { AHEAD, FIRST_DAY, comingUp, dailyFlight, dayAfter, freeFlight, gently, spoils } from "../src/lib/troolies/flight";
 import { SCORE } from "../src/lib/troolies/game";
@@ -12,6 +12,11 @@ const guesses = BUILT_IN.guesses;
 const kitkats = guesses.find((g) => g.id === "kitkat-count")!;
 
 describe("Ballpark's rules", () => {
+  it("says what a number counts beside a question that doesn't", () => {
+    expect(told({ say: "What did it cost to mail a girl?", n: 53, unit: "cents" })).toBe("53 cents");
+    expect(told({ say: "How many cups of water did they order?", n: 18_000, unit: "cups of water" })).toBe("18,000");
+    expect(told({ say: "What did a Cheeto sell for?", n: 87_840, unit: "$" })).toBe("$87,840");
+  });
   it("counts anything from half to double, and says so of nothing else", () => {
     expect([50, 100, 200].map((x) => inPark(x, 100))).toEqual([true, true, true]);
     expect([49, 201, 1, 10_000].map((x) => inPark(x, 100))).toEqual([false, false, false, false]);
