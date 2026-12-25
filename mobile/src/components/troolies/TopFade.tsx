@@ -44,7 +44,7 @@ export function useBringUp({ frame, page, at, top, bottom, calm }: { frame: RefO
 /** The dark a page scrolls up into, behind the ✕ at the top, so nothing on it is ever under the ✕. Not there until it has been scrolled. */
 export function TopFade({ l, y }: { l: Layout; y: Animated.Value }) {
   const solid = l.hud.y + l.hud.h * 0.8;
-  const h = solid + 24;
+  const h = solid + (l.page.y > 0 ? 90 : 24);
   const dark = "#070b16";
   return (
     <Animated.View
@@ -62,9 +62,11 @@ export function TopFade({ l, y }: { l: Layout; y: Animated.Value }) {
   );
 }
 
-/** The dark a page scrolls down into, behind the buttons that stay put along the bottom, and `over` them. */
+/** The dark a page scrolls down into, behind the buttons that stay put along the bottom, and `over` them. On an iPad, where the sky's glow goes on beside the page, it comes on slower, so there's no edge to see in it. */
 export function BottomFade({ l, over = 0 }: { l: Layout; over?: number }) {
-  const h = l.h - l.next.y + 40 + over;
+  const soft = l.page.y > 0 ? 130 : 34;
+  const h = l.h - l.next.y + 6 + soft + over;
   const dark = "#0a0a1c";
-  return <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: h, backgroundImage: `linear-gradient(180deg, ${withAlpha(dark, 0)} 0%, ${withAlpha(dark, 1)} ${Math.round((34 / h) * 100)}%, ${withAlpha(dark, 1)} 100%)` }} />;
+  const at = (points: number) => `${Math.round((points / h) * 100)}%`;
+  return <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: h, backgroundImage: `linear-gradient(180deg, ${withAlpha(dark, 0)} 0%, ${l.page.y > 0 ? `${withAlpha(dark, 0.3)} ${at(soft * 0.5)}, ` : ""}${withAlpha(dark, 1)} ${at(soft)}, ${withAlpha(dark, 1)} 100%)` }} />;
 }

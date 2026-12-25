@@ -595,7 +595,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `useToday.ts` | What day it is, also in a game left open past midnight |
 | `photos.ts` | The real pictures, asked for once each |
 | `space.ts` | The 3D math: the stars, the flick, the tunnel of years, the globe, things bursting |
-| `layout.ts` | Where everything goes on a screen, from a small iPhone to an iPad |
+| `layout.ts` | Where everything goes on a screen: the whole of an iPhone's, and on an iPad a page as wide as a phone and as tall as the largest one (`PAGE`), in the middle of the sky |
 | `panel.ts`, `useOpen.ts` | Whether the game is open, from anywhere in the app: `openTroolies()`, `closeTroolies()`, `trooliesOpen()` |
 | `looks.ts` | What Oo can wear, and what earns it |
 | `lines.ts`, `landings.ts`, `taglines.ts` | What's stamped and said after an answer; what's said as you land; the small joke under the title, a new one each visit (a day's first says how the day got its name) |

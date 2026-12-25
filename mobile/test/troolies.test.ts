@@ -7,7 +7,7 @@ import { AHEAD, EGGS_FROM, FIRST_DAY, KEEP, REMATCH_FROM, comingUp, dailyFlight,
 import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, bombPays, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { starsIn } from "../src/lib/troolies/figures";
 import { LANDINGS } from "../src/lib/troolies/landings";
-import { bossSpots, inTwo, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, LIGHTER, NOTE, noteSize, PRINT, SHOT, wordWidth } from "../src/lib/troolies/layout";
+import { bossSpots, inTwo, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, LIGHTER, NOTE, noteSize, PAGE, PRINT, SHOT, wordWidth } from "../src/lib/troolies/layout";
 import { FLY, appOpacity, appScale, cameFrom, cardGrew, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, titleAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
 import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
 import { EMPTY, afterFlight, afterRush, afterStop, givenUp, gridOf, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen, type Progress } from "../src/lib/troolies/progress";
@@ -1397,6 +1397,22 @@ describe("Troolies' sky", () => {
     // The big words are sized by the letters they're made of.
     expect(wordWidth("REVENGE")).toBeGreaterThan(wordWidth("AGAIN?!"));
     expect(wordWidth("NAILED IT")).toBeLessThan(wordWidth("GOT AWAY"));
+  });
+
+  it("puts a page as tall as the largest iPhone's in the middle of an iPad, and is the whole screen of an iPhone", () => {
+    for (const f of [{ w: 375, h: 667, top: 20, bottom: 0 }, { w: 393, h: 852, top: 59, bottom: 34 }, { w: 440, h: 956, top: 62, bottom: 34 }]) {
+      const l = layoutFor(f);
+      expect([l.page.y, l.page.h, l.top, l.bottom]).toEqual([0, f.h, f.top, f.bottom]);
+    }
+    for (const f of [{ w: 744, h: 1133, top: 24, bottom: 20 }, { w: 820, h: 1180, top: 24, bottom: 20 }, { w: 1032, h: 1376, top: 24, bottom: 20 }]) {
+      const l = layoutFor(f);
+      expect(Math.abs(l.h - l.top - l.bottom - PAGE)).toBeLessThanOrEqual(1);
+      // As much room over it as under it, and nothing off it.
+      expect(l.top - f.top).toBe(l.bottom - f.bottom);
+      expect(l.hud.y).toBeGreaterThanOrEqual(l.top);
+      expect(l.next.y + l.next.h).toBeLessThanOrEqual(l.h - l.bottom);
+      expect(l.next.y - l.hud.y).toBeLessThan(PAGE);
+    }
   });
 
   it("puts the punch of a landing's joke on a line of its own, where there's room for that", () => {

@@ -18,6 +18,8 @@ export interface Layout extends Frame {
   cx: number;
   cw: number;
   left: number;
+  /** The page all of it is on: the whole screen of an iPhone, and as tall as the largest one's in the middle of an iPad. (`top` and `bottom` take in what's left over it and under it.) */
+  page: { y: number; h: number };
   /** The row at the top: ✕, the three spheres, the score. */
   hud: { y: number; h: number };
   /** The flight's little route of dots, under it. */
@@ -39,7 +41,13 @@ export interface Layout extends Frame {
 
 export const COLUMN = 460;
 
-export function layoutFor(f: Frame): Layout {
+/** The tallest page, between the room the screen keeps at its top and bottom (points): the largest iPhone's. */
+export const PAGE = 870;
+
+export function layoutFor(screen: Frame): Layout {
+  const over = Math.max(0, Math.round((screen.h - screen.top - screen.bottom - PAGE) / 2));
+  const f = { ...screen, top: screen.top + over, bottom: screen.bottom + over };
+  const page = { y: over, h: f.h - 2 * over };
   const cw = Math.min(COLUMN, f.w);
   const cx = f.w / 2;
   const left = cx - cw / 2;
@@ -59,6 +67,7 @@ export function layoutFor(f: Frame): Layout {
     cx,
     cw,
     left,
+    page,
     hud,
     route,
     stage,
@@ -66,16 +75,16 @@ export function layoutFor(f: Frame): Layout {
     bubble: { x: cx, y: bubbleY, size: bubbleSize },
     claim: { y: claimY, h: bubbleY - bubbleSize / 2 - (small ? 22 : 34) - claimY },
     next,
-    far: { x: cx, y: Math.round(f.h * 0.4) },
+    far: { x: cx, y: Math.round(page.y + page.h * 0.4) },
     small,
   };
 }
 
 /** The Big One: its planet's middle and size, with room on its left for Oo; where what's said starts under it; and where it hangs for the last throw. */
 export function bossSpots(l: Layout) {
-  const size = l.small ? 136 : Math.round(Math.min(196, l.h * 0.232));
+  const size = l.small ? 136 : Math.round(Math.min(196, l.page.h * 0.232));
   const y = l.route + (l.small ? 12 : 20) + size / 2;
-  return { size, x: l.cx + Math.round(size * 0.29), y, below: y + size / 2 + (l.small ? 9 : 15), last: { x: l.cx, y: Math.round(l.h * (l.small ? 0.37 : 0.39)) } };
+  return { size, x: l.cx + Math.round(size * 0.29), y, below: y + size / 2 + (l.small ? 9 : 15), last: { x: l.cx, y: Math.round(l.page.y + l.page.h * (l.small ? 0.37 : 0.39)) } };
 }
 
 /** The size of a claim's lettering: smaller when it's long, or the screen is small. */

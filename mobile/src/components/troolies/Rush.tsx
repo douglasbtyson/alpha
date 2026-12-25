@@ -87,7 +87,7 @@ function Ready({ l, still, hint, onGo, onHome }: { l: Layout; still: boolean; hi
   const loaded = useSciFi();
   const later = useLater();
   const [count, setCount] = useState(0);
-  const { eye, down } = fitted(l.small ? 54 : 70, upOf(useWorn()), l.h * 0.2 - l.hud.y - l.hud.h);
+  const { eye, down } = fitted(l.small ? 54 : 70, upOf(useWorn()), l.page.y + l.page.h * 0.2 - l.hud.y - l.hud.h);
   const started = useRef(false);
   const start = () => {
     if (started.current) return;
@@ -106,7 +106,7 @@ function Ready({ l, still, hint, onGo, onHome }: { l: Layout; still: boolean; hi
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Close l={l} label="Back to the start" onPress={onHome} />
-      <View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.h * 0.2, alignItems: "center" }} pointerEvents="box-none">
+      <View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.page.y + l.page.h * 0.2, alignItems: "center" }} pointerEvents="box-none">
         <View style={{ paddingTop: down }}>
           <Poke still={still} size={eye}>
             {(poked) => <Oo size={eye} still={still} mood={poked ?? "wow"} />}

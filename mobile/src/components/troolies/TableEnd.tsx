@@ -24,7 +24,7 @@ export function LastLap({ l, still, hats, all, onLap, onCrown, onLeave }: { l: L
   const rest = useArrive(still, 420, 520);
   const armed = useArmed("lap", 1100);
   const size = Math.min(s ? 44 : 56, (l.cw - 50) / wordWidth("NO SCRIPT"));
-  const top = l.hud.y + (s ? 58 : l.h * 0.13);
+  const top = l.hud.y + (s ? 58 : l.page.h * 0.13);
   const point = (n: string, text: string) => (
     <View key={n} style={{ flexDirection: "row", gap: 12, alignItems: "center", marginTop: s ? 11 : 16 }}>
       <Text allowFontScaling={false} style={{ fontSize: s ? 24 : 28, width: 38, textAlign: "center" }}>

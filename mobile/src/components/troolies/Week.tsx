@@ -80,7 +80,7 @@ export function Week({ l, still, told, story, met, onTold, onHome }: { l: Layout
   const wide = l.cw - 48;
   const grown = useGrown();
   const [first, ...words] = name;
-  const size = Math.min(s ? 38 : Math.min(54, l.h * 0.0565), ...words.map((w) => (wide - 6) / wordWidth(w.toUpperCase())));
+  const size = Math.min(s ? 38 : Math.min(54, l.page.h * 0.0565), ...words.map((w) => (wide - 6) / wordWidth(w.toUpperCase())));
   const worn = useWorn();
   const on = step ? wears : worn;
   // Oo stands on the name, with room over it for the hat it's about to get, and under it for what hangs down.
