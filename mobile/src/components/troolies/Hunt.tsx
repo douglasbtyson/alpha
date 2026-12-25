@@ -95,7 +95,7 @@ export function Hunt({
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <OoDressing.Provider value={dressing}>
         <Act key={at.n} l={l} leaving={leaving} still={still}>
-          <TrioRound story={at.line.trio} l={l} still={still} hint={false} last={false} hunt={{ sign: at.line.sign, next: then ? "HUNT AGAIN" : "DONE" }} onAnswer={answered} onShake={onShake} onDone={on} />
+          <TrioRound story={at.line.trio} l={l} still={still} hint={false} last={false} hunt={{ next: then ? "HUNT AGAIN" : "DONE" }} onAnswer={answered} onShake={onShake} onDone={on} />
         </Act>
       </OoDressing.Provider>
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: top }]} pointerEvents="box-none">
@@ -104,7 +104,7 @@ export function Hunt({
           <Text allowFontScaling={false} style={[sciFi(loaded, 2), { color: "#ffffff", fontSize: 17 }]}>
             THE HUNT
           </Text>
-          <Text maxFontSizeMultiplier={1.15} style={{ color: earned ? GOLD : N.text2, fontSize: 13.5, lineHeight: 17, marginTop: 2, textAlign: "center" }}>
+          <Text maxFontSizeMultiplier={l.small ? 1 : 1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: earned ? GOLD : N.text2, fontSize: l.w < 350 ? 12.5 : 13.5, lineHeight: 17, marginTop: 2, textAlign: "center" }}>
             {says}
           </Text>
         </View>

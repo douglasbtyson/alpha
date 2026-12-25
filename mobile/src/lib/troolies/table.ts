@@ -9,7 +9,7 @@
  */
 import { inPlayOrder, inSeason, shuffled, spoils, type Picking } from "./flight";
 import { inItsDays, lookOf, withLooks, type LookId } from "./looks";
-import { MAX_KEPT, type Progress } from "./progress";
+import { withKept, type Progress } from "./progress";
 import type { Claim, Deck } from "./types";
 
 /** Who's who at the table: one of Oo's looks, and what whoever picked it goes by. */
@@ -389,6 +389,5 @@ export const heardAtATable = (met: Progress["met"]): Set<string> => new Set(Obje
 export function withHeard(p: Progress, claims: readonly Claim[], day: string): Progress {
   const met = { ...p.met };
   for (const c of claims) met[c.id] = { ...(met[c.id] ?? { n: 0, ok: 0 }), last: day };
-  const kept = [...p.kept, ...claims.filter((c) => c.fresh && !p.kept.some((s) => s.id === c.id))].slice(-MAX_KEPT);
-  return withLooks({ ...p, met, kept }, day);
+  return withLooks({ ...p, met, kept: withKept(p.kept, claims) }, day);
 }

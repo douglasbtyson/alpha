@@ -3,7 +3,7 @@ import { BUILT_IN, flipped, storiesOf, storyOf, toldAs, withKinds } from "../src
 import { fibsOf } from "../src/lib/troolies/fib";
 import { DAY_PLANETS, ROUTE, ROUTES, dayNamed, planetBy, planetOf, planetsSeen, ruleAt, ruleFor, stopsOf, type PlanetId } from "../src/lib/troolies/days";
 import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/lines";
-import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, plainly, inSeason, isRematch, monthOf, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, type Met } from "../src/lib/troolies/flight";
+import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, plainly, inSeason, isRematch, monthOf, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, type Untold, type Met } from "../src/lib/troolies/flight";
 import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { bossSpots, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, NOTE, noteSize, PRINT, SHOT, wordWidth } from "../src/lib/troolies/layout";
 import { FLY, appOpacity, appScale, cameFrom, cardGrew, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, titleAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
@@ -304,14 +304,16 @@ describe("picking a Troolies flight", () => {
     const soon = comingUp(BUILT_IN, day);
     const all = untoldOf(BUILT_IN, { met: {}, month: 1 });
     const now = untoldOf(BUILT_IN, { met: {}, month: 1, soon });
-    const sum = (n: Record<string, number>) => Object.values(n).reduce((a, b) => a + b, 0);
+    const sum = (n: Untold, when: "now" | "later") => Object.values(n).reduce((a, b) => a + b[when], 0);
     expect(Object.keys(all).sort()).toEqual([...TOPIC_IDS].sort());
-    expect(sum(all)).toBe(storiesOf(BUILT_IN).filter((s) => inSeason(s, 1)).length);
-    expect(sum(now)).toBeLessThan(sum(all));
+    expect(sum(all, "now")).toBe(storiesOf(BUILT_IN).filter((s) => inSeason(s, 1)).length);
+    expect(sum(now, "now")).toBeLessThan(sum(all, "now"));
+    // What isn't there now is still to come: a corner is all found only once nothing is.
+    for (const n of [all, now]) expect(sum(n, "now") + sum(n, "later")).toBe(storiesOf(BUILT_IN).length);
     // There's something new in every corner, for a while.
-    for (const t of TOPIC_IDS) expect(now[t], t).toBeGreaterThan(3);
+    for (const t of TOPIC_IDS) expect(now[t].now, t).toBeGreaterThan(3);
     const met = Object.fromEntries(storiesOf(BUILT_IN).filter((s) => s.topic === "space").map((s) => [s.id, { n: 1, ok: 1, last: day }]));
-    expect(untoldOf(BUILT_IN, { met, month: 1, soon })).toEqual({ ...now, space: 0 });
+    expect(untoldOf(BUILT_IN, { met, month: 1, soon })).toEqual({ ...now, space: { now: 0, later: 0 } });
   });
   it("fills a Rush with claims you've met, those that fooled you first, and one new one in four", () => {
     const short = storiesOf(BUILT_IN).filter((s): s is Claim => s.kind === "claim" && s.say.length <= 82 && inSeason(s, 4));
@@ -773,6 +775,10 @@ describe("what Troolies keeps", () => {
     // One a friend may never have heard of starts by saying what it is.
     expect(askText({ ...trio, title: "The heist", setup: undefined })).toContain("The heist: two of these are true and one’s a lie.");
     for (const setup of ["Somebody took a truck.", "Somebody took a truck"]) expect(askText({ ...trio, title: "The heist", setup })).toContain("The heist. Somebody took a truck. Two of these are true and one’s a lie.");
+    // One that ends a sentence by itself is followed by the next.
+    expect(askText({ ...trio, title: "Bear or costume?", setup: undefined })).toContain("Bear or costume? Two of these are true and one’s a lie.");
+    expect(askText({ ...trio, title: "Bear or costume?", setup: "It was filmed." })).toContain("Bear or costume? It was filmed. Two of these are");
+    for (const s of BUILT_IN.trios) expect(askText(s)).not.toMatch(/[.!?][.:]/);
     expect(answerText(trio)).toContain(`The lie is number ${trio.says.findIndex((x) => x.lie) + 1}.`);
     // The Big One goes out as its best question, asked so that it stands on its own, and the answer says why.
     const real = BUILT_IN.bosses.find((s) => s.id === "eight-spiders-a-year")!;

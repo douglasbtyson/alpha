@@ -3,6 +3,7 @@ import { BUILT_IN, storiesOf } from "../src/lib/troolies/deck";
 import { seeded } from "../src/lib/stars";
 import { SCORE } from "../src/lib/troolies/game";
 import { afterHunt, lineUp, type LineUp } from "../src/lib/troolies/hunt";
+import { answerText, askText } from "../src/lib/troolies/share";
 import { lookFor, newLooks } from "../src/lib/troolies/looks";
 import { EMPTY, type Progress } from "../src/lib/troolies/progress";
 import { heardAtATable, soundsLike } from "../src/lib/troolies/table";
@@ -18,7 +19,7 @@ describe("the hunt", () => {
   it("stands one lie of the kind you're after next to two true ones, each about something else", () => {
     for (const trick of TRICK_IDS) {
       const places = new Set<number>();
-      for (const { trio, after, beside, sign } of many(trick)) {
+      for (const { trio, after, beside } of many(trick)) {
         expect(after.trick).toBe(trick);
         expect(trio.trick).toBe(trick);
         expect(trio.says).toHaveLength(3);
@@ -28,7 +29,7 @@ describe("the hunt", () => {
         expect([trio.id, trio.punch, trio.story, trio.source, trio.emoji]).toEqual([after.id, after.punch, after.story, after.source, after.emoji]);
         if (after.kind === "trio") {
           expect(trio).toBe(after);
-          expect([beside, sign]).toEqual([[], null]);
+          expect([beside, trio.sign]).toEqual([[], undefined]);
           continue;
         }
         const [one, two] = beside as [Claim, Claim];
@@ -37,9 +38,12 @@ describe("the hunt", () => {
         expect([one.id, two.id]).not.toContain(after.id);
         expect(trio.says.map((s) => s.text).sort()).toEqual([after.say, one.say, two.say].sort());
         expect(trio.says.filter((s) => !s.lie).every((s) => s.note)).toBe(true);
-        // What pictures the question doesn't say which it is.
-        expect(sign).toBe(TRICKS[trick].sign);
-        expect([after.emoji, one.emoji, two.emoji], after.id).not.toContain(sign);
+        // What pictures the question doesn't say which it is, and neither does it for a friend it's sent to.
+        expect(trio.sign).toBe(TRICKS[trick].sign);
+        expect([after.emoji, one.emoji, two.emoji], after.id).not.toContain(trio.sign);
+        expect(askText(trio)).toMatch(/^\S+ Find the [^.:]+\. Two of these are true and one’s a lie\. Which one\?\n1\. /);
+        expect(askText(trio).startsWith(trio.sign!)).toBe(true);
+        expect(answerText(trio).startsWith(after.emoji)).toBe(true);
         expect(trio.title).toBe(trick === "old" ? "Find the old news." : `Find the ${TRICKS[trick].one}.`);
       }
       expect(places.size, trick).toBe(3);
@@ -55,7 +59,7 @@ describe("the hunt", () => {
     expect([p.tricks.half, p.met[myth.id]]).toEqual([[1, 0], { n: 1, ok: 1, last: DAY }]);
   });
   it("picks true ones that could pass for it", () => {
-    const claims = (trick: Trick) => many(trick).filter((x) => x.sign);
+    const claims = (trick: Trick) => many(trick).filter((x) => x.trio.sign);
     for (const { beside } of claims("quote")) for (const s of beside) expect(s.say).toContain("“");
     for (const { beside } of claims("numbers")) for (const s of beside) expect(s.say).toMatch(/\d/);
     // About as likely as it, as far as there are any: the lie is neither always the oddest of the three nor always the dullest.

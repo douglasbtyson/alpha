@@ -2,6 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from
 import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
+import { mended } from "../../lib/troolies/fib";
 import { SHOT, lineWidth, printSize, shotHeight, wordWidth, type Layout } from "../../lib/troolies/layout";
 import { fitted, type LookId } from "../../lib/troolies/looks";
 import { unstranded } from "../../lib/troolies/quotes";
@@ -345,7 +346,8 @@ export function Reveal({
                   <View style={[StyleSheet.absoluteFill, styles.shade]} />
                   <View style={[styles.aboutRow, { paddingHorizontal: pad, paddingTop: put ? 18 : 13 }]}>
                     {about.troo === undefined ? null : <TruthMark troo={about.troo} size={19} />}
-                    <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.aboutText, line(words.said, 1.3)]}>
+                    {/* (Read out, a word that's struck through would only be in the way.) */}
+                    <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityLabel={about.parts && mended(about.parts)} style={[styles.aboutText, line(words.said, 1.3)]}>
                       {about.parts ? <Mended parts={about.parts} color={color} /> : unstranded(about.text)}
                       {about.ours ? <Text style={{ color: mix(N.hue.violet, "#ffffff", 0.4), fontWeight: "800" }}>{"  Oo made that up."}</Text> : null}
                     </Text>

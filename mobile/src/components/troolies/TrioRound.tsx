@@ -3,7 +3,7 @@ import { Animated, Easing, PanResponder, Pressable, StyleSheet, Text, View } fro
 import { useSciFi } from "../../lib/fonts";
 import { mix } from "../../lib/glass";
 import { SCORE, type Outcome } from "../../lib/troolies/game";
-import { lineWidth, trioTops } from "../../lib/troolies/layout";
+import { lineWidth, linesAt, trioTops } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
 import { fitted } from "../../lib/troolies/looks";
 import { unstranded } from "../../lib/troolies/quotes";
@@ -43,7 +43,7 @@ export function TrioRound({
   onShake,
   onDone,
 }: Pick<RoundProps<Trio>, "story" | "l" | "still" | "hint" | "last" | "onShake" | "onDone"> & {
-  hunt?: { sign: string | null; next: string };
+  hunt?: { next: string };
   onAnswer(ok: boolean, worth: number, at: Spot): Pick<Outcome, "points" | "times">;
 }) {
   const loaded = useSciFi();
@@ -134,10 +134,10 @@ export function TrioRound({
         </Poke>
       </View>
       <View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: headTop, height: headH, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 }}>
-        <Bubble size={headH - 4} emoji={hunt?.sign ?? story.emoji} color={N.hue.violet} />
+        <Bubble size={headH - 4} emoji={story.sign ?? story.emoji} color={N.hue.violet} />
         <View style={{ flexShrink: 1 }}>
           <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit style={[styles.how, sciFi(loaded, 0.7)]}>
-            {hunt?.sign ? "THE OTHER TWO ARE TROO" : `TWO ARE TROO. ${hint ? "TAP" : "POP"} THE LIE.`}
+            {story.sign ? "THE OTHER TWO ARE TROO" : `TWO ARE TROO. ${hint ? "TAP" : "POP"} THE LIE.`}
           </Text>
           <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={[styles.title, { fontSize: titleSize }]}>
             {story.title}
@@ -233,6 +233,8 @@ function Capsule({ i, text, color, top, left, width, height, orb, still, small, 
     }),
     [arrive, bob, jolt, press, end, state],
   );
+  // (A long one on a small iPhone stays at its own size, whatever yours is for text: four lines are all that fit.)
+  const grows = small && linesAt(text, width - 36 - orb - 14, 16 * 1.15) > 3 ? 1 : 1.15;
   const tag = settled && state !== "popped" ? (lie ? "THE LIE" : state === "held" ? "YOUR PICK" : "TROO") : null;
   return (
     <View {...toss.panHandlers} style={{ position: "absolute", left, top, width, height }}>
@@ -257,7 +259,7 @@ function Capsule({ i, text, color, top, left, width, height, orb, still, small, 
               </Text>
             ) : null}
           </View>
-          <Text maxFontSizeMultiplier={1.15} numberOfLines={4} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.say, small ? { fontSize: 16, lineHeight: 21 } : null]}>
+          <Text maxFontSizeMultiplier={grows} numberOfLines={4} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.say, small ? { fontSize: 16, lineHeight: 21 } : null]}>
             {unstranded(text)}
           </Text>
         </View>

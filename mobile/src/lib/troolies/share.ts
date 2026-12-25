@@ -31,8 +31,11 @@ function question(s: Story): string {
       return `What year was this?\n“${s.say}”`;
     case "guess":
       return `${s.say}\nAnywhere from half to double counts.`;
-    case "trio":
-      return `${s.title}${s.setup ? `. ${stopped(s.setup)} Two` : ": two"} of these are true and one’s a lie. Which one?\n${s.says.map((x, i) => `${i + 1}. ${x.text}`).join("\n")}`;
+    case "trio": {
+      // ("Bear or costume?", and a hunt's "Find the scam.", end a sentence already.)
+      const about = s.setup ? `${stopped(s.title)} ${stopped(s.setup)} Two` : /[.!?]$/.test(s.title) ? `${s.title} Two` : `${s.title}: two`;
+      return `${about} of these are true and one’s a lie. Which one?\n${s.says.map((x, i) => `${i + 1}. ${x.text}`).join("\n")}`;
+    }
     case "boss":
       return `${s.dare.ask}\n${s.steps[s.dare.at].options.map((x, i) => `${i + 1}. ${x}`).join("\n")}`;
   }
@@ -40,8 +43,9 @@ function question(s: Story): string {
 
 /** One story to stump a friend with. */
 export function askText(s: Story): string {
-  // (A Fix the Fib's own emoji is of what's so: a dancer, where it says they were laughing.)
-  return `${s.kind === "fib" ? "🔧" : s.emoji} ${question(s)}\n\n${NO_PEEKING}`;
+  // (A Fix the Fib's own emoji is of what's so: a dancer, where it says they were laughing. And a hunt's is of the lie.)
+  const sign = s.kind === "fib" ? "🔧" : s.kind === "trio" ? s.sign : undefined;
+  return `${sign ?? s.emoji} ${question(s)}\n\n${NO_PEEKING}`;
 }
 
 /** Once they've guessed: the answer, the true story, and the page that settles it. */

@@ -107,13 +107,13 @@ export function sameFresh(a: Fresh, b: Fresh): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** The built-in stories with the week's, and the ones from earlier weeks you uncovered (`kept`), which stay in your sky. */
+/** The built-in stories with the week's, and the ones from earlier weeks you uncovered (`kept`), which stay in your sky; they aren't this week's anymore, and nothing says they are. */
 export function withFresh(deck: Deck, fresh: Fresh, kept: readonly Story[] = []): Deck {
   const have = new Set([...deck.claims, ...deck.trios].map((s) => s.id));
   const add = <T extends Story>(list: readonly T[]): T[] => list.filter((s) => !have.has(s.id) && (have.add(s.id), true));
   const claims = add(fresh.claims);
   const trios = add(fresh.trios);
-  const old = add(kept);
+  const old = add(kept).map(({ fresh: _was, ...s }) => s as Story);
   return {
     ...deck,
     claims: [...deck.claims, ...claims, ...old.filter((s): s is Claim => s.kind === "claim")],

@@ -83,8 +83,8 @@ export function Flight({
   still: boolean;
   /** Kinds of stop met before: only new ones show how they're played. */
   hints: Record<string, boolean>;
-  /** The run after each answer, to pick it up again if it's left; `told`: the story it uncovered, once its stop is answered (`off`: for Time Warp, how many years off; `called`: against Oo's bluff). `left`: it had been left by then, with the answer still in the air. */
-  onKeep(run: Run, told: { story: Story; ok: boolean; off?: number; called?: boolean } | null, left?: boolean): void;
+  /** The run after each answer, to pick it up again if it's left; `told`: the story it uncovered, once its stop is answered (`off`: for Time Warp, how many years off; `called`: against Oo's bluff). `left`: what it had earned when it was left, if it had been by then, with the answer still in the air; else null. */
+  onKeep(run: Run, told: { story: Story; ok: boolean; off?: number; called?: boolean } | null, left: number | null): void;
   onHop(kind: StopKind | null): void;
   onShake(): void;
   onLand(run: Run): void;
@@ -108,7 +108,8 @@ export function Flight({
   const past = useRef<Run | null>(null);
   const [answered, setAnswered] = useState(false);
   // Left with the ✕, perhaps while flying on from a stop: nothing more lands or counts.
-  const left = useRef(false);
+  // (What it had earned by then; null until it's left.)
+  const left = useRef<number | null>(null);
   const keep = (r: Run) => {
     live.current = r;
     setRun(r);
@@ -179,12 +180,12 @@ export function Flight({
         if (past.current || !canAsk(live.current)) return;
         keep(ask(live.current));
         // (Kept at once, or leaving and coming back would be a way to be told for nothing.)
-        onKeep(live.current, null);
+        onKeep(live.current, null, null);
       },
       onLock: (n: number) => {
         if (past.current) return;
         keep(lockIn(live.current, n));
-        onKeep(live.current, null);
+        onKeep(live.current, null, null);
       },
       tip: whispered(live.current),
       early,
@@ -225,7 +226,7 @@ export function Flight({
         if (landed(next)) glide(top, 0, 300).start();
         later(
           () => {
-            if (left.current) return;
+            if (left.current !== null) return;
             keep(next);
             setAnswered(false);
             setDressing(asItCame());
@@ -257,7 +258,7 @@ export function Flight({
           note={note}
           still={still}
           onClose={() => {
-            left.current = true;
+            left.current = live.current.score;
             onLeave();
           }}
         />

@@ -176,7 +176,9 @@ Flying on all seven days earns Oo a ring like Saturn's.
 
 - **Free Flight**: as many as you like, stories you haven't seen first, then ones you missed. It asks
   **Where to?** first (`Where.tsx`): ten bubbles, one for each subject, with how many of its stories are new
-  to you (`untoldOf`), or ANYWHERE, or on with one left partway. On a very first visit it just flies.
+  to you (`untoldOf`), or ANYWHERE, or on with one left partway. "More to come" means the only new ones left are
+  waiting for a day's flight or their time of year; a bubble turns gold once it's all found. On a very first
+  visit it just flies.
 - **Rush**: a minute on the clock, swipe left for a lie and right for troo; three misses end it. The clock
   stands still while a story's punch line shows, big. It deals mostly stories you've met, the ones that
   fooled you first, and one new one in four (`rushClaims`), so it's about how much of it stuck, and doesn't
@@ -189,7 +191,7 @@ Flying on all seven days earns Oo a ring like Saturn's.
   found, which sparkles. Tap a star to read it again or share it. **Tap a constellation's name to fly there**: a
   flight all about that subject, as far as there are stories (`steered`). A star still hidden says which
   of this week's flights it's on, or **Fly to find it** takes you to its corner (`fliesOn`, `aboard`). A
-  free flight already under way turns that way and keeps its score. **A Big One you cracked is a planet
+  free flight left partway is given up for it, and what it had earned counts. **A Big One you cracked is a planet
   there**, the planet of the day you cracked it on (its card says which), and one still hidden has a faint
   ring. The first one ever cracked says so on its story.
 - **Hunt one**: from Oo's Looks and the landing, for a look that takes one more of some kind of lie. A line-up
@@ -284,8 +286,14 @@ a third of them about things that went around in 2024, 2025 and 2026.
 
 **How long they last.** A week of daily flights uses 21 claims, 6 fibs, 7 trios, 7 warps, 6 guesses and 8 big
 ones, so the first big ones come around again after not quite four weeks, warps after five, and the rest after
-seven or eight, each time in a new order. Free Flights and Rush use them up sooner. More big ones are what
-would make it last longest.
+seven or eight. Free Flights and Rush use them up sooner. More big ones are what would make it last longest.
+
+**Nothing comes back too soon.** From the second time through on, each eighth of a list is shuffled on its own
+(`PARTS` in `flight.ts`), so a story waits until seven eighths of the others have had their turn; and a story you
+had lately somewhere else (a Rush, a free flight, the table) gives its place to a new one, or, once there are none,
+to the one you haven't had for longest (`RESTED`). In months of pretend play nothing returned within three weeks;
+before this, it could be the very next day. Two friends still get mostly the same flight: four stops in five
+after three months of each missing a day now and then.
 
 **Every Troo or Lie can be told the other way around** (`flip` in `deck.json`: the same story, the opposite
 answer, in 82 letters at most). "Australia once sent soldiers to fight emus, and the soldiers won" is also
@@ -421,6 +429,9 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
   leave with the ✕, get a call, or let the iPhone close the app, and the flight goes on from the next
   stop; left after its last answer, it lands by itself the next time. An answer you've seen can't be
   given again.
+- **It knows what day it is.** A title screen left open overnight turns to the new day's planet by itself or as
+  the app comes back (`useToday`). A day's flight left partway is over with its day, and what it had earned
+  counts, once. The very first flight is told only once: left partway, the next day brings that day's own.
 - **Nothing pulls you out.** A review that finishes while you play is announced over the game, by the
   same glass notice as elsewhere; HQ, underneath, doesn't open it by itself (`trooliesOpen()` in
   `history.tsx` and `_layout.tsx`). Tapping the notice, a notification or the Share sheet leaves the
@@ -455,6 +466,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `days.ts` | Each day's planet: its name, its route, and what's different there |
 | `progress.ts`, `store.ts` | What's kept on the iPhone, and keeping it |
 | `fresh.ts`, `useFresh.ts` | This week's stories from the server |
+| `useToday.ts` | What day it is, also in a game left open past midnight |
 | `photos.ts` | The real pictures, asked for once each |
 | `space.ts` | The 3D math: the stars, the flick, the tunnel of years, the globe, things bursting |
 | `layout.ts` | Where everything goes on a screen, from a small iPhone to an iPad |
@@ -599,6 +611,11 @@ leaving at the worst moment, with larger text, on screens the size of five iPhon
 miscounted. What they did find is fixed: the day's flight was lost if you left within a second of its last
 answer, an extra tap on "TAP TO GO ON" took the truth bomb, a card in Rush could be left hanging half off, and
 larger text ran under a button here and there.
+
+**A reviewer who read the newest code** and then tried what looked wrong found ten more, all fixed: a title screen
+left open overnight stayed on yesterday; a hunt's question, sent to a friend, showed the lie's own emoji; a flight
+with one of last week's stories on it could vanish with its points; the truth in most Fix the Fibs was simply
+there instead of dropping in; and a few smaller ones.
 
 What the designer said not to do, and it hasn't been done: no clock on a flight, no coins, shop or
 energy, no made-up percentages or pretend rivals, no longer flights, no quiz after the story, no scolding

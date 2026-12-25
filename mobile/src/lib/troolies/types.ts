@@ -91,6 +91,8 @@ export interface Trio extends Told {
   /** Its lie is the game's own invention, not something people say, and the game owns up to it. */
   ours?: boolean;
   level: 1 | 2 | 3;
+  /** On a hunt's line-up (hunt.ts), what pictures the question: the lie's own emoji would give it away. */
+  sign?: string;
 }
 
 /** Time Warp: when did this really happen? */

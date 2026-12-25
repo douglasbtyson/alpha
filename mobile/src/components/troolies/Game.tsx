@@ -4,13 +4,14 @@ import { seeded } from "../../lib/stars";
 import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
 import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
 import { planetOf, type PlanetId } from "../../lib/troolies/days";
-import { comingUp, dailyFlight, dayOf, fliesOn, firstFlight, freeFlight, freePlanet, gently, monthOf, nextFlight, plainly, rushClaims, seedOf, steered, untoldOf, whoseFlight } from "../../lib/troolies/flight";
+import { comingUp, dailyFlight, dayOf, fliesOn, firstFlight, freeFlight, freePlanet, gently, monthOf, nextFlight, plainly, rushClaims, seedOf, steered, untoldOf, whoseFlight, type Untold } from "../../lib/troolies/flight";
 import { canRush, startRun, tipsFor, type Mode, type Run, type RushRun } from "../../lib/troolies/game";
 import { afterHunt, lineUp, type LineUp } from "../../lib/troolies/hunt";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
 import { dressed, type LookId } from "../../lib/troolies/looks";
 import { afterFlight, afterRush, afterStop, givenUp, landLeft, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
 import { currentProgress, keepProgress, loadProgress, useProgress } from "../../lib/troolies/store";
+import { useToday } from "../../lib/troolies/useToday";
 import { dealTable, heardAtATable, withHeard } from "../../lib/troolies/table";
 import type { Claim, Story, Topic, Trick } from "../../lib/troolies/types";
 import { ACT, Act } from "./Act";
@@ -39,7 +40,7 @@ type Place =
   | { name: "hunt"; trick: Trick; first: LineUp; back: Place }
   | { name: "table" }
   /** `news`: how many stories about each topic are new to you. */
-  | { name: "where"; news: Record<Topic, number> }
+  | { name: "where"; news: Untold }
   | { name: "sky" }
   | { name: "looks" };
 
@@ -65,14 +66,15 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   const later = useLater();
 
   const find = (id: string): Story | null => storyOf(deck, id);
-  const today = dayOf(new Date());
+  const today = useToday();
   const month = monthOf(today);
   const dealtToday = useMemo(() => dailyFlight(BUILT_IN, today, fresh, progress.met), [today, fresh, progress.met]);
   const open = useMemo(() => resumed(progress, "daily", today, find), [progress, today, deck]); // eslint-disable-line react-hooks/exhaustive-deps
   const openFree = useMemo(() => resumed(progress, "free", today, find), [progress, today, deck]); // eslint-disable-line react-hooks/exhaustive-deps
   const flown = Boolean(progress.days[today]);
-  // Today's flight: as it was flown, once it has been. The very first is picked by hand (and only one of the two is, when both are left partway).
-  const daily = useMemo(() => open?.stops ?? landedOn(progress, today, find)?.stops ?? (progress.flights || openFree ? dealtToday : firstFlight(BUILT_IN)), [open, openFree, progress, today, dealtToday]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Today's flight: as it was flown, once it has been. The very first is picked by hand, until any of it has been answered: left partway, it isn't told from its start again another day.
+  const begun = progress.flights > 0 || open !== null || openFree !== null || firstFlight(BUILT_IN).some((s) => progress.met[s.id]);
+  const daily = useMemo(() => open?.stops ?? landedOn(progress, today, find)?.stops ?? (begun ? dealtToday : firstFlight(BUILT_IN)), [open, begun, progress, today, dealtToday]); // eslint-disable-line react-hooks/exhaustive-deps
   /** The stories on today's flight, those still ahead on a free one left partway, and the ones coming up, and how soon: a Rush, a free flight or the table doesn't spoil them. */
   const soon = () => new Map([...comingUp(BUILT_IN, today, currentProgress().met), ...[...daily, ...(openFree?.stops.slice(openFree.at) ?? [])].map((s) => [s.id, 0] as const)]);
 
@@ -152,12 +154,11 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   const how = () => ({ met: currentProgress().met, month, rand: Math.random, soon: soon() });
   /** A free flight: back to a planet you've flown on its day, or into open space. */
   const free = () => {
-    const { days, flights } = currentProgress();
-    if (!flights && !open) return depart("free", firstFlight(BUILT_IN), null, Math.random);
-    const planet = freePlanet(days, Math.random, been.current);
+    if (!begun) return depart("free", firstFlight(BUILT_IN), null, Math.random);
+    const planet = freePlanet(currentProgress().days, Math.random, been.current);
     return depart("free", freeFlight(deck, { ...how(), planet, day: today }), planet, Math.random);
   };
-  const flyFree = () => fly(openFree ?? free());
+  const flyFree = () => (openFree ? fly(openFree) : flyNew(free()));
   /** Where a free flight goes is yours to pick, once you know what a flight is. */
   const where = () => (progress.flights ? go({ name: "where", news: untoldOf(deck, how()) }) : flyFree());
   /** Off on a new free flight, always from its start: one left partway is given up for it, though what that had earned still counts. */
@@ -190,7 +191,9 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   const at = (
     <Act key={n} l={l} leaving={leaving} still={still} here={place.name === "flight" || place.name === "hunt"}>
       {place.name === "home" ? (
+        // (A new day comes in on a title screen of its own.)
         <Home
+          key={today}
           l={l}
           still={still}
           leaving={left}
@@ -221,8 +224,10 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
             keepProgress((p) => {
               const next = withOpen(p, run);
               const kept = told ? { ...afterStop(next, told.story, told.ok, today, told), hints: { ...p.hints, [told.story.kind]: true } } : next;
-              // (Its last answer was still in the air when it was left: now it has landed.)
-              return left ? landLeft(kept, find, dayOf(new Date())) : kept;
+              if (left === null) return kept;
+              // Its last answer was still in the air when it was left: now it has landed. (What it had earned by then may have been counted as it was left.)
+              const counted = p.open[run.mode] ? 0 : left;
+              return landLeft({ ...kept, points: kept.points - counted }, find, dayOf(new Date()));
             })
           }
           onHop={(kind) => {
@@ -232,7 +237,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
           onShake={jolt}
           onLand={(run) => {
             const before = currentProgress();
-            keepProgress((p) => afterFlight(p, run, dayOf(new Date())));
+            keepProgress((p) => landLeft(afterFlight(p, run, dayOf(new Date())), find, dayOf(new Date())));
             setPlace({ name: "landing", run, before });
             setN((k) => k + 1);
           }}
@@ -293,10 +298,12 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
     </Act>
   );
 
-  // A flight the iPhone closed the app on, with only its landing left, lands now.
+  // A flight the iPhone closed the app on, with only its landing left, lands now; and on a new day, yesterday's left partway is over. (Not while it's still being flown: then it's when that ends.)
+  const flying = useRef(false);
+  flying.current = place.name === "flight";
   useEffect(() => {
-    void loadProgress().then(() => keepProgress((p) => landLeft(p, (id) => storyOf(withFresh(BUILT_IN, NO_FRESH, p.kept), id), dayOf(new Date()))));
-  }, []);
+    void loadProgress().then(() => (flying.current ? undefined : keepProgress((p) => landLeft(p, (id) => storyOf(withFresh(BUILT_IN, NO_FRESH, p.kept), id), dayOf(new Date())))));
+  }, [today]);
 
   // The first time in, the stars are already moving. And backing out of the game, they fall back into the distance.
   useEffect(() => {

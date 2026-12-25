@@ -18,8 +18,6 @@ export interface LineUp {
   /** The lie you're after, and the two true ones that stand in with it, each a story of its own. (A Pop the Lie of the deck's is a line-up already, with none.) */
   after: Claim | Trio;
   beside: readonly Claim[];
-  /** What pictures the question, where the lie's own emoji would give it away. */
-  sign: string | null;
 }
 
 /** The longest a true one may be to stand in: three have to fit a small iPhone. */
@@ -46,7 +44,7 @@ const PASSES: Partial<Record<Trick, (s: Claim) => boolean>> = {
 export function lineUp(deck: Deck, trick: Trick, how: Picking): LineUp | null {
   const after = quarry(deck, trick, how);
   if (!after) return null;
-  if (after.kind === "trio") return { trio: after, after, beside: [], sign: null };
+  if (after.kind === "trio") return { trio: after, after, beside: [] };
   const { met, month, rand, soon } = how;
   const passes = PASSES[trick] ?? (() => true);
   const cost = (s: Claim) => Math.abs(soundsLike(s) - soundsLike(after)) + (passes(s) ? 0 : COST.odd) + (met[s.id] ? COST.met : soon?.has(s.id) ? COST.soon : 0) + rand() * COST.luck;
@@ -63,10 +61,10 @@ export function lineUp(deck: Deck, trick: Trick, how: Picking): LineUp | null {
   return {
     after,
     beside: [one, two],
-    sign: TRICKS[trick].sign,
     trio: {
       ...told,
       kind: "trio",
+      sign: TRICKS[trick].sign,
       trick,
       title: `Find the ${trick === "old" ? "old news" : TRICKS[trick].one}.`,
       // (What's told behind the true ones is their own punch line.)

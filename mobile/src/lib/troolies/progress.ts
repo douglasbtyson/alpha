@@ -49,7 +49,7 @@ export interface Progress {
   open: Partial<Record<Mode, OpenFlight>>;
   /** The last day's flight that landed, to look at its landing again. */
   last: OpenFlight | null;
-  /** Your server's own stories that you uncovered, in full: they stay in your sky once their week is over. */
+  /** Your server's own stories that you uncovered, or that wait on a flight left partway, in full: they're still here once their week is over. */
   kept: Story[];
   /** Oo's looks you've earned, in the order they came (looks.ts), and the day the newest one did; the one you chose ("none": nothing, by choice; null: Oo dresses itself), and how many there were when you last looked at them. */
   looks: LookId[];
@@ -205,9 +205,15 @@ function without(open: Progress["open"], mode: Mode): Progress["open"] {
 /** Whether there's anything to come back to: a stop answered, or, at the first, Oo asked or a dial locked in, which can't be undone by leaving. */
 const underWay = (run: Pick<Run, "at" | "asked" | "locked">): boolean => run.at > 0 || run.asked.length > 0 || run.locked.length > 0;
 
+/** The server's own stories among these, put with those kept in full: theirs is only this week, but one you've met stays in your sky, and one still ahead on a flight left partway has to be there to fly on to. */
+export function withKept(kept: Story[], stories: readonly Story[]): Story[] {
+  const more = stories.filter((s) => s.fresh && !kept.some((k) => k.id === s.id));
+  return more.length ? [...kept, ...more].slice(-MAX_KEPT) : kept;
+}
+
 /** Keeps where a flight has got to, as each of its questions is answered, until it lands (`afterFlight`). */
 export function withOpen(p: Progress, run: Run): Progress {
-  return { ...p, open: underWay(run) ? { ...p.open, [run.mode]: packed(run) } : without(p.open, run.mode) };
+  return underWay(run) ? { ...p, kept: withKept(p.kept, run.stops), open: { ...p.open, [run.mode]: packed(run) } } : { ...p, open: without(p.open, run.mode) };
 }
 
 /** A free flight left partway, given up for another one: what it had earned so far still counts. */
@@ -272,9 +278,8 @@ function withTrick(tricks: Progress["tricks"], story: Story | undefined, ok: boo
 
 /** A stop's question has been answered, and its story told: it's a star in My Sky from now on, whether or not the answer was right. A trick caught often enough earns Oo a look. `off`: for Time Warp and Ballpark, how far off (`Mark`); `called`: right against what Oo whispered. */
 export function afterStop(p: Progress, story: Story, ok: boolean, day: string, { off, called }: { off?: number; called?: boolean } = {}): Progress {
-  const kept = story.fresh && !p.kept.some((s) => s.id === story.id) ? [...p.kept, story].slice(-MAX_KEPT) : p.kept;
   const exacts = p.exacts + (story.kind === "warp" && off === 0 ? 1 : 0);
-  return withLooks({ ...p, met: withMet(p, story.id, ok, day), tricks: withTrick(p.tricks, story, ok), kept, exacts, called: p.called + (called ? 1 : 0) }, day);
+  return withLooks({ ...p, met: withMet(p, story.id, ok, day), tricks: withTrick(p.tricks, story, ok), kept: withKept(p.kept, [story]), exacts, called: p.called + (called ? 1 : 0) }, day);
 }
 
 /** The flight has landed, `today`. The day's flight counts for the streak, on its own day, and keeps its first score; flown again, it's only for fun. */

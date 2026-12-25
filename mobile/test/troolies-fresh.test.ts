@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { cleanWeek, demoWeek, TOPICS, TRICKS, TROOLIES_LIMITS } from "../../src/analysis/troolies";
-import { withKinds } from "../src/lib/troolies/deck";
+import { storyOf, withKinds } from "../src/lib/troolies/deck";
 import { AHEAD, comingUp, dailyFlight, FIRST_DAY, freeFlight } from "../src/lib/troolies/flight";
-import { parseFresh, sameStory, untold, withFresh, wordsOf } from "../src/lib/troolies/fresh";
+import { NO_FRESH, parseFresh, sameStory, untold, withFresh, wordsOf } from "../src/lib/troolies/fresh";
+import { startRun } from "../src/lib/troolies/game";
+import { EMPTY, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
 import { curly, unstranded } from "../src/lib/troolies/quotes";
 import { TOPIC_IDS, TRICK_IDS } from "../src/lib/troolies/tricks";
 import type { Claim, Deck, Trio } from "../src/lib/troolies/types";
@@ -104,6 +106,9 @@ describe("Troolies' stories from the server", () => {
     const all = withFresh(deck, fresh, [...old.claims, ...old.trios]);
     expect(all.claims.map((c) => c.id)).toEqual(["a", "b", "n1", "o1"]);
     expect(all.trios.map((t) => t.id)).toEqual(["n2", "o2"]);
+    // Only this week's say they are.
+    expect(all.claims.filter((c) => c.fresh).map((c) => c.id)).toEqual(["n1"]);
+    expect(all.trios.filter((t) => t.fresh).map((t) => t.id)).toEqual(["n2"]);
     expect(withFresh(EMPTY_DECK, { claims: [], trios: [] })).toEqual(EMPTY_DECK);
   });
 
@@ -139,6 +144,18 @@ describe("Troolies' stories from the server", () => {
     expect(news("2026-12-26", had("2026-12-25", "n0", "n1", "m0"))).toEqual(["n2", "m1", "n3"]);
     expect(news("2026-12-28", had("2026-12-27", "n0", "n1", "n2", "n3", "n4", "m0", "m1"))).toEqual([]);
     expect(dailyFlight(deck, "2026-12-28", fresh, had("2026-12-27", "n0", "n1", "n2", "n3", "n4", "m0", "m1"))).toHaveLength(8);
+  });
+
+  it("keeps the week's stories with a flight left partway, to fly on to once their week is over", () => {
+    const run = { ...startRun("free", "2026-12-25", dailyFlight(deck, "2026-12-25", fresh)), at: 1, marks: [{ id: "n0", kind: "claim" as const, ok: true, points: 100 }] };
+    const p = readProgress(JSON.stringify(withOpen(EMPTY, run)));
+    expect(p.kept.map((s) => s.id).sort()).toEqual(["m0", "n0", "n1"]);
+    const later = withFresh(deck, NO_FRESH, p.kept);
+    const back = resumed(p, "free", "2027-01-20", (id) => storyOf(later, id));
+    expect(back?.stops.map((s) => s.id)).toEqual(run.stops.map((s) => s.id));
+    // Kept once each, however often it's kept; and with none of them on board, nothing is.
+    expect(withOpen(p, run).kept).toBe(p.kept);
+    expect(withOpen(EMPTY, { ...run, stops: dailyFlight(deck, "2026-12-25") }).kept).toBe(EMPTY.kept);
   });
 
   it("keeps free flights clear of the week of flights ahead", () => {

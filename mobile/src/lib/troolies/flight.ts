@@ -410,10 +410,11 @@ export function steered(stops: readonly Story[], deck: Deck, topic: Topic, how: 
   return stops.map((s) => turned.get(s) ?? s);
 }
 
-/** How many stories about each topic are still new to you, of those a free flight there could have. */
-export function untoldOf(deck: Deck, { met, month, soon }: Pick<Picking, "met" | "month" | "soon">): Record<Topic, number> {
-  const n = Object.fromEntries(TOPIC_IDS.map((t) => [t, 0])) as Record<Topic, number>;
-  for (const s of storiesOf(deck)) if (!met[s.id] && inSeason(s, month) && !spoils(s, soon)) n[s.topic]++;
+/** For each topic, how many stories are still new to you: `now`, those a free flight there could have, and `later`, those that wait for one of the next week's flights or for their season. */
+export type Untold = Record<Topic, { now: number; later: number }>;
+export function untoldOf(deck: Deck, { met, month, soon }: Pick<Picking, "met" | "month" | "soon">): Untold {
+  const n = Object.fromEntries(TOPIC_IDS.map((t) => [t, { now: 0, later: 0 }])) as Untold;
+  for (const s of storiesOf(deck)) if (!met[s.id]) n[s.topic][inSeason(s, month) && !spoils(s, soon) ? "now" : "later"]++;
   return n;
 }
 
