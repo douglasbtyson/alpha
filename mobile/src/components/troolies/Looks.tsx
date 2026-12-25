@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import type { Layout } from "../../lib/troolies/layout";
@@ -15,10 +15,12 @@ import { GOLD, LOCKED, N, glassOf, sciFi } from "./look";
 import { useFloat, useLater } from "./motion";
 import { Dots } from "./NewLooks";
 import { Oo, ooWidth, type OoMood } from "./Oo";
+import { useScrolled } from "./TopFade";
 
-/** Across, and between them. */
+/** Across, and between them; and over the first row. */
 const ACROSS = 4;
 const GAP = 9;
+const OVER = 8;
 
 /**
  * Oo's looks: Oo on a stage, and everything it can wear under it. Tap one you've earned and Oo puts
@@ -73,6 +75,12 @@ export function Looks({ l, still, progress, today, onHunt, onWear, onSeen, onHom
   useEffect(() => {
     if (rows * ACROSS < tiles.length) later(() => setRows(rows + 1), 50);
   }, [rows, tiles, later]);
+  // And each fades as it slides away under what Oo has on, rather than being cut off there.
+  const scrolled = useScrolled();
+  const fades = useMemo(
+    () => Array.from({ length: Math.ceil(tiles.length / ACROSS) }, (_, r) => scrolled.y.interpolate({ inputRange: [OVER + r * (tile + GAP) - 4, OVER + r * (tile + GAP) + tile * 0.7], outputRange: [1, 0], extrapolate: "clamp" })),
+    [scrolled.y, tiles, tile],
+  );
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Close l={l} label="Back to the start" onPress={onHome} />
@@ -125,12 +133,16 @@ export function Looks({ l, still, progress, today, onHunt, onWear, onSeen, onHom
           )}
         </View>
 
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingLeft: grid, paddingTop: 8, paddingBottom: Math.max(l.bottom, 14) + 14, flexDirection: "row", flexWrap: "wrap", gap: GAP, width: grid + (tile + GAP) * ACROSS }} showsVerticalScrollIndicator={false}>
-          {tiles.slice(0, rows * ACROSS).map((k) => {
-            const q = k ? lookProgress(k, progress) : null;
-            return <Tile key={k?.id ?? "none"} look={k} size={tile} earned={!q || q.earned} here={!k || !q || q.earned || inItsDays(k, today)} have={q?.have ?? 0} goal={q?.goal ?? 0} on={(k?.id ?? null) === worn} picked={(k?.id ?? null) === at} onPick={pick} />;
-          })}
-        </ScrollView>
+        <Animated.ScrollView style={{ flex: 1 }} onScroll={scrolled.onScroll} scrollEventThrottle={scrolled.scrollEventThrottle} contentContainerStyle={{ paddingLeft: grid, paddingTop: OVER, paddingBottom: Math.max(l.bottom, 14) + 14, gap: GAP }} showsVerticalScrollIndicator={false}>
+          {fades.slice(0, rows).map((opacity, r) => (
+            <Animated.View key={r} style={{ flexDirection: "row", gap: GAP, opacity }}>
+              {tiles.slice(r * ACROSS, (r + 1) * ACROSS).map((k) => {
+                const q = k ? lookProgress(k, progress) : null;
+                return <Tile key={k?.id ?? "none"} look={k} size={tile} earned={!q || q.earned} here={!k || !q || q.earned || inItsDays(k, today)} have={q?.have ?? 0} goal={q?.goal ?? 0} on={(k?.id ?? null) === worn} picked={(k?.id ?? null) === at} onPick={pick} />;
+              })}
+            </Animated.View>
+          ))}
+        </Animated.ScrollView>
       </View>
     </View>
   );
