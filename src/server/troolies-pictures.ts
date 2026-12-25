@@ -30,13 +30,21 @@ interface Kept {
   at: number;
 }
 
-/** Whether a picture shows something of the story: not the site's logo or stand-in, and a kind the iPhone draws as a photo. */
+/** What a site calls the one picture it puts on every page it has no picture for ("og-image.png"): one of the first, and nothing but words from either. */
+const SHARED = new Set(["og", "opengraph", "social", "share", "sharing", "facebook", "twitter", "fb"]);
+const PLAIN = new Set(["open", "graph", "image", "img", "card", "preview", "thumb", "thumbnail", "banner", "media", "meta", "site", "large", "wide", "png", "jpg", "jpeg", "webp", "avif"]);
+function siteCard(name: string): boolean {
+  const words = name.split(/[^a-z0-9]+/).filter(Boolean);
+  return words.some((w) => SHARED.has(w)) && words.every((w) => SHARED.has(w) || PLAIN.has(w) || /^\d+(x\d+)?$|^[0-9a-f]{6,}$/.test(w));
+}
+
+/** Whether a picture shows something of the story: not the site's logo, stand-in, or one card for every page, and a kind the iPhone draws as a photo. */
 export function isPhoto(image: string): boolean {
   const url = publicHttps(image);
   if (!url) return false;
   // Only the file's own name says what it is: news sites' picture servers have "/default/" in every address, and the picture's own in a parameter.
   const names = [url.pathname, ...["url", "src", "image"].flatMap((k) => url.searchParams.get(k) ?? [])].map((path) => path.split(/[?#]/)[0]!.split("/").filter(Boolean).at(-1)?.toLowerCase() ?? "");
-  return !names.some((name) => /\.(svg|gif|ico)$/.test(name) || /(^|[_.-])(logos?|default|placeholder|fallback|favicon|icons?|avatar|generic|blank|spacer)([_.-]|$)/.test(name));
+  return !names.some((name) => siteCard(name) || /\.(svg|gif|ico)$/.test(name) || /(^|[_.-])(logos?|default|placeholder|fallback|favicon|icons?|avatar|generic|blank|spacer)([_.-]|$)/.test(name));
 }
 
 export interface PicturesDeps {

@@ -32,8 +32,13 @@ export function publicHttps(raw: string): URL | null {
   return url;
 }
 
-const ENTITIES: Record<string, string> = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">", "#39": "'", "#x2F": "/", "#x2f": "/", "#47": "/" };
-const decode = (s: string) => s.replace(/&(amp|quot|apos|lt|gt|#39|#x2F|#x2f|#47);/g, (_m, e: string) => ENTITIES[e] ?? _m);
+const ENTITIES: Record<string, string> = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">" };
+/** An attribute's text as written: by name, or by number ("&#038;", as WordPress writes the "&" in a picture's address). */
+const decode = (s: string) =>
+  s.replace(/&(?:(amp|quot|apos|lt|gt)|#0*(\d{1,6})|#[xX]0*([0-9a-fA-F]{1,5}));/g, (as, name?: string, dec?: string, hex?: string) => {
+    const code = dec ? Number(dec) : hex ? parseInt(hex, 16) : 0;
+    return name ? (ENTITIES[name] ?? as) : code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : as;
+  });
 
 function attrs(tag: string): Record<string, string> {
   const out: Record<string, string> = {};

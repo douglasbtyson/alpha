@@ -119,5 +119,8 @@ describe("the real pictures on Troolies' answer cards", () => {
     expect(isPhoto("https://example.org/iconic-photo.jpg")).toBe(true);
     expect(isPhoto("https://example.org/100%.jpg")).toBe(true);
     expect(isPhoto("http://example.org/a.jpg")).toBe(false);
+    // One card for every page a site has no picture for, by what sites call it.
+    for (const name of ["og-image.png", "og-card.00947198.webp", "opengraph-image-1a2b3c.png", "social_share.jpg", "twitter-card-1200x630.png", "og.png", "share.jpg"]) expect([name, isPhoto(`https://example.org/static/${name}`)]).toEqual([name, false]);
+    for (const name of ["raccoon-og-image.jpg", "social-distancing.jpg", "shared-bike.jpg", "raccoon-facebookJumbo.jpg", "5000.jpg", "image-1.jpg", "3f2a9c81d04e.jpg"]) expect([name, isPhoto(`https://example.org/static/${name}`)]).toEqual([name, true]);
   });
 });

@@ -81,8 +81,10 @@ like a win. What's stamped and said comes around in turn, so nothing repeats for
 **The real picture** comes up close with a tap, and is in the opened story later too (`RealPicture.tsx`). Your
 troonooz server reads it from the page that settles the story: the picture that page names for itself, at no
 cost and with no Claude (`src/server/troolies-pictures.ts`, `GET /api/troolies/picture`, kept in
-`data/troolies-pictures.json`). Logos, icons and stand-ins don't count as photos, and neither does anything
-small. With no photo, no server or no connection, the game draws the scene itself: the story's emoji, big,
+`data/troolies-pictures.json`). Logos, icons, stand-ins and the one share card some sites put on every page
+("og-image.png") don't count as photos, and neither does anything small. Reading them has been tried on the few
+real pages the building session could reach (nodejs.org, pypi.org, ubuntu.com), not yet on the stories' own; a
+site that turns robots away gives none. With no photo, no server or no connection, the game draws the scene itself: the story's emoji, big,
 floating in front of slowly turning beams, in gold light when you got it and violet when it got you.
 
 **The gold star.** You carry one star a flight (two on Saturn), for the Troo or Lie you're surest of: put
