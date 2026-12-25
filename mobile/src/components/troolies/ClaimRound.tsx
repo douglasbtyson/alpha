@@ -142,7 +142,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
     if (rematch) return line(`This one got you ${rematch}.`);
     if (ask && newAsk) return line("Stuck? Ask Oo. It’s usually honest.");
     if (star && newStar) return line("New: a gold star. Tap it when you’re sure.", true);
-    if (star && lastStar) return line("Last chance to use your star", true);
+    if (star && lastStar) return line(lastStar, true);
     return star && early ? line(starPays > starWas ? "Your star just grew. Use it when you’re sure." : "Sure about this one? Put your star on it.", true) : null;
   })();
 
@@ -240,7 +240,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
           </View>
           {(star || (asked && hadStar)) && !hint ? (
             <View pointerEvents="box-none" style={{ position: "absolute", right: 0, top: shows + over - lift - 1 }}>
-              <StarBadge on={star === "on"} burnt={!!result && !result.ok && result.out.gold} won={!!result && result.ok && result.out.gold} last={lastStar} pays={starPays} was={starWas} shut={phase !== "ask"} out={!star} still={still} onPut={onStar} />
+              <StarBadge on={star === "on"} burnt={!!result && !result.ok && result.out.gold} won={!!result && result.ok && result.out.gold} last={!!lastStar} pays={starPays} was={starWas} shut={phase !== "ask"} out={!star} still={still} onPut={onStar} />
             </View>
           ) : null}
           {phase !== "ask" ? null : tip && psst ? (

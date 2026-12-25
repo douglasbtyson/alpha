@@ -209,8 +209,12 @@ export const isStarred = (run: Pick<Run, "starred" | "at">): boolean => run.star
 /** Whether a star can go on the stop you're at: they're for the Troo or Lies you're surest of, one on each at most, put there before you answer, and never on one you had to ask Oo about. */
 export const canStar = (run: Run) => run.stars > 0 && !isStarred(run) && !isAsked(run) && run.stops[run.at]?.kind === "claim";
 
-/** Whether there are too few later stops for the stars in hand: it's now or never. */
-export const lastStar = (run: Run) => run.stops.filter((s, i) => i > run.at && s.kind === "claim").length < run.stars;
+/** What's said where there are too few later stops for the stars in hand: it's now or never. Null before that. */
+export function lastStar(run: Run): string | null {
+  const later = run.stops.filter((s, i) => i > run.at && s.kind === "claim").length;
+  if (later >= run.stars) return null;
+  return run.stars < 2 ? "Last chance to use your star" : later ? "Two stars, and two chances left" : "Last chance to use a star";
+}
 
 /** What's said once the last answer a star could go on is behind you, with a star still in hand; null otherwise. */
 export function homeUnused(run: Pick<Run, "stops" | "at" | "stars">): string | null {

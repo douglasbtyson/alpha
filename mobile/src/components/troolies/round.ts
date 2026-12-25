@@ -24,8 +24,8 @@ export interface RoundProps<S extends Story> {
   star: "hand" | "on" | null;
   /** The first one you've ever had, at the first stop it could go on: what it is is told. */
   newStar: boolean;
-  /** Too few later stops for the stars in hand: it's now or never. */
-  lastStar: boolean;
+  /** What's said where there are too few later stops for the stars in hand: it's now or never. */
+  lastStar: string | null;
   /** What it adds to a right answer, and what it added at the Troo or Lie before. */
   starPays: number;
   starWas: number;

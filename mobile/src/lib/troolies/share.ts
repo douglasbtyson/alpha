@@ -25,13 +25,13 @@ const stopped = (text: string) => (/[.!?”]$/.test(text) ? text : `${text}.`);
 function question(s: Story): string {
   switch (s.kind) {
     case "claim":
-      return `Troo or lie?\n“${s.say}”`;
+      return `Troo or lie?\n${quoted(s.say)}`;
     case "fib":
       return `One bit of this is a lie. Which one?\n${quoted(bent(s.parts))}`;
     case "eggs":
       return `Which came first?\n${sidesOf(s).map((x, i) => `${i + 1}. ${capital(x.name)}`).join("\n")}`;
     case "warp":
-      return `What year was this?\n“${s.say}”`;
+      return `What year was this?\n${quoted(s.say)}`;
     case "guess":
       return `${s.say}\nAnywhere from half to double counts.`;
     case "trio": {

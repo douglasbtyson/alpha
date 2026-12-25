@@ -630,7 +630,7 @@ describe("Troolies' rules", () => {
     // Not on the other kinds of stop, and it says when it's now or never.
     while (r.at < stops.length) {
       expect(canStar(r)).toBe(claims.includes(r.at));
-      expect(lastStar(r)).toBe(r.at >= claims.at(-1)!);
+      expect(lastStar(r)).toBe(r.at >= claims.at(-1)! ? "Last chance to use your star" : null);
       r = stopDone(answer(r, true, 0).run, { ok: true, points: 0 });
     }
     expect(r.marks.some((m) => m.gold)).toBe(false);
@@ -895,6 +895,8 @@ describe("what Troolies keeps", () => {
     expect(rushText(18, null)).toBe("⚡ Troolies Rush: 18 right in 60 seconds. Beat that.");
     const troo = deck.claims.find((c) => c.troo)!;
     expect(rushText(18, troo)).toContain(`\n\nWarm up on this one. Troo or lie?\n“${troo.say}”\nTake a guess.`);
+    // One that has quotes of its own has single ones inside.
+    for (const c of [...BUILT_IN.claims, ...BUILT_IN.warps].filter((x) => x.say.includes("“"))) expect(askText(c), c.id).not.toMatch(/“[^”]*“/);
   });
   it("shares a flight in one glance, with something to answer for someone who has never heard of the game", () => {
     expect([0, 999, 1000, 12345.4, 1234567].map(commas)).toEqual(["0", "999", "1,000", "12,345", "1,234,567"]);
@@ -997,9 +999,12 @@ describe("each day's own planet", () => {
     r = { ...r, at: claims[1]! };
     expect(canStar(r)).toBe(true);
     // With two in hand it's now or never one stop sooner.
-    expect(lastStar({ ...on("saturn"), at: claims[1]! })).toBe(true);
-    expect(lastStar({ ...on("saturn"), at: claims[0]! })).toBe(false);
-    expect(lastStar({ ...on("saturn"), at: claims[1]!, stars: 1 })).toBe(false);
+    // Both in hand with two to go isn't the last chance yet; with one to go it is.
+    expect(lastStar({ ...on("saturn"), at: claims[1]! })).toBe("Two stars, and two chances left");
+    expect(lastStar({ ...on("saturn"), at: claims[2]! })).toBe("Last chance to use a star");
+    expect(lastStar({ ...on("saturn"), at: claims[0]! })).toBeNull();
+    expect(lastStar({ ...on("saturn"), at: claims[1]!, stars: 1 })).toBeNull();
+    expect(lastStar({ ...on("saturn"), at: claims[2]!, stars: 1 })).toBe("Last chance to use your star");
     r = withStar(r, true);
     expect(answer(r, true, 100)).toMatchObject({ gold: true, points: 200 + SCORE.star[1] });
     expect(canStar({ ...r, at: claims[2]! })).toBe(false);
