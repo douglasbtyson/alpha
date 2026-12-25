@@ -125,10 +125,10 @@ export const LINES = {
 
 export type LineKind = keyof typeof LINES;
 
-/** What goes before a Big One's name where it's promised for a `day`: it can be that day's own (calendar.ts), one you've met is back for its second round, and one can be from this week's news. */
-export const billing = (b: { id: string; first?: unknown; fresh?: boolean }, day: string): string => {
-  const its = occasionOn(day);
-  return (its?.ids.includes(b.id) && its.bill) || (b.first ? "It’s back: " : b.fresh ? "Big news: " : "The Big One: ");
+/** What goes before a Big One's name where it's promised: one you've met is back for its second round, and one can be from this week's news. On its `day` (null while that's still to come) it can be that day's own, too (calendar.ts): "Tonight: " is no word for tomorrow. */
+export const billing = (b: { id: string; first?: unknown; fresh?: boolean }, day: string | null): string => {
+  const its = day && occasionOn(day);
+  return (its && its.ids.includes(b.id) && its.bill) || (b.first ? "It’s back: " : b.fresh ? "Big news: " : "The Big One: ");
 };
 
 const turns = new Map<LineKind, number>();

@@ -4,19 +4,19 @@ import { useSciFi } from "../../lib/fonts";
 import { useKeepAwake } from "../../lib/keepAwake";
 import { holdNotice } from "../../lib/newReviews";
 import { wordWidth, type Layout } from "../../lib/troolies/layout";
-import { Called, PEOPLE, called, eachOf, hatsOn, lapsFor, madeUp, ownLaps, scores, stakes, toldBy, type Hat, type Play, type Score, type Told, type Turn } from "../../lib/troolies/table";
+import { Called, PEOPLE, called, eachOf, hatsOn, lapsFor, madeUp, ownLaps, scores, stakes, toldBy, type Hat, type Play, type Told, type Turn } from "../../lib/troolies/table";
 import type { Claim } from "../../lib/troolies/types";
 import { BigType } from "./BigType";
 import { feel } from "./feel";
 import { GlassButton } from "./Glass";
 import { Close } from "./Hud";
 import { GOLD, LIE, N, sciFi } from "./look";
-import { Stage } from "./Looks";
-import { from01, useArrive, useFloat } from "./motion";
-import { Oo, OoDressing, hangOf, ooWidth, upOf } from "./Oo";
+import { from01, useArrive } from "./motion";
+import { OoDressing } from "./Oo";
+import { Link, Pass } from "./Pass";
 import { useWantPhotos } from "./photos";
 import { Reveal } from "./Reveal";
-import { HatTile, Points, useArmed } from "./TableBits";
+import { HatTile, useArmed } from "./TableBits";
 import { Crowned, LastLap } from "./TableEnd";
 import { Secret, Tally, Telling } from "./TableTurn";
 
@@ -327,85 +327,8 @@ function Hats({ l, still, all, onStart, onLeave }: { l: Layout; still: boolean; 
   );
 }
 
-/** The quieter thing to do, over the button. */
-function Link({ l, title, onPress }: { l: Layout; title: string; onPress(): void }) {
-  return (
-    <Pressable
-      onPress={() => {
-        feel.tap();
-        onPress();
-      }}
-      accessibilityRole="button"
-      hitSlop={8}
-      style={({ pressed }) => ({ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y - 36, height: 28, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
-    >
-      <Text maxFontSizeMultiplier={1.1} numberOfLines={1} style={{ color: N.link, fontSize: 15.5, fontWeight: "700" }}>
-        {title} ›
-      </Text>
-    </Pressable>
-  );
-}
-
-/** Whose turn it is: Oo stands there in their hat until the phone has reached them, with everybody's points underneath, or, on the last lap, only what there is to win. */
-function Pass({ l, still, hats, all, who, first, news, dark, turn, onReady, onOver, onFix, onLeave }: { l: Layout; still: boolean; hats: readonly Hat[]; all: readonly Score[]; who: number; first: boolean; /** Something new from this turn on. */ news: string | null; /** The points are out of sight. */ dark?: boolean; turn: string; onReady(): void; /** The table was left partway: it can start over. */ onOver?(): void; /** The last turn's count can be put right. */ onFix?(): void; onLeave(): void }) {
-  const loaded = useSciFi();
-  const s = l.small;
-  const hat = hats[who]!;
-  const come = useArrive(still, 80, 700, true);
-  const rest = useArrive(still, 420, 520);
-  const bob = useFloat(still, 3200);
-  const armed = useArmed("pass", 700);
-  // Starting over takes a second tap: it's right over the button everybody's thumb is after.
-  const [sure, setSure] = useState(false);
-  const eye = s ? 70 : 92;
-  const board = first || dark ? 0 : s ? 62 : 72;
-  const link = onOver || onFix ? 34 : 0;
-  const mid = l.top + (l.next.y - board - l.top) * 0.45;
-  const name = Called(hat).toUpperCase();
-  return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <Close l={l} label="Leave the table" onPress={onLeave} />
-      <Text allowFontScaling={false} style={[sciFi(loaded, 0.8), styles.count, { top: l.hud.y + 17, right: l.w - l.left - l.cw + 20 }]}>
-        {turn}
-      </Text>
-      <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left, width: l.cw, top: mid - eye * (0.62 + upOf(hat.id)) - (s ? 46 : 62), alignItems: "center", opacity: rest }}>
-        <Text allowFontScaling={false} style={[sciFi(loaded, 1), { color: N.text, fontSize: s ? 15 : 17 }]}>
-          {first ? "FIRST UP" : "PASS THE PHONE TO"}
-        </Text>
-      </Animated.View>
-      <Stage x={l.cx} y={mid + eye * 0.5} wide={ooWidth(eye) * 1.15} color={N.accent} />
-      <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.cx - ooWidth(eye) / 2, top: mid - eye * 0.62, opacity: from01(come, 0, 1), transform: [{ translateY: Animated.add(from01(come, -160, 0, true), bob.interpolate({ inputRange: [0, 1], outputRange: [-5, 5] })) }] }}>
-        <Oo size={eye} still={still} wear={hat.id} />
-      </Animated.View>
-      <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: mid + eye * (0.86 + hangOf(hat.id)) + (s ? 8 : 16), alignItems: "center", opacity: rest }}>
-        <BigType text={name} size={Math.min(s ? 38 : 46, (l.cw - 44) / wordWidth(name))} color={GOLD} />
-        <Text maxFontSizeMultiplier={1.1} style={[styles.quiet, { marginTop: s ? 7 : 12 }, news ? { color: "#ffffff" } : null]}>
-          {news ?? "Everybody else, no peeking."}
-        </Text>
-      </Animated.View>
-      {first || dark ? null : (
-        <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 12, top: l.next.y - link - board - (s ? 8 : 18), opacity: rest }}>
-          <Points hats={hats} all={all} now={who} width={l.cw - 24} small={s} />
-        </Animated.View>
-      )}
-      <Animated.View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y, opacity: rest }}>
-        <GlassButton
-          title="THAT’S ME"
-          disabled={!armed}
-          onPress={() => {
-            feel.tap();
-            onReady();
-          }}
-        />
-      </Animated.View>
-      {link && armed ? <Link l={l} title={onOver ? (sure ? "Tap again to start over" : "Start a new table") : "Fix the last count"} onPress={() => (onOver && !sure ? setSure(true) : (onOver ?? onFix)?.())} /> : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   quiet: { color: N.text2, fontSize: 15.5, lineHeight: 21, fontWeight: "600", textAlign: "center" },
-  count: { position: "absolute", color: N.text2, fontSize: 12 },
   fix: { position: "absolute", height: 32, borderRadius: 16, borderWidth: 1.2, borderColor: "rgba(148, 163, 184, 0.55)", backgroundColor: "rgba(11, 18, 32, 0.7)", paddingHorizontal: 13, justifyContent: "center" },
   fixText: { color: N.text, fontSize: 13.5, fontWeight: "700" },
   truth: { flexDirection: "row", alignItems: "center", gap: 8 },

@@ -4,13 +4,13 @@
  * takes a picture of each kind of screen on the way.
  *
  *   node scripts/troolies/preview.mjs <folder> --debug
- *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--flown=12] [--table=4] [--faceoff] [--text=1.25] [--still]
+ *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--flown=12] [--table=4] [--pass] [--faceoff] [--text=1.25] [--still]
  *
  * `--right` is the share of stops it gets right. `--day` plays as if it were that day, by someone who
  * has flown for twelve days before (`--flown`: or for how many), so the day's planet has its own rule and route, Oo has tips to give, and
  * there's a Chicken or Egg and mostly a Fix the Fib, or on a Friday a Your Turn to Lie, and on Sunday, Tuesday and Thursday a
  * Smells Fishy (without it, it's someone's very first flight).
- * `--flights` more than one goes on with Free Flights, `--table` plays Lie to the Table after them, with that many people, and `--faceoff` a Face-Off, with two hands. `--text` grows its text, as an
+ * `--flights` more than one goes on with Free Flights, `--table` plays Lie to the Table after them, with that many people, `--pass` Pass the Lie, for two, and `--faceoff` a Face-Off, with two hands. `--text` grows its text, as an
  * iPhone set to larger text does (the game lets it grow by a quarter at most). `--still` turns Reduce Motion on,
  * and the pictures go in <folder>/shots. It needs Playwright and its browser (Claude Code's cloud sessions have both;
  * elsewhere: npm install --no-save playwright, then npx playwright install chromium). It ends with
@@ -429,6 +429,76 @@ async function table(people) {
 }
 
 /**
+ * Pass the Lie: six turns, each with a bit bent and passed on. In the second lap one of the two lies is
+ * written, and in the last both are; every other one gets by.
+ */
+async function passTheLie() {
+  await tap(/^Play together/);
+  await until((t) => /One phone is enough/.test(t));
+  await wait(900);
+  await tap(/^Pass the Lie/);
+  await until((t) => /LIES FIRST/.test(t));
+  await wait(1200);
+  await shot("pass-hats");
+  await press(/LIES FIRST/);
+  const go = async (says) => {
+    if (!(await until((t) => t.includes(says)))) throw new Error(`${says} never came`);
+    await wait(1200);
+    await press(says);
+  };
+  // The three bits, by what they say.
+  const bits = async (but) => (await page.getByRole("button").evaluateAll((all) => all.map((x) => x.getAttribute("aria-label")).filter(Boolean))).filter((x) => !but.test(x)).slice(-3);
+  const OTHERS = /^(Leave|PASS IT ON|BURN IT|Play Troolies|Look ahead)/;
+  for (let turn = 0; turn < 6; turn++) {
+    await go("NOBODY’S LOOKING");
+    await until((t) => /IT’S ALL TRUE|OUT OF LIES/.test(t));
+    await wait(1200);
+    await shot("pass-bend");
+    const at = turn % 3;
+    const so = (await bits(OTHERS))[at];
+    // (Once it's left all true, and the other one burns a bit of it; and once a lie is believed.)
+    const stays = turn === 3;
+    await (stays ? press("Leave it all true") : tap(so));
+    await wait(600);
+    if (turn === 2) await press("Write my own lie");
+    if (turn === 2 || turn > 3) {
+      const field = page.getByPlaceholder("Your very own lie");
+      // (What's so is no lie, and it says so.)
+      await field.fill(so);
+      await wait(300);
+      if (!/That’s the truth/.test(await words())) problem("the truth passes for a lie:", so);
+      await field.fill(["a goat named Kevin", "my grandma’s basement", "seventeen angry ducks"][turn % 3]);
+      await wait(300);
+      await shot("pass-write");
+      await field.press("Enter");
+      await wait(900);
+    }
+    await shot("pass-bent");
+    await go("PASS IT ON");
+    await go("THAT’S ME");
+    await until((t) => (turn < 2 ? /ONE BIT IS A LIE/ : /ONE LIE, OR NONE/).test(t));
+    await wait(1200);
+    await shot("pass-find");
+    if (turn === 4) await press("It’s all true");
+    else await tap((await bits(OTHERS))[turn % 2 ? (at + 1) % 3 : at]);
+    await go(turn === 4 ? "I BELIEVE YOU" : "BURN IT");
+    const came = ["THAT’S THE LIE", "THAT BIT WAS TRUE", "THAT’S THE LIE", "IT WAS ALL TRUE", "THERE WAS A LIE", "THAT BIT WAS TRUE"][turn];
+    if (!(await until((t) => t.includes(came)))) throw new Error(`${came} never came`);
+    await wait(700);
+    await shot("pass-burned");
+    await until((t) => /MY TURN TO LIE|WHO WON\?/.test(t));
+    await wait(2600);
+    await shot("pass-told");
+    await press(turn < 5 ? "MY TURN TO LIE" : "WHO WON?");
+  }
+  if (!(await until((t) => /THE CROWN GOES TO/.test(t) && /PLAY AGAIN/.test(t) && /\d POINTS?/.test(t)))) throw new Error("nobody got the crown");
+  await wait(2600);
+  await shot("pass-crown");
+  if (!/HALL OF SHAME|NICE TRY/.test(await words()) && height > 600) problem("no lie was framed");
+  console.log("Pass the Lie:", (await words()).match(/THE CROWN GOES TO.*?(\d+ POINTS?( EACH)?)/)?.[1]);
+}
+
+/**
  * A Face-Off: two hands on the phone, one at each end. Either one slaps first, right or wrong, sometimes
  * both at the very same moment, once too soon and once not at all, until somebody has five lights.
  */
@@ -539,6 +609,7 @@ for (let flight = 1; flight <= Number(option("flights", "1")); flight++) {
 const people = Number(option("table", "0"));
 for (const [on, what, go] of [
   [people, "the table", () => table(people)],
+  [process.argv.includes("--pass"), "Pass the Lie", passTheLie],
   [process.argv.includes("--faceoff"), "the Face-Off", faceoff],
 ]) {
   if (!on) continue;

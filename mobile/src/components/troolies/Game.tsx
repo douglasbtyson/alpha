@@ -17,6 +17,7 @@ import { hasFireworks } from "../../lib/troolies/special";
 import { currentProgress, keepProgress, loadProgress, useProgress } from "../../lib/troolies/store";
 import { useToday } from "../../lib/troolies/useToday";
 import { dealFaceOff } from "../../lib/troolies/faceoff";
+import { dealPass } from "../../lib/troolies/pass";
 import { dealTable, heardAtATable, withHeard } from "../../lib/troolies/table";
 import type { Boss, Claim, Story, Topic, Trick } from "../../lib/troolies/types";
 import { dinnerStory, heard, weekToTell, type Told } from "../../lib/troolies/week";
@@ -34,6 +35,7 @@ import { Looks } from "./Looks";
 import { useLater } from "./motion";
 import { MySky } from "./MySky";
 import { Rush } from "./Rush";
+import { PassTheLie } from "./PassTheLie";
 import { Table } from "./Table";
 import { Together } from "./Together";
 import { WarpSky, type SkyHandle } from "./WarpSky";
@@ -51,6 +53,7 @@ type Place =
   | { name: "together" }
   | { name: "table" }
   | { name: "faceoff" }
+  | { name: "pass" }
   /** `news`: how many stories about each topic are new to you. */
   | { name: "where"; news: Untold }
   | { name: "sky"; /** The corner in front. */ to?: Topic }
@@ -102,7 +105,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   // (Told with it, if something here fails.)
   nowAt(place.name);
 
-  const moodOf = (p: Place): Mood => (p.name === "flight" ? (p.run.stops[p.run.at]?.kind ?? "landing") : p.name === "hunt" ? "trio" : p.name === "where" ? "sky" : p.name === "week" ? "looks" : p.name === "together" ? "table" : p.name);
+  const moodOf = (p: Place): Mood => (p.name === "flight" ? (p.run.stops[p.run.at]?.kind ?? "landing") : p.name === "hunt" ? "trio" : p.name === "where" ? "sky" : p.name === "week" ? "looks" : p.name === "together" ? "table" : p.name === "pass" ? "bend" : p.name);
   /** Flies on to another place: what's here rushes past, and the next comes out of the distance. */
   const busy = useRef(false);
   const go = (next: Place, hops = 1) => {
@@ -175,7 +178,8 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   const coming = (flown: string): Next => {
     const day = nextFlight(flown, today);
     const end = endOf(day);
-    return { planet: planetOf(day), boss: end && `${end.first || end.fresh || tagOn(day, end.id) ? billing(end, day) : ""}${end.title}`, today: day === today };
+    const now = day === today ? day : null;
+    return { planet: planetOf(day), boss: end && `${end.first || end.fresh || (now && tagOn(now, end.id)) ? billing(end, now) : ""}${end.title}`, today: Boolean(now) };
   };
   /** What picks the stories, wherever you go between the days' flights. */
   const how = () => ({ met: currentProgress().met, month, rand: Math.random, soon: soon(), today });
@@ -317,12 +321,23 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
       ) : place.name === "where" ? (
         <Where l={l} still={still} news={place.news} open={openFree} onTopic={flyThere} onAnywhere={flyFree} onHome={home} />
       ) : place.name === "together" ? (
-        <Together l={l} still={still} onTable={() => go({ name: "table" }, 1.6)} onFaceOff={() => go({ name: "faceoff" }, 1.6)} onHome={home} />
+        <Together l={l} still={still} onTable={() => go({ name: "table" }, 1.6)} onPass={() => go({ name: "pass" }, 1.6)} onFaceOff={() => go({ name: "faceoff" }, 1.6)} onHome={home} />
       ) : place.name === "faceoff" ? (
         <FaceOff
           l={l}
           still={still}
           deal={() => dealFaceOff(deck, how(), heardAtATable(currentProgress().met))}
+          onHeard={(claims) => keepProgress((p) => withHeard(p, claims, today))}
+          onHop={(times) => sky.current?.hop(times)}
+          onShake={jolt}
+          onHome={home}
+        />
+      ) : place.name === "pass" ? (
+        <PassTheLie
+          l={l}
+          still={still}
+          today={today}
+          deal={(before) => dealPass(deck, how(), heardAtATable(currentProgress().met), before)}
           onHeard={(claims) => keepProgress((p) => withHeard(p, claims, today))}
           onHop={(times) => sky.current?.hop(times)}
           onShake={jolt}

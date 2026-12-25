@@ -1,26 +1,26 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
-import { inTwo, type Layout } from "../../lib/troolies/layout";
+import { inTwo, linesAt, type Layout } from "../../lib/troolies/layout";
 import type { LookId } from "../../lib/troolies/looks";
 import { useListening } from "./Act";
 import { feel } from "./feel";
 import { Pane } from "./Glass";
 import { Close } from "./Hud";
-import { LIE, N, TROO, sciFi, useGrown } from "./look";
+import { KIND_COLOR, LIE, N, TROO, glassOf, sciFi, useGrown } from "./look";
 import { from01, useArrive, useFloat } from "./motion";
 import { Oo, ooWidth } from "./Oo";
 
-/** The two rounds for company: one for a room full of people, and one for two. */
-export function Together({ l, still, onTable, onFaceOff, onHome }: { l: Layout; still: boolean; onTable(): void; onFaceOff(): void; onHome(): void }) {
+/** The rounds for company: one for a room full of people, and two for two. */
+export function Together({ l, still, onTable, onPass, onFaceOff, onHome }: { l: Layout; still: boolean; onTable(): void; onPass(): void; onFaceOff(): void; onHome(): void }) {
   const loaded = useSciFi();
   const listening = useListening();
   const top = l.hud.y + l.hud.h + (l.small ? 12 : 30);
   const room = l.h - Math.max(l.bottom, 14) - (l.small ? 14 : 34) - top;
-  const gap = l.small ? 20 : 30;
-  const h = Math.min(290, (room - gap) / 2);
-  const from = top + Math.max(0, (room - 2 * h - gap) * 0.4);
+  const gap = l.small ? 15 : 24;
+  const h = Math.min(232, (room - 2 * gap) / 3);
+  const from = top + Math.max(0, (room - 3 * h - 2 * gap) * 0.4);
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={listening ? "box-none" : "none"}>
       <Close l={l} label="Back to the start" onPress={onHome} />
@@ -33,21 +33,31 @@ export function Together({ l, still, onTable, onFaceOff, onHome }: { l: Layout; 
         </Text>
       </View>
       <Way l={l} i={0} y={from} h={h} color={LIE} title="LIE TO THE TABLE" line="2 to 8 people. Pass the phone and lie." still={still} onPress={onTable}>
-        <Crowd size={Math.min(h * 0.24, (l.cw - 44) * 0.135)} still={still} />
+        {(art) => <Crowd size={Math.min(h * 0.24, art * 0.47, (l.cw - 44) * 0.135)} still={still} />}
       </Way>
-      <Way l={l} i={1} y={from + h + gap} h={h} color={N.hue.sky} title="FACE-OFF" line="Just the two of you. Slap first, and be right." still={still} onPress={onFaceOff}>
-        <Flat tall={h * 0.5} still={still} />
+      <Way l={l} i={1} y={from + h + gap} h={h} color={KIND_COLOR.bend} title="PASS THE LIE" line="Two of you. Bend a true story, then pass it." still={still} onPress={onPass}>
+        {(art) => <Across size={Math.min(h * 0.24, art * 0.5, (l.cw - 44) * 0.13)} still={still} />}
+      </Way>
+      <Way l={l} i={2} y={from + 2 * (h + gap)} h={h} color={N.hue.sky} title="FACE-OFF" line="Two of you. Slap first, and be right." still={still} onPress={onFaceOff}>
+        {(art) => <Flat tall={Math.min(h * 0.5, art - 10)} still={still} />}
       </Way>
     </View>
   );
 }
 
+const CALLED: Readonly<Record<string, string>> = { "LIE TO THE TABLE": "Lie to the Table", "PASS THE LIE": "Pass the Lie", "FACE-OFF": "Face-Off" };
+
 /** One of them: a glass screen with a picture of how it's played, its name and a line about it. */
-function Way({ l, i, y, h, color, title, line, still, onPress, children }: { l: Layout; i: number; y: number; h: number; color: string; title: string; line: string; still: boolean; onPress(): void; children: ReactNode }) {
+function Way({ l, i, y, h, color, title, line, still, onPress, children }: { l: Layout; i: number; y: number; h: number; color: string; title: string; line: string; still: boolean; onPress(): void; /** Its picture, in the room there is for it (points high). */ children(art: number): ReactNode }) {
   const loaded = useSciFi();
   const v = useArrive(still, 180 + i * 130, 620, true);
   const size = l.small ? 14 : 15.5;
   const grown = useGrown(1.15);
+  const width = (l.cw - 44 - 28) / grown;
+  const said = inTwo(line, width, size);
+  const caps = l.cw < 340 ? 16 : 20;
+  const under = l.small ? 13 : 20;
+  const art = h - 8 - caps * 1.26 - 5 - said.split("\n").reduce((n, x) => n + linesAt(x, width, size), 0) * size * 1.35 * grown - under;
   return (
     <Animated.View style={{ position: "absolute", left: l.left + 22, width: l.cw - 44, top: y, opacity: from01(v, 0, 1), transform: [{ translateY: from01(v, 40, 0, true) }] }}>
       <Pressable
@@ -56,19 +66,19 @@ function Way({ l, i, y, h, color, title, line, still, onPress, children }: { l: 
           onPress();
         }}
         accessibilityRole="button"
-        accessibilityLabel={`${title === "FACE-OFF" ? "Face-Off" : "Lie to the Table"}. ${line}`}
+        accessibilityLabel={`${CALLED[title]}. ${line}`}
         style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.97 : 1 }] })}
       >
         <Pane color={color} solid={0.86} radius={24} pad={0}>
           <View style={{ height: h, alignItems: "center" }}>
             <View pointerEvents="none" style={{ flex: 1, alignSelf: "stretch", alignItems: "center", justifyContent: "center", paddingTop: 8 }}>
-              {children}
+              {children(art)}
             </View>
-            <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 1.1), { color: mix(color, "#ffffff", 0.55), fontSize: l.cw < 340 ? 16 : 20 }]}>
+            <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 1.1), { color: mix(color, "#ffffff", 0.55), fontSize: caps }]}>
               {title}
             </Text>
-            <Text maxFontSizeMultiplier={1.15} style={{ color: "#ffffff", fontSize: size, lineHeight: size * 1.35, fontWeight: "600", textAlign: "center", marginTop: 5, marginBottom: l.small ? 13 : 20, paddingHorizontal: 14 }}>
-              {inTwo(line, (l.cw - 44 - 28) / grown, size)}
+            <Text maxFontSizeMultiplier={1.15} style={{ color: "#ffffff", fontSize: size, lineHeight: size * 1.35, fontWeight: "600", textAlign: "center", marginTop: 5, marginBottom: under, paddingHorizontal: 14 }}>
+              {said}
             </Text>
           </View>
         </Pane>
@@ -92,6 +102,26 @@ function Crowd({ size, still }: { size: number; still: boolean }) {
           <Oo size={i === 1 ? size * 1.16 : size * 0.9} still={still} wear={wear} mood={i === 1 ? "wow" : "calm"} />
         </Animated.View>
       ))}
+    </View>
+  );
+}
+
+/** The two of them, and between them a sentence of three tiles that goes from one to the other, one of them bent. */
+function Across({ size, still }: { size: number; still: boolean }) {
+  const go = useFloat(still, 2100);
+  const [looks] = useState(() => [new Animated.Value(0.8), new Animated.Value(-0.8), new Animated.Value(0.15)] as const);
+  const tile = size * 0.52;
+  const reach = size * 1.05;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: size * 2, paddingTop: size * 0.7 }}>
+      <Animated.View style={{ position: "absolute", left: 0, right: 0, top: size * 0.94, flexDirection: "row", justifyContent: "center", gap: size * 0.1, transform: [{ translateX: go.interpolate({ inputRange: [0, 1], outputRange: [-reach, reach] }) }] }}>
+        {[0, 1, 2].map((i) => {
+          const color = i === 1 ? LIE : KIND_COLOR.bend;
+          return <View key={i} style={{ width: tile * (i === 1 ? 1.15 : 0.95), height: tile, borderRadius: tile * 0.3, borderWidth: 1.3, borderColor: color, backgroundColor: glassOf(color, i === 1 ? 0.6 : 0.3), transform: [{ rotate: i === 1 ? "-9deg" : "0deg" }] }} />;
+        })}
+      </Animated.View>
+      <Oo size={size} still={still} wear="patch" mood="wink" look={{ x: looks[0], y: looks[2] }} />
+      <Oo size={size} still={still} wear="lashes" look={{ x: looks[1], y: looks[2] }} />
     </View>
   );
 }

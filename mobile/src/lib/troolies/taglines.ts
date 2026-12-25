@@ -61,7 +61,8 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 /**
  * The game's one nod to the real thing: how many of your own reviews from the last seven days (`reports`:
  * HQ's list) came back "untrustworthy". It only counts them and never says what they were about, as the phone
- * may be on its way to a friend. With none, it says so once there are three that weren't; null when there's nothing to say.
+ * may be on its way to a friend. With none, it says so when there are three or more and every one of them came back
+ * trustworthy, or mostly; null when there's nothing to say.
  */
 export function realLine(reports: readonly Pick<RecordSummary, "created_at" | "rating" | "demo">[] | null, now: Date): string | null {
   const lately = (reports ?? []).filter((r) => {
@@ -71,7 +72,7 @@ export function realLine(reports: readonly Pick<RecordSummary, "created_at" | "r
   const caught = lately.filter((r) => r.rating === "untrustworthy").length;
   if (caught > 9) return `${caught} real lies in a week. Wow.`;
   if (caught) return `You caught ${caught === 1 ? "a real lie" : `${caught} real lies`} this week.`;
-  return lately.length > 2 ? `${lately.length} reviews, no lies. Suspicious.` : null;
+  return lately.length > 2 && lately.every((r) => r.rating === "trustworthy" || r.rating === "mostly_trustworthy") ? `${lately.length} reviews, no lies. Suspicious.` : null;
 }
 
 /** The line for this visit to the title screen: `visit` counts the day's. `first`: no flight has landed yet. `beat`: your best on the day's planet (week.ts), if there's one to beat. `real`: what `realLine` has to say, the second time in a day. */

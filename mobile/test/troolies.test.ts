@@ -15,6 +15,7 @@ import { answerText, askText, commas, dareOf, flightText, rushText } from "../sr
 import { GLOBE, NEAR_AT, WARP, cornerOf, cornerPose, flickSide, flickUp, labeledYears, leanOf, makeShards, makeShells, nearness, outOfStep, overTurn, pointsPerYear, starAt, starNear, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
 import { DAY_LINES, TAGLINES, realLine, tagline } from "../src/lib/troolies/taglines";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
+import type { OverallRating } from "../src/lib/types";
 import { headlineOf, type Boss, type Claim, type Deck, type Story, type Trio } from "../src/lib/troolies/types";
 import { seeded } from "../src/lib/stars";
 
@@ -1292,12 +1293,15 @@ describe("the line under Troolies' title", () => {
   });
   it("counts what you caught with troonooz itself this week, the second time you come by", () => {
     const now = new Date("2027-03-09T20:00:00Z");
-    const review = (rating: "untrustworthy" | "trustworthy" | "nothing_to_check", daysAgo: number, demo = false) => ({ rating, demo, created_at: new Date(now.getTime() - daysAgo * 86_400_000).toISOString() });
+    const review = (rating: OverallRating, daysAgo: number, demo = false) => ({ rating, demo, created_at: new Date(now.getTime() - daysAgo * 86_400_000).toISOString() });
     const lie = review("untrustworthy", 2);
     expect(realLine([lie, review("trustworthy", 1), review("untrustworthy", 8), review("untrustworthy", 1, true)], now)).toBe("You caught a real lie this week.");
     expect(realLine(many(9, () => lie), now)).toBe("You caught 9 real lies this week.");
     expect(realLine(many(50, () => lie), now)).toBe("50 real lies in a week. Wow.");
     expect(realLine(many(3, () => review("trustworthy", 1)), now)).toBe("3 reviews, no lies. Suspicious.");
+    expect(realLine([review("mostly_trustworthy", 1), ...many(2, () => review("trustworthy", 1))], now)).toBe("3 reviews, no lies. Suspicious.");
+    // (One that's half wrong is no lie, but it isn't "no lies" either.)
+    for (const rating of ["questionable", "mixed", "unverifiable"] as const) expect(realLine([review(rating, 1), ...many(4, () => review("trustworthy", 1))], now)).toBeNull();
     // Nothing lately, or nothing that could be verified: then it's a line like any other.
     for (const none of [null, [], [review("trustworthy", 1)], many(4, () => review("nothing_to_check", 1)), many(4, () => review("untrustworthy", -1))]) expect(realLine(none, now)).toBeNull();
     const real = realLine([lie], now);

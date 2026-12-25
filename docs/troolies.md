@@ -325,8 +325,9 @@ Halloween, the White House raccoon on Thanksgiving, and the day after it, how Bl
 says which day it is, where the week's news says THIS WEEK; a Big One says it on the title screen too ("Tonight: The night Martians
 landed"). It opens the day's Troo or Lies, or is its Pop the Lie or its last Big One; the week's news doesn't push it out, and nothing
 stands in for it. It waits for its day: the daily flights don't use it up in the 24 days before (`waits` in `flight.ts`), and
-Free Flights and Rush leave it alone for three weeks like anything that's coming up. By its day you've often met it, so
-it's told the other way around, or it's the Big One's second round; if you had it less than two weeks ago, the day is an ordinary one. A day with two stories has the
+Free Flights, Rush and the rounds with somebody else leave it alone for the last two (`comingUp`), and so does a rematch, since a
+story had less than two weeks before its day isn't told on it. By its day you've often met it, so
+it's told the other way around, or it's the Big One's second round. A day with two stories has the
 one you haven't had. To add a day, add a line to `DAYS`: a story that's really about that day, by a name people know it by.
 No days of any religion's or party's own story, and none that needs explaining (Easter is about rabbits).
 
@@ -448,6 +449,37 @@ What the table was told is in My Sky afterward, neither right nor wrong, and non
 your streak. A table left with the ✕ goes on where it was (until the app is closed); left after the lie has
 burned, it goes on with the count, so nobody gets three things everybody knows. The iPhone's screen stays on
 while it's open.
+
+## Pass the Lie
+
+For exactly two people and one phone (`pass.ts`, `PassTheLie.tsx`), also from Play Together: what you do to Oo on Lie-day, done to
+the person next to you.
+
+1. **Two hats.** Tap a face for another one, ⇄ to trade places. Whoever is on the left lies first.
+2. **You get a true story in one sentence**, with three bits of it on tiles, while the other one looks away and hums something
+   (`AWAY`: something else to do each turn). A tap turns a bit into a lie: "An asteroid announced in 2022 turned out to be Elon
+   Musk's car." One of the three is dull and gets by ("SNEAKY"), the other two are odd ("BOLD MOVE"), and under it stands what to do
+   with your face: "Now look worried about another bit." (`COACH`)
+3. **The phone goes over.** The other one reads it, asks whatever they like, tries what Oo suggests ("Ask the Pirate to point at
+   the lie.", `GRILLS`), taps the bit they don't believe, and burns it. One try.
+4. The truth drops into its place, the answer card has the whole story, and whoever holds the phone is the next liar.
+
+Everybody lies once a lap, and each lap has something new. On the first there's always one lie, and it's one of Oo's. On the second you
+can **write your own** on any of the tiles, or **leave it all true** and just look guilty; so from then on the other one can say
+"It's all true" as well. On the last lap Oo has no lies left: it's your own words or none, for double. A second game in one
+sitting starts with your own words right away.
+
+**Getting away with it is 2 points, catching it is 1**, and twice that on the last lap. Dead even after three laps, you each tell
+one more ("NOBODY WON. YET."). Then the crown, and under it, in a frame, the best lie in anybody's own words: the **Hall of Shame**
+(or "IT WAS TRUE!", a true story that got burned), with **Stump a friend** to send it to somebody who wasn't there.
+
+A lie you type is put the way the sentence needs it (`neat`: its capital, its quotes, "an" before "octopus"), or the grammar would
+give it away; it's no longer than fits the tile on the smallest iPhone (`LONGEST`, `WIDEST`); and what's true already isn't taken
+for a lie (`isTrue`). When yours gets caught, Oo says what it would have told: "I'd have said “hugs.”"
+
+The sentences are the 43 of Fix the Fib and Your Turn to Lie: none you've heard at a table lately, and none a flight has coming up
+(`dealPass`). What was told is in My Sky afterward, neither right nor wrong; your points and your streak stay as they are. Left with
+the ✕, it goes on where it was, from behind a cover, so nobody sees the other one's lie.
 
 ## Face-Off
 
@@ -730,7 +762,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 - **Nothing pulls you out.** A review that finishes while you play is announced over the game, by the
   same glass notice as elsewhere; HQ, underneath, doesn't open it by itself (`trooliesOpen()` in
   `history.tsx` and `_layout.tsx`). Tapping the notice, a notification or the Share sheet leaves the
-  game, and your place in it is kept. In a Face-Off and at Lie to the Table the notice waits until you've
+  game, and your place in it is kept. In a Face-Off, at Lie to the Table and in Pass the Lie the notice waits until you've
   left the round (`holdNotice` in `lib/newReviews.ts`): it would come up right under the far side's hand, and a table
   passing the phone around needn't read what its owner has had reviewed.
 - **The day's flight is never spoiled**: Free Flight and Rush stay away from the stories in the next
@@ -772,6 +804,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `fishy.ts`, `posts.json`, `picture.ts` | Smells Fishy: the posts, what a tap on each bit of one comes to, and where things go in its picture |
 | `ballpark.ts` | Ballpark: the dial of powers of ten, what counts as close, the swarm, and how a big number is written |
 | `table.ts` | Lie to the Table: the hats, the dares, dealing the turns, the last lap, and everybody's points |
+| `pass.ts` | Pass the Lie: who lies when and with whose lies, what's typed made to fit its sentence, the points, what Oo has to say, and which lie ends up framed |
 | `faceoff.ts` | Face-Off: whose light it is, how long there is to read, which claims are dealt, where everything goes on half a phone, and what each side is told |
 | `days.ts` | Each day's planet: its name, its route, and what's said of it (what it changes is in `game.ts`) |
 | `special.ts` | The few days of the year with fireworks, and April 1 |
@@ -811,6 +844,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `Where.tsx`, `Hunt.tsx` | Where a free flight goes, and a hunt |
 | `Rush.tsx`, `RushEnd.tsx`, `clock.ts`, `MySky.tsx`, `Drawing.tsx`, `Looks.tsx` | Rush, its end and its clock, My Sky and the pictures in it, and Oo's looks |
 | `Table.tsx`, `TableTurn.tsx`, `TableEnd.tsx`, `TableBits.tsx` | Lie to the Table: the hats and whose turn it is; a turn, from the card for one pair of eyes to who fell for it; the last lap and the crown; and what they share |
+| `PassTheLie.tsx`, `PassTurn.tsx`, `PassFrame.tsx`, `Pass.tsx` | Pass the Lie: the hats and how it goes; bending a sentence and finding the lie in it; the framed one under the crown; and the cover the phone is handed over with, which Lie to the Table has too |
 | `Together.tsx`, `FaceOff.tsx`, `FaceOffEnd.tsx` | What there is to play with somebody else; a Face-Off, both halves of it; and its score, with the stories to read |
 | `Oo.tsx`, `Wear.tsx`, `NewLooks.tsx` | Oo, what it wears, and a new look being earned |
 | `Glass.tsx`, `Portal.tsx`, `Bubble.tsx`, `Beams.tsx`, `Burst.tsx`, `BigType.tsx`, `Night.tsx`, `TopFade.tsx`, `WarpSky.tsx` | What it's all made of |
@@ -828,7 +862,7 @@ node scripts/troolies/preview.mjs <folder>            # the game as a web page, 
 node scripts/troolies/preview.mjs <folder> --debug    # the same, held to what an iPhone accepts
 node scripts/troolies/robot.mjs <folder>              # plays a whole flight in it, with pictures of every screen
 node scripts/troolies/robot.mjs <folder> --day=2027-01-04 --size=375x667    # as if it were that day, on that size of phone
-node scripts/troolies/robot.mjs <folder> --table=4 --faceoff    # and then a round of Lie to the Table, with four people, and a Face-Off
+node scripts/troolies/robot.mjs <folder> --table=4 --pass --faceoff    # and then a round of Lie to the Table, with four people, a Pass the Lie, and a Face-Off
 node scripts/troolies/robot.mjs <folder> --text=1.25  # with text as large as an iPhone set to larger text would draw it
 ```
 
@@ -1062,6 +1096,18 @@ year held up, no sentence gave its year away, and sixteen of them were made plai
 bit, "the Sun's writer" on a card about the Moon, an umpire who seemed to have fired the catcher, seven million points nobody
 had explained, and three sentences that fit another year as well (ghost pictures went to court in Paris too, in 1875), which now
 say where it was.
+
+**Two players of Pass the Lie**, a couple (34 and 36) with one phone between them, had two games of its first version, in which there
+always was a lie, and gave it 7 out of 10 each. The good parts: their own lies were "the better part by a mile", Oo's ideas for
+questioning somebody started nearly every conversation, and "Fish can't reach the button" got quoted. The bad part: all twelve lies
+were caught, both games ended 4 to 4, and the last screen asked "Who won?" and had nobody to name. "'I swear I didn't change
+anything' is the bluff I wanted all night." Hence leaving it all true, two points for getting away with it, one more lie each when
+it's even, and your own words from the start the second time.
+
+**One more bug hunter**, on the thirteen days and the forty Time Warps, flew ten years of days and found six things, all fixed, each
+with a test: a Free Flight or a Rush one to two weeks before a day could use up its story, and so could a rematch; a flight to a hidden Ballpark
+could carry the Time Warp that tells its number; the night before October 30 it already said "Tonight"; VoiceOver called the first two
+questions of those Big Ones the deciding ones; and "3 reviews, no lies" was said of three questionable ones too.
 
 ## Open questions and ideas
 

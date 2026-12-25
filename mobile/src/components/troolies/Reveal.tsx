@@ -312,7 +312,7 @@ export function Reveal({
             <BigType text={stamp} size={size} color={color} />
           </Animated.View>
           <Animated.View style={{ marginTop: 6, opacity: rest }}>
-            <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityLabel={[you, truth?.text, word, points > 0 ? `${commas(points)} points.` : null, says ? `Oo says: ${says}` : null].filter(Boolean).join(" ")} style={{ color: N.text, fontSize: 15.5, fontWeight: "700" }}>
+            <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityLabel={[you, truth?.text, word, points > 0 ? `${commas(points)} ${points === 1 ? "point" : "points"}.` : null, says ? `Oo says: ${says}` : null].filter(Boolean).join(" ")} style={{ color: N.text, fontSize: 15.5, fontWeight: "700" }}>
               {you ? `${you} ` : null}
               {truth ? <Text style={{ color: truth.troo ? TROO : LIE, fontWeight: "900" }}>{truth.text} </Text> : null}
               {word ? unstranded(word) : null}

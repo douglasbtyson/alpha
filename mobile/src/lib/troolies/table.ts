@@ -339,12 +339,13 @@ export function toldBy(t: Turn, own = false, doubted: number | null = null): Cla
   return pick?.troo ? pick : t.claims.filter((c) => c.troo).sort((a, b) => soundsLike(a) - soundsLike(b))[0]!;
 }
 
-/** A turn, told: who had the phone, who fell for it, whether they did what Oo dared them to, and whether it counts double. */
+/** A turn, told: who had the phone, who fell for it, whether they did what Oo dared them to, and whether it counts double; `sly`: whether fooling somebody pays twice what not being fooled does (Pass the Lie). */
 export interface Told {
   liar: number;
   fell: readonly number[];
   dared?: boolean;
   twice?: boolean;
+  sly?: boolean;
 }
 
 /** What a turn is worth to everybody: a point for each one fooled, and for each who wasn't; double on the last lap of a table that began with a script. */
@@ -371,7 +372,7 @@ export function scores(people: number, told: readonly Told[]): Score[] {
       const each = t.twice ? 2 : 1;
       if (t.liar === i) {
         s.fooled += t.fell.length;
-        s.points += t.fell.length * each + (t.dared ? 1 : 0);
+        s.points += t.fell.length * each * (t.sly ? 2 : 1) + (t.dared ? 1 : 0);
       } else if (t.fell.includes(i)) s.fell += 1;
       else {
         s.caught += 1;

@@ -142,9 +142,21 @@ export function wordWidth(text: string): number {
 /** The size at which a line of its capitals, flat and `apart` points from each other, fits its room: `size`, or as much smaller as it takes. */
 export const capsSize = (text: string, width: number, size: number, apart: number) => Math.min(size, (width - apart * text.length) / [...text].reduce((n, c) => n + (WIDE[c] ?? 0.83), 0));
 
+/** The letters that are a good deal wider than the rest, for a line that has little else: somebody's own words may be all W's. */
+const BROAD: Record<string, number> = { W: 1.07, M: 0.95, m: 0.93, w: 0.86, "@": 1.05, "%": 0.98, "—": 1.05, "…": 1.05 };
+/** How wide a character really is, about: an emoji, or one of those written on a square, takes more than a letter; what only changes the one before it, nothing. */
+function broad(c: string): number {
+  const at = c.codePointAt(0)!;
+  if (at === 0x200d || (at >= 0xfe00 && at <= 0xfe0f) || (at >= 0x1f3fb && at <= 0x1f3ff)) return 0;
+  if (at >= 0x2190) return (at >= 0x3000 && at <= 0x9fff) || (at >= 0xac00 && at <= 0xd7a3) ? 1.08 : 1.36;
+  return BROAD[c] ?? (/[A-Z]/.test(c) ? 0.74 : c === " " ? 0.24 : 0.45);
+}
+
 /** About how wide a line is in the iPhone's own heavy lettering, in shares of its size: a little more than it takes, so what's sized by it always fits. */
 export function lineWidth(text: string): number {
-  return [...text].reduce((n, c) => n + (c === " " ? 0.27 : /[.,:;’'!|]/.test(c) ? 0.32 : /[A-Z×]/.test(c) ? 0.76 : 0.61), 0);
+  const all = [...text];
+  const usual = all.reduce((n, c) => n + (c === " " ? 0.27 : /[.,:;’'!|]/.test(c) ? 0.32 : /[A-Z×]/.test(c) ? 0.76 : 0.61), 0);
+  return Math.max(usual, all.reduce((n, c) => n + broad(c), 0));
 }
 
 /** Lettering a step or two lighter than that is about this much narrower. */
@@ -191,6 +203,9 @@ export function saidIn(text: string, width: number, height: number, sizes: reado
 
 /** The size at which a line fits its room: `size`, or as much smaller as it takes, down to `least`. (An iPhone can shrink a line by itself; a browser cuts it off.) */
 export const lineSize = (text: string, width: number, size: number, least: number) => Math.max(least, Math.min(size, width / lineWidth(text)));
+
+/** The size at which each of a text's own lines fits its room. */
+export const linesSize = (text: string, width: number, size: number, least: number) => Math.min(...text.split("\n").map((line) => lineSize(line, width, size, least)));
 
 /** The size at which a few words can go on as many lines as they like with none of them cut in two: `size`, or as much smaller as the longest word takes, down to `least`. */
 export const wordsSize = (text: string, width: number, size: number, least: number) => Math.max(least, Math.min(size, width / Math.max(...text.split(/[\s-]+/).map(lineWidth))));

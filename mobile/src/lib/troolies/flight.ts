@@ -4,7 +4,7 @@
  * stories you haven't seen first, then ones you missed. No React Native imports, so it is unit-tested.
  */
 import { seeded } from "../stars";
-import { ahead, occasionOn } from "./calendar";
+import { ahead, occasionOn, tagOn } from "./calendar";
 import { DAY_PLANETS, EGG_FOR, FISHY_FOR, ROUTE, planetOf, planetsSeen, routeOf, stopsOf, weekday, type PlanetId } from "./days";
 import { flipped, secondRound, storiesOf, storyOf } from "./deck";
 import { toldBy } from "./eggs";
@@ -359,7 +359,7 @@ export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims"
   const opens = its?.kind === "claim" ? [its, ...news] : news;
   const claims = mixed([...opens, ...turn(own, "claim", (a, b) => a.troo === b.troo, undefined, flipped).slice(opens.length)], () => {
     // (One you haven't had, if there is one, or else from longest ago.)
-    const always = own.filter((s) => !s.months && !waits(s));
+    const always = own.filter((s) => !s.months && !waits(s) && !told(s));
     const all = dealt(always, n, always.length, "spare").map((s) => ({ s: times(s) % 2 === 1 ? flipped(s) : s, since: ago(s) }));
     return all.sort((a, b) => b.since - a.since).map((x) => x.s);
   });
@@ -439,14 +439,14 @@ export function fliesOn(deck: Deck, id: string, today: string, met: Record<strin
 /** The day whose flight comes after the one of `flown`: the next, or today's when that one was landed later. */
 export const nextFlight = (flown: string, today: string) => (dayAfter(flown) < today ? today : dayAfter(flown));
 
-/** The stories of today's flight and the ones coming up, each with how many days until it flies; for a Ballpark or a Time Warp, the story that tells its number too, for a Chicken or Egg the one it's in place of and, for the next week, the two that tell its years, and for a Smells Fishy the one it's in place of too. */
+/** The stories of today's flight and the ones coming up, each with how many days until it flies; for a Ballpark or a Time Warp, the story that tells its number too, for a Chicken or Egg the one it's in place of and, for the next week, the two that tell its years, and for a Smells Fishy the one it's in place of too. A story whose own day it is (calendar.ts) is needed unheard for two weeks by then, so all that time it counts as one of the next week's. */
 export function comingUp(deck: Deck, day: string, met: Record<string, Met | undefined> = {}, days: number = KEEP): Map<string, number> {
   const soon = new Map<string, number>();
   let on = day;
   for (let i = 0; i < days; i++, on = dayAfter(on)) {
     for (const s of dailyFlight(deck, on, null, met)) {
       const ids = s.kind === "eggs" ? [...(i < AHEAD ? numberTold(s) : [s.id]), ...(s.instead ? numberTold(s.instead) : [])] : s.kind === "fishy" ? [s.id, ...(s.instead ? [s.instead.id] : [])] : numberTold(s);
-      for (const id of ids) if (!soon.has(id)) soon.set(id, i);
+      for (const id of ids) if (!soon.has(id)) soon.set(id, i < LATELY && tagOn(on, id) ? Math.min(i, AHEAD - 1) : i);
     }
   }
   return soon;
@@ -509,13 +509,15 @@ const REMATCH_AFTER = 3;
  * way has the answer of the one whose seat it takes, so about half of them are turned around: it's the
  * story you need to have kept, not which button it was. (Said beforehand, "This one got you" was as good
  * as the answer.) The one it takes the place of stays new to you, for another day. It never takes the last
- * Troo or Lie's seat, nor that of the week's news or of a story for the time of year.
+ * Troo or Lie's seat, nor that of the week's news or of a story for the time of year; and one whose own
+ * day is coming (calendar.ts) has its rematch then.
  */
 export function withRematch(dealt: readonly Story[], deck: Deck, { met, day, flights }: { met: Record<string, Met | undefined>; day: string; flights: number }): Story[] {
   if (flights < REMATCH_FROM) return [...dealt];
   const aboard = new Set(dealt.flatMap(numberTold));
   const since = (s: Claim) => met[s.id]!.last;
-  const due = deck.claims.filter((s) => isRematch(met[s.id], day) && daysBetween(since(s), day) >= REMATCH_AFTER && inSeason(s, monthOf(day)) && !aboard.has(s.id)).sort((a, b) => (since(a) < since(b) ? -1 : since(a) > since(b) ? 1 : 0));
+  const waits = ahead(day, RESTED).flatMap(({ ids }) => ids);
+  const due = deck.claims.filter((s) => isRematch(met[s.id], day) && daysBetween(since(s), day) >= REMATCH_AFTER && inSeason(s, monthOf(day)) && !aboard.has(s.id) && !waits.includes(s.id)).sort((a, b) => (since(a) < since(b) ? -1 : since(a) > since(b) ? 1 : 0));
   const [again] = due;
   const seats = dealt.flatMap((s, i) => (s.kind === "claim" ? [{ s, i }] : [])).slice(0, -1).filter(({ s }) => !s.fresh && !s.months);
   // (Another seat from day to day, so where it sits doesn't say so either.)
@@ -555,7 +557,7 @@ export function freeFlight(deck: Deck, { planet = null, day, hidden, ...how }: P
   const aboard = new Set(hidden ? numberTold(hidden) : []);
   const told = today ? justTold(deck, met, today, AHEAD) : () => false;
   const lately = (s: Story) => told(s) || (s.kind === "guess" && Boolean(today && met[s.id] && daysBetween(met[s.id]!.last, today) < AHEAD));
-  const open = <T extends Story>(list: readonly T[]) => list.filter((s) => inSeason(s, month) && !spoils(s, soon) && (s === hidden || !aboard.has(s.id)));
+  const open = <T extends Story>(list: readonly T[]) => list.filter((s) => inSeason(s, month) && !spoils(s, soon) && (s === hidden || !numberTold(s).some((id) => aboard.has(id))));
   const free = <T extends Story>(list: readonly T[]) => open(list).filter((s) => s === hidden || !lately(s));
   const pick = <T extends Story>(list: readonly T[], kind: StopKind): T[] => {
     const need = stopsOf(planet, kind);

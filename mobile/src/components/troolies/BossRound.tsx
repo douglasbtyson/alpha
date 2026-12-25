@@ -575,7 +575,8 @@ function Armed({ l, loaded, still, dud, onTake }: { l: RoundProps<Boss>["l"]; lo
 /** What's at stake with this question, and which one it is: a light for each, gold where you hit it and violet where it threw you off. */
 function Head({ marks, step, title, gold, loaded }: { marks: readonly boolean[]; step: number; title: string; gold: boolean; loaded: boolean }) {
   return (
-    <View accessible accessibilityLabel={`${title === "THE BIG ONE" ? "The Big One" : title === "ROUND TWO" ? "Round two" : title === "BIG NEWS" ? "Big news" : title === "TRUTH BOMB ARMED" ? "The truth bomb is armed" : "This one decides"}. Question ${step + 1} of ${SCORE.bossAsks}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+    // (In small letters, or VoiceOver may spell it.)
+    <View accessible accessibilityLabel={`${title === "THE BIG ONE" ? "The Big One" : title === "TRUTH BOMB ARMED" ? "The truth bomb is armed" : title.charAt(0) + title.slice(1).toLowerCase()}. Question ${step + 1} of ${SCORE.bossAsks}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
       <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4), { marginBottom: 0 }, gold ? { color: GOLD } : null]}>
         {title}
       </Text>

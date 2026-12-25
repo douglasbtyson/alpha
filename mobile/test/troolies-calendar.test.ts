@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ahead, easter, occasionOn, tagOn } from "../src/lib/troolies/calendar";
-import { BUILT_IN, storyOf } from "../src/lib/troolies/deck";
-import { FIRST_DAY, comingUp, dailyFlight, dayAfter, daysBetween, inSeason, known, monthOf, numberTold, withRematch, type Met } from "../src/lib/troolies/flight";
+import { seeded } from "../src/lib/stars";
+import { BUILT_IN, storiesOf, storyOf } from "../src/lib/troolies/deck";
+import { FIRST_DAY, comingUp, dailyFlight, dayAfter, daysBetween, freeFlight, inSeason, known, monthOf, numberTold, spoils, withRematch, type Met } from "../src/lib/troolies/flight";
 import type { Run } from "../src/lib/troolies/game";
 import { landingLine } from "../src/lib/troolies/landings";
 import { billing } from "../src/lib/troolies/lines";
@@ -45,6 +46,8 @@ describe("the days with a story of their own", () => {
     expect(billing(boss, "2027-07-20")).toBe("On this day: ");
     expect(billing({ ...boss, first: boss }, "2027-07-20")).toBe("On this day: ");
     expect(billing(boss, "2027-07-21")).toBe("The Big One: ");
+    // (The day before, it's not "Tonight" yet.)
+    expect(billing(boss, null)).toBe("The Big One: ");
     const run = { mode: "daily", day: "2027-02-14", stops: [], marks: [{ kind: "claim", ok: false, points: 0, id: "x" }, { kind: "claim", ok: false, points: 0, id: "y" }], starred: [], asked: [], tips: [], lit: [true, false, false] } as unknown as Run;
     expect(landingLine(run, 3)).toBe("Touchdown.");
     expect(landingLine({ ...run, mode: "free" }, 3)).not.toBe("Touchdown.");
@@ -126,5 +129,29 @@ describe("a flight on a day with a story of its own", () => {
     };
     for (const day of special.slice(0, 13)) expect(its(day, dailyFlight(BUILT_IN, day, fresh, {})).length, day).toBe(1);
     expect(comingUp(BUILT_IN, "2027-01-30").get("groundhog-coin-flip")).toBe(3);
+  });
+  /** `n` days before `day`. */
+  const before = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+  /** Somebody who has met everything, the days' own stories longest ago of all: that's what a Rush and a free flight look for first. */
+  const veteran = (day: string): Record<string, Met> => Object.fromEntries(storiesOf(BUILT_IN).map((s, i) => [s.id, { n: 2, ok: 2, last: before(day, special.some((d) => occasionOn(d)!.ids.includes(s.id)) ? 190 : 60 + (i % 90)) }]));
+  it("has it to itself for all of the two weeks it has to go unheard", () => {
+    for (const day of special.slice(0, 13)) {
+      const met = veteran(day);
+      const [own] = its(day, dailyFlight(BUILT_IN, day, null, met));
+      expect(own, day).toBeDefined();
+      for (const n of [13, 8]) {
+        const today = before(day, n);
+        const soon = comingUp(BUILT_IN, today, met, 14);
+        expect(spoils(own!, soon), `${own!.id}, ${n} days before ${day}`).toBe(true);
+        for (let seed = 0; seed < 3; seed += 1) expect(freeFlight(BUILT_IN, { met, month: monthOf(today), rand: seeded(seed), soon, today }).map((s) => s.id)).not.toContain(own!.id);
+      }
+    }
+    // Two weeks before, it's anybody's: it has had its rest by then.
+    expect(spoils(storyOf(BUILT_IN, "war-of-the-worlds")!, comingUp(BUILT_IN, "2027-10-16", veteran("2027-10-30")))).toBe(false);
+  });
+  it("has its rematch on its day, too, and not in the weeks before", () => {
+    const met = { "white-house-raccoon": { n: 1, ok: 0, last: "2027-11-08" } };
+    const on = (day: string) => withRematch(dailyFlight(BUILT_IN, day, null, met), BUILT_IN, { met, day, flights: 20 }).filter((s) => s.id === "white-house-raccoon").length;
+    expect(["2027-11-15", "2027-11-22", "2027-11-24", "2027-11-25"].map(on)).toEqual([0, 0, 0, 1]);
   });
 });

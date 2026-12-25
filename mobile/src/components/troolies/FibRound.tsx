@@ -182,7 +182,7 @@ export function FibRound({ story, l, still, hint, last, locked, onLock, onAnswer
                       </Animated.View>
                     ) : (
                       // (What's so is a tile of its own: it drops into its place.)
-                      <Tile key={`${done?.ok && b.bit === fib ? "so" : "bit"}${b.bit}${b.split ?? ""}`} bite={b} whole={parts[b.bit]!.fib && !done?.ok ? parts[b.bit]!.fib! : parts[b.bit]!.text} size={fits.size} state={stateOf(b.bit)} nth={parts.slice(0, b.bit).filter((p) => p.bit).length} still={still} dim={words} late={!caught} disabled={done !== null || b.bit === missed} onPress={(tile) => fire(b.bit!, tile)} onTouch={(x) => (still ? undefined : glide(lookX, x, 160).start())} l={{ cx: l.cx, cw: l.cw }} />
+                      <FibTile key={`${done?.ok && b.bit === fib ? "so" : "bit"}${b.bit}${b.split ?? ""}`} bite={b} whole={parts[b.bit]!.fib && !done?.ok ? parts[b.bit]!.fib! : parts[b.bit]!.text} size={fits.size} state={stateOf(b.bit)} nth={parts.slice(0, b.bit).filter((p) => p.bit).length} still={still} dim={words} late={!caught} disabled={done !== null || b.bit === missed} onPress={(tile) => fire(b.bit!, tile)} onTouch={(x) => (still ? undefined : glide(lookX, x, 160).start())} l={{ cx: l.cx, cw: l.cw }} />
                     ),
                   )}
                 </View>
@@ -199,10 +199,10 @@ export function FibRound({ story, l, still, hint, last, locked, onLock, onAnswer
   );
 }
 
-type TileState = "wait" | "shot" | "true" | "caught" | "fixed" | "rest";
+type TileState = "wait" | "bent" | "picked" | "shot" | "true" | "caught" | "fixed" | "rest";
 
 /** One bit of the sentence, on a raised slab of glass: it rises up out of the page when its turn comes, and sinks when it's pressed. */
-function Tile({ bite, whole, size, state, nth, still, dim, late, disabled, onPress, onTouch, l }: { bite: Bite; whole: string; size: number; state: TileState; /** Which of the sentence's tiles it is, from 0. */ nth: number; still: boolean; dim: Animated.Value; /** Nobody caught it: it gives itself away a moment after your last tap. */ late: boolean; disabled: boolean; onPress(tile: RefObject<ComponentRef<typeof View> | null>): void; /** A finger comes down on it: how far to the side Oo has to look (-1 to 1). */ onTouch(x: number): void; l: { cx: number; cw: number } }) {
+export function FibTile({ bite, whole, size, state, nth, still, dim, late, disabled, hint, onPress, onTouch, l }: { bite: Bite; whole: string; size: number; state: TileState; /** Which of the sentence's tiles it is, from 0. */ nth: number; still: boolean; dim: Animated.Value; /** Nobody caught it: it gives itself away a moment after your last tap. */ late: boolean; disabled: boolean; /** What a tap does, when it isn't to say that this is the lie. */ hint?: string; onPress(tile: RefObject<ComponentRef<typeof View> | null>): void; /** A finger comes down on it: how far to the side Oo has to look (-1 to 1). */ onTouch(x: number): void; l: { cx: number; cw: number } }) {
   const me = useRef<ComponentRef<typeof View>>(null);
   const rise = useArrive(still, state === "wait" ? 620 + nth * 130 : 0, 460, true);
   const bob = useFloat(still, 2600 + nth * 340, nth * 400);
@@ -211,16 +211,17 @@ function Tile({ bite, whole, size, state, nth, still, dim, late, disabled, onPre
   const flat = useRef(new Animated.Value(state === "rest" ? 1 : 0)).current;
   const thick = Math.max(3, Math.round(size * 0.17));
   useEffect(() => {
-    if ((state === "true" || state === "caught") && !still) {
+    if ((state === "true" || state === "caught" || state === "bent") && !still) {
       jolt.setValue(1);
       bounce(jolt, 0, 3, 260, state === "caught" && late ? 380 : 0).start();
     }
     // Once it's settled, the ones it wasn't about sink back into the page.
     if (state === "rest") glide(flat, 1, still ? 1 : 360).start();
   }, [state, jolt, flat, still]); // eslint-disable-line react-hooks/exhaustive-deps
-  const color = state === "true" ? TROO : state === "caught" ? LIE : state === "fixed" ? GOLD : COLOR;
+  const color = state === "true" ? TROO : state === "caught" || state === "bent" ? LIE : state === "fixed" ? GOLD : COLOR;
   const gold = state === "fixed";
-  const strong = state === "true" || state === "caught" || gold;
+  const picked = state === "picked";
+  const strong = state === "true" || state === "caught" || state === "bent" || gold || picked;
   const round = size * 0.4;
   const [open, shut] = [round, 3];
   const corners = { borderTopLeftRadius: bite.split === "end" ? shut : open, borderBottomLeftRadius: bite.split === "end" ? shut : open, borderTopRightRadius: bite.split === "start" ? shut : open, borderBottomRightRadius: bite.split === "start" ? shut : open };
@@ -249,9 +250,9 @@ function Tile({ bite, whole, size, state, nth, still, dim, late, disabled, onPre
       disabled={disabled}
       accessible={bite.split !== "end"}
       accessibilityRole="button"
-      accessibilityLabel={state === "true" ? `${whole}: true` : whole}
-      accessibilityHint={disabled ? undefined : "Says this bit is the lie"}
-      accessibilityState={{ disabled }}
+      accessibilityLabel={state === "true" ? `${whole}: true` : state === "bent" ? `${whole}, bent` : whole}
+      accessibilityHint={disabled ? undefined : (hint ?? "Says this bit is the lie")}
+      accessibilityState={{ disabled, selected: picked }}
       hitSlop={{ top: 3, bottom: 5, left: 4, right: 4 }}
     >
       <Animated.View style={{ opacity: fade }}>
@@ -266,7 +267,7 @@ function Tile({ bite, whole, size, state, nth, still, dim, late, disabled, onPre
                 // (Only its outline is left once it's settled: the room around its words needs a reason.)
                 opacity: from01(flat, 1, 0.3),
                 borderWidth: 1.4,
-                borderColor: gold ? mix(GOLD, "#ffffff", 0.4) : withAlpha(color, strong ? 1 : 0.85),
+                borderColor: gold ? mix(GOLD, "#ffffff", 0.4) : picked ? "#ffffff" : withAlpha(color, strong ? 1 : 0.85),
                 backgroundColor: gold ? GOLD : glassOf(color, strong ? 0.42 : 0.3),
                 backgroundImage: `linear-gradient(174deg, rgba(255, 255, 255, ${gold ? 0.5 : 0.24}) 0px, rgba(255, 255, 255, 0.05) ${Math.round(size * 0.8)}px, rgba(255, 255, 255, 0) ${Math.round(size * 1.3)}px)`,
                 boxShadow: `0px 0px ${strong ? 18 : 9}px ${withAlpha(color, strong ? 0.7 : 0.32)}`,

@@ -55,6 +55,16 @@ describe("a year another story tells", () => {
       }
     }
   });
+  it("isn't on a flight to a hidden Ballpark, or a Chicken or Egg, that has the same story to tell", () => {
+    const shared = [...BUILT_IN.guesses, ...BUILT_IN.eggs].filter((g) => told.some((w) => numberTold(g).includes(w.of!)));
+    expect(shared.length).toBeGreaterThan(5);
+    for (const hidden of shared) {
+      for (let n = 0; n < 40; n += 1) {
+        const flight = freeFlight(BUILT_IN, { met: {}, month: 4, rand: seeded(n), hidden });
+        expect(flight.filter((s) => s !== hidden && numberTold(s).some((id) => numberTold(hidden).includes(id))).map((s) => `${s.id} with ${hidden.id}, ${n}`)).toEqual([]);
+      }
+    }
+  });
   it("isn't given away by a free flight in the days before, or the other way around", () => {
     const at = flights.findIndex((f) => f.some((s) => isWarp(s) && s.of));
     const w = flights[at]!.find((s): s is Warp => isWarp(s) && Boolean(s.of))!;

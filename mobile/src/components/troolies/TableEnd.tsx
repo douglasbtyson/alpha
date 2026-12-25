@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
@@ -64,6 +64,9 @@ export function LastLap({ l, still, hats, all, onLap, onCrown, onLeave }: { l: L
   );
 }
 
+/** How far up a crown goes on somebody's hat (in shares of an eye): it hangs over a propeller, or that couldn't be seen. */
+const perch = (id: Hat["id"]) => upOf(id) + (id === "beanie" ? 0.17 : 0);
+
 /** How it's told who won (ms): when the first place is told, how long from one to the next (with few of you, and with many), and the breath held before the crown comes down. */
 const REVEAL = { from: 650, few: 720, many: 430, breath: 900, dropMs: 460 };
 
@@ -72,7 +75,7 @@ const REVEAL = { from: 650, few: 720, many: 430, breath: 900, dropMs: 460 };
  * stage; and then it comes down on whoever has the most, with a word on the biggest liar and on whoever
  * believes everything.
  */
-export function Crowned({ l, still, hats, all, onAgain, onHome }: { l: Layout; still: boolean; hats: readonly Hat[]; all: readonly Score[]; onAgain(): void; onHome(): void }) {
+export function Crowned({ l, still, hats, all, foot, onAgain, onHome }: { l: Layout; still: boolean; hats: readonly Hat[]; all: readonly Score[]; /** Something to remember it by, in the room that's left over the buttons (`top` and `height`, in points). */ foot?: (top: number, height: number) => ReactNode; onAgain(): void; onHome(): void }) {
   const loaded = useSciFi();
   const later = useLater();
   const s = l.small;
@@ -110,10 +113,10 @@ export function Crowned({ l, still, hats, all, onAgain, onHome }: { l: Layout; s
   // (A crown each when they're level, however many there are.)
   const many = kings.length;
   const eye = Math.min((s ? 50 : 68) * (many > 1 ? 0.84 : 1), (l.cw - 30) / many / ooWidth(1.12));
-  const up = Math.max(0.2, ...kings.map((i) => upOf(hats[i]!.id)));
+  const up = Math.max(0.2, ...kings.map((i) => perch(hats[i]!.id)));
   const tall = Math.ceil(hats.length / 2) * (s ? 54 : 74);
   // (With few of you the list is short: it all sits lower on a tall phone.)
-  const top = l.hud.y + (s ? 12 : 26) + (s ? 0 : Math.max(0, Math.min(70, (l.next.y - l.hud.y - 400 - tall) * 0.45)));
+  const top = l.hud.y + (s ? 12 : 26) + (s ? 0 : Math.max(0, Math.min(70, (l.next.y - l.hud.y - 400 - tall - (foot ? 190 : 0)) * 0.45)));
   const ooY = top + 26 + eye * up + (s ? 26 : 36);
   const apart = Math.min((l.cw - 30) / many, ooWidth(eye) * 1.45);
   const own = kings.map((i) => hats[i]!.name.toUpperCase());
@@ -157,7 +160,7 @@ export function Crowned({ l, still, hats, all, onAgain, onHome }: { l: Layout; s
                     <Oo size={eye} still={still} wear={hats[i]!.id} mood="wink" />
                   </Pop>
                 </View>
-                <Text allowFontScaling={false} style={{ position: "absolute", left: x - 40, width: 80, top: ooY - eye * (upOf(hats[i]!.id) + 0.57), fontSize: Math.min(40, eye * 0.62), lineHeight: Math.min(48, eye * 0.76), textAlign: "center", transform: [{ rotate: "-6deg" }] }}>
+                <Text allowFontScaling={false} style={{ position: "absolute", left: x - 40, width: 80, top: ooY - eye * (perch(hats[i]!.id) + 0.57), fontSize: Math.min(40, eye * 0.62), lineHeight: Math.min(48, eye * 0.76), textAlign: "center", transform: [{ rotate: "-6deg" }] }}>
                   👑
                 </Text>
               </View>
@@ -217,6 +220,11 @@ export function Crowned({ l, still, hats, all, onAgain, onHome }: { l: Layout; s
           );
         })}
       </View>
+      {foot && on ? (
+        <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { opacity: rest }]}>
+          {foot(list + rows * (rowH + 8), l.next.y - (s ? 12 : 24) - list - rows * (rowH + 8))}
+        </Animated.View>
+      ) : null}
       <Animated.View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y, flexDirection: "row", gap: 12, opacity: rest }}>
         <GlassButton title="FLY HOME" quiet disabled={!armed} onPress={onHome} style={{ flex: 0.8 }} />
         <GlassButton title="PLAY AGAIN" disabled={!armed} onPress={onAgain} style={{ flex: 1 }} />
