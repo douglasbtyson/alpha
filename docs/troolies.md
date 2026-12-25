@@ -128,23 +128,41 @@ Flying on all seven days earns Oo a ring like Saturn's.
 For a room full of people and one phone (`table.ts`, `Table.tsx`): two to eight of you, from the pill
 under the three spheres on the title screen, there once you've flown a flight.
 
-1. **Everybody picks a hat**, one of Oo's looks: you're the Pirate, the Clown, or on Christmas Eve, Santa.
+1. **Everybody picks a hat**, one of Oo's looks: you're the Pirate, the Clown, or on Christmas Eve, the Elf.
    No names to type.
-2. **The phone goes to the Pirate**, who sees three things on one subject, two troo and one lie, and holds a
-   button to see which is the lie; it only shows while it's held. Oo says how to read them: "Read them like
-   a movie trailer.", "Whisper one. Don't say why."
-3. **All three are read out loud**, with a straight face. Three, two, one: fingers up, for the one you don't
-   believe. Oo burns the lie, with the phone turned to the table.
-4. **Who fell for it?** Tap their hats. Then the true story, and what's behind the two true ones, and the
-   phone goes on.
-5. **The biggest liar gets the crown**, and whoever was hardest to fool gets a mention. Two people lie three
-   times each, three people twice, four or more once (`lapsFor`), and Play Again deals new ones.
+2. **The phone goes to the Pirate**, and a card for their eyes only says which of the three things is the
+   lie, and what Oo dares them to do as they read: "Nod wisely after each one.", "Whisper one. Don't say
+   why." Not that one? A tap brings another.
+3. **All three are read out loud**, off three cards big enough to be seen across a table. Three, two, one,
+   fingers up: everybody shows the number they don't believe. From the second turn on there may be no lie
+   at all, and then it's a fist. (Two of you don't count: the other one taps the card.)
+4. **Oo burns the lie.** Its beams go along the three cards, back, and burn one down to ashes; or all three
+   light up green, one by one.
+5. **Who didn't say 2?** Tap their hats, with the fingers still in the air, or it's nobody, or everybody. A
+   point for whoever had the phone for each one they fooled, a point for everybody they didn't, and one for
+   the dare if the table says they did it (`scores`).
+6. **The true story**, to read out loud, and a tap on either of the other two tells that one as well ("How
+   does a marathon take 54 years?"). The count can still be put right. The phone goes on, with everybody's
+   points on the screen.
+7. **The last lap has no script**: three things about yourself ("The worst thing you ever ate"), one of them
+   made up, for double. Or straight on to the crown.
 
-The stories are the deck's own Troo or Lies, so nothing had to be written for it: one lie and two true
-ones from the same subject, never the ones in the coming days' flights, and the ones nobody has met first
-(`dealTable`). They're in My Sky afterward, without counting as right or wrong, and none of it changes
-your points or your streak. A table left with the ✕ goes on where it was (until the app is closed). The
-iPhone's screen stays on while it's open.
+Whoever has the most points gets the crown (the better liar, if it's a tie), and the biggest liar and the
+most trusting get a mention. Everybody reads once and then has the last lap; with two of you it's twice
+(`lapsFor`). Play Again starts with somebody else.
+
+The stories are the deck's own Troo or Lies, so nothing had to be written for it: three on one subject,
+never the ones waiting on a flight, and the ones nobody has met first (`dealTable`). **The lie isn't the most
+normal-sounding of the three any more often than chance has it**: the first players found out that it was
+nearly always the boring one, and then they never missed. So two readers who didn't know the answers judged
+how likely each of the 201 sounds (`sounds` in the deck, 0 to 100) and how much a mixed table would enjoy it
+(`fun`, 1 to 5), and the deal goes by that: the lie is as often the likeliest of the three as the least likely
+and the one between, and the first turn is one of the silliest.
+
+What the table was told is in My Sky afterward, neither right nor wrong, and none of it changes your points or
+your streak. A table left with the ✕ goes on where it was (until the app is closed); left after the lie has
+burned, it goes on with the count, so nobody gets three things everybody knows. The iPhone's screen stays on
+while it's open.
 
 ## Scoring
 
@@ -197,7 +215,8 @@ that wrote them.** If someone reports a story as wrong, open its page first.
 
 Rules for every story: the answer is plainly true or plainly false as worded; a page people can open
 backs it up; nothing about party politics, religion, war, or people getting hurt; no private people's
-names; never unkind about people who believed it.
+names; never unkind about people who believed it. A Troo or Lie can carry `sounds` and `fun` for Lie to the
+Table (what they are is told there); without them the deal goes by its level.
 
 **Wording can give an answer away.** Three test players noticed, on their own, that long odd details
 meant troo and "first", "only" and "officially" meant lie. The statements were rewritten so that guessing
@@ -205,6 +224,11 @@ from the words alone is barely better than a coin flip (59%; it was 65%), and Th
 are now as odd as the right ones. When adding stories, write the lies with the same care for detail as
 the true ones, and keep them certainly wrong. **So can its picture**: the emoji in the bubble shows what the
 story is about, never how it ends (no 🚫, and no 🤖 on a video that turns out to be AI's).
+
+**What sounds likely is wrong two times out of three.** Going only by how likely two readers found each of the
+201 Troo or Lies, you'd be right on 34% of them: they really are things people get wrong. (It also means that
+always saying the opposite would do well, which no test player has noticed yet. More stories that are just what
+they sound like, sprinkled in, would put an end to that.)
 
 A Pop the Lie's story is about its lie, and each true statement can carry a `note` with its own short
 "wait, really?". `ours` marks a lie that was written for the game and isn't one that went around: its
@@ -278,7 +302,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `types.ts`, `deck.json`, `deck.ts`, `tricks.ts` | The stories, their form, and the tricks and topics |
 | `flight.ts` | Which stories a flight stops at: the day's, a free one, one to a constellation, a Rush |
 | `game.ts` | The rules: points, the streak, the spheres, the star, Oo's tips, how far a flight has got. All the numbers are at the top, in `SCORE` and `RUSH` |
-| `table.ts` | Lie to the Table: the hats, dealing the turns, and who fooled whom |
+| `table.ts` | Lie to the Table: the hats, the dares, dealing the turns, the last lap, and everybody's points |
 | `days.ts` | Each day's planet: its name, its route, and what's different there |
 | `progress.ts`, `store.ts` | What's kept on the iPhone, and keeping it |
 | `fresh.ts`, `useFresh.ts` | This week's stories from the server |
@@ -304,7 +328,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `Reveal.tsx`, `RealPicture.tsx`, `photos.ts` | The true story, and its real picture |
 | `Landing.tsx`, `Pilot.tsx`, `HuntPill.tsx`, `StoryRow.tsx`, `Stump.tsx` | The landing, Oo on it, "hunt one", a story in a list, and "Stump a friend" |
 | `Rush.tsx`, `RushEnd.tsx`, `clock.ts`, `MySky.tsx`, `Looks.tsx` | Rush, its end and its clock, My Sky, and Oo's looks |
-| `Table.tsx` | Lie to the Table, from the hats to the crown |
+| `Table.tsx`, `TableTurn.tsx`, `TableEnd.tsx`, `TableBits.tsx` | Lie to the Table: the hats and whose turn it is; a turn, from the card for one pair of eyes to who fell for it; the last lap and the crown; and what they share |
 | `Oo.tsx`, `Wear.tsx`, `NewLooks.tsx` | Oo, what it wears, and a new look being earned |
 | `Glass.tsx`, `Portal.tsx`, `Bubble.tsx`, `Beams.tsx`, `Burst.tsx`, `BigType.tsx`, `Night.tsx`, `TopFade.tsx`, `WarpSky.tsx` | What it's all made of |
 | `feel.ts`, `look.ts`, `motion.ts` | Touch and sound together; colors and lettering; movement |
@@ -321,6 +345,7 @@ node scripts/troolies/preview.mjs <folder>            # the game as a web page, 
 node scripts/troolies/preview.mjs <folder> --debug    # the same, held to what an iPhone accepts
 node scripts/troolies/robot.mjs <folder>              # plays a whole flight in it, with pictures of every screen
 node scripts/troolies/robot.mjs <folder> --day=2027-01-04 --size=375x667    # as if it were that day, on that size of phone
+node scripts/troolies/robot.mjs <folder> --table=4    # and then a round of Lie to the Table, with four people
 ```
 
 The page is the app's own code, with small stand-ins for the iPhone's parts: no haptics, and Share
@@ -363,6 +388,12 @@ round they asked for, Lie to the Table, was built. Their marks: the flick and it
 humor 9, what's learned 9, stakes 7, reasons to come back 6, variety 6, clarity 5. Not to be touched, they
 said: the flick and the two-second answer, gold for right and violet for wrong, the bomb, lights out, and
 "The lies flew well today. Now you know their moves."
+
+**A family of four** (75, 44, 16 and 9) then played that round. "I just nodded and they believed me, but how
+does a marathon take 54 years?" They'd play a second game right away, but not a third: the lie was always the
+one that sounded normal, only the reader could score, the card turned red for the next chair to see, and the
+burn was over in half a second. "It's always the boring one," said the 16-year-old. So the round was built
+again around what they'd liked: the secret, the straight face, the silly dares and lying about yourself.
 
 What the designer said not to do, and it hasn't been done: no clock on a flight, no coins, shop or
 energy, no made-up percentages or pretend rivals, no longer flights, no quiz after the story, no scolding

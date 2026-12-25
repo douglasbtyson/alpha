@@ -644,6 +644,9 @@ describe("what Troolies keeps", () => {
     // Nothing got past you: the hardest one, then.
     const all = flightText(flown([]), 9000);
     expect(all).toMatch(/^I told true stories from lies 8 times out of 8\. Nothing got past me\. 👀\nTroolies · flight 2 · 9,000 points\n\nNow you\. Troo or lie\?/);
+    // "Once", as people say it, not "1 times".
+    expect(flightText(flown([1, 2, 3, 4, 5, 6, 7]), 100)).toMatch(/^I told true stories from lies once out of 8\./);
+    expect(rushText(1, null)).toMatch(/^⚡ I told true stories from lies once in 60 seconds\./);
     const dare = dareOf(flown([]))!.story as Claim;
     expect(dare.level).toBe(Math.max(...stops.flatMap((s) => (s.kind === "claim" ? s.level : []))));
     for (const s of stops) for (const text of [fooled, all]) for (const told of [s.punch, s.story, s.source.url]) expect(text).not.toContain(told);
