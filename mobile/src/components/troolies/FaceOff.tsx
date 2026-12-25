@@ -1,8 +1,9 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { useKeepAwake } from "../../lib/keepAwake";
+import { holdNotice } from "../../lib/newReviews";
 import { LIGHTS, NUDGES, STAKES, TIMES, across, claimNow, courtOf, endFor, gotIt, lateBy, newDuel, readingTime, saysTo, settle, stakeOf, winnerOf, type Bout, type Duel, type Side, type Slap } from "../../lib/troolies/faceoff";
 import { lineSize, sizeIn, wordWidth, type Layout } from "../../lib/troolies/layout";
 import { unstranded } from "../../lib/troolies/quotes";
@@ -81,6 +82,8 @@ export function FaceOff({ l, still, deal, onHeard, onHop, onShake, onHome }: { l
   const now = useRef(state);
   const set = (more: Partial<Now>) => show((now.current = { ...now.current, ...more }));
   useKeepAwake(true, "troolies-faceoff");
+  // A review that finishes now is announced once they're done: its notice would come up under the far side's hand.
+  useEffect(holdNotice, []);
 
   // What a step still had coming is dropped as soon as there's another.
   const turn = useRef({ n: 0, at: 0 });

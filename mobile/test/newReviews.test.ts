@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { announce, dismissNotice, newReviews, noticeGroups, noticeSaid, onNotice, withReview } from "../src/lib/newReviews";
+import { announce, dismissNotice, holdNotice, newReviews, noticeGroups, noticeSaid, noticeSeen, onNotice, plainNote, say, withReview } from "../src/lib/newReviews";
 
 describe("the notice for a review that finishes while you read another", () => {
   it("says which kind it is, followed by its title", () => {
@@ -37,6 +37,37 @@ describe("the notice for a review that finishes while you read another", () => {
     dismissNotice();
     expect(told).toBe(2);
     stop();
+  });
+
+  it("waits while a screen keeps it back, and then says all that finished meanwhile", () => {
+    announce({ id: "a", kind: "posts", title: "Shark" });
+    const letGo = holdNotice();
+    const letGoToo = holdNotice();
+    expect(newReviews()).toEqual([]);
+    // (The same list each time it's asked for: a screen that watches it isn't drawn again for nothing.)
+    expect(newReviews()).toBe(newReviews());
+    announce({ id: "b", kind: "products", title: "Handbags" });
+    say("Review irrelevant");
+    expect(plainNote()).toBeNull();
+    letGo();
+    letGo();
+    expect(newReviews()).toEqual([]);
+    letGoToo();
+    expect(newReviews().map((r) => r.id)).toEqual(["b", "a"]);
+    expect(plainNote()).toBe("Review irrelevant");
+    dismissNotice();
+    expect(newReviews()).toEqual([]);
+  });
+
+  it("leaves out a review that has been opened meanwhile", () => {
+    const letGo = holdNotice();
+    announce({ id: "a", kind: "posts", title: "Shark" });
+    announce({ id: "b", kind: "products", title: "Handbags" });
+    noticeSeen("a");
+    letGo();
+    expect(newReviews().map((r) => r.id)).toEqual(["b"]);
+    noticeSeen("b");
+    expect(newReviews()).toEqual([]);
   });
 });
 

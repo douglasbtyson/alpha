@@ -649,7 +649,9 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 - **Nothing pulls you out.** A review that finishes while you play is announced over the game, by the
   same glass notice as elsewhere; HQ, underneath, doesn't open it by itself (`trooliesOpen()` in
   `history.tsx` and `_layout.tsx`). Tapping the notice, a notification or the Share sheet leaves the
-  game, and your place in it is kept.
+  game, and your place in it is kept. In a Face-Off and at Lie to the Table the notice waits until you've
+  left the round (`holdNotice` in `lib/newReviews.ts`): it would come up right under the far side's hand, and a table
+  passing the phone around needn't read what its owner has had reviewed.
 - **The day's flight is never spoiled**: Free Flight and Rush stay away from the stories in the next
   seven days' flights (`comingUp`). It's the same for everyone with the same stories, and it flies once: after
   that, a tap on its planet shows the landing again.
@@ -760,6 +762,10 @@ iPhone would leave out as a problem.
 
 The other way around, something can be right on an iPhone and stand still in a browser: one animation repeated with
 `Animated.loop` runs once there and stops. `forever` in `motion.ts` repeats it in both.
+
+The robot flies in Chromium. The page was also played through once in Safari's engine, which is what opens it on an
+iPhone (WebKit's Linux build, from Ubuntu's `webkit2gtk-driver`; December 25, 2026): a first flight, a Lie-day, the table
+and a Face-Off, with no errors and nothing drawn differently.
 
 **What only an iPhone can say**, and hadn't been tried on one when this was written: how it feels in the
 hand (the flick, the haptics), how smoothly it runs, how loud the sounds are, and VoiceOver.

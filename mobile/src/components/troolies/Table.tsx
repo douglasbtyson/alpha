@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { useKeepAwake } from "../../lib/keepAwake";
+import { holdNotice } from "../../lib/newReviews";
 import { wordWidth, type Layout } from "../../lib/troolies/layout";
 import { Called, PEOPLE, called, eachOf, hatsOn, lapsFor, madeUp, ownLaps, scores, stakes, toldBy, type Hat, type Play, type Score, type Told, type Turn } from "../../lib/troolies/table";
 import type { Claim } from "../../lib/troolies/types";
@@ -61,6 +62,8 @@ export function Table({ l, still, today, deal, onHeard, onHop, onShake, onHome }
   const opened = useRef(0);
   // Nobody touches it while three things are read out loud and argued about.
   useKeepAwake(true, "troolies-table");
+  // Nor does the table get to read what its owner has had reviewed: that's announced afterward.
+  useEffect(holdNotice, []);
   // The real pictures of the story that's told after this turn and the next, looked up in good time.
   useWantPhotos((sitting?.turns.slice(sitting.at, sitting.at + 2) ?? []).filter((t) => !t.own).map((t) => toldBy(t)));
   const keep = (s: Sitting | null) => {
