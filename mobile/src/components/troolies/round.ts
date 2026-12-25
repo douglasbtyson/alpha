@@ -14,6 +14,8 @@ export interface Spot {
 /** What every kind of stop is given, and tells the game. */
 export interface RoundProps<S extends Story> {
   story: S;
+  /** What the day is called, when this is the day's own story (calendar.ts). */
+  tag: string | null;
   l: Layout;
   still: boolean;
   /** The first time this kind of stop is met: how it's played is shown. */

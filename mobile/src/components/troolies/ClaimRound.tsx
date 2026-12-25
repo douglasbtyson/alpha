@@ -38,7 +38,7 @@ type Phase = "ask" | "fly" | "sure" | "hit" | "told";
  * flight, from your second week on, Oo stops your answer at the portal and asks if you're sure, whether you're
  * right or not: throw it again, or switch. Get it wrong and the portal spits the bubble back.
  */
-export function ClaimRound({ story, l, still, hint, last, star, newStar, lastStar, starPays, starWas, onStar, heat, planet, gloom, early, rematch: again, had, ask, newAsk, onAsk, tip, sure, locked, onLock, knows, onAnswer, onShake, onDone }: RoundProps<Claim>) {
+export function ClaimRound({ story, tag, l, still, hint, last, star, newStar, lastStar, starPays, starWas, onStar, heat, planet, gloom, early, rematch: again, had, ask, newAsk, onAsk, tip, sure, locked, onLock, knows, onAnswer, onShake, onDone }: RoundProps<Claim>) {
   const loaded = useSciFi();
   const later = useLater();
   const [phase, setPhase] = useState<Phase>("ask");
@@ -257,9 +257,9 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
           <View pointerEvents="none">
             <Pane color={result ? (result.ok ? WON : LOST) : golden ? GOLD : N.hue.sky} lean={lean} pad={l.small ? 16 : 20} strong={gloom > 0.5}>
               {/* (Its topic isn't said: "AI" over a claim about a photo all but gives the answer away.) */}
-              {story.fresh ? (
+              {story.fresh || tag ? (
                 <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4)]}>
-                  THIS WEEK
+                  {story.fresh ? "THIS WEEK" : tag}
                 </Text>
               ) : null}
               <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.say, { fontSize: letters, lineHeight: Math.round(letters * 1.27) }]}>

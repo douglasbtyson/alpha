@@ -13,7 +13,7 @@ import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
 import { EMPTY, afterFlight, afterRush, afterStop, givenUp, gridOf, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen, type Progress } from "../src/lib/troolies/progress";
 import { answerText, askText, commas, dareOf, flightText, rushText } from "../src/lib/troolies/share";
 import { GLOBE, NEAR_AT, WARP, cornerOf, cornerPose, flickSide, flickUp, labeledYears, leanOf, makeShards, makeShells, nearness, outOfStep, overTurn, pointsPerYear, starAt, starNear, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
-import { DAY_LINES, TAGLINES, tagline } from "../src/lib/troolies/taglines";
+import { DAY_LINES, TAGLINES, realLine, tagline } from "../src/lib/troolies/taglines";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
 import { headlineOf, type Boss, type Claim, type Deck, type Story, type Trio } from "../src/lib/troolies/types";
 import { seeded } from "../src/lib/stars";
@@ -1289,6 +1289,22 @@ describe("the line under Troolies' title", () => {
     expect(tagline("2027-04-01", 0, false)).toBe("Trust nobody. Especially today.");
     expect(TAGLINES).toContain(tagline("2027-04-01", 1, false));
     expect(tagline("2028-02-29", 0, false)).toBe("Yes, today is real.");
+  });
+  it("counts what you caught with troonooz itself this week, the second time you come by", () => {
+    const now = new Date("2027-03-09T20:00:00Z");
+    const review = (rating: "untrustworthy" | "trustworthy" | "nothing_to_check", daysAgo: number, demo = false) => ({ rating, demo, created_at: new Date(now.getTime() - daysAgo * 86_400_000).toISOString() });
+    const lie = review("untrustworthy", 2);
+    expect(realLine([lie, review("trustworthy", 1), review("untrustworthy", 8), review("untrustworthy", 1, true)], now)).toBe("You caught a real lie this week.");
+    expect(realLine(many(9, () => lie), now)).toBe("You caught 9 real lies this week.");
+    expect(realLine(many(50, () => lie), now)).toBe("50 real lies in a week. Wow.");
+    expect(realLine(many(3, () => review("trustworthy", 1)), now)).toBe("3 reviews, no lies. Suspicious.");
+    // Nothing lately, or nothing that could be verified: then it's a line like any other.
+    for (const none of [null, [], [review("trustworthy", 1)], many(4, () => review("nothing_to_check", 1)), many(4, () => review("untrustworthy", -1))]) expect(realLine(none, now)).toBeNull();
+    const real = realLine([lie], now);
+    expect([0, 1, 2].map((visit) => tagline("2027-03-09", visit, false, null, real) === real)).toEqual([false, true, false]);
+    expect(tagline("2027-03-09", 1, true, null, real)).toBe("The truth is weirder.");
+    for (const n of [1, 9, 50]) expect(realLine(many(n, () => lie), now)!.length).toBeLessThanOrEqual(33);
+    expect(realLine(many(50, () => review("trustworthy", 1)), now)!.length).toBeLessThanOrEqual(33);
   });
   it("fits on one line of the smallest iPhone, in the app's own spelling", () => {
     for (const line of [...TAGLINES, ...Object.values(DAY_LINES), ...DAY_PLANETS.map((p) => p.why)]) {

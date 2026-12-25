@@ -183,6 +183,8 @@ export interface Warp extends Told {
   /** The years on the dial. */
   from: number;
   to: number;
+  /** The story its year comes from, where another one tells it: never on the same flight, nor just before or after it. */
+  of?: string;
 }
 
 /** Ballpark: how many, or how much, really? */

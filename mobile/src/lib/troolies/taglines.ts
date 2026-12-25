@@ -1,9 +1,12 @@
 /**
  * The line under Troolies' title: a small joke, a different one each time you come to it. The first
  * is what the game says of itself, and is always there before the first flight; the first of a day says
- * how that day got its name, or, once you've flown to its planet, what there is to beat. None of them gives
+ * how that day got its name, or, once you've flown to its planet, what there is to beat; and the second may
+ * be about what you've caught with troonooz itself (`realLine`). None of them gives
  * a story away. No React Native imports, so it is unit-tested.
  */
+import type { RecordSummary } from "../types";
+import { occasionOn } from "./calendar";
 import { planetOf } from "./days";
 import { FIRST_DAY, daysBetween } from "./flight";
 
@@ -38,7 +41,7 @@ export const TAGLINES: readonly string[] = [
   "Once more, with evidence.",
 ];
 
-/** A few days have one of their own (month and day), in place of how the day got its name. */
+/** A few days have one of their own (month and day), in place of how the day got its name; so do the ones in calendar.ts. */
 export const DAY_LINES: Readonly<Record<string, string>> = {
   "01-01": "Same old lies, brand-new year.",
   "02-02": "Didn’t we do this yesterday?",
@@ -53,10 +56,29 @@ export const DAY_LINES: Readonly<Record<string, string>> = {
   "12-31": "Three, two, one, troo!",
 };
 
-/** The line for this visit to the title screen: `visit` counts the day's. `first`: no flight has landed yet. `beat`: your best on the day's planet (week.ts), if there's one to beat. */
-export function tagline(day: string, visit: number, first: boolean, beat: string | null = null): string {
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * The game's one nod to the real thing: how many of your own reviews from the last seven days (`reports`:
+ * HQ's list) came back "untrustworthy". It only counts them and never says what they were about, as the phone
+ * may be on its way to a friend. With none, it says so once there are three that weren't; null when there's nothing to say.
+ */
+export function realLine(reports: readonly Pick<RecordSummary, "created_at" | "rating" | "demo">[] | null, now: Date): string | null {
+  const lately = (reports ?? []).filter((r) => {
+    const ago = now.getTime() - Date.parse(r.created_at);
+    return !r.demo && r.rating !== "nothing_to_check" && ago >= 0 && ago < WEEK_MS;
+  });
+  const caught = lately.filter((r) => r.rating === "untrustworthy").length;
+  if (caught > 9) return `${caught} real lies in a week. Wow.`;
+  if (caught) return `You caught ${caught === 1 ? "a real lie" : `${caught} real lies`} this week.`;
+  return lately.length > 2 ? `${lately.length} reviews, no lies. Suspicious.` : null;
+}
+
+/** The line for this visit to the title screen: `visit` counts the day's. `first`: no flight has landed yet. `beat`: your best on the day's planet (week.ts), if there's one to beat. `real`: what `realLine` has to say, the second time in a day. */
+export function tagline(day: string, visit: number, first: boolean, beat: string | null = null, real: string | null = null): string {
   if (first) return TAGLINES[0]!;
-  if (visit === 0) return DAY_LINES[day.slice(5)] ?? beat ?? planetOf(day).why;
+  if (visit === 0) return DAY_LINES[day.slice(5)] ?? occasionOn(day)?.line ?? beat ?? planetOf(day).why;
+  if (visit === 1 && real) return real;
   const n = TAGLINES.length;
   // A stride that shares nothing with their number, so every one comes up before any comes back.
   return TAGLINES[(((daysBetween(FIRST_DAY, day) * 5 + visit) % n) + n) % n]!;

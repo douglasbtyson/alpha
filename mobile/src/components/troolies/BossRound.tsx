@@ -57,7 +57,7 @@ const LAST = SCORE.bossAsks - 1;
  * One you've met before is back for its second round, with three other questions about the same story;
  * and if you cracked it then, with bandages on. One from the week's news is BIG NEWS, and comes once.
  */
-export function BossRound({ story, l, still, hint, last, part, heat: hot, onAnswer, onBoom, onShake, onDone }: RoundProps<Boss>) {
+export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, onAnswer, onBoom, onShake, onDone }: RoundProps<Boss>) {
   const loaded = useSciFi();
   const later = useLater();
   // Left partway, it goes on with the next question, with the hits it had.
@@ -87,7 +87,7 @@ export function BossRound({ story, l, still, hint, last, part, heat: hot, onAnsw
     const met = story.first && currentProgress().met[story.id];
     return met ? { cracked: met.ok > 0 && !met.won, when: lastTime(met.last, dayOf(new Date())) } : null;
   });
-  const name = story.first ? "ROUND TWO" : story.fresh ? "BIG NEWS" : "THE BIG ONE";
+  const name = tag ?? (story.first ? "ROUND TWO" : story.fresh ? "BIG NEWS" : "THE BIG ONE");
   const hits = marks.filter(Boolean).length;
   const cracked = early || marks[LAST] === true;
   /** The first two were both right: the bomb's there for the taking while the last question is asked. */

@@ -34,6 +34,7 @@ const TOSS = 26;
  */
 export function TrioRound({
   story,
+  tag = null,
   l,
   still,
   hint,
@@ -42,7 +43,7 @@ export function TrioRound({
   onAnswer,
   onShake,
   onDone,
-}: Pick<RoundProps<Trio>, "story" | "l" | "still" | "hint" | "last" | "onShake" | "onDone"> & {
+}: Pick<RoundProps<Trio>, "story" | "l" | "still" | "hint" | "last" | "onShake" | "onDone"> & Partial<Pick<RoundProps<Trio>, "tag">> & {
   hunt?: { next: string };
   onAnswer(ok: boolean, worth: number, at: Spot): Pick<Outcome, "points" | "times">;
 }) {
@@ -146,9 +147,9 @@ export function TrioRound({
           <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={[styles.title, { fontSize: titleSize }]}>
             {story.title}
           </Text>
-          {story.fresh && !hunt ? (
+          {(story.fresh || tag) && !hunt ? (
             <Text maxFontSizeMultiplier={1.1} style={[styles.week, sciFi(loaded, 1.2)]}>
-              THIS WEEK
+              {story.fresh ? "THIS WEEK" : tag}
             </Text>
           ) : null}
         </View>

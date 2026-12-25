@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
+import { tagOn } from "../../lib/troolies/calendar";
 import { ruleAt } from "../../lib/troolies/days";
 import { answeredOn, isRematch, lastTime } from "../../lib/troolies/flight";
 import { SCORE, SPHERES, afterAnswer, answer, ask, blown, boom, canAsk, canStar, darkness, homeUnused, isDark, isStarred, landed, lastStar, lockIn, multiplier, relightAfter, spheresLit, starWas, starWorth, tipOn, warpAlmost, willAsk, withStar, type Outcome, type Run } from "../../lib/troolies/game";
@@ -186,6 +187,7 @@ export function Flight({
     () => ({
       l,
       still,
+      tag: run.mode === "daily" && story ? tagOn(run.day, story.id) : null,
       last: run.at === run.stops.length - 1,
       star: starred ? ("on" as const) : canStar(live.current) && !(newStar && claims === 0) ? ("hand" as const) : null,
       newStar: newStar && claims === 1,

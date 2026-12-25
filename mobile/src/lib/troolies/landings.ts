@@ -4,6 +4,7 @@
  * flights you've landed, so the same one is never back within days. It teases the lies and the ship, and
  * never scolds. No React Native imports, so it is unit-tested.
  */
+import { occasionOn } from "./calendar";
 import { perfect, spheresLit, type Run } from "./game";
 
 export const LANDINGS = {
@@ -76,7 +77,7 @@ export function waysOf(run: Run): Way[] {
 /** One line on how a flight went, your `nth`. */
 export function landingLine(run: Run, nth: number): string {
   const ways = waysOf(run);
-  const own = run.mode === "daily" && ways[0] !== "perfect" && DAY_LANDINGS[run.day.slice(5)];
+  const own = run.mode === "daily" && ways[0] !== "perfect" && (DAY_LANDINGS[run.day.slice(5)] ?? occasionOn(run.day)?.lands);
   if (own) return own;
   const lines = LANDINGS[ways[nth % ways.length]!];
   return lines[nth % lines.length]!;

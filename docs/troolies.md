@@ -84,7 +84,9 @@ KitKat bars, $12.1 million for a gold toilet, 20,000 emus. The dial runs on powe
 from dozens to millions, and what's counted swarms in rings the bigger the number gets. The number comes up
 to the real one by itself at the end, and says how far off you were in words ("3.4 times too low"). Many of
 its questions come from a story in the deck told another way: a day's flight keeps the two four days apart or more,
-and a Free Flight a week (`of` on a guess, `spoils`; `TOLD`, `AHEAD`), and none is on the very first flight.
+and a Free Flight a week (`of` on a guess, `spoils`; `TOLD`, `AHEAD`), and none is on the very first flight. The same
+goes for the forty Time Warps made of a year another story tells (`of` on a warp): the week you learn that Bigfoot's hair
+was a deer's isn't the week you're asked when the FBI found out.
 
 **Fix the Fib is a word hunt** (`fib.ts`, `FibRound.tsx`): "Scientists taught **hamsters** to **drive** in
 about **ten lessons** each." Which bit gives you pause? Oo's eyes fire at the one you tap; the fib bursts, and the
@@ -137,7 +139,7 @@ star and Oo's help aren't for it.
   story each year is from, and the opened story links to the page behind each one). So a pair stays four
   days clear of a story that gives one of its years away, before it or after it, and a week on a Free Flight
   (`tellersOf`, `justTold`, `comingUp` in `flight.ts`). The same goes for any two stories that tell each other's number
-  (`numberTold`): a Ballpark and the story it comes from, or two pairs with a year in common. A Free Flight has a pair only
+  (`numberTold`): a Ballpark or a Time Warp and the story it comes from, or two pairs with a year in common. A Free Flight has a pair only
   when there's one that's new to you, or that you haven't had for weeks.
 - **A hunch is worth nothing**: three judges who didn't know the answers said which one they'd have guessed, and how
   sure they were. In the pairs that were kept, the hunch is right for 22 of 48. Which side is first says nothing
@@ -314,6 +316,23 @@ Motion); a hat for the holidays and one for New Year's (`inItsDays` in `looks.ts
 first lands in a crash with nothing right, "0 of 8 right. Nobody has ever done that before.", and owns up after three
 seconds or a tap (`AprilFools.tsx`), unless it really did crash. The joke under the title and the line at the landing
 have a few of those days too (`DAY_LINES`, `DAY_LANDINGS`: February 2 is "Haven't we landed this one before?").
+
+**Thirteen days a year have a story of their own** (`calendar.ts`): Punxsutawney Phil's on Groundhog Day, the first Super
+Bowl on Super Bowl Sunday, how London woke up without alarm clocks on the day the clocks change, the BBC's spaghetti trees on April 1,
+the rabbits on the trampoline at Easter, the lines nobody says in "Star Wars" on May 4, who really signed on July 4, the lost Moon
+tapes on July 20, cat pictures from the 1870s on Cat Day, the Martians on October 30, a man who photographed ghosts on
+Halloween, the White House raccoon on Thanksgiving, and the day after it, how Black Friday got its name. Its card
+says which day it is, where the week's news says THIS WEEK; a Big One says it on the title screen too ("Tonight: The night Martians
+landed"). It opens the day's Troo or Lies, or is its Pop the Lie or its last Big One; the week's news doesn't push it out, and nothing
+stands in for it. It waits for its day: the daily flights don't use it up in the 24 days before (`waits` in `flight.ts`), and
+Free Flights and Rush leave it alone for three weeks like anything that's coming up. By its day you've often met it, so
+it's told the other way around, or it's the Big One's second round; if you had it less than two weeks ago, the day is an ordinary one. A day with two stories has the
+one you haven't had. To add a day, add a line to `DAYS`: a story that's really about that day, by a name people know it by.
+No days of any religion's or party's own story, and none that needs explaining (Easter is about rabbits).
+
+**The joke under the title knows your real reviews** (`realLine` in `taglines.ts`): the second time you come to the title screen
+in a day, it may say "You caught 3 real lies this week.": how many of your own reviews of the last seven days troonooz
+found untrustworthy, from the list HQ last had on the phone. With three or more reviews and not one lie, "5 reviews, no lies. Suspicious." It says how many and never what they were about, and nothing when there's nothing to say.
 
 ## Your week
 
@@ -496,14 +515,14 @@ those days.
 
 ## The stories
 
-420 come with the app, in `mobile/src/lib/troolies/deck.json`, so the game works offline, at once, and
-at no cost: 201 claims (106 troo, 95 lies; 43 of them also a Fix the Fib and a Your Turn to Lie, 32 others also a Smells Fishy), 52 trios, 40 warps, 48 guesses (Ballpark),
-31 big ones, and 48 pairs (Chicken or Egg) made of years the others tell. About a third of them are about things that
+460 come with the app, in `mobile/src/lib/troolies/deck.json`, so the game works offline, at once, and
+at no cost: 201 claims (106 troo, 95 lies; 43 of them also a Fix the Fib and a Your Turn to Lie, 32 others also a Smells Fishy), 52 trios, 80 warps (40 of them made of a year one of the others tells), 48 guesses (Ballpark),
+31 big ones, and 48 pairs (Chicken or Egg) made of years the others tell too. About a third of them are about things that
 went around in 2024, 2025 and 2026.
 
 **How long they last.** From the second week on, a week of daily flights uses 18 claims, 3 posts, 5 fibs, 5 trios, 5 warps, 4
 guesses, 7 pairs and 8 big ones, so the first big ones come around again after not quite four weeks (for their second
-round, so their questions last twice as long), pairs after six, posts after ten, and the rest after seven or more. Free Flights and Rush
+round, so their questions last twice as long), pairs after six, posts after ten, warps after eleven, and the rest after seven or more. Free Flights and Rush
 use them up sooner. More big ones are what would make it last longest.
 
 **Nothing comes back too soon.** From the second time through on, each eighth of a list is shuffled on its own
@@ -616,7 +635,7 @@ Troo or Lie: "Oo made that up", it says after it, so the game never says people 
 form `types.ts` describes (a Troo or Lie with its `flip`, every story with its `props`). The first time through a
 list, the days' flights take its stories in order, so adding at the end leaves the days already dealt as they were; put
 one in the middle, and two people with different versions of the app get different flights. **After that, any new story
-deals the days to come anew**: from January 19, 2027 for Big Ones, February 1 for Time Warps, and between February 6 and
+deals the days to come anew**: from January 19, 2027 for Big Ones, March 13 for Time Warps, and between February 6 and
 18 for the rest. So do a change to `months` or `ROUTES`, and giving a Troo or Lie a `fib`, at any time. None of it hurts
 anybody (a flight that's begun keeps its stops); friends on two versions just can't compare notes until both have
 updated. `months` keeps a story to its time of year (once Christmas is over it's January: `monthOf`). `mobile/test/troolies-deck.test.ts` checks the format, that every line fits its place on a small
@@ -669,7 +688,9 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
   one when the newest it has is 40 hours old, so with somebody playing daily it's three or four a week, and
   the built-in ones last about twice as long before their second rounds. It has to be whole: three questions,
   each answer short enough for its button, the right ones never all on one side, and none given away before
-  it's asked (`givenAway`), or it's left out. The critic who played into week five asked for this first: "Put
+  it's asked (`givenAway`), or it's left out. **Four are written and three are played**: in a rehearsal one question that
+  slipped took the whole Big One with it, so now it's only dropped while three good ones are left (`asPlayed`; the
+  sides are laid out so that any three of them mix: `SIDES`). The critic who played into week five asked for this first: "Put
   new Big Ones in weeks four and five, some of them from this month."
 - **They're written by the same rules as the built-in ones**: the first Claude is told what readers liked in a
   punch line, that a lie gets the same odd details as a true one, that the emoji never shows the ending, and
@@ -754,6 +775,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `faceoff.ts` | Face-Off: whose light it is, how long there is to read, which claims are dealt, where everything goes on half a phone, and what each side is told |
 | `days.ts` | Each day's planet: its name, its route, and what's said of it (what it changes is in `game.ts`) |
 | `special.ts` | The few days of the year with fireworks, and April 1 |
+| `calendar.ts` | The thirteen days a year with a story of their own, the ones that move worked out for any year |
 | `week.ts` | Your week: what's kept of it, the 24 kinds of flier and when each is so, and what there is to beat on each planet |
 | `progress.ts`, `store.ts` | What's kept on the iPhone, and keeping it |
 | `fresh.ts`, `useFresh.ts` | This week's stories from the server |
@@ -1034,6 +1056,12 @@ its story fooling you, a last Troo or Lie that was always the opposite of the fi
 its own story, account names that some apps do allow, a shadow drawn over a clue, and clues that VoiceOver gave away or never
 said. Looking into the fourth turned up its big brother: one stop in 22 came within four days of another that tells its
 answer. Now none does (`numberTold`, `apartFrom`).
+
+**A reader for the forty Time Warps** made of years the deck's other stories tell got each beside the story it comes from. Every
+year held up, no sentence gave its year away, and sixteen of them were made plainer or truer: "21 years" that were twenty and a
+bit, "the Sun's writer" on a card about the Moon, an umpire who seemed to have fired the catcher, seven million points nobody
+had explained, and three sentences that fit another year as well (ghost pictures went to court in Paris too, in 1875), which now
+say where it was.
 
 ## Open questions and ideas
 

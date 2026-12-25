@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
+import { hqLook } from "../../lib/travel";
 import { planetOf, ruleFor } from "../../lib/troolies/days";
 import { flightNumber, shortDay } from "../../lib/troolies/flight";
 import type { Run } from "../../lib/troolies/game";
@@ -11,7 +12,7 @@ import { LOOKS } from "../../lib/troolies/looks";
 import { titleAt } from "../../lib/troolies/panel";
 import { streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas } from "../../lib/troolies/share";
-import { tagline } from "../../lib/troolies/taglines";
+import { realLine, tagline } from "../../lib/troolies/taglines";
 import type { Story } from "../../lib/troolies/types";
 import { atStake, toBeat } from "../../lib/troolies/week";
 import { Coming, type Next } from "./Coming";
@@ -105,7 +106,7 @@ export function Home({
     const t = setInterval(() => setLeft(untilTomorrow(new Date())), 20_000);
     return () => clearInterval(t);
   }, []);
-  const [line] = useState(() => tagline(today, visit(today), !progress.flights, done ? null : (atStake(progress.days, today) ?? toBeat(progress.days, today))));
+  const [line] = useState(() => tagline(today, visit(today), !progress.flights, done ? null : (atStake(progress.days, today) ?? toBeat(progress.days, today)), realLine(hqLook().reports, new Date())));
   const rise = useArrive(still, 620, 900);
   const low = useArrive(still, 1000, 700);
 
@@ -267,8 +268,8 @@ export function Home({
       {/* (Once it's flown, right under the planet it's about, not under the little one of the day to come.) */}
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: next ? yButton - 6 : yUnder, alignItems: "center", opacity: low }}>
         {boss ? (
-          <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.under, { color: "#ffffff", fontWeight: "700", lineHeight: UNDER_H, fontSize: lineSize(billing(boss) + boss.title, (l.cw - 40) / grown, styles.under.fontSize, 12) }]}>
-            <Text style={{ color: KIND_COLOR.boss }}>{billing(boss)}</Text>
+          <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.under, { color: "#ffffff", fontWeight: "700", lineHeight: UNDER_H, fontSize: lineSize(billing(boss, today) + boss.title, (l.cw - 40) / grown, styles.under.fontSize, 12) }]}>
+            <Text style={{ color: KIND_COLOR.boss }}>{billing(boss, today)}</Text>
             {boss.title}
           </Text>
         ) : null}
