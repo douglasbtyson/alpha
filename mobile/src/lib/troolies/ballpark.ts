@@ -135,6 +135,17 @@ export function openOf(s: Pick<Guess, "from" | "to" | "n">, missed: number | nul
   return missed < s.n ? [Math.min(hi, Math.log10(missed) + REACH), hi] : [lo, Math.max(lo, Math.log10(missed) - REACH)];
 }
 
+/**
+ * Where one that was left partway picks up again, by the shots that were `locked` in: the first one's
+ * miss, if it missed, and the shot that settled it, if one did (its number was already running on to the
+ * real one).
+ */
+export function leftAt(locked: readonly number[], n: number): { missed: number | null; settled: number | null } {
+  const [first, second] = locked;
+  if (first === undefined) return { missed: null, settled: null };
+  return inPark(first, n) ? { missed: null, settled: first } : { missed: first, settled: second ?? null };
+}
+
 /** How long the dial takes to run on to the real number, by how many powers of ten it is (ms). */
 export const runMs = (tens: number): number => (tens < 0.02 ? 260 : Math.min(2300, 820 + tens * 460));
 

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { PARK, REACH, SWARM, WREATH_AT, WREATH_SEEN, callOf, centerOf, commas, counted, farOff, inPark, inShort, inWords, marksOn, marksPast, nudged, numberAt, onNose, openOf, parkPoints, roundStep, runMs, seedScale, seedsOf, told, wreathScale, wreathSize, wreathsOf, written } from "../src/lib/troolies/ballpark";
+import { PARK, REACH, SWARM, WREATH_AT, WREATH_SEEN, callOf, centerOf, commas, counted, farOff, inPark, inShort, inWords, leftAt, marksOn, marksPast, nudged, numberAt, onNose, openOf, parkPoints, roundStep, runMs, seedScale, seedsOf, told, wreathScale, wreathSize, wreathsOf, written } from "../src/lib/troolies/ballpark";
 import { BUILT_IN, storiesOf, storyOf } from "../src/lib/troolies/deck";
-import { AHEAD, FIRST_DAY, comingUp, dailyFlight, dayAfter, freeFlight, gently, spoils } from "../src/lib/troolies/flight";
+import { AHEAD, FIRST_DAY, comingUp, dailyFlight, dayAfter, freeFlight, gently, spoils, steered } from "../src/lib/troolies/flight";
 import { SCORE } from "../src/lib/troolies/game";
 import { gridOf } from "../src/lib/troolies/progress";
 import { answerText, askText, dareOf } from "../src/lib/troolies/share";
+import { TOPIC_IDS } from "../src/lib/troolies/tricks";
 import type { Guess } from "../src/lib/troolies/types";
 import { seeded } from "../src/lib/stars";
 
@@ -96,6 +97,19 @@ describe("Ballpark's dial", () => {
     expect(runMs(0)).toBeLessThan(400);
     expect(runMs(1)).toBeLessThan(runMs(3));
     expect(runMs(9)).toBeLessThanOrEqual(2300);
+  });
+});
+
+describe("a Ballpark left partway", () => {
+  it("picks up where it was: a shot that was locked in is spent, whatever had been shown of it", () => {
+    const n = 400;
+    expect(leftAt([], n)).toEqual({ missed: null, settled: null });
+    // A first shot that's in the ballpark had settled it; one that's out leaves the second.
+    expect(leftAt([300], n)).toEqual({ missed: null, settled: 300 });
+    expect(leftAt([50], n)).toEqual({ missed: 50, settled: null });
+    // The second settles it, right or wrong.
+    expect(leftAt([50, 390], n)).toEqual({ missed: 50, settled: 390 });
+    expect(leftAt([50, 5000], n)).toEqual({ missed: 50, settled: 5000 });
   });
 });
 
@@ -200,6 +214,18 @@ describe("when Ballpark comes up", () => {
     const together = (f: readonly { id: string; kind: string }[]) => f.some((g) => g.kind === "guess" && f.some((s) => s.id === (g as Guess).of));
     expect(flights.some(together)).toBe(false);
     for (let n = 0; n < 300; n++) expect(together(freeFlight(BUILT_IN, { met: {}, month: 3, rand: seeded(n) }))).toBe(false);
+    // Not on one steered toward a corner of the sky, nor on one with a story hidden on it that you're after.
+    const month = 4;
+    const after = [undefined, ...guesses.filter((g) => g.of), ...guesses.flatMap((g) => (g.of ? [storyOf(BUILT_IN, g.of)!] : []))];
+    for (const topic of TOPIC_IDS) {
+      for (let n = 0; n < 60; n++) {
+        const how = { met: {}, month, rand: seeded(n * 31 + 1) };
+        const hidden = after[(n * 7 + topic.length) % after.length];
+        const dealt = freeFlight(BUILT_IN, { ...how, hidden });
+        expect(together(dealt), `${topic} ${n} ${hidden?.id}`).toBe(false);
+        expect(together(steered(dealt, BUILT_IN, topic, how)), `${topic} ${n} ${hidden?.id}`).toBe(false);
+      }
+    }
   });
   it("isn't given away by a free flight the days before, or the other way around", () => {
     const soon = comingUp(BUILT_IN, FIRST_DAY);

@@ -3,8 +3,8 @@ import { BUILT_IN, flipped, storiesOf, storyOf, toldAs, withKinds } from "../src
 import { DAY_PLANETS, ROUTE, ROUTES, dayNamed, planetBy, planetOf, planetsSeen, ruleAt, stopsOf, type PlanetId } from "../src/lib/troolies/days";
 import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/lines";
 import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, whoseFlight, type Met } from "../src/lib/troolies/flight";
-import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, boom, canAsk, canRush, finalScore, canStar, darkness, inARow, isDark, isStarred, jokeMs, landed, lastStar, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
-import { bossSpots, layoutFor, lineWidth, printSize, printSpot, trioTops, claimSize, COLUMN, NOTE, noteSize, PRINT, wordWidth } from "../src/lib/troolies/layout";
+import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, boom, canAsk, canRush, finalScore, canStar, darkness, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
+import { bossSpots, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, NOTE, noteSize, PRINT, SHOT, wordWidth } from "../src/lib/troolies/layout";
 import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
 import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
 import { EMPTY, afterFlight, afterRush, afterStop, givenUp, gridOf, habits, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen, type Progress } from "../src/lib/troolies/progress";
@@ -633,6 +633,24 @@ describe("what Troolies keeps", () => {
     expect(Object.keys(setOff.open.free!)).not.toEqual(expect.arrayContaining(["topic"]));
     expect(resumed(free, "free", "2027-01-09", find)?.at).toBe(1);
   });
+  it("keeps what can't be undone at the very first stop: Oo asked, or a dial locked in", () => {
+    const find = (id: string) => storyOf(deck, id);
+    const stops = dailyFlight(deck, "2027-01-05");
+    const r = startRun("daily", "2027-01-05", stops, null, [{ at: 0, bluff: false }]);
+    const back = (run: Run) => resumed(readProgress(JSON.stringify(withOpen(EMPTY, run))), "daily", "2027-01-05", find);
+    expect(back(r)).toBeNull();
+    expect(back(ask(r))).toEqual(ask(r));
+    expect(back(ask(r))).toMatchObject({ at: 0, asks: 0, asked: [0] });
+    const locked = lockIn(lockIn(r, 40), 900);
+    expect(back(locked)).toEqual(locked);
+    // Once the stop is done, the next has its own.
+    expect(stopDone(locked, { ok: false, points: 0 }).locked).toEqual([]);
+    // What makes no sense is left out, and then there may be nothing to come back to.
+    const odd = (o: object) => readProgress(JSON.stringify({ open: { daily: { ...withOpen(EMPTY, locked).open.daily, ...o } } })).open.daily;
+    expect(odd({ locked: ["x", -3, 40, null] })?.locked).toEqual([40]);
+    expect(odd({ locked: "x" })).toBeUndefined();
+    expect(odd({ at: 0.5 })).toBeUndefined();
+  });
   it("picks The Big One up at the question it was left at", () => {
     const find = (id: string) => storyOf(deck, id);
     let r = startRun("daily", "2027-01-05", dailyFlight(deck, "2027-01-05"));
@@ -1127,25 +1145,38 @@ describe("flying into Troolies and back out", () => {
 
 describe("the real pictures", () => {
   const shapes = [PHOTO.upright, 1, 1.5, 1.91, PHOTO.wide];
-  it("rests under the glass, clear of the button and on the page, whatever its shape", () => {
-    for (const f of [{ w: 375, h: 667, top: 20, bottom: 0 }, { w: 375, h: 812, top: 50, bottom: 34 }, { w: 393, h: 852, top: 59, bottom: 34 }, { w: 430, h: 932, top: 59, bottom: 34 }, { w: 1024, h: 1366, top: 24, bottom: 20 }]) {
+  it("fits on the page by itself, on its paper, whatever its shape", () => {
+    for (const f of [{ w: 375, h: 667, top: 20, bottom: 0 }, { w: 393, h: 852, top: 59, bottom: 34 }, { w: 1024, h: 1366, top: 24, bottom: 20 }]) {
       const l = layoutFor(f);
       for (const ratio of shapes) {
         const size = printSize(l, ratio);
         expect(size.w).toBeLessThanOrEqual(l.cw - 2 * PRINT.side + 0.01);
         expect(size.h).toBeLessThan(l.h * 0.66);
-        for (let edge = l.route + 200; edge < l.next.y; edge += 20) {
-          const at = printSpot(l, ratio, edge);
-          if (!at) continue;
-          expect(at.scale).toBeLessThanOrEqual(PRINT.most);
-          // Its lowest corner, leaning, over the button; its top edge still under the glass.
-          expect(at.y + (size.h * at.scale) / 2).toBeLessThanOrEqual(l.next.y - PRINT.clear + 0.01);
-          expect(at.y - (size.h * at.scale) / 2).toBeCloseTo(edge - PRINT.tuck);
-          expect(size.w * at.scale).toBeLessThan(l.cw);
-        }
-        expect(printSpot(l, ratio, l.next.y - PRINT.clear - PRINT.least + 1)).toBeNull();
       }
     }
+  });
+  it("over a story, takes the room the words leave, up to its best size", () => {
+    const at = { small: false, open: false };
+    for (const ratio of [null, ...shapes]) {
+      const { h: best, short } = shotHeight(354, ratio, 1000, 110, at);
+      expect(short).toBe(false);
+      // Never a thin strip, and never most of the page.
+      expect(best).toBeGreaterThan(200);
+      expect(best).toBeLessThan(320);
+      // At most about a quarter of a photo's width is cut off, and that's only because the punch line lies over its foot.
+      if (ratio) expect(354 / best).toBeGreaterThan(Math.min(ratio * 0.7, 1.1));
+      expect(shotHeight(354, ratio, 195, 110, at)).toEqual({ h: 195, short: false });
+    }
+  });
+  it("keeps a strip clear of words, and says when the words have to give way for it", () => {
+    for (const small of [true, false]) {
+      const least = 120 + (small ? SHOT.clearSmall : SHOT.clear);
+      expect(shotHeight(336, 1.91, least - 1, 120, { small, open: false })).toEqual({ h: least, short: true });
+      expect(shotHeight(336, 1.91, least, 120, { small, open: false })).toEqual({ h: least, short: false });
+      // With more folded out, it makes room; but the shade over the punch line always fits on it.
+      expect(shotHeight(336, 1.91, 0, 120, { small, open: true }).h).toBe(120 + SHOT.open);
+    }
+    expect(SHOT.open).toBeGreaterThanOrEqual(SHOT.fade);
   });
 
   it("asks for a page's picture once, keeps only one worth printing, and tries again after losing the server", async () => {

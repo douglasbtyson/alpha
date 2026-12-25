@@ -111,6 +111,8 @@ export interface Run {
   marks: Mark[];
   /** The Big One, while it's under way. */
   part: Part | null;
+  /** What was locked in at the stop you're at, on a dial that's still running on to its answer: a Time Warp's year, a Ballpark's one or two numbers. (Leaving and coming back isn't another shot.) */
+  locked: number[];
   /** The gold stars still in hand, and the stops the others were put on. */
   stars: number;
   starred: number[];
@@ -128,7 +130,7 @@ export interface Run {
 export function startRun(mode: Mode, day: string, stops: Story[], planet: PlanetId | null = null, tips: Tip[] = [], stars = starsOn(planet)): Run {
   // (The Moon's flight starts in the dark, and lights up as you go.)
   const on = planet !== "moon";
-  return { mode, day, stops, at: 0, lit: [on, on, on], streak: 0, longest: 0, charge: 0, score: 0, marks: [], part: null, stars, starred: [], planet, tips, asks: Math.min(tips.length, planet === "sun" ? tips.length : 1), asked: [] };
+  return { mode, day, stops, at: 0, lit: [on, on, on], streak: 0, longest: 0, charge: 0, score: 0, marks: [], part: null, locked: [], stars, starred: [], planet, tips, asks: Math.min(tips.length, planet === "sun" ? tips.length : 1), asked: [] };
 }
 
 /** The dark: every sphere is out. */
@@ -272,12 +274,15 @@ export function blown(run: Run): Run {
   return stopDone(b.run, { ok: true, points: (run.part?.points ?? 0) + b.points, hits: run.part?.hits ?? 0 });
 }
 
+/** A dial locked in at the stop you're at. */
+export const lockIn = (run: Run, n: number): Run => ({ ...run, locked: [...run.locked, n] });
+
 /** The stop is done: its mark kept, and on to the next. */
 export function stopDone(run: Run, mark: Omit<Mark, "id" | "kind">): Run {
   const s = run.stops[run.at];
   if (!s) return run;
   const gold = isStarred(run) ? { gold: true } : null;
-  return { ...run, at: run.at + 1, marks: [...run.marks, { id: s.id, kind: s.kind, ...mark, ...gold }], part: null };
+  return { ...run, at: run.at + 1, marks: [...run.marks, { id: s.id, kind: s.kind, ...mark, ...gold }], part: null, locked: [] };
 }
 
 /**

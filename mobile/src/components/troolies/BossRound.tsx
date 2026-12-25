@@ -14,6 +14,7 @@ import { commas } from "../../lib/troolies/share";
 import { flickSide, flickUp } from "../../lib/troolies/space";
 import { currentProgress } from "../../lib/troolies/store";
 import type { Boss } from "../../lib/troolies/types";
+import { useListening } from "./Act";
 import { Beams } from "./Beams";
 import { BigType } from "./BigType";
 import { Bubble } from "./Bubble";
@@ -265,6 +266,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
         l={l}
         still={still}
         story={story}
+        about={{ text: story.title }}
         stamp={stamps[cracked ? 0 : 1]}
         ok={cracked}
         word={howItWent({ hits, early, cracked, dud })}
@@ -560,9 +562,11 @@ function Target({ text, left, state, aim, small, still, onPress }: { text: strin
   const v = useArrive(still, left ? 160 : 250, 520, true);
   const color = state === "right" ? WON : state === "wrong" ? LOST : N.hue.sky;
   const lit = state === "right" || state === "wrong";
+  // (One tap too many on the way here was not an answer: not before it has come all the way up.)
+  const listening = useListening(280);
   return (
     <Animated.View style={{ flex: 1, opacity: Animated.multiply(from01(v, 0, 1), state === "off" ? 0.32 : 1), transform: [{ translateY: from01(v, 46, 0, true) }, { skewY: left ? "2.4deg" : "-2.4deg" }, { scale: state === "wait" ? from01(aim, 1, 1.07) : 1 }] }}>
-      <Pressable onPress={onPress} disabled={state !== "wait"} accessibilityRole="button" accessibilityLabel={state === "right" ? `${text}, right` : state === "wrong" ? `${text}, not right` : text} style={{ flexGrow: 1 }}>
+      <Pressable onPress={onPress} disabled={state !== "wait" || !listening} accessibilityRole="button" accessibilityLabel={state === "right" ? `${text}, right` : state === "wrong" ? `${text}, not right` : text} style={{ flexGrow: 1 }}>
         {({ pressed }) => (
           <>
             <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.target, { top: 6, bottom: -6, backgroundColor: mix(color, "#000000", 0.7), borderColor: withAlpha(mix(color, "#000000", 0.4), 0.9) }]} />

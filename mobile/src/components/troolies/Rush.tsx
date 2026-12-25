@@ -9,6 +9,7 @@ import { fitted, newLooks, wornOn } from "../../lib/troolies/looks";
 import { flickSide, leanOf } from "../../lib/troolies/space";
 import { currentProgress } from "../../lib/troolies/store";
 import type { Claim, Story } from "../../lib/troolies/types";
+import { DEAF_MS } from "./Act";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { useClock } from "./clock";
@@ -195,9 +196,12 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
 
   // What comes after the joke that's up: once it has been up long enough, or at a touch.
   const next = useRef<(() => void) | null>(null);
+  /** When the last joke went: a tap that was still meant for it isn't an answer to the claim that has only just come up. */
+  const went = useRef(0);
   const goOn = () => {
     const f = next.current;
     next.current = null;
+    went.current = Date.now();
     setJoke(null);
     f?.();
   };
@@ -242,7 +246,7 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
     // While a joke is up, a tap on a side goes on, like any touch.
     if (next.current) return goOn();
     const c = claims[atRef.current];
-    if (!c || over.current) return;
+    if (!c || over.current || Date.now() - went.current < DEAF_MS) return;
     const r = rushAnswer(live.current, c, side === 1);
     live.current = r.run;
     setRun(r.run);

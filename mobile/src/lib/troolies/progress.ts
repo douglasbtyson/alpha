@@ -150,8 +150,11 @@ function flightFrom(mode: Mode, o: OpenFlight | null | undefined): OpenFlight | 
   const strings = Array.isArray(o.ids) && o.ids.length > 0 && o.ids.every((id) => typeof id === "string");
   const marks = Array.isArray(o.marks) && o.marks.length === o.at && o.marks.every((m) => m && typeof m.id === "string" && typeof m.kind === "string");
   const lit = Array.isArray(o.lit) && o.lit.length === 3;
-  if (!strings || !marks || !lit || !(o.at > 0 && o.at <= o.ids.length)) return null;
-  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part), ...starsFrom(o), planet: DAY_PLANETS.find((x) => x.id === o.planet)?.id ?? null, ...tipsFrom(o) };
+  if (!strings || !marks || !lit || !Number.isInteger(o.at) || o.at < 0 || o.at > o.ids.length) return null;
+  const tips = tipsFrom(o);
+  const locked = Array.isArray(o.locked) ? o.locked.filter((n) => Number.isFinite(n) && n > 0).slice(0, 2) : [];
+  if (!underWay({ at: o.at, locked, asked: tips.asked })) return null;
+  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part), locked, ...starsFrom(o), planet: DAY_PLANETS.find((x) => x.id === o.planet)?.id ?? null, ...tips };
 }
 
 /** What Oo would whisper on it, and where it was asked. (A flight left before Oo could be asked has none of it.) */
@@ -199,9 +202,12 @@ function without(open: Progress["open"], mode: Mode): Progress["open"] {
   return rest;
 }
 
+/** Whether there's anything to come back to: a stop answered, or, at the first, Oo asked or a dial locked in, which can't be undone by leaving. */
+const underWay = (run: Pick<Run, "at" | "asked" | "locked">): boolean => run.at > 0 || run.asked.length > 0 || run.locked.length > 0;
+
 /** Keeps where a flight has got to, as each of its questions is answered, until it lands (`afterFlight`). */
 export function withOpen(p: Progress, run: Run): Progress {
-  return { ...p, open: run.at === 0 ? without(p.open, run.mode) : { ...p.open, [run.mode]: packed(run) } };
+  return { ...p, open: underWay(run) ? { ...p.open, [run.mode]: packed(run) } : without(p.open, run.mode) };
 }
 
 /** A free flight left partway, given up for another one: what it had earned so far still counts. */

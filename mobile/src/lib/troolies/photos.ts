@@ -1,9 +1,9 @@
 /**
- * The real pictures: once a story is told, its answer card prints the photo from the page that
- * settles it (a test player's one wish: "show me the real picture"). Your troonooz server says where
+ * The real pictures: a story's answer card opens on the photo from the page that settles it (a
+ * test player's one wish: "show me the real picture"). Your troonooz server says where
  * the photo is (src/server/troolies-pictures.ts); it's asked for while the question is still on, and
  * loaded and measured, so it's ready when the answer is. Nobody waits for one: a story whose page has
- * none, or that's played without a server, keeps its emoji. No React Native imports, so it is
+ * none, or that's played without a server, gets a scene drawn from its emoji (Scene.tsx). No React Native imports, so it is
  * unit-tested.
  */
 
@@ -13,7 +13,7 @@ export interface Photo {
   ratio: number;
 }
 
-/** The narrowest a picture may be to be worth printing (its own pixels), and the shapes it's cut to. */
+/** The narrowest a picture may be to be worth showing (its own pixels), and the shapes it's cut to. */
 export const PHOTO = { least: 280, upright: 0.8, wide: 2.1 } as const;
 
 const have = new Map<string, Photo | null>();

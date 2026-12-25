@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { ruleAt } from "../../lib/troolies/days";
 import { dayOf, isRematch } from "../../lib/troolies/flight";
-import { SCORE, afterAnswer, answer, ask, blown, boom, canAsk, canStar, darkness, isDark, isStarred, landed, lastStar, multiplier, spheresLit, starWas, starWorth, tipOn, withStar, type Outcome, type Run } from "../../lib/troolies/game";
+import { SCORE, afterAnswer, answer, ask, blown, boom, canAsk, canStar, darkness, isDark, isStarred, landed, lastStar, lockIn, multiplier, spheresLit, starWas, starWorth, tipOn, withStar, type Outcome, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { newLooks, wornOn, type LookId } from "../../lib/troolies/looks";
 import { commas } from "../../lib/troolies/share";
@@ -181,6 +181,11 @@ export function Flight({
         // (Kept at once, or leaving and coming back would be a way to be told for nothing.)
         onKeep(live.current, null);
       },
+      onLock: (n: number) => {
+        if (past.current) return;
+        keep(lockIn(live.current, n));
+        onKeep(live.current, null);
+      },
       tip: whispered(live.current),
       early,
       rematch: story ? isRematch(currentProgress().met[story.id], run.day) : false,
@@ -238,7 +243,7 @@ export function Flight({
       {story ? (
         <OoDressing.Provider value={dressing}>
           <Act key={story.id} l={l} leaving={leaving} still={still}>
-            <Round story={story} hint={!met.current[story.kind]} part={first.at === run.at ? first.part : null} {...props} />
+            <Round story={story} hint={!met.current[story.kind]} part={first.at === run.at ? first.part : null} locked={first.at === run.at ? first.locked : NONE} {...props} />
           </Act>
         </OoDressing.Provider>
       ) : null}
@@ -261,6 +266,8 @@ export function Flight({
     </View>
   );
 }
+
+const NONE: readonly number[] = [];
 
 /** What Oo said about the stop a run is at, if it was asked. */
 function whispered(run: Run): Told | null {

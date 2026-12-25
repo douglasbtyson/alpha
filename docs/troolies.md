@@ -65,18 +65,21 @@ to the real one by itself at the end, and says how far off you were in words ("3
 its questions come from a story in the deck told another way: the two never fly within a week of each other
 (`of` on a guess, `spoils`), and none is on the very first flight.
 
-After every answer, in two beats: first what happened ("BUSTED", the claim with its mark, a one-line
-punch), then the true story in a sentence or two, how the trick works ("Swapped photo: a real picture
-with the wrong story"), and a link to the source. Tap to fly on. A miss is told as a miss, kindly and
-with a joke, and never looks like a win. What's stamped and said comes around in turn, so nothing repeats
-for a while (`lines.ts`).
+**The picture is the reveal** (`Reveal.tsx`, `Scene.tsx`). After every answer, two beats. First how it went
+("BUSTED"), and the glass turns over with nothing on it but the story's own photo, filling the card: what was
+said across its top, with its ✓ or ✕, and a one-line punch across its foot. A second and a half later the photo
+draws back and the true story comes in under it, a sentence or two. That's the moment someone turns the phone
+around and says "look at this," so the card has to make sense to the person it's turned to. Whatever else there
+is waits behind one tap: the other two statements, or how the trick works ("How it got you ▾"). Under it all,
+the page that settles it, and Stump a friend. A miss is told as a miss, kindly and with a joke, and never looks
+like a win. What's stamped and said comes around in turn, so nothing repeats for a while (`lines.ts`).
 
-**The real picture.** Then the story's own photo prints out from under the glass, a little crooked, and a
-tap brings it up close; it's in the opened story later too (`RealPicture.tsx`). Your troonooz server reads
-it from the page that settles the story: the picture that page names for itself, at no cost and with no
-Claude (`src/server/troolies-pictures.ts`, `GET /api/troolies/picture`, kept in
-`data/troolies-pictures.json`). Logos, icons and stand-ins don't count as photos, and neither does
-anything small. With no photo, no server or no connection, the card is as it was, with its emoji.
+**The real picture** comes up close with a tap, and is in the opened story later too (`RealPicture.tsx`). Your
+troonooz server reads it from the page that settles the story: the picture that page names for itself, at no
+cost and with no Claude (`src/server/troolies-pictures.ts`, `GET /api/troolies/picture`, kept in
+`data/troolies-pictures.json`). Logos, icons and stand-ins don't count as photos, and neither does anything
+small. With no photo, no server or no connection, the game draws the scene itself: the story's emoji, big,
+floating in front of slowly turning beams, in gold light when you got it and violet when it got you.
 
 **The gold star.** You carry one star a flight (two on Saturn), for the Troo or Lie you're surest of: put
 it on before you answer. Right pays 400 more, and it grows with every one you hold it past (700, 1,000,
@@ -251,12 +254,14 @@ Australia's soldiers beat 20,000 emus in a matter of days". Without it, a story 
 you remember; with it, you have to know the story. Stories that come back are told flipped about half of the
 time in Rush and on Free Flights (`retold`), and the days' own on every other time through the deck, the same
 for everyone. Never a new one, a rematch, or one at the table, and nothing says so until it's answered: then
-it says Oo flipped it, and that's the joke. On a flight, the answer card then starts with how the story really
-goes, with a ✓ or a ✕, over its own punch line and story, so a flip never needs a story of its own. In Rush the
-punch line stands alone, so a flip has its own (`punch`) where the story's wouldn't follow. The flips were
-checked twice, like the stories: by someone with the true story beside them, and blind (every answer the same
-as ours; about 110 were reworded because they could be argued, or gave themselves away: guessing from the words
-alone is now a coin flip).
+it says Oo flipped it, and that's the joke. On a flight, the answer card then has how the story really goes
+across the top of its picture, with a ✓ or a ✕, over its own punch line and story, so a flip never needs a story
+of its own. In Rush the punch line stands alone, so a flip has its own (`punch`) where the story's wouldn't
+follow. The flips were checked twice: with the true story beside them, and blind. Of 201, the blind check agreed
+with 198 and couldn't tell on 3. About 110 were then reworded, because they could be argued or gave themselves
+away, and 79 of those were checked blind again: two came back the other way and were reworded once more, and that
+last wording, like fifteen small fixes made after it, had no blind check of its own. Guessing from the words
+alone is right on about half of them (47%).
 
 **How they were checked.** Each was researched with web searches and links to the page that settles it.
 Every answer was then checked twice more by someone given only the statement, not the answer; two
@@ -294,8 +299,8 @@ always saying the opposite would do well, which no test player has noticed yet. 
 they sound like, sprinkled in, would put an end to that.)
 
 A Pop the Lie's story is about its lie, and each true statement can carry a `note` with its own short
-"wait, really?". `ours` marks a lie that was written for the game and isn't one that went around: its
-badge says Oo made it up, so the game never says people fell for it.
+"wait, really?". `ours` marks a lie that was written for the game and isn't one that went around: "Oo made
+that up", it says after it, so the game never says people fell for it.
 
 **To add stories**, put new ones at the **end** of their list in `deck.json`, one to a line, in the
 form `types.ts` describes (a Troo or Lie with its `flip`). The first time through, the days' flights take the stories in the order of
@@ -393,7 +398,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `ClaimRound.tsx`, `TrioRound.tsx`, `WarpRound.tsx`, `BallparkRound.tsx`, `BossRound.tsx`, `round.ts` | The five kinds of stop |
 | `Dial.tsx`, `Swarm.tsx` | The dial Time Warp and Ballpark turn, and Ballpark's pile of whatever is being counted |
 | `flick.ts`, `Heat.tsx`, `GoldStar.tsx`, `StarBadge.tsx`, `Whisper.tsx`, `Poke.tsx` | Throwing the bubble, how it burns on a streak, the star, asking Oo, and poking Oo |
-| `Reveal.tsx`, `RealPicture.tsx`, `photos.ts` | The true story, and its real picture |
+| `Reveal.tsx`, `Scene.tsx`, `RealPicture.tsx`, `photos.ts` | The answer card: the picture it opens on, the punch line and the true story; and its photo up close |
 | `Landing.tsx`, `Pilot.tsx`, `HuntPill.tsx`, `StoryRow.tsx`, `Stump.tsx` | The landing, Oo on it, "hunt one", a story in a list, and "Stump a friend" |
 | `Rush.tsx`, `RushEnd.tsx`, `clock.ts`, `MySky.tsx`, `Looks.tsx` | Rush, its end and its clock, My Sky, and Oo's looks |
 | `Table.tsx`, `TableTurn.tsx`, `TableEnd.tsx`, `TableBits.tsx` | Lie to the Table: the hats and whose turn it is; a turn, from the card for one pair of eyes to who fell for it; the last lap and the crown; and what they share |
@@ -474,6 +479,14 @@ for 15 on The Big One by picking the odder answer. So Oo has to be asked now, fo
 One's wrong answers were rewritten, twice; what's shared is eight dots and one question; the day's
 Big One is named under FLY; and Ballpark came, a stop nobody can win on wording alone. Not to be touched: the
 headline before the story, the one-liners, misses that name what you were thinking, no clock.
+
+**Someone playing it as the owner would** (the real app's browser build, on three sizes of iPhone) marked it: fun
+8 out of 10 (9 around a table), learning 9, how it flows out of the 3D sky 8, polish 7. "Wait, the password was
+LOUVRE?" And: "It's a lot to read when I miss one." Their one change was to make the photo the reveal, which is
+how the answer card came to be all picture. Not to be touched: the Settings card, the flight in, and Oo's eyes
+dropping into the name; flicking the bubble, the eye beams, the lights going out and the color flooding back;
+punch lines before explanations; Oo's bluffs and costumes, and the gold star growing; Ballpark filling the sky;
+each day's planet and twist; Lie to the Table from the hats to the crown; no scolding for a missed day.
 
 What the designer said not to do, and it hasn't been done: no clock on a flight, no coins, shop or
 energy, no made-up percentages or pretend rivals, no longer flights, no quiz after the story, no scolding

@@ -318,7 +318,8 @@ export function freePlanet(days: Record<string, unknown>, rand: () => number, la
  */
 export function freeFlight(deck: Deck, { planet = null, day, hidden, ...how }: Picking & { planet?: PlanetId | null; day?: string; hidden?: Story }): Story[] {
   const { met, month, rand, soon } = how;
-  const free = <T extends Story>(list: readonly T[]) => list.filter((s) => inSeason(s, month) && !spoils(s, soon));
+  const told = new Set(hidden ? numberTold(hidden) : []);
+  const free = <T extends Story>(list: readonly T[]) => list.filter((s) => inSeason(s, month) && !spoils(s, soon) && (s === hidden || !told.has(s.id)));
   const pick = <T extends Story>(list: readonly T[], kind: StopKind): T[] => {
     const need = stopsOf(planet, kind);
     const ok = free(list);
@@ -346,18 +347,21 @@ export function freeFlight(deck: Deck, { planet = null, day, hidden, ...how }: P
  * topic, the stop stays as it is.
  */
 export function steered(stops: readonly Story[], deck: Deck, topic: Topic, how: Picking): Story[] {
-  const aboard = new Set(stops.map((s) => s.id));
+  const aboard = new Set(stops.flatMap(numberTold));
   const about = storiesOf(deck).filter((s) => s.topic === topic && !numberTold(s).some((id) => aboard.has(id)) && inSeason(s, how.month) && !spoils(s, how.soon));
   let left = inPlayOrder(about, how);
-  return stops.map((s) => {
-    if (s.topic === topic) return s;
+  const turned = new Map<Story, Story>();
+  // (The Ballpark first: the story its number comes from is then left out of the rest.)
+  for (const s of [...stops].sort((a, b) => Number(b.kind === "guess") - Number(a.kind === "guess"))) {
+    if (s.topic === topic) continue;
     const kind = left.filter((x) => x.kind === s.kind);
     const unmet = kind.filter((x) => !how.met[x.id]);
     const of = unmet.length ? unmet : kind;
     const one = of.find((x) => x.kind === "claim" && s.kind === "claim" && x.troo === s.troo) ?? of[0] ?? s;
-    left = left.filter((x) => x !== one);
-    return one;
-  });
+    left = left.filter((x) => x !== one && !numberTold(x).some((id) => numberTold(one).includes(id)));
+    turned.set(s, one);
+  }
+  return stops.map((s) => turned.get(s) ?? s);
 }
 
 /** A lie of one kind to go after, for the look it earns: one you haven't met if there's one left, and none that's on the next week's flights. Null when there's none. */

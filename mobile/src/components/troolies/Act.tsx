@@ -7,7 +7,7 @@ import { glide } from "./motion";
 export const ACT = { inMs: 820, outMs: 430 };
 
 /** For how long after something new has come up a touch does nothing: it was meant for what was there before (ms). */
-const DEAF_MS = 420;
+export const DEAF_MS = 420;
 
 /** Whether what has just come up may be touched yet. */
 export function useListening(at = 0): boolean {

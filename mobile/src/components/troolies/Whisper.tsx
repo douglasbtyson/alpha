@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { withAlpha } from "../../lib/glass";
 import type { PlanetId } from "../../lib/troolies/days";
+import { useListening } from "./Act";
 import { feel } from "./feel";
 import { N, OO } from "./look";
 import { from01, glide, useArrive } from "./motion";
@@ -93,8 +94,10 @@ function Speech({ still, tight, says, under, after = 0, faint = false }: Shown &
 
 /** Oo offering to help with a Troo or Lie: tap it and it whispers. (Oo itself is for poking.) `asked`: it's thinking. */
 export function AskMe({ at, asked, onAsk, ...shown }: Shown & { at: At; asked: boolean; onAsk(): void }) {
+  // (Not before it can be seen: a tap that asks can't be taken back.)
+  const seen = useListening(WHISPER.offer);
   return (
-    <Pressable onPress={onAsk} disabled={asked} hitSlop={8} accessibilityRole="button" accessibilityLabel="Ask Oo" accessibilityHint="Oo whispers which one it is, for half the points. It may be bluffing" style={[styles.at, at]}>
+    <Pressable onPress={onAsk} disabled={asked || !seen} hitSlop={8} accessibilityRole="button" accessibilityLabel="Ask Oo" accessibilityHint="Oo whispers which one it is, for half the points. It may be bluffing" style={[styles.at, at]}>
       <Speech {...shown} after={asked ? 0 : WHISPER.offer} says={asked ? "Hmm…" : "Ask me"} under={asked ? "Let me think." : "Half the points"} faint={!asked} />
     </Pressable>
   );

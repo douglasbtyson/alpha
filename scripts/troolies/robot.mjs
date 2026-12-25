@@ -194,7 +194,8 @@ const play = {
       if (!(await until((t) => /One more shot/.test(t)))) throw new Error("it never said which way to go");
       await wait(700);
       await shot("guess-called");
-      await wait(900);
+      // (LOCK IN is there again once HIGHER! or LOWER! has gone.)
+      await wait(1500);
       at += low ? Math.log10(2) : -Math.log10(2);
     }
     if (wins) await to(real);

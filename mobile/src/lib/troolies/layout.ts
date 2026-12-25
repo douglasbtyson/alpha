@@ -91,12 +91,10 @@ export function trioTops(l: Layout, headBottom: number, h: number): number[] {
 }
 
 /**
- * The real picture on its white paper: at full size (tapped), as wide as the page less `side` on each
- * side, with `edge` around the picture and `foot` under it for who it's from. At rest it hangs out from
- * under the answer's glass by all but `tuck`, `clear` of the button, at most `most` of its full size;
- * with less than `least` of room there, it's a small one, `corner` wide, on the glass's corner.
+ * The real picture by itself, on its white paper: as wide as the page less `side` on each side, and at
+ * most `tall` of its height, with `edge` around the picture and `foot` under it for who it's from.
  */
-export const PRINT = { side: 18, edge: 10, foot: 38, tall: 0.5, tuck: 12, clear: 18, most: 0.6, least: 76, corner: 72 } as const;
+export const PRINT = { side: 18, edge: 10, foot: 38, tall: 0.5 } as const;
 
 /** The paper's size at full size, for a picture of this shape (its width over its height). */
 export function printSize(l: Layout, ratio: number): { w: number; h: number } {
@@ -104,13 +102,22 @@ export function printSize(l: Layout, ratio: number): { w: number; h: number } {
   return { w: w + 2 * PRINT.edge, h: w / ratio + PRINT.edge + PRINT.foot };
 }
 
-/** Where it rests under glass whose lower edge is at `bottom`: its middle, and its share of full size; null when there isn't the room. */
-export function printSpot(l: Layout, ratio: number, bottom: number): { y: number; scale: number } | null {
-  const room = l.next.y - PRINT.clear - bottom;
-  if (room < PRINT.least) return null;
-  const { h } = printSize(l, ratio);
-  const scale = Math.min(PRINT.most, (room + PRINT.tuck) / h);
-  return { y: bottom - PRINT.tuck + (h * scale) / 2, scale };
+/**
+ * The picture an answer opens on (Scene.tsx, Reveal.tsx): over its story, as wide as the glass. `scene`:
+ * the shape of one that's drawn (its width over its height). A photo keeps its own, `trim`med a little at
+ * its sides, since the punch line lies over its foot, and never more upright than `upright` or longer
+ * than `long`. `clear`, `clearSmall` and `open`: how much of it is clear of words at the least, on a
+ * small iPhone, and with the card's "more" folded out or its words as small as they go (points). `fade`: how far over the punch line it
+ * starts to melt into the glass. `up`: of what's cut off a tall one, the share at its top. `emoji`: how big a
+ * scene's emoji is up close (points; never drawn larger than an iPhone has it).
+ */
+export const SHOT = { scene: 1.5, trim: 0.74, upright: 1.15, long: 1.6, clear: 78, clearSmall: 54, open: 40, fade: 38, up: 0.3, emoji: 96, popMs: 300, comeUpMs: 640 } as const;
+
+/** How tall the picture is, `w` wide, with `room` for it and `words` lying over it (points), and whether it's `short` of room: the words have to give way then. */
+export function shotHeight(w: number, ratio: number | null, room: number, words: number, { small, open }: { small: boolean; open: boolean }): { h: number; short: boolean } {
+  const best = w / (ratio === null ? SHOT.scene : Math.min(SHOT.long, Math.max(SHOT.upright, ratio * SHOT.trim)));
+  const least = words + (open ? SHOT.open : small ? SHOT.clearSmall : SHOT.clear);
+  return { h: Math.round(Math.max(least, Math.min(best, room))), short: room < least };
 }
 
 /** How wide each of Orbitron Bold's capitals is, in shares of the letters' size, from the font itself (about 0.83 where it isn't listed). */

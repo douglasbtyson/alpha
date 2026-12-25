@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, PanResponder, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
@@ -23,17 +23,19 @@ import type { RoundProps } from "./round";
  * it as the ship carries on to the true one, however far that is: still under the needle, it's a hit.
  * Closer is worth more; the exact year is worth the most.
  */
-export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDone }: RoundProps<Warp>) {
+export function WarpRound({ story, l, still, hint, last, locked, onLock, onAnswer, onShake, onDone }: RoundProps<Warp>) {
   const loaded = useSciFi();
   const later = useLater();
   const { from, to } = story;
   const span = to - from;
   const per = pointsPerYear(from, to);
   const reach = warpReach(span);
-  const first = useMemo(() => startYear(from, to, story.year), [from, to, story.year]);
+  // (Left while it was flying to its year, it flies on from the one that was locked in.)
+  const [left] = useState(() => (locked[0] === undefined ? null : Math.max(from, Math.min(to, Math.round(locked[0])))));
+  const first = useMemo(() => left ?? startYear(from, to, story.year), [left, from, to, story.year]);
   const [year, setYear] = useState(first);
-  const [phase, setPhase] = useState<"ask" | "fly" | "there" | "told">("ask");
-  const [guess, setGuess] = useState<number | null>(null);
+  const [phase, setPhase] = useState<"ask" | "fly" | "there" | "told">(left === null ? "ask" : "fly");
+  const [guess, setGuess] = useState<number | null>(left);
   const [out, setOut] = useState<Outcome | null>(null);
   const [exact] = useState(() => nextOf("exact"));
   const phaseRef = useRef(phase);
@@ -88,8 +90,13 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
 
   const lock = () => {
     if (phaseRef.current !== "ask") return;
+    phaseRef.current = "fly";
     v.stopAnimation();
     const g = Math.max(from, Math.min(to, Math.round(at.current)));
+    onLock(g);
+    shoot(g);
+  };
+  const shoot = (g: number) => {
     setGuess(g);
     setPhase("fly");
     feel.beam();
@@ -120,6 +127,10 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
     );
   };
 
+  useEffect(() => {
+    if (left !== null) later(() => shoot(left), still ? 1 : 900);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const askTop = l.route + (l.small ? 14 : 20);
   const rulerY = l.next.y - RULER.height - (l.small ? 12 : 22);
   const mid = askTop + (l.small ? 112 : 132) + (rulerY - askTop - (l.small ? 112 : 132)) / 2;
@@ -133,6 +144,7 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
         l={l}
         still={still}
         story={story}
+        about={{ text: story.say }}
         stamp={String(story.year)}
         ok={close}
         word={off === 0 ? exact : close ? `You said ${guess}. Close enough!` : `You said ${guess}: ${years} off.`}

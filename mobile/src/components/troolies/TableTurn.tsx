@@ -26,7 +26,7 @@ const say = (what: string) => {
  * next chair can see a phone turn red. With no script it's three things about themselves, or three
  * others if none of those brings anything to mind, and they tap the one they'll make up.
  */
-export function Secret({ l, still, hat, turn, onReady, onLeave }: { l: Layout; still: boolean; hat: Hat; turn: Turn; /** With the dare they picked, and on the last lap the lie. */ onReady(turn: Turn): void; onLeave(): void }) {
+export function Secret({ l, still, hat, turn, stands, others, onReady, onLeave }: { l: Layout; still: boolean; hat: Hat; turn: Turn; /** How they stand while the points are out of sight, if there's anything to say about it; and against how many. */ stands: "ahead" | "within reach" | null; others: number; /** With the dare they picked, and on the last lap the lie. */ onReady(turn: Turn): void; onLeave(): void }) {
   const loaded = useSciFi();
   const s = l.small;
   const come = useArrive(still, 60, 460);
@@ -45,7 +45,7 @@ export function Secret({ l, still, hat, turn, onReady, onLeave }: { l: Layout; s
   const lie = turn.lie === null ? null : turn.items[turn.lie]!;
   const go = () => {
     feel.tap();
-    if (turn.own) onReady({ ...turn, items, lie: pick === undefined || pick > 2 ? null : pick });
+    if (turn.own) onReady({ ...turn, items, spare: swapped ? turn.items : turn.spare, lie: pick === undefined || pick > 2 ? null : pick });
     else onReady({ ...turn, dares: [turn.dares[dare]!, ...turn.dares.filter((_, i) => i !== dare)] });
   };
   const head = (title: string, size: number) => (
@@ -53,10 +53,11 @@ export function Secret({ l, still, hat, turn, onReady, onLeave }: { l: Layout; s
       {title}
     </Text>
   );
+  const stake = stands === "ahead" ? "You’re in the lead. Don’t let on." : stands ? `Fool ${others === 1 ? "the other one" : "everybody"}, and the lead is yours.` : null;
   const cardTop = under + (s ? 34 : 46);
   const gap = s ? 9 : 12;
   const swapH = turn.own && turn.spare ? (s ? 30 : 36) : 0;
-  const listTop = cardTop + (s ? 31 : 34);
+  const listTop = cardTop + (s ? 31 : 34) + (stake ? 21 : 0);
   const room = l.next.y - (s ? 14 : 24) - (turn.own ? listTop : cardTop) - swapH;
   const h = Math.min(s ? 84 : 98, (room - gap * 3) / 3.6);
   return (
@@ -67,8 +68,13 @@ export function Secret({ l, still, hat, turn, onReady, onLeave }: { l: Layout; s
       </Animated.View>
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 16, width: l.cw - 32, top: under, alignItems: "center", opacity: come }}>
         {turn.own ? <BigType text="NO SCRIPT" size={s ? 28 : 36} color={GOLD} /> : head("FOR YOUR EYES ONLY", s ? 15 : 17)}
+        {turn.own && stake ? (
+          <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.quiet, { marginTop: 4, color: GOLD, fontWeight: "800" }]}>
+            {stake}
+          </Text>
+        ) : null}
         {turn.own ? (
-          <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.quiet, { marginTop: 4 }]}>
+          <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[styles.quiet, { marginTop: stake ? 1 : 4 }]}>
             Which one will you make up?
           </Text>
         ) : null}

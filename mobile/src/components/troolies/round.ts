@@ -49,6 +49,9 @@ export interface RoundProps<S extends Story> {
   tip: Told | null;
   /** The Big One, left partway and picked up again. */
   part: Part | null;
+  /** A dial locked in and left while it was running on to its answer: what was locked in. And one being locked in, which is kept at once. */
+  locked: readonly number[];
+  onLock(n: number): void;
   /**
    * An answer, and what it's worth before the streak: the score, the spheres and the streak follow,
    * and it's kept at once. `off`: for Time Warp, how many years off.
