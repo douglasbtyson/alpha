@@ -35,15 +35,16 @@ a lie got it right, so nothing about winning may be drawn in the lie's color (`W
 ## A flight
 
 About three minutes and seven or eight stops, dealt by the day (stories you've already had are swapped for
-new ones). Six kinds of stop:
+new ones). Seven kinds of stop:
 
 **The very first flight is picked by hand, and the same for everyone** (`FIRST_FLIGHT` in `flight.ts`): the
 Louvre's password, Glasgow's Wonka event, the eagle in Montreal, the first "OMG", the officer who turned into a
 frog, a trick your own memory plays, and Jimothy the raccoon. They're the stories the two readers laughed at
 and would retell the most, and someone's first minute shouldn't hang on what the day happened to deal. It's the game at
 its plainest: seven stops, with no star, no Ballpark, no Fix the Fib, no planet's rule and one Big One (`gently`
-sees to that for any other flight someone starts with). The star comes with the second flight, and Fix the Fib and
-the way to a look you still need with the third.
+sees to that for any other flight someone starts with). The star comes with the second flight, Fix the Fib and
+the way to a look you still need with the third, and Chicken or Egg with the eighth: something new for the second
+week.
 
 | Round | What you do |
 | --- | --- |
@@ -52,6 +53,7 @@ the way to a look you still need with the third.
 | **Fix the Fib** | A sentence in big letters, all of it true but for one bit, which is a lie. Three or four of its bits are glass tiles; tap the one that's bent. A first tap on a true bit only turns it green, and there's one more. |
 | **Time Warp** | "When did this really happen?" Spin through the years and lock one in. The closer, the more points; the dial then runs from your year to the real one. |
 | **Ballpark** | "How many KitKats got stolen?" A number on a dial of tens, hundreds, thousands and millions, with that many of the thing piling up in the sky as you turn it. Half to double counts, and there are two shots: after the first, it's HIGHER! or LOWER!. |
+| **Chicken or Egg** | Two glass eggs, each with a thing in it: the Oreo and sliced bread. Tap the one that came first. Both shake, the older one hatches with its year, then the other. |
 | **The Big One** | Always last: a fight with a planet that's hiding a famous misunderstood story, over up to three questions. Throw the bubble at one of two glass targets; every right answer cracks the planet. |
 
 **The Big One is a dare** (`bossAsks`, `bomb`, `bombAll` in `game.ts`). The first two right, and you hold the
@@ -83,6 +85,20 @@ right. The answer card has the whole sentence across its picture, the fib struck
   stranger than the lie. A fib that only changes a number falls flat. The lie is in each of the four places
   about equally often, never in the same one two days in a row, and nothing about how long or how odd a bit
   is says which it is; the tests hold the deck to that.
+
+**Chicken or Egg is two surprises and the gap between them** (`eggs.ts`, `EggRound.tsx`, `Egg.tsx`): "Which came
+first?" The fax machine or the telephone? The fax, by 33 years. It's the quickest stop there is, and the wait while
+both eggs shake is the fun of it. One a day, in place of another kind of stop (`EGG_FOR` in `days.ts`; what it stands
+in for is kept as `instead`, for someone too new to have met it: `EGGS_FROM`, `known`). It pays like a Troo or Lie; the
+star and Oo's help aren't for it.
+- **It's made only of years the game's stories already tell**, 48 pairs of them (`eggs` in `deck.json`; `of` says which
+  story each year is from, and the opened story links to the page behind each one). So a pair never flies near a
+  story that gives one of its years away.
+- **A hunch is worth nothing**: three judges who didn't know the answers said which one they'd have guessed, and how
+  sure they were. In the pairs that were kept, the hunch is right for 22 of 48. Which side is first says nothing
+  either.
+- **To add one**: at the end of the list, two names of 42 letters at most that nobody could argue about ("the first
+  spam email selling something", not "spam"), the years at least a few apart, and a punch line on the two together.
 
 **The picture is the reveal** (`Reveal.tsx`, `Scene.tsx`). After every answer, two beats. First how it went
 ("BUSTED"), and the glass turns over with nothing on it but the story's own photo, filling the card: what was
@@ -193,7 +209,8 @@ Flying on all seven days earns Oo a ring like Saturn's.
   of this week's flights it's on, or **Fly to find it** takes you to its corner (`fliesOn`, `aboard`). A
   free flight left partway is given up for it, and what it had earned counts. **A Big One you cracked is a planet
   there**, the planet of the day you cracked it on (its card says which), and one still hidden has a faint
-  ring. The first one ever cracked says so on its story.
+  ring. The first one ever cracked says so on its story. **See the list** has the same stories to read down, under
+  ten headings; once there are more than a screenful, they start folded, and a tap opens one.
 - **Hunt one**: from Oo's Looks and the landing, for a look that takes one more of some kind of lie. A line-up
   (`hunt.ts`, `Hunt.tsx`): three things people say, one of them the kind you're after ("Find the AI fake."),
   and the other two true. One tap, its story, and HUNT AGAIN until the look is earned, how far you've got at
@@ -249,8 +266,8 @@ while it's open.
 
 ## Scoring
 
-- Troo or Lie: 100. Pop the Lie: 200. Fix the Fib: 200, or 100 on the second tap. Time Warp: up to 300 by closeness, 500 for the exact year. Ballpark: up
-  to 300 by closeness and 500 on the nose (within a tenth), half on the second shot. The Big One: 150 a
+- Troo or Lie: 100. Chicken or Egg: 100. Pop the Lie: 200. Fix the Fib: 200, or 100 on the second tap. Time Warp: up to
+  300 by closeness, 500 for the exact year. Ballpark: up to 300 by closeness and 500 on the nose (within a tenth), half on the second shot. The Big One: 150 a
   question, plus the bomb's 300 or 900.
 - An answer Oo gave you pays half. A streak multiplies: ×2 from two in a row, up to ×5; the star's points
   aren't multiplied. Each sphere still lit at the end adds 500.
@@ -280,13 +297,15 @@ those days.
 
 ## The stories
 
-372 come with the app, in `mobile/src/lib/troolies/deck.json`, so the game works offline, at once, and
-at no cost: 201 claims (106 troo, 95 lies; 43 of them also a Fix the Fib), 52 trios, 40 warps, 48 guesses (Ballpark) and 31 big ones, about
-a third of them about things that went around in 2024, 2025 and 2026.
+420 come with the app, in `mobile/src/lib/troolies/deck.json`, so the game works offline, at once, and
+at no cost: 201 claims (106 troo, 95 lies; 43 of them also a Fix the Fib), 52 trios, 40 warps, 48 guesses (Ballpark),
+31 big ones, and 48 pairs (Chicken or Egg) made of years the others tell. About a third of them are about things that
+went around in 2024, 2025 and 2026.
 
-**How long they last.** A week of daily flights uses 21 claims, 6 fibs, 7 trios, 7 warps, 6 guesses and 8 big
-ones, so the first big ones come around again after not quite four weeks, warps after five, and the rest after
-seven or eight. Free Flights and Rush use them up sooner. More big ones are what would make it last longest.
+**How long they last.** From the second week on, a week of daily flights uses 21 claims, 5 fibs, 5 trios, 5 warps, 4
+guesses, 7 pairs and 8 big ones, so the first big ones come around again after not quite four weeks, pairs after six,
+and the rest after seven or more. Free Flights and Rush use them up sooner. More big ones are what would make it last
+longest.
 
 **Nothing comes back too soon.** From the second time through on, each eighth of a list is shuffled on its own
 (`PARTS` in `flight.ts`), so a story waits until seven eighths of the others have had their turn; and a story you
@@ -319,7 +338,8 @@ wasn't told picked the same lie in every one) and the 93 questions of The Big On
 (the same answer every time); seven of those were then reworded, only to be clearer, and that wording had no
 check of its own. No check contradicted an answer; a few, mostly odd news from late 2026, came back as "can't tell". **The checks went by what the searches showed
 of each page, and by what the checkers knew: the pages themselves couldn't be opened from the session
-that wrote them.** Ballpark's 48 numbers come from the same checked stories and the notes made then; they
+that wrote them.** The 48 pairs of Chicken or Egg use only years from those stories, and three judges who weren't told
+put every pair in the same order; 13 names were then made clearer, with no check of their own. Ballpark's 48 numbers come from the same checked stories and the notes made then; they
 didn't have a blind check of their own. If someone reports a story as wrong, open its page first.
 
 **How the jokes were picked.** A comedy writer went through every punch line and story, and two readers (15
@@ -460,6 +480,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `flight.ts` | Which stories a flight stops at: the day's, a free one, one to a constellation, a Rush |
 | `hunt.ts` | A hunt's line-up: one lie of the kind a look needs, and two true ones beside it |
 | `game.ts` | The rules: points, the streak, the spheres, the star, asking Oo, how far a flight has got. All the numbers are at the top, in `SCORE` and `RUSH` |
+| `eggs.ts` | Chicken or Egg: which came first, by how much, and what's said about it |
 | `fib.ts` | Fix the Fib: how a sentence is written with its fib in it, and laid out in lines so a tile is never cut by the screen's edge |
 | `ballpark.ts` | Ballpark: the dial of powers of ten, what counts as close, the swarm, and how a big number is written |
 | `table.ts` | Lie to the Table: the hats, the dares, dealing the turns, the last lap, and everybody's points |
@@ -484,7 +505,8 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `Game.tsx` | The game: one sky and the places in it |
 | `Home.tsx`, `Planet.tsx`, `Title.tsx`, `RankBar.tsx`, `Coming.tsx` | The title screen, and tomorrow's flight on it |
 | `Flight.tsx`, `Hud.tsx`, `Act.tsx` | A flight, the row at its top, and how a place arrives and passes |
-| `ClaimRound.tsx`, `TrioRound.tsx`, `FibRound.tsx`, `WarpRound.tsx`, `BallparkRound.tsx`, `BossRound.tsx`, `round.ts` | The six kinds of stop |
+| `ClaimRound.tsx`, `TrioRound.tsx`, `FibRound.tsx`, `EggRound.tsx`, `WarpRound.tsx`, `BallparkRound.tsx`, `BossRound.tsx`, `Head.tsx`, `round.ts` | The seven kinds of stop, and the heading most of them share |
+| `Egg.tsx` | A glass egg, and how it shakes and hatches |
 | `Dial.tsx`, `Swarm.tsx` | The dial Time Warp and Ballpark turn, and Ballpark's pile of whatever is being counted |
 | `flick.ts`, `Heat.tsx`, `GoldStar.tsx`, `StarBadge.tsx`, `Whisper.tsx`, `Poke.tsx` | Throwing the bubble, how it burns on a streak, the star, asking Oo, and poking Oo |
 | `Reveal.tsx`, `Scene.tsx`, `RealPicture.tsx`, `photos.ts` | The answer card: the picture it opens on, the punch line and the true story; and its photo up close |
@@ -521,6 +543,9 @@ With `--debug`, since a browser draws nearly anything, every style the game uses
 Native's own code for iOS, every animation is held to what the iPhone's animation thread can run, and
 glowing text has to have room for its glow (`scripts/troolies/iphone.mjs`). The robot counts whatever an
 iPhone would leave out as a problem.
+
+The other way around, something can be right on an iPhone and stand still in a browser: one animation repeated with
+`Animated.loop` runs once there and stops. `forever` in `motion.ts` repeats it in both.
 
 **What only an iPhone can say**, and hadn't been tried on one when this was written: how it feels in the
 hand (the flick, the haptics), how smoothly it runs, how loud the sounds are, and VoiceOver.
@@ -616,6 +641,21 @@ larger text ran under a button here and there.
 left open overnight stayed on yesterday; a hunt's question, sent to a friend, showed the lie's own emoji; a flight
 with one of last week's stories on it could vanish with its points; the truth in most Fix the Fibs was simply
 there instead of dropping in; and a few smaller ones.
+
+**Three judges of Chicken or Egg** put the pairs in order without being told, and said where their hunch had been
+wrong. The first liked it better than true or false: "Quicker and more social… the payoff is two surprises plus the gap
+between them." The pairs everybody guessed right were dropped or paired with something else, and so were the ones
+somebody could have argued with.
+
+**A second stand-in for the owner** flew six mornings in the whole app's browser build, with a party and a hunt: fun 9
+out of 10 ("I'd guess 7 by week five"), learning 7, how it flows from the app 9, how finished it looks 8. "It's funny, it
+belongs in my app, and I'd show it to friends. It's weakest right after a wrong answer." So a true statement popped by
+mistake now says at once why it was true, Rush keeps the claim over its answer, and the points say where they come
+from: on each light, on the bomb, and what a dud leaves you. They saw that the fire stood still, too, and "looks like a
+paw": in a browser everything that goes round and round stopped after one turn, and it doesn't now. Claims that asked
+you to agree that something was fake ("was never real") say what it was instead. What they said not to touch: the punch
+lines, Oo's bluffing eyes, the drumroll before the lie burns, the truth bomb, Fix the Fib's swap, My Sky, the planets
+and their days, the table's crown, and the fold back into the card in Settings.
 
 What the designer said not to do, and it hasn't been done: no clock on a flight, no coins, shop or
 energy, no made-up percentages or pretend rivals, no longer flights, no quiz after the story, no scolding
