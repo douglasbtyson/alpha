@@ -361,11 +361,14 @@ const NEWS_BY_THEN = [null, true, false].map((troo) => {
  */
 export function fliesOn(deck: Deck, id: string, today: string, met: Record<string, Met | undefined> = {}): string | null {
   let day = today;
+  const flown = { ...met };
+  const fly = (on: string) => dailyFlight(deck, on, null, flown).forEach((s) => (flown[s.id] = { n: 1, ok: 1, last: on }));
   for (let i = 1; i < AHEAD; i++) {
+    fly(day);
     day = dayAfter(day);
     const on = day;
-    // (By then you may have had some of the others on it, or none.)
-    if ([met, {}].every((known) => NEWS_BY_THEN.every((news) => dailyFlight(deck, on, news, known).some((s) => s.id === id)))) return day;
+    // (By then you may have had some of the others on it, or none, or all that the days until then have.)
+    if ([met, {}, flown].every((known) => NEWS_BY_THEN.every((news) => dailyFlight(deck, on, news, known).some((s) => s.id === id)))) return day;
   }
   return null;
 }
@@ -441,9 +444,13 @@ const REMATCH_AFTER = 3;
  * A day's stops, with a rematch among them if there's one due: the story that fooled you longest ago,
  * and every time so far, as a Troo or Lie, in the seat of one with the same answer where there is one.
  * That one stays new to you, for another day. It never takes the last Troo or Lie's seat, where a gold
- * star still in hand has to go, nor that of the week's news or of a story for the time of year.
+ * star still in hand has to go, nor that of the week's news or of a story for the time of year. One
+ * that's on the flight anyway is told the way its story goes, as every rematch is.
  */
-export function withRematch(stops: readonly Story[], deck: Deck, { met, day, flights }: { met: Record<string, Met | undefined>; day: string; flights: number }): Story[] {
+export function withRematch(dealt: readonly Story[], deck: Deck, { met, day, flights }: { met: Record<string, Met | undefined>; day: string; flights: number }): Story[] {
+  const straight = dealt.map((s) => (s.kind === "claim" && s.flipped && isRematch(met[s.id], day) ? s.flipped : s));
+  // (Unless that leaves only troos or only lies.)
+  const stops = new Set(straight.flatMap((s) => (s.kind === "claim" ? [s.troo] : []))).size > 1 ? straight : dealt;
   if (flights < REMATCH_FROM) return [...stops];
   const aboard = new Set(stops.flatMap(numberTold));
   const since = (s: Claim) => met[s.id]!.last;
@@ -474,25 +481,28 @@ export function freePlanet(days: Record<string, unknown>, rand: () => number, la
  * A free flight, along the route of `planet` (in open space, the stops come in any order), with stories you haven't met first. With `day`, it opens
  * with a rematch: the claim that fooled you longest ago and hasn't been won back. `hidden`: a story
  * you're after, which is on it whatever else is, somewhere along the way: never the first of its kind
- * if there's another. A story told as a Fix the Fib is only a Troo or Lie here once you've met it. And
- * it has a Chicken or Egg only when there's one that's new to you, or that you haven't had for weeks.
+ * if there's another. A story told as a Fix the Fib is only a Troo or Lie here once you've met it. A
+ * Ballpark isn't back within a week. And it has a Chicken or Egg only when there's one that's new to
+ * you, or that you haven't had for weeks.
  */
 export function freeFlight(deck: Deck, { planet = null, day, hidden, ...how }: Picking & { planet?: PlanetId | null; day?: string; hidden?: Story }): Story[] {
   const { met, month, rand, soon, today } = how;
   const aboard = new Set(hidden ? numberTold(hidden) : []);
   const told = today ? justTold(deck, met, today, AHEAD) : () => false;
-  const free = <T extends Story>(list: readonly T[]) => list.filter((s) => inSeason(s, month) && !spoils(s, soon) && (s === hidden || (!aboard.has(s.id) && !told(s))));
+  const lately = (s: Story) => told(s) || (s.kind === "guess" && Boolean(today && met[s.id] && daysBetween(met[s.id]!.last, today) < AHEAD));
+  const open = <T extends Story>(list: readonly T[]) => list.filter((s) => inSeason(s, month) && !spoils(s, soon) && (s === hidden || !aboard.has(s.id)));
+  const free = <T extends Story>(list: readonly T[]) => open(list).filter((s) => s === hidden || !lately(s));
   const pick = <T extends Story>(list: readonly T[], kind: StopKind): T[] => {
     const need = stopsOf(planet, kind);
-    const ok = free(list);
-    const picks = inPlayOrder(ok.length >= need ? ok : list, how).slice(0, need);
+    const ok = [free(list), open(list)].find((some) => some.length >= need) ?? list;
+    const picks = inPlayOrder(ok, how).slice(0, need);
     return hidden?.kind === kind ? [hidden as T, ...picks.filter((s) => s.id !== hidden.id)].slice(0, Math.max(1, picks.length)) : picks;
   };
   const bosses = deck.bosses.filter((s) => comesBack(s, met));
   // (A rematch is told the way its story goes.)
   const some = deck.claims.filter((s) => !s.fib || met[s.id] || s === hidden);
   const [again] = day ? free(deck.claims).filter((s) => isRematch(met[s.id], day)).sort((a, b) => (met[a.id]!.last < met[b.id]!.last ? -1 : 1)) : [];
-  const picked = pick(some, "claim").map((s) => (s === hidden || s.id === again?.id ? s : retold(s, how)));
+  const picked = pick(some, "claim").map((s) => (s === hidden || (day && isRematch(met[s.id], day)) ? s : retold(s, how)));
   const claims = mixed(again ? [again, ...picked.filter((s) => s.id !== again.id)].slice(0, picked.length) : picked, () => inPlayOrder(free(some), how)).sort((a, b) => Number(b === again) - Number(a === again) || byLevel(a, b));
   const tucked = <T extends Story>(list: T[]): T[] => {
     const rest = list.filter((s) => s !== hidden);
@@ -576,14 +586,15 @@ export function steered(stops: readonly Story[], deck: Deck, topic: Topic, how: 
     if (at) put(at.i, x, at.next);
   }
   turn((s) => s.topic === topic, false);
-  return evened(out, how.rand).map((s) => (s.kind === "boss" ? roundOf(s, how.met[s.id]?.n ?? 0) : s));
+  return evened(out, how).map((s) => (s.kind === "boss" ? roundOf(s, how.met[s.id]?.n ?? 0) : s));
 }
 
-/** A corner of the sky can have little but lies left (Pictures has ten, and three that are true): of three Troo or Lies or more with the same answer, and none with the other, about half are told the other way round. */
-function evened(stops: readonly Story[], rand: () => number): Story[] {
+/** A corner of the sky can have little but lies left (Pictures has ten, and three that are true): of three Troo or Lies or more with the same answer, and none with the other, about half are told the other way round (a rematch only if there aren't enough others). */
+function evened(stops: readonly Story[], { met, rand, today }: Picking): Story[] {
   const claims = stops.filter((s): s is Claim => s.kind === "claim");
   if (claims.length < 3 || claims.some((s) => s.troo !== claims[0]!.troo)) return [...stops];
-  const turned = new Set(shuffled(claims, rand).slice(0, Math.floor(claims.length / 2)));
+  const again = (s: Claim) => Number(Boolean(today && isRematch(met[s.id], today)));
+  const turned = new Set(shuffled(claims, rand).sort((a, b) => again(a) - again(b)).slice(0, Math.floor(claims.length / 2)));
   return stops.map((s) => (s.kind === "claim" && turned.has(s) ? flipped(s) : s));
 }
 
@@ -609,13 +620,13 @@ export const RUSH_NEW = 4;
 /**
  * The claims for a Rush: short ones, and as far as there are any, ones you've met. It's about how much
  * of them stuck, and so it doesn't use up the stories the flights live on: only one in four is new. Of
- * those you've met, the ones that fooled you come first, then the ones from longest ago, and about half
+ * those you've met, the ones that fooled you come first, however lately, then the ones from longest ago, and about half
  * of them are told the other way around. With nothing met yet it starts with a few easy ones. Those
  * you've had on `day` already wait behind the rest, and two of every three beside them are new: right
  * after one Rush, another isn't the same one again.
  */
 export function rushClaims(deck: Deck, how: Picking & { day?: string }, longest = 82): Claim[] {
-  const ok = inPlayOrder(deck.claims.filter((s) => s.say.length <= longest && inSeason(s, how.month) && !spoils(s, how.soon)), how);
+  const ok = inPlayOrder(deck.claims.filter((s) => s.say.length <= longest && inSeason(s, how.month) && !spoils(s, how.soon)), { ...how, today: undefined });
   const today = (s: Claim) => how.day !== undefined && how.met[s.id]!.last >= how.day;
   const met = ok.filter((s) => how.met[s.id]);
   const rested = met.filter((s) => !today(s)).map((s) => retold(s, how));

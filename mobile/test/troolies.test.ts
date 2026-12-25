@@ -283,6 +283,45 @@ describe("picking a Troolies flight", () => {
     expect(askText(again)).toBe(askText(again.first!));
     expect(answerText(again)).toBe(answerText(again.first!));
   });
+  it("never names a day for a hidden star that isn't on that day's flight, for somebody who flies them all", () => {
+    const met: Record<string, Met> = {};
+    const promised: Record<string, string[]> = {};
+    const rand = seeded(11);
+    let asked = 0;
+    for (let i = 0, day = FIRST_DAY; i < 75; i++, day = dayAfter(day)) {
+      const stops = dailyFlight(BUILT_IN, day, null, met);
+      for (const id of promised[day] ?? []) expect(stops.map((s) => s.id), `${id} on ${day}`).toContain(id);
+      for (const s of stops) met[s.id] = { n: 1, ok: 1, last: day };
+      const hidden = storiesOf(BUILT_IN).filter((s) => !met[s.id]);
+      for (let k = 0; k < 8; k++) {
+        const s = hidden[Math.floor(rand() * hidden.length)]!;
+        const on = fliesOn(BUILT_IN, s.id, day, met);
+        if (on) (promised[on] ??= []).push(s.id);
+        if (on) asked++;
+      }
+    }
+    expect(asked).toBeGreaterThan(20);
+  });
+  it("tells a rematch the way its story goes, wherever it comes up", () => {
+    const day = "2027-03-10";
+    const met: Record<string, Met> = Object.fromEntries(BUILT_IN.claims.map((s) => [s.id, { n: 1, ok: 0, last: "2027-02-20" }]));
+    for (let n = 1; n < 30; n++) {
+      const free = freeFlight(BUILT_IN, { met, month: 3, today: day, day, rand: seeded(n) });
+      expect(free.filter((s) => s.kind === "claim" && s.flipped), String(n)).toEqual([]);
+    }
+    // One that a day has flipped for everybody is set straight for whoever it fooled, as long as there's still a troo and a lie.
+    let straightened = 0;
+    for (let i = 0, on = "2027-03-01"; i < 60; i++, on = dayAfter(on)) {
+      const stops = dailyFlight(BUILT_IN, on);
+      const fooled = stops.find((s): s is Claim => s.kind === "claim" && Boolean(s.flipped));
+      if (!fooled) continue;
+      const mine = withRematch(stops, BUILT_IN, { met: { [fooled.id]: { n: 1, ok: 0, last: "2027-02-20" } }, day: on, flights: 20 });
+      const claims = mine.filter((s): s is Claim => s.kind === "claim");
+      expect(new Set(claims.map((s) => s.troo)).size, on).toBe(2);
+      if (!claims.find((s) => s.id === fooled.id)!.flipped) straightened++;
+    }
+    expect(straightened).toBeGreaterThan(5);
+  });
   it("takes you to a hidden star's story: on this week's flights if it's there, else on a free one with it on board", () => {
     const today = "2027-01-05";
     // (Thor's Day has two Big Ones, and the news only ever takes the last one's place.)
@@ -434,6 +473,17 @@ describe("picking a Troolies flight", () => {
     const few = rushClaims(BUILT_IN, { met: three, month: 4, rand: seeded(3) });
     expect(few.slice(0, 4).filter((s) => three[s.id])).toHaveLength(3);
     expect(few).toHaveLength(short.length);
+  });
+  it("starts a Rush with what fooled you lately, though a free flight leaves that alone for a week", () => {
+    const short = storiesOf(BUILT_IN).filter((s): s is Claim => s.kind === "claim" && s.say.length <= 82 && inSeason(s, 4));
+    const today = "2027-04-10";
+    const met: Record<string, Met> = Object.fromEntries(short.slice(0, 40).map((s, i) => [s.id, { n: 1, ok: i % 5 ? 1 : 0, last: i % 5 ? "2027-03-20" : "2027-04-08" }]));
+    for (let n = 1; n < 6; n++) {
+      const how = { met, month: 4, today, rand: seeded(n) };
+      const first = rushClaims(BUILT_IN, { ...how, day: today }).slice(0, 12);
+      expect(first.filter((s) => met[s.id]?.ok === 0), String(n)).toHaveLength(8);
+      expect(freeFlight(BUILT_IN, how).filter((s) => met[s.id]?.ok === 0), String(n)).toEqual([]);
+    }
   });
   it("makes a second Rush on the same day mostly new: what you had today waits behind the rest", () => {
     const short = storiesOf(BUILT_IN).filter((s): s is Claim => s.kind === "claim" && s.say.length <= 82 && inSeason(s, 4));

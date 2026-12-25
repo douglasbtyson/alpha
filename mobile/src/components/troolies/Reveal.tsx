@@ -255,11 +255,11 @@ export function Reveal({
   const card = Math.min(kept.current + restH, most);
   const tall = measured && shot + restH > most + 1 && (open || smallest);
   now.current.tall = tall;
-  // (Where it all has to scroll, what they want to know about most comes before the story, in sight.)
-  const ahead = useRef(false);
-  if (measured && !open) ahead.current = tall;
   // (Just folded shut, it's still as tall as it was until it's measured again: nothing to judge by.)
   const folding = useRef(false);
+  // (Where it all has to scroll, what they want to know about most comes before the story, in sight.)
+  const ahead = useRef(false);
+  if (measured && !open && !folding.current) ahead.current = tall;
   useEffect(() => {
     if (!measured || !short || open || smallest || folding.current) return;
     setSnug((n) => n + 1);

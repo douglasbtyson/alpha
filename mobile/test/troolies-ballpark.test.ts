@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SWARM, WREATH_AT, WREATH_SEEN, beside, callOf, centerOf, commas, counted, farOff, inPark, inShort, inWords, leftAt, marksOn, marksPast, nudged, numberAt, onNose, openOf, parkPoints, roundStep, runMs, seedScale, seedsOf, told, wreathScale, wreathSize, wreathsOf, written } from "../src/lib/troolies/ballpark";
 import { BUILT_IN, storiesOf, storyOf } from "../src/lib/troolies/deck";
-import { AHEAD, EGGS_FROM, FIRST_DAY, comingUp, dailyFlight, dayAfter, freeFlight, gently, known, spoils, steered } from "../src/lib/troolies/flight";
+import { AHEAD, EGGS_FROM, FIRST_DAY, comingUp, dailyFlight, dayAfter, daysBetween, freeFlight, gently, known, monthOf, spoils, steered, type Met } from "../src/lib/troolies/flight";
 import { SCORE } from "../src/lib/troolies/game";
 import { gridOf } from "../src/lib/troolies/progress";
 import { answerText, askText, dareOf } from "../src/lib/troolies/share";
@@ -238,6 +238,22 @@ describe("when Ballpark comes up", () => {
     expect(spoils(storyOf(BUILT_IN, on.of!)!, soon)).toBe(true);
     const ahead = flights.slice(0, AHEAD).flat().find((s) => guesses.some((g) => g.of === s.id));
     if (ahead) expect(spoils(guesses.find((g) => g.of === ahead.id)!, soon)).toBe(true);
+  });
+  it("isn't back within a week, however many free flights you take in a day", () => {
+    const met: Record<string, Met> = {};
+    const rand = seeded(100);
+    for (let i = 0, today = FIRST_DAY; i < 10; i++, today = dayAfter(today)) {
+      const soon = comingUp(BUILT_IN, today, met);
+      for (let n = 0; n < 4; n++) {
+        const flown = freeFlight(BUILT_IN, { met, month: monthOf(today), today, day: today, soon, rand });
+        for (const s of flown) {
+          const last = met[s.id]?.last;
+          if (s.kind === "guess") expect(last ? daysBetween(last, today) : AHEAD, `${s.id} on ${today}`).toBeGreaterThanOrEqual(AHEAD);
+          met[s.id] = { n: 1, ok: 1, last: today };
+        }
+      }
+      for (const s of dailyFlight(BUILT_IN, today, null, met)) met[s.id] = { n: 1, ok: 1, last: today };
+    }
   });
   it("stays out of the very first flight", () => {
     for (const f of flights.slice(0, 14)) expect(gently(f).some((s) => s.kind === "guess")).toBe(false);
