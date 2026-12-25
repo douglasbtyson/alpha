@@ -588,8 +588,8 @@ function Target({ text, left, state, aim, small, still, onPress }: { text: strin
   const v = useArrive(still, left ? 160 : 250, 520, true);
   const color = state === "right" ? WON : state === "wrong" ? LOST : N.hue.sky;
   const lit = state === "right" || state === "wrong";
-  // (One tap too many on the way here was not an answer: not before it has come all the way up.)
-  const listening = useListening(280);
+  // (One tap too many on the way here was not an answer: not before it has come all the way up, which with Reduce Motion is sooner.)
+  const listening = useListening(still ? 0 : 280);
   return (
     <Animated.View style={{ flex: 1, opacity: Animated.multiply(from01(v, 0, 1), state === "off" ? 0.32 : 1), transform: [{ translateY: from01(v, 46, 0, true) }, { skewY: left ? "2.4deg" : "-2.4deg" }, { scale: state === "wait" ? from01(aim, 1, 1.07) : 1 }] }}>
       <Pressable onPress={onPress} disabled={state !== "wait" || !listening} accessibilityRole="button" accessibilityLabel={state === "right" ? `${text}, right` : state === "wrong" ? `${text}, not right` : text} style={{ flexGrow: 1 }}>
