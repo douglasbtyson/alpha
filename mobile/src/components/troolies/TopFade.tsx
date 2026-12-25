@@ -34,5 +34,5 @@ export function TopFade({ l, y }: { l: Layout; y: Animated.Value }) {
 export function BottomFade({ l, over = 0 }: { l: Layout; over?: number }) {
   const h = l.h - l.next.y + 40 + over;
   const dark = "#0a0a1c";
-  return <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: h, backgroundImage: `linear-gradient(180deg, ${withAlpha(dark, 0)} 0%, ${withAlpha(dark, 0.97)} ${Math.round((34 / h) * 100)}%, ${withAlpha(dark, 1)} 100%)` }} />;
+  return <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: h, backgroundImage: `linear-gradient(180deg, ${withAlpha(dark, 0)} 0%, ${withAlpha(dark, 1)} ${Math.round((34 / h) * 100)}%, ${withAlpha(dark, 1)} 100%)` }} />;
 }

@@ -14,9 +14,9 @@ import { tagline } from "../../lib/troolies/taglines";
 import type { Story } from "../../lib/troolies/types";
 import { Coming, type Next } from "./Coming";
 import { feel } from "./feel";
-import { GlassButton } from "./Glass";
+import { GlassButton, buttonHeight } from "./Glass";
 import { Close } from "./Hud";
-import { GOLD, KIND_COLOR, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, ball, burnt, glowText, sciFi } from "./look";
+import { GOLD, KIND_COLOR, LIE, LOST, N, SPHERE_COLORS, WON, ball, burnt, glowText, sciFi, numerals, zeros } from "./look";
 import { from01, useArrive, useFloat } from "./motion";
 import { Oo, hangOf, useWorn } from "./Oo";
 import { Planet, skinOf } from "./Planet";
@@ -125,7 +125,8 @@ export function Home({
   const boss = progress.flights && !done && !open && end?.kind === "boss" ? end : null;
   // (A small screen has room for it, or for what's different about the planet, and that's told on the way there too.)
   const both = boss !== null && l.h > 740;
-  const used = 44 + title * 1.3 + 30 + planet * 1.18 + 55 + 24 + (both ? UNDER_H : 0) + 118 + 40 + (company ? TABLE_H + 8 : 0);
+  const tall = buttonHeight(l.h);
+  const used = 44 + title * 1.3 + 30 + planet * 1.18 + tall + 5 + 24 + (both ? UNDER_H : 0) + 118 + 40 + (company ? TABLE_H + 8 : 0);
   const gap = Math.max(6, Math.min(34, (room - used) / 7));
   // On an iPad there's room to spare: it all sits lower.
   const y0 = l.hud.y + (s ? 34 : 40) + gap * 0.5 + Math.max(0, room - used - gap * 7) * 0.4;
@@ -142,7 +143,7 @@ export function Home({
     return () => titleAt(null);
   }, [y.title, title]);
   const yButton = y.planet + planet + planet * 0.12 + gap * 1.1;
-  const yUnder = yButton + 60;
+  const yUnder = yButton + tall + 10;
   const yMenu = yUnder + 26 + (both ? UNDER_H : 0) + gap * 1.1;
   // Halfway between what's written under the spheres and the rank. (The smallest screen there is has room for one of the two.)
   const ranked = !company || l.h > 620;
@@ -175,7 +176,7 @@ export function Home({
           >
             <Oo size={13} still thick={false} wear={null} color={fresh ? GOLD : undefined} />
             <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), { color: fresh ? GOLD : N.text, fontSize: 11.5 }]}>
-              {fresh ? "NEW LOOK" : `LOOKS ${progress.looks.length}/${LOOKS.length}`}
+              {fresh ? "NEW LOOK" : zeros(`LOOKS ${progress.looks.length}/${LOOKS.length}`, loaded)}
             </Text>
           </Pressable>
         </Animated.View>
@@ -204,7 +205,7 @@ export function Home({
               {done ? "FLOWN TODAY" : (planetToday?.name ?? "TODAY’S FLIGHT")}
             </Text>
             <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), styles.on, { color: "#ffffff", fontSize: planet * 0.18, lineHeight: planet * 0.29 }]}>
-              {done ? commas(done.score) : shortDay(today)}
+              {done ? numerals(done.score, loaded) : zeros(shortDay(today), loaded)}
             </Text>
             {done ? (
               <View style={{ flexDirection: "row", gap: planet * 0.045, marginTop: planet * 0.012, marginBottom: planet * RAISED }}>
@@ -214,18 +215,19 @@ export function Home({
               </View>
             ) : open || streak > 1 ? (
               <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), styles.on, { fontSize: small, marginBottom: planet * RAISED }]}>
-                {open ? `STOP ${open.at + 1} OF ${open.stops.length}` : `${streak}-DAY STREAK`}
+                {open ? `STOP ${open.at + 1} OF ${open.stops.length}` : zeros(`${streak}-DAY STREAK`, loaded)}
               </Text>
             ) : null}
           </Planet>
         </Pressable>
       </Animated.View>
 
-      <Animated.View style={{ position: "absolute", left: l.left + (next ? 24 : 40), width: l.cw - (next ? 48 : 80), top: yButton, opacity: low, transform: [{ translateY: from01(low, 26, 0) }] }}>
+      <Animated.View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: next ? yButton + HINT_H : yButton, opacity: low, transform: [{ translateY: from01(low, 26, 0) }] }}>
         {next ? (
           <Coming {...next} streak={streak} small left={l.cw < 340 ? left.split(" ")[0]! : left} />
         ) : (
           <GlassButton
+            main
             title={open ? "FLY ON" : "FLY"}
             onPress={() => {
               feel.tap();
@@ -234,7 +236,8 @@ export function Home({
           />
         )}
       </Animated.View>
-      <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: yUnder, alignItems: "center", opacity: low }}>
+      {/* (Once it's flown, right under the planet it's about, not under the little one of the day to come.) */}
+      <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: next ? yButton - 6 : yUnder, alignItems: "center", opacity: low }}>
         {boss ? (
           <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.under, { color: "#ffffff", fontWeight: "700", lineHeight: UNDER_H }]}>
             <Text style={{ color: KIND_COLOR.boss }}>The Big One: </Text>
@@ -288,8 +291,8 @@ export function Home({
         </Animated.View>
       ) : null}
       {ranked ? (
-        <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 34, bottom: Math.max(l.bottom, 14) + (s ? 0 : 8), opacity: low }}>
-          <RankBar points={progress.points} width={l.cw - 68} still={still} />
+        <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 24, bottom: Math.max(l.bottom, 14) + (s ? 0 : 8), opacity: low }}>
+          <RankBar points={progress.points} width={l.cw - 48} still={still} />
         </Animated.View>
       ) : null}
     </View>
@@ -301,6 +304,8 @@ const TABLE_H = 56;
 const TABLE_LOW = 46;
 const TABLE_DEPTH = 5;
 const UNDER_H = 22;
+/** What's said right under the planet once it's flown, over the day to come. */
+const HINT_H = 22;
 /** Three lines on the planet sit higher on it, clear of its ring and of what rides by on that (a share of the planet, under them). */
 const RAISED = 0.18;
 
@@ -325,7 +330,7 @@ function MenuOrb({ i, color, mark, title, sub, label, small, width, still, disab
         <View style={ball(color, size, 0.42)} />
         <View style={styles.inBall}>
           <Text allowFontScaling={false} style={[mark === "60" ? sciFi(loaded, 0) : { fontWeight: "900" }, { color: "#06101f", fontSize: size * (mark === "60" ? 0.35 : 0.5), lineHeight: size * 0.62 }]}>
-            {mark}
+            {mark === "60" ? zeros(mark, loaded) : mark}
           </Text>
         </View>
       </Animated.View>

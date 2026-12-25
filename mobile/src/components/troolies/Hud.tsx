@@ -7,7 +7,7 @@ import { noteSize, type Layout } from "../../lib/troolies/layout";
 import { commas } from "../../lib/troolies/share";
 import { Burst } from "./Burst";
 import { GoldStar } from "./GoldStar";
-import { GOLD, KIND_COLOR, LOST, N, SPHERE_COLORS, WON, ball, sciFi } from "./look";
+import { GOLD, KIND_COLOR, LOST, N, SPHERE_COLORS, WON, ball, sciFi, zeros } from "./look";
 import { bounce, from01, glide, useRolling, useTurn } from "./motion";
 import { Oo, ooWidth } from "./Oo";
 
@@ -103,9 +103,10 @@ export function Score({ score, times, next, over, still, ms }: { score: number; 
           {commas(shown)}
         </Text>
       </Animated.View>
-      <Animated.View style={{ alignItems: "flex-end", opacity: times > 1 && !over ? 1 : 0, transform: [{ translateX: from01(up, 0, -22, true) }, { scale: from01(up, 1, 1.75, true) }] }}>
-        <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 11, marginTop: 1 }]}>
-          {next ? `NEXT ONE ×${times}` : `×${times} POINTS`}
+      {/* (Not there at all when it says nothing, so the score is level with the ✕ and the spheres.) */}
+      <Animated.View style={{ alignItems: "flex-end", display: times > 1 && !over ? "flex" : "none", transform: [{ translateX: from01(up, 0, -22, true) }, { scale: from01(up, 1, 1.75, true) }] }}>
+        <Text allowFontScaling={false} accessibilityLabel={next ? `Next one, times ${times}` : `Times ${times} points`} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 11, marginTop: 1 }]}>
+          {zeros(next ? `NEXT ONE ×${times}` : `×${times} POINTS`, loaded)}
         </Text>
       </Animated.View>
       {broke ? <Pieces key={broke.n} text={`×${broke.times} POINTS`} /> : null}
@@ -255,5 +256,5 @@ const styles = StyleSheet.create({
   note: { textAlign: "center", lineHeight: 21, fontWeight: "800" },
   spheres: { ...StyleSheet.absoluteFill, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 13 },
   points: { color: "#ffffff", fontSize: 21, lineHeight: 24, fontWeight: "800", letterSpacing: 0.3, fontVariant: ["tabular-nums"] },
-  score: { position: "absolute", right: 16, top: 0, bottom: 0, justifyContent: "center", alignItems: "flex-end" },
+  score: { position: "absolute", right: 18, top: 0, bottom: 0, justifyContent: "center", alignItems: "flex-end" },
 });

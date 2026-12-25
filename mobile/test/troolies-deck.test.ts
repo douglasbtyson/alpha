@@ -95,10 +95,14 @@ describe("Troolies' built-in stories", () => {
     const against = BUILT_IN.claims.filter((s) => s.sounds! < 50 === s.troo).length / BUILT_IN.claims.length;
     expect(against).toBeGreaterThan(0.44);
     expect(against).toBeLessThan(0.56);
-    // Among the oddest and the likeliest, too.
+    // Among the oddest, the middling, and what everybody knows, too: another found that a saying they'd heard all their life was a lie nine times out of ten.
     const troo = (some: readonly Claim[]) => some.filter((s) => s.troo).length / some.length;
-    expect(troo(BUILT_IN.claims.filter((s) => s.sounds! < 40))).toBeLessThan(0.6);
-    expect(troo(BUILT_IN.claims.filter((s) => s.sounds! > 60))).toBeGreaterThan(0.3);
+    for (const [from, to] of [[0, 40], [40, 70], [70, 101]] as const) {
+      const some = BUILT_IN.claims.filter((s) => s.sounds! >= from && s.sounds! < to);
+      expect(some.length, `sounds ${from} to ${to}`).toBeGreaterThan(30);
+      expect(troo(some), `sounds ${from} to ${to}`).toBeGreaterThan(0.44);
+      expect(troo(some), `sounds ${from} to ${to}`).toBeLessThan(0.56);
+    }
   });
 
   it("doesn't put the answer in the same place every time", () => {
@@ -108,6 +112,21 @@ describe("Troolies' built-in stories", () => {
     const right = BUILT_IN.bosses.flatMap((s) => s.steps.map((x) => x.right));
     expect(share(right.filter(Boolean).length, right.length)).toBeGreaterThan(0.35);
     expect(share(right.filter(Boolean).length, right.length)).toBeLessThan(0.65);
+  });
+
+  it("gives nothing away in how The Big One's answers look: their sides, their lengths, or a yes or no", () => {
+    // Three answers can fall left and right in eight ways, and each comes up about as often as the others.
+    const ways = BUILT_IN.bosses.map((s) => s.steps.map((x) => x.right).join(""));
+    const each = Object.values(Object.groupBy(ways, (w) => w)).map((w) => w!.length);
+    expect(each).toHaveLength(8);
+    expect(Math.max(...each)).toBeLessThanOrEqual(BUILT_IN.bosses.length / 8 + 2);
+    const pairs = BUILT_IN.bosses.flatMap((s) => s.steps.map((x) => ({ yes: x.options[x.right], no: x.options[1 - x.right]! })));
+    const uneven = pairs.filter((p) => p.yes.length !== p.no.length);
+    const shorter = uneven.filter((p) => p.yes.length < p.no.length).length / uneven.length;
+    expect(shorter).toBeGreaterThan(0.4);
+    expect(shorter).toBeLessThan(0.6);
+    const starting = (word: RegExp) => pairs.filter((p) => word.test(p.yes)).length;
+    expect(Math.abs(starting(/^Yes\b/) - starting(/^No\b/))).toBeLessThanOrEqual(2);
   });
 });
 

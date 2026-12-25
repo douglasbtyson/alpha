@@ -85,10 +85,10 @@ export function Portal({ size, color, word, mark, side, awake, gold, won = false
         <View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, borderWidth: rim, borderColor: mix(color, "#ffffff", 0.18), borderTopColor: mix(color, "#ffffff", 0.7), borderLeftColor: mix(color, "#ffffff", 0.45), boxShadow: `inset 0px 0px ${Math.round(size * 0.16)}px ${withAlpha(color, 0.9)}` }]} />
       </View>
       <Animated.View style={[styles.word, { opacity: from01(hush, 1, 0) }]}>
-        <Text allowFontScaling={false} style={[styles.mark, { color: mix(color, "#ffffff", 0.55), fontSize: size * 0.2 }, glowText("#000000", 6, 1)]}>
+        <Text allowFontScaling={false} style={[styles.mark, { color: mix(color, "#ffffff", 0.55), fontSize: size * 0.19 }, glowText("#000000", 6, 1)]}>
           {mark}
         </Text>
-        <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 1.5), { color: "#ffffff", fontSize: size * 0.19 }, glowText(color, 12, 1)]}>
+        <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 1.5), { color: "#ffffff", fontSize: size * 0.146 }, glowText(color, 12, 1)]}>
           {word}
         </Text>
       </Animated.View>

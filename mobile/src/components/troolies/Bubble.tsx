@@ -25,9 +25,8 @@ export function Bubble({ size, emoji, color, tag }: { size: number; emoji: strin
           {emoji}
         </Text>
       </View>
-      {/* The light on it: a bright patch at the top left, a thin one at the bottom right. */}
-      <View style={{ position: "absolute", left: size * 0.15, top: size * 0.1, width: size * 0.34, height: size * 0.19, borderRadius: size * 0.17, backgroundImage: "linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.1) 100%)", transform: [{ rotate: "-32deg" }] }} />
-      <View style={{ position: "absolute", right: size * 0.17, bottom: size * 0.13, width: size * 0.16, height: size * 0.055, borderRadius: size * 0.04, backgroundColor: "rgba(255, 255, 255, 0.5)", transform: [{ rotate: "-38deg" }] }} />
+      {/* The light on it, at the top left: a circle squeezed thin, fading out as it goes down. */}
+      <View style={{ position: "absolute", left: size * 0.17, top: size * 0.02, width: size * 0.32, height: size * 0.32, borderRadius: size * 0.16, backgroundImage: "linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0) 92%)", transform: [{ rotate: "-32deg" }, { scaleY: 0.36 }] }} />
       {tag ? (
         <View style={[styles.tag, { backgroundColor: color, boxShadow: `0px 2px 7px ${withAlpha("#000000", 0.5)}` }]}>
           <Text allowFontScaling={false} style={[sciFi(loaded, 0.2), { color: "#241a02", fontSize: 14 }]}>

@@ -270,7 +270,7 @@ function Hats({ l, still, all, onStart, onLeave }: { l: Layout; still: boolean; 
   const size = Math.min(s ? 38 : 47, (l.cw - 60) / wordWidth("THE TABLE"));
   const top = l.hud.y + (s ? 6 : 34);
   const gap = 9;
-  const w = (l.cw - 32 - gap * 3) / 4;
+  const w = (l.cw - 36 - gap * 3) / 4;
   const grid = top + size * 2.5 + (s ? 56 : 84);
   const h = Math.min(96, (l.next.y - (s ? 44 : 60) - grid) / 3 - gap, w * 1.12);
   const short = PEOPLE.least - picked.length;
@@ -289,7 +289,7 @@ function Hats({ l, still, all, onStart, onLeave }: { l: Layout; still: boolean; 
           EVERYBODY PICK A HAT
         </Text>
       </Animated.View>
-      <View style={{ position: "absolute", left: l.left + 16, width: l.cw - 32, top: grid, flexDirection: "row", flexWrap: "wrap", gap }}>
+      <View style={{ position: "absolute", left: l.left + 18, width: l.cw - 36, top: grid, flexDirection: "row", flexWrap: "wrap", gap }}>
         {all.map((hat, i) => {
           const n = picked.findIndex((p) => p.id === hat.id);
           return (
@@ -312,7 +312,7 @@ function Hats({ l, still, all, onStart, onLeave }: { l: Layout; still: boolean; 
           );
         })}
       </View>
-      <Animated.View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y, opacity: rise }}>
+      <Animated.View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y, opacity: rise }}>
         <GlassButton title={short > 0 ? `PICK ${short === PEOPLE.least ? "TWO OR MORE" : "ONE MORE"}` : `DEAL ${picked.length} OF US IN`} disabled={short > 0} onPress={() => (armed ? onStart(picked, "both") : undefined)} />
       </Animated.View>
       {short > 0 ? null : (
@@ -383,7 +383,7 @@ function Pass({ l, still, hats, all, who, first, news, dark, turn, onReady, onOv
           <Points hats={hats} all={all} now={who} width={l.cw - 24} small={s} />
         </Animated.View>
       )}
-      <Animated.View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y, opacity: rest }}>
+      <Animated.View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y, opacity: rest }}>
         <GlassButton
           title="THAT’S ME"
           disabled={!armed}

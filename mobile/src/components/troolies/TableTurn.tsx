@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
-import { lineWidth, sizeIn, wordWidth, type Layout } from "../../lib/troolies/layout";
+import { lineWidth, linesAt, sizeIn, wordWidth, type Layout } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
 import { seeded } from "../../lib/stars";
 import { Called, OWN_LIE, called, sweep, type Hat, type Item, type Turn } from "../../lib/troolies/table";
@@ -11,7 +11,7 @@ import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
 import { Close } from "./Hud";
-import { CAPSULE_COLORS, GOLD, LIE, N, TROO, girth, sciFi } from "./look";
+import { CAPSULE_COLORS, GOLD, LIE, N, NAVY, TROO, girth, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { OO_SHAPE, Oo, hangOf, ooWidth, upOf } from "./Oo";
 import { HatTile, Pop, useArmed } from "./TableBits";
@@ -161,7 +161,7 @@ export function Secret({ l, still, hat, turn, stands, others, onReady, onLeave }
           </Pane>
         </Animated.View>
       )}
-      <Animated.View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y, opacity: rest }}>
+      <Animated.View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y, opacity: rest }}>
         <GlassButton title={turn.own ? (pick === undefined ? "PICK YOUR LIE" : "I’M READY") : "GOT IT"} disabled={!armed || (turn.own && pick === undefined)} onPress={go} />
       </Animated.View>
     </View>
@@ -360,7 +360,7 @@ export function Telling({ l, still, hats, turn, fist, onShake, onBurned, onDone,
         </>
       ) : null}
 
-      <View style={{ position: "absolute", left: l.left + (phase === "read" ? 20 : 40), width: l.cw - (phase === "read" ? 40 : 80), top: l.next.y, flexDirection: "row", gap: 12 }}>
+      <View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y, flexDirection: "row", gap: 12 }}>
         {phase === "read" ? (
           <>
             {own ? null : (
@@ -428,7 +428,7 @@ function Card({ n, item, x, y, w, h, number, face, size, still, small, lit, mark
       <Pressable disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? "button" : "text"} accessibilityLabel={`${n}. ${item.text}${mark ? (mark === "lie" ? " The lie." : " Troo.") : ""}`} style={({ pressed }) => [StyleSheet.absoluteFill, { opacity: pressed ? 0.7 : 1 }]}>
         <Pane color={lit ? "#ffffff" : color} pad={0} depth={24} strong={lit || Boolean(mark)} style={StyleSheet.absoluteFill} />
         {mark === "lie" ? <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: 20, backgroundColor: "#07060b", opacity: from01(char, 0, 0.78) }]} /> : null}
-        <Animated.View pointerEvents="none" style={[styles.row, { opacity: mark === "lie" ? from01(char, 1, 0.2) : 1 }]}>
+        <Animated.View pointerEvents="none" style={[styles.row, { opacity: mark === "lie" ? from01(char, 1, 0.07) : 1 }]}>
           <View style={{ width: left, alignItems: "center" }}>
             <BigType text={String(n)} size={number} color={mark === "lie" ? "#94a3b8" : color} silent />
           </View>
@@ -452,7 +452,7 @@ function Card({ n, item, x, y, w, h, number, face, size, still, small, lit, mark
       {mark === "troo" ? (
         <View pointerEvents="none" style={[styles.tag, { top: small ? -8 : -14, backgroundColor: mix("#0b1220", TROO, 0.18), borderColor: TROO }]}>
           <Text allowFontScaling={false} style={[sciFi(loaded, 1), { color: mix(TROO, "#ffffff", 0.3), fontSize: 14 }]}>
-            ✓ TROO
+            <Text style={styles.check}>✓</Text> TROO
           </Text>
         </View>
       ) : null}
@@ -558,7 +558,8 @@ export function Tally({ l, still, hats, turn, each, was, dared, pick, onTold, on
   const mine = did && lie !== null && turn.dares[0] === OWN_LIE;
   const line = lie === null ? "All three are troo." : mine ? `${Called(hat)} made that one up!` : turn.items[lie]!.text;
   const lineSize = sizeIn(line, l.cw - 60, 46, [16, 15, 14]);
-  const askY = top + size * 1.3 + (s ? 50 : 62);
+  const lineH = Math.round(lineSize * 1.31);
+  const askY = top + size * 1.3 + Math.max(s ? 50 : 62, linesAt(line, l.cw - 60, lineSize) * lineH + (s ? 12 : 16));
   const tiles = askY + (s ? 47 : 53);
   const gap = 9;
   const across = others.length < 5 ? others.length : others.length < 7 ? 3 : 4;
@@ -583,7 +584,7 @@ export function Tally({ l, still, hats, turn, each, was, dared, pick, onTold, on
       <Close l={l} label="Leave the table" onPress={onLeave} />
       <View pointerEvents="none" style={{ position: "absolute", left: l.left + 22, width: l.cw - 44, top, alignItems: "center" }}>
         <BigType text={title} size={size} color={lie === null ? TROO : LIE} />
-        <Text maxFontSizeMultiplier={1.05} numberOfLines={3} style={[styles.quiet, { fontSize: lineSize, lineHeight: Math.round(lineSize * 1.31), marginTop: s ? 5 : 9, paddingHorizontal: 8 }]}>
+        <Text maxFontSizeMultiplier={1.05} numberOfLines={3} style={[styles.quiet, { fontSize: lineSize, lineHeight: lineH, marginTop: s ? 5 : 9, paddingHorizontal: 8 }]}>
           {line}
         </Text>
       </View>
@@ -652,7 +653,7 @@ export function Tally({ l, still, hats, turn, each, was, dared, pick, onTold, on
             accessibilityRole="switch"
             accessibilityState={{ checked: did }}
             accessibilityLabel={`Oo dared ${called(hat)}: ${turn.dares[0]} Did they do it?`}
-            style={({ pressed }) => [styles.dare, { borderColor: withAlpha(GOLD, did ? 1 : 0.5), backgroundColor: withAlpha(mix("#0b1220", GOLD, did ? 0.24 : 0.08), 0.85), opacity: pressed ? 0.8 : 1 }]}
+            style={({ pressed }) => [styles.dare, { borderColor: withAlpha(GOLD, did ? 1 : 0.5), backgroundColor: withAlpha(NAVY, did ? 0.96 : 0.85), opacity: pressed ? 0.8 : 1 }]}
           >
             <View style={{ flex: 1 }}>
               <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), { color: GOLD, fontSize: Math.min(s ? 10.5 : 11.5, (l.cw - 188) / (wordWidth(dared1) + 1)) }]} numberOfLines={1}>
@@ -670,7 +671,7 @@ export function Tally({ l, still, hats, turn, each, was, dared, pick, onTold, on
           </Pressable>
         </Animated.View>
       ) : null}
-      <View style={{ position: "absolute", left: l.left + (two || got ? 40 : 20), width: l.cw - (two || got ? 80 : 40), top: l.next.y, flexDirection: "row", gap: 12 }}>
+      <View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y, flexDirection: "row", gap: 12 }}>
         {two ? (
           <GlassButton title={turn.own ? "NEXT" : "SO WHAT’S TRUE?"} disabled={!armed} onPress={() => go(fell)} style={{ flex: 1 }} />
         ) : got ? (
@@ -689,6 +690,8 @@ export function Tally({ l, still, hats, turn, each, was, dared, pick, onTold, on
 const styles = StyleSheet.create({
   quiet: { color: N.text2, fontSize: 15.5, lineHeight: 21, fontWeight: "600", textAlign: "center" },
   row: { ...StyleSheet.absoluteFill, flexDirection: "row", alignItems: "center" },
+  // (In the iPhone's own letters, as heavy as on the portals: the game's have no such mark.)
+  check: { fontFamily: "System", fontWeight: "900" },
   tag: { position: "absolute", right: 14, borderWidth: 1.4, borderRadius: 9, paddingHorizontal: 11, paddingVertical: 3 },
   rule: { height: 1, backgroundColor: withAlpha(N.hue.sky, 0.35), marginVertical: 14 },
   choice: { borderWidth: 1.4, borderRadius: 16, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12 },

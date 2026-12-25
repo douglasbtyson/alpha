@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
-import { mix, withAlpha } from "../../lib/glass";
+import { mix } from "../../lib/glass";
 import { SCORE, type Outcome } from "../../lib/troolies/game";
 import { lineWidth, trioTops } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
@@ -13,7 +13,7 @@ import { Bubble } from "./Bubble";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { Pane } from "./Glass";
-import { CAPSULE_COLORS, GOLD, LIE, LOST, MAX_TEXT, N, TROO, ball, sciFi } from "./look";
+import { CAPSULE_COLORS, GOLD, LIE, LOST, N, TROO, ball, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { OO_SHAPE, Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { Poke } from "./Poke";
@@ -118,8 +118,8 @@ export function TrioRound({
         points={out.points}
         about={{ text: story.says[lie]!.text, troo: false, ours: story.ours }}
         trick={story.trick}
+        plate={!hunt}
         next={hunt ? hunt.next : last ? "LAND" : "FLY ON"}
-        collecting={!hunt}
         onNext={onDone}
         more={{ title: "The other two", body: (size) => <Truths story={story} picked={shot} size={size} /> }}
       />
@@ -136,17 +136,17 @@ export function TrioRound({
       <View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: headTop, height: headH, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 }}>
         <Bubble size={headH - 4} emoji={hunt?.sign ?? story.emoji} color={N.hue.violet} />
         <View style={{ flexShrink: 1 }}>
+          <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit style={[styles.how, sciFi(loaded, 0.7)]}>
+            {hunt?.sign ? "THE OTHER TWO ARE TROO" : `TWO ARE TROO. ${hint ? "TAP" : "POP"} THE LIE.`}
+          </Text>
+          <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={[styles.title, { fontSize: titleSize }]}>
+            {story.title}
+          </Text>
           {story.fresh && !hunt ? (
             <Text maxFontSizeMultiplier={1.1} style={[styles.week, sciFi(loaded, 1.2)]}>
               THIS WEEK
             </Text>
           ) : null}
-          <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={[styles.title, { fontSize: titleSize }]}>
-            {story.title}
-          </Text>
-          <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit style={[styles.how, sciFi(loaded, 0.7)]}>
-            {hunt?.sign ? "THE OTHER TWO ARE TROO." : `TWO ARE TROO. ${hint ? "TAP" : "POP"} THE LIE.`}
-          </Text>
         </View>
       </View>
       {story.setup ? (
@@ -275,10 +275,10 @@ function Capsule({ i, text, color, top, left, width, height, orb, still, small, 
 }
 
 const styles = StyleSheet.create({
-  week: { color: GOLD, fontSize: 10.5, marginBottom: 2 },
+  week: { color: GOLD, fontSize: 10.5, marginTop: 3 },
   title: { color: "#ffffff", fontWeight: "800" },
   setup: { position: "absolute", color: N.text, lineHeight: 22, fontWeight: "600", textAlign: "center" },
-  how: { color: withAlpha(N.accent, 0.95), fontSize: 11.5, marginTop: 4 },
+  how: { color: mix(N.hue.violet, "#ffffff", 0.3), fontSize: 11.5, marginBottom: 3 },
   row: { ...StyleSheet.absoluteFill, flexDirection: "row", alignItems: "center", gap: 14 },
   say: { flex: 1, color: "#ffffff", fontSize: 17.5, lineHeight: 23, fontWeight: "700" },
   mark: { ...StyleSheet.absoluteFill, textAlign: "center", color: "#06121a", fontWeight: "900" },

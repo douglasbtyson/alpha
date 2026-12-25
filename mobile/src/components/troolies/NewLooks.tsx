@@ -75,7 +75,7 @@ export function NewLookPlate({ id, l, top, still }: { id: LookId; l: Layout; top
 }
 
 /** Oo's new looks, once a flight or a Rush is over: each one on, and its name; one by itself with what Oo has to say about it, several side by side. `first`: the first ever, which is also when Oo is introduced. */
-export function NewLooks({ looks, first = false, still, delay = 0, onAll }: { looks: readonly LookId[]; first?: boolean; still: boolean; delay?: number; onAll?(): void }) {
+export function NewLooks({ looks, first = false, worn = false, still, delay = 0, onAll }: { looks: readonly LookId[]; first?: boolean; /** Oo has it on right above this, so one by itself has no picture. */ worn?: boolean; still: boolean; delay?: number; onAll?(): void }) {
   const loaded = useSciFi();
   const v = useArrive(still, delay, 620, true);
   const several = looks.length > 1;
@@ -125,9 +125,11 @@ export function NewLooks({ looks, first = false, still, delay = 0, onAll }: { lo
                 </View>
               ) : (
                 <View key={id} style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 20 }}>
-                  <View style={{ width: ooWidth(eye), marginLeft: 10, paddingTop: over, paddingBottom: 8 }}>
-                    <Oo size={eye} still={still} wear={id} />
-                  </View>
+                  {worn ? null : (
+                    <View style={{ width: ooWidth(eye), marginLeft: 10, paddingTop: over, paddingBottom: 8 }}>
+                      <Oo size={eye} still={still} wear={id} />
+                    </View>
+                  )}
                   <View style={{ flex: 1 }}>
                     <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: "#ffffff", fontSize: 18, lineHeight: 23, fontWeight: "800" }}>
                       {lookOf(id).name}

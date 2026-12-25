@@ -11,7 +11,7 @@ import { BigType } from "./BigType";
 import { feel } from "./feel";
 import { Close } from "./Hud";
 import { HuntPill } from "./HuntPill";
-import { GOLD, LOCKED, MAX_TEXT, N, sciFi } from "./look";
+import { GOLD, LOCKED, N, glassOf, sciFi } from "./look";
 import { useFloat, useLater } from "./motion";
 import { Dots } from "./NewLooks";
 import { Oo, ooWidth, type OoMood } from "./Oo";
@@ -155,7 +155,7 @@ const Tile = memo(function Tile({ look, size, earned, here, have, goal, on, pick
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
       accessibilityLabel={here ? `${name}${on ? ", on Oo now" : ""}` : `${name}, not earned yet${look?.trick ? `, for ${trickInLine(look.trick)}` : ""}${goal > 1 ? `: ${have} of ${goal}` : ""}`}
-      style={({ pressed }) => [styles.tile, { width: size, height: size, borderColor: withAlpha(color, on || picked ? 1 : here ? 0.55 : 0.4), backgroundColor: withAlpha(mix("#0b1220", color, on ? 0.22 : here ? 0.12 : 0.06), 0.74), boxShadow: on || picked ? `0px 0px 12px ${withAlpha(color, 0.45)}` : undefined, transform: [{ scale: pressed ? 0.95 : 1 }] }]}
+      style={({ pressed }) => [styles.tile, { width: size, height: size, borderColor: withAlpha(color, on || picked ? 1 : here ? 0.55 : 0.4), backgroundColor: withAlpha(glassOf(color, here ? 0.12 : 0.06), on ? 0.94 : 0.74), boxShadow: on || picked ? `0px 0px 12px ${withAlpha(color, 0.45)}` : undefined, transform: [{ scale: pressed ? 0.95 : 1 }] }]}
     >
       <View pointerEvents="none" style={{ position: "absolute", left: (size - ooWidth(fit.eye)) / 2 - 1.2, top: size * 0.33 + fit.down }}>
         <Oo size={fit.eye} still wear={look?.id ?? null} thick={false} color={here ? undefined : LOCKED.oo} ink={here ? null : LOCKED.ink} />

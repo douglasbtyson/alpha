@@ -9,7 +9,7 @@ import { useFloat, useTurn } from "./motion";
 const RING = { wide: 1.62, flat: 0.27, lean: -15 };
 const STEPS = 48;
 
-/** A stripe, a crater or a spot on a planet: its left, top, width (1: all the way around) and height in shares of the planet, and how light (up to 1) or dark (down to -1) it is, or a color of its own. */
+/** A stripe (all the way around: its width is 1), or an oval, such as a crater or a storm, on a planet: its left, top, width and height in shares of the planet, and how light (up to 1) or dark (down to -1) it is, or a color of its own. */
 type Mark = [x: number, y: number, w: number, h: number, light: number | string];
 export interface Skin {
   color: string;
@@ -21,12 +21,14 @@ export interface Skin {
   band?: number;
 }
 
+// (All the way around, with one small storm to show it turning: short ones looked like buttons lying on it.)
 const STRIPES: readonly Mark[] = [
-  [0.1, 0.16, 0.5, 0.05, 0.2],
-  [0.55, 0.27, 0.7, 0.08, 0.14],
-  [0.3, 0.43, 0.36, 0.045, 0.2],
-  [0.02, 0.6, 0.62, 0.09, 0.13],
-  [0.45, 0.76, 0.42, 0.05, 0.17],
+  [0, 0.14, 1, 0.06, 0.12],
+  [0, 0.27, 1, 0.09, 0.08],
+  [0, 0.44, 1, 0.05, 0.11],
+  [0, 0.62, 1, 0.1, 0.08],
+  [0, 0.79, 1, 0.06, 0.1],
+  [0.3, 0.655, 0.15, 0.075, 0.2],
 ];
 const CRATERS: readonly Mark[] = [
   [0.08, 0.2, 0.2, 0.17, -0.32],
@@ -46,10 +48,12 @@ const SKINS: Record<PlanetId | "first" | "big", Skin> = {
     ring: "#ffd76a",
     glow: 1.9,
     marks: [
-      [0.05, 0.14, 0.42, 0.1, "#ffd24a"],
-      [0.5, 0.34, 0.5, 0.13, "#ffbf2e"],
-      [0.12, 0.55, 0.34, 0.09, "#ffd24a"],
-      [0.6, 0.7, 0.4, 0.12, "#ffb020"],
+      [0, 0.1, 1, 0.1, 0.17],
+      [0, 0.3, 1, 0.13, 0.12],
+      [0, 0.55, 1, 0.09, 0.15],
+      [0, 0.74, 1, 0.12, 0.11],
+      [0.16, 0.2, 0.17, 0.09, "#ffe08a"],
+      [0.62, 0.68, 0.2, 0.1, "#ffd76a"],
     ],
   },
   moon: { color: "#7e8aa0", ring: "#dbe5f5", marks: CRATERS },
@@ -78,7 +82,7 @@ const SKINS: Record<PlanetId | "first" | "big", Skin> = {
       [0.2, 0.52, 0.27, 0.16, "#c8401f"],
     ],
   },
-  venus: { color: "#c23a72", ring: "#ffb0d0", marks: STRIPES.map(([x, y, w, h, light]): Mark => [x, y - 0.02, w * 1.25, h * 1.5, light]) },
+  venus: { color: "#c23a72", ring: "#ffb0d0", marks: STRIPES.map(([x, y, w, h, light]): Mark => [x, y - 0.02, w, w < 1 ? h : h * 1.35, light]) },
   saturn: {
     color: "#b98a34",
     ring: "#ffe2a4",
@@ -90,20 +94,22 @@ const SKINS: Record<PlanetId | "first" | "big", Skin> = {
       [0, 0.7, 1, 0.1, -0.16],
     ],
   },
-  // The Big One: a crust of what everyone gets wrong, in plates.
+  // The Big One: a crust of what everyone gets wrong, full of craters.
   big: {
     color: "#9b2f80",
     ring: "#ff9ccb",
     band: 1.7,
     marks: [
-      [0.02, 0.08, 0.34, 0.2, -0.3],
-      [0.44, 0.02, 0.4, 0.15, 0.1],
-      [0.62, 0.24, 0.33, 0.24, -0.34],
-      [0.2, 0.36, 0.36, 0.2, 0.1],
-      [-0.06, 0.58, 0.32, 0.22, -0.32],
-      [0.36, 0.62, 0.38, 0.24, -0.28],
-      [0.78, 0.62, 0.22, 0.17, 0.12],
-      [0.14, 0.86, 0.3, 0.14, 0.09],
+      [0.1, 0.13, 0.17, 0.17, -0.3],
+      [0.46, 0.05, 0.1, 0.1, -0.26],
+      [0.72, 0.2, 0.2, 0.2, -0.32],
+      [0.3, 0.3, 0.09, 0.09, 0.12],
+      [0.02, 0.48, 0.12, 0.12, -0.28],
+      [0.52, 0.42, 0.08, 0.08, -0.26],
+      [0.84, 0.56, 0.1, 0.1, 0.12],
+      [0.2, 0.66, 0.2, 0.2, -0.32],
+      [0.6, 0.72, 0.15, 0.15, -0.28],
+      [0.44, 0.88, 0.09, 0.09, 0.1],
     ],
   },
 };
@@ -120,11 +126,13 @@ function Marks({ size, marks, times = 1 }: { size: number; marks: readonly Mark[
         key={`${copy}${i}`}
         style={{
           position: "absolute",
-          left: (copy + x) * size,
+          // (An oval is a circle, stretched: corners alone would make a pill of it.)
+          left: (w >= 1 ? 0 : copy + x + (w - h) / 2) * size,
           top: y * size,
-          width: (w >= 1 ? times : w) * size,
+          width: (w >= 1 ? times : h) * size,
           height: h * size,
-          borderRadius: w >= 1 ? 0 : size,
+          borderRadius: w >= 1 ? 0 : (h * size) / 2,
+          transform: w >= 1 ? undefined : [{ scaleX: w / h }],
           backgroundColor: typeof light === "string" ? light : withAlpha(light > 0 ? "#ffffff" : "#000000", Math.abs(light)),
         }}
       />

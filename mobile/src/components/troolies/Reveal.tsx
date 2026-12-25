@@ -3,10 +3,9 @@ import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import { SHOT, lineWidth, printSize, shotHeight, wordWidth, type Layout } from "../../lib/troolies/layout";
-import { fitted, lookFor, type LookId } from "../../lib/troolies/looks";
+import { fitted, type LookId } from "../../lib/troolies/looks";
 import { unstranded } from "../../lib/troolies/quotes";
 import { commas } from "../../lib/troolies/share";
-import { currentProgress } from "../../lib/troolies/store";
 import { TRICKS } from "../../lib/troolies/tricks";
 import type { Story, Trick } from "../../lib/troolies/types";
 import { useSciFi } from "../../lib/fonts";
@@ -14,9 +13,9 @@ import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
-import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, WON, ball, sciFi } from "./look";
+import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, WON, ball, numerals, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater, useRolling } from "./motion";
-import { NewLookPlate, TowardLook } from "./NewLooks";
+import { NewLookPlate } from "./NewLooks";
 import { Oo, OoDressing, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { usePhoto } from "./photos";
 import { Poke } from "./Poke";
@@ -89,7 +88,7 @@ export function Reveal({
   more,
   oo,
   party,
-  collecting = true,
+  plate = true,
   next,
   onNext,
   extra,
@@ -118,8 +117,8 @@ export function Reveal({
   oo?: string;
   /** Told to a room full of people (Table.tsx): nothing about your own looks, or for one friend. */
   party?: boolean;
-  /** How far along the trick's look is, is told on the card. (A hunt has it over everything.) */
-  collecting?: boolean;
+  /** A gold plate says so when Oo has a new look. (A hunt says it over everything.) */
+  plate?: boolean;
   next: string;
   /** (False when it isn't going anywhere yet: it can be asked again.) */
   onNext(): boolean | void;
@@ -198,7 +197,6 @@ export function Reveal({
   const came = useWorn();
   const won = useContext(OoDressing)?.won ?? NONE;
   // How far along Oo's next look is, is for those who've flown a couple of times: at first there's enough to take in.
-  const [seasoned] = useState(() => currentProgress().flights >= 2);
   const [put, setPut] = useState(0);
   const [amazed, setAmazed] = useState(false);
   const on = put ? won[put - 1]! : came;
@@ -283,7 +281,6 @@ export function Reveal({
   // One thing at most is folded away: what else the stop has to tell, or how the trick works.
   const how = trick ? TRICKS[trick] : null;
   const folded = more ?? (how && tip ? { title: ok ? how.name : "How it got you", body: (n: number) => <How trick={trick!} size={n} named={!ok} /> } : null);
-  const toward = trick && ok && !party && collecting && (seasoned || won.length > 0);
 
   return (
     <View style={StyleSheet.absoluteFill} {...flick.panHandlers}>
@@ -293,12 +290,12 @@ export function Reveal({
             <BigType text={stamp} size={size} color={color} />
           </Animated.View>
           <Animated.View style={{ marginTop: 6, opacity: rest }}>
-            <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.text, fontSize: 15.5, fontWeight: "700" }}>
+            <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityLabel={[you, truth?.text, word, points > 0 ? `${commas(points)} points.` : null].filter(Boolean).join(" ")} style={{ color: N.text, fontSize: 15.5, fontWeight: "700" }}>
               {you ? `${you} ` : null}
               {truth ? <Text style={{ color: truth.troo ? TROO : LIE, fontWeight: "900" }}>{truth.text} </Text> : null}
               {word}
               {/* (In the same text as the words, and held to the last of them, so it's never on a line of its own.) */}
-              {points > 0 ? <Text style={[sciFi(loaded, 0.6), { color: GOLD, fontSize: 14 }]}>{`${you || truth || word ? "\u00a0\u00a0" : ""}+${commas(points)}`}</Text> : null}
+              {points > 0 ? <Text style={[sciFi(loaded, 0.6), { color: GOLD, fontSize: 14 }]}>{`${you || truth || word ? "\u00a0\u00a0" : ""}+${numerals(points, loaded)}`}</Text> : null}
             </Text>
           </Animated.View>
         </View>
@@ -369,32 +366,23 @@ export function Reveal({
                       {story.story}
                     </Text>
                     {extra?.(words.said)}
-                    {folded || toward ? (
-                      <View style={[styles.how, { marginTop: 11 * words.gap }]}>
-                        {folded ? (
-                          <Pressable
-                            onPress={() => {
-                              feel.tick();
-                              folding.current = open;
-                              setOpen(!open);
-                            }}
-                            accessibilityRole="button"
-                            accessibilityState={{ expanded: open }}
-                            hitSlop={10}
-                            style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.6 : 1 })}
-                          >
-                            <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.fold}>
-                              {folded.title}
-                              {open ? "\u00a0▴" : "\u00a0▾"}
-                            </Text>
-                          </Pressable>
-                        ) : (
-                          <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.fold, { color: N.text2 }]}>
-                            {how?.name}
-                          </Text>
-                        )}
-                        {toward ? <TowardLook trick={trick} caught={ok} still={still} soon={won.indexOf(lookFor(trick).id) >= put} /> : null}
-                      </View>
+                    {folded ? (
+                      <Pressable
+                        onPress={() => {
+                          feel.tick();
+                          folding.current = open;
+                          setOpen(!open);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: open }}
+                        hitSlop={10}
+                        style={({ pressed }) => ({ alignSelf: "flex-start", marginTop: 11 * words.gap, opacity: pressed ? 0.6 : 1 })}
+                      >
+                        <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.fold}>
+                          {folded.title}
+                          {open ? "\u00a0▴" : "\u00a0▾"}
+                        </Text>
+                      </Pressable>
                     ) : null}
                     {folded && open ? <Unfold still={still}>{folded.body(words.said)}</Unfold> : null}
                     <View style={[styles.foot, { marginTop: 13 * words.gap }]}>
@@ -416,9 +404,9 @@ export function Reveal({
         {tall && toRead ? <MoreBelow still={still} tale={tale} color={color} /> : null}
       </Animated.View>
 
-      {put ? <NewLookPlate key={on} id={on!} l={l} top={paneTop} still={still} /> : null}
+      {put && plate ? <NewLookPlate key={on} id={on!} l={l} top={paneTop} still={still} /> : null}
 
-      <Animated.View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y, opacity: ready, transform: [{ translateY: from01(ready, 26, 0) }] }}>
+      <Animated.View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y, opacity: ready, transform: [{ translateY: from01(ready, 26, 0) }] }}>
         <GlassButton title={next} onPress={() => fly.current()} />
       </Animated.View>
       {big && photo ? <PrintBig l={l} still={still} photo={photo} story={story} at={{ x: l.cx, y: paneTop + RIM + shot / 2, scale: w / printSize(l, photo.ratio).w, tilt: 0 }} onClose={() => setBig(false)} /> : null}
@@ -498,7 +486,6 @@ const styles = StyleSheet.create({
   saidRow: { flexDirection: "row", gap: 9, marginTop: 7 },
   said: { color: N.text },
   more: { position: "absolute", bottom: -9, alignSelf: "center", width: 40, height: 20, borderRadius: 10, borderWidth: 1.2, backgroundColor: "#121a33", alignItems: "center", justifyContent: "center" },
-  how: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", rowGap: 14, columnGap: 12 },
   fold: { color: mix(N.hue.violet, "#ffffff", 0.45), fontSize: 15, fontWeight: "700" },
   foot: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 14 },
   link: { color: N.link, fontSize: 15.5, fontWeight: "700" },

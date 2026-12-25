@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
-import { sciFi } from "./look";
+import { GOLD, GOLD_SIDE, sciFi, zeros } from "./look";
 
 /**
  * Raised 3D lettering, like the troonooz logo's: each letter a thick slab lit from the top left, its
@@ -34,7 +34,8 @@ export function BigType({
   const loaded = useSciFi();
   const layers = Math.max(3, Math.min(8, Math.round(depth / 1.1)));
   const face = mix(color, "#ffffff", 0.28);
-  const under = mix(color, "#000000", 0.68);
+  const under = color === GOLD ? GOLD_SIDE : mix(color, "#000000", 0.68);
+  const letters = zeros(text, loaded);
   // Room around the letters for their glow and thickness (text is cut off at the edge of its own box), taken back by the margin.
   const room = Math.ceil(size * 0.6);
   const line = [styles.line, sciFi(loaded, spacing), { fontSize: size, lineHeight: size * 1.24, padding: room }];
@@ -67,16 +68,16 @@ export function BigType({
               },
             ]}
           >
-            {text}
+            {letters}
           </Text>
         );
       })}
       {/* A line of light along their top left, then their faces. */}
       <Text allowFontScaling={false} numberOfLines={1} style={[...line, styles.under, { left: -0.8, top: -0.9, color: withAlpha("#ffffff", 0.85) }]}>
-        {text}
+        {letters}
       </Text>
       <Text allowFontScaling={false} numberOfLines={1} style={[...line, { color: face }]}>
-        {text}
+        {letters}
       </Text>
     </View>
   );

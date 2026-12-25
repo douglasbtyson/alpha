@@ -393,17 +393,23 @@ export const RUSH_NEW = 4;
  * The claims for a Rush: short ones, and as far as there are any, ones you've met. It's about how much
  * of them stuck, and so it doesn't use up the stories the flights live on: only one in four is new. Of
  * those you've met, the ones that fooled you come first, then the ones from longest ago, and about half
- * of them are told the other way around. With nothing met yet it starts with a few easy ones.
+ * of them are told the other way around. With nothing met yet it starts with a few easy ones. Those
+ * you've had on `day` already wait behind the rest, and two of every three beside them are new: right
+ * after one Rush, another isn't the same one again.
  */
-export function rushClaims(deck: Deck, how: Picking, longest = 82): Claim[] {
+export function rushClaims(deck: Deck, how: Picking & { day?: string }, longest = 82): Claim[] {
   const ok = inPlayOrder(deck.claims.filter((s) => s.say.length <= longest && inSeason(s, how.month) && !spoils(s, how.soon)), how);
-  const met = ok.filter((s) => how.met[s.id]).map((s) => retold(s, how));
+  const today = (s: Claim) => how.day !== undefined && how.met[s.id]!.last >= how.day;
+  const met = ok.filter((s) => how.met[s.id]);
+  const rested = met.filter((s) => !today(s)).map((s) => retold(s, how));
+  const again = met.filter(today).map((s) => retold(s, how));
   const easy = ok.filter((s) => !how.met[s.id] && s.level === 1).slice(0, 3);
   const fresh = [...easy, ...ok.filter((s) => !how.met[s.id] && !easy.includes(s))];
   const out: Claim[] = [];
-  while (met.length || fresh.length) {
-    const [first, second] = out.length % RUSH_NEW === RUSH_NEW - 1 ? [fresh, met] : [met, fresh];
-    out.push((first.shift() ?? second.shift())!);
+  while (rested.length || again.length || fresh.length) {
+    const turn = rested.length ? out.length % RUSH_NEW === RUSH_NEW - 1 : out.length % 3 !== 0;
+    const from = (turn ? [fresh, rested, again] : [rested, again, fresh]).find((list) => list.length)!;
+    out.push(from.shift()!);
   }
   return unstreaked(out);
 }

@@ -4,7 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { commas } from "../../lib/troolies/share";
 import { feel } from "./feel";
-import { GOLD, glowText, sciFi } from "./look";
+import { GOLD, glowText, sciFi, numerals } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater, useRolling } from "./motion";
 
 /** When the star's number grows to what it's worth here, once it has come up (ms). */
@@ -89,7 +89,7 @@ export function StarBadge({ on, burnt, won, last, pays, was, shut, out, still, o
             ★
           </Text>
           <Text allowFontScaling={false} style={[sciFi(loaded, 0.3), { color: lit ? "#241a02" : GOLD, fontSize: 13 }]}>
-            +{commas(lit ? pays : shown)}
+            +{numerals(lit ? pays : shown, loaded)}
           </Text>
         </View>
       </Pressable>
@@ -104,7 +104,7 @@ function Grew({ by }: { by: number }) {
   useEffect(() => glide(t, 1, 1900, Easing.out(Easing.quad)).start(), [t]);
   return (
     <Animated.View pointerEvents="none" style={[styles.grew, { opacity: t.interpolate({ inputRange: [0, 0.1, 0.72, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateY: from01(t, 6, -20) }] }]}>
-      {["+" + commas(by), "FOR WAITING"].map((line, i) => (
+      {["+" + numerals(by, loaded), "FOR WAITING"].map((line, i) => (
         <Text key={i} allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 0.3), { color: GOLD, fontSize: i ? 10.5 : 15 }, glowText("#000000", 6, 0.9, { down: 1, top: 2 })]}>
           {line}
         </Text>

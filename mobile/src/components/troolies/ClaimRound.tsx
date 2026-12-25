@@ -17,7 +17,7 @@ import { Pane } from "./Glass";
 import { Twinkles } from "./GoldStar";
 import { Flames, HEAT, Tail } from "./Heat";
 import { GOLD, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, TROO, WON, sciFi } from "./look";
-import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
+import { bounce, from01, glide, useArrive, useLater } from "./motion";
 import { Lamp } from "./Night";
 import { Oo, ooWidth, useWorn } from "./Oo";
 import { Poke } from "./Poke";

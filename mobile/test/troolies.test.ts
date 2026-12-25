@@ -3,7 +3,7 @@ import { BUILT_IN, flipped, storiesOf, storyOf, toldAs, withKinds } from "../src
 import { DAY_PLANETS, ROUTE, ROUTES, dayNamed, planetBy, planetOf, planetsSeen, ruleAt, ruleFor, stopsOf, type PlanetId } from "../src/lib/troolies/days";
 import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/lines";
 import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, monthOf, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, type Met } from "../src/lib/troolies/flight";
-import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
+import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { bossSpots, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, NOTE, noteSize, PRINT, SHOT, wordWidth } from "../src/lib/troolies/layout";
 import { FLY, appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
 import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
@@ -294,6 +294,20 @@ describe("picking a Troolies flight", () => {
     expect(few.slice(0, 4).filter((s) => three[s.id])).toHaveLength(3);
     expect(few).toHaveLength(short.length);
   });
+  it("makes a second Rush on the same day mostly new: what you had today waits behind the rest", () => {
+    const short = storiesOf(BUILT_IN).filter((s): s is Claim => s.kind === "claim" && s.say.length <= 82 && inSeason(s, 4));
+    const day = "2027-04-10";
+    const had = (from: number, to: number, last: string): Record<string, Met> => Object.fromEntries(short.slice(from, to).map((s) => [s.id, { n: 1, ok: 1, last }]));
+    // Everything you've met, you've met today: two in three are new.
+    const today = had(0, 24, day);
+    const second = rushClaims(BUILT_IN, { met: today, month: 4, day, rand: seeded(7) }).slice(0, 18);
+    expect(second.filter((s) => !today[s.id])).toHaveLength(12);
+    // With some from days before, those come first, as in any Rush.
+    const both = { ...today, ...had(24, 40, "2027-03-20") };
+    const first = rushClaims(BUILT_IN, { met: both, month: 4, day, rand: seeded(7) }).slice(0, 16);
+    expect(first.filter((s) => both[s.id]?.last === day)).toHaveLength(0);
+    expect(first.filter((s) => both[s.id])).toHaveLength(12);
+  });
   it("tells about half of a Rush's stories you've met the other way around, and never one that's new to you", () => {
     const met: Record<string, Met> = Object.fromEntries(BUILT_IN.claims.slice(0, 80).map((s) => [s.id, { n: 1, ok: 1, last: "2027-01-10" }]));
     const list = rushClaims(BUILT_IN, { met, month: 4, rand: seeded(5) });
@@ -510,6 +524,9 @@ describe("Troolies' rules", () => {
     expect(warpClose(9, 90)).toBe(true);
     expect(warpReach(16)).toBe(2);
     expect(warpReach(90)).toBe(9);
+    // Just outside is "so close"; a hit isn't, and neither is anything farther off.
+    expect([9, 10, 11, 12].map((off) => warpAlmost(off, 90))).toEqual([false, true, true, false]);
+    expect([2, 3, 4].map((off) => warpAlmost(-off, 16))).toEqual([false, true, false]);
   });
   it("ends a Rush after three misses, and keeps what was missed", () => {
     let r = startRush();

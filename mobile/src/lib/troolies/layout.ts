@@ -45,7 +45,8 @@ export function layoutFor(f: Frame): Layout {
   const small = f.h - f.top - f.bottom < 680;
   const hud = { y: f.top + (small ? 2 : 6), h: 44 };
   const route = hud.y + hud.h + (small ? 7 : 10);
-  const next = { h: 52, y: f.h - Math.max(f.bottom, 12) - 52 - (small ? 2 : 6) };
+  const tall = small ? 52 : 58;
+  const next = { h: tall, y: f.h - Math.max(f.bottom, 12) - tall - (small ? 2 : 6) };
   const stage = { y: route + 16, h: next.y - (route + 16) - 10 };
   const size = Math.round(Math.max(100, Math.min(small ? 108 : 144, cw * 0.345)));
   const portalY = route + (small ? 16 : 26) + size / 2;

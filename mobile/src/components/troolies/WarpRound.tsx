@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, PanResponder, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
-import { warpClose, warpPoints, warpReach, type Outcome } from "../../lib/troolies/game";
+import { warpAlmost, warpClose, warpPoints, warpReach, type Outcome } from "../../lib/troolies/game";
 import { nextOf } from "../../lib/troolies/lines";
 import { unstranded } from "../../lib/troolies/quotes";
 import { DIAL, NEAR_AT, labeledYears, nearness, pointsPerYear, startYear, yearAfter } from "../../lib/troolies/space";
@@ -12,7 +12,7 @@ import { Burst } from "./Burst";
 import { Band, HINT_TEXT, Lit, NUDGE, Needle, Nudge, RULER, Verdict, askStyles, useDial } from "./Dial";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
-import { GOLD, LOST, MAX_TEXT, N, WON, sciFi } from "./look";
+import { GOLD, KIND_COLOR, LOST, MAX_TEXT, N, WON, sciFi, zeros } from "./look";
 import { bounce, from01, glide, useArrive, useLater } from "./motion";
 import { Reveal } from "./Reveal";
 import type { RoundProps } from "./round";
@@ -138,6 +138,7 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, onAnswe
   const off = guess === null ? 0 : guess - story.year;
   const close = warpClose(off, span);
   const years = `${Math.abs(off)} ${Math.abs(off) === 1 ? "year" : "years"}`;
+  const almost = warpAlmost(off, span);
 
   if (phase === "told" && out && guess !== null) {
     return (
@@ -148,7 +149,7 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, onAnswe
         about={{ text: story.say }}
         stamp={String(story.year)}
         ok={close}
-        word={off === 0 ? exact : close ? `You said ${guess}. Only ${years} off!` : `You said ${guess}: ${years} off.`}
+        word={off === 0 ? exact : close ? `You said ${guess}. Only ${years} off!` : `You said ${guess}: ${years} off.${almost ? " So close!" : ""}`}
         points={out.points}
         next={last ? "LAND" : "FLY ON"}
         onNext={onDone}
@@ -166,13 +167,13 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, onAnswe
         <Animated.View style={{ transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] }) }] }}>
           <BigType text={String(year)} size={l.small ? 58 : 68} color={there ? (close ? WON : LOST) : flying ? "#ffffff" : N.accent} depth={7} silent />
         </Animated.View>
-        {there ? <Verdict text={off === 0 ? "THE EXACT YEAR!" : close ? `${years} off. That counts!` : `${years} off. Too far.`} good={close} still={still} /> : null}
+        {there ? <Verdict text={off === 0 ? "THE EXACT YEAR!" : close ? `${years} off. That counts!` : almost ? `${years} off. So close!` : `${years} off. Too far.`} good={close} still={still} /> : null}
       </View>
       {there && close ? <Burst x={l.cx} y={mid} reach={off === 0 ? 240 : 150} color={GOLD} count={off === 0 ? 34 : 14} rings={off === 0 ? 3 : 1} still={still} seed={story.year} ms={1100} /> : null}
 
       <View pointerEvents="none" style={{ position: "absolute", left: l.left + 18, width: l.cw - 36, top: askTop }}>
-        <Pane color={GOLD} pad={l.small ? 14 : 17} depth={22}>
-          <Text maxFontSizeMultiplier={1.1} style={[askStyles.kicker, sciFi(loaded, 1.4), { color: GOLD }]}>
+        <Pane color={WARPED} pad={l.small ? 14 : 17} depth={22}>
+          <Text maxFontSizeMultiplier={1.1} style={[askStyles.kicker, sciFi(loaded, 1.4), { color: WARPED }]}>
             TIME WARP: WHAT YEAR?
           </Text>
           <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
@@ -211,12 +212,15 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, onAnswe
           {hint && !moved ? "Drag to fly through time" : `Within ${reach} years is a hit`}
         </Text>
       ) : null}
-      <Animated.View pointerEvents={flying ? "none" : "auto"} style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y, opacity: flying ? 0 : arrive }}>
-        <GlassButton title={`LOCK IN ${year}`} color={GOLD} onPress={lock} />
+      <Animated.View pointerEvents={flying ? "none" : "auto"} style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y, opacity: flying ? 0 : arrive }}>
+        <GlassButton title={`LOCK IN ${year}`} onPress={lock} />
       </Animated.View>
     </View>
   );
 }
+
+/** The color it goes by, until you're right. */
+const WARPED = KIND_COLOR.warp;
 
 /** The tunnel: rings of light, one for each year (or few years) you pass, coming at you as time goes forward. Drawn once: the year going by doesn't redraw it. */
 const Tunnel = memo(function Tunnel({ v, from, span, x, y, still }: { v: Animated.Value; from: number; span: number; x: number; y: number; still: boolean }) {
@@ -234,9 +238,9 @@ const Tunnel = memo(function Tunnel({ v, from, span, x, y, still }: { v: Animate
   const size = 74;
   return (
     <View pointerEvents="none" style={{ position: "absolute", left: x, top: y, width: 0, height: 0 }}>
-      <View style={{ position: "absolute", left: -110, top: -110, width: 220, height: 220, backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha(GOLD, still ? 0.16 : 0.26)} 0%, ${withAlpha(GOLD, 0)} 68%)` }} />
+      <View style={{ position: "absolute", left: -110, top: -110, width: 220, height: 220, backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha(WARPED, still ? 0.16 : 0.26)} 0%, ${withAlpha(WARPED, 0)} 68%)` }} />
       {rings.map((r, i) => {
-        const color = i % 2 ? GOLD : N.hue.violet;
+        const color = i % 2 ? WARPED : N.hue.violet;
         return (
           <Animated.View
             key={i}
@@ -278,7 +282,7 @@ const Ruler = memo(function Ruler({ v, from, to, per, width, reach, guess, answe
   const half = (reach + 0.5) * per;
   // The years between the arrows: each number fades before it would go under one.
   const clear = (width / 2 - NUDGE.edge - NUDGE.size - 20) / per;
-  const tint = answer === null || close ? GOLD : LOST;
+  const tint = answer === null ? WARPED : close ? GOLD : LOST;
   const lit = <Lit half={half} tint={tint} />;
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
@@ -293,7 +297,7 @@ const Ruler = memo(function Ruler({ v, from, to, per, width, reach, guess, answe
         })}
         {[...labels].map((y) => (
           <Animated.Text key={y} allowFontScaling={false} style={[sciFi(loaded, 0.4), { position: "absolute", left: (y - from) * per - 40, top: 51, width: 80, textAlign: "center", color: N.text2, fontSize: 12, opacity: v.interpolate({ inputRange: [y - clear - 1.2, y - clear, y + clear, y + clear + 1.2], outputRange: [0, 1, 1, 0], extrapolate: "clamp" }) }]}>
-            {y}
+            {zeros(String(y), loaded)}
           </Animated.Text>
         ))}
         {guess !== null && guess !== answer ? flag(guess, answer === null ? "#ffffff" : tint, "YOU") : null}

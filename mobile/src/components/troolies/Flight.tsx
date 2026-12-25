@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
+import { withAlpha } from "../../lib/glass";
 import { ruleAt } from "../../lib/troolies/days";
 import { isRematch } from "../../lib/troolies/flight";
 import { SCORE, afterAnswer, answer, ask, blown, boom, canAsk, canStar, darkness, homeUnused, isDark, isStarred, landed, lastStar, lockIn, multiplier, spheresLit, starWas, starWorth, tipOn, withStar, type Outcome, type Run } from "../../lib/troolies/game";
@@ -16,7 +17,7 @@ import { BossRound } from "./BossRound";
 import { ClaimRound } from "./ClaimRound";
 import { feel } from "./feel";
 import { Hud, type Note } from "./Hud";
-import { GOLD, glowText, sciFi } from "./look";
+import { GOLD, sciFi, numerals } from "./look";
 import { glide, useArrive, useLater } from "./motion";
 import { Night } from "./Night";
 import { OoDressing, asItCame } from "./Oo";
@@ -296,6 +297,8 @@ interface Won {
   y: number;
 }
 
+const chip = { alignItems: "center", borderRadius: 20, borderWidth: 1.4, borderColor: withAlpha(GOLD, 0.75), backgroundColor: withAlpha("#0b1220", 0.92), paddingHorizontal: 15, paddingTop: 2, paddingBottom: 4, boxShadow: `0px 0px 16px ${withAlpha(GOLD, 0.35)}` } as const;
+
 /** Points just earned: they swell up where they were won and fly to the score. */
 export function Points({ points, times, also = [], x, y, to, still }: { points: number; times: number; also?: readonly string[]; x: number; y: number; to: { x: number; y: number }; still: boolean }) {
   const loaded = useSciFi();
@@ -323,19 +326,22 @@ export function Points({ points, times, also = [], x, y, to, still }: { points: 
             ],
       }}
     >
-      <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 27 }, glowText("#000000", 8, 0.9, { down: 2 })]}>
-        +{commas(points)}
-      </Text>
-      {also.map((what) => (
-        <Text key={what} allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 13 }, glowText("#000000", 6, 0.9, { down: 1, top: 2 })]}>
-          {what}
+      {/* On a chip of its own: they come up over whatever was said there. */}
+      <View style={chip}>
+        <Text allowFontScaling={false} accessibilityLabel={`${commas(points)} points`} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 27 }]}>
+          +{numerals(points, loaded)}
         </Text>
-      ))}
-      {times > 1 ? (
-        <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: "#ffffff", fontSize: 13 }, glowText("#000000", 6, 0.9, { down: 1, top: 2 })]}>
-          {times === 2 ? "DOUBLE" : times === 3 ? "TRIPLE" : `×${times}`} POINTS
-        </Text>
-      ) : null}
+        {also.map((what) => (
+          <Text key={what} allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 13 }]}>
+            {what}
+          </Text>
+        ))}
+        {times > 1 ? (
+          <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: "#ffffff", fontSize: 13 }]}>
+            {times === 2 ? "DOUBLE" : times === 3 ? "TRIPLE" : `×${times}`} POINTS
+          </Text>
+        ) : null}
+      </View>
     </Animated.View>
   );
 }

@@ -238,7 +238,7 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly, onFly
       {picked && !list ? <Picked key={picked.story.id} star={picked} l={l} still={still} whose={picked.met ? null : whose(picked.story)} onClose={() => pick(null)} onFly={() => onFly(picked.story)} /> : null}
       {named && !list ? <There key={named} {...corners.find((c) => c.topic === named)!} l={l} still={still} onClose={() => pick(null)} onFly={() => onFlyThere(named)} /> : null}
       {(picked || named) && !list ? null : (
-        <View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y }}>
+        <View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y }}>
           <GlassButton
             title={list ? "BACK TO THE GLOBE" : "SEE THE LIST"}
             quiet

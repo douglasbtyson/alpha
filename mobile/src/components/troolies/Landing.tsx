@@ -179,15 +179,12 @@ export function Landing({
                 <View key={i} style={{ width: orb, alignItems: "center" }}>
                   <View style={on ? ball(SPHERE_COLORS[i]!, orb, 0.55) : burnt(SPHERE_COLORS[i]!, orb)} />
                   {on && paid >= nth ? <PaidOut key="p" color={SPHERE_COLORS[i]!} orb={orb} still={still} /> : null}
-                  <Text allowFontScaling={false} style={[sciFi(loaded, 0.3), { color: GOLD, fontSize: 13, marginTop: 7, opacity: on && paid >= nth ? 1 : 0 }]}>
-                    +{SCORE.sphere}
-                  </Text>
                 </View>
               );
             })}
           </View>
           <Text allowFontScaling={false} accessibilityLabel={`${total} points`} style={[sciFi(loaded, 1), { color: "#ffffff", fontSize: l.small ? 42 : 52, lineHeight: l.small ? 52 : 64 }, glowText(GOLD, 18, 0.65, { top: crashed ? -14 : 2 })]}>
-            {numerals(score)}
+            {numerals(score, loaded)}
           </Text>
           <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.right}>
             {`${run.stops.length - missed} of ${run.stops.length} right${row > 2 ? ` · ${row} in a row` : ""}`}
@@ -207,7 +204,6 @@ export function Landing({
           <View style={{ marginTop: 18, gap: 18 }}>
             {looks.length ? <NewLooks looks={looks} first={!before.looks.length} still={still} delay={PAY.first + lit * PAY.apart + 900} onAll={onLooks} /> : null}
             <RankBar points={progress.points} from={before.points} width={wide} still={still} delay={PAY.first + lit * PAY.apart + 500} />
-            {more3 && !looks.length ? <Nearest progress={progress} onHunt={onHunt} onOpen={onLooks} /> : null}
           </View>
           <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" style={[sciFi(loaded, 1.2), styles.section]}>
             WHAT YOU FLEW PAST
@@ -226,6 +222,12 @@ export function Landing({
               </View>
             ) : null;
           })}
+          {/* (After the stories: over them, it was one thing more among all there is to see here at once.) */}
+          {more3 && !looks.length ? (
+            <View style={{ marginTop: 26 }}>
+              <Nearest progress={progress} onHunt={onHunt} onOpen={onLooks} />
+            </View>
+          ) : null}
         </Animated.View>
       </Animated.ScrollView>
       <TopFade l={l} y={scrolled.y} />

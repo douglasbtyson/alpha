@@ -738,6 +738,9 @@ const LAYERS: Record<LookId, { back?: () => ReactNode; eyes?: () => ReactNode; f
 /** The looks that sit on top of its head: as Oo blinks, they go down with it. */
 export const HATS: ReadonlySet<LookId> = new Set<LookId>(["paper", "beanie", "tall", "bait", "cap", "crown", "santa", "party"]);
 
+/** The looks that hang under its eyes: as Oo blinks, they come up to meet them. */
+export const LOWS: ReadonlySet<LookId> = new Set<LookId>(["stache", "lashes"]);
+
 /** One layer of a look, over Oo's own box: `eyes` goes with its blinks, the others stay put. */
 export function Wear({ id, layer, s, ink = null, still, gaze = null, oo }: Omit<Kit, "ink" | "gaze"> & { id: LookId; layer: "back" | "eyes" | "front"; ink?: string | null; gaze?: Kit["gaze"] }) {
   const kit = useMemo(() => ({ s, ink, still, gaze, oo }), [s, ink, still, gaze, oo]);

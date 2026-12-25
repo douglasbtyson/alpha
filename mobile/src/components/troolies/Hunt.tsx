@@ -108,16 +108,19 @@ export function Hunt({
             {says}
           </Text>
         </View>
-        <View pointerEvents="none" style={{ position: "absolute", right: l.w - l.left - l.cw + 12, width: SIDE - 16, top: l.hud.y + 6, alignItems: "center" }}>
-          <View style={{ height: EYE, paddingTop: fit.down }}>
-            <View style={{ width: ooWidth(fit.eye) }}>
-              <Oo size={fit.eye} still wear={look.id} thick={false} color={earned ? undefined : LOCKED.oo} ink={earned ? null : LOCKED.ink} />
+        {/* (Once it's earned, Oo has it on, right under here.) */}
+        {earned ? null : (
+          <View pointerEvents="none" style={{ position: "absolute", right: l.w - l.left - l.cw + 12, width: SIDE - 16, top: l.hud.y + 6, alignItems: "center" }}>
+            <View style={{ height: EYE, paddingTop: fit.down }}>
+              <View style={{ width: ooWidth(fit.eye) }}>
+                <Oo size={fit.eye} still wear={look.id} thick={false} color={LOCKED.oo} ink={LOCKED.ink} />
+              </View>
+            </View>
+            <View style={{ marginTop: 9 }}>
+              <Dots have={have} goal={goal} size={6.5} />
             </View>
           </View>
-          <View style={{ marginTop: 9 }}>
-            <Dots have={have} goal={goal} size={6.5} />
-          </View>
-        </View>
+        )}
       </Animated.View>
     </View>
   );

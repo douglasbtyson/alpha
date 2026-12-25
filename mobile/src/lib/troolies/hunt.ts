@@ -68,7 +68,7 @@ export function lineUp(deck: Deck, trick: Trick, how: Picking): LineUp | null {
       ...told,
       kind: "trio",
       trick,
-      title: `Find the ${TRICKS[trick].one}.`,
+      title: `Find the ${trick === "old" ? "old news" : TRICKS[trick].one}.`,
       // (What's told behind the true ones is their own punch line.)
       says: shuffled([{ text: say, lie: true }, ...[one, two].map((s) => ({ text: s.say, note: s.punch }))], rand),
     },

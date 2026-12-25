@@ -54,10 +54,10 @@ export function LastLap({ l, still, hats, all, onLap, onCrown, onLeave }: { l: L
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 12, width: l.cw - 24, top: l.next.y - (s ? 138 : 176), alignItems: "center", opacity: rest }}>
         <Points hats={hats} all={all} width={l.cw - 24} small={s} />
       </Animated.View>
-      <Animated.View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y - (s ? 62 : 68), opacity: rest }}>
+      <Animated.View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y - (s ? 62 : 74), opacity: rest }}>
         <GlassButton title="WE’RE IN" disabled={!armed} onPress={onLap} />
       </Animated.View>
-      <Animated.View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y, opacity: rest }}>
+      <Animated.View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y, opacity: rest }}>
         <GlassButton title="JUST THE CROWN" quiet disabled={!armed} onPress={onCrown} />
       </Animated.View>
     </View>
@@ -217,7 +217,7 @@ export function Crowned({ l, still, hats, all, onAgain, onHome }: { l: Layout; s
           );
         })}
       </View>
-      <Animated.View style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: l.next.y, flexDirection: "row", gap: 12, opacity: rest }}>
+      <Animated.View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y, flexDirection: "row", gap: 12, opacity: rest }}>
         <GlassButton title="FLY HOME" quiet disabled={!armed} onPress={onHome} style={{ flex: 0.8 }} />
         <GlassButton title="PLAY AGAIN" disabled={!armed} onPress={onAgain} style={{ flex: 1 }} />
       </Animated.View>

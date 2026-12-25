@@ -54,7 +54,8 @@ export function Burst({ x, y, reach, color, count = 16, still, seed = 3, ms = 90
             );
           })}
       {shards.map((s, i) => {
-        const wide = Math.max(3, s.size * reach);
+        // (No wider than confetti is, however far it flies: bigger scraps hid the words they were for.)
+        const wide = Math.min(9, Math.max(3, s.size * reach));
         const tall = wide * s.long;
         return (
           <Animated.View

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Image, Pressable, StyleSheet, Text, View } from "react-native";
-import { withAlpha } from "../../lib/glass";
 import { SHOT } from "../../lib/troolies/layout";
 import type { Photo } from "../../lib/troolies/photos";
 import type { Story } from "../../lib/troolies/types";
@@ -8,7 +7,7 @@ import { seeded } from "../../lib/stars";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { LOST, WON, girth } from "./look";
-import { bounce, from01, glide, useFloat, useLater, useTurn } from "./motion";
+import { bounce, from01, glide, useFloat, useLater } from "./motion";
 import { seedOfId } from "./round";
 
 /**
@@ -16,8 +15,8 @@ import { seedOfId } from "./round";
  * draws back to its place at the top as the story comes in under it. It's the real photo from the
  * page that settles the story, when there is one: dark at first, it comes up as the card turns. While
  * it's on its way, or when there's none, it's a scene of the story's own: its emoji floating in a
- * piece of space lit by the answer's color, with beams turning slowly behind it and small ones far
- * off. Everything's drawn flat, with the phone's animation thread doing the moving.
+ * piece of space lit by the answer's color, with what it has to do with around it, or small ones of
+ * its own far off. Everything's drawn flat, with the phone's animation thread doing the moving.
  */
 export function Scene({ story, photo, ok, w, h, whole, clear, light, still, tale, onOpen }: {
   story: Story;
@@ -61,7 +60,7 @@ export function Scene({ story, photo, ok, w, h, whole, clear, light, still, tale
       {over && photo ? null : (
         <>
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, zoom]}>
-            <Space w={w} h={h} light={light} glow={ok ? GLOW.won : GLOW.lost} still={still} seed={seedOfId(story.id)} />
+            <Space w={w} h={h} light={light} glow={ok ? GLOW.won : GLOW.lost} seed={seedOfId(story.id)} />
           </Animated.View>
           <Things story={story} color={ok ? WON : LOST} w={w} clear={clear} still={still} tale={tale} />
         </>
@@ -89,28 +88,18 @@ export function Scene({ story, photo, ok, w, h, whole, clear, light, still, tale
 
 /** What a photo is before it has come up. */
 const FOG = "#140f1d";
-/** A scene's light, from its middle out into the night, and its beams. (Gold goes dark by way of amber: straight into blue, it turns olive.) */
-const GLOW = { won: { core: "#eeb544", mid: "#94591f", deep: "#141a35", beam: "#ffe9ad" }, lost: { core: "#a488f0", mid: "#5a4599", deep: "#17142f", beam: "#ded0ff" } } as const;
-/** How many beams (each goes both ways) and stars there are. */
-const LIT = { beams: 9, stars: 20 } as const;
+/** A scene's light, from its middle out into the night. (Gold goes dark by way of plum: straight into blue it turns olive, and by way of amber, brown.) */
+const GLOW = { won: { core: "#f2bd4e", mid: "#8a4a63", deep: "#141a35" }, lost: { core: "#a488f0", mid: "#5a4599", deep: "#17142f" } } as const;
+const STARS = 20;
 
-/** The piece of space in a scene: its glow, its beams, and its stars. */
-function Space({ w, h, light, glow, still, seed }: { w: number; h: number; light: number; glow: (typeof GLOW)["won" | "lost"]; still: boolean; seed: number }) {
-  const turn = useTurn(still, 46000);
+/** The piece of space in a scene: its glow and its stars. */
+function Space({ w, h, light, glow, seed }: { w: number; h: number; light: number; glow: (typeof GLOW)["won" | "lost"]; seed: number }) {
   const stars = useMemo(() => {
     const rand = seeded(seed);
-    return Array.from({ length: LIT.stars }, () => ({ x: rand() * w, y: rand() * h, size: 1 + rand() * 1.7, bright: 0.35 + rand() * 0.6 }));
+    return Array.from({ length: STARS }, () => ({ x: rand() * w, y: rand() * h, size: 1 + rand() * 1.7, bright: 0.35 + rand() * 0.6 }));
   }, [seed, w, h]);
-  const far = Math.hypot(w, h);
-  const at = { x: w / 2, y: light };
-  const beam = `linear-gradient(180deg, ${withAlpha(glow.beam, 0)} 0%, ${withAlpha(glow.beam, 0.16)} 40%, ${withAlpha(glow.beam, 0.16)} 60%, ${withAlpha(glow.beam, 0)} 100%)`;
   return (
     <View style={[StyleSheet.absoluteFill, { overflow: "hidden", backgroundColor: glow.deep, backgroundImage: `radial-gradient(circle at 50% ${Math.round((100 * light) / h)}%, ${glow.core} 0%, ${glow.mid} 40%, ${glow.deep} 88%)` }]}>
-      <Animated.View style={{ position: "absolute", left: at.x - far / 2, top: at.y - far / 2, width: far, height: far, transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }}>
-        {Array.from({ length: LIT.beams }, (_, i) => (
-          <View key={i} style={{ position: "absolute", left: far / 2 - 17, top: 0, width: 34, height: far, transform: [{ rotate: `${(i * 180) / LIT.beams}deg` }], backgroundImage: beam }} />
-        ))}
-      </Animated.View>
       {stars.map((s, i) => (
         <View key={i} style={{ position: "absolute", left: s.x, top: s.y, width: s.size, height: s.size, borderRadius: s.size / 2, backgroundColor: "#ffffff", opacity: s.bright }} />
       ))}
@@ -121,12 +110,13 @@ function Space({ w, h, light, glow, still, seed }: { w: number; h: number; light
 /**
  * Where a scene's props stand around its emoji: how far to the side (shares of the picture's width),
  * how far down (shares of the emoji's size) at first, with the whole card to stand in, and at rest,
- * and how big (shares of the emoji's size) and how they lean (degrees).
+ * and how big (shares of the emoji's size) and how they lean (degrees). `goes`: gone at rest, when there's
+ * only room for two on a line with it, under what was said.
  */
 const PROPS = [
-  { x: 0.3, y: 0.36, rest: 0.18, size: 0.62, turn: 9 },
-  { x: -0.3, y: 0.18, rest: 0.08, size: 0.62, turn: -10 },
-  { x: 0.23, y: -0.62, rest: -0.4, size: 0.44, turn: 14 },
+  { x: 0.3, y: 0.3, rest: 0.14, size: 0.62, turn: 3 },
+  { x: -0.3, y: 0.2, rest: 0.14, size: 0.62, turn: -3 },
+  { x: 0.23, y: -0.62, rest: -0.4, size: 0.44, turn: 10, goes: true },
 ] as const;
 
 /** One of a scene's props: it pops out from behind the emoji to its place, and floats there. */
@@ -149,7 +139,7 @@ function Prop({ emoji, i, flip, big, w, first, rest, still, tale }: { emoji: str
         height: size * 2,
         alignItems: "center",
         justifyContent: "center",
-        opacity: out.interpolate({ inputRange: [0, 0.2], outputRange: [0, 1], extrapolate: "clamp" }),
+        opacity: Animated.multiply(out.interpolate({ inputRange: [0, 0.2], outputRange: [0, 1], extrapolate: "clamp" }), "goes" in at ? tale.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0], extrapolate: "clamp" }) : 1),
         transform: [{ translateX: from01(out, 0, x) }, { translateY: from01(tale, first.y + at.y * big * first.s, rest.y + at.rest * big * rest.s) }, { translateY: from01(float, -3, 3) }, { rotate: `${at.turn * flip}deg` }, { scale: Animated.multiply(out, from01(tale, first.s, rest.s)) }],
       }}
     >

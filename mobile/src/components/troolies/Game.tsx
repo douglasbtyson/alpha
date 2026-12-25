@@ -178,7 +178,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
     const first = lineUp(deck, trick, how());
     return first && (() => go({ name: "hunt", trick, first, back: place.name === "landing" ? { ...place, again: true } : { name: "looks" } }));
   };
-  const rush = () => go({ name: "rush", hint: !currentProgress().hints.rush, claims: rushClaims(deck, how()) }, 1.6);
+  const rush = () => go({ name: "rush", hint: !currentProgress().hints.rush, claims: rushClaims(deck, { ...how(), day: dayOf(new Date()) }) }, 1.6);
 
   const at = (
     <Act key={n} l={l} leaving={leaving} still={still} here={place.name === "flight" || place.name === "hunt"}>

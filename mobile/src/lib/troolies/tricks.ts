@@ -13,7 +13,7 @@ export const TRICKS: Record<Trick, { name: string; one: string; many: string; si
   half: { name: "Missing half", one: "half-truth", many: "half-truths", sign: "🌗", tip: "It starts out true, then leaves out the part that matters." },
   numbers: { name: "Bent numbers", one: "bent number", many: "bent numbers", sign: "🧮", tip: "97% of numbers sound true. We made that one up." },
   quote: { name: "Fake quote", one: "fake quote", many: "fake quotes", sign: "💬", tip: "Great line. Wrong mouth." },
-  madeup: { name: "Made up", one: "made-up story", many: "made-up stories", sign: "🎭", tip: "Somebody made it up, and it was too good not to pass on." },
+  madeup: { name: "Made up", one: "made-up story", many: "made-up stories", sign: "🎭", tip: "It was too good to check, so nobody did." },
   stretched: { name: "Stretched truth", one: "stretched story", many: "stretched stories", sign: "🪗", tip: "A grain of truth that grew with every telling." },
   scam: { name: "Scam bait", one: "scam", many: "scam bait", sign: "🎣", tip: "It rushes you toward a link. Go to the real site yourself." },
 };

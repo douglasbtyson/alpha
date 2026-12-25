@@ -10,6 +10,8 @@ import { glide } from "./motion";
 /** Your rank and how far it is to the next one. With `from`, the bar fills from the points you had before. */
 export function RankBar({ points, from, width, still, delay = 0 }: { points: number; from?: number; width: number; still: boolean; delay?: number }) {
   const loaded = useSciFi();
+  // On the smallest iPhone the longest rank and the one after it only just fit side by side.
+  const tight = width < 300;
   const r = rankOf(points);
   const was = from === undefined ? r : rankOf(from);
   // A rank just reached fills from its start.
@@ -21,11 +23,11 @@ export function RankBar({ points, from, width, still, delay = 0 }: { points: num
   return (
     <View accessible accessibilityLabel={`Rank: ${r.name}. ${r.next ? `${commas(r.left)} points to ${r.next}.` : ""}`} style={{ width }}>
       <View style={styles.row}>
-        <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[sciFi(loaded, 1), { color: N.hue.sky, fontSize: 13 }]}>
+        <Text maxFontSizeMultiplier={tight ? 1 : 1.15} numberOfLines={1} style={[sciFi(loaded, tight ? 0.6 : 1), { color: N.hue.sky, fontSize: tight ? 11.5 : 13 }]}>
           {r.name.toUpperCase()}
         </Text>
-        <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={1} style={styles.left}>
-          {r.next ? `${commas(r.left)} to ${width < 300 ? "go" : r.next}` : "Top rank"}
+        <Text maxFontSizeMultiplier={tight ? 1 : MAX_TEXT} numberOfLines={1} style={[styles.left, tight ? { fontSize: 12.5 } : null]}>
+          {r.next ? `Next: ${r.next}` : "Top rank"}
         </Text>
       </View>
       <View style={styles.track}>

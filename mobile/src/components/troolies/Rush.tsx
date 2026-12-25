@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Easing, PanResponder, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, PanResponder, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { dayOf } from "../../lib/troolies/flight";
@@ -18,7 +18,7 @@ import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
 import { heatColor } from "./Heat";
 import { Close, Orb, Score } from "./Hud";
-import { GOLD, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, TROO, WON, glowText, sciFi } from "./look";
+import { GOLD, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, TROO, WON, glowText, sciFi, zeros, numerals } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { Poke } from "./Poke";
@@ -124,8 +124,8 @@ function Ready({ l, still, hint, onGo, onHome }: { l: Layout; still: boolean; hi
                 ["3", "misses and it's over"],
               ].map(([mark, text]) => (
                 <View key={text} style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 6 }}>
-                  <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: N.hue.sky, fontSize: 18, width: 46, textAlign: "center" }]}>
-                    {mark}
+                  <Text allowFontScaling={false} accessibilityLabel={mark} style={[sciFi(loaded, 0.5), { color: N.hue.sky, fontSize: 18, width: 46, textAlign: "center" }]}>
+                    {zeros(mark!, loaded)}
                   </Text>
                   <Text maxFontSizeMultiplier={MAX_TEXT} style={{ flex: 1, color: "#ffffff", fontSize: 17, lineHeight: 23, fontWeight: "600" }}>
                     {text}
@@ -137,7 +137,7 @@ function Ready({ l, still, hint, onGo, onHome }: { l: Layout; still: boolean; hi
         ) : null}
       </View>
       {hint && !count ? (
-        <View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y }}>
+        <View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y }}>
           <GlassButton
             title="GO"
             color={N.hue.sky}
@@ -308,12 +308,16 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
 
   const times = rushTimes(run.streak + 1);
   const lit = Math.max(0, RUSH.misses - run.wrong);
-  const { eye, down } = fitted(l.small ? 38 : 48, upOf(useWorn()), l.small ? 10 : 24);
-  const cardTop = l.route + (l.small ? 70 : 104);
   const btnH = 62;
   const btnY = l.h - Math.max(l.bottom, 12) - btnH - 8;
+  // Oo peeks over the card, which hangs from the same height whatever its words take; what's told comes up under Oo.
+  const cardTop = l.route + Math.round((btnY - l.route) * (l.small ? 0.22 : 0.33));
+  const { eye } = fitted(l.small ? 46 : 60, upOf(useWorn()), cardTop - l.route - (l.small ? 46 : 56));
+  const ooTop = cardTop - eye * PEEK;
+  const told = { top: ooTop + eye + (l.small ? 8 : 16), height: 0 };
+  told.height = btnY - (l.small ? 34 : 60) - told.top;
   const cardH = btnY - cardTop - (l.small ? 26 : 40);
-  const wide = l.cw - 24;
+  const wide = l.cw - 36;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       {/* Each side lights up as you lean toward it. */}
@@ -345,26 +349,26 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
         <Score score={run.score} times={times} still={still} ms={300} />
       </View>
       {/* The clock: paler while it stands still. */}
-      <View pointerEvents="none" style={{ position: "absolute", left: l.left + 12, width: wide, top: l.route - 3, height: 7, borderRadius: 4, overflow: "hidden", backgroundColor: withAlpha("#ffffff", 0.12) }}>
+      <View pointerEvents="none" style={{ position: "absolute", left: l.left + 18, width: wide, top: l.route - 3, height: 7, borderRadius: 4, overflow: "hidden", backgroundColor: withAlpha("#ffffff", 0.12) }}>
         <Animated.View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: wide, borderRadius: 4, backgroundColor: joke ? "#dbeafe" : clock.late ? LIE : N.hue.sky, transform: [{ translateX: from01(clock.bar, -wide, 0) }] }} />
       </View>
-      <View pointerEvents="none" style={{ position: "absolute", left: l.cx - ooWidth(eye) / 2, top: l.route + (l.small ? 16 : 30) + down }}>
+      <View pointerEvents="none" style={{ position: "absolute", left: l.cx - ooWidth(eye) / 2, top: ooTop }}>
         <Oo size={eye} still={still} mood={mood} look={{ x: lean, y: lookDown }} />
       </View>
 
       {/* (Not while a joke or the end is there: they take its place.) */}
-      {claim && !joke && !slam && !over.current ? <Card key={claim.id} claim={claim} top={cardTop} height={cardH} l={l} still={still} heat={times} x={x} lean={lean} /> : null}
+      {claim && !joke && !slam && !over.current ? <Card key={claim.id} claim={claim} top={cardTop} l={l} still={still} heat={times} x={x} lean={lean} /> : null}
       {gone.map((g) => (
         <GoneCard key={g.n} {...g} top={cardTop} height={cardH} l={l} still={still} />
       ))}
-      {joke ? <Told key={joke.n} {...joke} top={cardTop} height={cardH} l={l} still={still} /> : null}
+      {joke ? <Told key={joke.n} {...joke} {...told} l={l} still={still} /> : null}
       {joke && ((hint && joke.n === 0) || joke.ok === null) ? (
         <Text pointerEvents="none" maxFontSizeMultiplier={1.15} style={{ position: "absolute", left: l.left, width: l.cw, top: btnY - (l.small ? 26 : 34), color: N.text2, fontSize: 15, lineHeight: 20, fontWeight: "600", textAlign: "center" }}>
           {joke.ok === null ? "Tap to see how you did" : "The clock’s stopped. Tap to go on."}
         </Text>
       ) : null}
 
-      <View style={{ position: "absolute", left: l.left + 16, width: l.cw - 32, top: btnY, height: btnH, flexDirection: "row", gap: 14 }} pointerEvents="box-none">
+      <View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: btnY, height: btnH, flexDirection: "row", gap: 14 }} pointerEvents="box-none">
         <Side side={-1} onPress={() => reply(-1)} />
         <Side side={1} onPress={() => reply(1)} />
       </View>
@@ -377,6 +381,8 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
   );
 }
 
+/** How much of Oo shows over the card. */
+const PEEK = 0.74;
 const lookDown = new Animated.Value(0.9);
 
 /** Words coming down hard. */
@@ -391,10 +397,10 @@ function Slam({ text, color, size, still }: { text: string; color: string; size:
 
 function CardFace({ claim, l, lean, color, strong }: { claim: Claim; l: Layout; lean?: Animated.Value; color: string; strong?: boolean }) {
   const long = claim.say.length;
-  const size = (long > 66 ? 23 : long > 44 ? 26 : 29) - (l.small ? 3 : 0);
+  const size = (long > 66 ? 25 : long > 44 ? 28 : 31) - (l.small ? 5 : 0);
   return (
-    <Pane color={color} lean={lean} strong={strong} pad={l.small ? 18 : 24}>
-      <Text allowFontScaling={false} style={{ fontSize: l.small ? 38 : 50, textAlign: "center", marginBottom: l.small ? 6 : 12 }}>
+    <Pane color={color} lean={lean} strong={strong} solid={0.97} pad={l.small ? 18 : 24}>
+      <Text allowFontScaling={false} style={{ fontSize: l.small ? 38 : 58, textAlign: "center", marginBottom: l.small ? 6 : 12 }}>
         {claim.emoji}
       </Text>
       <Text maxFontSizeMultiplier={1.15} style={{ color: "#ffffff", fontSize: size, lineHeight: Math.round(size * 1.26), fontWeight: "800", textAlign: "center" }}>
@@ -405,10 +411,10 @@ function CardFace({ claim, l, lean, color, strong }: { claim: Claim; l: Layout; 
 }
 
 /** The claim to answer: it comes out of the distance fast, its edge as hot as your streak, and follows your finger. */
-function Card({ claim, top, height, l, still, heat, x, lean }: { claim: Claim; top: number; height: number; l: Layout; still: boolean; heat: number; x: Animated.Value; lean: Animated.Value }) {
+function Card({ claim, top, l, still, heat, x, lean }: { claim: Claim; top: number; l: Layout; still: boolean; heat: number; x: Animated.Value; lean: Animated.Value }) {
   const v = useArrive(still, 0, 260);
   return (
-    <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top, height, justifyContent: "center", opacity: from01(v, 0, 1), transform: [{ translateX: x }, { rotate: x.interpolate({ inputRange: [-200, 200], outputRange: ["-9deg", "9deg"] }) }, { scale: from01(v, 0.35, 1) }] }}>
+    <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 18, width: l.cw - 36, top, opacity: from01(v, 0, 1), transform: [{ translateX: x }, { rotate: x.interpolate({ inputRange: [-200, 200], outputRange: ["-9deg", "9deg"] }) }, { scale: from01(v, 0.35, 1) }] }}>
       <CardFace claim={claim} l={l} lean={lean} color={heatColor(heat)} strong={heat > 1} />
     </Animated.View>
   );
@@ -426,11 +432,9 @@ function GoneCard({ claim, side, ok, x, top, height, l, still }: { claim: Claim;
         importantForAccessibility="no-hide-descendants"
         style={{
           position: "absolute",
-          left: l.left + 24,
-          width: l.cw - 48,
+          left: l.left + 18,
+          width: l.cw - 36,
           top,
-          height,
-          justifyContent: "center",
           opacity: v.interpolate({ inputRange: [0, 0.6, 1], outputRange: [1, 0.9, 0] }),
           transform: still ? [] : [{ translateX: from01(v, x, side * l.w * 1.05) }, { translateY: from01(v, 0, ok ? -60 : 120) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: [`${x * 0.045}deg`, `${side * (ok ? 20 : 46)}deg`] }) }],
         }}
@@ -459,8 +463,8 @@ function Told({ claim, ok, points, top, height, l, still }: Joke & { top: number
         </Text>
       ) : (
         <Animated.View style={{ opacity: line }}>
-          <Text allowFontScaling={false} style={[sciFi(loaded, 1.2), { color: ok ? GOLD : LOST, fontSize: ok ? 20 : 17, marginBottom: 8 }]}>
-            {ok ? `+${points}` : "NOPE"}
+          <Text allowFontScaling={false} accessibilityLabel={ok ? `${points} points.` : "Nope."} style={[sciFi(loaded, 1.2), { color: ok ? GOLD : LOST, fontSize: ok ? 20 : 17, marginBottom: 8 }]}>
+            {ok ? `+${numerals(points, loaded)}` : "NOPE"}
           </Text>
         </Animated.View>
       )}
@@ -487,12 +491,16 @@ function Side({ side, onPress }: { side: -1 | 1; onPress(): void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={side === 1 ? "Troo" : "Lie"} style={({ pressed }) => [styles.side, { borderColor: color, backgroundColor: mix("#0b1220", color, pressed ? 0.5 : 0.24), boxShadow: `0px ${pressed ? 1 : 5}px 0px ${mix(color, "#000000", 0.6)}, 0px 0px 16px ${withAlpha(color, 0.4)}`, transform: [{ translateY: pressed ? 4 : 0 }] }]}>
       <Text allowFontScaling={false} style={[sciFi(loaded, 1.4), { color: mix(color, "#ffffff", 0.55), fontSize: 18 }]}>
-        {side === 1 ? "TROO ✓" : "✕ LIE"}
+        {side === 1 ? "TROO " : null}
+        <Text style={styles.mark}>{side === 1 ? "✓" : "✕"}</Text>
+        {side === 1 ? null : " LIE"}
       </Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  side: { flex: 1, borderWidth: 1.6, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  side: { flex: 1, borderWidth: 1.6, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  // (In the iPhone's own letters, as heavy as on the portals.)
+  mark: { fontFamily: "System", fontWeight: "900" },
 });

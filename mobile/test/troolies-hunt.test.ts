@@ -40,7 +40,7 @@ describe("the hunt", () => {
         // What pictures the question doesn't say which it is.
         expect(sign).toBe(TRICKS[trick].sign);
         expect([after.emoji, one.emoji, two.emoji], after.id).not.toContain(sign);
-        expect(trio.title).toBe(`Find the ${TRICKS[trick].one}.`);
+        expect(trio.title).toBe(trick === "old" ? "Find the old news." : `Find the ${TRICKS[trick].one}.`);
       }
       expect(places.size, trick).toBe(3);
     }

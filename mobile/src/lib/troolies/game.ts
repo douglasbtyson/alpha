@@ -3,7 +3,7 @@
  * (docs/troolies.md). No React Native imports, so it is unit-tested.
  */
 import type { PlanetId } from "./days";
-import { storiesOf, tellingOf } from "./deck";
+import { tellingOf } from "./deck";
 import type { Claim, Deck, StopKind, Story, Topic, Trick } from "./types";
 
 export const SPHERES = 3;
@@ -61,6 +61,11 @@ export function warpReach(span: number): number {
 /** Near enough to keep the streak and the spheres. */
 export function warpClose(off: number, span: number): boolean {
   return Math.abs(off) <= warpReach(span);
+}
+
+/** A miss by next to nothing: at most a quarter further out than what still counts. */
+export function warpAlmost(off: number, span: number): boolean {
+  return !warpClose(off, span) && Math.abs(off) <= warpReach(span) + Math.max(1, Math.floor(warpReach(span) / 4));
 }
 
 /** One answer on a flight. */

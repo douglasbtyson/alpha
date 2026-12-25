@@ -24,7 +24,7 @@ import { THROW, useFlick } from "./flick";
 import { GlassButton, Pane } from "./Glass";
 import { Twinkles } from "./GoldStar";
 import { Flames, HEAT, Tail } from "./Heat";
-import { GOLD, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, girth, sciFi } from "./look";
+import { GOLD, GOLD_SIDE, INK, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, girth, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater, useTurn } from "./motion";
 import { Lamp } from "./Night";
 import { OO_SHAPE, Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
@@ -294,10 +294,10 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
       <Animated.View pointerEvents="none" style={[{ position: "absolute", left: orb.x - at.size / 2, top: orb.y - at.size / 2 }, parts.planet]}>
         <Whopper size={at.size} story={story} hits={hits} flash={flash} burst={phase === "boom" ? leave : null} shaking={bomb} still={still} seed={story.id.length * 7 + story.title.length} />
       </Animated.View>
-      {/* (In front of the planet's ring.) */}
-      <View pointerEvents="none" style={{ position: "absolute", left: oo.x, top: oo.y, width: ooWidth(eye) }}>
+      {/* (In front of the planet's ring; and up out of the way when the planet comes to the middle, larger.) */}
+      <Animated.View pointerEvents="none" style={{ position: "absolute", left: oo.x, top: oo.y, width: ooWidth(eye), transform: [{ translateY: from01(final, 0, l.small ? -14 : -30) }] }}>
         <Oo size={eye} still={still} mood={mood} look={parts.look} />
-      </View>
+      </Animated.View>
 
       {words ? (
         <View key={`page${step}`} onLayout={(e: LayoutChangeEvent) => setTall(e.nativeEvent.layout.height)} style={{ position: "absolute", left: l.left + 18, width: l.cw - 36, top }} pointerEvents="box-none">
@@ -369,7 +369,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
         ) : null}
       </Animated.View>
       {bomb ? (
-        <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: b.y - b.size / 2 - (l.small ? 96 : 128), alignItems: "center", opacity: parts.dock }}>
+        <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: b.y - b.size / 2 - (l.small ? 106 : 146), alignItems: "center", opacity: parts.dock }}>
           <BigType text="TRUTH BOMB" size={l.small ? 27 : 33} color={GOLD} />
         </Animated.View>
       ) : null}
@@ -466,7 +466,7 @@ const SHELL = "#7c4a86";
 /** Coming up along the bottom. */
 function Up({ l, still, children }: { l: RoundProps<Boss>["l"]; still: boolean; children: ReactNode }) {
   const v = useArrive(still, 260, 420);
-  return <Animated.View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y, opacity: v, transform: [{ translateY: from01(v, 24, 0) }] }}>{children}</Animated.View>;
+  return <Animated.View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y, opacity: v, transform: [{ translateY: from01(v, 24, 0) }] }}>{children}</Animated.View>;
 }
 
 /** That a tap anywhere goes on, once there has been time to read. */
@@ -494,7 +494,7 @@ function Because({ still, children }: { still: boolean; children: ReactNode }) {
 }
 
 /** How big the bomb is in its own dock, how far that is to the bubble's right, and how long it takes to fizzle out (points, ms). */
-const ARMED = { size: 64, apart: 122, up: 30, small: { size: 54, apart: 110, up: 30 }, dudMs: 900 };
+const ARMED = { size: 64, apart: 122, up: 30, small: { size: 54, apart: 105, up: 23 }, dudMs: 900 };
 
 /**
  * The truth bomb, armed, in a dock of its own beside the bubble: tap it (or flick it) and it's yours to
@@ -526,7 +526,7 @@ function Armed({ l, loaded, still, dud, onTake }: { l: RoundProps<Boss>["l"]; lo
         </Animated.View>
       </Pressable>
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: x - 60, width: 120, top: y + size / 2 + 11, alignItems: "center", opacity: fade }}>
-        <Text allowFontScaling={false} style={[sciFi(loaded, 0.8), { color: "#ffffff", fontSize: 11.5 }]}>
+        <Text allowFontScaling={false} style={[sciFi(loaded, 0.8), { color: "#ffffff", fontSize: l.small ? 10.5 : 11.5 }]}>
           OR THROW IT
         </Text>
         <Text allowFontScaling={false} style={styles.pays}>
@@ -581,7 +581,7 @@ function Target({ text, left, state, aim, small, still, onPress }: { text: strin
       <Pressable onPress={onPress} disabled={state !== "wait" || !listening} accessibilityRole="button" accessibilityLabel={state === "right" ? `${text}, right` : state === "wrong" ? `${text}, not right` : text} style={{ flexGrow: 1 }}>
         {({ pressed }) => (
           <>
-            <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.target, { top: 6, bottom: -6, backgroundColor: mix(color, "#000000", 0.7), borderColor: withAlpha(mix(color, "#000000", 0.4), 0.9) }]} />
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.target, { top: 6, bottom: -6, backgroundColor: state === "right" ? GOLD_SIDE : mix(color, "#000000", 0.7), borderColor: state === "right" ? GOLD_SIDE : withAlpha(mix(color, "#000000", 0.4), 0.9) }]} />
             <View
               style={[
                 styles.target,
@@ -589,13 +589,13 @@ function Target({ text, left, state, aim, small, still, onPress }: { text: strin
                 {
                   minHeight: small ? 68 : 84,
                   borderColor: withAlpha(color, lit ? 1 : 0.8),
-                  backgroundColor: mix("#0b1220", color, lit ? 0.34 : 0.2),
+                  backgroundColor: state === "right" ? WON : mix("#0b1220", color, lit ? 0.34 : 0.2),
                   boxShadow: `0px 0px ${lit ? 26 : 14}px ${withAlpha(color, lit ? 0.6 : 0.25)}`,
                   transform: [{ translateY: pressed ? 4 : 0 }],
                 },
               ]}
             >
-              <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.targetText, small ? { fontSize: 16, lineHeight: 20 } : null]}>
+              <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.targetText, small ? { fontSize: 16, lineHeight: 20 } : null, state === "right" ? { color: INK } : null]}>
                 {text}
               </Text>
             </View>
@@ -643,7 +643,7 @@ function Whopper({ size, story, hits, flash, burst, shaking, still, seed }: { si
       <Animated.View style={[StyleSheet.absoluteFill, shell]}>
         <Corona size={size} still={still} />
         <Ring size={size} skin={skin} />
-        <Globe size={size} skin={skin} still={still} edge={`, 0px 0px 0px 1.5px ${withAlpha("#ffd3e6", 0.85)}, 0px 0px ${Math.round(size * 0.14)}px ${withAlpha(N.hue.rose, 0.9)}`} />
+        <Globe size={size} skin={skin} still={still} edge={`, 0px 0px ${Math.round(size * 0.14)}px ${withAlpha(N.hue.rose, 0.9)}`} />
         {/* Light from inside, brighter with each crack. */}
         <View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, opacity: Math.min(1, 0.6 + hits * 0.2), backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha("#fff1b8", 0.95)} 0%, ${withAlpha("#ffc27a", 0.62)} 20%, ${withAlpha("#ff8f6b", 0)} ${46 + hits * 9}%)` }]} />
       </Animated.View>
@@ -666,21 +666,25 @@ function Whopper({ size, story, hits, flash, burst, shaking, still, seed }: { si
   );
 }
 
-/** The light it hides, spilling out from behind it all around, with rays slowly turning. */
+/** The light it hides, spilling out from behind it all around, slowly breathing. */
 function Corona({ size, still }: { size: number; still: boolean }) {
-  const turn = useTurn(still, 38_000);
   const breath = useFloat(still, 3100);
   const r = size * 0.98;
-  const ray = `linear-gradient(180deg, ${withAlpha("#ffb3d1", 0)} 2%, ${withAlpha("#ffb3d1", 0.3)} 26%, ${withAlpha("#ffb3d1", 0.3)} 74%, ${withAlpha("#ffb3d1", 0)} 98%)`;
   return (
-    <Animated.View pointerEvents="none" style={{ position: "absolute", left: size / 2 - r, top: size / 2 - r, width: r * 2, height: r * 2, opacity: from01(breath, 0.72, 1) }}>
-      <View style={[StyleSheet.absoluteFill, { borderRadius: r, backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha(N.hue.rose, 0.85)} 0%, ${withAlpha(N.hue.rose, 0.7)} 36%, ${withAlpha("#c026d3", 0.26)} 52%, ${withAlpha("#c026d3", 0)} 70%)` }]} />
-      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }]}>
-        {[13, 7, 11, 6, 12, 8, 10].map((wide, i) => (
-          <View key={i} style={{ position: "absolute", left: r - wide / 2, top: 0, width: wide, height: r * 2, transform: [{ rotate: `${(i * 180) / 7}deg` }], backgroundImage: ray }} />
-        ))}
-      </Animated.View>
-    </Animated.View>
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        left: size / 2 - r,
+        top: size / 2 - r,
+        width: r * 2,
+        height: r * 2,
+        borderRadius: r,
+        backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha(N.hue.rose, 0.85)} 0%, ${withAlpha(N.hue.rose, 0.7)} 36%, ${withAlpha("#c026d3", 0.26)} 52%, ${withAlpha("#c026d3", 0)} 70%)`,
+        opacity: from01(breath, 0.72, 1),
+        transform: [{ scale: from01(breath, 0.98, 1.04) }],
+      }}
+    />
   );
 }
 
@@ -735,6 +739,12 @@ function Crack({ lines, still }: { lines: CrackLine[]; still: boolean }) {
   );
 }
 
+/** How far it is from a point in a circle of radius `r` (the point, from its middle) to its edge, going `turn` (radians). */
+function toRim(x: number, y: number, turn: number, r: number): number {
+  const along = x * Math.cos(turn) + y * Math.sin(turn);
+  return Math.max(0, -along + Math.sqrt(Math.max(0, along * along + r * r - x * x - y * y)));
+}
+
 /** Three cracks, each a jagged line from near the middle out to the edge, with a branch. */
 function makeCracks(size: number, seed: number): CrackLine[][] {
   const rand = seeded(seed);
@@ -746,11 +756,13 @@ function makeCracks(size: number, seed: number): CrackLine[][] {
       for (let i = 0; i < left; i++) {
         const long = size * (0.09 + rand() * 0.055);
         const turn = a + (rand() - 0.5) * 1.3;
-        const nx = px + Math.cos(turn) * long;
-        const ny = py + Math.sin(turn) * long;
-        // Not past the sphere's edge.
-        if (Math.hypot(nx - size / 2, ny - size / 2) > size * 0.47) break;
-        lines.push({ x: (px + nx) / 2, y: (py + ny) / 2, long: long + wide, turn, wide: wide * (1 - (i / left) * 0.55) });
+        // The last piece ends right at the sphere's edge.
+        const room = toRim(px - size / 2, py - size / 2, turn, size * 0.488);
+        const by = Math.min(long, room);
+        const nx = px + Math.cos(turn) * by;
+        const ny = py + Math.sin(turn) * by;
+        lines.push({ x: (px + nx) / 2, y: (py + ny) / 2, long: by + (by < long ? 0 : wide), turn, wide: wide * (1 - (i / left) * 0.55) });
+        if (by < long) break;
         if (branch && i === 1) walk(nx, ny, a + (rand() > 0.5 ? 0.9 : -0.9), 3, wide * 0.6, false);
         px = nx;
         py = ny;
@@ -775,7 +787,7 @@ const styles = StyleSheet.create({
   mark: { position: "absolute", right: -5, top: -9, width: 25, height: 25, borderRadius: 12.5, alignItems: "center", justifyContent: "center" },
   because: { color: N.text, fontSize: 17, lineHeight: 24, marginTop: 21, textAlign: "center" },
   hint: { position: "absolute", textAlign: "center", color: N.text2, fontSize: 15, fontWeight: "600" },
-  go: { color: N.text2, fontSize: 12, textAlign: "center" },
+  go: { color: N.text, fontSize: 14, textAlign: "center" },
   stake: { color: GOLD, fontSize: 16, lineHeight: 21, fontWeight: "800", marginTop: 7 },
   pays: { color: GOLD, fontSize: 23, lineHeight: 28, fontWeight: "800" },
   sure: { color: N.text2, fontSize: 13.5, lineHeight: 17, fontWeight: "600" },

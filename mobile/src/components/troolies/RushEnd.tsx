@@ -69,7 +69,7 @@ export function RushEnd({ l, still, run, best, came, won, onAgain, onLooks, onHo
             <Oo size={eye} still={still} mood={record && !latest ? "wink" : "wow"} wear={on} />
           </View>
           <Text allowFontScaling={false} accessibilityLabel={`${run.score} points`} style={[sciFi(loaded, 1), { color: "#ffffff", fontSize: l.small ? 50 : 62, lineHeight: l.small ? 62 : 76 }, glowText(N.hue.sky, 20, 0.8, { top: 14 })]}>
-            {numerals(score)}
+            {numerals(score, loaded)}
           </Text>
           <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: "#ffffff", fontSize: 18, lineHeight: 24, fontWeight: "800", textAlign: "center" }}>
             {run.right} right{run.longest > 2 ? `, ${run.longest} in a row` : ""}
@@ -83,7 +83,7 @@ export function RushEnd({ l, still, run, best, came, won, onAgain, onLooks, onHo
         </View>
         {won.length ? (
           <View style={{ marginTop: 20 }}>
-            <NewLooks looks={won} still={still} delay={1300} onAll={onLooks} />
+            <NewLooks looks={won} worn still={still} delay={1300} onAll={onLooks} />
           </View>
         ) : null}
         <View style={{ marginTop: 24, gap: 12 }}>

@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import type { DayPlanet } from "../../lib/troolies/days";
 import { Pane } from "./Glass";
-import { sciFi } from "./look";
+import { NAVY, sciFi, zeros } from "./look";
 import { SmallPlanet, skinOf } from "./Planet";
 
 /** The next day's flight: its planet, the Big One at its end, and whether its day has begun (the last one landed past midnight). */
@@ -26,12 +26,12 @@ export function Coming({ planet, boss, today, streak, small, left }: Next & { st
   const when = today ? "Today" : "Tomorrow";
   return (
     <View accessible accessibilityLabel={`${when} is ${planet.name}${left ? `, in ${left}` : ""}. ${boss ? `The Big One: ${boss}.` : planet.rule} It would be day ${streak + 1} in a row.`}>
-      <Pane color={color} pad={0} depth={12} solid={0.94} radius={17}>
+      <Pane color={color} fill={NAVY} pad={0} depth={12} solid={0.94} radius={17}>
         <View style={{ height: small ? COMING_H.small : COMING_H.tall, flexDirection: "row", alignItems: "center", gap: 19, paddingLeft: 19, paddingRight: 13 }}>
           <SmallPlanet id={planet.id} size={small ? 30 : 34} />
           <View style={{ flex: 1 }}>
             <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={[sciFi(loaded, 0.9), { color, fontSize: 11.5 }]}>
-              {left && !today ? `${planet.name} IN ${left.toUpperCase()}` : `${when.toUpperCase()} IS ${planet.name}`}
+              {zeros(left && !today ? `${planet.name} IN ${left.toUpperCase()}` : `${when.toUpperCase()} IS ${planet.name}`, loaded)}
             </Text>
             <Text maxFontSizeMultiplier={1.1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.boss}>
               {boss ?? planet.rule}
@@ -41,7 +41,7 @@ export function Coming({ planet, boss, today, streak, small, left }: Next & { st
       </Pane>
       <View style={[styles.day, { borderColor: color }]}>
         <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), { color, fontSize: 10.5 }]}>
-          DAY {streak + 1}
+          {zeros(`DAY ${streak + 1}`, loaded)}
         </Text>
       </View>
     </View>

@@ -45,7 +45,8 @@ function Shared() {
     return () => clearTimeout(t);
   }, [shared]);
   return shared ? (
-    <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setShared(null)} style={styles.shared}>
+    // (Copied, it only says so, and goes by itself: a tap goes through to the game.)
+    <Pressable pointerEvents={shared.copied ? "none" : "auto"} accessibilityRole="button" accessibilityLabel="Close" onPress={() => setShared(null)} style={styles.shared}>
       <Text style={styles.sharedTitle}>{shared.copied ? "Copied, ready to paste ✓" : "Copy these words to share them"}</Text>
       <Text selectable style={styles.sharedWords}>
         {shared.message}

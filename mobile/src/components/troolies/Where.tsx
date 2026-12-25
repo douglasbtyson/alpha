@@ -59,7 +59,7 @@ export function Where({ l, still, news, open, onTopic, onAnywhere, onHome }: { l
           />
         )),
       )}
-      <View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y }}>
+      <View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y }}>
         <GlassButton
           title={open ? `FLY ON: STOP ${open.at + 1}` : "ANYWHERE"}
           hint={open ? "The free flight you left partway" : "A free flight about a bit of everything"}

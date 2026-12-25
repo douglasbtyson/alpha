@@ -13,7 +13,7 @@ import { Burst } from "./Burst";
 import { Band, HINT_TEXT, Lit, NUDGE, Needle, Nudge, RULER, Verdict, askStyles, useDial } from "./Dial";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
-import { GOLD, KIND_COLOR, LOST, MAX_TEXT, N, WON, sciFi } from "./look";
+import { GOLD, KIND_COLOR, LOST, MAX_TEXT, N, WON, sciFi, zeros } from "./look";
 import { bounce, from01, glide, useArrive, useLater } from "./motion";
 import { Reveal } from "./Reveal";
 import { seedOfId, type RoundProps } from "./round";
@@ -215,7 +215,7 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, onA
       />
     );
   }
-  const button = shot === 2 && missed !== null ? `${missed < real ? "Higher" : "Lower"} than ${inWords(missed, unit)}. One more shot.` : hint && !moved ? "Drag to take a guess" : "Close counts: half to double";
+  const button = shot === 2 && missed !== null ? `${missed < real ? "Higher" : "Lower"} than ${inWords(missed, unit)}. One more shot.` : hint && !moved ? "Drag to take a guess" : `Right if it’s ${inWords(Math.ceil(n / 2), unit)} to ${inWords(n * 2, unit)}`;
   return (
     <View {...pan.panHandlers} style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: arrive }]}>
@@ -282,8 +282,8 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, onA
           <Verdict text={nose ? lines.nose : close ? lines.park : `${farOff(said, real)[0]!.toUpperCase()}${farOff(said, real).slice(1)}.`} good={close} still={still} />
         </View>
       ) : null}
-      <Animated.View pointerEvents={flying ? "none" : "auto"} style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y, opacity: flying ? 0 : arrive }}>
-        <GlassButton title={`LOCK IN ${inShort(n, unit)}`} color={PARKED} disabled={!moved} onPress={lock} />
+      <Animated.View pointerEvents={flying ? "none" : "auto"} style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y, opacity: flying ? 0 : arrive }}>
+        <GlassButton title={`LOCK IN ${inShort(n, unit)}`} disabled={!moved} onPress={lock} />
       </Animated.View>
     </View>
   );
@@ -353,7 +353,7 @@ const Tens = memo(function Tens({ v, story, width, said, missed, answer, close }
           .filter((m) => m.big)
           .map((m) => (
             <Animated.Text key={m.at} allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 0.2), { position: "absolute", left: (m.at - lo) * per - 60, top: 51, width: 120, textAlign: "center", color: N.text2, fontSize: 12, opacity: v.interpolate({ inputRange: [m.at - clear - 0.12, m.at - clear, m.at + clear, m.at + clear + 0.12], outputRange: [0, 1, 1, 0], extrapolate: "clamp" }) }]}>
-              {m.label}
+              {zeros(m.label, loaded)}
             </Animated.Text>
           ))}
         {missed === null ? null : flag(missed, withAlpha(N.text2, 0.9), said === null || answer ? "1ST" : "")}

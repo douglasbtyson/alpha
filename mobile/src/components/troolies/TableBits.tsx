@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
-import { mix, withAlpha } from "../../lib/glass";
+import { withAlpha } from "../../lib/glass";
 import { lineWidth } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
 import { Called, type Hat, type Score } from "../../lib/troolies/table";
-import { GOLD, N } from "./look";
+import { GOLD, N, glassOf } from "./look";
 import { from01, useArrive } from "./motion";
 import { Oo, ooWidth, upOf, type OoMood } from "./Oo";
 
@@ -19,7 +19,7 @@ export function HatTile({ hat, w, h, i, still, color, badge, mood, label, onPres
         accessibilityRole="button"
         accessibilityState={{ selected: Boolean(color) }}
         accessibilityLabel={label}
-        style={({ pressed }) => [styles.tile, { width: w, height: h, borderColor: withAlpha(color ?? N.hue.sky, color ? 1 : 0.4), backgroundColor: withAlpha(mix("#0b1220", color ?? N.hue.sky, color ? 0.24 : 0.1), 0.8), boxShadow: color ? `0px 0px 16px ${withAlpha(color, 0.5)}` : undefined, transform: [{ scale: pressed ? 0.95 : 1 }] }]}
+        style={({ pressed }) => [styles.tile, { width: w, height: h, borderColor: withAlpha(color ?? N.hue.sky, color ? 1 : 0.4), backgroundColor: withAlpha(glassOf(color ?? N.hue.sky, color ? 0.24 : 0.1), color ? 0.94 : 0.8), boxShadow: color ? `0px 0px 16px ${withAlpha(color, 0.5)}` : undefined, transform: [{ scale: pressed ? 0.95 : 1 }] }]}
       >
         <View pointerEvents="none" style={{ position: "absolute", left: (w - ooWidth(fit.eye)) / 2 - 1.4, top: h * 0.21 + fit.down }}>
           <Oo size={fit.eye} still thick={false} wear={hat.id} mood={mood} />

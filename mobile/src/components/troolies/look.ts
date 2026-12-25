@@ -12,8 +12,19 @@ export const TROO = N.hue.green;
 export const LIE = "#fb7185";
 export const GOLD = "#fcd34d";
 /**
+ * Gold is only ever solid, with dark letters on it, or an edge on this navy: mixed into the dark it
+ * turns to khaki, and winning looked dirtier than being asked. The sides of raised gold letters are a
+ * warm brown for the same reason.
+ */
+export const NAVY = "#131f3d";
+export const GOLD_SIDE = "#7a3e10";
+export const INK = "#241a02";
+/** The glass of a pane, a tile or a pill in `color`: dark blue with `share` of the color in it, but for gold. */
+export const glassOf = (color: string, share: number) => (color === GOLD ? NAVY : mix("#0b1220", color, share));
+/**
  * How you did is gold (you got it) or violet (it got you), never green or rose: a big rose LIE you
- * had caught looked like a wrong answer to the first people who played.
+ * had caught looked like a wrong answer to the first people who played. Nothing else at a stop is gold
+ * until you're right, but for the gold star.
  */
 export const WON = GOLD;
 export const LOST = "#b794f6";
@@ -34,8 +45,8 @@ export const MOODS: Record<Mood, [string, string]> = {
   home: ["#1d4ed8", "#0f766e"],
   claim: ["#0e7490", "#1d4ed8"],
   trio: ["#7c3aed", "#0e7490"],
-  warp: ["#b45309", "#7c3aed"],
-  guess: ["#c2410c", "#1d4ed8"],
+  warp: ["#4338ca", "#0f766e"],
+  guess: ["#a83e6a", "#1d4ed8"],
   boss: ["#be123c", "#6d28d9"],
   rush: ["#0369a1", "#be185d"],
   table: ["#9d174d", "#4c1d95"],
@@ -45,7 +56,7 @@ export const MOODS: Record<Mood, [string, string]> = {
 };
 
 /** The color each kind of stop goes by. */
-export const KIND_COLOR: Record<StopKind, string> = { claim: N.hue.sky, trio: N.hue.violet, warp: GOLD, guess: N.hue.orange, boss: N.hue.rose };
+export const KIND_COLOR: Record<StopKind, string> = { claim: N.hue.sky, trio: N.hue.violet, warp: N.accent, guess: N.hue.orange, boss: N.hue.rose };
 
 /** A light that has gone out: only its rim, and the dark in it. */
 export function burnt(color: string, size: number) {
@@ -69,8 +80,12 @@ export function sciFi(loaded: boolean, spacing = 2) {
   return loaded ? { fontFamily: SCI_FI, letterSpacing: spacing } : { fontWeight: "900" as const, letterSpacing: spacing + 0.5 };
 }
 
-/** A number in the game's lettering. Its zero has a slash, and all by itself that reads as a crossed-out box: then it's a plain O (say the number to VoiceOver). */
-export const numerals = (n: number) => (Math.round(n) === 0 ? "O" : commas(n));
+/**
+ * Words with numbers in them, in the game's lettering: its zero has a slash, so a score looks struck
+ * out, and its O is just as wide. (Where VoiceOver reads the text itself, give it the number as it is.)
+ */
+export const zeros = (text: string, loaded = true) => (loaded ? text.replace(/0/g, "O") : text);
+export const numerals = (n: number, loaded = true) => zeros(commas(n), loaded);
 
 /**
  * A soft glow (or a shadow, `down` a little) around lettering, with the room it needs: iOS draws text

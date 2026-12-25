@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { withAlpha } from "../../lib/glass";
-import { GOLD, LOST, MAX_TEXT, N, WON } from "./look";
+import { LOST, MAX_TEXT, N, WON } from "./look";
 import { from01, glide, useArrive } from "./motion";
 
 /** What the dials of Time Warp and Ballpark share: a ruler sliding under a needle, with a lit stretch around it for how near counts. */
@@ -77,7 +77,7 @@ export function Lit({ half, tint }: { half: number; tint: string }) {
 
 /** The needle, in the middle of a ruler `width` points wide. */
 export function Needle({ width }: { width: number }) {
-  return <View style={{ position: "absolute", left: width / 2 - 1.5, top: RULER.needle, width: 3, height: 34, borderRadius: 1.5, backgroundColor: GOLD, boxShadow: `0px 0px 10px ${withAlpha(GOLD, 0.95)}` }} />;
+  return <View style={{ position: "absolute", left: width / 2 - 1.5, top: RULER.needle, width: 3, height: 34, borderRadius: 1.5, backgroundColor: "#ffffff", boxShadow: "0px 0px 10px rgba(255, 255, 255, 0.85)" }} />;
 }
 
 /** The faint band a ruler lies on. */
