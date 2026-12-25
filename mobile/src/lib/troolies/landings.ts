@@ -11,6 +11,8 @@ export const LANDINGS = {
   perfect: ["Perfect flight. Nothing got past you.", "Not one got through. The lies are holding a meeting.", "Every last one. The lies want a recount.", "Flawless. Please use this power at dinner.", "A clean sweep. The lies have asked for your name.", "All of them. Somewhere, a lie is updating its résumé.", "Perfect flight. You may now be unbearable.", "Nothing got past you. Oo checked twice.", "The lies never stood a chance. Some never stood.", "Perfect. The ship would like to frame this."],
   /** Every stop right, and one of The Big One's questions wrong. */
   almost: ["Every stop right. One tiny question wrong.", "That was perfect, if you squint.", "One question short of perfect. We won’t tell.", "One question from perfect. It knows what it did."],
+  /** Every stop right, and the truth bomb thrown before the last question. */
+  early: ["Every stop right. You took the points and ran.", "You threw the bomb early. The planet had plans.", "Every stop right, one question politely declined.", "You skipped the last question. It’s still talking."],
   /** One stop wrong: any; the first; The Big One. */
   one: ["One got away. It’s telling everyone.", "All but one. That one is very proud of itself.", "One slipped by. It looked so innocent.", "Just one got you. It’s having a little parade.", "One wrong. The rest went quietly.", "One got through. It didn’t even wipe its feet.", "You missed one. It has framed the moment."],
   shaky: ["Rough takeoff. After that, a work of art.", "You missed the first one. Then you woke up.", "One wrong, right at the start. That one was practice."],
@@ -39,7 +41,7 @@ export function waysOf(run: Run): Way[] {
   if (lit === 0) return ["dark"];
   const ways: Way[] = [];
   const wrong = run.marks.flatMap((m, i) => (m.ok ? [] : [i]));
-  if (!wrong.length) ways.push("almost");
+  if (!wrong.length) ways.push(run.marks.some((m) => m.early) ? "early" : "almost");
   if (wrong.length === 1) ways.push(run.marks[wrong[0]!]!.kind === "boss" ? "big" : wrong[0] === 0 ? "shaky" : "one");
   const starred = run.starred.flatMap((i) => run.marks[i] ?? []);
   if (starred.some((m) => !m.ok)) ways.push("burned");

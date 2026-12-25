@@ -138,6 +138,20 @@ describe("Troolies' stories of the week", () => {
     expect(searches(big)).toBe(searches(plain));
   });
 
+  it("tells every look what each field is for, and asks for all of them, also those a round may do without", () => {
+    const shown = (p: ReturnType<typeof weekParams>) => (p.tools as { input_schema?: Record<string, unknown> }[]).at(-1)!.input_schema!;
+    const objects = (s: unknown): { properties: object; required?: string[] }[] =>
+      Array.isArray(s) ? s.flatMap(objects) : s && typeof s === "object" ? [...((s as { type?: string }).type === "object" ? [s as { properties: object }] : []), ...Object.values(s).flatMap(objects)] : [];
+    const written = shown(weekParams(testConfig(), new Date(), [], true));
+    for (const schema of [written, shown(checkParams(testConfig(), [])), shown(proofParams(testConfig(), []))]) {
+      expect(objects(schema).length).toBeGreaterThan(1);
+      for (const o of objects(schema)) expect(o.required).toEqual(Object.keys(o.properties));
+    }
+    // What's said of a field that may be missing or null gets there too.
+    for (const said of ["Only for a lie: true when you wrote it", "Three more emoji", "Each of the two true ones needs one", "for someone who hasn't heard of it", "or null when no story this week is worth it", "null for a true one"])
+      expect(JSON.stringify(written)).toContain(said);
+  });
+
   it("tells both looks what the game stays away from", () => {
     for (const system of [TROOLIES_SYSTEM, CHECK_SYSTEM]) expect(system).toContain("elections, wars, immigration, religion");
   });
@@ -215,6 +229,7 @@ describe("Troolies' stories of the week", () => {
     expect(kept({ intro: "x".repeat(TROOLIES_LIMITS.intro + 1) })).toBe(0);
     expect(kept(with3({ right: "A photographer with an extraordinarily long lens" }))).toBe(0);
     expect(kept(with3({ right: "Counterintelligence" }))).toBe(0);
+    expect(kept(with3({ right: "Cryptocurrency fans" }))).toBe(1); // Long, but the game writes it smaller.
     expect(kept(with3({ wrong: "a man, playing around with AI!" }))).toBe(0);
     expect(kept(with3({ because: "" }))).toBe(0);
     expect(cleanWeek({ big_one: null }, ledger, "2026-12-24").bosses).toEqual([]);

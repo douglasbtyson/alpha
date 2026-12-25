@@ -16,7 +16,6 @@
  * that page doesn't bear out is left out too.
  */
 import type Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import * as z from "zod/v4";
 import type { Config } from "../config.js";
 import { supportsFallbacks } from "../knowledge/triage.js";
@@ -56,7 +55,7 @@ export const TROOLIES_LIMITS = {
   intro: 130,
   ask: 90,
   option: 33,
-  word: 13,
+  word: 16,
   because: 130,
   bossStory: 230,
 } as const;
@@ -127,13 +126,13 @@ const emoji = z.string().describe('One emoji that pictures what it\'s about, nev
 const props = z
   .array(z.string())
   .nullish()
-  .describe('Two or three more emoji that show how it really went, drawn around the first one once the answer is out, so these may give it away: for the raccoon that broke into a liquor store, "🍾", "🚽", "💤". Each one emoji, none twice, no flags, nothing violent.');
+  .describe('Three more emoji that show how it really went, drawn around the first one once the answer is out, so these may give it away: for the raccoon that broke into a liquor store, "🍾", "🚽", "💤". Each one emoji, all different from each other and from the first one, no flags, nothing violent.');
 const topic = z.enum(TOPICS).describe('What it\'s about. "photos" is for pictures and videos, "nature" for animals, weather and Earth, "culture" for movies, music and sports, "money" for brands, shopping and scams.');
 const level = z.number().describe("1: most people get it right. 2: a coin flip. 3: fools most people. Mostly 2 and 3.");
 const punch = z
   .string()
   .describe(
-    'The bold line when the answer shows, under 48 characters: one new, everyday detail told with a straight face ("He slept it off. No charges."). Not a second "no", not the answer said again, not a pun for its own sake, and nobody and nothing the statement hasn\'t mentioned. Never an insult, never "you were fooled".',
+    'The bold line when the answer shows, under 48 characters: the joke, told with a straight face ("He slept it off. No charges."). Not a second "no", not the answer said again, not one more dry fact, not a pun for its own sake, and nobody and nothing the statement hasn\'t mentioned. Never an insult, never "you were fooled".',
   );
 const story = z.string().describe("The true story in one or two short sentences, under 170 characters. For a lie, what's true instead, and where it came from if that's the fun part.");
 const sourceName = z.string().describe('Who settles it, short: "AP News", "NASA", "Snopes".');
@@ -169,10 +168,10 @@ const TrioInput = z.object({
       z.object({
         text: z.string().describe("One statement about the story, a full sentence under 72 characters that makes sense by itself."),
         lie: z.boolean(),
-        note: z.string().nullish().describe('For a true one: what\'s behind it, in a few words under 60 characters ("His name was The Unknown."). null for the lie: the punch line and the story tell that one.'),
+        note: z.string().nullish().describe('Each of the two true ones needs one: the odd little detail behind it, in a few words under 60 characters ("His name was The Unknown."). null for the lie: the punch line and the story tell that one.'),
       }),
     )
-    .describe("Exactly three: two true, one a lie, all sounding equally wild. The lie in a different place each time."),
+    .describe("Exactly three: two true, one a lie, all equally wild: three things you'd tell at dinner, not three dry facts. The lie gets what happened wrong, not a number or a date, and it's in a different place each time."),
   trick,
   invented,
   punch,
@@ -192,8 +191,8 @@ const BigOneInput = z.object({
     .array(
       z.object({
         ask: z.string().describe("The question, under 85 characters."),
-        right: z.string().describe("The right answer, under 32 characters, with no word over 12 letters: it goes on a small button."),
-        wrong: z.string().describe("The wrong answer, about as long, and just as easy to believe."),
+        right: z.string().describe("The right answer, under 32 characters, in short words: it goes on a small button."),
+        wrong: z.string().describe("The wrong answer, about as long and just as easy to believe: something that could well have happened. A \"nobody,\" a \"nowhere\" or a \"no\" gives itself away."),
         because: z.string().describe("What's said once it's answered, under 125 characters: why that's so, with one detail worth telling."),
       }),
     )
@@ -225,10 +224,23 @@ Two finished rounds, to show the voice:
 - True: "A raccoon broke into a Virginia liquor store and passed out in the bathroom." Punch: "He slept it off. No charges." Story: "An animal control officer found him by the toilet after a night of broken bottles. He sobered up at the shelter and went back to the woods."
 - Lie: "When an oarfish washes ashore, a big earthquake is on the way." Punch: "336 sightings. 221 quakes. One maybe." Story: "Researchers in Japan compared decades of deep-sea fish sightings with earthquakes and found no real link."
 
+How to write one:
+1. The story. Take the ones you'd tell at dinner: somebody did something odd, and there's a detail nobody would guess. A record, a price, a launch or a study is worth it only when something about it is funny.
+2. The statement. The wildest part goes in it, said the way you'd tell a friend. "In 2026, a man ran a marathon in under two hours and still came in second," not "A marathon record was broken in London in 2026." When something false went around, the statement is the false thing itself, not that people were saying it; and with a fake picture, it's what the picture would have you believe happened, not that there is such a picture.
+3. A lie. What people believed, or one you make out of a true story by getting its best part wrong: what somebody did, why they did it, or how it ended. The raccoon "was charged with burglary." The cow who scratches her back with a broom "has learned to sweep the barn." It has to be as good a story as the true one, and one a sensible person could believe: a Roman carving of a man on his phone is no round, though the true story behind it may be one. Never just a number, a date, a name or a small word that's off: nobody can know those, and losing on one is no fun.
+4. The punch line. It's what people remember and repeat, so it gets the most care: think of five and keep the best. The answer is already showing, so it isn't the answer again, and it isn't one more fact. It's what a funny friend says next with a straight face: the everyday side of it, seen from the raccoon's side, or what has to come next. Some flat ones, and what they became:
+   - An AI singer had a number one song. Flat: "The song was made with an AI app." Better: "Don't wait for the tour."
+   - A man broke two hours in a marathon and came in second. Flat: "The winner ran it in 1:59:30." Better: "The fastest second place in history."
+   - A star's AI pictures from a gala she never went to. Flat: "The pictures were made with AI." Better: "Even her mom fell for it."
+   - A stadium that seemed to be under water. Flat: "The video is from 2023." Better: "Wet pavement. Excellent lighting."
+   - A little girl who really was sent to her grandparents by mail, in 1914. Flat: "The stamps cost 53 cents." Better: "Fragile. This side up."
+   A joke is fine, but whatever it says about the story still has to be so.
+5. The story line. The one or two details most worth telling, the funniest last, and nothing the statement or the punch line has already said.
+
 Rules:
 - Clean answers. Every statement is plainly true or plainly false as worded. If a fair-minded fact-checker would say "partly", reword it or drop it. No trick wording: nobody should lose because of one sneaky word.
-- Each statement makes sense to someone who hasn't read the news: say who or what, and where, in it.
-- About half true, half lies, and never the way a gut feeling would have it. If everything that sounds nuts is true and everything people have heard is a lie, players stop thinking. So some lies are as wild as the wildest true ones (take true odd news and get the best part wrong: "The raccoon was charged with burglary"), and some true ones are the plain truth behind something most people get wrong. A lie you wrote yourself is fine, as long as you say so (invented) and it could never be taken for an accusation.
+- Each statement stands by itself on the screen, in front of someone who hasn't read the news: say who or what, and where, in it. "A toy horse in China was sewn with its smile upside down," never "The horse's mouth was upside down."
+- About half true, half lies, and never the way a gut feeling would have it. If everything that sounds nuts is true and everything people have heard is a lie, players stop thinking. So some lies are as wild as the wildest true ones (take true odd news and get the best part wrong: "The raccoon was charged with burglary"), and some true ones are the plain truth behind something most people get wrong. A lie you wrote yourself is fine, as long as you say so (invented), it could never be taken for an accusation, and a page says how it really was: someone else looks each statement up after you, and a lie that no page contradicts can't be settled, so the whole round is lost.
 - Leave out ${KEEP_OUT}. Public figures only for light things.
 - The words don't give the answer away: a lie gets the same odd, exact details as a true one, and "first", "only" and "officially" don't turn up only in lies.
 - Kind: never make fun of people who believed it. Most of us did.
@@ -284,6 +296,21 @@ export function trooliesInstruction(today: string, have: readonly string[] = [],
   );
 }
 
+/**
+ * A tool's input, as Claude is shown it: what each field is for, and every one of them asked for, also
+ * those a round may do without (left optional, they were left out). Not by the SDK's own helper
+ * (betaZodOutputFormat): that drops what's said of a field that may be missing.
+ */
+function asked(schema: z.ZodType): Anthropic.Beta.BetaTool.InputSchema {
+  const all = (s: unknown): unknown => {
+    if (Array.isArray(s)) return s.map(all);
+    if (!s || typeof s !== "object") return s;
+    const out = Object.fromEntries(Object.entries(s).map(([k, v]) => [k, all(v)]));
+    return out.type === "object" && out.properties ? { ...out, required: Object.keys(out.properties) } : out;
+  };
+  return all(z.toJSONSchema(schema)) as Anthropic.Beta.BetaTool.InputSchema;
+}
+
 /** What a look may do on the web: search up to `searches` times, if at all, and open a few pages. */
 const tools = (searches: number, tool: Anthropic.Beta.BetaTool): MessageParams["tools"] =>
   [
@@ -319,7 +346,7 @@ export function weekParams(config: Config, now = new Date(), have: readonly stri
   return params(config, TROOLIES_SYSTEM, trooliesInstruction(now.toISOString().slice(0, 10), have, boss), TROOLIES_LIMITS.searches, {
     name: TROOLIES_TOOL,
     description: "List this week's rounds. Call once, at the end.",
-    input_schema: betaZodOutputFormat(boss ? WeekWithBossInput : WeekInput).schema as Anthropic.Beta.BetaTool.InputSchema,
+    input_schema: asked(boss ? WeekWithBossInput : WeekInput),
   });
 }
 
@@ -493,7 +520,7 @@ export function checkParams(config: Config, statements: readonly Statement[], no
   return params(config, CHECK_SYSTEM, checkInstruction(statements, now.toISOString().slice(0, 10)), TROOLIES_LIMITS.checkSearches, {
     name: CHECK_TOOL,
     description: "Give your verdict on every one. Call once, at the end.",
-    input_schema: betaZodOutputFormat(VerdictsInput).schema as Anthropic.Beta.BetaTool.InputSchema,
+    input_schema: asked(VerdictsInput),
   });
 }
 
@@ -574,7 +601,7 @@ export function proofParams(config: Config, lines: readonly ToldLine[], now = ne
   return params(config, PROOF_SYSTEM, proofInstruction(lines, now.toISOString().slice(0, 10)), 0, {
     name: PROOF_TOOL,
     description: "Say whether each line is borne out by its page. Call once, at the end.",
-    input_schema: betaZodOutputFormat(ReadingsInput).schema as Anthropic.Beta.BetaTool.InputSchema,
+    input_schema: asked(ReadingsInput),
   });
 }
 

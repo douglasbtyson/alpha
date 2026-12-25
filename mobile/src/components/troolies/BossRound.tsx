@@ -7,7 +7,7 @@ import { planetOf } from "../../lib/troolies/days";
 import { BUILT_IN } from "../../lib/troolies/deck";
 import { dayOf, lastTime } from "../../lib/troolies/flight";
 import { SCORE, bombPays, multiplier } from "../../lib/troolies/game";
-import { bossSpots } from "../../lib/troolies/layout";
+import { bossSpots, wordsSize } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
 import { fitted } from "../../lib/troolies/looks";
 import { commas } from "../../lib/troolies/share";
@@ -25,7 +25,7 @@ import { THROW, useFlick } from "./flick";
 import { GlassButton, Pane } from "./Glass";
 import { Twinkles } from "./GoldStar";
 import { Flames, HEAT, Tail } from "./Heat";
-import { GOLD, GOLD_SIDE, INK, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, girth, sciFi } from "./look";
+import { GOLD, GOLD_SIDE, INK, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, girth, sciFi, useGrown } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater, useTurn } from "./motion";
 import { OO_SHAPE, Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { Globe, Ring, SmallPlanet, skinOf } from "./Planet";
@@ -119,6 +119,9 @@ export function BossRound({ story, l, still, hint, last, part, heat: hot, planet
   const top = Math.min(at.below, floor - tall);
   const wide = (l.cw - 36 - GAP) / 2;
   const spot = (i: 0 | 1) => ({ x: l.left + 18 + wide / 2 + i * (wide + GAP), y: top + row.y + row.h / 2 });
+  // Both answers in letters of one size, small enough that no word is cut in two.
+  const grown = useGrown();
+  const letters = q ? Math.min(...q.options.map((o) => wordsSize(o, (wide - 25) / grown, l.small ? 16 : 17.5, 11))) : 16;
 
   const choose = (i: 0 | 1) => {
     if (phaseRef.current !== "ask" || !q) return;
@@ -359,7 +362,7 @@ export function BossRound({ story, l, still, hint, last, part, heat: hot, planet
               onLayout={(e: LayoutChangeEvent) => setRow({ y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height })}
             >
               {q.options.map((o, i) => (
-                <Target key={i} text={o} left={i === 0} small={l.small} still={still} aim={parts.aim[i]!} state={picked === null ? "wait" : i === q.right ? "right" : i === picked ? "wrong" : "off"} onPress={() => choose(i as 0 | 1)} />
+                <Target key={i} text={o} size={letters} left={i === 0} small={l.small} still={still} aim={parts.aim[i]!} state={picked === null ? "wait" : i === q.right ? "right" : i === picked ? "wrong" : "off"} onPress={() => choose(i as 0 | 1)} />
               ))}
             </View>
           ) : null}
@@ -588,7 +591,7 @@ function Head({ marks, step, title, gold, loaded }: { marks: readonly boolean[];
 }
 
 /** An answer to throw at: glass, turned a little toward the middle, brighter as the bubble leans its way (`aim`). A tap on it does as well. */
-function Target({ text, left, state, aim, small, still, onPress }: { text: string; left: boolean; state: "wait" | "right" | "wrong" | "off"; aim: Animated.AnimatedInterpolation<number>; small: boolean; still: boolean; onPress(): void }) {
+function Target({ text, size, left, state, aim, small, still, onPress }: { text: string; size: number; left: boolean; state: "wait" | "right" | "wrong" | "off"; aim: Animated.AnimatedInterpolation<number>; small: boolean; still: boolean; onPress(): void }) {
   const v = useArrive(still, left ? 160 : 250, 520, true);
   const color = state === "right" ? WON : state === "wrong" ? LOST : N.hue.sky;
   const lit = state === "right" || state === "wrong";
@@ -613,7 +616,7 @@ function Target({ text, left, state, aim, small, still, onPress }: { text: strin
                 },
               ]}
             >
-              <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.targetText, small ? { fontSize: 16, lineHeight: 20 } : null, state === "right" ? { color: INK } : null]}>
+              <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.targetText, { fontSize: size, lineHeight: Math.round(size * 1.26) }, state === "right" ? { color: INK } : null]}>
                 {text}
               </Text>
             </View>
@@ -801,7 +804,7 @@ const styles = StyleSheet.create({
   ask: { color: "#ffffff", fontSize: 21, lineHeight: 27, fontWeight: "800" },
   target: { borderRadius: 18, borderWidth: 1.5 },
   face: { flexGrow: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 11, paddingVertical: 9, backgroundImage: "linear-gradient(172deg, rgba(255, 255, 255, 0.24) 0px, rgba(255, 255, 255, 0.05) 30px, rgba(255, 255, 255, 0) 60px)" },
-  targetText: { color: "#ffffff", fontSize: 17.5, lineHeight: 22, fontWeight: "800", textAlign: "center" },
+  targetText: { color: "#ffffff", fontWeight: "800", textAlign: "center" },
   mark: { position: "absolute", right: -5, top: -9, width: 25, height: 25, borderRadius: 12.5, alignItems: "center", justifyContent: "center" },
   because: { color: N.text, fontSize: 17, lineHeight: 24, marginTop: 21, textAlign: "center" },
   hint: { position: "absolute", textAlign: "center", color: N.text2, fontSize: 15, fontWeight: "600" },

@@ -16,6 +16,9 @@ describe("what's said as a flight lands", () => {
   it("is true of that very flight", () => {
     expect(waysOf(flown([], 3))).toEqual(["perfect"]);
     expect(waysOf(flown([], 3, {}, SCORE.bossAsks - 1))).toEqual(["almost"]);
+    // (The bomb thrown before the last question: nothing was wrong, only not asked.)
+    const short = flown([], 3, {}, SCORE.bossAsks - 1);
+    expect(waysOf({ ...short, marks: short.marks.map((m) => (m.kind === "boss" ? { ...m, early: true as const } : m)) })).toEqual(["early"]);
     expect(waysOf(flown([3], 3))).toEqual(["one"]);
     expect(waysOf(flown([0], 2))).toEqual(["shaky"]);
     expect(waysOf(flown([7], 2))).toEqual(["big"]);

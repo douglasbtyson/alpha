@@ -93,6 +93,8 @@ export interface Mark {
   off?: number;
   /** A gold star was on it. */
   gold?: boolean;
+  /** The Big One's truth bomb was thrown before the last question, which was never answered. */
+  early?: true;
 }
 
 export type Mode = "daily" | "free";
@@ -301,7 +303,8 @@ export function boom(run: Run): { run: Run; points: number; relit: number | null
 /** The Big One done, with the bomb on it. */
 export function blown(run: Run): Run {
   const b = boom(run);
-  return stopDone(b.run, { ok: true, points: (run.part?.points ?? 0) + b.points, hits: run.part?.hits ?? 0 });
+  const early = (run.part?.asked ?? SCORE.bossAsks) < SCORE.bossAsks;
+  return stopDone(b.run, { ok: true, points: (run.part?.points ?? 0) + b.points, hits: run.part?.hits ?? 0, ...(early ? { early } : {}) });
 }
 
 /** A dial locked in at the stop you're at. */

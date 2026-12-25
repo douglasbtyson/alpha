@@ -7,7 +7,7 @@ import { AHEAD, EGGS_FROM, FIRST_DAY, KEEP, REMATCH_FROM, comingUp, dailyFlight,
 import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, bombPays, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { starsIn } from "../src/lib/troolies/figures";
 import { LANDINGS } from "../src/lib/troolies/landings";
-import { bossSpots, inTwo, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, LIGHTER, NOTE, noteSize, PAGE, PRINT, SHOT, wordWidth } from "../src/lib/troolies/layout";
+import { bossSpots, inTwo, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, LIGHTER, NOTE, noteSize, PAGE, PRINT, SHOT, wordsSize, wordWidth } from "../src/lib/troolies/layout";
 import { FLY, appOpacity, appScale, cameFrom, cardGrew, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, titleAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
 import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
 import { EMPTY, afterFlight, afterRush, afterStop, givenUp, gridOf, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen, type Progress } from "../src/lib/troolies/progress";
@@ -642,6 +642,7 @@ describe("Troolies' rules", () => {
     expect(all.kept.marks[0]).toMatchObject({ ok: true, hits: 3, points: 150 + 300 + 300 + SCORE.bombAll });
     // The last one decides, whatever came before it.
     expect(play(false, false, true).kept.marks[0]).toMatchObject({ ok: true, hits: 1, points: 150 + SCORE.bomb });
+    expect(all.kept.marks[0]).not.toHaveProperty("early");
     expect(play(true, true, false).kept.marks[0]).toMatchObject({ ok: false, hits: 2, points: 450 });
     expect(play(false, true, false).kept.marks[0]).toMatchObject({ ok: false, hits: 1 });
   });
@@ -651,7 +652,7 @@ describe("Troolies' rules", () => {
     const two = answer(one, true, SCORE.boss).run;
     expect([start, one, two, answer(one, false, 0).run, answer(two, true, SCORE.boss).run].map(armed)).toEqual([false, false, true, false, false]);
     const now = blown(two);
-    expect(now.marks[0]).toMatchObject({ kind: "boss", ok: true, hits: 2, points: 450 + SCORE.bombNow });
+    expect(now.marks[0]).toMatchObject({ kind: "boss", ok: true, hits: 2, early: true, points: 450 + SCORE.bombNow });
     expect(landed(now)).toBe(true);
     // Good enough to solve it, and not a perfect flight.
     expect(perfect(now)).toBe(false);
@@ -1427,6 +1428,18 @@ describe("Troolies' sky", () => {
     expect(inTwo("You trusted Oo. Oo is sorry. Oo is also laughing.", 345, 17)).toBe("You trusted Oo. Oo is sorry.\nOo is also laughing.");
     expect(inTwo("You lit up the whole runway.", 345, 17)).toBe("You lit up the whole\u00a0runway.");
   });
+  it("writes an answer with a long word smaller rather than cutting the word in two", () => {
+    expect(wordsSize("The governor of the island", 130, 17.5, 11)).toBe(17.5);
+    for (const wide of [148, 130, 121, 97]) {
+      const size = wordsSize("Cryptocurrency donations", wide, 17.5, 11);
+      expect(size).toBeLessThan(17.5);
+      expect(size * lineWidth("Cryptocurrency")).toBeLessThanOrEqual(wide + 0.01);
+    }
+    // A word with a hyphen can go on two lines at it.
+    expect(wordsSize("Glow-in-the-dark paint", 97, 17.5, 11)).toBe(17.5);
+    expect(wordsSize("Extraterrestrials", 60, 17.5, 11)).toBe(11);
+  });
+
   it("keeps every planet's note on one line, on the smallest iPhone too", () => {
     const width = layoutFor({ w: 375, h: 667, top: 20, bottom: 0 }).cw - 24;
     for (const { id } of DAY_PLANETS)

@@ -295,7 +295,7 @@ export function afterStop(p: Progress, story: Story, ok: boolean, day: string, {
   return withLooks({ ...p, met: withMet(p, story.id, ok, day), tricks: withTrick(p.tricks, story, ok), kept: withKept(p.kept, [story]), exacts, called: p.called + (called ? 1 : 0), weeks }, day);
 }
 
-/** The flight has landed, `today`. The day's flight counts for the streak, on its own day, and keeps its first score; flown again, it's only for fun. */
+/** The flight has landed, `today`. The day's flight counts for the streak, on its own day, and only its first landing is kept. */
 export function afterFlight(p: Progress, run: Run, today: string): Progress {
   const score = finalScore(run);
   const first = run.mode === "daily" && !p.days[run.day];

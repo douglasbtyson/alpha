@@ -184,6 +184,9 @@ export function sizeIn(text: string, width: number, height: number, sizes: reado
 /** The size at which a line fits its room: `size`, or as much smaller as it takes, down to `least`. (An iPhone can shrink a line by itself; a browser cuts it off.) */
 export const lineSize = (text: string, width: number, size: number, least: number) => Math.max(least, Math.min(size, width / lineWidth(text)));
 
+/** The size at which a few words can go on as many lines as they like with none of them cut in two: `size`, or as much smaller as the longest word takes, down to `least`. */
+export const wordsSize = (text: string, width: number, size: number, least: number) => Math.max(least, Math.min(size, width / Math.max(...text.split(/[\s-]+/).map(lineWidth))));
+
 /** The size of a note at the top of a flight, on one line `width` points wide. */
 export const noteSize = (text: string, width: number) => lineSize(text, width, NOTE.size, NOTE.least);
 export const NOTE = { size: 14.5, least: 11 };

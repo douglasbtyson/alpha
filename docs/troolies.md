@@ -21,9 +21,9 @@ whatever you're doing, blinks, widens at a surprise, shoots lies down with its e
 you're right, and the wink is the logo's check. Oo is also the double O in the title. Poke it.
 
 **The three spheres** at the top are your shields and your rating. A miss puts one out; three right in
-a row lights one again. Land with all three lit and it's a perfect flight. With all three out you fly on
-by Oo's headlights, in the dark, until three in a row light one. A flight never ends early: you always
-reach the true story at the end.
+a row lights one again. With all three out you fly on by Oo's headlights, in the dark, until three in a row
+light one. A flight never ends early: you always reach the true story at the end. (A **perfect flight** is every
+stop right, and all three of The Big One's questions: `perfect` in `game.ts`.)
 
 **Heat.** Two right in a row and everything pays double, up to five times. You see it before you read it:
 the bubble grows a tail of light, then sparks, then fire, and at ×5 it burns gold (`HEAT` in `Heat.tsx`).
@@ -59,12 +59,13 @@ week.
 **The Big One is a dare** (`bombPays` in `game.ts`). The first two right, and you hold the **truth bomb**, beside
 the last question: answer it for 900 more, where a miss makes the bomb a dud, or throw the bomb now for a sure
 600. (It used to be a sure 300, and nobody ever took it: a bet is only one when both sides tempt you.) Either way
-the planet bursts open on the true story, and whoever threw the bomb can still read the question they skipped.
+the planet bursts open on the true story, and whoever threw the bomb can still read the question they skipped
+(but it takes all three questions to make a flight perfect, so a run of perfect flights ends there).
 Miss along the way, and the last question is the last chance: right, and the bomb goes off after all, for 300;
 wrong, and the planet gets away. Its name is on the title screen, under FLY, from the second flight on: it's what
 you're flying toward. The planet is ringed and lit from behind like an eclipse, with the truth glowing through its
 crust, brighter with each crack (`Whopper` in `BossRound.tsx`). One you've met is promised as "It's back: …" (`billing`). All three right is answered with a line of that
-story's own (`won`): "All three. Click your heels."
+story's own (`won`): "Three for three. Click your heels."
 
 **A Big One you've met comes back for ROUND TWO** (`again` on each in the deck; `secondRound` in `deck.ts`): the same
 story with three other questions, another punch line, and the rest of what's known about it, so nobody wins it by
@@ -78,20 +79,21 @@ first questions again, and so on, by how often *you* have met it, whatever the d
 KitKat bars, $12.1 million for a gold toilet, 20,000 emus. The dial runs on powers of ten, so a flick goes
 from dozens to millions, and what's counted swarms in rings the bigger the number gets. The number comes up
 to the real one by itself at the end, and says how far off you were in words ("3.4 times too low"). Many of
-its questions come from a story in the deck told another way: the two never fly within a week of each other
-(`of` on a guess, `spoils`), and none is on the very first flight.
+its questions come from a story in the deck told another way: a day's flight keeps the two four days apart or more,
+and a Free Flight a week (`of` on a guess, `spoils`; `TOLD`, `AHEAD`), and none is on the very first flight.
 
-**Fix the Fib is a word hunt** (`fib.ts`, `FibRound.tsx`): "Scientists taught **six** **hamsters** to **drive** in
+**Fix the Fib is a word hunt** (`fib.ts`, `FibRound.tsx`): "Scientists taught **hamsters** to **drive** in
 about **ten lessons** each." Which bit gives you pause? Oo's eyes fire at the one you tap; the fib bursts, and the
 truth drops into its place in gold: goldfish. It's the one stop where you put something right instead of
 calling it, and where knowing half the story helps. Finding it on the second tap pays half and still counts as
 right. The answer card has the whole sentence across its picture, the fib struck out and the truth beside it.
-- **A fib is another telling of a Troo or Lie** (`fib` on a claim in `deck.json`: `"Scientists taught [six]
+- **A fib is another telling of a Troo or Lie** (`fib` on a claim in `deck.json`: `"Scientists taught
   [hamsters|goldfish] to [drive] in about [ten lessons] each."`): the bits in brackets, and the bent one with
   what's so after the bar. Its story, its star in My Sky and what's kept about it are the claim's own; a flight
   keeps it as `goldfish-drivers*`. 43 stories have one, and those have their day as a Fix the Fib, never as a
-  Troo or Lie; Rush, the table and a rematch still tell them the plain way. One a day, but on Thor's Day.
-- **What makes a good one** (a test player tried 72 of them): four suspects, one of them the lie, and a truth
+  Troo or Lie; Rush, the table and a rematch still tell them the plain way. One a day, but on Thor's Day and, once
+  there are Chicken or Eggs (`EGG_FOR`), on Whensday.
+- **What makes a good one** (a test player tried 72 of them): three or four suspects, one of them the lie, and a truth
   stranger than the lie. A fib that only changes a number falls flat, unless the number is the joke. The lie is in
   each of the four places about equally often, never in the same one two days in a row, and nothing about how long or
   how odd a bit is says which it is, nor whether it's a number (for a while a number was never the lie, and a player
@@ -103,15 +105,16 @@ both eggs shake is the fun of it. One a day, in place of another kind of stop (`
 in for is kept as `instead`, for someone too new to have met it: `EGGS_FROM`, `known`). It pays like a Troo or Lie; the
 star and Oo's help aren't for it.
 - **It's made only of years the game's stories already tell**, 48 pairs of them (`eggs` in `deck.json`; `of` says which
-  story each year is from, and the opened story links to the page behind each one). So a pair never flies in the days
-  after a story that gives one of its years away, nor in the week before one (`tellersOf`, `justTold`, `comingUp` in
-  `flight.ts`; the same goes for a Time Warp's year and a Ballpark's number). A Free Flight has a pair only when there's
+  story each year is from, and the opened story links to the page behind each one). So a pair stays four
+  days clear of a story that gives one of its years away, before it or after it, and a week on a Free Flight
+  (`tellersOf`, `justTold`, `comingUp` in `flight.ts`; the same goes for a Time Warp's year and a Ballpark's number). A Free Flight has a pair only when there's
   one that's new to you, or that you haven't had for weeks.
 - **A hunch is worth nothing**: three judges who didn't know the answers said which one they'd have guessed, and how
   sure they were. In the pairs that were kept, the hunch is right for 22 of 48. Which side is first says nothing
   either.
 - **To add one**: at the end of the list, two names of 42 letters at most that nobody could argue about ("the first
-  spam email selling something", not "spam"), the years at least a few apart, and a punch line on the two together.
+  spam email selling something", not "spam"), the years at least one apart (a few is better), and a punch line on the
+  two together.
 
 **The picture is the reveal** (`Reveal.tsx`, `Scene.tsx`). After every answer, two beats. First how it went
 ("BUSTED"), and the glass turns over with nothing on it but the story's own photo, filling the card: what was
@@ -134,7 +137,7 @@ real pages the building session could reach (nodejs.org, pypi.org, ubuntu.com), 
 site that turns robots away gives none.
 
 **With no photo, the game draws the scene itself**, and lets it tell the joke: the story's emoji, big, floating in
-front of slowly turning beams (gold light when you got it, violet when it got you), with two or three more popping
+a glow among stars (gold when you got it, violet when it got you), with two or three more popping
 out from behind it that show how it really went. The bear gets a helmet and a medal, the banana a strip of tape and
 somebody's grin (`props` on every story in `deck.json`; `PROPS` in `Scene.tsx`). They give the answer away, so
 nothing shows them before it.
@@ -171,8 +174,8 @@ Take a guess. No looking it up!
 A Big One goes out as its best question, with what there is to choose from (`dare` on it in the deck).
 
 **Rematches.** A Troo or Lie that has fooled you every time so far comes back: on a day's flight, from your fifth on
-and at least three days later, in the place of one with the same answer (`withRematch`, one a flight), and first in
-a Free Flight. It's marked REMATCH ("This one got you on Dec 28."), told the way its story goes, with no star and no
+and at least three days later, in the place of one with the same answer (`withRematch`, one a flight), and as the first
+Troo or Lie of a Free Flight. It's marked REMATCH ("This one got you on Dec 28."), told the way its story goes, with no star and no
 asking Oo, and beating it is stamped REVENGE (`isRematch`). Someone who gets most of them right hardly ever sees one;
 someone who's fooled a lot has one on most days, and gets to settle it.
 
@@ -184,8 +187,8 @@ wants to hear by how much they missed. A day's flight is measured against your b
 `week.ts`), and from your second week on the title screen says what there is to beat ("Troosday best: 4,450. Beat
 it."). A perfect flight can hardly be beaten, so then it says "Again?", and from three perfect flights in a row on it counts
 them, there and on the landing: "4 perfect in a row. No pressure." (`atStake`). It's what somebody who never misses has to
-lose; once it's over, nothing is said. Then what fooled you, and tomorrow's planet, with its Big One by name
-and how long until it's there (`Coming.tsx`). After the day's flight the way on is home: the title
+lose; once it's over, nothing is said. Then every story you flew past, the ones that fooled you marked, and tomorrow's planet
+with its Big One by name (`Coming.tsx`; the title screen says how long until it's there, too). After the day's flight the way on is home: the title
 screen then shows tomorrow in FLY's place, so the day's flight is something to come back for, and Free
 Flight and Rush are beside it for anyone who wants more now.
 
@@ -193,8 +196,9 @@ Flight and Rush are beside it for anyone who wants more now.
 
 The days of the week are named after the Sun, the Moon and five planets, so each day's flight goes to
 its own, with its own colors, its own route (which stops, in which order: `ROUTES`), and one thing that's
-different there. It changes what you know or what you carry, never what an answer pays. (Free Flights shuffle their
-stops, always with a Troo or Lie first and a Big One last: `anyRoute`.)
+different there. It changes what you know or what you carry, never what an answer pays. (A Free Flight into
+open space shuffles its stops, always with a Troo or Lie first and a Big One last: `anyRoute`; one back to a planet
+takes that planet's route.)
 
 | Day | Its name here | What's different |
 | --- | --- | --- |
@@ -218,7 +222,8 @@ every kind of stop (`Lamp` in `Night.tsx`, `gloom` in `round.ts`): with no spher
 headlights, with one the stop is dim, with two nearly day.
 
 It's said under FLY and as the flight starts. A Free Flight goes back to a planet you've flown on its day,
-or out into open space (`freePlanet`). All of it is one table and a few short functions in `days.ts`.
+or out into open space (`freePlanet`). The names, routes and what's said of each day are in `days.ts`; what a day
+changes is a few short functions in `game.ts` (`starsOn`, `relightAfter`, `startRun`, `tipsFor`).
 Flying on all seven days earns Oo a ring like Saturn's.
 
 ## Your week
@@ -242,7 +247,7 @@ Under it: how many you got right, what got you most, and one story to tell at di
   week after, it's a gold pill under the title, and the card in Settings says it's in. A tap tells all of it at once. At its foot, from the second time on: how
   many of the 21 kinds you've been.
 - **Nobody is scolded.** A day you didn't fly is only a dark spot, "better than last week" is said and worse isn't, and a
-  week with fewer than three days flown isn't told at all, or mentioned.
+  week with fewer than three days or twelve stops flown (`ENOUGH`) isn't told at all, or mentioned.
 
 A new kind of flier is one line in `FLIERS`: what it's called, what Oo wears, when it's so, and what Oo says.
 
@@ -270,7 +275,7 @@ A new kind of flier is one line in `FLIERS`: what it's called, what Oo wears, wh
   found, which sparkles. Tap a star to read it again or share it. **Tap a constellation's name to fly there**: a
   flight all about that subject, as far as there are stories (`steered`), and never only lies: Pictures has little
   else, so there about half are told the other way round (`evened`). A star still hidden says which
-  of this week's flights it's on, or **Fly to find it** takes you to its corner (`fliesOn`, `aboard`). A
+  of this week's flights it's on, or **Fly to find it** takes you to its corner (`fliesOn`, `flyThere`). A
   free flight left partway is given up for it, and what it had earned counts. **A Big One you cracked is a planet
   there**, the planet of the day you cracked it on (its card says which), and one still hidden has a faint
   ring. The first one ever cracked says so on its story. **See the list** has the same stories to read down, under
@@ -303,7 +308,7 @@ wide button at the foot of the title screen, there once you've flown a flight.
    nobody, or everybody. The points land where they go as you tap: a point for whoever had the phone for each
    one they fooled, a point on every hat they didn't, and one for the dare if the table says they did it
    (`scores`).
-6. **The true story**, short enough to read out loud, with the other two's punch lines under it, and a tap on
+6. **The true story**, short enough to read out loud, with the other two under it, and a tap on
    either tells that one in full ("How does a marathon take 54 years?"). The count can still be put right.
    The phone goes on, with everybody's points on the screen.
 7. **The last lap has no script**: three things about yourself ("The worst thing you ever ate"; three others,
@@ -335,8 +340,8 @@ while it's open.
   300 by closeness, 500 for the exact year. Ballpark: up to 300 by closeness and 500 on the nose (within a tenth), half
   on the second shot. The Big One: 150 a question, plus the bomb: 900 for all three, 600 thrown before the last one, or
   300 on the last chance.
-- An answer Oo gave you pays half. A streak multiplies: ×2 from two in a row, up to ×5; the star's points
-  aren't multiplied. Each sphere still lit at the end adds 500.
+- An answer Oo gave you pays half. A streak multiplies: ×2 from two in a row, up to ×5; the star's points and the
+  bomb's aren't multiplied. Each sphere still lit at the end adds 500.
 - Rush starts with 60 seconds; right adds a little time and wrong takes some.
 - Points add up over time to a rank, from Rookie to Lie Detector (`RANKS` in `progress.ts`), about two
   months of daily flights away.
@@ -415,8 +420,10 @@ what they knew, without looking anything up. Not one answer came back the other 
 stories from 2026, which rest on the searches alone). All 43 fibs, 48 pairs, 186 questions of The Big One and 40 years came
 back the same, and so did 44 of Ballpark's 48 numbers, with the other four within a tenth. Then three readers went through
 what's told after each answer. They had 28 notes, none about an answer: 23 lines were made truer or clearer ("The glow was
-free" about a uranium kit, when uranium ore doesn't glow), and five were left as they are. Those 23 have had no
-check of their own.
+free" about a uranium kit, when uranium ore doesn't glow), and five were left as they are. One more reader then went
+through those and every other line reworded that day, 57 in 34 stories: none was false, and seven were made plainer. Two
+details that reader couldn't tell either way: that the young man lost to the chess robot "twice", and that "more than 300
+people" joined the wolf hunt. Both rest on the searches made when the stories were written.
 
 **The Big Ones' second round was made without a search**: only from what the checked story texts already say, and a few
 things anybody can look up (NASA was founded in 1958). Someone who had those texts went through all 372 of its lines three
@@ -430,9 +437,11 @@ ever say what gave one away: so the second round gives less away than the first.
 **How the jokes were picked.** A comedy writer went through every punch line and story, and two readers (15
 and 68) through all of them again; the ones that fell flat were rewritten from the same facts. A judge who
 wasn't told which version was which then picked the new one 119 times out of 152; where the old one won, or the
-judge had a better word, the best of both was kept. What works on both readers: one new, everyday detail, told
-with a straight face ("Scientists kept a sheep quiet for seven months."). What doesn't: a second "no", saying the answer again, a name or a date nobody has mentioned yet, a
-pun for its own sake, and keeping the best line for the small print.
+judge had a better word, the best of both was kept. What works on both readers: what a funny friend would say
+next, with a straight face, about something everyday in the story ("The tank was the car."), or a detail so odd it
+needs no help ("Scientists kept a sheep quiet for seven months."). What doesn't: one more dry fact, a second "no",
+saying the answer again, a name or a date nobody has mentioned yet, a pun for its own sake, and keeping the best line
+for the small print.
 
 Rules for every story: the answer is plainly true or plainly false as worded; a page people can open
 backs it up; nothing about party politics, religion, war, or people getting hurt; no private people's
@@ -459,8 +468,8 @@ story is about, never how it ends (no 🚫, and no 🤖 on a video that turns ou
 **Neither a gut feeling nor its opposite wins.** For a while, anything that sounded nuts was troo and anything
 everybody knows was a lie, and a player who noticed got 22 of 23 right. So 37 stories were turned around. Eighteen
 wild truths are now told as wild lies, with the truth as the punch line ("The Polish army once had a general who
-was a bear." "Don't be silly. He was a corporal."). Nineteen myths are now told as the truth behind them ("In the
-first “Oz” book, Dorothy's magic shoes were silver."), and the myth is their other telling, with its `trick`
+was a bear." "Don't be silly. He was a corporal."). Nineteen myths are now told as the truth behind them ("Black
+Friday got its name from the Philadelphia police."), and the myth is their other telling, with its `trick`
 (`flip.trick`), so it can still be hunted for. Going by how likely readers find each one (`sounds`), or against it,
 now gets about half of them right. And because the next player still did well on "if my mom told me, it's a lie",
 17 everyday sayings that hold up were turned to troo, so whatever a claim sounds like (likely, could be, or nuts),
@@ -473,10 +482,13 @@ most that gives none of the three away ("Reporters let an AI run a vending machi
 Troo or Lie: "Oo made that up", it says after it, so the game never says people fell for it.
 
 **To add stories**, put new ones at the **end** of their list in `deck.json`, one to a line, in the
-form `types.ts` describes (a Troo or Lie with its `flip`, every story with its `props`). The first time through, the days' flights take the stories in the order of
-the list, so adding at the end leaves the days already dealt as they were; put one in the middle, and
-two people with different versions of the app get different flights. `months` keeps a story to its time of
-year (once Christmas is over it's January: `monthOf`). `mobile/test/troolies-deck.test.ts` checks the format, that every line fits its place on a small
+form `types.ts` describes (a Troo or Lie with its `flip`, every story with its `props`). The first time through a
+list, the days' flights take its stories in order, so adding at the end leaves the days already dealt as they were; put
+one in the middle, and two people with different versions of the app get different flights. **After that, any new story
+deals the days to come anew**: from January 19, 2027 for Big Ones, February 1 for Time Warps, and between February 6 and
+18 for the rest. So do a change to `months` or `ROUTES`, and giving a Troo or Lie a `fib`, at any time. None of it hurts
+anybody (a flight that's begun keeps its stops); friends on two versions just can't compare notes until both have
+updated. `months` keeps a story to its time of year (once Christmas is over it's January: `monthOf`). `mobile/test/troolies-deck.test.ts` checks the format, that every line fits its place on a small
 iPhone, the spelling and the typeset quotes, and that no day in the first weeks repeats a story or has
 two claims on one topic.
 
@@ -490,8 +502,7 @@ none goes in before a page settles it and a second look agrees. The Big Ones run
 
 - *Big Ones*: Canada's maple syrup heist; the Bloop, the sea's loudest mystery; Death Valley's sliding rocks;
   Sandy Island, on the map and not in the sea; Agloe, the town a mapmaker made up; Clever Hans, the horse that
-  did sums; the 1980 Boston Marathon's surprise winner; the man who sold the Eiffel Tower; who made the crop
-  circles; the Berners Street hoax; the Max Headroom TV break-in; the dress, blue or white.
+  did sums; the 1980 Boston Marathon's surprise winner; who made the crop circles; the Berners Street hoax; the Max Headroom TV break-in; the dress, blue or white.
 - *Troo or Lie, Pop the Lie*: the Great Wall from space; what color the Statue of Liberty was; Betty Crocker;
   wombats' cubes; bats' eyesight; bulls and red; swallowed gum; 10,000 steps a day; the map of the tongue; where
   Caesar salad, croissants, French fries and Panama hats come from; baby birds and your hands.
@@ -500,7 +511,7 @@ none goes in before a page settles it and a second look agrees. The Big Ones run
 
 **The ten tricks** (`tricks.ts`) are how lies work, each with one line on catching it next time: Old
 news, Swapped photo, Made with AI, It was a joke, Missing half, Bent numbers, Fake quote, Made up,
-Stretched, Scam bait. The game counts which ones get past you, and says so at the landing. That's where
+Stretched, Scam bait. The game counts which ones get past you, and Your Week says which got you most. That's where
 the learning that lasts is: games that show players how misinformation is made have been found to [make
 them better at spotting it](https://pmc.ncbi.nlm.nih.gov/articles/PMC6952868), and the effect fades,
 which is why this one is made to be played again.
@@ -522,8 +533,8 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
   first two stand, and the log says so.
 - **BIG NEWS** is what a Big One from the news is called, and "Big news: …" on the title screen and on the
   plate that tells what tomorrow brings. It flies from the day after it was found (`found`), so the day before
-  can promise it, and takes the place of the day's last Big One, which keeps for another time; never on a
-  Christmas flight. It's flown once: there's no second round, and no free flight takes it. The server asks for
+  can promise it, and takes the place of the day's last Big One, which keeps for another time (never a
+  Christmas one's). It's flown once: there's no second round, and no free flight takes it. The server asks for
   one when the newest it has is 40 hours old, so with somebody playing daily it's three or four a week, and
   the built-in ones last about twice as long before their second rounds. It has to be whole: three questions,
   each answer short enough for its button, the right ones never all on one side, and none given away before
@@ -536,6 +547,15 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
   It's also told that a gut feeling shouldn't win, so some lies are as wild as the wildest true ones; a lie it
   wrote itself comes marked (`ours`), and the game owns up to it on the card. It picks each story's `props` too;
   without at least two good ones, the scene has only the story's emoji.
+- **It has been rehearsed, since it couldn't be tried** (`scripts/troolies/rehearse.mts`): a small Claude was given the
+  very words each of the three looks is asked, with some thirty pages written up like news stories in place of the web. The
+  first time, the facts were right and the jokes were flat ("The stamps cost 53 cents."), every note was missing, and
+  a Big One was thrown out over the word "Cryptocurrency". What fixed it: telling the writer *how* to write one, step by
+  step, with flat lines beside better ones; and finding that the SDK's helper (`betaZodOutputFormat`) leaves out what's
+  said of a field that may be missing, so nobody had ever told it what a note is for (`asked` in `troolies.ts` now shows
+  every field with its description). From the third time on, everything written was fit for the game, the other two looks
+  took out the few lines the pages didn't bear out, and the jokes were ones to keep ("Monet was unavailable for
+  comment."). To change a prompt, rehearse it again.
 - **What it costs**: up to about 13 cents a look-up, nearly all of it searches (a cent each, at most 5
   and then 7; the third look only opens pages), at most once every `TROONOOZ_TROOLIES_HOURS` (20; `0` turns it off), and only while
   someone plays: when the game is opened, and when HQ is opened within three days of a game. One
@@ -543,7 +563,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
   then an hour, and so on. The model is `TROONOOZ_TROOLIES_MODEL` (the find model, unless set).
 - The game never waits for them, and plays just as well without them (or without a server at all).
 - Demo mode has sample ones. **No real look-up had been made when this was written** (there was no
-  Claude key where it was built): the first one is worth looking at in the server's log, which says
+  Claude key where it was built, only the rehearsals above): the first one is worth looking at in the server's log, which says
   how many were written, how many held up, and what each left-out one got wrong.
 
 ## Things it promises
@@ -560,8 +580,8 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
   `history.tsx` and `_layout.tsx`). Tapping the notice, a notification or the Share sheet leaves the
   game, and your place in it is kept.
 - **The day's flight is never spoiled**: Free Flight and Rush stay away from the stories in the next
-  seven days' flights (`comingUp`). It's the same for everyone with the same stories; only the first
-  score of the day counts, and flown again it's for fun.
+  seven days' flights (`comingUp`). It's the same for everyone with the same stories, and it flies once: after
+  that, a tap on its planet shows the landing again.
 - **The app around it is untouched.** While the game is closed nothing is drawn or running, and the 3D
   tree, HQ and the sky are exactly as they were. The game never uses native 3D transforms (they stop
   nearby text being drawn on iOS): everything is placed with the math in `space.ts` and drawn flat, on
@@ -588,7 +608,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `fib.ts` | Fix the Fib: how a sentence is written with its fib in it, and laid out in lines so a tile is never cut by the screen's edge |
 | `ballpark.ts` | Ballpark: the dial of powers of ten, what counts as close, the swarm, and how a big number is written |
 | `table.ts` | Lie to the Table: the hats, the dares, dealing the turns, the last lap, and everybody's points |
-| `days.ts` | Each day's planet: its name, its route, and what's different there |
+| `days.ts` | Each day's planet: its name, its route, and what's said of it (what it changes is in `game.ts`) |
 | `week.ts` | Your week: what's kept of it, the 21 kinds of flier and when each is so, and what there is to beat on each planet |
 | `progress.ts`, `store.ts` | What's kept on the iPhone, and keeping it |
 | `fresh.ts`, `useFresh.ts` | This week's stories from the server |
@@ -639,6 +659,8 @@ node scripts/troolies/robot.mjs <folder> --day=2027-01-04 --size=375x667    # as
 node scripts/troolies/robot.mjs <folder> --table=4    # and then a round of Lie to the Table, with four people
 node scripts/troolies/robot.mjs <folder> --text=1.25  # with text as large as an iPhone set to larger text would draw it
 ```
+
+(`--text`, and the checks of what an iPhone would draw differently, only work on a page made with `--debug`.)
 
 The page is the app's own code, with small stand-ins for the iPhone's parts: no haptics, and Share
 copies the words, or shows them to copy. Everything else about it (the flick, the sounds, what's kept)
