@@ -4,7 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { commas } from "../../lib/troolies/share";
 import { feel } from "./feel";
-import { GOLD, glowText, sciFi, numerals } from "./look";
+import { GOLD, glowText, sciFi, numerals, NAVY } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater, useRolling } from "./motion";
 
 /** When the star's number grows to what it's worth here, once it has come up (ms). */
@@ -82,7 +82,7 @@ export function StarBadge({ on, burnt, won, last, pays, was, shut, out, still, o
         accessibilityState={{ checked: on }}
         accessibilityLabel="Your gold star"
         accessibilityHint={`For the answer you're surest of. Right, it adds ${commas(pays)} points${last ? "" : ", and more the longer you keep it"}. Wrong, it burns.`}
-        style={({ pressed }) => [styles.pill, { borderColor: face, backgroundColor: lit ? face : "#1a1608", boxShadow: `0px 0px ${lit ? 18 : 10}px ${withAlpha(face, lit ? 0.8 : 0.45)}, 0px 3px 0px ${withAlpha("#000000", 0.45)}`, opacity: pressed ? 0.7 : 1 }]}
+        style={({ pressed }) => [styles.pill, { borderColor: face, backgroundColor: lit ? face : NAVY, boxShadow: `0px 0px ${lit ? 18 : 10}px ${withAlpha(face, lit ? 0.8 : 0.45)}, 0px 3px 0px ${withAlpha("#000000", 0.45)}`, opacity: pressed ? 0.7 : 1 }]}
       >
         <View style={styles.row}>
           <Text allowFontScaling={false} style={{ color: lit ? "#241a02" : GOLD, fontSize: 18, lineHeight: 23 }}>

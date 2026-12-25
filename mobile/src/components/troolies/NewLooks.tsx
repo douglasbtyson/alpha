@@ -2,18 +2,16 @@ import { useEffect, useRef } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
-import { lookOf, lookFor, lookProgress, type LookId } from "../../lib/troolies/looks";
+import { lookOf, type LookId } from "../../lib/troolies/looks";
 import type { Layout } from "../../lib/troolies/layout";
-import { useProgress } from "../../lib/troolies/store";
-import type { Trick } from "../../lib/troolies/types";
 import { feel } from "./feel";
 import { Pane } from "./Glass";
-import { GOLD, LOCKED, MAX_TEXT, N, sciFi } from "./look";
+import { GOLD, MAX_TEXT, N, NAVY, sciFi } from "./look";
 import { bounce, from01, useArrive } from "./motion";
 import { Oo, ooWidth, upOf } from "./Oo";
 
-/** How far along a look is, a dot for each one caught; past seven, in numbers. `last`: how the newest of them comes in. */
-export function Dots({ have, goal, size = 7, color = GOLD, last }: { have: number; goal: number; size?: number; color?: string; last?: Animated.Value }) {
+/** How far along a look is, a dot for each one caught; past seven, in numbers. */
+export function Dots({ have, goal, size = 7, color = GOLD }: { have: number; goal: number; size?: number; color?: string }) {
   if (goal > 7)
     return (
       <Text allowFontScaling={false} style={{ color: have ? color : N.text3, fontSize: Math.max(12.5, size * 1.9), fontWeight: "800" }}>
@@ -24,38 +22,9 @@ export function Dots({ have, goal, size = 7, color = GOLD, last }: { have: numbe
     <View style={{ flexDirection: "row", gap: size * 0.62 }}>
       {Array.from({ length: goal }, (_, i) => (
         <View key={i} style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 1, borderColor: withAlpha(color, 0.45) }}>
-          {i < have ? <Animated.View style={[{ margin: -1, width: size, height: size, borderRadius: size / 2, backgroundColor: color, boxShadow: `0px 0px ${size}px ${withAlpha(color, 0.7)}` }, last && i === have - 1 ? { opacity: from01(last, 0, 1), transform: [{ scale: from01(last, 3.4, 1, true) }] } : null]} /> : null}
+          {i < have ? <View style={{ margin: -1, width: size, height: size, borderRadius: size / 2, backgroundColor: color, boxShadow: `0px 0px ${size}px ${withAlpha(color, 0.7)}` }} /> : null}
         </View>
       ))}
-    </View>
-  );
-}
-
-/**
- * Next to a trick's name once a story is told: what catching enough of its lies gets Oo, how far along
- * that is, and the look itself, only a shape until it's yours. `caught`: this one counted, and its dot comes
- * down last. `soon`: the look was just earned, and is about to be put on.
- */
-export function TowardLook({ trick, caught, soon, still }: { trick: Trick; caught: boolean; soon: boolean; still: boolean }) {
-  const progress = useProgress();
-  const land = useArrive(still, caught ? 780 : 0, 400, true);
-  const look = lookFor(trick);
-  const { have, goal, earned } = lookProgress(look, progress);
-  const shown = earned && !soon;
-  const eye = 17;
-  return (
-    <View accessible accessibilityLabel={shown ? `Oo's look for this trick: ${look.name}` : `Catch ${goal - have} more like it, and Oo gets ${look.prize}`} style={{ flexDirection: "row", alignItems: "flex-end", gap: 11, height: 32, marginTop: -10 }}>
-      {shown ? null : (
-        <View style={{ alignItems: "flex-end", gap: 4, paddingBottom: 4 }}>
-          <Text allowFontScaling={false} style={{ color: have >= goal ? GOLD : N.text2, fontSize: 12, lineHeight: 15, fontWeight: "700" }}>
-            {have >= goal ? "Caught them all" : `For ${look.prize}`}
-          </Text>
-          <Dots have={have} goal={goal} last={caught ? land : undefined} />
-        </View>
-      )}
-      <View style={{ width: ooWidth(eye), marginRight: 4 }}>
-        <Oo size={eye} still wear={look.id} thick={false} color={shown ? undefined : LOCKED.oo} ink={shown ? null : LOCKED.ink} />
-      </View>
     </View>
   );
 }
@@ -149,5 +118,5 @@ export function NewLooks({ looks, first = false, worn = false, still, delay = 0,
 }
 
 const styles = StyleSheet.create({
-  plate: { position: "absolute", height: 28, borderRadius: 14, paddingHorizontal: 13, alignItems: "center", justifyContent: "center", borderWidth: 1.4, borderColor: GOLD, backgroundColor: "#1c1708", boxShadow: `0px 0px 16px ${withAlpha(GOLD, 0.55)}` },
+  plate: { position: "absolute", height: 28, borderRadius: 14, paddingHorizontal: 13, alignItems: "center", justifyContent: "center", borderWidth: 1.4, borderColor: GOLD, backgroundColor: NAVY, boxShadow: `0px 0px 16px ${withAlpha(GOLD, 0.55)}` },
 });
