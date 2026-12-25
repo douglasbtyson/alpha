@@ -73,7 +73,8 @@ its questions come from a story in the deck told another way: the two never fly 
 said across its top, with its ✓ or ✕, and a one-line punch across its foot. A second and a half later the photo
 draws back and the true story comes in under it, a sentence or two. That's the moment someone turns the phone
 around and says "look at this," so the card has to make sense to the person it's turned to. Whatever else there
-is waits behind one tap: the other two statements, or how the trick works ("How it got you ▾"). Under it all,
+is waits behind one tap: the other two statements, or how the trick works ("How it got you ▾"); what's folded
+out scrolls into view by itself. Under it all,
 the page that settles it, and Stump a friend. A miss is told as a miss, kindly and with a joke, and never looks
 like a win. What's stamped and said comes around in turn, so nothing repeats for a while (`lines.ts`).
 
@@ -139,6 +140,10 @@ different there. It changes what you know or what you carry, never what an answe
 | Thursday (Jupiter) | THOR'S DAY | Lightning strikes twice: two Big Ones. |
 | Friday (Venus) | LIE-DAY | Oo only lies today, so asking it is a trick question. |
 | Saturday (Saturn) | SATURN DAY | Two gold stars. |
+
+The title screen floats at the day's planet, which has a moon for each of its stops. As you fly, each moon
+becomes the picture of the story you found there, glowing gold or violet by how it went (`faces` in
+`Planet.tsx`), so by the end the day's stories circle the planet you got them from.
 
 It's said under FLY and as the flight starts. A Free Flight goes back to a planet you've flown on its day,
 or out into open space (`freePlanet`). All of it is one table and a few short functions in `days.ts`.
@@ -317,6 +322,19 @@ two people with different versions of the app get different flights. `months` ke
 year. `mobile/test/troolies-deck.test.ts` checks the format, that every line fits its place on a small
 iPhone, the spelling and the typeset quotes, and that no day in the first weeks repeats a story or has
 two claims on one topic.
+
+**Stories to look up next.** Only names of stories the game doesn't have: nobody has checked a word of them, so
+none goes in before a page settles it and a second look agrees. The Big Ones run out first.
+
+- *Big Ones*: Canada's maple syrup heist; the Bloop, the sea's loudest mystery; Death Valley's sliding rocks;
+  Sandy Island, on the map and not in the sea; Agloe, the town a mapmaker made up; Clever Hans, the horse that
+  did sums; the 1980 Boston Marathon's surprise winner; the man who sold the Eiffel Tower; who made the crop
+  circles; the Berners Street hoax; the Max Headroom TV break-in; the dress, blue or white.
+- *Troo or Lie, Pop the Lie*: the Great Wall from space; what color the Statue of Liberty was; Betty Crocker;
+  wombats' cubes; bats' eyesight; bulls and red; swallowed gum; 10,000 steps a day; the map of the tongue; where
+  Caesar salad, croissants, French fries and Panama hats come from; baby birds and your hands.
+- *Time Warp, Ballpark*: the last Blockbuster; the first webcam and its coffee pot; Tetris; the Rubik's Cube;
+  how many times lightning hits the Empire State Building; how long the shortest scheduled flight takes.
 
 **The ten tricks** (`tricks.ts`) are how lies work, each with one line on catching it next time: Old
 news, Swapped photo, Made with AI, It was a joke, Missing half, Bent numbers, Fake quote, Made up,

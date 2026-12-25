@@ -6,6 +6,7 @@ import { SCORE, type Outcome } from "../../lib/troolies/game";
 import { claimSize } from "../../lib/troolies/layout";
 import { nextOf, stampFor, truthOf } from "../../lib/troolies/lines";
 import { PEEK, lookOf } from "../../lib/troolies/looks";
+import { unstranded } from "../../lib/troolies/quotes";
 import { commas } from "../../lib/troolies/share";
 import type { Claim } from "../../lib/troolies/types";
 import { Bubble } from "./Bubble";
@@ -237,7 +238,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
                 </Text>
               ) : null}
               <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.say, { fontSize: letters, lineHeight: Math.round(letters * 1.27) }]}>
-                {story.say}
+                {unstranded(story.say)}
               </Text>
             </Pane>
           </View>

@@ -6,6 +6,7 @@ import { SCORE, type Outcome } from "../../lib/troolies/game";
 import { lineWidth, trioTops } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
 import { fitted } from "../../lib/troolies/looks";
+import { unstranded } from "../../lib/troolies/quotes";
 import type { Trio } from "../../lib/troolies/types";
 import { Beams } from "./Beams";
 import { Bubble } from "./Bubble";
@@ -241,7 +242,7 @@ function Capsule({ i, text, color, top, left, width, height, orb, still, small, 
             ) : null}
           </View>
           <Text maxFontSizeMultiplier={1.15} numberOfLines={4} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.say, small ? { fontSize: 16, lineHeight: 21 } : null]}>
-            {text}
+            {unstranded(text)}
           </Text>
         </View>
         {tag ? (

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import { told } from "../../lib/troolies/ballpark";
+import { unstranded } from "../../lib/troolies/quotes";
 import { asSentence, headlineOf, type Story } from "../../lib/troolies/types";
 import { feel } from "./feel";
 import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, WON, girth } from "./look";
@@ -34,7 +35,7 @@ export function StoryBody({ story: s, bare }: { story: Story; bare?: boolean }) 
       ) : null}
       {bare ? null : (
         <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.punch}>
-          {story.punch}
+          {unstranded(story.punch)}
         </Text>
       )}
       <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.story, bare ? { marginTop: 0 } : null]}>
@@ -82,7 +83,7 @@ export function StoryRow({ story, ok, open: startsOpen = false, joke }: { story:
           </Text>
           {joke ? (
             <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.punch, { marginTop: 3 }]}>
-              {story.punch}
+              {unstranded(story.punch)}
             </Text>
           ) : (
             <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.verdict, { color: v.color }]}>

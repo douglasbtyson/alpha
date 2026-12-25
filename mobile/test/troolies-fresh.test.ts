@@ -3,7 +3,7 @@ import { cleanWeek, demoWeek, TOPICS, TRICKS, TROOLIES_LIMITS } from "../../src/
 import { withKinds } from "../src/lib/troolies/deck";
 import { AHEAD, comingUp, dailyFlight, FIRST_DAY, freeFlight } from "../src/lib/troolies/flight";
 import { parseFresh, sameStory, untold, withFresh, wordsOf } from "../src/lib/troolies/fresh";
-import { curly } from "../src/lib/troolies/quotes";
+import { curly, unstranded } from "../src/lib/troolies/quotes";
 import { TOPIC_IDS, TRICK_IDS } from "../src/lib/troolies/tricks";
 import type { Claim, Deck, Trio } from "../src/lib/troolies/types";
 
@@ -58,6 +58,16 @@ describe("Troolies' stories from the server", () => {
     expect(curly("Gotta map 'em all.")).toBe("Gotta map ’em all.");
     expect(curly(curly(`"Don't."`))).toBe("“Don’t.”");
     expect(parseFresh({ claims: [bare("a", { say: `It's "real."` })] }).claims[0]!.say).toBe("It’s “real.”");
+  });
+
+  it("keeps the last word of a line beside the one before it, so it never stands alone", () => {
+    const nbsp = "\u00a0";
+    expect(unstranded("Final score: birds 1, army 0.")).toBe(`Final score: birds 1, army${nbsp}0.`);
+    expect(unstranded("Hippo ivory, yes. Wood, no.")).toBe(`Hippo ivory, yes. Wood,${nbsp}no.`);
+    // Two long words would leave a hole in the line above them.
+    expect(unstranded("The chef himself never took responsibility afterward.")).toBe("The chef himself never took responsibility afterward.");
+    expect(unstranded("Louvre.")).toBe("Louvre.");
+    expect(unstranded("")).toBe("");
   });
 
   it("leaves out anything that isn't a whole story, and shrugs off nonsense", () => {

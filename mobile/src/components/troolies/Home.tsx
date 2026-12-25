@@ -98,13 +98,15 @@ export function Home({
   const rise = useArrive(still, 620, 900);
   const low = useArrive(still, 1000, 700);
 
-  const { moons, stars } = useMemo(() => {
+  const { moons, faces, stars } = useMemo(() => {
     const marks = done ? [...done.grid] : null;
     const went = daily.map((_s, i) => (marks ? marks[i] !== "⚫" : open && i < open.at ? open.marks[i]?.ok : undefined));
     // Where a gold star was put, if it was right. (There are two on Saturn's day.)
     const gold = marks ? marks.map((m) => m === "🟡") : (open?.marks.map((m) => Boolean(m.gold && m.ok)) ?? []);
     return {
       moons: daily.map((s, i) => (went[i] === undefined ? KIND_COLOR[s.kind] : went[i] ? WON : LOST)),
+      // Once it's been told, a story rides around its planet.
+      faces: daily.map((s, i) => (went[i] === undefined ? null : s.emoji)),
       stars: gold.flatMap((yes, i) => (yes ? [i] : [])),
     };
   }, [daily, done, open]);
@@ -197,7 +199,7 @@ export function Home({
           accessibilityLabel={done ? `Today's flight, flown: ${done.score} points, ${done.lit} of 3 lights on. See how it went.` : open ? "Go on with today's flight" : `Today's flight, number ${n}. ${planetToday ? `${planetToday.name}: ${planetToday.rule}` : ""}`}
           style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}
         >
-          <Planet size={planet} skin={skin} moons={moons} stars={stars} still={still}>
+          <Planet size={planet} skin={skin} moons={moons} faces={faces} stars={stars} still={still}>
             <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), styles.on, { fontSize: small }]}>
               {done ? "FLOWN TODAY" : (planetToday?.name ?? "TODAY’S FLIGHT")}
             </Text>
@@ -205,13 +207,13 @@ export function Home({
               {done ? commas(done.score) : shortDay(today)}
             </Text>
             {done ? (
-              <View style={{ flexDirection: "row", gap: planet * 0.045, marginTop: planet * 0.012 }}>
+              <View style={{ flexDirection: "row", gap: planet * 0.045, marginTop: planet * 0.012, marginBottom: planet * RAISED }}>
                 {SPHERE_COLORS.map((color, i) => (
                   <View key={color} style={i < done.lit ? ball(color, planet * 0.095, 0.5) : burnt(color, planet * 0.095)} />
                 ))}
               </View>
             ) : open || streak > 1 ? (
-              <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), styles.on, { fontSize: small }]}>
+              <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), styles.on, { fontSize: small, marginBottom: planet * RAISED }]}>
                 {open ? `STOP ${open.at + 1} OF ${open.stops.length}` : `${streak}-DAY STREAK`}
               </Text>
             ) : null}
@@ -299,6 +301,8 @@ const TABLE_H = 56;
 const TABLE_LOW = 46;
 const TABLE_DEPTH = 5;
 const UNDER_H = 22;
+/** Three lines on the planet sit higher on it, clear of its ring and of what rides by on that (a share of the planet, under them). */
+const RAISED = 0.18;
 
 /** One of the three spheres under the planet: where it goes is written in it and under it. */
 function MenuOrb({ i, color, mark, title, sub, label, small, width, still, disabled, onPress }: { i: number; color: string; mark: string; title: string; sub: string; label: string; small: boolean; width: number; still: boolean; disabled?: boolean; onPress(): void }) {

@@ -6,6 +6,7 @@ import { dayOf } from "../../lib/troolies/flight";
 import { RUSH, jokeMs, rushAnswer, rushOver, rushTimes, startRush, type RushRun } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { fitted, newLooks, wornOn } from "../../lib/troolies/looks";
+import { unstranded } from "../../lib/troolies/quotes";
 import { flickSide, leanOf } from "../../lib/troolies/space";
 import { currentProgress } from "../../lib/troolies/store";
 import type { Claim, Story } from "../../lib/troolies/types";
@@ -397,7 +398,7 @@ function CardFace({ claim, l, lean, color, strong }: { claim: Claim; l: Layout; 
         {claim.emoji}
       </Text>
       <Text maxFontSizeMultiplier={1.15} style={{ color: "#ffffff", fontSize: size, lineHeight: Math.round(size * 1.26), fontWeight: "800", textAlign: "center" }}>
-        {claim.say}
+        {unstranded(claim.say)}
       </Text>
     </Pane>
   );
@@ -453,7 +454,7 @@ function Told({ claim, ok, points, top, height, l, still }: Joke & { top: number
     <View pointerEvents="none" accessible accessibilityLiveRegion="polite" style={{ position: "absolute", left: l.left + 26, width: l.cw - 52, top, height, justifyContent: "center", alignItems: "center" }}>
       {ok === null ? (
         <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: 17, lineHeight: 23, fontWeight: "600", textAlign: "center", marginBottom: 14 }}>
-          {claim.say}
+          {unstranded(claim.say)}
         </Text>
       ) : (
         <Animated.View style={{ opacity: line }}>
@@ -467,7 +468,7 @@ function Told({ claim, ok, points, top, height, l, still }: Joke & { top: number
       </Animated.View>
       <Animated.View style={{ marginTop: l.small ? 14 : 22, opacity: line, transform: [{ translateY: from01(line, 18, 0) }, { translateY: from01(float, -1.5, 1.5) }] }}>
         <Text maxFontSizeMultiplier={1.15} style={[{ color: "#ffffff", fontSize: size, lineHeight: Math.round(size * 1.28), fontWeight: "800", textAlign: "center" }, glowText("#000000", 8, 0.7)]}>
-          {claim.punch}
+          {unstranded(claim.punch)}
         </Text>
         {claim.flipped ? (
           <Text maxFontSizeMultiplier={1.15} style={{ color: ok ? GOLD : N.hue.sky, fontSize: l.small ? 14.5 : 16, lineHeight: l.small ? 20 : 22, fontWeight: "700", textAlign: "center", marginTop: l.small ? 10 : 16 }}>

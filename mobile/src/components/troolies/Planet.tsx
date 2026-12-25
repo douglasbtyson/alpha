@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { Animated, StyleSheet, Text, View } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
 import type { PlanetId } from "../../lib/troolies/days";
 import { GoldStar } from "./GoldStar";
@@ -194,16 +194,20 @@ export function Globe({ size, skin, still, edge = "" }: { size: number; skin: Sk
   );
 }
 
+/** A moon that's a story: how big, against the planet, at its nearest, and against that at its farthest. (An emoji is only ever drawn smaller than it is.) */
+const FACE = { size: 0.14, far: 0.62 };
+
 /**
  * A planet with a ring, turning slowly: today's flight, on the title screen. Its little moons ride the
- * ring, one for each stop, passing behind it and in front again; the ones your gold stars were right on
- * (`stars`) are those stars. `skin`: the day's own. Placed with our own math and drawn flat, like
- * everything on the 3D tree.
+ * ring, one for each stop, passing behind it and in front again; once a stop's story has been told, its
+ * moon is that story (`faces`: its emoji), and the ones your gold stars were right on (`stars`) are those
+ * stars. `skin`: the day's own. Placed with our own math and drawn flat, like everything on the 3D tree.
  */
-export function Planet({ size, skin, moons = [], stars = [], still, children }: { size: number; skin: Skin; moons?: string[]; stars?: readonly number[]; still: boolean; children?: ReactNode }) {
+export function Planet({ size, skin, moons = [], faces = [], stars = [], still, children }: { size: number; skin: Skin; moons?: string[]; faces?: readonly (string | null)[]; stars?: readonly number[]; still: boolean; children?: ReactNode }) {
   const turn = useTurn(still, 46_000);
   const bob = useFloat(still, 4200);
   const R = (size * RING.wide) / 2;
+  const faced = Math.round(size * FACE.size);
   const orbits = useMemo(() => {
     const inputRange = Array.from({ length: STEPS + 1 }, (_, i) => i / STEPS);
     return moons.map((_, m) => {
@@ -213,10 +217,11 @@ export function Planet({ size, skin, moons = [], stars = [], still, children }: 
         const y = Math.sin(a) * R * RING.flat;
         // Behind the planet while it's on the far side and within its disk.
         const hidden = Math.sin(a) < 0 && Math.hypot(x, y) < (size / 2) * 0.98;
-        return { x, y, scale: 1 + 0.32 * Math.sin(a), opacity: hidden ? 0 : 0.72 + 0.28 * Math.sin(a) };
+        const close = Math.sin(a);
+        return { x, y, scale: 1 + 0.32 * close, opacity: hidden ? 0 : 0.72 + 0.28 * close, face: hidden ? 0 : 0.88 + 0.12 * close, faceScale: (1 + FACE.far + (1 - FACE.far) * close) / 2 };
       };
       const along = (f: (p: ReturnType<typeof at>) => number) => turn.interpolate({ inputRange, outputRange: inputRange.map((t) => f(at(t))) });
-      return { x: along((p) => p.x), y: along((p) => p.y), scale: along((p) => p.scale), opacity: along((p) => p.opacity) };
+      return { x: along((p) => p.x), y: along((p) => p.y), scale: along((p) => p.scale), opacity: along((p) => p.opacity), face: along((p) => p.face), faceScale: along((p) => p.faceScale) };
     });
   }, [moons, R, size, turn]);
   return (
@@ -226,10 +231,18 @@ export function Planet({ size, skin, moons = [], stars = [], still, children }: 
       <Ring size={size} skin={skin} near />
       <View pointerEvents="none" style={{ position: "absolute", left: size / 2, top: size / 2, width: 0, height: 0, transform: [{ rotate: `${RING.lean}deg` }] }}>
         {orbits.map((o, i) => {
+          const face = faces[i];
           const place = { opacity: o.opacity, transform: [{ translateX: o.x }, { translateY: o.y }, { scale: o.scale }] };
           return stars.includes(i) ? (
             <Animated.View key={i} style={[{ position: "absolute", left: -10, top: -10 }, place]}>
               <GoldStar size={20} />
+            </Animated.View>
+          ) : face ? (
+            <Animated.View key={i} style={[styles.face, { left: -faced, top: -faced, width: faced * 2, height: faced * 2, backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha(moons[i]!, 0.85)} 0%, ${withAlpha(moons[i]!, 0.34)} 34%, ${withAlpha(moons[i]!, 0)} 70%)` }, { opacity: o.face, transform: [{ translateX: o.x }, { translateY: o.y }, { scale: o.faceScale }] }]}>
+              {/* (Upright, though the ring leans.) */}
+              <Text allowFontScaling={false} style={{ fontSize: faced, lineHeight: faced * 1.3, transform: [{ rotate: `${-RING.lean}deg` }] }}>
+                {face}
+              </Text>
             </Animated.View>
           ) : (
             <Animated.View key={i} style={[{ position: "absolute", left: -6, top: -6, width: 12, height: 12, borderRadius: 6, backgroundColor: moons[i], backgroundImage: `radial-gradient(circle at 34% 28%, #ffffff 0%, ${moons[i]} 50%, ${mix(moons[i]!, "#000000", 0.5)} 100%)`, boxShadow: `0px 0px 9px ${withAlpha(moons[i]!, 0.95)}` }, place]} />
@@ -244,5 +257,6 @@ export function Planet({ size, skin, moons = [], stars = [], still, children }: 
 }
 
 const styles = StyleSheet.create({
+  face: { position: "absolute", alignItems: "center", justifyContent: "center" },
   middle: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
 });

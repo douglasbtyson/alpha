@@ -4,6 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { warpClose, warpPoints, warpReach, type Outcome } from "../../lib/troolies/game";
 import { nextOf } from "../../lib/troolies/lines";
+import { unstranded } from "../../lib/troolies/quotes";
 import { DIAL, NEAR_AT, labeledYears, nearness, pointsPerYear, startYear, yearAfter } from "../../lib/troolies/space";
 import type { Warp } from "../../lib/troolies/types";
 import { BigType } from "./BigType";
@@ -179,7 +180,7 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, onAnswe
               {story.emoji}
             </Text>
             <Text maxFontSizeMultiplier={MAX_TEXT} style={[askStyles.say, l.small ? { fontSize: 18, lineHeight: 23 } : null]}>
-              {story.say}
+              {unstranded(story.say)}
             </Text>
           </View>
         </Pane>

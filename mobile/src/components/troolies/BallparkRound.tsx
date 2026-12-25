@@ -6,6 +6,7 @@ import { PARK, REACH, beside, callOf, counted, farOff, inPark, inShort, inWords,
 import type { Outcome } from "../../lib/troolies/game";
 import { wordWidth } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
+import { unstranded } from "../../lib/troolies/quotes";
 import type { Guess } from "../../lib/troolies/types";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
@@ -245,7 +246,7 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, onA
               {story.emoji}
             </Text>
             <Text maxFontSizeMultiplier={MAX_TEXT} style={[askStyles.say, l.small ? { fontSize: 18, lineHeight: 23 } : null]}>
-              {story.say}
+              {unstranded(story.say)}
             </Text>
           </View>
         </Pane>

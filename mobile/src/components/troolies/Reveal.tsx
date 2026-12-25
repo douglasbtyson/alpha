@@ -4,6 +4,7 @@ import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import { SHOT, lineWidth, printSize, shotHeight, wordWidth, type Layout } from "../../lib/troolies/layout";
 import { fitted, lookFor, type LookId } from "../../lib/troolies/looks";
+import { unstranded } from "../../lib/troolies/quotes";
 import { commas } from "../../lib/troolies/share";
 import { currentProgress } from "../../lib/troolies/store";
 import { TRICKS } from "../../lib/troolies/tricks";
@@ -243,8 +244,10 @@ export function Reveal({
   const lead = useRolling(Math.max(0, shot - punchH - SHOT.fade), still || !told, FOLD_MS);
   const tall = measured && shot + restH > most + 1 && (open || smallest);
   now.current.tall = tall;
+  // (Just folded shut, it's still as tall as it was until it's measured again: nothing to judge by.)
+  const folding = useRef(false);
   useEffect(() => {
-    if (!measured || !short || open || smallest) return;
+    if (!measured || !short || open || smallest || folding.current) return;
     setSnug((n) => n + 1);
     // Measured again at the new size before it's judged again.
     setPunchH(0);
@@ -254,6 +257,10 @@ export function Reveal({
   useEffect(() => {
     if (tall) page.current?.flashScrollIndicators?.();
   }, [tall]);
+  // What was just folded out is what they want to read: it comes into view, once the picture has made room.
+  useEffect(() => {
+    if (open) later(() => now.current.tall && page.current?.scrollToEnd({ animated: !still }), still ? 60 : FOLD_MS + 40);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [big, setBig] = useState(false);
   now.current.big = big;
@@ -287,8 +294,8 @@ export function Reveal({
               {you ? `${you} ` : null}
               {truth ? <Text style={{ color: truth.troo ? TROO : LIE, fontWeight: "900" }}>{truth.text} </Text> : null}
               {word}
-              {/* (In the same text as the words, so it goes on their last line when there's room.) */}
-              {points > 0 ? <Text style={[sciFi(loaded, 0.6), { color: GOLD, fontSize: 14 }]}>{`${you || truth || word ? "  " : ""}+${commas(points)}`}</Text> : null}
+              {/* (In the same text as the words, and held to the last of them, so it's never on a line of its own.) */}
+              {points > 0 ? <Text style={[sciFi(loaded, 0.6), { color: GOLD, fontSize: 14 }]}>{`${you || truth || word ? "\u00a0\u00a0" : ""}+${commas(points)}`}</Text> : null}
             </Text>
           </Animated.View>
         </View>
@@ -333,7 +340,7 @@ export function Reveal({
                   <View style={[styles.aboutRow, { paddingHorizontal: pad, paddingTop: put ? 18 : 13 }]}>
                     {about.troo === undefined ? null : <TruthMark troo={about.troo} size={19} />}
                     <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.aboutText, line(words.said, 1.3)]}>
-                      {about.text}
+                      {unstranded(about.text)}
                       {about.ours ? <Text style={{ color: mix(N.hue.violet, "#ffffff", 0.4), fontWeight: "800" }}>{"  Oo made that up."}</Text> : null}
                     </Text>
                   </View>
@@ -344,10 +351,16 @@ export function Reveal({
                 <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, height: SHOT.fade + punchH + 1, backgroundImage: `linear-gradient(180deg, ${withAlpha(glass, 0)} 0px, ${withAlpha(glass, 0.8)} ${SHOT.fade}px, ${withAlpha(glass, 0.95)} ${Math.round(SHOT.fade + punchH * 0.6)}px, ${glass} ${SHOT.fade + Math.round(punchH)}px)` }} />
                 <View pointerEvents="none" onLayout={(e) => setPunchH(e.nativeEvent.layout.height)} style={{ marginTop: SHOT.fade, paddingHorizontal: pad, paddingBottom: 6 }}>
                   <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityRole="header" style={[styles.punch, line(words.punch, 1.2)]}>
-                    {story.punch}
+                    {unstranded(story.punch)}
                   </Text>
                 </View>
-                <View onLayout={(e) => setRestH(e.nativeEvent.layout.height)} style={{ backgroundColor: glass, paddingHorizontal: pad, paddingBottom: pad }}>
+                <View
+                  onLayout={(e) => {
+                    folding.current = false;
+                    setRestH(e.nativeEvent.layout.height);
+                  }}
+                  style={{ backgroundColor: glass, paddingHorizontal: pad, paddingBottom: pad }}
+                >
                   <Animated.View style={shift.tale} pointerEvents={told ? "auto" : "none"}>
                     <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.story, line(words.story, words.lead)]}>
                       {story.story}
@@ -359,6 +372,7 @@ export function Reveal({
                           <Pressable
                             onPress={() => {
                               feel.tick();
+                              folding.current = open;
                               setOpen(!open);
                             }}
                             accessibilityRole="button"
