@@ -457,36 +457,41 @@ function Told({ claim, ok, points, top, height, l, still }: Joke & { top: number
   const word = useArrive(still, still ? 0 : 60, 300, true);
   const line = useArrive(still, still ? 0 : 200, 260);
   const float = useFloat(still, 2200);
+  // (On the smallest phone with larger text it can be taller than its place: then it's drawn a little smaller, so that it stays off Oo's eyes.)
+  const [tall, setTall] = useState(0);
+  const fit = tall > height ? height / tall : 1;
   // (Gold for right and violet for wrong, as everywhere: a big rose LIE you had caught looked like a miss.)
   const color = ok === null ? (claim.troo ? TROO : LIE) : ok ? WON : LOST;
   const size = (claim.punch.length > 34 ? 25 : 28) - (l.small ? 3 : 0);
   return (
-    <View pointerEvents="none" accessible accessibilityLiveRegion="polite" style={{ position: "absolute", left: l.left + 26, width: l.cw - 52, top, height, justifyContent: "center", alignItems: "center" }}>
-      <Animated.View style={{ opacity: line }}>
-        <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: l.small ? 14.5 : 17, lineHeight: l.small ? 19 : 23, fontWeight: "600", textAlign: "center", marginBottom: l.small ? 8 : 14 }}>
-          {unstranded(claim.say)}
-        </Text>
-      </Animated.View>
-      {ok === null ? null : (
+    <View pointerEvents="none" accessible accessibilityLiveRegion="polite" style={{ position: "absolute", left: l.left + 26, width: l.cw - 52, top, height, justifyContent: "center" }}>
+      <View onLayout={(e) => setTall(e.nativeEvent.layout.height)} style={{ alignItems: "center", transform: [{ scale: fit }] }}>
         <Animated.View style={{ opacity: line }}>
-          <Text allowFontScaling={false} accessibilityLabel={ok ? `${points} points.` : "Nope."} style={[sciFi(loaded, 1.2), { color: ok ? GOLD : LOST, fontSize: ok ? 20 : 17, marginBottom: 8 }]}>
-            {ok ? `+${numerals(points, loaded)}` : "NOPE"}
+          <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: l.small ? 14.5 : 17, lineHeight: l.small ? 19 : 23, fontWeight: "600", textAlign: "center", marginBottom: l.small ? 8 : 14 }}>
+            {unstranded(claim.say)}
           </Text>
         </Animated.View>
-      )}
-      <Animated.View style={{ opacity: from01(word, 0, 1), transform: [{ scale: from01(word, 1.9, 1, true) }, { rotate: "-4deg" }] }}>
-        <BigType text={claim.troo ? "TROO" : "LIE"} size={l.small ? 46 : 58} color={color} />
-      </Animated.View>
-      <Animated.View style={{ marginTop: l.small ? 14 : 22, opacity: line, transform: [{ translateY: from01(line, 18, 0) }, { translateY: from01(float, -1.5, 1.5) }] }}>
-        <Text maxFontSizeMultiplier={1.15} style={[{ color: "#ffffff", fontSize: size, lineHeight: Math.round(size * 1.28), fontWeight: "800", textAlign: "center" }, glowText("#000000", 8, 0.7)]}>
-          {unstranded(claim.punch)}
-        </Text>
-        {claim.flipped ? (
-          <Text maxFontSizeMultiplier={1.15} style={{ color: ok ? GOLD : N.hue.sky, fontSize: l.small ? 14.5 : 16, lineHeight: l.small ? 20 : 22, fontWeight: "700", textAlign: "center", marginTop: l.small ? 10 : 16 }}>
-            {flippedWord(ok)}
+        {ok === null ? null : (
+          <Animated.View style={{ opacity: line }}>
+            <Text allowFontScaling={false} accessibilityLabel={ok ? `${points} points.` : "Nope."} style={[sciFi(loaded, 1.2), { color: ok ? GOLD : LOST, fontSize: ok ? 20 : 17, marginBottom: 8 }]}>
+              {ok ? `+${numerals(points, loaded)}` : "NOPE"}
+            </Text>
+          </Animated.View>
+        )}
+        <Animated.View style={{ opacity: from01(word, 0, 1), transform: [{ scale: from01(word, 1.9, 1, true) }, { rotate: "-4deg" }] }}>
+          <BigType text={claim.troo ? "TROO" : "LIE"} size={l.small ? 46 : 58} color={color} />
+        </Animated.View>
+        <Animated.View style={{ marginTop: l.small ? 14 : 22, opacity: line, transform: [{ translateY: from01(line, 18, 0) }, { translateY: from01(float, -1.5, 1.5) }] }}>
+          <Text maxFontSizeMultiplier={1.15} style={[{ color: "#ffffff", fontSize: size, lineHeight: Math.round(size * 1.28), fontWeight: "800", textAlign: "center" }, glowText("#000000", 8, 0.7)]}>
+            {unstranded(claim.punch)}
           </Text>
-        ) : null}
-      </Animated.View>
+          {claim.flipped ? (
+            <Text maxFontSizeMultiplier={1.15} style={{ color: ok ? GOLD : N.hue.sky, fontSize: l.small ? 14.5 : 16, lineHeight: l.small ? 20 : 22, fontWeight: "700", textAlign: "center", marginTop: l.small ? 10 : 16 }}>
+              {flippedWord(ok)}
+            </Text>
+          ) : null}
+        </Animated.View>
+      </View>
     </View>
   );
 }

@@ -6,7 +6,7 @@ import { seeded } from "../../lib/stars";
 import { planetOf } from "../../lib/troolies/days";
 import { BUILT_IN } from "../../lib/troolies/deck";
 import { dayOf, lastTime } from "../../lib/troolies/flight";
-import { SCORE, bombPays, isDark, multiplier } from "../../lib/troolies/game";
+import { SCORE, bombPays, multiplier } from "../../lib/troolies/game";
 import { bossSpots } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
 import { fitted } from "../../lib/troolies/looks";
@@ -26,7 +26,6 @@ import { Twinkles } from "./GoldStar";
 import { Flames, HEAT, Tail } from "./Heat";
 import { GOLD, GOLD_SIDE, INK, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, girth, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater, useTurn } from "./motion";
-import { Lamp } from "./Night";
 import { OO_SHAPE, Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { Globe, Ring, SmallPlanet, skinOf } from "./Planet";
 import { Reveal } from "./Reveal";
@@ -57,7 +56,7 @@ const LAST = SCORE.bossAsks - 1;
  * One you've met before is back for its second round, with three other questions about the same story;
  * and if you cracked it then, with bandages on.
  */
-export function BossRound({ story, l, still, hint, last, part, heat, planet, dark, onAnswer, onBoom, onShake, onDone }: RoundProps<Boss>) {
+export function BossRound({ story, l, still, hint, last, part, heat: hot, planet, onAnswer, onBoom, onShake, onDone }: RoundProps<Boss>) {
   const loaded = useSciFi();
   const later = useLater();
   // Left partway, it goes on with the next question, with the hits it had.
@@ -74,8 +73,8 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
   // Whether none was ever cracked before this one: only then is it told what becomes of it.
   const [firstOne] = useState(() => !BUILT_IN.bosses.some((b) => currentProgress().met[b.id]?.ok));
   const [shots, setShots] = useState(0);
-  // How hot the streak is, and whether every sphere is out: both change from one question to the next.
-  const [sky, setSky] = useState({ heat, dark });
+  // How hot the streak is: it changes from one question to the next.
+  const [heat, setHeat] = useState(hot);
   // The bomb's thrown without the last question.
   const [early, setEarly] = useState(false);
   const [stamps] = useState(() => [nextOf("solved"), nextOf("away")] as const);
@@ -134,7 +133,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
       if (ok) crack(o.times);
       else swat(i ? 1 : -1);
       later(() => {
-        setSky({ heat: multiplier(o.run.streak + 1), dark: isDark(o.run) });
+        setHeat(multiplier(o.run.streak + 1));
         go("told");
         glide(dock, 0, 220).start();
         if (Platform.OS !== "web") AccessibilityInfo.announceForAccessibility(`${ok ? "Right." : "Not quite."} ${q.because}`);
@@ -236,7 +235,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
     ready: () => phaseRef.current === "ask" || phaseRef.current === "last",
     onThrow: (side) => (phaseRef.current === "last" ? strike() : choose(side < 0 ? 0 : 1)),
     pick: (dx, dy, vx, vy) => (phaseRef.current === "last" ? (flickUp(dx, dy, vx, vy) ? 1 : 0) : flickSide(dx, dy, vx, vy)),
-    burning: sky.heat >= HEAT.tail,
+    burning: heat >= HEAT.tail,
   });
   const { fresh, lean, held } = ball;
 
@@ -303,7 +302,6 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
       ) : (
         <View {...ball.handlers} style={{ position: "absolute", left: 0, right: 0, top: top + row.y + row.h, bottom: 0 }} />
       )}
-      {sky.dark && words ? <Lamp l={l} y={top} h={Math.max(120, tall)} /> : null}
       <Animated.View pointerEvents="none" style={[{ position: "absolute", left: orb.x - at.size / 2, top: orb.y - at.size / 2 }, parts.planet]}>
         <Whopper size={at.size} story={story} hits={hits} flash={flash} burst={phase === "boom" ? leave : null} shaking={bomb} still={still} seed={story.id.length * 7 + story.title.length + (story.first ? 3 : 0)} patched={before?.cracked} />
       </Animated.View>
@@ -386,10 +384,10 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
           <BigType text="TRUTH BOMB" size={l.small ? 27 : 33} color={GOLD} />
         </Animated.View>
       ) : null}
-      <Tail tail={ball.tail} x={b.x} y={b.y} size={b.size} heat={bomb ? HEAT.gold : sky.heat} />
+      <Tail tail={ball.tail} x={b.x} y={b.y} size={b.size} heat={bomb ? HEAT.gold : heat} />
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: b.x - b.size / 2, top: b.y - b.size / 2, opacity: dock, transform: [{ translateY: from01(dock, 60, 0) }] }}>
         <Animated.View style={ball.style}>
-          <Flames size={b.size} heat={bomb ? HEAT.gold : sky.heat} still={still} low={!bomb} />
+          <Flames size={b.size} heat={bomb ? HEAT.gold : heat} still={still} low={!bomb} />
           <Bubble size={b.size} emoji={bomb ? HOLDS.last : HOLDS.ask} color={bomb ? GOLD : SPHERE_COLORS[0]} />
         </Animated.View>
       </Animated.View>

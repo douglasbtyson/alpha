@@ -260,7 +260,10 @@ export function MySky({ l, still, stories, progress, to, whose, onHome, onFly, o
               feel.tap();
               setPicked(null);
               setNamed(null);
-              setList((v) => !v);
+              setList(!list);
+              // (Out of sight, the globe stops turning, and it takes this to set it off again.)
+              if (list) rest(REST_MS);
+              else hold();
             }}
           />
         </View>

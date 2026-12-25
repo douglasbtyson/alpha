@@ -30,6 +30,8 @@ export const asItCame = (): Dressing => ({ on: wornOn(currentProgress(), dayOf(n
  * was just earned on it (Reveal.tsx). Null anywhere else.
  */
 export const OoDressing = createContext<Dressing | null>(null);
+/** What Oo says of itself on the answer cards of a flight, if anything: asked once for each, with whether you were right. */
+export const OoVoice = createContext<((ok: boolean) => string | undefined) | null>(null);
 
 /** What Oo has on: the look chosen, or the season's (looks.ts). */
 export function useWorn(): LookId | null {

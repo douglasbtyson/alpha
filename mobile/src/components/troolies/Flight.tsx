@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
@@ -6,6 +6,7 @@ import { ruleAt } from "../../lib/troolies/days";
 import { isRematch, lastTime } from "../../lib/troolies/flight";
 import { SCORE, afterAnswer, answer, ask, blown, boom, canAsk, canStar, darkness, homeUnused, isDark, isStarred, landed, lastStar, lockIn, multiplier, spheresLit, starWas, starWorth, tipOn, withStar, type Outcome, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
+import { nextOf, voiceOf } from "../../lib/troolies/lines";
 import { newLooks } from "../../lib/troolies/looks";
 import { commas } from "../../lib/troolies/share";
 import { currentProgress } from "../../lib/troolies/store";
@@ -21,8 +22,8 @@ import { FibRound } from "./FibRound";
 import { Hud, type Note } from "./Hud";
 import { GOLD, sciFi, numerals } from "./look";
 import { glide, useArrive, useLater } from "./motion";
-import { Night } from "./Night";
-import { OoDressing, asItCame } from "./Oo";
+import { Lamp, Night } from "./Night";
+import { OoDressing, OoVoice, asItCame } from "./Oo";
 import { useWantPhotos } from "./photos";
 import type { Spot } from "./round";
 import { TrioRound } from "./TrioRound";
@@ -105,6 +106,15 @@ export function Flight({
   const [note, setNote] = useState<Note | null>(null);
   // Oo keeps on what it had as the stop began, until its story is told: a look just earned is put on there, to be seen.
   const [dressing, setDressing] = useState(asItCame);
+  // On its own days, and in the dark, Oo has something to say on every answer card. (Not on your very first flight.)
+  const wasDark = useRef(false);
+  const voice = useCallback(
+    (ok: boolean) => {
+      const kind = newAsk ? null : voiceOf({ planet: live.current.planet, ok, dark: wasDark.current, lit: !isDark(live.current) });
+      return kind ? nextOf(kind) : undefined;
+    },
+    [newAsk],
+  );
   // The run past the stop it's at, once that has been answered: it's kept already, and flown on to when its story has been read.
   const past = useRef<Run | null>(null);
   const [answered, setAnswered] = useState(false);
@@ -180,7 +190,7 @@ export function Flight({
       starWas: newStar && claims === 1 ? starWorth(live.current) : starWas(live.current),
       heat: multiplier(live.current.streak + 1),
       planet: live.current.planet,
-      dark: isDark(live.current),
+      gloom: darkness(live.current),
       ask: canAsk(live.current) && !again,
       newAsk,
       onAsk: () => {
@@ -200,6 +210,7 @@ export function Flight({
       had: Boolean(story && currentProgress().met[story.id]),
       knows: knownTricks(),
       onAnswer: (ok: boolean, worth: number, at: Spot, off?: number) => {
+        wasDark.current = isDark(live.current);
         const out = answer(live.current, ok, worth);
         keep(out.run);
         const star = starWorth(live.current);
@@ -250,12 +261,15 @@ export function Flight({
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Night dark={darkness(run)} still={still} />
+      <Lamp l={l} on={answered ? 0 : darkness(run)} still={still} />
       {story ? (
-        <OoDressing.Provider value={dressing}>
-          <Act key={story.id} l={l} leaving={leaving} still={still}>
-            <Round story={story} hint={!met.current[story.kind]} part={first.at === run.at ? first.part : null} locked={first.at === run.at ? first.locked : NONE} {...props} />
-          </Act>
-        </OoDressing.Provider>
+        <OoVoice.Provider value={voice}>
+          <OoDressing.Provider value={dressing}>
+            <Act key={story.id} l={l} leaving={leaving} still={still}>
+              <Round story={story} hint={!met.current[story.kind]} part={first.at === run.at ? first.part : null} locked={first.at === run.at ? first.locked : NONE} {...props} />
+            </Act>
+          </OoDressing.Provider>
+        </OoVoice.Provider>
       ) : null}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: top }]} pointerEvents="box-none">
         <Hud

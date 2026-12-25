@@ -4,6 +4,7 @@
  * had theirs. They're about the lie or the truth, never about you being wrong, and never claim anything
  * the game doesn't know, such as how many people it fools. No React Native imports, so it is unit-tested.
  */
+import type { PlanetId } from "./days";
 
 export const LINES = {
   /** Troo or Lie, right. */
@@ -25,6 +26,17 @@ export const LINES = {
   bluffed: ["Never trust shifty eyes.", "My eyes tried to warn you.", "Next time, watch my eyes.", "I couldn’t even look at you."],
   honest: ["See? I can be honest.", "I know things.", "Half of that was me.", "You’re welcome."],
   ignored: ["I looked right at you!", "And after I told you.", "I even whispered.", "Nobody listens to a logo."],
+  /**
+   * What Oo says on every answer card of a day that's about Oo, once you're right, or wrong: on Lie-day it
+   * only lies, so not a word of it is true (it says it never winks, winking); on Troosday it can't, so all
+   * of it is. And with every light out: still in the dark, or with one just back on.
+   */
+  liesRight: ["I never wink.", "Wrong. So, so wrong.", "We’ve never met.", "I’m a duck, by the way.", "You’re terrible at this.", "My knees are killing me.", "I’m very tall in person.", "I slept through that.", "This is my serious face.", "I’m a real doctor.", "I went to college in Ohio.", "I’m not impressed. At all."],
+  liesWrong: ["Correct! Genius!", "You got it. Trust me.", "Best guess I’ve ever seen.", "Exactly what I’d have said.", "I’m not laughing.", "That’s what I had, too."],
+  truthsRight: ["You got it. I can’t lie.", "I have no knees. It’s fine.", "I’m mostly two circles.", "I was staring. Sorry.", "This is my only face.", "I live in a settings menu.", "I’m not a real doctor.", "I’ve never been to Ohio.", "I wink when I’m happy.", "I’ve never met a duck."],
+  truthsWrong: ["I wanted to warn you.", "I saw it coming. Sorry.", "I can’t say you got it.", "I still like you. Really.", "That was wrong. I can’t lie.", "I winced. You saw it."],
+  dark: ["Did you hear that?", "Is that your elbow?", "I can’t see my own nose.", "Hello? Anyone?", "I’m not scared. You are.", "Who’s breathing?"],
+  light: ["Oh, there you are.", "I wasn’t scared. Much.", "So that’s your face.", "Ahh. Much better."],
   /** Pop the Lie: the lie, popped; and one of the true ones, popped. */
   popped: ["POPPED IT", "FOUND IT", "KABLOOEY", "BURST IT", "LIE DOWN", "ZAPPED", "THERE IT IS", "NICE AIM", "TOAST"],
   missed: ["GOT YOU", "IT HID WELL", "BOUNCED OFF", "SLIPPED BY", "WRONG BUBBLE", "POOR TRUTH", "SO SNEAKY", "BOINK"],
@@ -74,6 +86,13 @@ export function nextOf(kind: LineKind, rand: () => number = Math.random): string
   const n = turns.get(kind) ?? Math.floor(rand() * list.length);
   turns.set(kind, n + 1);
   return list[n % list.length]!;
+}
+
+/** What Oo has to say on an answer card, if anything: on its own two days, whatever the stop; and where every light was out as you answered (`dark`), depending on whether one's back on (`lit`). */
+export function voiceOf({ planet, ok, dark, lit }: { planet: PlanetId | null; ok: boolean; dark: boolean; lit: boolean }): LineKind | null {
+  if (planet === "venus") return ok ? "liesRight" : "liesWrong";
+  if (planet === "mars") return ok ? "truthsRight" : "truthsWrong";
+  return !dark ? null : lit ? "light" : "dark";
 }
 
 /** What comes down on a Troo or Lie: the star, a rematch and what Oo told you (`asked`) have stamps of their own. */

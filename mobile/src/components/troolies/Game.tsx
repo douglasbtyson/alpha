@@ -148,7 +148,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
     return { planet: planetOf(day), boss: ahead.get(day)!, today: day === today };
   };
   /** What picks the stories, wherever you go between the days' flights. */
-  const how = () => ({ met: currentProgress().met, month, rand: Math.random, soon: soon() });
+  const how = () => ({ met: currentProgress().met, month, rand: Math.random, soon: soon(), today });
   /** A free flight: back to a planet you've flown on its day, or into open space. */
   const free = () => {
     if (!begun) return depart("free", firstFlight(BUILT_IN), null, Math.random);

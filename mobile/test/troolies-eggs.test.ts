@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EGG_FOR, planetOf, routeOf } from "../src/lib/troolies/days";
 import { BUILT_IN, storiesOf, storyOf } from "../src/lib/troolies/deck";
 import { capital, gapOf, sidesOf, toldBy } from "../src/lib/troolies/eggs";
-import { AHEAD, EGGS_FROM, FIB_FROM, FIRST_DAY, comingUp, dailyFlight, dayAfter, firstFlight, freeFlight, gently, inSeason, known, spoils, steered } from "../src/lib/troolies/flight";
+import { AHEAD, EGGS_FROM, FIB_FROM, FIRST_DAY, comingUp, dailyFlight, dayAfter, daysBetween, firstFlight, freeFlight, gently, inPlayOrder, inSeason, justTold, known, monthOf, spoils, steered, type Met } from "../src/lib/troolies/flight";
 import { SCORE, answer, canAsk, canStar, lockIn, startRun } from "../src/lib/troolies/game";
 import { EMPTY, afterStop, gridOf, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
 import { answerText, askText, dareOf } from "../src/lib/troolies/share";
@@ -99,6 +99,31 @@ describe("where Chicken or Egg flies", () => {
       expect(together(steered(dealt, BUILT_IN, topic, how)), `${topic} ${n}`).toBe(false);
     }
   });
+  it("never in the days after its years were told, nor the other way around, however long you've been flying", () => {
+    // Somebody who flies every day's flight, and a free one after it.
+    const met: Record<string, Met> = {};
+    const rand = seeded(12);
+    const flown = (f: readonly Story[], day: string) => {
+      const ok = () => rand() < 0.7;
+      for (const s of f) met[s.id] = { n: (met[s.id]?.n ?? 0) + 1, ok: (met[s.id]?.ok ?? 0) + Number(ok()), last: day };
+    };
+    let pairs = 0;
+    for (const day of days.slice(0, 90)) {
+      const daily = dailyFlight(BUILT_IN, day, null, met);
+      const told = daily.filter((s) => s.kind !== "claim" && justTold(BUILT_IN, met, day, 4)(s)).map((s) => s.id);
+      expect(told, day).toEqual([]);
+      flown(daily, day);
+      const how = { met, month: monthOf(day), rand, soon: comingUp(BUILT_IN, day, met), today: day };
+      const free = freeFlight(BUILT_IN, { ...how, day });
+      expect(free.filter(justTold(BUILT_IN, met, day, AHEAD)).map((s) => s.id), day).toEqual([]);
+      // And it's a pair you haven't had for weeks, or none at all.
+      const pair = free.find(isEggs);
+      if (pair) pairs++;
+      if (pair && met[pair.id]) expect(daysBetween(met[pair.id]!.last, day), `${pair.id}, ${day}`).toBeGreaterThanOrEqual(24);
+      flown(free, day);
+    }
+    expect(pairs).toBeGreaterThan(30);
+  });
   it("on a free flight too, where the one you're after is there however new you are to them", () => {
     const how = { met: {}, month: 3, rand: seeded(4) };
     const f = freeFlight(BUILT_IN, how);
@@ -124,6 +149,17 @@ describe("where Chicken or Egg flies", () => {
     const xmas = ["2027-12-24", "2027-12-25"].map((d) => ofDay(dailyFlight(BUILT_IN, d)));
     expect(xmas.every((s) => s.months?.includes(12))).toBe(true);
     expect(days.filter((d) => d > "2026-12-25" && d < "2027-03-01").every((d) => inSeason(ofDay(dailyFlight(BUILT_IN, d)), 1))).toBe(true);
+  });
+});
+
+describe("what a free flight takes first", () => {
+  it("leaves a story that got you alone for a week, and then puts it ahead of the others you've had", () => {
+    const list = ["a", "b", "c"].map((id) => ({ id }));
+    const met = { a: { n: 1, ok: 1, last: "2027-01-01" }, b: { n: 1, ok: 0, last: "2027-01-09" }, c: { n: 2, ok: 2, last: "2027-01-05" } };
+    const on = (today?: string) => inPlayOrder(list, { met, rand: seeded(1), today }).map((s) => s.id);
+    expect(on("2027-01-10")).toEqual(["a", "c", "b"]);
+    expect(on("2027-01-16")).toEqual(["b", "a", "c"]);
+    expect(on()).toEqual(["b", "a", "c"]);
   });
 });
 

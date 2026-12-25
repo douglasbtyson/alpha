@@ -52,11 +52,12 @@ export function Egg({ w, emoji, color, year, tint, state, side, nth, still }: { 
         const sway = [glide(rock, most, quick, Easing.out(Easing.quad)), glide(rock, -most, quick * 1.4, Easing.inOut(Easing.quad)), glide(rock, 0, quick, Easing.inOut(Easing.quad))];
         return [...sway, Animated.delay(Math.max(0, room - quick * 3.4))];
       });
-      Animated.sequence([Animated.delay(SHAKE.beats[0]), ...beats]).start();
+      const rocking = Animated.sequence([Animated.delay(SHAKE.beats[0]), ...beats]);
+      rocking.start();
       glide(crack, 1, SHAKE.at - 380, Easing.linear, 380).start();
-      return;
+      // (Stopped as a whole once it hatches. Stopping `rock` alone, in a pause between two beats, would leave the rest of them to come.)
+      return () => rocking.stop();
     }
-    rock.stopAnimation();
     glide(rock, 0, 120).start();
     glide(crack, 1, 90).start();
     glide(off, 1, 780, Easing.out(Easing.cubic)).start();

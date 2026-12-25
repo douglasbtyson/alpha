@@ -17,7 +17,7 @@ import { GlassButton, Pane } from "./Glass";
 import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, WON, ball, numerals, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater, useRolling } from "./motion";
 import { NewLookPlate } from "./NewLooks";
-import { Oo, OoDressing, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
+import { Oo, OoDressing, OoVoice, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { usePhoto } from "./photos";
 import { Poke } from "./Poke";
 import { PrintBig } from "./RealPicture";
@@ -116,7 +116,7 @@ export function Reveal({
   tip?: boolean;
   /** What else the stop has to tell, for a tap on its title: in words of this size. */
   more?: { title: string; body(size: number): ReactNode };
-  /** What Oo has to say about it. */
+  /** What Oo has to say about it, when it was asked. */
   oo?: string;
   /** Told to a room full of people (Table.tsx): nothing about your own looks, or for one friend. */
   party?: boolean;
@@ -199,6 +199,9 @@ export function Reveal({
   // What Oo came with, and then each look this answer earned, one after another.
   const came = useWorn();
   const won = useContext(OoDressing)?.won ?? NONE;
+  // Asked about it, or on a day that's about Oo, it has something to say. (Not over a look it was just given.)
+  const voice = useContext(OoVoice);
+  const [says] = useState(() => (won.length ? undefined : (oo ?? voice?.(ok))));
   // How far along Oo's next look is, is for those who've flown a couple of times: at first there's enough to take in.
   const [put, setPut] = useState(0);
   const [amazed, setAmazed] = useState(false);
@@ -252,6 +255,9 @@ export function Reveal({
   const card = Math.min(kept.current + restH, most);
   const tall = measured && shot + restH > most + 1 && (open || smallest);
   now.current.tall = tall;
+  // (Where it all has to scroll, what they want to know about most comes before the story, in sight.)
+  const ahead = useRef(false);
+  if (measured && !open) ahead.current = tall;
   // (Just folded shut, it's still as tall as it was until it's measured again: nothing to judge by.)
   const folding = useRef(false);
   useEffect(() => {
@@ -297,7 +303,7 @@ export function Reveal({
             <BigType text={stamp} size={size} color={color} />
           </Animated.View>
           <Animated.View style={{ marginTop: 6, opacity: rest }}>
-            <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityLabel={[you, truth?.text, word, points > 0 ? `${commas(points)} points.` : null].filter(Boolean).join(" ")} style={{ color: N.text, fontSize: 15.5, fontWeight: "700" }}>
+            <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityLabel={[you, truth?.text, word, points > 0 ? `${commas(points)} points.` : null, says ? `Oo says: ${says}` : null].filter(Boolean).join(" ")} style={{ color: N.text, fontSize: 15.5, fontWeight: "700" }}>
               {you ? `${you} ` : null}
               {truth ? <Text style={{ color: truth.troo ? TROO : LIE, fontWeight: "900" }}>{truth.text} </Text> : null}
               {word}
@@ -308,7 +314,7 @@ export function Reveal({
         </View>
         <Animated.View style={{ width: ooWidth(eye), height: eye, marginRight: 2, alignItems: "center", paddingTop: fit.down, transform: [{ scale: flip.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }], opacity: flip }}>
           {put ? <Burst key={put} x={ooWidth(eye) / 2} y={fit.down} reach={96} color={GOLD} count={20} rings={2} still={still} seed={put + 40} ms={1100} /> : null}
-          <Poke still={still} size={fit.eye} right wear={on} say={won.length ? undefined : oo}>
+          <Poke still={still} size={fit.eye} right wear={on} say={says}>
             {(poked) => <Oo size={fit.eye} mood={poked ?? mood} still={still} wear={on} />}
           </Poke>
         </Animated.View>
@@ -370,10 +376,11 @@ export function Reveal({
                   style={{ backgroundColor: glass, paddingHorizontal: pad, paddingBottom: pad }}
                 >
                   <Animated.View style={shift.tale} pointerEvents={told ? "auto" : "none"}>
+                    {ahead.current && extra ? <View style={{ marginTop: -4, marginBottom: 9 }}>{extra(words.said)}</View> : null}
                     <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.story, line(words.story, words.lead)]}>
                       {story.story}
                     </Text>
-                    {extra?.(words.said)}
+                    {ahead.current ? null : extra?.(words.said)}
                     {folded ? (
                       <Pressable
                         onPress={() => {

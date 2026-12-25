@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BUILT_IN, flipped, secondRound, storiesOf, storyOf, tellingOf, toldAs, withKinds } from "../src/lib/troolies/deck";
 import { fibsOf } from "../src/lib/troolies/fib";
 import { DAY_PLANETS, ROUTE, ROUTES, dayNamed, planetBy, planetOf, planetsSeen, ruleAt, ruleFor, stopsOf, type PlanetId } from "../src/lib/troolies/days";
-import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/lines";
+import { LINES, nextOf, stampFor, voiceOf, type LineKind } from "../src/lib/troolies/lines";
 import { AHEAD, EGGS_FROM, FIRST_DAY, KEEP, REMATCH_FROM, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, known, monthOf, nextFlight, numberTold, quarry, rushClaims, lastTime, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, withRematch, type Untold, type Met } from "../src/lib/troolies/flight";
 import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, bombPays, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { starsIn } from "../src/lib/troolies/figures";
@@ -938,6 +938,15 @@ describe("each day's own planet", () => {
   it("has two of something where that's its rule", () => {
     expect([stopsOf("mercury", "warp"), stopsOf("jupiter", "boss"), stopsOf(null, "warp"), stopsOf(null, "boss")]).toEqual([2, 2, 1, 1]);
   });
+  it("has Oo say something on every card of the days that are about Oo, and in the dark, and nothing anywhere else", () => {
+    const say = (planet: PlanetId | null, ok: boolean, dark = false, lit = true) => voiceOf({ planet, ok, dark, lit });
+    // (On those two days that's so in the dark, too.)
+    expect([say("venus", true), say("venus", false), say("venus", true, true, false)]).toEqual(["liesRight", "liesWrong", "liesRight"]);
+    expect([say("mars", true), say("mars", false), say("mars", false, true, false)]).toEqual(["truthsRight", "truthsWrong", "truthsWrong"]);
+    // With one light just back on, or still none.
+    expect([say("moon", true, true), say("moon", false, true, false), say(null, true, true, false)]).toEqual(["light", "dark", "dark"]);
+    for (const planet of ["sun", "moon", "mercury", "jupiter", "saturn", null] as const) expect([say(planet, true), say(planet, false)]).toEqual([null, null]);
+  });
   it("starts the Moon in the dark, where one right answer is a light, and a miss puts one out", () => {
     expect([on("moon"), on("sun"), on(null), { ...on(null), lit: [false, false, false] as Run["lit"] }].map(isDark)).toEqual([true, false, false, true]);
     const one = answer(on("moon"), true, 100);
@@ -1107,6 +1116,7 @@ describe("what's said as a stop is answered", () => {
     // In Oo's little speech bubble, and beside it on the answer card.
     for (const w of LINES.oath) expect(w.length, w).toBeLessThanOrEqual(20);
     for (const w of [...LINES.called, ...LINES.bluffed, ...LINES.honest, ...LINES.ignored]) expect(w.length, w).toBeLessThanOrEqual(28);
+    for (const w of [LINES.liesRight, LINES.liesWrong, LINES.truthsRight, LINES.truthsWrong, LINES.dark, LINES.light].flat()) expect(w.length, w).toBeLessThanOrEqual(28);
     for (const w of Object.values(LINES).flat()) expect(w).not.toMatch(/['"]|viral|scoop/i);
   });
   it("has stamps of their own for the star, a rematch and what Oo told you", () => {

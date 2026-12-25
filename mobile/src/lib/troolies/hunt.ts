@@ -36,8 +36,16 @@ const PASSES: Partial<Record<Trick, (s: Claim) => boolean>> = {
   scam: (s) => s.topic === "money" || s.topic === "tech",
 };
 
-/** True, and about a fake itself: beside a lie you're to pick out for being one, it could only mix you up. */
-const aboutFakes = (s: Claim) => /\bfak|\bAI (images|made)|made with AI|exist/i.test(s.say);
+/** What a story's own words, told and untold, can't have in them beside a lie of a kind: it would be one itself, in a way ("only Lincoln from the neck up" next to a swapped photo), and picking it no mistake. */
+const TOO_CLOSE: Partial<Record<Trick, RegExp>> = {
+  swapped: /swap|edited|\bAI\b/i,
+  ai: /\ban AI|\bAI (images|made|wrote|app|singer)|made with AI/i,
+  joke: /\bjok|prank|April Fools/i,
+  madeup: /\bmade[- ]up|isn’t (a )?real/i,
+};
+/** True, and about a fake itself (or, next to old news, simply old). */
+export const tooClose = (s: Claim, trick: Trick) =>
+  /\bfak|\bAI (images|made)|made with AI|exist/i.test(s.say) || (trick === "old" && s.topic === "history") || !!TOO_CLOSE[trick]?.test([s.say, s.punch, s.story].join(" "));
 
 /**
  * Three stories side by side, one of them a lie of this kind: one you haven't met if there's one left, and
@@ -53,7 +61,7 @@ export function lineUp(deck: Deck, trick: Trick, how: Picking): LineUp | null {
   const cost = (s: Claim) => Math.abs(soundsLike(s) - soundsLike(after)) + (passes(s) ? 0 : COST.odd) + (met[s.id] ? COST.met : soon?.has(s.id) ? COST.soon : 0) + rand() * COST.luck;
   const near = deck.claims
     // (Never the lie's own story told as it really goes.)
-    .filter((s) => s.troo && s.id !== after.id && !aboutFakes(s) && s.say.length <= LONGEST && inSeason(s, month) && !spoils(s, soon))
+    .filter((s) => s.troo && s.id !== after.id && !tooClose(s, trick) && s.say.length <= LONGEST && inSeason(s, month) && !spoils(s, soon))
     .map((s) => ({ s, cost: cost(s) }))
     .sort((a, b) => a.cost - b.cost)
     .map((x) => x.s);

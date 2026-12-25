@@ -112,7 +112,7 @@ export function Looks({ l, still, progress, today, onHunt, onWear, onSeen, onHom
               <Text maxFontSizeMultiplier={1.15} style={[styles.line, { color: "#ffffff" }]}>
                 {toEarn(look, progress)}
               </Text>
-              {look.trick ? <Text maxFontSizeMultiplier={1.15} style={styles.tip}>{TRICKS[look.trick].tip}</Text> : p.goal > 1 ? <View style={{ marginTop: 9 }}><Dots have={p.have} goal={p.goal} /></View> : null}
+              {look.trick ? <TipOf trick={look.trick} /> : p.goal > 1 ? <View style={{ marginTop: 9 }}><Dots have={p.have} goal={p.goal} /></View> : null}
             </>
           ) : (
             <>
@@ -120,10 +120,7 @@ export function Looks({ l, still, progress, today, onHunt, onWear, onSeen, onHom
                 {look?.line ?? "A classic. Goes with everything."}
               </Text>
               {look?.trick ? (
-                <Text maxFontSizeMultiplier={1.15} style={styles.tip}>
-                  <Text style={{ color: mix(N.hue.violet, "#ffffff", 0.45), fontWeight: "800" }}>{TRICKS[look.trick].name}: </Text>
-                  {TRICKS[look.trick].tip}
-                </Text>
+                <TipOf trick={look.trick} />
               ) : look ? (
                 <Text maxFontSizeMultiplier={1.15} style={styles.tip}>
                   {look.how}
@@ -159,6 +156,14 @@ export function Stage({ x, y, wide, color }: { x: number; y: number; wide: numbe
     </View>
   );
 }
+
+/** How the trick that earns a look works, after its name: the tip goes on from there. */
+const TipOf = ({ trick }: { trick: Trick }) => (
+  <Text maxFontSizeMultiplier={1.15} style={styles.tip}>
+    <Text style={{ color: mix(N.hue.violet, "#ffffff", 0.45), fontWeight: "800" }}>{TRICKS[trick].name}: </Text>
+    {TRICKS[trick].tip}
+  </Text>
+);
 
 /** One of them, small: worn (✓), there to wear, or only its shape with how far along it is. */
 const Tile = memo(function Tile({ look, size, earned, here, have, goal, on, picked, onPick }: { look: Look | null; size: number; earned: boolean; /** Earned, or this season's. */ here: boolean; have: number; goal: number; on: boolean; picked: boolean; onPick(id: LookId | null, earned: boolean, here: boolean): void }) {

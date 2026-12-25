@@ -97,7 +97,8 @@ describe("Troolies' built-in stories", () => {
   it("tells what's behind the two true ones, and owns up to a lie it made up itself", () => {
     // The lie's own story is the punch line and the story, so a note on it would be told twice.
     expect(BUILT_IN.trios.filter((s) => s.says.some((x) => x.lie && x.note)).map((s) => s.id)).toEqual([]);
-    expect(BUILT_IN.trios.filter((s) => !s.says.some((x) => x.note)).map((s) => s.id)).toEqual([]);
+    // Pop a true one, and what's told first is the story behind that one: each of them has one.
+    expect(BUILT_IN.trios.filter((s) => s.says.some((x) => !x.lie && !x.note)).map((s) => s.id)).toEqual([]);
     expect([...BUILT_IN.trios, ...BUILT_IN.claims].filter((s) => s.ours && s.trick === "scam").map((s) => s.id)).toEqual([]);
   });
 

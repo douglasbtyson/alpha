@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BUILT_IN, storiesOf } from "../src/lib/troolies/deck";
 import { seeded } from "../src/lib/stars";
 import { SCORE } from "../src/lib/troolies/game";
-import { afterHunt, lineUp, type LineUp } from "../src/lib/troolies/hunt";
+import { afterHunt, lineUp, tooClose, type LineUp } from "../src/lib/troolies/hunt";
 import { answerText, askText } from "../src/lib/troolies/share";
 import { lookFor, newLooks } from "../src/lib/troolies/looks";
 import { EMPTY, type Progress } from "../src/lib/troolies/progress";
@@ -60,6 +60,14 @@ describe("the hunt", () => {
   });
   it("never stands a true story about a fake next to the fake you're after", () => {
     for (const trick of ["ai", "swapped", "madeup"] as const) for (const { beside } of many(trick)) for (const s of beside) expect(s.say).not.toMatch(/\bfake|made with AI|exist/i);
+    // One that's of the kind itself, in a way, would make a good answer a wrong one.
+    const close = { swapped: ["lincoln-borrowed-body"], ai: ["ai-singer-number-one-2026", "frog-police-officer"], joke: ["gravity-radio-prank", "kfc-chicken-toothpaste"], madeup: ["haagen-dazs-denmark"], old: ["copper-complaint"] } as const;
+    for (const [trick, ids] of Object.entries(close) as [Trick, readonly string[]][]) {
+      for (const id of ids) expect(tooClose(BUILT_IN.claims.find((s) => s.id === id)!, trick), id).toBe(true);
+      for (const { beside } of many(trick)) for (const s of beside) expect(tooClose(s, trick), `${trick}: ${s.id}`).toBe(false);
+      // And there are enough left to stand in.
+      expect(BUILT_IN.claims.filter((s) => s.troo && s.say.length <= 84 && !tooClose(s, trick)).length, trick).toBeGreaterThan(50);
+    }
   });
   it("picks true ones that could pass for it", () => {
     const claims = (trick: Trick) => many(trick).filter((x) => x.trio.sign);

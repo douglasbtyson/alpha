@@ -18,7 +18,6 @@ import { Twinkles } from "./GoldStar";
 import { Flames, HEAT, Tail } from "./Heat";
 import { GOLD, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, TROO, WON, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useLater } from "./motion";
-import { Lamp } from "./Night";
 import { Oo, ooWidth, useWorn } from "./Oo";
 import { Poke } from "./Poke";
 import { Portal } from "./Portal";
@@ -37,7 +36,7 @@ type Phase = "ask" | "fly" | "hit" | "told";
  * ask Oo, who whispers which it is for half the points, and may be bluffing (Whisper.tsx). Get it wrong
  * and the portal spits the bubble back.
  */
-export function ClaimRound({ story, l, still, hint, last, star, newStar, lastStar, starPays, starWas, onStar, heat, planet, dark, early, rematch: again, had, ask, newAsk, onAsk, tip, knows, onAnswer, onShake, onDone }: RoundProps<Claim>) {
+export function ClaimRound({ story, l, still, hint, last, star, newStar, lastStar, starPays, starWas, onStar, heat, planet, gloom, early, rematch: again, had, ask, newAsk, onAsk, tip, knows, onAnswer, onShake, onDone }: RoundProps<Claim>) {
   const loaded = useSciFi();
   const later = useLater();
   const [phase, setPhase] = useState<Phase>("ask");
@@ -184,7 +183,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
           left: at.x - p.size / 2,
           top: at.y - p.size / 2,
           // In the dark they only glimmer, until one is right.
-          opacity: result ? from01(after, dark ? 0.5 : 1, truth ? 1 : 0.22) : dark ? 0.5 : 1,
+          opacity: result ? from01(after, 1 - gloom / 2, truth ? 1 : 0.22) : 1 - gloom / 2,
           transform: [
             { scale: Animated.multiply(from01(portalsIn, 0.1, 1, true), result ? after.interpolate({ inputRange: [0, 0.3, 1], outputRange: [1, chosen && result.ok ? 1.22 : 1, truth ? 1.08 : 0.9] }) : 1) },
             { scale: chosen && !result?.ok ? from01(chew, 1, 1.3, true) : 1 },
@@ -214,7 +213,6 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
       {portal(-1)}
       {portal(1)}
 
-      {dark ? <Lamp l={l} y={l.claim.y} h={l.claim.h} /> : null}
       <View pointerEvents="box-none" style={{ position: "absolute", left: l.left + 18, width: l.cw - 36, top: l.claim.y - 40, height: l.claim.h + 40, justifyContent: "center" }}>
         <Animated.View pointerEvents="box-none" style={{ transform: [{ scaleX: from01(turned, 1, 0.02) }] }}>
           {/* Oo, peeking over the glass. */}
@@ -228,7 +226,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
             </Poke>
           </View>
           <View pointerEvents="none">
-            <Pane color={result ? (result.ok ? WON : LOST) : golden ? GOLD : N.hue.sky} lean={lean} pad={l.small ? 16 : 20} strong={dark}>
+            <Pane color={result ? (result.ok ? WON : LOST) : golden ? GOLD : N.hue.sky} lean={lean} pad={l.small ? 16 : 20} strong={gloom > 0.5}>
               {/* (Its topic isn't said: "AI" over a claim about a photo all but gives the answer away.) */}
               {story.fresh || rematch ? (
                 <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4), rematch ? { color: LOST } : null]}>

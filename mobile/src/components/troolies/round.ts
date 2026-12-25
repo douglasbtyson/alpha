@@ -34,8 +34,8 @@ export interface RoundProps<S extends Story> {
   heat: number;
   /** The planet it's on, if it's on one. */
   planet: PlanetId | null;
-  /** It's dark as this stop begins, with all three spheres out, and Oo lights the way. */
-  dark: boolean;
+  /** How dark it is as this stop begins, 0 to 1: all the way with every sphere out, while Oo lights the way. */
+  gloom: number;
   /** One of your first flights: what's going on is still explained. */
   early: boolean;
   /** When it fooled you ("on Dec 28"), if you haven't won it back since. */
