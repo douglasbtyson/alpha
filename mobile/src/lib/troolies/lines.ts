@@ -58,7 +58,7 @@ export const LINES = {
   firm: ["You said so. Twice.", "Same answer. Same smile.", "Not one wobble.", "Asked twice, right twice.", "Said it. Meant it."],
   turned: ["Second thoughts win.", "Good U-turn.", "Changed your mind. Phew."],
   unmoved: ["DIDN’T BLINK", "ROCK SOLID", "STOOD FIRM", "UNSHAKEN", "ICE COLD"],
-  unmovedOo: ["Fine. You knew.", "Not even a twitch.", "OK, you’re good.", "You’re no fun.", "It was worth a try."],
+  unmovedOo: ["Fine. You knew.", "And I asked so nicely.", "OK, you’re good.", "You’re no fun.", "It was worth a try."],
   stubborn: ["SO SURE", "SURE, HUH?", "TOO SURE"],
   stubbornOo: ["I did ask.", "Sure isn’t always right.", "So sure. So wrong.", "You had a second chance."],
   rescued: ["NICE SAVE", "CLOSE CALL", "PHEW", "GOOD SWITCH"],

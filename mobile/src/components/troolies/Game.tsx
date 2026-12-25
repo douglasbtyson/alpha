@@ -12,6 +12,7 @@ import { billing } from "../../lib/troolies/lines";
 import { dressed, type LookId } from "../../lib/troolies/looks";
 import { afterFlight, afterRush, afterStop, givenUp, landLeft, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
 import { nowAt } from "../../lib/troolies/snag";
+import { hasFireworks } from "../../lib/troolies/special";
 import { currentProgress, keepProgress, loadProgress, useProgress } from "../../lib/troolies/store";
 import { useToday } from "../../lib/troolies/useToday";
 import { dealFaceOff } from "../../lib/troolies/faceoff";
@@ -22,6 +23,7 @@ import { ACT, Act } from "./Act";
 import type { Next } from "./Coming";
 import { feel } from "./feel";
 import { FaceOff } from "./FaceOff";
+import { Fireworks } from "./Fireworks";
 import { Flight } from "./Flight";
 import { Home } from "./Home";
 import { Hunt } from "./Hunt";
@@ -360,6 +362,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   return (
     <View style={StyleSheet.absoluteFill}>
       <WarpSky ref={sky} w={w} h={h} far={l.far} mood={mood} still={still} />
+      {hasFireworks(today) && !still && (place.name === "home" || place.name === "landing") ? <Fireworks key={`${today} ${n}`} w={w} h={h} going={leaving || left} /> : null}
       <Animated.View
         style={[
           StyleSheet.absoluteFill,

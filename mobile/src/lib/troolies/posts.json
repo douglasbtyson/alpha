@@ -115,7 +115,7 @@
   "moon-melon": {
     "who": { "text": "Fruit Facts", "at": "@fruit-facts", "face": "🍓", "oo": "Fruit has facts. So far, so good." },
     "when": { "text": "4h", "oo": "Four hours. Still ripe." },
-    "open": { "text": "It changes flavor AFTER you swallow!", "oo": "After? Who’s checking?", "fishy": true },
+    "open": { "text": "It changes flavor AFTER you swallow!", "oo": "After? Then how would you know?", "fishy": true },
     "rumor": "Japan’s MOON MELON is bright blue inside!",
     "push": { "text": "Nature is amazing. 💙", "oo": "It is. It came up with the platypus." },
     "place": "indoors",

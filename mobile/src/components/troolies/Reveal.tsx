@@ -276,6 +276,7 @@ export function Reveal({
     setRestH(0);
   }, [measured, short, open, smallest]);
   const [toRead, setToRead] = useState(true);
+  const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     if (tall) page.current?.flashScrollIndicators?.();
   }, [tall]);
@@ -314,7 +315,7 @@ export function Reveal({
             <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityLabel={[you, truth?.text, word, points > 0 ? `${commas(points)} points.` : null, says ? `Oo says: ${says}` : null].filter(Boolean).join(" ")} style={{ color: N.text, fontSize: 15.5, fontWeight: "700" }}>
               {you ? `${you} ` : null}
               {truth ? <Text style={{ color: truth.troo ? TROO : LIE, fontWeight: "900" }}>{truth.text} </Text> : null}
-              {word}
+              {word ? unstranded(word) : null}
               {/* (In the same text as the words, and held to the last of them, so it's never on a line of its own.) */}
               {points > 0 ? <Text style={[sciFi(loaded, 0.6), { color: GOLD, fontSize: 14 }]}>{`${you || truth || word ? "\u00a0\u00a0" : ""}+${numerals(points, loaded)}`}</Text> : null}
             </Text>
@@ -338,7 +339,11 @@ export function Reveal({
               indicatorStyle="white"
               // Only on the smallest iPhones, with larger text, or with everything folded out, is it taller than its glass: it scrolls then, and the arrow says so.
               scrollEnabled={tall}
-              onScroll={(e) => setToRead(e.nativeEvent.contentOffset.y + e.nativeEvent.layoutMeasurement.height < e.nativeEvent.contentSize.height - 12)}
+              onScroll={(e) => {
+                const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
+                setToRead(contentOffset.y + layoutMeasurement.height < contentSize.height - 12);
+                setScrolled(contentOffset.y > 6);
+              }}
               scrollEventThrottle={64}
               bounces={false}
             >
@@ -422,6 +427,8 @@ export function Reveal({
                 </View>
               </Animated.View>
             </ScrollView>
+            {/* (What has been scrolled up goes out of sight softly, not cut through a line of words.) */}
+            {tall && scrolled ? <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, height: 28, backgroundImage: `linear-gradient(180deg, ${glass} 12%, ${withAlpha(glass, 0)} 100%)` }} /> : null}
           </View>
         </Pane>
         {tall && toRead ? <MoreBelow still={still} tale={tale} color={color} /> : null}

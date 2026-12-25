@@ -6,6 +6,7 @@ import { capital, gapOf, sidesOf } from "../../lib/troolies/eggs";
 import { SCORE, type Outcome } from "../../lib/troolies/game";
 import { linesAt, sizeIn } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
+import { unstranded } from "../../lib/troolies/quotes";
 import { fitted } from "../../lib/troolies/looks";
 import type { Eggs, Thing } from "../../lib/troolies/types";
 import { Burst } from "./Burst";
@@ -19,6 +20,9 @@ import { Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { Poke } from "./Poke";
 import { Reveal } from "./Reveal";
 import { seedOfId, type RoundProps } from "./round";
+
+/** A thing's name on its egg's plate: its last word never alone on a line. */
+const named = (name: string) => unstranded(capital(name));
 
 /** How long both stay hatched before the story's told, and from when a touch goes on sooner (ms). With Reduce Motion nothing shakes, and it's quicker. */
 const SHOWN = { ms: 1500, touch: 450, stillAt: 380, stillNext: 520 };
@@ -62,7 +66,7 @@ export function EggRound({ story, l, still, hint, last, locked, onLock, gone, on
     const top = headTop + headH + (l.small ? 4 : 10);
     const room = l.next.y + l.next.h - (l.small ? 12 : 20) - top;
     const pad = l.small ? 9 : 11;
-    const names = sides.map((s) => capital(s.name));
+    const names = sides.map((s) => named(s.name));
     const size = Math.min(...names.map((s) => sizeIn(s, wide - 2 * pad - 2, (l.small ? 4 : 4.2) * 18 * LEAD, l.small ? SIZES.small : SIZES.large, LEAD)));
     const plate = Math.max(...names.map((s) => linesAt(s, wide - 2 * pad - 2, size))) * size * LEAD + 2 * pad;
     // (Over each egg there's room for what's in it to jump up into.)
@@ -222,7 +226,7 @@ function Perch({ thing, nth, fit, still, state, tint, mine, rest, disabled, onLo
           <Pane color={mine ?? color} strong={mine !== null} pad={0} radius={16} depth={16} solid={0.82} style={StyleSheet.absoluteFill} />
           <View style={[StyleSheet.absoluteFill, { justifyContent: "center", paddingHorizontal: pad, opacity: rest && state === "shaking" ? 0.75 : 1 }]}>
             <Text allowFontScaling={false} style={{ color: "#ffffff", fontSize: size, lineHeight: size * LEAD, fontWeight: "800", textAlign: "center" }}>
-              {capital(thing.name)}
+              {named(thing.name)}
             </Text>
           </View>
           {mine ? (

@@ -104,7 +104,7 @@ export function Score({ score, times, next, over, still, ms }: { score: number; 
         </Text>
       </Animated.View>
       {/* (Not there at all when it says nothing, so the score is level with the ✕ and the spheres.) */}
-      <Animated.View style={{ alignItems: "flex-end", display: times > 1 && !over ? "flex" : "none", transform: [{ translateX: from01(up, 0, -22, true) }, { scale: from01(up, 1, 1.75, true) }] }}>
+      <Animated.View style={{ alignItems: "flex-end", display: times > 1 && !over ? "flex" : "none", transform: [{ translateX: from01(up, 0, -16, true) }, { scale: from01(up, 1, 1.35, true) }] }}>
         <Text allowFontScaling={false} accessibilityLabel={next ? `Next one, times ${times}` : `Times ${times} points`} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 11, marginTop: 1 }]}>
           {zeros(next ? `NEXT ONE ×${times}` : `×${times} POINTS`, loaded)}
         </Text>

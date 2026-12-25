@@ -42,8 +42,11 @@ export const TAGLINES: readonly string[] = [
 export const DAY_LINES: Readonly<Record<string, string>> = {
   "01-01": "Same old lies, brand-new year.",
   "02-02": "Didn’t we do this yesterday?",
+  "02-14": "Love is blind. Check anyway.",
   "02-29": "Yes, today is real.",
+  "03-14": "3.14 checks out. We checked.",
   "04-01": "Trust nobody. Especially today.",
+  "07-04": "Those are real fireworks. Enjoy.",
   "10-31": "Some lies wear costumes.",
   "12-24": "Someone’s checking it twice.",
   "12-25": "Someone’s checking it twice.",

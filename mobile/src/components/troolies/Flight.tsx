@@ -23,7 +23,7 @@ import { EggRound } from "./EggRound";
 import { FibRound } from "./FibRound";
 import { FishyRound } from "./FishyRound";
 import { Hud, type Note } from "./Hud";
-import { GOLD, sciFi, numerals } from "./look";
+import { GOLD, sciFi, numerals, zeros } from "./look";
 import { glide, useArrive, useLater } from "./motion";
 import { Lamp, Night } from "./Night";
 import { OoDressing, OoVoice, asItCame } from "./Oo";
@@ -381,7 +381,7 @@ export function Points({ points, times, also = [], x, y, to, still }: { points: 
         </Text>
         {also.map((what) => (
           <Text key={what} allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 13 }]}>
-            {what}
+            {zeros(what, loaded)}
           </Text>
         ))}
         {times > 1 ? (

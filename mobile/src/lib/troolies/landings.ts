@@ -37,6 +37,16 @@ export const LANDINGS = {
   dark: ["The lies flew well today. Now you know their moves.", "You crashed, but you crashed informed.", "That wasn’t a crash. It was a surprise landing.", "The ship’s a mess. Your brain is fuller.", "The stories won. To be fair, they cheated.", "Everybody walked away, and knows more now.", "The ship will buff out. Probably."],
 } as const satisfies Record<string, readonly string[]>;
 
+/** A few days have one of their own (month and day), for any flight but a perfect one. */
+export const DAY_LANDINGS: Readonly<Record<string, string>> = {
+  "01-01": "First flight of the year. A few hundred to go.",
+  "02-02": "Haven’t we landed this one before?",
+  "07-04": "The fireworks are for you. Mostly.",
+  "10-31": "The lies can take their costumes off now.",
+  "12-24": "Landed. Careful, there’s other traffic tonight.",
+  "12-31": "Last flight of the year. Oo demands a nap.",
+};
+
 type Way = keyof typeof LANDINGS;
 
 /** What's true of a flight that's worth a line: the most telling, or how many lights it landed with. */
@@ -66,6 +76,8 @@ export function waysOf(run: Run): Way[] {
 /** One line on how a flight went, your `nth`. */
 export function landingLine(run: Run, nth: number): string {
   const ways = waysOf(run);
+  const own = run.mode === "daily" && ways[0] !== "perfect" && DAY_LANDINGS[run.day.slice(5)];
+  if (own) return own;
   const lines = LANDINGS[ways[nth % ways.length]!];
   return lines[nth % lines.length]!;
 }

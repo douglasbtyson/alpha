@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { Animated, Easing, Pressable, Share, StyleSheet, Text, View, type HostInstance, type ScrollViewInstance } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
@@ -10,10 +10,12 @@ import { LIGHTER, inTwo, type Layout } from "../../lib/troolies/layout";
 import { lookProgress, newLooks, nextLook, toEarn } from "../../lib/troolies/looks";
 import { rankOf, streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas, flightText } from "../../lib/troolies/share";
+import { isFoolsDay } from "../../lib/troolies/special";
 import { TOPICS } from "../../lib/troolies/tricks";
 import type { Story, Topic, Trick } from "../../lib/troolies/types";
 import { IN_A_ROW, bestOn, perfectRun } from "../../lib/troolies/week";
 import { ACT } from "./Act";
+import { AprilFools } from "./AprilFools";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { COMING_H, Coming, type Next } from "./Coming";
@@ -23,10 +25,10 @@ import { GlassButton, Pane } from "./Glass";
 import { Close } from "./Hud";
 import { HuntPill } from "./HuntPill";
 import { GOLD, LOCKED, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, ball, burnt, girth, glowText, numerals, sciFi, useGrown } from "./look";
-import { bounce, from01, glide, useArrive, useLater, useRolling } from "./motion";
+import { from01, glide, useArrive, useLater, useRolling } from "./motion";
 import { Dots, NewLooks } from "./NewLooks";
 import { Oo, ooWidth, upOf } from "./Oo";
-import { Pilot } from "./Pilot";
+import { Down, Pilot, landingAt } from "./Pilot";
 import { RankBar } from "./RankBar";
 import { GotYou, StoryRow } from "./StoryRow";
 import { BottomFade, TopFade, slowly, useBringUp, useScrolled } from "./TopFade";
@@ -39,6 +41,13 @@ const MORE_FROM = 3;
 /** How near your best a flight comes (as a share of it) for the landing to say so: further off, it's only rubbing it in. */
 const CLOSE = 0.12;
 
+/** The landing, and on April 1 a joke in front of it, unless the flight really did crash. */
+export function Landing(props: ComponentProps<typeof Landed>) {
+  const { l, still, run, again } = props;
+  const [fooling, setFooling] = useState(() => run.mode === "daily" && !again && isFoolsDay(run.day) && spheresLit(run) > 0);
+  return fooling ? <AprilFools l={l} still={still} stops={run.stops.length} onDone={() => setFooling(false)} /> : <Landed {...props} />;
+}
+
 /**
  * The landing: how the flight went, and why to fly again. Oo comes down on the word over it all, and
  * takes a bow after a perfect flight. The lights still on pay out one by one and the score settles,
@@ -48,7 +57,7 @@ const CLOSE = 0.12;
  * stay put along the bottom, and after a day's flight tomorrow's planet over them: that one ends at home,
  * where tomorrow's is waiting, and a free one can go straight on to another.
  */
-export function Landing({
+function Landed({
   l,
   still: calm,
   run,
@@ -152,12 +161,8 @@ export function Landing({
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const share = () => void Share.share({ message: flightText(run) }).catch(() => {});
-  const orb = l.small ? 46 : 56;
-  const wide = l.cw - 48;
+  const { headY, pilot, orb, wide } = landingAt(l);
   const grown = useGrown();
-  // Oo stands on the word, with room for a hat under the iPhone's own corner of the screen.
-  const pilot = l.small ? { eye: 28, room: 16 } : { eye: 40, room: 27 };
-  const headY = l.hud.y + (l.small ? 46 : 64);
   const mark = there || before.best.flight;
   const short = mark - total;
   const yours = there ? `your best ${day}` : "your best";
@@ -290,15 +295,6 @@ export function Landing({
       <Close l={l} label="Back to the start" onPress={onHome} />
     </View>
   );
-}
-
-/** The word over it all, coming down: a crash hits hard, and stays crooked. */
-function Down({ crashed, still, children }: { crashed: boolean; still: boolean; children: React.ReactNode }) {
-  const v = useRef(new Animated.Value(still ? 1 : 0)).current;
-  useEffect(() => {
-    if (!still) bounce(v, 1, crashed ? 3 : 7, crashed ? 120 : 60).start();
-  }, [v, crashed, still]);
-  return <Animated.View style={{ opacity: from01(v, 0, 1), transform: [{ translateY: from01(v, crashed ? -120 : -34, 0, true) }, { rotate: crashed ? v.interpolate({ inputRange: [0, 1], outputRange: ["16deg", "-4deg"] }) : "0deg" }] }}>{children}</Animated.View>;
 }
 
 /** The pictures of what was flown past: how big at most, and how far apart (points). */

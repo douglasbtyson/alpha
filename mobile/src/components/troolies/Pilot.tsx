@@ -1,12 +1,25 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Animated, Easing, View } from "react-native";
 import { withAlpha } from "../../lib/glass";
+import type { Layout } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
 import { bounce, from01, glide, useTurn } from "./motion";
 import { Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { Poke } from "./Poke";
 
 export type Landed = "landed" | "perfect" | "crashed";
+
+/** Where the word over a landing is, how big Oo is that stands on it (with room for a hat under the iPhone's own corner of the screen) and the lights under it, and how wide it all is. */
+export const landingAt = (l: Layout) => ({ headY: l.hud.y + (l.small ? 46 : 64), pilot: l.small ? { eye: 28, room: 16 } : { eye: 40, room: 27 }, orb: l.small ? 46 : 56, wide: l.cw - 48 });
+
+/** The word over a landing, coming down: a crash hits hard, and stays crooked. */
+export function Down({ crashed, still, children }: { crashed: boolean; still: boolean; children: React.ReactNode }) {
+  const v = useRef(new Animated.Value(still ? 1 : 0)).current;
+  useEffect(() => {
+    if (!still) bounce(v, 1, crashed ? 3 : 7, crashed ? 120 : 60).start();
+  }, [v, crashed, still]);
+  return <Animated.View style={{ opacity: from01(v, 0, 1), transform: [{ translateY: from01(v, crashed ? -120 : -34, 0, true) }, { rotate: crashed ? v.interpolate({ inputRange: [0, 1], outputRange: ["16deg", "-4deg"] }) : "0deg" }] }}>{children}</Animated.View>;
+}
 
 /** When Oo comes down (ms), how long a bow takes each way, and how far it's thrown over in a crash. */
 const DOWN = { at: 260, bowMs: 270, tilt: 13 };

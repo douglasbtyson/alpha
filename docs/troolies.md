@@ -301,6 +301,13 @@ or out into open space (`freePlanet`). The names, routes and what's said of each
 changes is a few short functions in `game.ts` (`starsOn`, `relightAfter`, `startRun`, `tipsFor`).
 Flying on all seven days earns Oo a ring like Saturn's.
 
+**A few days of the year have something of their own** (`special.ts`), and nothing says so beforehand: fireworks
+behind the title screen and the landing on New Year's Eve, New Year's Day and July 4 (`Fireworks.tsx`; not with Reduce
+Motion); a hat for the holidays and one for New Year's (`inItsDays` in `looks.ts`); and on April 1 the day's flight
+first lands in a crash with nothing right, "0 of 8 right. Nobody has ever done that before.", and owns up after three
+seconds or a tap (`AprilFools.tsx`), unless it really did crash. The joke under the title and the line at the landing
+have a few of those days too (`DAY_LINES`, `DAY_LANDINGS`: February 2 is "Haven't we landed this one before?").
+
 ## Your week
 
 A week runs from Sun Day to Saturn Day, and once it's over Oo tells you what kind of flier you were (`week.ts`,
@@ -733,6 +740,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `table.ts` | Lie to the Table: the hats, the dares, dealing the turns, the last lap, and everybody's points |
 | `faceoff.ts` | Face-Off: whose light it is, how long there is to read, which claims are dealt, where everything goes on half a phone, and what each side is told |
 | `days.ts` | Each day's planet: its name, its route, and what's said of it (what it changes is in `game.ts`) |
+| `special.ts` | The few days of the year with fireworks, and April 1 |
 | `week.ts` | Your week: what's kept of it, the 24 kinds of flier and when each is so, and what there is to beat on each planet |
 | `progress.ts`, `store.ts` | What's kept on the iPhone, and keeping it |
 | `fresh.ts`, `useFresh.ts` | This week's stories from the server |
@@ -763,6 +771,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `flick.ts`, `Heat.tsx`, `GoldStar.tsx`, `StarBadge.tsx`, `Whisper.tsx`, `Poke.tsx` | Throwing the bubble, how it burns on a streak, the star, asking Oo (and Oo asking you), and poking Oo |
 | `Reveal.tsx`, `Scene.tsx`, `RealPicture.tsx`, `photos.ts` | The answer card: the picture it opens on, the punch line and the true story; and its photo up close |
 | `Landing.tsx`, `Pilot.tsx`, `HuntPill.tsx`, `StoryRow.tsx`, `Stump.tsx` | The landing, Oo on it, "hunt one", a story in a list, and "Stump a friend" |
+| `Fireworks.tsx`, `AprilFools.tsx` | The days with something of their own |
 | `Week.tsx` | Your week, as it's told |
 | `Where.tsx`, `Hunt.tsx` | Where a free flight goes, and a hunt |
 | `Rush.tsx`, `RushEnd.tsx`, `clock.ts`, `MySky.tsx`, `Drawing.tsx`, `Looks.tsx` | Rush, its end and its clock, My Sky and the pictures in it, and Oo's looks |
@@ -986,6 +995,14 @@ careful, found all 96 clues, unsure on nine posts. The other, half distracted, f
 all three on 27 posts with two taps more. What they called unfair was something that smelled as much as the clues did, and
 thirteen posts were changed for it. Favorites: the head from Easter Island at Stonehenge, the cookie for a moon, "TOP SECRET!
 Please share!", and "Send flowers. Or crypto."
+
+**Somebody in their third week** (23) flew three days with a Smells Fishy each: 8, 9 and 8 out of 10, and every stop right.
+The new stop has "the funniest writing and the least doubt": fourth of the eight for them, best where two parts of a post have
+to be held against each other (a calendar on July and a "This February"), and right at three a week. "You sure?" rattled them
+into nearly switching. What they'd change first was The Big One: five of the twelve questions they had answered themselves,
+because nobody would pick "A sheepdog chased them" or "Neil Armstrong's attic", so betting on one was rarely a bet. The nine
+silliest wrong answers are ones somebody might believe now ("A fox was after them", "The Smithsonian's basement"). A wrong
+answer has to be a good story, and one worth picking.
 
 ## Open questions and ideas
 

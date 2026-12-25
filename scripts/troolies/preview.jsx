@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
   day: { flex: 1, alignItems: "center", paddingTop: 9, paddingBottom: 6, borderRadius: 12, borderWidth: 1, borderColor: "transparent" },
   chosen: { borderColor: "rgba(94, 234, 212, 0.7)", backgroundColor: "rgba(94, 234, 212, 0.1)" },
   dayName: { color: "#cbd5e1", fontSize: 11, fontWeight: "600", marginTop: 7 },
-  shared: { position: "absolute", bottom: 34, alignSelf: "center", width: "88%", maxWidth: 380, paddingHorizontal: 18, paddingVertical: 13, borderRadius: 18, backgroundColor: "rgba(15, 23, 42, 0.97)", borderWidth: 1, borderColor: "rgba(94, 234, 212, 0.6)" },
+  shared: { position: "absolute", bottom: 34, alignSelf: "center", width: "88%", maxWidth: 380, paddingHorizontal: 18, paddingVertical: 13, borderRadius: 18, backgroundColor: "rgb(15, 23, 42)", borderWidth: 1, borderColor: "rgba(94, 234, 212, 0.6)" },
   sharedTitle: { color: "#5eead4", fontSize: 15, fontWeight: "700" },
   sharedWords: { color: "#e6ebf5", fontSize: 14.5, lineHeight: 20, marginTop: 6 },
 });
