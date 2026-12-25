@@ -189,7 +189,10 @@ const play = {
   },
 };
 
-/** Lie to the Table with `people` at it: everybody lies when it's their turn, and more or fewer fall for it. */
+/**
+ * Lie to the Table with `people` at it: everybody reads their three, more or fewer fall for the lie, the
+ * dare is done every other time, and in the last lap they make something up about themselves.
+ */
 async function table(people) {
   await tap(/^Lie to the Table/);
   await until((t) => /PICK A HAT/.test(t));
@@ -199,40 +202,62 @@ async function table(people) {
   await wait(300);
   await shot("table-hats");
   await press(/^DEAL/);
+  // (A button that goes on doesn't take a tap at once: the last one may have been meant for the screen before.)
+  const go = async (says, ready = 1100) => {
+    if (!(await until((t) => t.includes(says)))) throw new Error(`${says} never came`);
+    await wait(ready);
+    await press(says);
+  };
   for (let turn = 0; turn < 24; turn++) {
-    if (!(await until((t) => /THAT’S ME/.test(t)))) throw new Error("the phone never went on");
-    await wait(700);
+    await until((t) => /THAT’S ME/.test(t));
+    await wait(900);
     await shot("table-pass");
-    await press("THAT’S ME");
-    await until((t) => /HOLD TO SEE IT/.test(t));
-    await wait(700);
-    const see = await page.getByLabel(/^Hold to see/).last().boundingBox({ timeout: 3000 });
-    await page.mouse.move(see.x + see.width / 2, see.y + see.height / 2);
-    await page.mouse.down();
-    await wait(300);
-    await shot("table-peek");
-    await page.mouse.up();
-    await press("TIME TO VOTE");
-    await until((t) => /FINGERS UP/.test(t));
-    await shot("table-vote");
-    await press("BURN THE LIE");
-    await until((t) => /NOBODY DID|NOT FOOLED/.test(t));
-    const liar = turn % people;
-    for (const hat of hats.filter((_, i) => i !== liar).slice(0, turn % 3)) await tap(hat);
+    await go("THAT’S ME", 0);
+    const own = /NO SCRIPT/.test(await until((t) => /FOR YOUR EYES ONLY|NO SCRIPT/.exec(t)?.[0]));
+    const as = own ? "table-own" : "table";
+    if (own) await page.getByRole("radio").nth(turn % 4).tap({ force: true });
+    await wait(1000);
+    await shot(`${as}-secret`);
+    await go(own ? "I’M READY" : "GOT IT", 0);
+    await wait(900);
+    await shot(`${as}-read`);
+    await go("TIME TO VOTE", 2300);
+    await wait(900);
+    await shot(`${as}-vote`);
+    if (people === 2) await page.getByLabel(new RegExp(`^${1 + (turn % 3)}\\. `)).last().tap({ force: true });
+    else {
+      await go("COUNT TO THREE", 0);
+      await go("BURN THE LIE");
+    }
+    if (!(await until((t) => /NUMBER \d!|NO LIE AT ALL!/.test(t)))) throw new Error("it never burned");
+    await wait(900);
+    await shot(`${as}-burned`);
+    if (own) await go(people === 2 ? "NOW I KNOW" : "WHO GOT FOOLED?");
+    await until((t) => /WHO DIDN’T|FOOLED YOU|NOT FOOLED/.test(t));
+    await wait(1000);
+    if (people > 2) for (const hat of hats.filter((_, i) => i !== turn % people).slice(0, turn % 3)) await tap(hat);
+    if (!own && turn % 2) await press("DID IT?");
     await wait(200);
-    await shot("table-fell");
-    await press(/^(NOBODY DID|EVERYBODY DID|JUST THAT ONE|THOSE \d DID|GOT THEM|NOT FOOLED)$/);
-    const on = await until((t) => /PASS IT ON|WHO GETS THE CROWN/.exec(t)?.[0]);
-    await wait(2500);
-    await shot("table-told");
-    await press(new RegExp(on));
-    if (on !== "PASS IT ON") break;
-    await wait(600);
+    await shot(`${as}-count`);
+    await press(/^(NOBODY|ALL OF THEM|JUST THAT ONE|THOSE \d|SO WHAT’S TRUE\?|NEXT)$/);
+    if (!own) {
+      const on = await until((t) => /PASS IT ON|WHAT’S NEXT/.exec(t)?.[0]);
+      await wait(2500);
+      await shot("table-told");
+      await press(new RegExp(on));
+      if (on !== "PASS IT ON") {
+        await until((t) => /WE’RE IN/.test(t));
+        await wait(1200);
+        await shot("table-last-lap");
+        await go("WE’RE IN", 0);
+      }
+    }
+    if (await until((t) => (/THAT’S ME/.test(t) ? "on" : /THE CROWN GOES TO/.test(t) ? "over" : null)) === "over") break;
   }
-  if (!(await until((t) => /THE BIGGEST LIAR/.test(t)))) throw new Error("nobody got the crown");
+  if (!(await until((t) => /THE CROWN GOES TO/.test(t)))) throw new Error("nobody got the crown");
   await wait(2500);
   await shot("table-crown");
-  console.log(`a table of ${people}:`, (await words()).match(/Fooled [^.]*\.|An honest table[^.]*\./)?.[0]);
+  console.log(`a table of ${people}:`, (await words()).match(/THE CROWN GOES TO.*?(\d+ POINTS?( EACH)?)/)?.[1]);
 }
 
 await page.goto(String(pathToFileURL(join(folder, "index.html"))) + room);

@@ -45,6 +45,9 @@ export interface Claim extends Told {
   level: 1 | 2 | 3;
   /** When it happened, or first went around. */
   year?: number;
+  /** How likely it sounds to people who've never looked it up (0 to 100), and how much a mixed table enjoys it (1 to 5), as judged without the answer: what Lie to the Table goes by (table.ts). */
+  sounds?: number;
+  fun?: number;
 }
 
 /** Pop the Lie: one story, two true statements and one lie. */

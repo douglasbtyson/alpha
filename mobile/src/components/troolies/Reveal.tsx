@@ -69,6 +69,7 @@ export function Reveal({
   truth,
   word,
   setup,
+  sure,
   points,
   said,
   trick,
@@ -95,6 +96,8 @@ export function Reveal({
   points: number;
   /** The lie the punch line answers, over it: when it was one of several things said, and it got you. */
   setup?: string;
+  /** What `setup` was, when it wasn't a lie: it really is troo. */
+  sure?: boolean;
   /** What was said, to read again under the story: when it got you, or when the stamp and the story don't say it. */
   said?: string;
   trick?: Trick | null;
@@ -297,7 +300,7 @@ export function Reveal({
           >
             {setup ? (
               <View style={styles.setup}>
-                <TruthMark troo={false} size={18} />
+                <TruthMark troo={Boolean(sure)} size={18} />
                 <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.setupText, line(words.said, 1.31)]}>
                   {setup}
                 </Text>
@@ -466,7 +469,7 @@ const styles = StyleSheet.create({
   setupText: { flex: 1, color: N.text2 },
   said: { flex: 1, color: N.text },
   more: { position: "absolute", bottom: -9, alignSelf: "center", width: 40, height: 20, borderRadius: 10, borderWidth: 1.2, backgroundColor: "#121a33", alignItems: "center", justifyContent: "center" },
-  how: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  how: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", rowGap: 14 },
   badge: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4 },
   tip: { color: N.text2, marginTop: 6 },
   foot: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 14 },

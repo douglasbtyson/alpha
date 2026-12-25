@@ -1,0 +1,189 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { useSciFi } from "../../lib/fonts";
+import { withAlpha } from "../../lib/glass";
+import { lineWidth, wordWidth, type Layout } from "../../lib/troolies/layout";
+import { fitted } from "../../lib/troolies/looks";
+import { Called, called, crowned, mentions, type Hat, type Score } from "../../lib/troolies/table";
+import { BigType } from "./BigType";
+import { Burst } from "./Burst";
+import { feel } from "./feel";
+import { GlassButton } from "./Glass";
+import { Close } from "./Hud";
+import { Stage } from "./Looks";
+import { GOLD, LIE, N, sciFi } from "./look";
+import { from01, glide, useArrive, useLater } from "./motion";
+import { Oo, ooWidth, upOf } from "./Oo";
+import { Points, Pop, useArmed } from "./TableBits";
+
+/** Everybody has read their three: one more lap, with no script, or the crown right now. */
+export function LastLap({ l, still, hats, all, onLap, onCrown, onLeave }: { l: Layout; still: boolean; hats: readonly Hat[]; all: readonly Score[]; onLap(): void; onCrown(): void; onLeave(): void }) {
+  const loaded = useSciFi();
+  const s = l.small;
+  const rise = useArrive(still, 80, 620);
+  const rest = useArrive(still, 420, 520);
+  const armed = useArmed("lap", 1100);
+  const size = Math.min(s ? 44 : 56, (l.cw - 50) / wordWidth("NO SCRIPT"));
+  const top = l.hud.y + (s ? 58 : l.h * 0.13);
+  const point = (n: string, text: string) => (
+    <View key={n} style={{ flexDirection: "row", gap: 12, alignItems: "center", marginTop: s ? 11 : 16 }}>
+      <Text allowFontScaling={false} style={{ fontSize: s ? 24 : 28, width: 38, textAlign: "center" }}>
+        {n}
+      </Text>
+      <Text maxFontSizeMultiplier={1.1} style={{ flex: 1, color: "#ffffff", fontSize: s ? 16.5 : 18.5, lineHeight: s ? 22 : 25, fontWeight: "700" }}>
+        {text}
+      </Text>
+    </View>
+  );
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      <Close l={l} label="Leave the table" onPress={onLeave} />
+      <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 26, width: l.cw - 52, top, opacity: rise, transform: [{ translateY: from01(rise, 24, 0) }] }}>
+        <View style={{ alignItems: "center" }}>
+          <Text allowFontScaling={false} style={[sciFi(loaded, 1), { color: N.text, fontSize: s ? 15 : 17, marginBottom: s ? 4 : 8 }]}>
+            THE LAST LAP
+          </Text>
+          <BigType text="NO SCRIPT" size={size} color={GOLD} />
+        </View>
+        <View style={{ marginTop: s ? 12 : 22 }}>
+          {point("🤥", "Tell the table three things about yourself.")}
+          {point("🔥", "Make one up. Oo burns it.")}
+          {point("✌️", "Everything counts double.")}
+        </View>
+      </Animated.View>
+      <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 12, width: l.cw - 24, top: l.next.y - (s ? 138 : 176), alignItems: "center", opacity: rest }}>
+        <Points hats={hats} all={all} width={l.cw - 24} small={s} />
+      </Animated.View>
+      <Animated.View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y - (s ? 62 : 68), opacity: rest }}>
+        <GlassButton title="WE’RE IN" disabled={!armed} onPress={onLap} />
+      </Animated.View>
+      <Animated.View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y, opacity: rest }}>
+        <GlassButton title="JUST THE CROWN" quiet disabled={!armed} onPress={onCrown} />
+      </Animated.View>
+    </View>
+  );
+}
+
+/** The end of it: the crown for whoever has the most, a word on the biggest liar and on whoever believes everything, and how everybody did. */
+export function Crowned({ l, still, hats, all, onAgain, onHome }: { l: Layout; still: boolean; hats: readonly Hat[]; all: readonly Score[]; onAgain(): void; onHome(): void }) {
+  const loaded = useSciFi();
+  const later = useLater();
+  const s = l.small;
+  const kings = useMemo(() => crowned(all), [all]);
+  const { liar, trusting } = useMemo(() => mentions(all), [all]);
+  const rest = useArrive(still, still ? 0 : 1250, 620);
+  const armed = useArmed("end", 1500);
+  const drop = useRef(new Animated.Value(0)).current;
+  const [on, setOn] = useState(still);
+  useEffect(() => {
+    if (still) {
+      drop.setValue(1);
+      return;
+    }
+    glide(drop, 1, 460, Easing.in(Easing.cubic), 420).start();
+    later(() => {
+      setOn(true);
+      feel.win();
+    }, 880);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // (A crown each when they're level, however many there are.)
+  const many = kings.length;
+  const eye = Math.min((s ? 50 : 68) * (many > 1 ? 0.84 : 1), (l.cw - 30) / many / ooWidth(1.12));
+  const up = Math.max(0.2, ...kings.map((i) => upOf(hats[i]!.id)));
+  const tall = Math.ceil(hats.length / 2) * (s ? 54 : 74);
+  // (With few of you the list is short: it all sits lower on a tall phone.)
+  const top = l.hud.y + (s ? 12 : 26) + (s ? 0 : Math.max(0, Math.min(70, (l.next.y - l.hud.y - 400 - tall) * 0.45)));
+  const ooY = top + 26 + eye * up + (s ? 26 : 36);
+  const apart = Math.min((l.cw - 30) / many, ooWidth(eye) * 1.45);
+  const own = kings.map((i) => hats[i]!.name.toUpperCase());
+  const names = many === 1 ? `THE ${own[0]}` : many === hats.length && many > 2 ? "ALL OF YOU" : many > 3 ? `A ${["FOUR", "FIVE", "SIX", "SEVEN"][many - 4]}-WAY TIE` : `${own.slice(0, -1).join(", ")} & ${own.at(-1)}`;
+  const nameY = ooY + eye * 1.34;
+  const nameSize = Math.min(s ? 34 : 44, (l.cw - 40) / wordWidth(names));
+  const best = all[kings[0]!]!;
+  // (For two of you, one's the better liar and the other isn't: that's the crown.)
+  const words = [
+    liar === null ? null : { what: "Biggest liar", who: called(hats[liar]!), how: `fooled ${all[liar]!.fooled}` },
+    trusting === null ? null : { what: "Most trusting", who: called(hats[trusting]!), how: `fell for ${all[trusting]!.fell}` },
+  ].filter((x) => x !== null);
+  const wordSize = Math.min(15.5, ...words.map((x) => (l.cw - 30) / lineWidth(`${x.what}: ${x.who}, ${x.how}`)));
+  const list = nameY + nameSize * 1.3 + 32 + words.length * 22 + (s ? 10 : 24);
+  const w = (l.cw - 32 - 10) / 2;
+  const rows = Math.ceil(hats.length / 2);
+  const rowH = Math.min(s ? 46 : 66, (l.next.y - (s ? 12 : 24) - list) / rows - 8);
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      <Close l={l} label="Back to the start" onPress={onHome} />
+      <Text pointerEvents="none" allowFontScaling={false} style={[sciFi(loaded, 1), { position: "absolute", left: l.left, width: l.cw, top: top + 4, color: N.text, fontSize: s ? 13.5 : 15, textAlign: "center" }]}>
+        THE CROWN GOES TO
+      </Text>
+      {kings.map((i, k) => {
+        const x = l.cx + (k - (many - 1) / 2) * apart;
+        return (
+          <View key={i} pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Stage x={x} y={ooY + eye * 1.06} wide={ooWidth(eye) * 1.1} color={GOLD} />
+            <View style={{ position: "absolute", left: x - ooWidth(eye) / 2, top: ooY }}>
+              <Oo size={eye} still={still} wear={hats[i]!.id} mood={on ? "wink" : "calm"} />
+            </View>
+            <Animated.Text allowFontScaling={false} style={{ position: "absolute", left: x - 40, width: 80, top: ooY - eye * (upOf(hats[i]!.id) + 0.57), fontSize: Math.min(40, eye * 0.62), lineHeight: Math.min(48, eye * 0.76), textAlign: "center", opacity: drop.interpolate({ inputRange: [0, 0.2], outputRange: [0, 1], extrapolate: "clamp" }), transform: [{ translateY: from01(drop, -190, 0) }, { rotate: "-6deg" }] }}>
+              👑
+            </Animated.Text>
+          </View>
+        );
+      })}
+      {on ? <Burst x={l.cx} y={ooY + eye * 0.4} reach={s ? 190 : 230} color={GOLD} count={34} rings={3} still={still} seed={best.points * 7 + 5} ms={1500} /> : null}
+      {on ? (
+        <View pointerEvents="none" style={{ position: "absolute", left: l.left, width: l.cw, top: nameY, alignItems: "center" }}>
+          <Pop still={still}>
+            <BigType text={names} size={nameSize} color={GOLD} />
+          </Pop>
+          <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), { color: "#ffffff", fontSize: 15, lineHeight: 21, marginTop: 6, marginBottom: 5 }]}>
+            {`${best.points} ${best.points === 1 ? "POINT" : "POINTS"}${many > 1 ? " EACH" : ""}`}
+          </Text>
+          {words.map((x) => (
+            <Text key={x.what} allowFontScaling={false} numberOfLines={1} style={[styles.quiet, { fontSize: wordSize, lineHeight: 22 }]}>
+              {x.what}: <Text style={{ color: x.what === "Biggest liar" ? LIE : N.accent, fontWeight: "800" }}>{x.who}</Text>, {x.how}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+      <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 16, width: l.cw - 32, top: list, flexDirection: "row", flexWrap: "wrap", gap: 8, columnGap: 10, justifyContent: "center", opacity: rest, transform: [{ translateY: from01(rest, 18, 0) }] }}>
+        {hats.map((hat, i) => {
+          const oo = l.cw < 350 ? 0 : rowH * 0.36;
+          const fit = fitted(oo, upOf(hat.id), rowH * 0.3);
+          const me = all[i]!;
+          const top1 = kings.includes(i);
+          return (
+            <View key={hat.id} accessible accessibilityLabel={`${Called(hat)}: ${me.points} points, fooled ${me.fooled}, fell for ${me.fell || "none"}`} style={[styles.card, { width: w, height: rowH, borderColor: withAlpha(top1 ? GOLD : N.hue.sky, top1 ? 0.9 : 0.35) }]}>
+              {oo ? (
+                <View style={{ width: ooWidth(oo), height: oo, alignItems: "center", paddingTop: fit.down }}>
+                  <Oo size={fit.eye} still thick={false} wear={hat.id} />
+                </View>
+              ) : null}
+              <View style={{ flex: 1 }}>
+                <Text allowFontScaling={false} numberOfLines={1} style={{ color: "#ffffff", fontSize: Math.min(14, (w - 68 - ooWidth(oo)) / lineWidth(hat.name)), lineHeight: 18, fontWeight: "800" }}>
+                  {hat.name}
+                </Text>
+                <Text allowFontScaling={false} numberOfLines={1} style={{ color: N.text2, fontSize: 12, fontWeight: "600" }}>
+                  {`fooled ${me.fooled}`}
+                </Text>
+              </View>
+              <Text allowFontScaling={false} style={{ color: top1 ? GOLD : "#ffffff", fontSize: 23, lineHeight: 28, fontWeight: "900" }}>
+                {me.points}
+              </Text>
+            </View>
+          );
+        })}
+      </Animated.View>
+      <Animated.View style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: l.next.y, flexDirection: "row", gap: 12, opacity: rest }}>
+        <GlassButton title="FLY HOME" quiet disabled={!armed} onPress={onHome} style={{ flex: 0.8 }} />
+        <GlassButton title="PLAY AGAIN" disabled={!armed} onPress={onAgain} style={{ flex: 1 }} />
+      </Animated.View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  quiet: { color: N.text2, fontSize: 15.5, lineHeight: 21, fontWeight: "600", textAlign: "center" },
+  card: { flexDirection: "row", alignItems: "center", gap: 7, borderWidth: 1.2, borderRadius: 13, paddingLeft: 9, paddingRight: 12, backgroundColor: withAlpha("#0b1220", 0.72) },
+});
