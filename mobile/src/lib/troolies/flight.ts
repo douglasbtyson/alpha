@@ -196,9 +196,14 @@ export interface Met {
   n: number;
   ok: number;
   last: string;
+  /** The last day you answered it, when you've only been told it since (at the table, or in a Face-Off). */
+  got?: string;
   /** The last day it was right, when it has been wrong since. */
   won?: string;
 }
+
+/** The last day you answered a story yourself. */
+export const answeredOn = (m: Met): string => m.got ?? m.last;
 
 /** How long until a story you've met may come around in a day's flight as if new: next year's Christmas has this year's stories. */
 const AGAIN_DAYS = 200;
@@ -555,7 +560,7 @@ export function steered(stops: readonly Story[], deck: Deck, topic: Topic, how: 
     }
     return next;
   };
-  const put = (i: number, x: Story, next: Story[]) => {
+  const put = (x: Story, next: Story[]) => {
     out = next;
     left = left.filter((y) => !clash(x, y));
   };
@@ -570,7 +575,7 @@ export function steered(stops: readonly Story[], deck: Deck, topic: Topic, how: 
       const kinds = (s.kind === "fib" ? (["fib", "claim"] as const) : [s.kind]).map((k) => left.flatMap((x) => (x.kind === k && (!fresh || isFresh(x)) ? [{ x, next: withIt(x, i, fresh) }] : [])).filter((o) => o.next));
       const of = kinds.find((list) => list.length) ?? [];
       const one = of.find(({ x }) => x.kind === "claim" && s.kind === "claim" && x.troo === s.troo) ?? of[0];
-      if (one) put(i, one.x, one.next!);
+      if (one) put(one.x, one.next!);
     }
   };
   turn(isFresh, true);
@@ -588,7 +593,7 @@ export function steered(stops: readonly Story[], deck: Deck, topic: Topic, how: 
     });
     // (In place of something else entirely, or else of one about it that you've met.)
     const at = spots.find((s) => !s.ours) ?? spots[0];
-    if (at) put(at.i, x, at.next);
+    if (at) put(x, at.next);
   }
   turn((s) => s.topic === topic, false);
   return evened(out, how).map((s) => (s.kind === "boss" ? roundOf(s, how.met[s.id]?.n ?? 0) : s));

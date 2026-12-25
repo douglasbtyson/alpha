@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { seeded } from "../src/lib/stars";
 import { BUILT_IN } from "../src/lib/troolies/deck";
-import { DEALT, HEAD_START, LIGHTS, NUDGES, SAYS, STAKES, TIMES, across, claimNow, courtOf, dealFaceOff, endFor, gotIt, lateBy, newDuel, readingTime, saysTo, settle, stakeOf, winnerOf, type Duel, type Side } from "../src/lib/troolies/faceoff";
+import { DEALT, HEAD_START, LIGHTS, NUDGES, SAYS, STAKES, TIMES, across, claimNow, courtOf, dealFaceOff, endFor, gotIt, lateBy, newDuel, readingTime, saysTo, settle, stakeOf, whyTo, winnerOf, type Duel, type Side } from "../src/lib/troolies/faceoff";
 import { comingUp } from "../src/lib/troolies/flight";
 import { layoutFor, lineWidth, wordWidth } from "../src/lib/troolies/layout";
 import { funOf, heardAtATable, withHeard } from "../src/lib/troolies/table";
@@ -88,6 +88,19 @@ describe("a Face-Off", () => {
 
   it("tells the other one by how much they were late", () => {
     expect([lateBy(3), lateBy(124), lateBy(840)]).toEqual(["0.01 seconds late", "0.12 seconds late", "0.84 seconds late"]);
+  });
+
+  it("says to each of them why the light is whose it is", () => {
+    const lie = claims.findIndex((s) => !s.troo);
+    const at = { ...newDuel([claims[lie]!, claims[lie]!]) };
+    const right = settle(at, { side: 0, troo: false }).bouts[0]!;
+    const wrong = settle(at, { side: 0, troo: true }).bouts[0]!;
+    expect([whyTo(0, right, null), whyTo(1, right, null), whyTo(1, right, 190)]).toEqual(["You said LIE. Your light.", "They said LIE first.", "0.19 seconds late"]);
+    // (Late or not, a light you get for nothing is what counts.)
+    expect([whyTo(0, wrong, 190), whyTo(1, wrong, 190), whyTo(1, wrong, null)]).toEqual(["You said TROO. Their light.", "They said TROO. Your light.", "They said TROO. Your light."]);
+    const none = settle(at, null).bouts[0]!;
+    expect([whyTo(0, none, null), whyTo(1, none, null)]).toEqual(["Nobody slapped. Nobody’s light.", "Nobody slapped. Nobody’s light."]);
+    for (const line of [whyTo(0, wrong, null), whyTo(1, wrong, null), whyTo(0, none, null)]) expect(lineWidth(line) * 13.5, line).toBeLessThan(284);
   });
 
   it("goes again as revenge for whoever lost, and to settle it when it was a draw", () => {

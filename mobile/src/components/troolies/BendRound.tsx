@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
-import { SLIPS, bentAt, echoed, foldedUnder, howItWorks, slipOf, toldSoFar, unheard, widest } from "../../lib/troolies/bend";
+import { SLIPS, bentAt, echoed, foldedUnder, howItWorks, lieSize, slipOf, toldSoFar, unheard, widest } from "../../lib/troolies/bend";
 import { TILE, bent as said, fibSize, laidOut } from "../../lib/troolies/fib";
 import { fibPoints, type Outcome } from "../../lib/troolies/game";
-import { lineSize, wordWidth } from "../../lib/troolies/layout";
+import { capsSize, lineSize, wordWidth } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
 import { fitted } from "../../lib/troolies/looks";
 import type { Bend, Part } from "../../lib/troolies/types";
+import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
@@ -62,7 +63,7 @@ export function BendRound({ story, l, still, hint, last, locked, onLock, gone, o
   const [lines] = useState(() => ({ sold: nextOf("sold"), resold: nextOf("resold"), busted: nextOf("busted"), duped: nextOf("duped"), smug: nextOf("smug") }));
 
   const full = l.small ? 44 : 54;
-  const ooTop = l.route + (l.small ? 12 : 20);
+  const ooTop = l.route + (l.small ? 12 : 40);
   // In a hat Oo is a little smaller, to fit under the route.
   const { eye, down } = fitted(full, upOf(useWorn()), l.small ? 4 : 11);
   const headTop = ooTop + full + (l.small ? 7 : 12);
@@ -71,14 +72,16 @@ export function BendRound({ story, l, still, hint, last, locked, onLock, gone, o
   const paneW = l.cw - (l.small ? 24 : 30);
   const roomTop = headTop + headH + (l.small ? 8 : 14);
   const room = l.next.y - (l.small ? 10 : 18) - roomTop;
+  // Over the glass there's always room for a line that says how it went.
+  const over = l.small ? 24 : 32;
   const fits = useMemo(() => {
     const width = paneW - 2 * pad;
     const sides = widest(parts);
-    const size = fibSize(sides, width, room - 2 * pad, l.small ? SIZES.small : SIZES.large);
+    const size = fibSize(sides, width, room - over - 2 * pad, l.small ? SIZES.small : SIZES.large);
     const rows = laidOut(sides, width, size, true);
     return { size, rows, h: rows.length * TILE.lead * size + 2 * pad };
-  }, [parts, paneW, pad, room, l.small]);
-  const paneTop = roomTop + Math.max(0, (room - fits.h) * 0.42);
+  }, [parts, paneW, pad, room, over, l.small]);
+  const paneTop = roomTop + Math.max(over, (room - fits.h) * 0.42);
   const middle = { x: l.cx, y: paneTop + fits.h / 2 };
 
   /** Looking the other way, with a peek now and then. */
@@ -249,6 +252,8 @@ export function BendRound({ story, l, still, hint, last, locked, onLock, gone, o
   const head =
     beat === "works"
       ? { text: "THE ONE THAT WORKS", under: SLIPS[slip].nobody, color: LIE }
+      : beat === "read"
+        ? { text: "SHH. OO’S READING.", under: "Act natural.", color: COLOR }
       : caught !== null
         ? { text: "ONE MORE TRY", under: "It never forgets the odd part.", color: COLOR }
         : { text: "YOUR TURN TO LIE", under: !hint ? "Slip one lie past Oo." : bent === null ? "It’s all true. Tap a bit and fool Oo." : "Think Oo will buy that?", color: COLOR };
@@ -262,6 +267,7 @@ export function BendRound({ story, l, still, hint, last, locked, onLock, gone, o
         </Poke>
       </View>
       {speaks && words ? <Says key={words} echo={words} text={speaks.oo!} color={beat === "bought" ? WON : LOST} still={still} small={l.small} place={place} /> : <Head key={head.text} {...head} still={still} style={place} small={l.small} />}
+      {speaks ? <Went ok={beat === "bought"} l={l} top={headTop + headH} height={paneTop - headTop - headH} still={still} /> : null}
 
       <View style={{ position: "absolute", left: l.cx - paneW / 2, top: paneTop, width: paneW, height: fits.h }} pointerEvents="box-none">
         <Pane color={COLOR} pad={0} radius={22} solid={0.8} style={StyleSheet.absoluteFill} />
@@ -318,6 +324,17 @@ function Tell({ l, still, up, ready, onPress }: { l: RoundProps<Bend>["l"]; stil
   return (
     <Animated.View pointerEvents={up ? "auto" : "none"} style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y, opacity: v, transform: [{ translateY: from01(v, 20, 0) }] }}>
       <GlassButton title="TELL OO" label="Tell Oo" hint={ready ? "Tells Oo the sentence as it reads now" : "Bend a bit of the sentence first"} disabled={!ready || !up} onPress={onPress} />
+    </Animated.View>
+  );
+}
+
+/** How it went, in so many words, between what Oo says and the glass: a straight face can be hard to read. */
+function Went({ ok, l, top, height, still }: { ok: boolean; l: RoundProps<Bend>["l"]; top: number; height: number; still: boolean }) {
+  const v = useArrive(still, still ? 0 : 700, 420, true);
+  const text = ok ? "OO BOUGHT IT" : "OO’S NOT BUYING IT";
+  return (
+    <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: "absolute", left: l.left, width: l.cw, top, height, alignItems: "center", justifyContent: "center", opacity: v.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: "clamp" }), transform: [{ scale: from01(v, 0.6, 1, true) }] }}>
+      <BigType text={text} size={capsSize(text, l.cw - 60, l.small ? 17 : 22, 1.1)} color={ok ? GOLD : LOST} silent />
     </Animated.View>
   );
 }
@@ -398,6 +415,7 @@ function Tile({ part, size, side, lit, nth, still, disabled, onPress, hold }: { 
   const back = side === "caught" ? LOST : gold ? GOLD : LIE;
   const corner = { borderRadius: size * 0.4 };
   const letters = [styles.word, { fontSize: size, lineHeight: size * TILE.tall, paddingHorizontal: size * TILE.pad }];
+  const lies = { fontSize: size * lieSize(part) };
   const face = (color: string, strong: boolean, golden = false) => [
     StyleSheet.absoluteFill,
     corner,
@@ -427,12 +445,12 @@ function Tile({ part, size, side, lit, nth, still, disabled, onPress, hold }: { 
     >
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.slab, corner, { opacity: from01(flat, 1, 0), backgroundColor: gold ? GOLD_SIDE : mix(over ? back : COLOR, "#000000", 0.66), borderColor: withAlpha(mix(over ? back : COLOR, "#000000", 0.4), 0.9), transform: [{ translateY: thick }] }]} />
       <Animated.View style={style}>
-        {/* Its size: as wide as the longer of its two sides. */}
+        {/* Its size: as wide as the wider of its two sides. */}
         <View style={styles.size}>
           <Text accessible={false} allowFontScaling={false} numberOfLines={1} style={letters}>
             {part.text}
           </Text>
-          <Text accessible={false} allowFontScaling={false} numberOfLines={1} style={[letters, { height: 0 }]}>
+          <Text accessible={false} allowFontScaling={false} numberOfLines={1} style={[letters, lies, { height: 0 }]}>
             {part.fib}
           </Text>
         </View>
@@ -444,12 +462,12 @@ function Tile({ part, size, side, lit, nth, still, disabled, onPress, hold }: { 
         </Animated.View>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.middle, sides.lie]}>
           <Animated.View style={face(back, true, gold)} />
-          <Text accessible={false} allowFontScaling={false} numberOfLines={1} style={[letters, gold ? { color: INK } : null]}>
+          <Text accessible={false} allowFontScaling={false} numberOfLines={1} style={[letters, lies, gold ? { color: INK } : null]}>
             {part.fib}
           </Text>
         </Animated.View>
         {/* Oo's eyes on it. */}
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, corner, { opacity: glow, borderWidth: 2, borderColor: mix(N.accent, "#ffffff", 0.35), backgroundColor: withAlpha(N.accent, 0.16), boxShadow: `0px 0px 20px ${withAlpha(N.accent, 0.75)}` }]} />
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, corner, { opacity: glow, borderWidth: 2.5, borderColor: "#ffffff", backgroundColor: withAlpha("#ffffff", 0.14), boxShadow: `0px 0px 20px ${withAlpha("#ffffff", 0.6)}` }]} />
       </Animated.View>
     </Pressable>
   );

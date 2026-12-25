@@ -4,7 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { useKeepAwake } from "../../lib/keepAwake";
 import { holdNotice } from "../../lib/newReviews";
-import { LIGHTS, NUDGES, STAKES, TIMES, across, claimNow, courtOf, endFor, gotIt, lateBy, newDuel, readingTime, saysTo, settle, stakeOf, winnerOf, type Bout, type Duel, type Side, type Slap } from "../../lib/troolies/faceoff";
+import { LIGHTS, NUDGES, STAKES, TIMES, across, claimNow, courtOf, endFor, gotIt, newDuel, readingTime, saysTo, settle, stakeOf, whyTo, winnerOf, type Bout, type Duel, type Side, type Slap } from "../../lib/troolies/faceoff";
 import { lineSize, sizeIn, wordWidth, type Layout } from "../../lib/troolies/layout";
 import { unstranded } from "../../lib/troolies/quotes";
 import type { Claim } from "../../lib/troolies/types";
@@ -13,12 +13,9 @@ import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { Fought } from "./FaceOffEnd";
 import { feel } from "./feel";
-import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, ball, burnt, girth, glassOf, sciFi, useGrown, zeros } from "./look";
-import { bounce, from01, glide, useArrive, useLater } from "./motion";
+import { GOLD, LIE, LOST, MAX_TEXT, N, OO_INK, SIDES, TROO, ball, burnt, girth, glassOf, sciFi, useGrown, zeros } from "./look";
+import { from01, glide, useArrive, useLater } from "./motion";
 import { Oo, ooWidth, type OoMood } from "./Oo";
-
-/** Whose side is whose: blue at the phone's foot, orange across. Neither is a troo's, a lie's, a win's or a miss's. */
-const SIDES = [N.hue.sky, N.hue.orange] as const;
 
 /**
  * Where a Face-Off is: both saying that they're ready, the count, a breath before a light that could
@@ -52,7 +49,7 @@ interface Now {
   mood: OoMood;
 }
 
-/** One left partway, to go on with. */
+/** One left partway, to go on with; or one that somebody starts a light up. */
 let left: Duel | null = null;
 
 /**
@@ -96,6 +93,13 @@ export function FaceOff({ l, still, deal, onHeard, onHop, onShake, onHome }: { l
     later(() => (n === turn.current.n ? then() : undefined), ms);
   };
 
+  // While it's nobody's, Oo has an eye on each of them; then it looks at whoever it has turned to.
+  const nobodys = !(state.slap && (state.step === "held" || state.step === "told")) && !(state.step === "over" && winnerOf(state.duel) !== null);
+  const eyes = useRef({ x: new Animated.Value(0), y: new Animated.Value(0) }).current;
+  useEffect(() => {
+    glide(eyes.y, nobodys ? 0 : 0.7, still ? 1 : 260).start();
+  }, [nobodys, still, eyes]);
+
   // Oo in the middle, in half turns: even ones face the phone's foot, odd ones the far side, and in between it lies down, so it's nobody's.
   const pose = useRef({ v: new Animated.Value(0.5), at: 0.5 }).current;
   const poseAt = (at: number, ms: number = BEAT.turn, delay = 0) => {
@@ -108,9 +112,11 @@ export function FaceOff({ l, still, deal, onHeard, onHop, onShake, onHome }: { l
     return from + ((((from - side) % 2) + 2) % 2);
   };
 
-  // How awake each one's pads are (0 to 1), and when they will be.
+  // How awake each one's pads are (0 to 1), and when they will be; and the jolt they wake up with: it's the starting gun.
   const wake = useRef([new Animated.Value(0), new Animated.Value(0)] as const).current;
+  const jolt = useRef([new Animated.Value(0), new Animated.Value(0)] as const).current;
   const wakes = useRef<[number, number]>([0, 0]);
+  const rouse = (side: Side, ms: number) => Animated.sequence([glide(wake[side], 1, ms, Easing.linear), ...(still ? [] : [glide(jolt[side], 1, 75), glide(jolt[side], 0, 210)])]).start();
 
   const begin = () => {
     const next = (n: number) =>
@@ -133,12 +139,12 @@ export function FaceOff({ l, still, deal, onHeard, onHop, onShake, onHome }: { l
     const put = () => {
       const ms = readingTime(claim.say);
       wakes.current = [Date.now() + ms, Date.now() + ms];
-      for (const v of wake) {
-        v.setValue(0);
-        glide(v, 1, ms, Easing.linear).start();
+      for (const side of [0, 1] as const) {
+        wake[side].setValue(0);
+        rouse(side, ms);
       }
       to("up", { claim, slap: null, late: null, early: NEITHER, nudge: null, mood: "calm" });
-      soon(ms, feel.tick);
+      soon(ms, feel.beam);
       soon(TIMES.nudge, () => set({ nudge: duel.bouts.length % NUDGES.length, mood: "wow" }));
       soon(TIMES.nudge + 3200, () => set({ nudge: null, mood: "calm" }));
       soon(TIMES.tell, () => tell(null));
@@ -159,7 +165,7 @@ export function FaceOff({ l, still, deal, onHeard, onHop, onShake, onHome }: { l
       if (early[side]) return;
       // Too soon: that side's pads sleep a little longer.
       wakes.current[side] += TIMES.soon;
-      glide(wake[side], 1, wakes.current[side] - t, Easing.linear).start();
+      rouse(side, wakes.current[side] - t);
       set({ early: marked(early, side) });
       soon(wakes.current[side] - t, () => set({ early: marked(now.current.early, side, false) }));
       feel.grab();
@@ -223,7 +229,7 @@ export function FaceOff({ l, still, deal, onHeard, onHop, onShake, onHome }: { l
     else if (step === "told") next();
     else if (step === "over") {
       const winner = winnerOf(duel);
-      set({ duel: newDuel(deal(), winner === null || winner === undefined ? null : across(winner)) });
+      set({ duel: (left = newDuel(deal(), winner === null || winner === undefined ? null : across(winner))) });
       begin();
     }
   };
@@ -242,7 +248,7 @@ export function FaceOff({ l, still, deal, onHeard, onHop, onShake, onHome }: { l
         onAgain={() => {
           const winner = winnerOf(now.current.duel);
           onHop(1);
-          to("ready", { duel: newDuel(deal(), winner === null || winner === undefined ? null : across(winner)), claim: null, slap: null, mood: "calm" });
+          to("ready", { duel: (left = newDuel(deal(), winner === null || winner === undefined ? null : across(winner))), claim: null, slap: null, mood: "calm" });
           poseAt(Math.floor(pose.at) + 0.5).start();
         }}
         onHome={onHome}
@@ -250,8 +256,8 @@ export function FaceOff({ l, still, deal, onHeard, onHop, onShake, onHome }: { l
     );
 
   const c = courtOf(l);
-  const eye = l.small ? 32 : 42;
-  const half = (side: Side) => <Half key={side} l={l} c={c} side={side} now={state} still={still} wake={wake[side]} onSlap={(troo) => slap(side, troo)} onBoth={() => hand(side)} onDone={done} />;
+  const eye = l.small ? 26 : 36;
+  const half = (side: Side) => <Half key={side} l={l} c={c} side={side} now={state} still={still} wake={wake[side]} jolt={jolt[side]} onSlap={(troo) => slap(side, troo)} onBoth={() => hand(side)} onDone={done} />;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       {half(1)}
@@ -262,7 +268,8 @@ export function FaceOff({ l, still, deal, onHeard, onHop, onShake, onHome }: { l
           <View key={k} pointerEvents="none" style={{ position: "absolute", top: c.net / 2 - 1, height: 2, width: l.cw / 2 - ooWidth(eye) / 2 - 12, ...(k ? { right: 0 } : { left: 0 }), backgroundImage: `linear-gradient(${k ? 270 : 90}deg, ${withAlpha(N.accent, 0)} 0%, ${withAlpha(N.accent, 0.75)} 100%)` }} />
         ))}
         <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.cw / 2 - ooWidth(eye) / 2, top: c.net / 2 - eye / 2, width: ooWidth(eye), height: eye, transform: [{ rotate: pose.v.interpolate({ inputRange: [0, 2], outputRange: ["0deg", "360deg"] }) }] }}>
-          <Oo size={eye} still={still} mood={state.mood} wear={null} />
+          {/* (With a cap, or on its side it would be an 8 in glowing letters.) */}
+          <Oo size={eye} still={still} mood={state.mood} wear="cap" look={eyes} apart={nobodys} />
         </Animated.View>
         <Pressable onPress={onHome} accessibilityRole="button" accessibilityLabel="Leave the Face-Off" hitSlop={8} style={({ pressed }) => [styles.close, { opacity: pressed ? 0.6 : 1 }]}>
           <Text allowFontScaling={false} style={styles.x}>
@@ -277,15 +284,19 @@ export function FaceOff({ l, still, deal, onHeard, onHop, onShake, onHome }: { l
 type Court = ReturnType<typeof courtOf>;
 
 /** One half of it, with its foot at whoever plays there. */
-function Half({ l, c, side, now, still, wake, onSlap, onBoth, onDone }: { l: Layout; c: Court; side: Side; now: Now; still: boolean; wake: Animated.Value; onSlap(troo: boolean): void; onBoth(): void; onDone(): void }) {
+function Half({ l, c, side, now, still, wake, jolt, onSlap, onBoth, onDone }: { l: Layout; c: Court; side: Side; now: Now; still: boolean; wake: Animated.Value; jolt: Animated.Value; onSlap(troo: boolean): void; onBoth(): void; onDone(): void }) {
   const { step, duel, claim, slap, early, down, nudge } = now;
   const color = SIDES[side];
   const bout = step === "told" ? duel.bouts[duel.bouts.length - 1]! : null;
   const padY = c.h - c.pads.h;
   const over = step === "over" ? endFor(side, duel) : null;
+  const winner = over ? winnerOf(duel) : undefined;
+  const won = winner === side;
   return (
     <View pointerEvents="box-none" style={[{ position: "absolute", left: l.left, width: l.cw, top: c.y[side], height: c.h }, side ? { transform: [{ rotate: "180deg" }] } : null]}>
-      <View pointerEvents="none" style={{ position: "absolute", left: -l.left, right: -l.left, top: c.h * 0.3, bottom: -c.foot[side], backgroundImage: `linear-gradient(0deg, ${withAlpha(color, 0.26)} 0%, ${withAlpha(color, 0)} 100%)` }} />
+      <View pointerEvents="none" style={{ position: "absolute", left: -l.left, right: -l.left, top: c.h * 0.3, bottom: -c.foot[side] - 2, backgroundImage: `linear-gradient(0deg, ${withAlpha(color, 0.26)} 0%, ${withAlpha(color, 0)} 100%)` }} />
+      {/* Once it's over, the lights go up on whoever won, and down on the other one. */}
+      {winner === 0 || winner === 1 ? <Curtain l={l} foot={c.foot[side]} color={won ? color : "#050a16"} alpha={won ? 0.62 : 0.55} still={still} /> : null}
       <Lights c={c} side={side} color={color} duel={duel} flying={step === "told"} still={still} hidden={nudge !== null} />
       {nudge !== null ? <Nudge text={NUDGES[nudge]!} c={c} still={still} /> : null}
 
@@ -321,9 +332,10 @@ function Half({ l, c, side, now, still, wake, onSlap, onBoth, onDone }: { l: Lay
               title={troo ? "TROO" : "LIE"}
               color={troo ? TROO : LIE}
               wake={wake}
+              jolt={jolt}
               still={still}
               label={`${troo ? "Troo" : "Lie"}, ${side ? "far" : "near"} side`}
-              asleep={early[side] ? "TOO SOON" : null}
+              tooSoon={early[side]}
               pressed={slap?.side === side && slap.troo === troo}
               faded={step === "held" && !(slap?.side === side && slap.troo === troo)}
               onHand={() => onSlap(troo)}
@@ -338,14 +350,19 @@ function Half({ l, c, side, now, still, wake, onSlap, onBoth, onDone }: { l: Lay
           <Middle c={c}>
             <Pop still={still} from={0.4}>
               <View style={{ alignItems: "center" }}>
-                <Word text={over.word} color={winnerOf(duel) === side ? GOLD : winnerOf(duel) === null ? N.hue.sky : LOST} size={l.small ? 36 : 48} width={c.wide} />
-                <Text maxFontSizeMultiplier={1.1} style={{ color: "#ffffff", fontSize: l.small ? 15 : 17, fontWeight: "700", textAlign: "center", marginTop: l.small ? 6 : 12 }}>
+                {won ? (
+                  <Text allowFontScaling={false} style={{ fontSize: l.small ? 30 : 44, lineHeight: l.small ? 36 : 54 }}>
+                    👑
+                  </Text>
+                ) : null}
+                <Word text={over.word} color={won ? GOLD : winner === null ? N.hue.sky : LOST} size={won ? (l.small ? 38 : 60) : winner === null ? (l.small ? 32 : 44) : l.small ? 24 : 32} width={c.wide} />
+                <Text maxFontSizeMultiplier={1.1} style={{ color: "#ffffff", fontSize: l.small ? 15 : 17, fontWeight: "700", textAlign: "center", marginTop: l.small ? 4 : 10 }}>
                   {over.line}
                 </Text>
               </View>
             </Pop>
           </Middle>
-          {winnerOf(duel) === side ? <Burst x={l.cw / 2} y={c.say.y + c.say.h / 2} reach={l.cw * 0.62} color={GOLD} count={34} rings={2} still={still} seed={duel.bouts.length} ms={1700} /> : null}
+          {won ? <Burst x={l.cw / 2} y={c.say.y + c.say.h / 2} reach={l.cw * 0.62} color={GOLD} count={34} rings={2} still={still} seed={duel.bouts.length} ms={1700} /> : null}
           <Pad x={c.pads.side} y={padY} w={c.pad * 0.72} h={c.pads.h} title="DONE" color={N.text2} still={still} label={`Done, ${side ? "far" : "near"} side: read the stories`} onHand={onDone} quiet />
           <Pad x={c.pads.side + c.pad * 0.72 + c.pads.gap} y={padY} w={c.pad * 1.28} h={c.pads.h} title={down[side] ? "READY ✓" : over.again} color={color} still={still} label={`${over.again}, ${side ? "far" : "near"} side`} pressed={down[side]} onHand={onBoth} />
         </>
@@ -417,17 +434,29 @@ function Lights({ c, side, color, duel, flying, still, hidden }: { c: Court; sid
   );
 }
 
+/** On its way to its place; there, it has a white ring around it until the next claim, so nobody has to wonder which one it was. */
 function Flying({ color, size, dx, dy, still, delay }: { color: string; size: number; dx: number; dy: number; still: boolean; delay: number }) {
   const v = useArrive(still, delay, 560);
-  return <Animated.View style={[StyleSheet.absoluteFill, ball(color, size, 0.8), { opacity: v.interpolate({ inputRange: [0, 0.06], outputRange: [0, 1], extrapolate: "clamp" }), transform: still ? [] : [{ translateX: from01(v, dx, 0) }, { translateY: from01(v, dy, 0) }, { scale: v.interpolate({ inputRange: [0, 0.55, 1], outputRange: [2.4, 2.1, 1] }) }] }]} />;
+  return (
+    <>
+      <Animated.View style={[StyleSheet.absoluteFill, ball(color, size, 0.8), { opacity: v.interpolate({ inputRange: [0, 0.06], outputRange: [0, 1], extrapolate: "clamp" }), transform: still ? [] : [{ translateX: from01(v, dx, 0) }, { translateY: from01(v, dy, 0) }, { scale: v.interpolate({ inputRange: [0, 0.55, 1], outputRange: [2.4, 2.1, 1] }) }] }]} />
+      <Animated.View style={{ position: "absolute", left: -4, right: -4, top: -4, bottom: -4, borderRadius: size, borderWidth: 2, borderColor: "#ffffff", opacity: v.interpolate({ inputRange: [0, 0.93, 1], outputRange: [0, 0, 1] }), transform: still ? [] : [{ scale: v.interpolate({ inputRange: [0, 0.93, 1], outputRange: [1.8, 1.8, 1] }) }] }} />
+    </>
+  );
+}
+
+/** What comes down over a half once it's over: its own light on the one, the dark on the other. */
+function Curtain({ l, foot, color, alpha, still }: { l: Layout; foot: number; color: string; alpha: number; still: boolean }) {
+  const v = useArrive(still, 0, 900);
+  return <Animated.View pointerEvents="none" style={{ position: "absolute", left: -l.left, right: -l.left, top: 0, bottom: -foot - 2, opacity: from01(v, 0, 1), backgroundImage: `linear-gradient(0deg, ${withAlpha(color, alpha)} 0%, ${withAlpha(color, alpha * 0.7)} 45%, ${withAlpha(color, 0)} 100%)` }} />;
 }
 
 /** What Oo says while nobody dares, where the lights were. */
 function Nudge({ text, c, still }: { text: string; c: Court; still: boolean }) {
   return (
-    <Pop still={still} from={0.6} style={{ position: "absolute", left: c.pads.side, width: c.wide, top: c.lights.y - 5, alignItems: "center" }}>
+    <Pop still={still} from={0.6} style={{ position: "absolute", left: c.pads.side, width: c.wide, top: c.lights.y + c.lights.size / 2 - 15, alignItems: "center" }}>
       <View style={styles.nudge}>
-        <Text allowFontScaling={false} numberOfLines={1} style={{ color: "#06201d", fontSize: lineSize(text, c.wide - 30, 15, 11), fontWeight: "800" }}>
+        <Text allowFontScaling={false} numberOfLines={1} style={{ color: OO_INK, fontSize: lineSize(text, c.wide - 30, 15, 11), fontWeight: "800" }}>
           {text}
         </Text>
       </View>
@@ -439,7 +468,7 @@ function Nudge({ text, c, still }: { text: string; c: Court; still: boolean }) {
 function Ready({ c, side, l, still, color, down, other, duel, onBoth }: { c: Court; side: Side; l: Layout; still: boolean; color: string; down: boolean; other: boolean; duel: Duel; onBoth(): void }) {
   const s = l.small;
   const [mine, theirs] = [duel.lights[side], duel.lights[across(side)]];
-  const lines = duel.bouts.length ? [mine === theirs ? `It’s ${mine} to ${theirs}.` : mine > theirs ? `You’re ahead, ${mine} to ${theirs}.` : `You’re behind, ${mine} to ${theirs}.`, "Put it down flat between you, and on we go."] : ["Slap TROO or LIE before they do.", "Right? Your light. Wrong? Theirs.", "First to five."];
+  const lines = !duel.bouts.length && mine !== theirs ? [mine > theirs ? "You start a light up." : "They start a light up.", "Put it down flat between you, and on we go."] : duel.bouts.length ? [mine === theirs ? `It’s ${mine} to ${theirs}.` : mine > theirs ? `You’re ahead, ${mine} to ${theirs}.` : `You’re behind, ${mine} to ${theirs}.`, "Put it down flat between you, and on we go."] : ["Lay the phone flat between you.", "The first slap answers for both.", "Right? Your light. Wrong? Theirs.", ...(c.say.h > 130 ? ["First to five."] : [])];
   return (
     <>
       <Middle c={c}>
@@ -452,36 +481,38 @@ function Ready({ c, side, l, still, color, down, other, duel, onBoth }: { c: Cou
           ))}
         </View>
       </Middle>
-      <Pad x={c.pads.side} y={c.h - c.pads.h} w={c.wide} h={c.pads.h} title={down ? (other ? "GO!" : "READY ✓") : "READY?"} color={color} still={still} label={`Ready, ${side ? "far" : "near"} side`} pressed={down} onHand={onBoth} />
+      <Pad x={c.pads.side} y={c.h - c.pads.h} w={c.wide} h={c.pads.h} title={down ? (other ? "GO!" : "READY ✓") : "I’M READY"} color={color} still={still} label={`Ready, ${side ? "far" : "near"} side`} pressed={down} onHand={onBoth} />
     </>
   );
 }
 
 /**
  * A big glass pad that answers the moment a hand comes down on it. Asleep it's dark, filling up with
- * light until it wakes (`wake`); without that, it's awake.
+ * light until it wakes (`wake`), bright all at once and with a `jolt`; without that, it's awake.
  */
-function Pad({ x, y, w, h, title, color, wake, still, label, asleep = null, pressed, faded, quiet, onHand: act }: { x: number; y: number; w: number; h: number; title: string; color: string; wake?: Animated.Value; still: boolean; label: string; /** What it says while it's being kept asleep. */ asleep?: string | null; pressed?: boolean; faded?: boolean; quiet?: boolean; onHand(): void }) {
+function Pad({ x, y, w, h, title, color, wake, jolt, still, label, tooSoon, pressed, faded, quiet, onHand: act }: { x: number; y: number; w: number; h: number; title: string; color: string; wake?: Animated.Value; jolt?: Animated.Value; still: boolean; label: string; /** It's kept asleep a little longer, for a hand that couldn't wait. */ tooSoon?: boolean; pressed?: boolean; faded?: boolean; quiet?: boolean; onHand(): void }) {
   const loaded = useSciFi();
   const v = useArrive(still, 0, 320, true);
   const size = Math.min(w < 130 ? 20 : 38, h * 0.36, (w - 30) / wordWidth(title));
+  const awake = wake ? wake.interpolate({ inputRange: [0, 0.995, 1], outputRange: [0, 0, 1] }) : 1;
+  const face = mix("#0b1220", color, quiet ? 0.12 : 0.85);
   return (
-    <Animated.View collapsable={false} {...onHand(act)} accessible accessibilityRole="button" accessibilityLabel={label} style={{ position: "absolute", left: x, top: y, width: w, height: h, opacity: faded ? 0.28 : 1, transform: still ? [] : [{ scale: from01(v, 0.86, 1, true) }] }}>
+    <Animated.View collapsable={false} {...onHand(act)} accessible accessibilityRole="button" accessibilityLabel={label} style={{ position: "absolute", left: x, top: y, width: w, height: h, opacity: faded ? 0.28 : 1, transform: still ? [] : [{ scale: from01(v, 0.86, 1, true) }, ...(jolt ? [{ scale: from01(jolt, 1, 1.05) }] : [])] }}>
+      {quiet ? null : <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 22, opacity: awake, boxShadow: `0px 0px 20px 1px ${withAlpha(color, 0.6)}` }]} />}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.pad, { top: 6, bottom: -6, borderColor: withAlpha(mix(color, "#000000", 0.45), 0.9), backgroundColor: mix(color, "#000000", 0.7) }]} />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.pad, { overflow: "hidden", borderColor: withAlpha(color, 0.5), backgroundColor: mix("#0b1220", color, 0.13), transform: [{ translateY: pressed ? 5 : 0 }] }]}>
-        {wake ? <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(color, 0.2), transform: [{ translateY: from01(wake, h, 0) }] }]} /> : null}
-        <Animated.View style={[StyleSheet.absoluteFill, { opacity: wake ? wake.interpolate({ inputRange: [0, 0.995, 1], outputRange: [0, 0, 1] }) : 1, backgroundColor: pressed ? mix(color, "#ffffff", 0.1) : mix("#0b1220", color, quiet ? 0.12 : color === SIDES[1] ? 0.84 : 0.6), backgroundImage: "linear-gradient(172deg, rgba(255, 255, 255, 0.3) 0px, rgba(255, 255, 255, 0.05) 34px, rgba(255, 255, 255, 0) 66px)" }]} />
+        {wake ? <Animated.View style={[StyleSheet.absoluteFill, { borderTopWidth: 2, borderColor: withAlpha(mix(color, "#ffffff", 0.4), 0.95), backgroundColor: withAlpha(color, 0.2), transform: [{ translateY: from01(wake, h, 0) }] }]} /> : null}
+        <Animated.View style={[StyleSheet.absoluteFill, { opacity: awake, backgroundColor: pressed ? mix(face, "#ffffff", 0.22) : face, backgroundImage: "linear-gradient(172deg, rgba(255, 255, 255, 0.3) 0px, rgba(255, 255, 255, 0.05) 34px, rgba(255, 255, 255, 0) 66px)" }]} />
       </View>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center", transform: [{ translateY: pressed ? 5 : 0 }] }]}>
-        {asleep ? (
-          <Text allowFontScaling={false} style={[sciFi(loaded, 0.8), { color: "#ffffff", fontSize: 15 }]}>
-            {zeros(asleep, loaded)}
+        <Animated.View style={{ opacity: wake ? wake.interpolate({ inputRange: [0, 0.995, 1], outputRange: [0.4, 0.4, 1] }) : 1 }}>
+          <BigType text={title} size={size} color={quiet ? "#dbe4f5" : "#ffffff"} side={quiet ? undefined : mix(color, "#000000", 0.62)} silent glow={false} />
+        </Animated.View>
+        {tooSoon ? (
+          <Text allowFontScaling={false} style={[sciFi(loaded, 0.8), { position: "absolute", left: 0, right: 0, top: Math.max(5, (h - size * 1.24) / 4 - 7), textAlign: "center", color: "#ffffff", fontSize: 13 }]}>
+            {zeros("TOO SOON", loaded)}
           </Text>
-        ) : (
-          <Animated.View style={{ opacity: wake ? wake.interpolate({ inputRange: [0, 0.995, 1], outputRange: [0.4, 0.4, 1] }) : 1 }}>
-            <BigType text={title} size={size} color={pressed ? "#ffffff" : quiet ? "#dbe4f5" : mix(color, "#ffffff", color === SIDES[1] ? 0.62 : 0.3)} silent glow={!quiet} />
-          </Animated.View>
-        )}
+        ) : null}
       </View>
     </Animated.View>
   );
@@ -494,7 +525,6 @@ function Told({ l, c, side, bout, nth, late, down, still, onBoth }: { l: Layout;
   const grown = useGrown(1.15);
   const { claim, slap, light } = bout;
   const answer = claim.troo ? TROO : LIE;
-  const slow = slap && slap.side !== side && light !== side;
   const emoji = s ? 42 : 56;
   const inner = c.wide - 2 * (s ? 12 : 16) - emoji * 1.2 - (s ? 10 : 14);
   const word = saysTo(side, bout, nth);
@@ -505,13 +535,13 @@ function Told({ l, c, side, bout, nth, late, down, still, onBoth }: { l: Layout;
     <View {...onHand(onBoth)} collapsable={false} style={StyleSheet.absoluteFill}>
       <View pointerEvents="none" style={{ position: "absolute", left: c.pads.side, width: c.wide, top: c.lights.y + c.lights.size + 2, height: top - c.lights.y - c.lights.size - 6, alignItems: "center", justifyContent: "center" }}>
         <Pop still={still} from={light === side ? 0.4 : 1.5} delay={slap && !gotIt(bout) && slap.side !== side ? 620 : 0}>
-          <Word text={word} color={!slap ? "#ffffff" : light === side ? GOLD : LOST} size={s ? 25 : 38} width={c.wide} />
+          <View style={{ alignItems: "center" }}>
+            <Word text={word} color={!slap ? "#ffffff" : light === side ? GOLD : LOST} size={s ? 25 : 38} width={c.wide} />
+            <Text allowFontScaling={false} numberOfLines={1} style={{ color: "#ffffff", fontSize: s ? 13.5 : 16, fontWeight: "800", marginTop: s ? 0 : 5 }}>
+              {whyTo(side, bout, late)}
+            </Text>
+          </View>
         </Pop>
-        {slow && late !== null ? (
-          <Text allowFontScaling={false} style={{ color: "#ffffff", fontSize: s ? 13 : 15, fontWeight: "800", marginTop: s ? 0 : 5 }}>
-            {lateBy(late)}
-          </Text>
-        ) : null}
         <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: say, lineHeight: say * 1.28, fontWeight: "600", textAlign: "center", marginTop: s ? 3 : 10 }}>
           {unstranded(claim.say)}
         </Text>

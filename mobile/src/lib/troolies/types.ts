@@ -67,6 +67,8 @@ export type Slip = "map" | "date" | "number" | "price" | "name" | "detail";
 export interface Part {
   text: string;
   bit?: boolean;
+  /** How wide it's laid out (in shares of the letters' size), where that isn't as wide as `text`. */
+  em?: number;
   /** What's said in place of `text`: only on the bent bit of a Fix the Fib, and on every bit of a Your Turn to Lie, where any of them can be bent. */
   fib?: string;
   /** Your Turn to Lie: what Oo says when it's told that; and only on the one that gets by, what nobody checks. */

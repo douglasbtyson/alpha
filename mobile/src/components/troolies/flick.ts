@@ -58,6 +58,7 @@ export function useFlick(how: Throwing) {
     };
     /** Thrown back to its dock from wherever it is, where it lands with a bounce. */
     const back = (side: number) => {
+      trail.current.home();
       tumble.setValue(0);
       Animated.parallel([
         glide(gone, 0, 140),

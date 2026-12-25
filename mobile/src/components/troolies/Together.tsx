@@ -35,7 +35,7 @@ export function Together({ l, still, onTable, onFaceOff, onHome }: { l: Layout; 
       <Way l={l} i={0} y={from} h={h} color={LIE} title="LIE TO THE TABLE" line="2 to 8 people. Pass the phone and lie." still={still} onPress={onTable}>
         <Crowd size={Math.min(h * 0.24, (l.cw - 44) * 0.135)} still={still} />
       </Way>
-      <Way l={l} i={1} y={from + h + gap} h={h} color={N.hue.sky} title="FACE-OFF" line="Just the two of you. First to slap it wins." still={still} onPress={onFaceOff}>
+      <Way l={l} i={1} y={from + h + gap} h={h} color={N.hue.sky} title="FACE-OFF" line="Just the two of you. Slap first, and be right." still={still} onPress={onFaceOff}>
         <Flat tall={h * 0.5} still={still} />
       </Way>
     </View>

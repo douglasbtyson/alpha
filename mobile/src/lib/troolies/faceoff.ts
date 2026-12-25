@@ -86,7 +86,7 @@ export function courtOf(l: Pick<Layout, "h" | "top" | "bottom" | "cw" | "small">
   const net = l.small ? 50 : 66;
   const foot: readonly [number, number] = [Math.max(l.bottom, 14), Math.max(l.top, 14)];
   const h = Math.floor((l.h - foot[0] - foot[1] - net) / 2);
-  const lights = { y: l.small ? 3 : 8, size: l.small ? 14 : 17, gap: l.small ? 10 : 13 };
+  const lights = { y: l.small ? 3 : 8, size: l.small ? 20 : 26, gap: l.small ? 12 : 16 };
   const pads = { side: 14, gap: 12, h: Math.round(Math.max(86, Math.min(148, h * 0.38))) };
   const say = { y: lights.y + lights.size + (l.small ? 6 : 12), h: 0 };
   say.h = h - pads.h - (l.small ? 8 : 14) - say.y;
@@ -139,6 +139,15 @@ export const SAYS = {
 export function saysTo(side: Side, { claim, slap }: Bout, nth: number): string {
   const lines = SAYS[!slap ? "nobody" : gotIt({ claim, slap }) ? (slap.side === side ? "got" : "slow") : slap.side === side ? "oops" : "gift"];
   return lines[nth % lines.length]!;
+}
+
+/** Under that, why the light is whose it is: what was slapped, or by how much your own hand was `late` (ms; null when it never came down). */
+export function whyTo(side: Side, { claim, slap }: Bout, late: number | null): string {
+  if (!slap) return "Nobody slapped. Nobody’s light.";
+  const said = `said ${slap.troo ? "TROO" : "LIE"}`;
+  const right = gotIt({ claim, slap });
+  if (slap.side === side) return `You ${said}. ${right ? "Your" : "Their"} light.`;
+  return !right ? `They ${said}. Your light.` : late === null ? `They ${said} first.` : lateBy(late);
 }
 
 /** What Oo says while neither of them dares. */

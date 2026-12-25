@@ -138,7 +138,8 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
   const { lean, y } = ball;
 
   const p = l.portal;
-  const b = l.bubble;
+  // (On a small iPhone a little higher, with its ring closer around it: the line under it needs the room.)
+  const b = l.small ? { ...l.bubble, y: l.bubble.y - 6 } : l.bubble;
   const parts = useMemo(() => {
     const awake = (side: -1 | 1) => lean.interpolate({ inputRange: side === 1 ? [0, 1] : [-1, 0], outputRange: side === 1 ? [0, 1] : [1, 0], extrapolate: "clamp" });
     const rise = (p.y - b.y) * 0.9;
@@ -161,6 +162,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
   // Where Oo's bubble goes: at its left, clear of the glass.
   const beside = { right: (l.cw - 36 + ooWidth(eye)) / 2 + 9, top: shows + over - lift - WHISPER_H + 5 };
   const tight = l.w < 350;
+  const roomBeside = (l.cw - ooWidth(eye)) / 2 - 9 - 6 - 2 * (tight ? 8 : 11) - 3;
 
   // The line under the bubble, when there's something to say: how to play the first time, then what the star does.
   const line = (text: string, gold = false) => ({ text, gold });
@@ -271,7 +273,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
             </View>
           ) : null}
           {said !== null && !result && phase !== "fly" ? (
-            <Sure at={beside} said={said === 1 ? "TROO" : "LIE"} star={star === "on"} tight={tight} still={still} />
+            <Sure at={beside} said={said === 1 ? "TROO" : "LIE"} star={star === "on"} room={roomBeside} tight={tight} still={still} />
           ) : phase !== "ask" ? null : tip && psst ? (
             <Whisper at={beside} tip={tip} tight={tight} still={still} />
           ) : ask || tip ? (
@@ -294,7 +296,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
 
       {/* The dock, and which way is which. */}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, parts.dock]}>
-        {hint ? null : <Dock x={b.x} y={b.y} size={b.size} golden={golden} />}
+        {hint ? null : <Dock x={b.x} y={b.y} r={b.size / 2 + (l.small ? 6 : 13)} golden={golden} />}
         {golden ? <Twinkles x={b.x} y={b.y} r={b.size / 2 + 27} still={still} /> : null}
         <Text allowFontScaling={false} style={[styles.way, sciFi(loaded, 1.2), { right: l.w - (b.x - b.size / 2 - 26), top: b.y - 9, color: withAlpha(LIE, 0.95) }]}>
           ‹ LIE
@@ -303,7 +305,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
           TROO ›
         </Text>
         {(phase === "ask" || phase === "sure") && says ? (
-          <Text maxFontSizeMultiplier={1.15} style={[styles.hint, l.small ? { fontSize: 14 } : null, { top: b.y + b.size / 2 + (l.small ? 17 : 20), left: l.left, width: l.cw }, says.gold ? { color: GOLD } : null]}>
+          <Text maxFontSizeMultiplier={1.15} style={[styles.hint, l.small ? { fontSize: 14 } : null, { top: b.y + b.size / 2 + (l.small ? 11 : 20), left: l.left, width: l.cw }, says.gold ? { color: GOLD } : null]}>
             {says.text}
           </Text>
         ) : null}
@@ -334,8 +336,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
 const SPIT = { chewMs: 170 };
 
 /** The bubble's dock: one faint ring it floats in, gold once a star is on it. (Marks around it, like a dial's, looked as if they counted something.) */
-function Dock({ x, y, size, golden }: { x: number; y: number; size: number; golden: boolean }) {
-  const r = size / 2 + 13;
+function Dock({ x, y, r, golden }: { x: number; y: number; r: number; golden: boolean }) {
   return <View style={{ position: "absolute", left: x - r, top: y - r, width: r * 2, height: r * 2, borderRadius: r, borderWidth: golden ? 2 : 1.5, borderColor: withAlpha(golden ? GOLD : N.hue.sky, golden ? 0.9 : 0.28) }} />;
 }
 

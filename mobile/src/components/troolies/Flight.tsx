@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { ruleAt } from "../../lib/troolies/days";
-import { isRematch, lastTime } from "../../lib/troolies/flight";
+import { answeredOn, isRematch, lastTime } from "../../lib/troolies/flight";
 import { SCORE, SPHERES, afterAnswer, answer, ask, blown, boom, canAsk, canStar, darkness, homeUnused, isDark, isStarred, landed, lastStar, lockIn, multiplier, relightAfter, spheresLit, starWas, starWorth, tipOn, warpAlmost, willAsk, withStar, type Outcome, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { nextOf, voiceOf } from "../../lib/troolies/lines";
@@ -166,7 +166,8 @@ export function Flight({
     const wait = still ? 0 : 900;
     if (after) later(() => say({ text: after, good: true }), wait);
     // (On its way somewhere, it says so first; and then why it's dark, say, if you're still here.)
-    if (rule) later(() => live.current.at === run.at && say({ text: rule, good: true }), wait + (after ? 5400 : 0));
+    // (In white: gold is for having got something right.)
+    if (rule) later(() => live.current.at === run.at && say({ text: rule, good: false }), wait + (after ? 5400 : 0));
   }, [run.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const story = run.stops[run.at];
@@ -176,7 +177,7 @@ export function Flight({
   // Whether it's a rematch, and when it got you ("on Dec 28"): settled as you get here, before your answer changes what's kept. Nothing says so until you've answered.
   const again = useMemo(() => {
     const met = story && currentProgress().met[story.id];
-    return met && isRematch(met, run.day) ? lastTime(met.last, run.day) : null;
+    return met && isRematch(met, run.day) ? lastTime(answeredOn(met), run.day) : null;
   }, [story, run.day]);
   const starred = isStarred(run);
   const claims = run.stops.slice(0, run.at).filter((s) => s.kind === "claim").length;
@@ -189,7 +190,10 @@ export function Flight({
       newStar: newStar && claims === 1,
       lastStar: lastStar(live.current),
       onStar: (on: boolean) => {
-        if (!past.current) keep(withStar(live.current, on));
+        if (past.current) return;
+        keep(withStar(live.current, on));
+        // (Kept at once: with Oo asking, it was kept with the star as it was.)
+        onKeep(live.current, null, null);
       },
       starPays: starWorth(live.current),
       // (The first one ever is seen before it's seen to grow.)

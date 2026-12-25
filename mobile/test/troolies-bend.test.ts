@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { SLIPS, asBend, bendsOf, bentAt, echoed, foldedUnder, howItWorks, slipOf, toldSoFar, unheard, widest } from "../src/lib/troolies/bend";
+import { SLIPS, asBend, bendsOf, bentAt, echoed, foldedUnder, howItWorks, lieSize, slipOf, toldSoFar, unheard, widest } from "../src/lib/troolies/bend";
 import { planetOf, ruleAt } from "../src/lib/troolies/days";
 import { BUILT_IN, flipped, idOf, storyOf, tellingOf, toldAs } from "../src/lib/troolies/deck";
 import { TILE, asFib, bent, fibSize, fibsOf, laidOut, mended } from "../src/lib/troolies/fib";
 import { BEND_FROM, EGGS_FROM, FIB_FROM, FIRST_DAY, dailyFlight, dayAfter, freeFlight, gently, known, steered } from "../src/lib/troolies/flight";
 import { answer, canAsk, canStar, fibPoints, lockIn, startRun, stopDone } from "../src/lib/troolies/game";
 import { LANDINGS, landingLine } from "../src/lib/troolies/landings";
-import { layoutFor, wordWidth } from "../src/lib/troolies/layout";
+import { LIGHTER, layoutFor, lineWidth, wordWidth } from "../src/lib/troolies/layout";
 import { LINES } from "../src/lib/troolies/lines";
 import { EMPTY, afterStop, gridOf, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
 import { answerText, askText, dareOf } from "../src/lib/troolies/share";
@@ -36,11 +36,15 @@ describe("a sentence to bend", () => {
       const works = slipOf(b.parts);
       const odd = b.parts.flatMap((p, i) => (p.bit && i !== works ? [i] : []));
       // Told the one that works at once: the other two. After one that was caught: the third.
-      expect(unheard(b.parts, [works, null]).map((p) => p.fib), b.id).toEqual(odd.map((i) => b.parts[i]!.fib));
+      const both = unheard(b.parts, [works, null]);
+      expect(new Set(both), b.id).toEqual(new Set(odd.map((i) => b.parts[i])));
+      expect(both[0]!.text.length, b.id).toBeLessThanOrEqual(both[1]!.text.length);
       expect(unheard(b.parts, [works, odd[0]!]).map((p) => p.fib), b.id).toEqual([b.parts[odd[1]!]!.fib]);
-      const title = foldedUnder(unheard(b.parts, [works, null]), true);
-      expect(title, b.id).toMatch(/^What about “[^“”]+[^“”.]”\?$/);
-      expect(title.length, title).toBeLessThanOrEqual(32);
+      // By the word they saw, on one line of the card of any iPhone but the smallest (its letters are 15 points).
+      const title = foldedUnder(both, true);
+      expect(title, b.id).toMatch(/^What if you’d bent “[^“”]+[^“”.]”\?$/);
+      expect(title, b.id).toContain(both[0]!.text.replace(/[“”.]/g, ""));
+      expect(lineWidth(title) * 15 * LIGHTER, title).toBeLessThan(330);
     }
     expect(foldedUnder([whales.parts[slipOf(whales.parts)]!], false)).toBe("What would’ve worked");
     expect(foldedUnder([], true)).toBe("What would’ve worked");
@@ -113,8 +117,8 @@ describe("how it's laid out", () => {
     const l = layoutFor({ w, h, top, bottom });
     const pad = l.small ? 13 : 17;
     const paneW = l.cw - (l.small ? 24 : 30);
-    const roomTop = l.route + (l.small ? 12 + 44 + 7 + 56 + 8 : 20 + 54 + 12 + 74 + 14);
-    return { name: `${w}×${h}`, l, width: paneW - 2 * pad, height: l.next.y - (l.small ? 10 : 18) - roomTop - 2 * pad, sizes: Array.from({ length: l.small ? 10 : 16 }, (_, i) => (l.small ? 25 : 31) - i) };
+    const roomTop = l.route + (l.small ? 12 + 44 + 7 + 56 + 8 : 40 + 54 + 12 + 74 + 14);
+    return { name: `${w}×${h}`, l, width: paneW - 2 * pad, height: l.next.y - (l.small ? 10 : 18) - roomTop - (l.small ? 24 : 32) - 2 * pad, sizes: Array.from({ length: l.small ? 10 : 16 }, (_, i) => (l.small ? 25 : 31) - i) };
   });
   it("shows every sentence whole on every iPhone, no tile of it in two, whichever sides are up", () => {
     for (const { name, width, height, sizes } of phones) {
@@ -129,6 +133,14 @@ describe("how it's laid out", () => {
         expect(lines.flat(2).flatMap((x) => (x.bit === undefined ? [] : [x.bit])), `${b.id} on ${name}`).toEqual(b.parts.flatMap((p, i) => (p.bit ? [i] : [])));
       }
     }
+  });
+  it("doesn't show by a tile's width that there's a longer lie behind it, and the lie can still be read", () => {
+    const ratio = bends.flatMap((b) => bits(b).map((p) => widest([p])[0]!.em! / lineWidth(p.text)));
+    expect(ratio.filter((r) => r > 1.5).length).toBeLessThanOrEqual(4);
+    expect(Math.max(...ratio)).toBeLessThan(2);
+    for (const { name, width, height, sizes } of phones) for (const b of bends) for (const p of bits(b)) expect(fibSize(widest(b.parts), width, height, sizes) * lieSize(p), `${p.fib} on ${name}`).toBeGreaterThan(12);
+    // Set as large as the rest wherever it's no longer than what's so.
+    expect(lieSize({ text: "killer whales", bit: true, fib: "seals" })).toBe(1);
   });
   it("has room for what Oo says, on one line, large enough to read", () => {
     const { l } = phones[0]!;

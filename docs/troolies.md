@@ -107,6 +107,8 @@ at yours. Bend the odd part and it says the lie back: "YOUR MOUTH? Good thing I 
 and it swears it was there: "SAVANNAH. I'm still paying the fine." That's the joke, and it's the lesson: a real fake is
 a true story with one dull bit changed, and nobody checks the map. (Games where people make up a fake themselves are
 the ones that studies found to help them spot one.) The answer card strikes your lie out, and one fold says how it got by.
+While Oo reads, the page says so ("SHH. OO'S READING. Act natural.") and a white ring goes along the tiles with its eyes;
+then it says out loud whether it fell for it: "OO BOUGHT IT" in gold, or "OO'S NOT BUYING IT" in violet.
 - **The sentences are Fix the Fib's own**, with the truth in and other bits on tiles (`bend` beside the `fib` in
   `deck.json`: `[your mouth|a fork|Good thing I don't have one.]`, a lie, what's so and what Oo says to it; the one that gets by
   has what nobody checks first: `[Savannah|Gainesville|map: I'm still paying the fine.]`, one of `SLIPS`). A flight
@@ -114,7 +116,9 @@ the ones that studies found to help them spot one.) The answer card strikes your
 - **Three tiles, one that gets by**: a place, a date, a number, a name. Its lie has to be plainly false and easy to
   believe; the other two should be a sentence somebody would laugh at before Oo opens its mouth ("Pictures of cats
   with tiny mortgages"). A lie that's true of somebody, or that steps on the punch line, is no good.
-- **Nothing moves when a tile turns over**: it's as wide as the longer of its two sides (`widest`).
+- **Nothing moves when a tile turns over**: it's as wide as the longer of its two sides (`widest`). So that a short word
+  in a wide tile doesn't give away that there's something longer behind it, a long lie is written a little smaller
+  (`lieSize`, down to 70 percent, never under 12 points on the smallest iPhone).
 - Telling can't be taken back: leave while Oo listens, and it's told again when you're back (`toldSoFar`; a lie that was
   caught is kept twice, as it's told and once Oo has had its say, so its comeback is never missed). Caught both
   times, it costs a light like any miss, but the story never counts as one that fooled you: you were told what's so. A
@@ -385,19 +389,24 @@ For exactly two people (`faceoff.ts`, `FaceOff.tsx`), also from Play Together: t
 you has half of it the right way up, and both halves have the same claim. **The first hand down says it for both of you.**
 Right, and the light is yours; wrong, and it goes across the net. First to five.
 
-- **There's time to read before anybody can slap**: LIE and TROO are asleep at first, for as long as the claim takes to
-  read (`readingTime`), and fill up as they wake. Too soon, and that side's stay asleep a second longer ("TOO SOON").
-- **Oo is the referee**, lying on its side in the middle, and spins around to whoever slapped, a little longer when it
-  could settle the game. If nobody dares, it says "Well?" after 8 seconds, and gives the answer after 15, for nobody's
-  light (`TIMES`).
-- Each side is told in its own words (`saysTo`): "GOT IT!" here and "TOO SLOW" there, "OOPS" here and "HOW KIND" there, and,
-  when the other hand came down a moment later, by how much: "0.19 seconds late".
+- **There's time to read before anybody can slap**: LIE and TROO are dark and asleep at first, for as long as the claim
+  takes to read (`readingTime`), fill up with a line of light, and wake all at once, bright, with a jolt you see, hear and
+  feel. Too soon, and that side's stay asleep a second longer ("TOO SOON").
+- **Oo is the referee**, in a cap, lying on its side in the middle with an eye on each of you, and spins around to whoever
+  slapped, a little longer when it could settle the game. If nobody dares, it says "Well?" after 8 seconds, and gives the
+  answer after 15, for nobody's light (`TIMES`).
+- Each side is told in its own words (`saysTo`): "GOT IT!" here and "TOO SLOW" there, "OOPS" here and "HOW KIND" there, with
+  the reason under it, so nobody has to work out whose light it is and why (`whyTo`): "You said LIE. Your light." here,
+  "They said LIE first." there, or, when the other hand came down a moment later, by how much: "0.19 seconds late". The
+  light flies over and keeps a white ring until the next claim.
 - Then what it was, with the story's punch line, on both halves. It goes on by itself after long enough to read it out
   loud, or once both of you have touched it.
 - Before a light that could settle it there's a breath: "ONE MORE LIGHT" on one half, "STOP THEM" on the other, or
   "NEXT ONE WINS" on both. Whoever loses starts the next one a light up, which is what REVENGE is for.
-- DONE leads to the score and the stories you slapped at, to be read together. They're in My Sky afterward, like the
-  table's, and it changes nobody's points or streak.
+- At the end the winner's half lights up in their color, with a crown, and the other goes dark.
+- DONE leads to the score ("BLUE WINS, 5 TO 2") and the stories you slapped at, to be read together, each with the light it
+  gave away in the color of whoever got it. They're in My Sky afterward, like the table's, and it changes nobody's points or
+  streak. A story that once got you still got you on that day, however often it's told to you since (`answeredOn`).
 
 It deals the deck's own Troo or Lies, those short enough to be read upside down across a table and fun enough to laugh at
 (`dealFaceOff`), never one that's waiting on a flight; those you've met are told the other way around every other time, or
@@ -909,7 +918,7 @@ misses that tease instead of scold.
 
 **Two who tried Lie-day's stop and Oo's "You sure?"** A 38-year-old new to the game lied to Oo twelve times: "9 when I go
 for the whopper, 5 when I play to win", because the lie that works is the dull one, and nobody hears what Oo would have
-said to the others. So the answer card tells it now, one tap away ("What about "pants"?"). A 29-year-old in their second
+said to the others. So the answer card tells it now, one tap away ("What if you'd bent "hats"?"). A 29-year-old in their second
 week flew four days and called Friday the best of them, a 9, for one stop: "I tapped "Häagen-Dazs" and it turned into
 "Steve"." They got 31 of 32 right, and what they asked for is in here: a rematch that doesn't announce itself, "You
 sure?" less often and in new words, a dark that lasts on Moon Day, half points that are half on Lie-day too, and points
@@ -924,7 +933,15 @@ someone taking three free flights a day, and two lines of an answer card trading
 Oo's words after an answer covered the points beside them. **The one who read Your Turn to Lie** found that leaving while Oo
 read a lie cost you its comeback, that leaving a moment before an answer counted it without your ever seeing it (so no kept
 answer counts anymore once the ✕ is tapped: `gone` in `round.ts`), and that with Reduce Motion a second tap meant for Oo's
-answer flew on past the story.
+answer flew on past the story. **The one who read Face-Off and "You sure?"** put two hands down at once in every way there is
+and never got two lights, and found five small things, all fixed and held by a test where one can hold it: a gold star lost if
+the app was closed while Oo asked about it, a star taken off that came back on, REVENGE forgetting its light when it was left
+before its first story, the bubble's tail of light appearing on its own, and a rematch naming the day it was told at a table
+instead of the day it got you.
+
+**The art director, once more**, on the newest screens: Face-Off's buttons slept and woke in nearly the same gray, nobody
+could tell from the far side of a table why a light had moved, the winner's half looked like the loser's, "You sure?" sat
+on Oo's face on a small phone, and Your Turn to Lie never said whether the lie had worked. All ten points are in.
 
 What the designer said not to do, and it hasn't been done: no clock on a flight, no coins, shop or
 energy, no made-up percentages or pretend rivals, no longer flights, no quiz after the story, no scolding

@@ -1,14 +1,15 @@
 import { useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View, type HostInstance, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, Text, View, useWindowDimensions, type HostInstance, type StyleProp, type ViewStyle } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import { told } from "../../lib/troolies/ballpark";
 import { shownAs } from "../../lib/troolies/deck";
 import { fibIn } from "../../lib/troolies/fib";
+import { COLUMN } from "../../lib/troolies/layout";
 import { unstranded } from "../../lib/troolies/quotes";
 import { asSentence, headlineOf, type Story } from "../../lib/troolies/types";
 import { feel } from "./feel";
-import { GOLD, KIND_COLOR, LIE, LOST, MAX_TEXT, N, TROO, WON, girth } from "./look";
+import { GOLD, KIND_COLOR, LIE, LOST, MAX_TEXT, N, TROO, WON, ball, burnt, girth, useGrown } from "./look";
 import { StoryPicture } from "./RealPicture";
 import { Stump } from "./Stump";
 import { Truths } from "./TrioRound";
@@ -79,12 +80,19 @@ export function GotYou({ style }: { style?: StyleProp<ViewStyle> }) {
   );
 }
 
-/** One story in a list: how it went (`ok`; null when it was only told at the table), its picture and what it said. Tap it for the true story. `joke`: its punch line is there from the start, big. `onOpen`: it was tapped open, and this is the row. */
-export function StoryRow({ story, ok, open: startsOpen = false, joke, onOpen }: { story: Story; ok: boolean | null; open?: boolean; joke?: boolean; onOpen?(row: HostInstance | null): void }) {
+/** In a Face-Off: which side got a story's light, by its color and its name; or nobody did. */
+export type Lit = { color: string; name: string } | null;
+
+/** One story in a list: how it went (`ok`; null when it was only told at the table), its picture and what it said. Tap it for the true story. `joke`: its punch line is there from the start, big. `light`: whose it was, in place of how it went. `onOpen`: it was tapped open, and this is the row. */
+export function StoryRow({ story, ok, open: startsOpen = false, joke, light, onOpen }: { story: Story; ok: boolean | null; open?: boolean; joke?: boolean; light?: Lit; onOpen?(row: HostInstance | null): void }) {
   const [open, setOpen] = useState(startsOpen);
   const row = useRef<HostInstance>(null);
   const v = verdictOf(story);
-  const color = ok === null ? N.hue.sky : ok ? WON : LOST;
+  // How many letters of its punch line fit beside the picture and the mark: its last two words are only held together when they do.
+  const grown = useGrown();
+  const beside = Math.min(COLUMN, useWindowDimensions().width) - 146;
+  const held = Math.min(15, Math.floor(beside / (18.5 * 0.6 * grown)));
+  const color = light !== undefined ? (light?.color ?? N.text3) : ok === null ? N.hue.sky : ok ? WON : LOST;
   return (
     <View ref={row} style={[styles.row, { borderColor: withAlpha(color, open ? 0.9 : 0.5), backgroundColor: withAlpha(ok === false ? mix("#0b1220", LOST, 0.12) : "#111a30", 0.76) }]}>
       <Pressable
@@ -95,7 +103,7 @@ export function StoryRow({ story, ok, open: startsOpen = false, joke, onOpen }: 
         }}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${asSentence(headlineOf(story))} ${v.text}. ${ok === null ? "Told at the table" : ok ? "You got it" : "You missed it"}.`}
+        accessibilityLabel={`${asSentence(headlineOf(story))} ${v.text}. ${light !== undefined ? (light ? `${light.name}’s light` : "Nobody’s light") : ok === null ? "Told at the table" : ok ? "You got it" : "You missed it"}.`}
         style={({ pressed }) => [styles.head, { opacity: pressed ? 0.7 : 1 }]}
       >
         <View>
@@ -105,13 +113,13 @@ export function StoryRow({ story, ok, open: startsOpen = false, joke, onOpen }: 
           {ok === false ? <GotYou style={{ right: -6, top: -4 }} /> : null}
         </View>
         <View style={{ flex: 1 }}>
-          <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={open ? undefined : 3} style={joke ? styles.small : styles.say}>
+          <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={open ? undefined : joke ? 5 : 3} style={joke ? styles.small : styles.say}>
             {joke ? <Text style={{ color: v.color, fontWeight: "900" }}>{v.text}: </Text> : null}
             {headlineOf(story)}
           </Text>
           {joke ? (
             <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.punch, { marginTop: 3 }]}>
-              {unstranded(story.punch)}
+              {unstranded(story.punch, held)}
             </Text>
           ) : (
             <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.verdict, { color: v.color }]}>
@@ -119,6 +127,7 @@ export function StoryRow({ story, ok, open: startsOpen = false, joke, onOpen }: 
             </Text>
           )}
         </View>
+        {light !== undefined ? <View style={light ? ball(color, 16) : burnt(color, 16)} /> : null}
         {ok ? (
           <Text allowFontScaling={false} style={{ color, fontSize: 17, fontWeight: "900" }}>
             ✓

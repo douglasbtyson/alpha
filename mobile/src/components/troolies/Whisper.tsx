@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { withAlpha } from "../../lib/glass";
+import { mix, withAlpha } from "../../lib/glass";
 import type { PlanetId } from "../../lib/troolies/days";
 import { lineSize } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
 import { useListening } from "./Act";
 import { feel } from "./feel";
-import { N, OO } from "./look";
+import { N, OO, OO_INK } from "./look";
 import { from01, glide, useArrive } from "./motion";
 
 /** When Oo offers to help, how long it thinks once it's asked, how long after its words a bluff gives itself away, for how long its eyes are off, and how long until the next time (ms). */
@@ -73,20 +73,21 @@ interface Shown {
   still: boolean;
 }
 
-/** Something Oo says, in a little speech bubble at its left: two short lines, the second quieter. `faint`: it isn't pressing. */
-function Speech({ still, tight, says, under, after = 0, faint = false }: Shown & { says: string; under: string; after?: number; faint?: boolean }) {
+/** Something Oo says, in a little speech bubble at its left: two short lines, the second quieter. `faint`: it isn't pressing. `loud`: it's in your way, so it's nothing like its everyday bubble: dark letters on Oo's own color, as large as this much room takes (points). */
+function Speech({ still, tight, says, under, after = 0, faint = false, loud }: Shown & { says: string; under: string; after?: number; faint?: boolean; loud?: number }) {
   const come = useArrive(still, after, 420, true);
-  const edge = withAlpha(OO, faint ? 0.55 : 0.9);
+  const edge = loud ? mix(OO, "#ffffff", 0.45) : withAlpha(OO, faint ? 0.55 : 0.9);
+  const fill = loud ? { backgroundColor: OO } : null;
   return (
     <Animated.View
       style={[styles.speech, { opacity: come.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: "clamp" }), transform: [{ translateX: from01(come, 46, 0) }, { translateY: from01(come, 14, 0) }, { scale: from01(come, 0.4, 1) }] }]}
     >
-      <View style={[styles.tail, { borderColor: edge }]} />
-      <View style={[styles.bubble, { borderColor: edge }, faint ? null : styles.lit, tight ? { paddingHorizontal: 8 } : null]}>
-        <Text allowFontScaling={false} numberOfLines={1} style={[styles.says, tight ? { fontSize: lineSize(says, TIGHT_ROOM, 14.5, 12) } : null]}>
+      <View style={[styles.tail, { borderColor: edge }, fill]} />
+      <View style={[styles.bubble, { borderColor: edge }, fill, faint ? null : styles.lit, tight ? { paddingHorizontal: 8 } : null]}>
+        <Text allowFontScaling={false} numberOfLines={1} style={[styles.says, loud ? { color: OO_INK, fontWeight: "900", fontSize: lineSize(says, loud, 18, 11.5), lineHeight: 22 } : tight ? { fontSize: lineSize(says, TIGHT_ROOM, 14.5, 12) } : null]}>
           {says}
         </Text>
-        <Text allowFontScaling={false} numberOfLines={1} style={[styles.under, tight ? { fontSize: 11 } : null]}>
+        <Text allowFontScaling={false} numberOfLines={1} style={[styles.under, tight ? { fontSize: 11 } : null, loud ? { color: OO_INK, fontWeight: "700" } : null]}>
           {under}
         </Text>
       </View>
@@ -127,15 +128,15 @@ export function Whisper({ at, tip, ...shown }: Shown & { at: At; tip: Told }) {
   );
 }
 
-/** "You sure?", as Oo stops your answer (`said`) at the portal: it looks you in the eye, whether you're right or not. `star`: there's a gold star on it. */
-export function Sure({ at, said, star, ...shown }: Shown & { at: At; said: "LIE" | "TROO"; star: boolean }) {
+/** "You sure?", as Oo stops your answer (`said`) at the portal: it looks you in the eye, whether you're right or not. `star`: there's a gold star on it. `room`: how much there is at Oo's left for its words (points). */
+export function Sure({ at, said, star, room, ...shown }: Shown & { at: At; said: "LIE" | "TROO"; star: boolean; room: number }) {
   const [asks] = useState(() => nextOf(star ? "doubtStar" : "doubt"));
   useEffect(() => {
     if (Platform.OS !== "web") AccessibilityInfo.announceForAccessibility(`Oo asks: ${asks} You said ${said.toLowerCase()}. Answer again.${star ? " Your star stays on." : ""}`);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <View pointerEvents="none" style={[styles.at, at]}>
-      <Speech {...shown} says={asks} under={`You said ${said}.`} />
+      <Speech {...shown} says={asks} under={`You said ${said}.`} loud={room} />
     </View>
   );
 }

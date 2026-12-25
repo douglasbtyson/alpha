@@ -63,6 +63,7 @@ export function Oo({
   thick = true,
   wear,
   ink = null,
+  apart: eyesApart,
 }: {
   size: number;
   mood?: OoMood;
@@ -72,6 +73,8 @@ export function Oo({
   thick?: boolean;
   wear?: LookId | null;
   ink?: string | null;
+  /** An eye on each of two people: the left one looks left, the right one right. */
+  apart?: boolean;
 }) {
   const worn = useWorn();
   const on = wear === undefined ? worn : wear;
@@ -82,6 +85,7 @@ export function Oo({
   const wink = useRef(new Animated.Value(0)).current;
   const swirl = useRef(new Animated.Value(0)).current;
   const round = useRef(new Animated.Value(0)).current;
+  const split = useRef(new Animated.Value(eyesApart ? 1 : 0)).current;
   // Looking around by itself, when nothing else says where to look.
   const roam = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
 
@@ -135,6 +139,10 @@ export function Oo({
     rolling.start();
     return () => rolling.stop();
   }, [mood, still, hop, shake, wide, wink, swirl, round]);
+
+  useEffect(() => {
+    glide(split, eyesApart ? 1 : 0, still ? 1 : 260).start();
+  }, [eyesApart, still, split]);
 
   // A look put on while it's here comes down from above.
   const drop = useRef(new Animated.Value(0)).current;
@@ -219,7 +227,7 @@ export function Oo({
     const d = isRight && on === "sleuth" && !ink ? pupil * 1.7 : pupil;
     return (
       <View key={isRight ? "r" : "l"} style={{ position: "absolute", left, top: 0, width: size, height: size }}>
-        <Animated.View style={[styles.center, isRight ? { opacity: parts.open } : null]}>
+        <Animated.View style={[styles.center, isRight ? { opacity: parts.open } : null, eyesApart === undefined ? null : { transform: [{ translateX: split.interpolate({ inputRange: [0, 1], outputRange: [0, isRight ? reach : -reach] }) }] }]}>
           <Animated.View style={[{ width: d, height: d, borderRadius: d / 2, backgroundColor: ink ? mix(color, "#ffffff", 0.2) : "#f0fdfa", boxShadow: ink ? undefined : `0px 0px ${Math.round(size * 0.22)}px ${withAlpha(color, 0.95)}` }, parts.gaze]} />
         </Animated.View>
         {isRight ? (

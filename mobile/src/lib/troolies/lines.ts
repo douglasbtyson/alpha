@@ -77,8 +77,8 @@ export const LINES = {
   second: ["Second tap, still counts.", "Took a detour. Got there.", "Fixed on the rebound."],
   unfixed: ["IT HID WELL", "SLY FIB", "SLIPPED BY", "SO SNEAKY", "SMOOTH ONE", "BLENDED IN"],
   /** Your Turn to Lie: Oo bought it, at once or on the second try; or it caught you both times. And what Oo says for itself on the card, not a word of it true. */
-  sold: ["OO BOUGHT IT", "SOLD!", "POKER FACE", "SILVER TONGUE", "SO CONVINCING", "SLICK", "WHAT A FIBBER"],
-  resold: ["OO BOUGHT IT", "SOLD!", "NICE RECOVERY", "SECOND WIND"],
+  sold: ["FOOLED OO", "SOLD!", "POKER FACE", "SILVER TONGUE", "SO CONVINCING", "SLICK", "WHAT A FIBBER"],
+  resold: ["FOOLED OO", "SOLD!", "NICE RECOVERY", "SECOND WIND"],
   busted: ["BUSTED", "OO SAW THAT", "HONEST FACE", "TOO HONEST"],
   duped: ["I knew the whole time.", "I was being polite.", "I let you have that.", "I was only half listening."],
   smug: ["I took a lucky guess.", "You almost had me.", "I barely noticed.", "I’ve never lied to YOU."],

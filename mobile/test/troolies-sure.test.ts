@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { seeded } from "../src/lib/stars";
-import { BUILT_IN, storiesOf } from "../src/lib/troolies/deck";
+import { BUILT_IN, storiesOf, storyOf } from "../src/lib/troolies/deck";
 import { planetOf } from "../src/lib/troolies/days";
 import { dailyFlight, known, seedOf } from "../src/lib/troolies/flight";
 import { SAID, SURE, afterAnswer, answer, ask, lockIn, startRun, sureAt, tipsFor, willAsk, withStar, type Run } from "../src/lib/troolies/game";
@@ -92,6 +92,18 @@ describe("“You sure?”", () => {
     const starred = withStar({ ...run, at, marks: run.marks.slice(0, at) }, true);
     expect(willAsk(starred)).toBe(false);
     expect(willAsk({ ...starred, sure: null })).toBe(false);
+  });
+
+  it("is asked again after the app was closed, with your gold star where you left it", () => {
+    const run = starry[0]!;
+    const at = run.stops.findIndex((s) => s.kind === "claim");
+    const here = withStar({ ...run, at, marks: run.stops.slice(0, at).map(({ id, kind }) => ({ id, kind, ok: true, points: 100 })) }, true);
+    const find = (id: string) => storyOf(BUILT_IN, id);
+    const back = (r: Run) => resumed(readProgress(JSON.stringify(withOpen(EMPTY, r))), "daily", run.day, find);
+    const asked = lockIn(here, SAID.lie);
+    expect(back(asked)).toMatchObject({ starred: [at], stars: asked.stars, locked: [SAID.lie] });
+    // Taken off while Oo was asking: in your hand.
+    expect(back(withStar(asked, false))).toMatchObject({ starred: [], stars: asked.stars + 1, locked: [SAID.lie] });
   });
 
   it("keeps whether you stuck to it, whichever way it went, and is over with its stop", () => {

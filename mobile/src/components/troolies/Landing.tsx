@@ -11,7 +11,7 @@ import { lookProgress, newLooks, nextLook, toEarn } from "../../lib/troolies/loo
 import { rankOf, streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas, flightText } from "../../lib/troolies/share";
 import { TOPICS } from "../../lib/troolies/tricks";
-import { asSentence, headlineOf, type Story, type Topic, type Trick } from "../../lib/troolies/types";
+import type { Story, Topic, Trick } from "../../lib/troolies/types";
 import { IN_A_ROW, bestOn, perfectRun } from "../../lib/troolies/week";
 import { ACT } from "./Act";
 import { BigType } from "./BigType";

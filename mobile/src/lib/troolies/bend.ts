@@ -49,8 +49,12 @@ export const slipOf = (parts: readonly Part[]): number => parts.findIndex((p) =>
 /** The sentence with one bit bent, for its answer card; or none. */
 export const bentAt = (parts: readonly Part[], bit: number | null): Part[] => parts.map((p, i) => (p.bit ? { text: p.text, bit: true, ...(i === bit ? { fib: p.fib! } : {}) } : p));
 
-/** The sentence as it's laid out: each tile with the longer of its two sides on it, so nothing moves when one turns over. */
-export const widest = (parts: readonly Part[]): Part[] => parts.map((p) => (p.bit ? { text: lineWidth(p.fib!) > lineWidth(p.text) ? p.fib! : p.text, bit: true } : p));
+/** A lie longer than what's so is set in smaller letters, down to this share of the sentence's: a tile much too wide for its word says that there's something behind it. */
+const LEAST = 0.7;
+export const lieSize = (p: Part): number => Math.max(LEAST, Math.min(1, lineWidth(p.text) / lineWidth(p.fib!)));
+
+/** The sentence as it's laid out: each tile as wide as the wider of its two sides, so nothing moves when one turns over. */
+export const widest = (parts: readonly Part[]): Part[] => parts.map((p) => (p.bit ? { text: p.text, bit: true, em: Math.max(lineWidth(p.text), lineWidth(p.fib!) * lieSize(p)) } : p));
 
 /** A lie as Oo says it back, in capitals (but for "the 1890s"): "PANTS?" when it's having none of it, "SAN DIEGO." when it is. */
 export const echoed = (lie: string, by: boolean): string => `${bare(lie).toUpperCase().replace(/(\d)S\b/g, "$1s")}${by ? "." : "?"}`;
@@ -58,11 +62,11 @@ export const echoed = (lie: string, by: boolean): string => `${bare(lie).toUpper
 /** A lie without the quotes or the period it may come in. */
 const bare = (lie: string): string => lie.replace(/^“|[.”]+$/g, "");
 
-/** The lies Oo never got to hear, as they stand in the sentence. What it says to those is often the best of it, so the card has them folded away. */
-export const unheard = (parts: readonly Part[], heard: readonly (number | null)[]): Part[] => parts.filter((p, i) => p.bit && !heard.includes(i));
+/** The lies Oo never got to hear, the one with the shortest word in front of it first: they're folded away under that word. What it says to those is often the best of it. */
+export const unheard = (parts: readonly Part[], heard: readonly (number | null)[]): Part[] => parts.filter((p, i) => p.bit && !heard.includes(i)).sort((a, b) => a.text.length - b.text.length);
 
-/** What they're folded away under: "What about “pants”?" when Oo bought another, or, when it caught both, the one it wouldn't have. */
-export const foldedUnder = (untold: readonly Part[], ok: boolean): string => (ok && untold[0] ? `What about “${bare(untold[0].fib!)}”?` : "What would’ve worked");
+/** What they're folded away under: "What if you’d bent “hats”?" when Oo bought another (by the word as it stood: the lie behind it may never have been seen), or, when it caught both, the one it wouldn't have. */
+export const foldedUnder = (untold: readonly Part[], ok: boolean): string => (ok && untold[0] ? `What if you’d bent “${bare(untold[0].text)}”?` : "What would’ve worked");
 
 /**
  * What was told so far (`Run.locked`: the sentence's pieces, counted from 1): the lie Oo caught, if it

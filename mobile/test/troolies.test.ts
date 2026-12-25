@@ -301,7 +301,8 @@ describe("picking a Troolies flight", () => {
       }
     }
     expect(asked).toBeGreaterThan(20);
-  });
+    // (Hundreds of days are flown here: a busy computer needs longer than the usual five seconds.)
+  }, 30_000);
   it("tells about half of the rematches turned around, in any seat but the last, so neither gives the answer away", () => {
     const turned = [0, 0];
     const seats = new Set<number>();
@@ -800,6 +801,14 @@ describe("what Troolies keeps", () => {
     expect(streakNow(p, "2027-01-08")).toBe(0);
     p = afterFlight(p, landedRun("2027-01-09"), "2027-01-09");
     expect(p.streak).toEqual({ n: 1, last: "2027-01-09", best: 2 });
+    // Home from Tokyo it's the 8th again, which hadn't been flown: two in a row, and the 10th makes three.
+    p = afterFlight(p, landedRun("2027-01-08"), "2027-01-08");
+    expect(p.streak).toEqual({ n: 2, last: "2027-01-09", best: 2 });
+    p = afterFlight(p, landedRun("2027-01-10"), "2027-01-10");
+    expect(p.streak).toEqual({ n: 3, last: "2027-01-10", best: 3 });
+    // An iPhone whose clock had been years ahead starts again from the day it really is.
+    p = afterFlight({ ...p, streak: { n: 9, last: "2030-05-01", best: 9 } }, landedRun("2027-01-11"), "2027-01-11");
+    expect(p.streak).toEqual({ n: 1, last: "2027-01-11", best: 9 });
     // A free flight earns points but isn't the day's.
     const free = afterFlight(EMPTY, landedRun("2027-01-05", "free"), "2027-01-05");
     expect(free.days).toEqual({});

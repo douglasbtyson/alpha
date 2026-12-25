@@ -57,7 +57,7 @@ const LAST = SCORE.bossAsks - 1;
  * One you've met before is back for its second round, with three other questions about the same story;
  * and if you cracked it then, with bandages on. One from the week's news is BIG NEWS, and comes once.
  */
-export function BossRound({ story, l, still, hint, last, part, heat: hot, planet, onAnswer, onBoom, onShake, onDone }: RoundProps<Boss>) {
+export function BossRound({ story, l, still, hint, last, part, heat: hot, onAnswer, onBoom, onShake, onDone }: RoundProps<Boss>) {
   const loaded = useSciFi();
   const later = useLater();
   // Left partway, it goes on with the next question, with the hits it had.

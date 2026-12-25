@@ -7,7 +7,7 @@
  * about themselves, for double, with the points out of sight until the crown. A table that only wants
  * those can have just those. No React Native imports, so it is unit-tested.
  */
-import { inPlayOrder, inSeason, shuffled, spoils, type Picking } from "./flight";
+import { answeredOn, inPlayOrder, inSeason, shuffled, spoils, type Picking } from "./flight";
 import { inItsDays, lookOf, withLooks, type LookId } from "./looks";
 import { withKept, type Progress } from "./progress";
 import type { Claim, Deck } from "./types";
@@ -418,6 +418,9 @@ export const heardAtATable = (met: Progress["met"]): Set<string> => new Set(Obje
 /** What the table was told counts as uncovered, neither right nor wrong: those stories are in My Sky from now on, and no flight brings them soon. */
 export function withHeard(p: Progress, claims: readonly Claim[], day: string): Progress {
   const met = { ...p.met };
-  for (const c of claims) met[c.id] = { ...(met[c.id] ?? { n: 0, ok: 0 }), last: day };
+  for (const c of claims) {
+    const m = met[c.id];
+    met[c.id] = m?.n ? { ...m, got: answeredOn(m), last: day } : { n: 0, ok: 0, last: day };
+  }
   return withLooks({ ...p, met, kept: withKept(p.kept, claims) }, day);
 }

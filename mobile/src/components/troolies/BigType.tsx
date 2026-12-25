@@ -15,6 +15,7 @@ export function BigType({
   depth = size * 0.13,
   spacing = size * 0.05,
   glow = true,
+  side,
   style,
   label,
   silent,
@@ -26,6 +27,8 @@ export function BigType({
   depth?: number;
   spacing?: number;
   glow?: boolean;
+  /** The letters' sides, on something colored, if not a darker shade of their own color. */
+  side?: string;
   style?: StyleProp<ViewStyle>;
   /** What VoiceOver reads, if not the text itself. */
   label?: string;
@@ -34,7 +37,7 @@ export function BigType({
   const loaded = useSciFi();
   const layers = Math.max(3, Math.min(8, Math.round(depth / 1.1)));
   const face = mix(color, "#ffffff", 0.28);
-  const under = color === GOLD ? GOLD_SIDE : mix(color, "#000000", 0.68);
+  const under = side ?? (color === GOLD ? GOLD_SIDE : mix(color, "#000000", 0.68));
   const letters = zeros(text, loaded);
   // Room around the letters for their glow and thickness (text is cut off at the edge of its own box), taken back by the margin.
   const room = Math.ceil(size * 0.6);
@@ -63,7 +66,7 @@ export function BigType({
               {
                 left: f * depth * 0.5,
                 top: f * depth,
-                color: mix(under, color, (1 - f) * 0.34),
+                color: mix(under, color, (1 - f) * (side ? 0.1 : 0.34)),
                 ...(i === 0 && glow ? { textShadowColor: withAlpha(color, 0.8), textShadowRadius: size * 0.42, textShadowOffset: { width: -depth * 0.5, height: -depth } } : null),
               },
             ]}

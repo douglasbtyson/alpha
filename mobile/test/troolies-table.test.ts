@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN } from "../src/lib/troolies/deck";
-import { inPlayOrder, inSeason, isRematch } from "../src/lib/troolies/flight";
+import { answeredOn, inPlayOrder, inSeason, isRematch } from "../src/lib/troolies/flight";
 import { lineWidth, linesAt, sizeIn } from "../src/lib/troolies/layout";
 import { LOOKS } from "../src/lib/troolies/looks";
-import { EMPTY } from "../src/lib/troolies/progress";
+import { EMPTY, afterStop, readProgress } from "../src/lib/troolies/progress";
 import { ABOUT_YOU, Called, DARES, OWN_LIE, PEOPLE, VOICES, called, crowned, dealTable, eachOf, funOf, hatsOn, heardAtATable, lapsFor, madeUp, mentions, ownLaps, placeOf, ranked, scores, soundsLike, stakes, sweep, toldBy, withHeard, type Turn } from "../src/lib/troolies/table";
 import { seeded } from "../src/lib/stars";
 
@@ -283,7 +283,16 @@ describe("what the table has heard", () => {
   it("doesn't change how a story met before went", () => {
     const c = claims[0]!;
     const before = { ...EMPTY, met: { [c.id]: { n: 3, ok: 0, last: "2026-12-01" } } };
-    expect(withHeard(before, [c], "2026-12-24").met[c.id]).toMatchObject({ n: 3, ok: 0 });
+    const told = withHeard(before, [c], "2026-12-24");
+    expect(told.met[c.id]).toEqual({ n: 3, ok: 0, last: "2026-12-24", got: "2026-12-01" });
+    // It got you when it got you, however often it's told, also once it's been kept and read back; until you answer it again.
+    const again = readProgress(JSON.stringify(withHeard(told, [c], "2026-12-26")));
+    expect(answeredOn(again.met[c.id]!)).toBe("2026-12-01");
+    expect(isRematch(again.met[c.id], "2026-12-28")).toBe(true);
+    expect(afterStop(again, c, false, "2026-12-28").met[c.id]).toEqual({ n: 4, ok: 0, last: "2026-12-28" });
+    // One you had right, then heard, then had wrong: the last day it was right is the day you answered.
+    const right = withHeard({ ...EMPTY, met: { [c.id]: { n: 1, ok: 1, last: "2026-12-02" } } }, [c], "2026-12-20");
+    expect(afterStop(right, c, false, "2027-01-04").met[c.id]).toEqual({ n: 2, ok: 1, last: "2027-01-04", won: "2026-12-02" });
   });
 });
 

@@ -57,10 +57,11 @@ export function fibsOf(deck: Deck): readonly Fib[] {
 
 // How it's laid out: our own lines, so a tile is never cut in two by the edge of the screen.
 
-/** Words with nothing between them, so they stay together: a tile and the comma after it. `bit`: which of the sentence's pieces it's a tile of. `split`: the tile goes on from the line before, or on to the next. */
+/** Words with nothing between them, so they stay together: a tile and the comma after it. `bit`: which of the sentence's pieces it's a tile of. `em`: how wide its words are, where that's set. `split`: the tile goes on from the line before, or on to the next. */
 export interface Bite {
   text: string;
   bit?: number;
+  em?: number;
   split?: "start" | "middle" | "end";
 }
 export type Chunk = readonly Bite[];
@@ -68,7 +69,7 @@ export type Chunk = readonly Bite[];
 /** A tile: the room at its sides and over and under its words, and between two lines (shares of the letters' size). */
 export const TILE = { pad: 0.36, tall: 1.58, lead: 1.98, space: 0.29 } as const;
 
-const wide = (c: Chunk) => c.reduce((n, b) => n + lineWidth(b.text) + (b.bit === undefined ? 0 : 2 * TILE.pad), 0);
+const wide = (c: Chunk) => c.reduce((n, b) => n + (b.em ?? lineWidth(b.text)) + (b.bit === undefined ? 0 : 2 * TILE.pad), 0);
 
 /** A sentence in chunks, for lines `room` wide (in shares of the letters' size): only a tile that doesn't fit on a line by itself is split, at a space. */
 export function chunksOf(parts: readonly Part[], room: number, fixed: boolean): Chunk[] {
@@ -81,8 +82,8 @@ export function chunksOf(parts: readonly Part[], room: number, fixed: boolean): 
   parts.forEach((p, i) => {
     if (p.bit) {
       const text = fixed ? p.text : (p.fib ?? p.text);
-      const tiles = lineWidth(text) + 2 * TILE.pad <= room ? [text] : halved(text);
-      tiles.forEach((t, k) => put({ text: t, bit: i, ...(tiles.length === 1 ? {} : { split: k === 0 ? ("start" as const) : ("end" as const) }) }, open && k === 0));
+      const tiles = (p.em ?? lineWidth(text)) + 2 * TILE.pad <= room ? [text] : halved(text);
+      tiles.forEach((t, k) => put({ text: t, bit: i, ...(tiles.length === 1 ? (p.em === undefined ? {} : { em: p.em }) : { split: k === 0 ? ("start" as const) : ("end" as const) }) }, open && k === 0));
       open = true;
       return;
     }

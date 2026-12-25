@@ -30,6 +30,8 @@ export const glassOf = (color: string, share: number) => (color === GOLD ? NAVY 
 export const WON = GOLD;
 export const LOST = "#b794f6";
 export const OO = N.accent;
+/** Letters on Oo's own color. */
+export const OO_INK = "#06201d";
 
 /** The three spheres: blue, green and purple, as at the top of every page of troonooz. */
 export const SPHERE_COLORS = [N.hue.blue, N.hue.green, N.hue.violet] as const;
@@ -64,6 +66,10 @@ export const MOODS: Record<Mood, [string, string]> = {
 export const ROBIN = "#9ff0ee";
 /** The two glass eggs of Chicken or Egg: that, and a lilac. Neither is a troo's green or a lie's rose, nor the violet of a miss. */
 export const EGG_COLORS = [ROBIN, "#cfc3ff"] as const;
+
+/** Whose side is whose in a Face-Off: blue at the phone's foot, orange across. Neither is a troo's, a lie's, a win's or a miss's. */
+export const SIDES = [N.hue.sky, N.hue.orange] as const;
+export const SIDE_NAMES = ["Blue", "Orange"] as const;
 
 /** The color each kind of stop goes by. */
 export const KIND_COLOR: Record<StopKind, string> = { claim: N.hue.sky, fib: "#a9bcff", bend: "#a9bcff", trio: N.hue.violet, warp: N.accent, guess: N.hue.orange, eggs: ROBIN, boss: N.hue.rose };

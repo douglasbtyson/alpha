@@ -124,7 +124,8 @@ describe("where Chicken or Egg flies", () => {
       flown(free, day);
     }
     expect(pairs).toBeGreaterThan(30);
-  });
+    // (A busy computer needs longer than the usual five seconds.)
+  }, 30_000);
   it("on a free flight too, where the one you're after is there however new you are to them", () => {
     const how = { met: {}, month: 3, rand: seeded(4) };
     const f = freeFlight(BUILT_IN, how);

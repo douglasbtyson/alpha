@@ -5,7 +5,7 @@
  */
 import { DAY_PLANETS } from "./days";
 import { tellingOf, toldAs } from "./deck";
-import { daysBetween, isRematch, type Met } from "./flight";
+import { answeredOn, daysBetween, isRematch, type Met } from "./flight";
 import { parseFresh } from "./fresh";
 import { SCORE, finalScore, perfect, spheresLit, trickOf, type Mark, type Mode, type Part, type Run, type RushRun } from "./game";
 import { turnsFrom, type Turns } from "./lines";
@@ -106,7 +106,7 @@ export function readProgress(text: string | null | undefined): Progress {
   if (!d || typeof d !== "object") return EMPTY;
   const met: Progress["met"] = {};
   for (const [id, m] of Object.entries(d.met ?? {})) {
-    if (m && typeof m === "object") met[id] = { n: num(m.n), ok: Math.min(num(m.ok), num(m.n)), last: DAY.test(String(m.last)) ? m.last : "2026-12-24", ...(DAY.test(String(m.won)) ? { won: m.won } : {}) };
+    if (m && typeof m === "object") met[id] = { n: num(m.n), ok: Math.min(num(m.ok), num(m.n)), last: DAY.test(String(m.last)) ? m.last : "2026-12-24", ...(DAY.test(String(m.got)) ? { got: m.got } : {}), ...(DAY.test(String(m.won)) ? { won: m.won } : {}) };
   }
   const days: Progress["days"] = {};
   for (const [day, r] of Object.entries(d.days ?? {})) {
@@ -177,9 +177,9 @@ function tipsFrom(o: OpenFlight): Pick<Run, "tips" | "asks" | "asked"> {
   return { tips, asks: Math.min(tips.length, num(o.asks)), asked };
 }
 
-/** Its gold stars: the stops they were put on, and those still in hand. */
+/** Its gold stars: the stops they were put on (the one it's at, too), and those still in hand. */
 function starsFrom(o: OpenFlight): Pick<Run, "stars" | "starred"> {
-  const starred = Array.isArray(o.starred) ? o.starred.filter((at) => Number.isInteger(at) && at >= 0 && at < o.at) : [];
+  const starred = Array.isArray(o.starred) ? o.starred.filter((at) => Number.isInteger(at) && at >= 0 && at <= o.at) : [];
   return { starred, stars: Math.min(2, num(o.stars)) };
 }
 
@@ -277,7 +277,7 @@ export function streakNow(p: Progress, today: string): number {
 
 function withMet(p: Progress, id: string, ok: boolean, day: string): Progress["met"] {
   const m = p.met[id];
-  const won = ok ? undefined : (m?.won ?? (m?.ok ? m.last : undefined));
+  const won = ok ? undefined : (m?.won ?? (m?.ok ? answeredOn(m) : undefined));
   return { ...p.met, [id]: { n: (m?.n ?? 0) + 1, ok: (m?.ok ?? 0) + (ok ? 1 : 0), last: day, ...(won ? { won } : {}) } };
 }
 
@@ -304,8 +304,10 @@ export function afterFlight(p: Progress, run: Run, today: string): Progress {
   const day = run.mode === "daily" ? run.day : today;
   let streak = p.streak;
   if (first) {
-    const n = streak.last && daysBetween(streak.last, run.day) === 1 ? streak.n + 1 : streak.last === run.day ? streak.n : 1;
-    streak = { n, last: run.day, best: Math.max(streak.best, n) };
+    const gap = streak.last ? daysBetween(streak.last, run.day) : null;
+    // (A day back is somebody flying home across the time zones, to a day that hadn't been flown: one more in a row, and it goes on from the later one.)
+    const n = gap === 1 || gap === -1 ? streak.n + 1 : gap === 0 ? streak.n : 1;
+    streak = { n, last: gap === -1 ? streak.last : run.day, best: Math.max(streak.best, n) };
   }
   return withLooks(
     {
