@@ -4,7 +4,8 @@ import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { dayNamed, planetOf } from "../../lib/troolies/days";
 import { FIGURES, drewOn, saidOf, starsIn, type Drew } from "../../lib/troolies/figures";
-import { SCORE, finalScore, inARow, perfect, spheresLit, verdictOn, type Run } from "../../lib/troolies/game";
+import { SCORE, finalScore, inARow, perfect, spheresLit, type Run } from "../../lib/troolies/game";
+import { landingLine, nthOf } from "../../lib/troolies/landings";
 import type { Layout } from "../../lib/troolies/layout";
 import { lookProgress, newLooks, nextLook, toEarn } from "../../lib/troolies/looks";
 import { rankOf, streakNow, type Progress } from "../../lib/troolies/progress";
@@ -95,6 +96,8 @@ export function Landing({
   const missed = run.marks.filter((m) => !m.ok).length;
   const row = inARow(run.marks);
   const flawless = perfect(run);
+  // Which of your flights this was. (Looked at again, near enough.)
+  const nth = again ? progress.flights : before.flights + 1;
   const crashed = lit === 0;
   // Your best, of all your flights, and on this day's planet: there's more to win on some than on others.
   const best = total > before.best.flight && before.flights > 0;
@@ -163,14 +166,14 @@ export function Landing({
       ? { text: "That’s the score to beat.", gold: false }
       : record
         ? { text: best ? "Your best flight yet!" : `Your best ${day} yet!`, gold: true }
-        : flawless
-          ? { text: "Take a bow.", gold: true }
+        : flawless && !again
+          ? { text: before.perfects ? `Your ${nthOf(before.perfects + 1)} perfect flight.` : "Your first perfect flight!", gold: true }
           : short === 0
             ? { text: `Level with ${yours}.`, gold: false }
             : short <= mark * CLOSE
               ? { text: `So close: ${commas(short)} short of ${yours}.`, gold: false }
               : null;
-  const more3 = (again ? progress.flights : before.flights + 1) >= MORE_FROM;
+  const more3 = nth >= MORE_FROM;
   const plate = coming ? (l.small ? COMING_H.small : COMING_H.tall) + 16 : 0;
   const frame = useRef<HostInstance>(null);
   const bringUp = useBringUp({ frame, page, at: scrolled.at, top: l.hud.y + l.hud.h + 8, bottom: l.next.y - plate - 14, calm });
@@ -193,7 +196,7 @@ export function Landing({
           </Down>
           {crashed && cheer && !still ? <Burst x={wide / 2} y={34} reach={150} color="#94a3b8" count={24} rings={1} still={still} seed={9} ms={1300} /> : null}
           <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.verdict, crashed ? { marginTop: 14 } : null]}>
-            {verdictOn(run)}
+            {landingLine(run, nth)}
           </Text>
           <View accessible accessibilityLabel={`${lit} of 3 lights still on, ${SCORE.sphere} points each.`} style={{ flexDirection: "row", gap: 26, marginTop: l.small ? 14 : 20 }}>
             {run.lit.map((on, i) => {

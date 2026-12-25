@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { SCORE, startRun, type Mark, type Run } from "../src/lib/troolies/game";
+import { LANDINGS, landingLine, nthOf, waysOf } from "../src/lib/troolies/landings";
+
+type Lit = Run["lit"];
+const KINDS = ["claim", "claim", "warp", "claim", "trio", "claim", "guess", "boss"] as const;
+/** A flight landed: which stops were wrong, how many lights are on, and anything else about it. */
+const flown = (wrong: number[], lights: number, more: Partial<Run> = {}, hits = 3): Run => ({
+  ...startRun("daily", "2027-01-05", []),
+  lit: [lights > 0, lights > 1, lights > 2] as Lit,
+  marks: KINDS.map((kind, i): Mark => ({ id: `s${i}`, kind, ok: !wrong.includes(i), points: 0, ...(kind === "boss" ? { hits: wrong.includes(i) ? 1 : hits } : kind === "warp" ? { off: 3 } : {}) })),
+  ...more,
+});
+
+describe("what's said as a flight lands", () => {
+  it("is true of that very flight", () => {
+    expect(waysOf(flown([], 3))).toEqual(["perfect"]);
+    expect(waysOf(flown([], 3, {}, SCORE.bossAsks - 1))).toEqual(["almost"]);
+    expect(waysOf(flown([3], 3))).toEqual(["one"]);
+    expect(waysOf(flown([0], 2))).toEqual(["shaky"]);
+    expect(waysOf(flown([7], 2))).toEqual(["big"]);
+    expect(waysOf(flown([1, 3], 3))).toEqual(["three"]);
+    expect(waysOf(flown([1, 3, 4], 2))).toEqual(["two"]);
+    expect(waysOf(flown([1, 3, 4, 5], 1))).toEqual(["bumpy"]);
+    // In the dark, that's what there is to say, whatever else went on.
+    expect(waysOf(flown([1, 3, 4, 5, 7], 0, { starred: [1] }))).toEqual(["dark"]);
+  });
+  it("tells of the star, of Oo's bluffs, and of an exact year", () => {
+    const bluff = { tips: [{ at: 3, bluff: true }], asked: [3] };
+    expect(waysOf(flown([1, 4], 2, { starred: [1] }))).toEqual(["burned"]);
+    expect(waysOf(flown([3], 3, { starred: [3] }))).toEqual(["one", "burned"]);
+    expect(waysOf(flown([1, 4], 2, { starred: [3] }))).toEqual(["paid"]);
+    expect(waysOf(flown([3, 4], 2, bluff))).toEqual(["fooled"]);
+    expect(waysOf(flown([1, 4], 2, bluff))).toEqual(["onto"]);
+    // Asked, and told the truth: nothing to tell. Nor of a bluff nobody asked for.
+    expect(waysOf(flown([1, 4], 2, { tips: [{ at: 3, bluff: false }], asked: [3] }))).toEqual(["two"]);
+    expect(waysOf(flown([1, 4], 2, { ...bluff, asked: [] }))).toEqual(["two"]);
+    const year = flown([1, 4], 2);
+    expect(waysOf({ ...year, marks: year.marks.map((m) => (m.kind === "warp" ? { ...m, off: 0 } : m)) })).toEqual(["year"]);
+  });
+  it("says nothing twice within days: a flight that goes the same way has another line", () => {
+    for (const run of [flown([], 3), flown([3], 3), flown([1, 3, 4], 2), flown([1, 3, 4, 5], 1), flown([1, 2, 3, 4], 0)]) {
+      const lines = Array.from({ length: 40 }, (_, i) => landingLine(run, i + 1));
+      for (let i = 0; i + 5 <= lines.length; i++) expect(new Set(lines.slice(i, i + 5)).size).toBe(5);
+    }
+  });
+  it("has lines that fit two rows of a small phone, and nothing said in two places", () => {
+    const all = Object.values(LANDINGS).flat();
+    expect(new Set(all).size).toBe(all.length);
+    for (const s of all) {
+      expect(s.length, s).toBeLessThanOrEqual(54);
+      expect(s, s).not.toMatch(/['"—]/);
+    }
+  });
+  it("counts perfect flights in words", () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 103, 111].map(nthOf)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "103rd", "111th"]);
+  });
+});

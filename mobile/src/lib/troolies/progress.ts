@@ -8,6 +8,7 @@ import { tellingOf, toldAs } from "./deck";
 import { daysBetween, isRematch, type Met } from "./flight";
 import { parseFresh } from "./fresh";
 import { SCORE, finalScore, perfect, spheresLit, trickOf, type Mark, type Mode, type Part, type Run, type RushRun } from "./game";
+import { turnsFrom, type Turns } from "./lines";
 import { isLook, withLooks, type LookId } from "./looks";
 import { TRICK_IDS } from "./tricks";
 import type { Story, Trick } from "./types";
@@ -57,6 +58,8 @@ export interface Progress {
   lastLook: string | null;
   wear: LookId | "none" | null;
   seen: number;
+  /** How far each list of lines had come when this was kept (lines.ts). */
+  said: Turns;
   /** How this week goes, and last week until you've been told what kind of flier you were (week.ts). */
   weeks: Weeks;
 }
@@ -84,6 +87,7 @@ export const EMPTY: Progress = {
   lastLook: null,
   wear: null,
   seen: 0,
+  said: {},
   weeks: NO_WEEKS,
 };
 
@@ -135,6 +139,7 @@ export function readProgress(text: string | null | undefined): Progress {
     lastLook: DAY.test(String(d.lastLook)) ? d.lastLook! : null,
     wear: d.wear === "none" || (isLook(d.wear) && looks.includes(d.wear)) ? d.wear : null,
     seen: Math.min(looks.length, num(d.seen)),
+    said: turnsFrom(d.said),
     weeks: weeksFrom(d.weeks),
   };
   // Kept before there were looks, or before one of them was added: what was already done counts.

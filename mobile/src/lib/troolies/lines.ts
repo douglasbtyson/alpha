@@ -80,13 +80,22 @@ export type LineKind = keyof typeof LINES;
 
 const turns = new Map<LineKind, number>();
 
-/** The next line of its kind: they start somewhere in the list each time the app does, and then take turns. */
+/** The next line of its kind: they start somewhere in the list, and then take turns. */
 export function nextOf(kind: LineKind, rand: () => number = Math.random): string {
   const list: readonly string[] = LINES[kind];
   const n = turns.get(kind) ?? Math.floor(rand() * list.length);
   turns.set(kind, n + 1);
   return list[n % list.length]!;
 }
+
+/** How far each list has come, to be kept with the rest, and taken up from there the next time the app starts: what Oo said yesterday isn't said today. */
+export const turnsSoFar = (): Turns => Object.fromEntries(turns);
+export function takeTurnsFrom(kept: Turns): void {
+  for (const [kind, n] of Object.entries(kept)) turns.set(kind as LineKind, n);
+}
+export type Turns = Partial<Record<LineKind, number>>;
+/** The same, read back from what was kept, whatever that was. */
+export const turnsFrom = (d: unknown): Turns => Object.fromEntries(Object.entries(d && typeof d === "object" ? d : {}).filter(([kind, n]) => kind in LINES && Number.isSafeInteger(n) && n >= 0));
 
 /** What Oo has to say on an answer card, if anything: on its own two days, whatever the stop; and where every light was out as you answered (`dark`), depending on whether one's back on (`lit`). */
 export function voiceOf({ planet, ok, dark, lit }: { planet: PlanetId | null; ok: boolean; dark: boolean; lit: boolean }): LineKind | null {

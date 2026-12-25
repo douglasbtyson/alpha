@@ -122,7 +122,8 @@ is waits behind one tap: the other two statements, or how the trick works ("How 
 out scrolls into view by itself. Pop a true one, and why it was true is right there, marked YOUR PICK (over the story
 on the smallest iPhones, where it would sit out of sight under it). Under it all,
 the page that settles it, and Stump a friend. A miss is told as a miss, kindly and with a joke, and never looks
-like a win. What's stamped and said comes around in turn, so nothing repeats for a while (`lines.ts`).
+like a win. What's stamped and said comes around in turn, and
+goes on from there the next day (`said` in what's kept), so nothing repeats for a while (`lines.ts`).
 
 **The real picture** comes up close with a tap, and is in the opened story later too (`RealPicture.tsx`). Your
 troonooz server reads it from the page that settles the story: the picture that page names for itself, at no
@@ -176,7 +177,9 @@ asking Oo, and beating it is stamped REVENGE (`isRematch`). Someone who gets mos
 someone who's fooled a lot has one on most days, and gets to settle it.
 
 **The landing.** Oo lands with you (`Pilot.tsx`): two bows for a perfect flight, crooked and smoking after a
-crash. Then your score, and that it's your best yet, or how close it came, but only when it was close: nobody
+crash. One dry line says how it went, true of that very flight: the one that got away, the star that burned, Oo's
+lie you bought, or how many lights were left (`landings.ts`: more than sixty, taking turns, so none is back within
+days). Then your score, and that it's your best yet, or how close it came, but only when it was close: nobody
 wants to hear by how much they missed. A day's flight is measured against your best on the same planet (`bestOn` in
 `week.ts`), and from your second week on the title screen says what there is to beat ("Troosday best: 4,450. Beat
 it."). Then what fooled you, and tomorrow's planet, with its Big One by name
@@ -568,7 +571,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `layout.ts` | Where everything goes on a screen, from a small iPhone to an iPad |
 | `panel.ts`, `useOpen.ts` | Whether the game is open, from anywhere in the app: `openTroolies()`, `closeTroolies()`, `trooliesOpen()` |
 | `looks.ts` | What Oo can wear, and what earns it |
-| `lines.ts`, `taglines.ts` | What's stamped and said after an answer; the small joke under the title, a new one each visit (a day's first says how the day got its name) |
+| `lines.ts`, `landings.ts`, `taglines.ts` | What's stamped and said after an answer; what's said as you land; the small joke under the title, a new one each visit (a day's first says how the day got its name) |
 | `share.ts`, `quotes.ts` | What's shared; typeset quotes |
 
 `mobile/src/components/troolies/`: the screens.

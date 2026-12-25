@@ -355,16 +355,6 @@ export function perfect(run: Pick<Run, "marks">): boolean {
   return run.marks.every((m) => m.ok && (m.hits === undefined || m.hits === SCORE.bossAsks));
 }
 
-/** One line on how the flight went, warm however it went. */
-export function verdictOn(run: Run): string {
-  const lit = spheresLit(run);
-  if (perfect(run)) return "Perfect flight. Nothing got past you.";
-  if (lit === 3) return "All three lights on. Smooth landing.";
-  if (lit === 2) return "Strong flight. The lies are nervous.";
-  if (lit === 1) return "A bumpy ride, and you landed it.";
-  return "The lies flew well today. Now you know their moves.";
-}
-
 // Rush.
 
 export const RUSH = {

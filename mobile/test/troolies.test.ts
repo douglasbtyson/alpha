@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { BUILT_IN, flipped, secondRound, storiesOf, storyOf, tellingOf, toldAs, withKinds } from "../src/lib/troolies/deck";
 import { fibsOf } from "../src/lib/troolies/fib";
 import { DAY_PLANETS, ROUTE, ROUTES, dayNamed, planetBy, planetOf, planetsSeen, ruleAt, ruleFor, stopsOf, type PlanetId } from "../src/lib/troolies/days";
-import { LINES, nextOf, stampFor, voiceOf, type LineKind } from "../src/lib/troolies/lines";
+import { LINES, nextOf, stampFor, takeTurnsFrom, turnsSoFar, voiceOf, type LineKind } from "../src/lib/troolies/lines";
 import { AHEAD, EGGS_FROM, FIRST_DAY, KEEP, REMATCH_FROM, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, known, monthOf, nextFlight, numberTold, quarry, rushClaims, lastTime, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, withRematch, type Untold, type Met } from "../src/lib/troolies/flight";
-import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, bombPays, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
+import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, bombPays, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { starsIn } from "../src/lib/troolies/figures";
 import { bossSpots, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, NOTE, noteSize, PRINT, SHOT, wordWidth } from "../src/lib/troolies/layout";
 import { FLY, appOpacity, appScale, cameFrom, cardGrew, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, titleAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
@@ -538,13 +538,11 @@ describe("Troolies' rules", () => {
     expect(finalScore(r)).toBe(0);
     expect(r.marks).toHaveLength(8);
     expect(stopDone(r, { ok: true, points: 5 })).toBe(r);
-    expect(verdictOn(r)).toMatch(/Now you know/);
   });
   it("adds five hundred for each sphere still lit", () => {
     let r = run();
     r = answer(r, true, 100).run;
     expect(finalScore(r)).toBe(100 + 3 * SCORE.sphere);
-    expect(verdictOn(r)).toMatch(/Perfect/);
   });
   it("is past a stop, as it's kept, the moment that stop is answered", () => {
     let r = run();
@@ -648,7 +646,6 @@ describe("Troolies' rules", () => {
     expect(perfect({ marks: [...right, boss(3)] })).toBe(true);
     expect(perfect({ marks: [...right, boss(2)] })).toBe(false);
     expect(perfect({ marks: [{ ...right[0]!, ok: false }, boss(3)] })).toBe(false);
-    expect(verdictOn({ ...run(), lit: [true, true, false], marks: [...right, boss(2)] })).toMatch(/Strong flight/);
   });
   it("scores Time Warp by how near the guess is", () => {
     expect(warpPoints(0, 60)).toBe(SCORE.warpExact);
@@ -1115,6 +1112,18 @@ describe("what's said as a stop is answered", () => {
       const said = many(n * 3, () => nextOf(kind));
       for (let i = 0; i + n <= said.length; i++) expect(new Set(said.slice(i, i + n)).size).toBe(n);
     }
+  });
+  it("goes on from there the next time the app starts, so what Oo said yesterday isn't said today", () => {
+    const n = LINES.caught.length;
+    const yesterday = many(n - 3, () => nextOf("caught"));
+    const kept = readProgress(JSON.stringify({ ...EMPTY, said: turnsSoFar() })).said;
+    many(5, () => nextOf("caught"));
+    takeTurnsFrom(kept);
+    const today = many(3, () => nextOf("caught"));
+    expect(new Set([...yesterday, ...today]).size).toBe(n);
+    // Anything broken is left out.
+    expect(readProgress(JSON.stringify({ ...EMPTY, said: { caught: 4, right: -1, knew: 1.5, nobody: 3, fell: "2" } })).said).toEqual({ caught: 4 });
+    expect(readProgress(JSON.stringify({ ...EMPTY, said: null })).said).toEqual({});
   });
   it("keeps the stamps short and in capitals, and the words on one line", () => {
     const stamps = [...LINES.right, ...LINES.helped, ...LINES.fell, ...LINES.doubted, ...LINES.popped, ...LINES.missed, ...LINES.solved, ...LINES.away];

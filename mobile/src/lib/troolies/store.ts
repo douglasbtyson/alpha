@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSyncExternalStore } from "react";
+import { takeTurnsFrom, turnsSoFar } from "./lines";
 import { EMPTY, readProgress, type Progress } from "./progress";
 
 /**
@@ -22,6 +23,7 @@ export function loadProgress(): Promise<Progress> {
     .catch(() => null)
     .then((text) => {
       progress = readProgress(text);
+      takeTurnsFrom(progress.said);
       loaded = true;
       tell();
       return progress;
@@ -41,7 +43,7 @@ export function keepProgress(change: (p: Progress) => Progress): void {
   }
   const next = change(progress);
   if (next === progress) return;
-  progress = next;
+  progress = { ...next, said: turnsSoFar() };
   tell();
   AsyncStorage.setItem(KEY, JSON.stringify(progress)).catch(() => {});
 }
