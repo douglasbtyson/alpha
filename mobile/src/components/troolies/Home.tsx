@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
-import { planetOf } from "../../lib/troolies/days";
+import { planetOf, ruleFor } from "../../lib/troolies/days";
 import { flightNumber, shortDay } from "../../lib/troolies/flight";
 import type { Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
@@ -154,7 +154,7 @@ export function Home({
   // The day's planet comes with the second flight: the first has enough to take in.
   const planetToday = progress.flights ? planetOf(today) : null;
   const skin = done ? { ...skinOf(planetOf(today).id), ring: GOLD } : skinOf(planetToday?.id ?? null);
-  const under = done ? "Tap the planet for its stories" : open ? `You're at stop ${open.at + 1} of ${open.stops.length}` : planetToday ? planetToday.rule : `${daily.length} stories. Some troo, some lies.`;
+  const under = done ? "Tap the planet for its stories" : open ? `You're at stop ${open.at + 1} of ${open.stops.length}` : planetToday ? ruleFor(planetToday, progress.flights) : `${daily.length} stories. Some troo, some lies.`;
   const fresh = progress.looks.length > progress.seen;
   const looks = () => {
     feel.tap();
@@ -196,7 +196,7 @@ export function Home({
             onDaily();
           }}
           accessibilityRole="button"
-          accessibilityLabel={done ? `Today's flight, flown: ${done.score} points, ${done.lit} of 3 lights on. See how it went.` : open ? "Go on with today's flight" : `Today's flight, number ${n}. ${planetToday ? `${planetToday.name}: ${planetToday.rule}` : ""}`}
+          accessibilityLabel={done ? `Today's flight, flown: ${done.score} points, ${done.lit} of 3 lights on. See how it went.` : open ? "Go on with today's flight" : `Today's flight, number ${n}. ${planetToday ? `${planetToday.name}: ${ruleFor(planetToday, progress.flights)}` : ""}`}
           style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}
         >
           <Planet size={planet} skin={skin} moons={moons} faces={faces} stars={stars} still={still}>

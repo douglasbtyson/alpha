@@ -10,10 +10,10 @@ export const TRICKS: Record<Trick, { name: string; one: string; many: string; si
   swapped: { name: "Swapped photo", one: "swapped photo", many: "swapped photos", sign: "🖼️", tip: "Real picture, wrong story. Where did it run first?" },
   ai: { name: "Made with AI", one: "AI fake", many: "AI fakes", sign: "🤖", tip: "Nobody else filmed it? Wait for a second angle." },
   joke: { name: "It was a joke", one: "runaway joke", many: "runaway jokes", sign: "🤡", tip: "It was a joke. Then somebody took it seriously." },
-  half: { name: "Missing half", one: "half-truth", many: "half-truths", sign: "🌗", tip: "Starts out true, then skips the good part." },
+  half: { name: "Missing half", one: "half-truth", many: "half-truths", sign: "🌗", tip: "It starts out true, then leaves out the part that matters." },
   numbers: { name: "Bent numbers", one: "bent number", many: "bent numbers", sign: "🧮", tip: "97% of numbers sound true. We made that one up." },
   quote: { name: "Fake quote", one: "fake quote", many: "fake quotes", sign: "💬", tip: "Great line. Wrong mouth." },
-  madeup: { name: "Made up", one: "made-up story", many: "made-up stories", sign: "🎭", tip: "Everybody heard about it. Nobody saw it." },
+  madeup: { name: "Made up", one: "made-up story", many: "made-up stories", sign: "🎭", tip: "Somebody made it up, and it was too good not to pass on." },
   stretched: { name: "Stretched truth", one: "stretched story", many: "stretched stories", sign: "🪗", tip: "A grain of truth that grew with every telling." },
   scam: { name: "Scam bait", one: "scam", many: "scam bait", sign: "🎣", tip: "It rushes you toward a link. Go to the real site yourself." },
 };

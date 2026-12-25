@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { ruleAt } from "../../lib/troolies/days";
 import { isRematch } from "../../lib/troolies/flight";
-import { SCORE, afterAnswer, answer, ask, blown, boom, canAsk, canStar, darkness, isDark, isStarred, landed, lastStar, lockIn, multiplier, spheresLit, starWas, starWorth, tipOn, withStar, type Outcome, type Run } from "../../lib/troolies/game";
+import { SCORE, afterAnswer, answer, ask, blown, boom, canAsk, canStar, darkness, homeUnused, isDark, isStarred, landed, lastStar, lockIn, multiplier, spheresLit, starWas, starWorth, tipOn, withStar, type Outcome, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { newLooks } from "../../lib/troolies/looks";
 import { commas } from "../../lib/troolies/share";
@@ -166,7 +166,8 @@ export function Flight({
         if (!past.current) keep(withStar(live.current, on));
       },
       starPays: starWorth(live.current),
-      starWas: starWas(live.current),
+      // (The first one ever is seen before it's seen to grow.)
+      starWas: newStar && claims === 1 ? starWorth(live.current) : starWas(live.current),
       heat: multiplier(live.current.streak + 1),
       planet: live.current.planet,
       dark: isDark(live.current),
@@ -195,7 +196,9 @@ export function Flight({
         flyPoints(at, { points: out.points, times: out.times, also: out.gold ? [`GOLD STAR +${commas(star)}`] : [] });
         settle(afterAnswer(out.run, ok, out.points, off), out.called);
         const says = noteOn(out, early);
+        const unused = homeUnused(out.run);
         if (says) say(says);
+        else if (unused) say({ text: unused, good: true });
         return out;
       },
       onBoom: (at: Spot) => {

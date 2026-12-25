@@ -144,7 +144,7 @@ export const darkness = (run: Pick<Run, "lit" | "planet">): number => {
 /**
  * What Oo would whisper at each Troo or Lie of a flight, if you ask: mostly the truth, and a bluff one
  * time in three; on Mars it can't lie, and on Venus it does nothing else. On the Sun, where you can ask
- * every time, some are bluffs and some aren't. `rand` decides: from the date, so everyone's day has the
+ * every time, one of every two is a bluff, so watching its eyes pays off. `rand` decides: from the date, so everyone's day has the
  * same ones. `first`: on your very first flight Oo only offers from the third on, and it's bluffing,
  * which is how you get to know it.
  */
@@ -152,9 +152,11 @@ export function tipsFor(stops: readonly Story[], planet: PlanetId | null, rand: 
   const claims = stops.flatMap((s, i) => (s.kind === "claim" ? [i] : []));
   if (first) return claims.slice(2).map((at) => ({ at, bluff: true }));
   const sure = planet === "venus" ? true : planet === "mars" ? false : null;
-  const tips = claims.map((at) => ({ at, bluff: sure ?? rand() < (planet === "sun" ? 0.5 : 1 / 3) }));
-  const odd = planet === "sun" && tips.length > 1 && tips.every((t) => t.bluff === tips[0]!.bluff) ? Math.floor(rand() * tips.length) : -1;
-  return tips.map((t, i) => (i === odd ? { ...t, bluff: !t.bluff } : t));
+  let bluff = false;
+  return claims.map((at, i) => {
+    bluff = sure ?? (planet === "sun" ? (i % 2 ? !bluff : rand() < 0.5) : rand() < 1 / 3);
+    return { at, bluff };
+  });
 }
 
 const isAsked = (run: Pick<Run, "asked" | "at">): boolean => run.asked.includes(run.at);
@@ -192,6 +194,12 @@ export const canStar = (run: Run) => run.stars > 0 && !isStarred(run) && !isAske
 
 /** Whether there are too few later stops for the stars in hand: it's now or never. */
 export const lastStar = (run: Run) => run.stops.filter((s, i) => i > run.at && s.kind === "claim").length < run.stars;
+
+/** What's said once the last answer a star could go on is behind you, with a star still in hand; null otherwise. */
+export function homeUnused(run: Pick<Run, "stops" | "at" | "stars">): string | null {
+  if (!run.stars || run.stops[run.at]?.kind !== "claim" || run.stops.some((s, i) => i > run.at && s.kind === "claim")) return null;
+  return run.stars > 1 ? "Your stars went home unused. They’ll get over it." : "Your star went home unused. It’ll get over it.";
+}
 
 /** A star put on the stop you're at, or taken back while that one isn't answered. */
 export function withStar(run: Run, on: boolean): Run {

@@ -95,9 +95,17 @@ export function NewLooks({ looks, first = false, still, delay = 0, onAll }: { lo
         accessibilityHint={onAll ? "Opens all of Oo’s looks" : undefined}
       >
         <Pane color={GOLD} pad={16} depth={20}>
-          <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" style={[sciFi(loaded, 1.2), { color: GOLD, fontSize: 12 }]}>
-            {first ? "MEET Oo. IT LIKES HATS." : several ? "NEW LOOKS FOR Oo" : lookOf(looks[0]!).days ? "YOURS TO KEEP" : "A NEW LOOK FOR Oo"}
-          </Text>
+          {/* (The way to the rest is up here with its name: below, it was under what the landing keeps at its foot.) */}
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", columnGap: 12 }}>
+            <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" style={[sciFi(loaded, 1.2), { color: GOLD, fontSize: 12, flexShrink: 1 }]}>
+              {first ? "MEET Oo. IT LIKES HATS." : several ? "NEW LOOKS FOR Oo" : lookOf(looks[0]!).days ? "YOURS TO KEEP" : "A NEW LOOK FOR Oo"}
+            </Text>
+            {onAll ? (
+              <Text maxFontSizeMultiplier={1.15} style={{ color: N.link, fontSize: 15, lineHeight: 18, fontWeight: "600" }}>
+                {"See\u00a0all\u00a0›"}
+              </Text>
+            ) : null}
+          </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-evenly", rowGap: 6, marginTop: 10 }}>
             {looks.map((id) =>
               several ? (
@@ -132,11 +140,6 @@ export function NewLooks({ looks, first = false, still, delay = 0, onAll }: { lo
               ),
             )}
           </View>
-          {onAll ? (
-            <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.link, fontSize: 15, fontWeight: "600", alignSelf: "flex-end", marginTop: 10 }}>
-              See all of Oo’s looks{"\u00a0›"}
-            </Text>
-          ) : null}
         </Pane>
       </Pressable>
     </Animated.View>

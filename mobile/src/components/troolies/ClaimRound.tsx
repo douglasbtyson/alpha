@@ -329,7 +329,7 @@ function Nudge({ on, held, children }: { on: boolean; held: Animated.Value; chil
   return (
     <Animated.View
       style={{
-        transform: [{ translateX: Animated.multiply(free, v.interpolate({ inputRange: [-1, 1], outputRange: [-34, 34] })) }, { translateY: Animated.multiply(free, v.interpolate({ inputRange: [-1, 0, 1], outputRange: [-26, 0, -26] })) }],
+        transform: [{ translateX: Animated.multiply(free, v.interpolate({ inputRange: [-1, 1], outputRange: [-20, 20] })) }, { translateY: Animated.multiply(free, v.interpolate({ inputRange: [-1, 0, 1], outputRange: [-20, 0, -20] })) }],
       }}
     >
       {children}

@@ -17,11 +17,11 @@ const SPARK_MS = 1300;
 const FLICKER_MS = 760;
 
 /** Sparks, then flames, off a bubble `size` across; drawn behind it. */
-export function Flames({ size, heat, still }: { size: number; heat: number; still: boolean }) {
+export function Flames({ size, heat, still, low = false }: { size: number; heat: number; still: boolean; /** Shorter flames, where there's something right above. */ low?: boolean }) {
   if (still || heat < HEAT.sparks) return null;
   return (
     <View pointerEvents="none" style={{ position: "absolute", left: size / 2, top: size / 2, width: 0, height: 0 }}>
-      {heat >= HEAT.fire ? <Fire R={size / 2} gold={heat >= HEAT.gold} /> : null}
+      {heat >= HEAT.fire ? <Fire R={size / 2} gold={heat >= HEAT.gold} low={low} /> : null}
       <Sparks R={size / 2} n={heat >= HEAT.fire ? 7 : 10} />
     </View>
   );
@@ -59,7 +59,7 @@ function Sparks({ R, n }: { R: number; n: number }) {
  * Fire all around the ball's top half: soft tongues of light, each flickering in its own time, longest at
  * the top, with brighter, shorter ones in front. No edges anywhere: flames with an outline look like petals.
  */
-function Fire({ R, gold }: { R: number; gold: boolean }) {
+function Fire({ R, gold, low }: { R: number; gold: boolean; low: boolean }) {
   const t = useTurn(false, FLICKER_MS);
   const all = useMemo(() => {
     const soft = (core: string, mid: string, far: string) => `radial-gradient(circle at 50% 50%, ${withAlpha(core, 0.95)} 0%, ${withAlpha(mid, 0.8)} 30%, ${withAlpha(far, 0.34)} 54%, ${withAlpha(far, 0)} 70%)`;
@@ -69,7 +69,7 @@ function Fire({ R, gold }: { R: number; gold: boolean }) {
         const u = n > 1 ? i / (n - 1) : 0.5;
         const a = Math.PI * (1 + u) + (u - 0.5) * 0.25;
         const top = Math.sin(Math.PI * u);
-        const long = R * reach * (0.45 + 0.75 * top) * (i % 2 ? 0.74 : 1.12);
+        const long = R * reach * (0.45 + (low ? 0.22 : 0.75) * top) * (i % 2 ? 0.74 : 1.12);
         // They lean out a little, but mostly they rise.
         const lean = (u - 0.5) * 52;
         const phase = ((i * 5) % n) / n;
@@ -80,7 +80,7 @@ function Fire({ R, gold }: { R: number; gold: boolean }) {
       ...make(9, gold ? 1.46 : 1.3, 1.16, gold ? soft("#ffbe55", "#ff9a30", "#ff5f28") : soft("#ff9340", "#ff6a2a", "#ef2f2c")),
       ...make(7, gold ? 0.94 : 0.84, 0.86, gold ? soft("#fff6d0", "#ffdc80", "#ffb238") : soft("#ffe6a0", "#ffc14f", "#ff7f34")),
     ];
-  }, [R, gold, t]);
+  }, [R, gold, low, t]);
   return (
     <>
       <View style={{ position: "absolute", left: -R * 1.5, top: -R * 1.75, width: R * 3, height: R * 3, borderRadius: R * 1.5, backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha(gold ? GOLD : "#ff7a2f", 0.5)} 0%, ${withAlpha(gold ? GOLD : "#ff7a2f", 0)} 68%)` }} />

@@ -22,7 +22,7 @@ import { Dots, NewLooks } from "./NewLooks";
 import { Oo, ooWidth, upOf } from "./Oo";
 import { Pilot } from "./Pilot";
 import { RankBar } from "./RankBar";
-import { StoryRow } from "./StoryRow";
+import { GotYou, StoryRow } from "./StoryRow";
 import { BottomFade, TopFade, useScrolled } from "./TopFade";
 
 /** When each sphere still lit pays out, and how far apart (ms). */
@@ -279,11 +279,7 @@ function Past({ story, ok, size, onPress }: { story: Story; ok: boolean; size: n
         {story.emoji}
       </Text>
       {ok ? null : (
-        <View pointerEvents="none" style={[styles.got, { backgroundColor: LOST }]}>
-          <Text allowFontScaling={false} style={styles.gotMark}>
-            ✕
-          </Text>
-        </View>
+        <GotYou style={{ right: -4, top: -5 }} />
       )}
     </Pressable>
   );
@@ -348,6 +344,4 @@ const styles = StyleSheet.create({
   best: { color: N.text2, fontSize: 15, lineHeight: 21, fontWeight: "600", marginTop: 1 },
   cardTitle: { color: "#ffffff", fontSize: 16.5, lineHeight: 21.5, fontWeight: "800" },
   section: { color: N.text2, fontSize: 12.5, marginTop: 26, marginBottom: 2 },
-  got: { position: "absolute", right: -4, top: -5, width: 16, height: 16, borderRadius: 8, alignItems: "center", justifyContent: "center" },
-  gotMark: { color: "#1a1030", fontSize: 9.5, lineHeight: 13, fontWeight: "900" },
 });

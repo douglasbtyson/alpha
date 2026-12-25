@@ -21,7 +21,7 @@ export interface DayPlanet {
 
 /** Sunday first, the way a Date counts them. */
 export const DAY_PLANETS: readonly [DayPlanet, DayPlanet, DayPlanet, DayPlanet, DayPlanet, DayPlanet, DayPlanet] = [
-  { id: "sun", name: "SUN DAY", place: "THE SUN", rule: "Ask Oo all you like. Watch its eyes.", why: "The Sun’s own day. It earned it." },
+  { id: "sun", name: "SUN DAY", place: "THE SUN", rule: "Ask Oo every time. Watch its eyes.", why: "The Sun’s own day. It earned it." },
   { id: "moon", name: "MOON DAY", place: "THE MOON", rule: "It’s dark. Get one right, get a light.", why: "The Moon’s day. Explains a lot." },
   { id: "mars", name: "TROOSDAY", place: "MARS", rule: "Oo can’t lie today. Ask it once.", why: "Mars’s day, at least in Spain." },
   { id: "mercury", name: "WHENSDAY", place: "MERCURY", rule: "Two Time Warps. Bring a watch.", why: "Mercury’s day. Just ask France." },
@@ -56,6 +56,9 @@ export const planetOf = (day: string): DayPlanet => DAY_PLANETS[weekday(day)]!;
 export const planetBy = (id: PlanetId): DayPlanet => DAY_PLANETS.find((p) => p.id === id)!;
 /** What the day is called here, in a sentence: "Troosday", "Thor’s Day". */
 export const dayNamed = ({ name }: Pick<DayPlanet, "name">): string => name.toLowerCase().replace(/(^| )[a-z]/g, (m) => m.toUpperCase());
+
+/** The planet's rule, for the title: on Saturn it's about gold stars, which are new on your second flight (`flights`: how many you've landed). */
+export const ruleFor = ({ id, rule }: DayPlanet, flights: number): string => (id === "saturn" && flights < 2 ? "New today: gold stars. You get two." : rule);
 
 /** What's said as a stop begins: the planet's rule on the first (`free`: it isn't its day), and a word as the second Time Warp or the second Big One comes up. */
 export function ruleAt(planet: PlanetId | null, at: number, stops: readonly { kind: StopKind }[], free = false): string | null {

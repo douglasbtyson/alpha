@@ -148,7 +148,7 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, onAnswe
         about={{ text: story.say }}
         stamp={String(story.year)}
         ok={close}
-        word={off === 0 ? exact : close ? `You said ${guess}. Close enough!` : `You said ${guess}: ${years} off.`}
+        word={off === 0 ? exact : close ? `You said ${guess}. Only ${years} off!` : `You said ${guess}: ${years} off.`}
         points={out.points}
         next={last ? "LAND" : "FLY ON"}
         onNext={onDone}

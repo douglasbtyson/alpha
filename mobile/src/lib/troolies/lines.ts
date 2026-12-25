@@ -37,8 +37,8 @@ export const LINES = {
   wayHigher: ["Not even close.", "Way, way up.", "Dream bigger.", "Add some zeros.", "Think ridiculous."],
   lower: ["Easy there.", "Back it up.", "Fewer than that.", "Trim it a bit.", "Cool your jets."],
   wayLower: ["Come back down.", "Let’s not get carried away.", "Whoa. Way down.", "Lose some zeros.", "Somebody got excited."],
-  /** The Big One. */
-  solved: ["SOLVED", "CRACKED IT", "CASE CLOSED", "ELEMENTARY", "BUSTED"],
+  /** The Big One: about the planet, never its story, which may be true, or still a mystery. */
+  solved: ["CRACKED IT", "KABOOM", "DIRECT HIT", "BIG ONE DOWN", "WHAT A SHOT"],
   away: ["GOT AWAY", "IT ESCAPED", "FLEW OFF", "SLIPPERY ONE", "NEXT TIME"],
 } as const satisfies Record<string, readonly string[]>;
 

@@ -330,6 +330,11 @@ for (let flight = 1; flight <= Number(option("flights", "1")); flight++) {
     await wait(1200);
     await shot("home-flown");
     await tap(/^Free Flight/i);
+    // Where to? To a subject one time, anywhere the next.
+    if (!(await until((t) => /WHERE TO\?/.test(t)))) problem("it never asked where to");
+    await wait(1200);
+    await shot("where");
+    await tap(flight % 2 ? "ANYWHERE" : /^Space: /);
   }
   const flown = [];
   while (flown.length < 12) {

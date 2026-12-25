@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import { told } from "../../lib/troolies/ballpark";
@@ -56,6 +56,17 @@ export function StoryBody({ story: s, bare }: { story: Story; bare?: boolean }) 
   );
 }
 
+/** The small mark on the picture of a story that got you: violet, with a ✕. */
+export function GotYou({ style }: { style?: StyleProp<ViewStyle> }) {
+  return (
+    <View pointerEvents="none" style={[styles.got, style]}>
+      <Text allowFontScaling={false} style={styles.gotMark}>
+        ✕
+      </Text>
+    </View>
+  );
+}
+
 /** One story in a list: how it went (`ok`; null when it was only told at the table), its picture and what it said. Tap it for the true story. `joke`: its punch line is there from the start, big. */
 export function StoryRow({ story, ok, open: startsOpen = false, joke }: { story: Story; ok: boolean | null; open?: boolean; joke?: boolean }) {
   const [open, setOpen] = useState(startsOpen);
@@ -73,9 +84,12 @@ export function StoryRow({ story, ok, open: startsOpen = false, joke }: { story:
         accessibilityLabel={`${asSentence(headlineOf(story))} ${v.text}. ${ok === null ? "Told at the table" : ok ? "You got it" : "You missed it"}.`}
         style={({ pressed }) => [styles.head, { opacity: pressed ? 0.7 : 1 }]}
       >
-        <Text allowFontScaling={false} style={[{ fontSize: 24 }, girth(story)]}>
-          {story.emoji}
-        </Text>
+        <View>
+          <Text allowFontScaling={false} style={[{ fontSize: 24 }, girth(story)]}>
+            {story.emoji}
+          </Text>
+          {ok === false ? <GotYou style={{ right: -6, top: -4 }} /> : null}
+        </View>
         <View style={{ flex: 1 }}>
           <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={open ? undefined : 3} style={joke ? styles.small : styles.say}>
             {joke ? <Text style={{ color: v.color, fontWeight: "900" }}>{v.text}: </Text> : null}
@@ -91,11 +105,11 @@ export function StoryRow({ story, ok, open: startsOpen = false, joke }: { story:
             </Text>
           )}
         </View>
-        {ok === null ? null : (
+        {ok ? (
           <Text allowFontScaling={false} style={{ color, fontSize: 17, fontWeight: "900" }}>
-            {ok ? "✓" : "✕"}
+            ✓
           </Text>
-        )}
+        ) : null}
       </Pressable>
       {open ? (
         <View style={styles.body}>
@@ -112,6 +126,8 @@ const styles = StyleSheet.create({
   say: { color: "#ffffff", fontSize: 16, lineHeight: 21, fontWeight: "700" },
   small: { color: N.text2, fontSize: 14.5, lineHeight: 19.5, fontWeight: "600" },
   verdict: { fontSize: 13.5, fontWeight: "700", marginTop: 2 },
+  got: { position: "absolute", width: 16, height: 16, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: LOST },
+  gotMark: { color: "#1a1030", fontSize: 9.5, lineHeight: 13, fontWeight: "900" },
   body: { paddingHorizontal: 14, paddingBottom: 14, paddingTop: 2 },
   lie: { color: N.text2, fontSize: 15, lineHeight: 20.5, marginBottom: 8 },
   punch: { color: "#ffffff", fontSize: 18.5, lineHeight: 24, fontWeight: "800" },

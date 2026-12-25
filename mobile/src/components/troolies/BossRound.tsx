@@ -311,7 +311,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
                   </Text>
                   {offered ? (
                     <Text maxFontSizeMultiplier={1.15} accessibilityLabel={`Right, and the bomb adds ${commas(SCORE.bombAll)} points. Wrong, and it adds nothing.`} style={[styles.stake, l.small ? { fontSize: 14.5, lineHeight: 19 } : null]}>
-                      Right: +{commas(SCORE.bombAll)}. Wrong: it’s a dud.
+                      +{commas(SCORE.bombAll)} or nothing.
                     </Text>
                   ) : null}
                 </View>
@@ -376,7 +376,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
       <Tail tail={ball.tail} x={b.x} y={b.y} size={b.size} heat={bomb ? HEAT.gold : sky.heat} />
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: b.x - b.size / 2, top: b.y - b.size / 2, opacity: dock, transform: [{ translateY: from01(dock, 60, 0) }] }}>
         <Animated.View style={ball.style}>
-          <Flames size={b.size} heat={bomb ? HEAT.gold : sky.heat} still={still} />
+          <Flames size={b.size} heat={bomb ? HEAT.gold : sky.heat} still={still} low={!bomb} />
           <Bubble size={b.size} emoji={bomb ? HOLDS.last : HOLDS.ask} color={bomb ? GOLD : SPHERE_COLORS[0]} />
         </Animated.View>
       </Animated.View>

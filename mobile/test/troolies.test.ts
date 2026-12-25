@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN, flipped, storiesOf, storyOf, toldAs, withKinds } from "../src/lib/troolies/deck";
-import { DAY_PLANETS, ROUTE, ROUTES, dayNamed, planetBy, planetOf, planetsSeen, ruleAt, stopsOf, type PlanetId } from "../src/lib/troolies/days";
+import { DAY_PLANETS, ROUTE, ROUTES, dayNamed, planetBy, planetOf, planetsSeen, ruleAt, ruleFor, stopsOf, type PlanetId } from "../src/lib/troolies/days";
 import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/lines";
 import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, type Met } from "../src/lib/troolies/flight";
-import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, boom, canAsk, canRush, finalScore, canStar, darkness, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
+import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { bossSpots, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, NOTE, noteSize, PRINT, SHOT, wordWidth } from "../src/lib/troolies/layout";
 import { FLY, appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
 import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
@@ -716,7 +716,7 @@ describe("what Troolies keeps", () => {
     // The Big One goes out as its best question, asked so that it stands on its own, and the answer says why.
     const real = BUILT_IN.bosses.find((s) => s.id === "eight-spiders-a-year")!;
     expect(askText(real)).toMatch(/Lisa Birgit Holst.*spell\?\n1\. .*\n2\. .*\n\nTake a guess/s);
-    expect(answerText(real)).toMatch(/^🕸️ It’s number 1\. It’s an anagram.*\n\nEven the fact check was a troll\./s);
+    expect(answerText(real)).toMatch(/^😴 It’s number 1\. It’s an anagram.*\n\nEven the fact check was a troll\./s);
     expect(answerText(boss)).toContain(`It’s number ${boss.steps[1].right + 1}. z\n\n${boss.punch}`);
   });
   it("dares a friend with a Rush, and one to warm up on", () => {
@@ -788,6 +788,16 @@ describe("each day's own planet", () => {
     expect(answer(out, true, 100).relit).toBeNull();
     expect(answer(answer(answer(out, true, 100).run, true, 100).run, true, 100).relit).toBe(2);
   });
+  it("says so once a gold star has gone home unused: the last answer it could go on is behind you", () => {
+    const claims = stops.flatMap((s, i) => (s.kind === "claim" ? [i] : []));
+    const last = claims.at(-1)!;
+    expect(homeUnused(on(null, last))).toBe("Your star went home unused. It’ll get over it.");
+    expect(homeUnused(on("saturn", last))).toBe("Your stars went home unused. They’ll get over it.");
+    // Not while there's one to come, on another kind of stop, or with none left.
+    expect(homeUnused(on(null, claims[0]))).toBeNull();
+    expect(homeUnused(on(null, stops.findIndex((s) => s.kind === "boss")))).toBeNull();
+    expect(homeUnused(withStar(on(null, last), true))).toBeNull();
+  });
   it("has two gold stars on Saturn, for two different answers", () => {
     const claims = stops.flatMap((s, i) => (s.kind === "claim" ? [i] : []));
     let r = on("saturn", claims[0]);
@@ -812,6 +822,9 @@ describe("each day's own planet", () => {
     const of = (planet: PlanetId) => freeFlight(deck, { met: {}, month: 1, rand: seeded(4), planet });
     expect(ruleAt("venus", 0, stops)).toBe("LIE-DAY! Oo only lies today. Ask it anyway.");
     expect(ruleAt("venus", 1, stops)).toBeNull();
+    // On the title: gold stars are news until you've flown with one.
+    expect([0, 1, 2].map((n) => ruleFor(planetBy("saturn"), n))).toEqual(["New today: gold stars. You get two.", "New today: gold stars. You get two.", planetBy("saturn").rule]);
+    expect(ruleFor(planetBy("mars"), 1)).toBe(planetBy("mars").rule);
     const warps = of("mercury");
     const [w1, w2] = warps.flatMap((s, i) => (s.kind === "warp" ? [i] : []));
     expect([ruleAt("mercury", w1!, warps), ruleAt("mercury", w2!, warps)]).toEqual([null, "Here we go again."]);
@@ -839,10 +852,10 @@ describe("each day's own planet", () => {
     const claims = stops.flatMap((s, i) => (s.kind === "claim" ? [i] : []));
     for (let i = 1; i < 60; i++) {
       for (const [planet, bluff] of [["mars", false], ["venus", true]] as const) expect(tipsFor(stops, planet, seeded(i))).toEqual(claims.map((at) => ({ at, bluff })));
-      // On the Sun some are bluffs and some aren't, so none can be told from the others.
+      // On the Sun one of every two is a bluff: whoever watches Oo's eyes gets something for it.
       const sun = tipsFor(stops, "sun", seeded(i));
       expect(sun.map((t) => t.at)).toEqual(claims);
-      expect(new Set(sun.map((t) => t.bluff)).size).toBe(2);
+      for (let at = 1; at < sun.length; at += 2) expect(sun[at]!.bluff).toBe(!sun[at - 1]!.bluff);
     }
     expect(tipsFor([], "sun", seeded(3))).toEqual([]);
     expect(tipsFor([], "venus", seeded(3))).toEqual([]);
@@ -1116,6 +1129,10 @@ describe("Troolies' sky", () => {
         const note = ruleAt(id, 0, [], free)!;
         expect(noteSize(note, width) * lineWidth(note), note).toBeLessThanOrEqual(width);
       }
+    for (const stars of [1, 2]) {
+      const note = homeUnused({ stops: [{ kind: "claim" }] as Run["stops"], at: 0, stars })!;
+      expect(noteSize(note, width) * lineWidth(note), note).toBeLessThanOrEqual(width);
+    }
     expect(noteSize("A light went out.", width)).toBe(NOTE.size);
   });
 });

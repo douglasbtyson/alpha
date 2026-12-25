@@ -6,7 +6,7 @@ import { lookOf, wornOn, type LookId } from "../../lib/troolies/looks";
 import { currentProgress, useProgress } from "../../lib/troolies/store";
 import { OO } from "./look";
 import { bounce } from "./motion";
-import { Wear } from "./Wear";
+import { HATS, Wear } from "./Wear";
 
 export type OoMood = "calm" | "wink" | "oops" | "wow" | "dizzy";
 /** Something Animated moves: a value, or one worked out from it. */
@@ -157,6 +157,7 @@ export function Oo({
   const pupil = size * OO_SHAPE.pupil;
   const reach = size * OO_SHAPE.reach;
   const at = look ?? roam;
+  const hat = Boolean(on && HATS.has(on));
   const parts = useMemo(() => {
     const span = (v: Moving) => (v as Animated.Value).interpolate({ inputRange: [-1, 1], outputRange: [-reach, reach], extrapolate: "clamp" });
     return {
@@ -167,10 +168,10 @@ export function Oo({
         ],
       },
       lids: { transform: [{ scaleY: lid }] },
-      // It lifts a little off Oo's head as Oo hops.
+      // It lifts a little off Oo's head as Oo hops, and a hat comes down with a blink.
       worn: {
         opacity: drop.interpolate({ inputRange: [0, 0.75, 1], outputRange: [1, 1, 0], extrapolate: "clamp" }),
-        transform: [{ translateY: Animated.add(hop.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 0, -size * 0.13] }), drop.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 1.7] })) }],
+        transform: [{ translateY: Animated.add(hop.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 0, -size * 0.13] }), drop.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 1.7] })) }, ...(hat ? [{ translateY: lid.interpolate({ inputRange: [0, 1], outputRange: [size * 0.46, 0] }) }] : [])],
       },
       // Where it looks, and dizzy, around and around that. (Turned back again, so wherever the rolling stops it doesn't change where Oo looks next.)
       gaze: {
@@ -186,7 +187,7 @@ export function Oo({
       open: wink.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0, 0] }),
       check: { opacity: wink.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }), transform: [{ scale: wink.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }] },
     };
-  }, [at.x, at.y, shake, hop, lid, wide, wink, drop, swirl, round, reach, size]);
+  }, [at.x, at.y, shake, hop, lid, wide, wink, drop, swirl, round, reach, size, hat]);
 
   // The logo's check, drawn in the right ring's own space: 15.6 of the logo's units are one ring.
   const k = size / 15.6;

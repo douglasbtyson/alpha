@@ -448,7 +448,8 @@ function Told({ claim, ok, points, top, height, l, still }: Joke & { top: number
   const word = useArrive(still, still ? 0 : 60, 300, true);
   const line = useArrive(still, still ? 0 : 200, 260);
   const float = useFloat(still, 2200);
-  const color = claim.troo ? TROO : LIE;
+  // (Gold for right and violet for wrong, as everywhere: a big rose LIE you had caught looked like a miss.)
+  const color = ok === null ? (claim.troo ? TROO : LIE) : ok ? WON : LOST;
   const size = (claim.punch.length > 34 ? 25 : 28) - (l.small ? 3 : 0);
   return (
     <View pointerEvents="none" accessible accessibilityLiveRegion="polite" style={{ position: "absolute", left: l.left + 26, width: l.cw - 52, top, height, justifyContent: "center", alignItems: "center" }}>
