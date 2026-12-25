@@ -24,7 +24,7 @@ import { Portal } from "./Portal";
 import { Reveal } from "./Reveal";
 import { seedOfId, type RoundProps } from "./round";
 import { StarBadge } from "./StarBadge";
-import { WHISPER, WHISPER_H, Whisper, oosWord, useShifty } from "./Whisper";
+import { AskMe, Hello, WHISPER, WHISPER_H, Whisper, oosWord, useShifty } from "./Whisper";
 
 type Phase = "ask" | "fly" | "hit" | "told";
 
@@ -32,11 +32,11 @@ type Phase = "ask" | "fly" | "hit" | "told";
  * Troo or Lie: a claim floats up on glass with Oo peeking over it, and a bubble waits in its dock
  * below. Flick the bubble into the portal on the left (LIE) or the right (TROO); the glass leans, the
  * portal wakes and Oo's eyes follow as you drag, and a tap on a portal works too. There's no clock. The
- * hotter your streak, the more the bubble burns. Once a flight you can put your gold star on it first,
- * and now and then Oo whispers a tip, which may be a bluff (Whisper.tsx). Get it wrong and the portal
- * spits the bubble back.
+ * hotter your streak, the more the bubble burns. Once a flight you can put your gold star on it first, or
+ * ask Oo, who whispers which it is for half the points, and may be bluffing (Whisper.tsx). Get it wrong
+ * and the portal spits the bubble back.
  */
-export function ClaimRound({ story, l, still, hint, last, star, newStar, lastStar, starPays, starWas, onStar, heat, planet, dark, early, rematch: again, tip, knows, onAnswer, onShake, onDone }: RoundProps<Claim>) {
+export function ClaimRound({ story, l, still, hint, last, star, newStar, lastStar, starPays, starWas, onStar, heat, planet, dark, early, rematch: again, ask, newAsk, onAsk, tip, knows, onAnswer, onShake, onDone }: RoundProps<Claim>) {
   const loaded = useSciFi();
   const later = useLater();
   const [phase, setPhase] = useState<Phase>("ask");
@@ -46,10 +46,12 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
   // (As it was when the claim came up: answered right, it's won back.)
   const [rematch] = useState(again);
   const golden = star === "on" || !!result?.out.gold;
-  // Once it can have been read, Oo leans in.
+  const [hadStar] = useState(star !== null);
+  // Asked, Oo thinks for a moment, and then leans in.
+  const asked = tip !== null;
   const [psst, setPsst] = useState(false);
-  useEffect(() => (tip ? later(() => setPsst(true), still ? 900 : WHISPER.after) : undefined), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const shifty = useShifty({ on: psst && phase === "ask", bluff: !!tip?.bluff, truth: story.troo ? 1 : -1, still });
+  useEffect(() => (asked ? later(() => setPsst(true), still ? 300 : WHISPER.thinks) : undefined), [asked]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shifty = useShifty({ on: asked && phase === "ask", bluff: psst && !!tip?.bluff, truth: story.troo ? 1 : -1, still });
   const phaseRef = useRef<Phase>("ask");
   const go = (p: Phase) => {
     phaseRef.current = p;
@@ -75,7 +77,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
       // (Its points come up under the portal, clear of its word.)
       const out = onAnswer(ok, ok ? SCORE.claim : 0, { x: to.x, y: p.y + p.size / 2 + (l.small ? 34 : 42) });
       const word = ok ? (rematch ? (story.troo ? "It forgives you." : "It had this coming.") : nextOf(story.troo ? "knew" : "caught")) : out.gold && !l.small ? "Bye, star." : undefined;
-      setResult({ side, ok, out, word, stamp: stampFor({ ok, troo: story.troo, golden: out.gold, rematch, bluff: !!tip?.bluff }) });
+      setResult({ side, ok, out, word, stamp: stampFor({ ok, troo: story.troo, golden: out.gold, rematch, asked: tip }) });
       go("hit");
       if (ok) {
         feel.right(out.times);
@@ -126,6 +128,9 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
   const over = 18 + (look ? (look.up + 0.15) * eye : 0);
   const shows = (look?.show ?? PEEK) * eye;
   const lift = over - 18 + shows - PEEK * eye;
+  // Where Oo's bubble goes: at its left, clear of the glass.
+  const beside = { right: (l.cw - 36 + ooWidth(eye)) / 2 + 9, top: shows + over - lift - WHISPER_H + 5 };
+  const tight = l.w < 350;
 
   // The line under the bubble, when there's something to say: how to play the first time, then what the star does.
   const line = (text: string, gold = false) => ({ text, gold });
@@ -133,6 +138,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
     if (hint) return line("Tap LIE or TROO, or flick the bubble");
     if (star === "on") return line(`Right: ${commas(starPays)} extra. Wrong: it burns up.`, true);
     if (rematch) return line("This one got you last time.");
+    if (ask && newAsk) return line("Stuck? Ask Oo. It’s usually honest.");
     if (star && newStar) return line("New: a gold star. Tap it when you’re sure.", true);
     if (star && lastStar) return line("Last chance to use your star", true);
     return star && early ? line(starPays > starWas ? "Your star just grew. Use it when you’re sure." : "Sure about this one? Put your star on it.", true) : null;
@@ -230,12 +236,27 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
               </Text>
             </Pane>
           </View>
-          {star && !hint ? (
+          {(star || (asked && hadStar)) && !hint ? (
             <View pointerEvents="box-none" style={{ position: "absolute", right: 0, top: shows + over - lift - 1 }}>
-              <StarBadge on={star === "on"} burnt={!!result && !result.ok && result.out.gold} won={!!result && result.ok && result.out.gold} last={lastStar} pays={starPays} was={starWas} shut={phase !== "ask"} still={still} onPut={onStar} />
+              <StarBadge on={star === "on"} burnt={!!result && !result.ok && result.out.gold} won={!!result && result.ok && result.out.gold} last={lastStar} pays={starPays} was={starWas} shut={phase !== "ask"} out={!star} still={still} onPut={onStar} />
             </View>
           ) : null}
-          {tip && psst && phase === "ask" ? <Whisper tip={tip} right={(l.cw - 36 + ooWidth(eye)) / 2 + 9} top={shows + over - lift - WHISPER_H + 5} still={still} /> : null}
+          {phase !== "ask" ? null : tip && psst ? (
+            <Whisper at={beside} tip={tip} tight={tight} still={still} />
+          ) : ask || tip ? (
+            <AskMe
+              at={beside}
+              asked={asked}
+              tight={tight}
+              still={still}
+              onAsk={() => {
+                feel.tick();
+                onAsk();
+              }}
+            />
+          ) : hint ? (
+            <Hello at={beside} tight={tight} still={still} />
+          ) : null}
         </Animated.View>
       </View>
 

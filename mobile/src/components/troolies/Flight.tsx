@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { ruleAt } from "../../lib/troolies/days";
 import { dayOf, isRematch } from "../../lib/troolies/flight";
-import { SCORE, afterAnswer, answer, blown, boom, canStar, isDark, isStarred, landed, lastStar, multiplier, spheresLit, starWas, starWorth, tipOn, withStar, type Outcome, type Run } from "../../lib/troolies/game";
+import { SCORE, afterAnswer, answer, ask, blown, boom, canAsk, canStar, darkness, isDark, isStarred, landed, lastStar, multiplier, spheresLit, starWas, starWorth, tipOn, withStar, type Outcome, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { newLooks, wornOn, type LookId } from "../../lib/troolies/looks";
 import { commas } from "../../lib/troolies/share";
@@ -98,8 +98,10 @@ export function Flight({
   const later = useLater();
   const met = useRef(hints);
   const [early] = useState(() => currentProgress().flights < EARLY);
-  // The gold star comes with your second flight.
+  // The gold star comes with your second flight, at its second Troo or Lie: a new planet's rule is enough to start with.
   const [newStar] = useState(() => currentProgress().flights === 1);
+  // Asking Oo comes partway through your first.
+  const [newAsk] = useState(() => currentProgress().flights === 0);
   const [note, setNote] = useState<Note | null>(null);
   // Oo keeps on what it had as the stop began, until its story is told: a look just earned is put on there, to be seen.
   const [dressing, setDressing] = useState(dressed);
@@ -143,7 +145,7 @@ export function Flight({
     const after = off.current;
     off.current = null;
     // (On the very first flight, what the three lights are.)
-    const rule = kind ? (ruleAt(run.planet, run.at, run.stops, run.mode === "free") ?? (run.at === 0 && currentProgress().flights === 0 ? "Three lights, 500 points each. A miss puts one out." : null)) : null;
+    const rule = kind ? (ruleAt(run.planet, run.at, run.stops, run.mode === "free") ?? (run.at === 0 && currentProgress().flights === 0 ? "A miss puts out a light. Land with all three!" : null)) : null;
     const wait = still ? 0 : 900;
     if (after) later(() => say({ text: after, good: true }), wait);
     // (On its way somewhere, it says so first; and then why it's dark, say, if you're still here.)
@@ -154,13 +156,14 @@ export function Flight({
   // The real pictures of this story and the next, looked up while the question is on.
   useWantPhotos(run.stops.slice(run.at, run.at + 2));
   const starred = isStarred(run);
+  const claims = run.stops.slice(0, run.at).filter((s) => s.kind === "claim").length;
   const props = useMemo(
     () => ({
       l,
       still,
       last: run.at === run.stops.length - 1,
-      star: starred ? ("on" as const) : canStar(live.current) ? ("hand" as const) : null,
-      newStar: newStar && !live.current.stops.slice(0, live.current.at).some((s) => s.kind === "claim"),
+      star: starred ? ("on" as const) : canStar(live.current) && !(newStar && claims === 0) ? ("hand" as const) : null,
+      newStar: newStar && claims === 1,
       lastStar: lastStar(live.current),
       onStar: (on: boolean) => {
         if (!past.current) keep(withStar(live.current, on));
@@ -170,6 +173,14 @@ export function Flight({
       heat: multiplier(live.current.streak + 1),
       planet: live.current.planet,
       dark: isDark(live.current),
+      ask: canAsk(live.current),
+      newAsk,
+      onAsk: () => {
+        if (past.current || !canAsk(live.current)) return;
+        keep(ask(live.current));
+        // (Kept at once, or leaving and coming back would be a way to be told for nothing.)
+        onKeep(live.current, null);
+      },
       tip: whispered(live.current),
       early,
       rematch: story ? isRematch(currentProgress().met[story.id], run.day) : false,
@@ -178,7 +189,7 @@ export function Flight({
         const out = answer(live.current, ok, worth);
         keep(out.run);
         const star = starWorth(live.current);
-        flyPoints(at, { points: out.points, times: out.times, also: [out.gold ? `GOLD STAR +${commas(star)}` : null, out.called ? `BLUFF CALLED +${SCORE.bluff}` : null].filter((x) => x !== null) });
+        flyPoints(at, { points: out.points, times: out.times, also: out.gold ? [`GOLD STAR +${commas(star)}`] : [] });
         settle(afterAnswer(out.run, ok, out.points, off), out.called);
         const says = noteOn(out, early);
         if (says) say(says);
@@ -217,12 +228,12 @@ export function Flight({
         );
       },
     }),
-    [l, still, run.at, run.stops.length, starred], // eslint-disable-line react-hooks/exhaustive-deps
+    [l, still, run.at, run.stops.length, starred, claims, run.asks], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <Night on={isDark(run)} still={still} />
+      <Night dark={darkness(run)} still={still} />
       {story ? (
         <OoDressing.Provider value={dressing}>
           <Act key={story.id} l={l} leaving={leaving} still={still}>
@@ -250,7 +261,7 @@ export function Flight({
   );
 }
 
-/** What Oo has to say about the stop a run is at. */
+/** What Oo said about the stop a run is at, if it was asked. */
 function whispered(run: Run): Told | null {
   const tip = tipOn(run);
   const s = run.stops[run.at];

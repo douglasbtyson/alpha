@@ -6,6 +6,7 @@ import type { Layout } from "../../lib/troolies/layout";
 import { fitted, type LookId } from "../../lib/troolies/looks";
 import { commas, rushText } from "../../lib/troolies/share";
 import type { Claim, Story } from "../../lib/troolies/types";
+import { useListening } from "./Act";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { GlassButton } from "./Glass";
@@ -42,6 +43,8 @@ export function RushEnd({ l, still, run, best, came, won, onAgain, onLooks, onHo
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const { eye, down } = fitted(l.small ? 48 : 60, Math.max(upOf(came), upOf(latest)), l.small ? 34 : 56);
   const wide = l.cw - 48;
+  // (The touch that went on from the last joke, or one tap too many in the rush of it, isn't for these buttons.)
+  const listening = useListening(280);
   const missed = run.missed.map(find).filter(isClaim);
   const caught = run.answered.filter((a) => a.ok).map((a) => find(a.id)).filter(isClaim);
   const tell = useMemo(() => wildest(caught), [run]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -57,7 +60,7 @@ export function RushEnd({ l, still, run, best, came, won, onAgain, onLooks, onHo
     </Text>
   );
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    <View style={StyleSheet.absoluteFill} pointerEvents={listening ? "box-none" : "none"}>
       <Animated.ScrollView style={StyleSheet.absoluteFill} onScroll={scrolled.onScroll} scrollEventThrottle={scrolled.scrollEventThrottle} contentContainerStyle={{ paddingTop: l.hud.y + (l.small ? 40 : 62), paddingBottom: Math.max(l.bottom, 14) + 26, paddingLeft: l.left + 24, width: l.left + 24 + wide }} showsVerticalScrollIndicator={false}>
         <View style={{ alignItems: "center" }}>
           <View style={{ paddingTop: down }}>

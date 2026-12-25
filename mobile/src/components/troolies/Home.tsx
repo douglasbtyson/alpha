@@ -35,8 +35,8 @@ export function untilTomorrow(now: Date): string {
 
 /**
  * The title screen: the game's name with Oo in the middle, today's flight as the day's own ringed
- * planet to tap (days.ts), and three spheres under it, as at the top of troonooz's pages: Rush, a free
- * flight, and My Sky. Once today's is flown, the planet shows how it went, and what's under it is
+ * planet to tap (days.ts), the Big One it ends on, and three spheres under it, as at the top of
+ * troonooz's pages: Rush, a free flight, and My Sky. Once today's is flown, the planet shows how it went, and what's under it is
  * tomorrow's, with how long until then. Under it all, for when there's company, is Lie to the Table. Oo,
  * and the pill at the top right, lead to everything Oo can wear.
  */
@@ -114,7 +114,12 @@ export function Home({
   // From the top down, sharing out what room is left.
   // (The round for a room full of people comes once you've flown: the first time there's enough here.)
   const company = progress.flights > 0;
-  const used = 44 + title * 1.3 + 30 + planet * 1.18 + 55 + 24 + 118 + 40 + (company ? TABLE_H + 8 : 0);
+  // What today ends on is why to fly it: from the second flight on, by when "The Big One" means something.
+  const end = daily.at(-1);
+  const boss = progress.flights && !done && !open && end?.kind === "boss" ? end : null;
+  // (A small screen has room for it, or for what's different about the planet, and that's told on the way there too.)
+  const both = boss !== null && l.h > 740;
+  const used = 44 + title * 1.3 + 30 + planet * 1.18 + 55 + 24 + (both ? UNDER_H : 0) + 118 + 40 + (company ? TABLE_H + 8 : 0);
   const gap = Math.max(6, Math.min(34, (room - used) / 7));
   // On an iPad there's room to spare: it all sits lower.
   const y0 = l.hud.y + (s ? 34 : 40) + gap * 0.5 + Math.max(0, room - used - gap * 7) * 0.4;
@@ -127,7 +132,7 @@ export function Home({
   };
   const yButton = y.planet + planet + planet * 0.12 + gap * 1.1;
   const yUnder = yButton + 60;
-  const yMenu = yUnder + 26 + gap * 1.1;
+  const yMenu = yUnder + 26 + (both ? UNDER_H : 0) + gap * 1.1;
   // Halfway between what's written under the spheres and the rank. (The smallest screen there is has room for one of the two.)
   const ranked = !company || l.h > 620;
   const menuEnd = yMenu + (s ? 98 : 111);
@@ -210,9 +215,17 @@ export function Home({
         )}
       </Animated.View>
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: yUnder, alignItems: "center", opacity: low }}>
-        <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.under}>
-          {under}
-        </Text>
+        {boss ? (
+          <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.under, { color: "#ffffff", fontWeight: "700", lineHeight: UNDER_H }]}>
+            <Text style={{ color: KIND_COLOR.boss }}>The Big One: </Text>
+            {boss.title}
+          </Text>
+        ) : null}
+        {boss && !both ? null : (
+          <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.under}>
+            {under}
+          </Text>
+        )}
       </Animated.View>
 
       <View style={{ position: "absolute", left: l.left + 8, width: l.cw - 16, top: yMenu, flexDirection: "row", justifyContent: "space-evenly" }}>
@@ -253,8 +266,9 @@ export function Home({
   );
 }
 
-/** How tall the way to Lie to the Table is. */
+/** How tall the way to Lie to the Table is, and a line under FLY. */
 const TABLE_H = 34;
+const UNDER_H = 22;
 
 /** One of the three spheres under the planet: where it goes is written in it and under it. */
 function MenuOrb({ i, color, mark, title, sub, label, small, width, still, disabled, onPress }: { i: number; color: string; mark: string; title: string; sub: string; label: string; small: boolean; width: number; still: boolean; disabled?: boolean; onPress(): void }) {

@@ -27,8 +27,8 @@ export const SCORE = {
   bossAsks: 3,
   /** A gold star, by how many Troo or Lies you've held it past: right, it adds this, whatever the streak; wrong, it burns. */
   star: [400, 700, 1000, 1500],
-  /** Seeing through one of Oo's bluffs. */
-  bluff: 300,
+  /** What's left of an answer's points when Oo told you it. (A bluff you saw through costs nothing.) */
+  asked: 0.5,
   /** Each sphere still lit at the end. */
   sphere: 500,
   /** This many right in a row lights a sphere again; on the Moon, one is enough. */
@@ -80,7 +80,7 @@ export interface Mark {
 
 export type Mode = "daily" | "free";
 
-/** Something Oo whispers about a Troo or Lie: which stop it's at, and whether it's a bluff. */
+/** What Oo whispers about a Troo or Lie when it's asked: which stop it's at, and whether it's a bluff. */
 export interface Tip {
   at: number;
   bluff: boolean;
@@ -116,8 +116,10 @@ export interface Run {
   starred: number[];
   /** The planet it's on, with what's different there (days.ts); null on the very first flight, which has nothing extra. */
   planet: PlanetId | null;
-  /** Oo's tips. */
+  /** What Oo would whisper, how many times more it can be asked, and the stops where it was. */
   tips: Tip[];
+  asks: number;
+  asked: number[];
   /** The kind of lie you're after: there's one hidden on it. Or the corner of the sky it's off to. (Only said as it sets off, so neither is kept.) */
   hunt?: Trick;
   topic?: Topic;
@@ -126,35 +128,44 @@ export interface Run {
 export function startRun(mode: Mode, day: string, stops: Story[], planet: PlanetId | null = null, tips: Tip[] = [], stars = starsOn(planet)): Run {
   // (The Moon's flight starts in the dark, and lights up as you go.)
   const on = planet !== "moon";
-  return { mode, day, stops, at: 0, lit: [on, on, on], streak: 0, longest: 0, charge: 0, score: 0, marks: [], part: null, stars, starred: [], planet, tips };
+  return { mode, day, stops, at: 0, lit: [on, on, on], streak: 0, longest: 0, charge: 0, score: 0, marks: [], part: null, stars, starred: [], planet, tips, asks: Math.min(tips.length, planet === "sun" ? tips.length : 1), asked: [] };
 }
 
 /** The dark: every sphere is out. */
 export const isDark = (run: Pick<Run, "lit">): boolean => !run.lit.some(Boolean);
 
+/** How dark the sky is, 0 to 1: all the way with every sphere out, and on the Moon a little lighter with each one lit. */
+export const darkness = (run: Pick<Run, "lit" | "planet">): number => {
+  const out = 1 - spheresLit(run) / run.lit.length;
+  return run.planet === "moon" ? out : out === 1 ? 1 : 0;
+};
+
 /**
- * Oo's tips for a flight: one, on a Troo or Lie after the first, as likely a bluff as not; on Mars two,
- * both true, and on Venus two, both bluffs. On the Sun there's one on every Troo or Lie, some of them
- * bluffs and some not. `rand` decides: from the date, so everyone's day has the same ones. `first`: on
- * your very first flight the one there is is a bluff, which is how you get to know Oo.
+ * What Oo would whisper at each Troo or Lie of a flight, if you ask: mostly the truth, and a bluff one
+ * time in three; on Mars it can't lie, and on Venus it does nothing else. On the Sun, where you can ask
+ * every time, some are bluffs and some aren't. `rand` decides: from the date, so everyone's day has the
+ * same ones. `first`: on your very first flight Oo only offers from the third on, and it's bluffing,
+ * which is how you get to know it.
  */
 export function tipsFor(stops: readonly Story[], planet: PlanetId | null, rand: () => number, first = false): Tip[] {
   const claims = stops.flatMap((s, i) => (s.kind === "claim" ? [i] : []));
-  if (planet !== "sun") {
-    const later = claims.slice(1);
-    const sure = first || planet === "venus" ? true : planet === "mars" ? false : null;
-    const count = planet === "mars" || planet === "venus" ? 2 : 1;
-    const tips: Tip[] = [];
-    while (tips.length < count && later.length) tips.push({ at: later.splice(Math.floor(rand() * later.length), 1)[0]!, bluff: sure ?? rand() < 0.5 });
-    return tips.sort((a, b) => a.at - b.at);
-  }
-  const tips = claims.map((at) => ({ at, bluff: rand() < 0.5 }));
-  const odd = tips.length > 1 && tips.every((t) => t.bluff === tips[0]!.bluff) ? Math.floor(rand() * tips.length) : -1;
+  if (first) return claims.slice(2).map((at) => ({ at, bluff: true }));
+  const sure = planet === "venus" ? true : planet === "mars" ? false : null;
+  const tips = claims.map((at) => ({ at, bluff: sure ?? rand() < (planet === "sun" ? 0.5 : 1 / 3) }));
+  const odd = planet === "sun" && tips.length > 1 && tips.every((t) => t.bluff === tips[0]!.bluff) ? Math.floor(rand() * tips.length) : -1;
   return tips.map((t, i) => (i === odd ? { ...t, bluff: !t.bluff } : t));
 }
 
-/** Oo's tip on the stop you're at, if there's one. */
-export const tipOn = (run: Pick<Run, "tips" | "at">): Tip | null => run.tips.find((t) => t.at === run.at) ?? null;
+const isAsked = (run: Pick<Run, "asked" | "at">): boolean => run.asked.includes(run.at);
+
+/** What Oo whispered on the stop you're at, if you asked. */
+export const tipOn = (run: Pick<Run, "tips" | "asked" | "at">): Tip | null => (isAsked(run) ? (run.tips.find((t) => t.at === run.at) ?? null) : null);
+
+/** Whether Oo can be asked about the stop you're at: not once your star is on it, which is for what you know yourself. */
+export const canAsk = (run: Run): boolean => run.asks > 0 && !isAsked(run) && !isStarred(run) && run.marks.length <= run.at && run.tips.some((t) => t.at === run.at);
+
+/** Oo, asked about the stop you're at. */
+export const ask = (run: Run): Run => (canAsk(run) ? { ...run, asks: run.asks - 1, asked: [...run.asked, run.at] } : run);
 
 type Held = Pick<Run, "stops" | "at">;
 const heldPast = (run: Held) => run.stops.slice(0, run.at).filter((s) => s.kind === "claim").length;
@@ -175,8 +186,8 @@ export const bombPays = (hits: number): number => (hits === SCORE.bossAsks ? SCO
 /** Whether a gold star is on the stop you're at. */
 export const isStarred = (run: Pick<Run, "starred" | "at">): boolean => run.starred.includes(run.at);
 
-/** Whether a star can go on the stop you're at: they're for the Troo or Lies you're surest of, one on each at most, put there before you answer. */
-export const canStar = (run: Run) => run.stars > 0 && !isStarred(run) && run.stops[run.at]?.kind === "claim";
+/** Whether a star can go on the stop you're at: they're for the Troo or Lies you're surest of, one on each at most, put there before you answer, and never on one you had to ask Oo about. */
+export const canStar = (run: Run) => run.stars > 0 && !isStarred(run) && !isAsked(run) && run.stops[run.at]?.kind === "claim";
 
 /** Whether there are too few later stops for the stars in hand: it's now or never. */
 export const lastStar = (run: Run) => run.stops.filter((s, i) => i > run.at && s.kind === "claim").length < run.stars;
@@ -195,7 +206,7 @@ export interface Outcome {
   times: number;
   /** A gold star was on it. */
   gold: boolean;
-  /** Right, against what Oo whispered: its bluff called. */
+  /** Right, against what Oo whispered when it was asked: its bluff called. */
   called: boolean;
   /** The sphere it put out or lit again (0-2), if it did. */
   lost: number | null;
@@ -222,7 +233,7 @@ function partAfter(run: Run, ok: boolean, points: number): Part | null {
   return { asked: p.asked + 1, hits: p.hits + (ok ? 1 : 0), points: p.points + points };
 }
 
-/** One right or wrong answer's effect on the streak, the spheres and the score. `worth`: its points before the multiplier. A wrong one earns nothing. */
+/** One right or wrong answer's effect on the streak, the spheres and the score. `worth`: its points before the multiplier, half of them if Oo told you. A wrong one earns nothing. */
 export function answer(run: Run, ok: boolean, worth: number): Outcome {
   const gold = isStarred(run);
   if (!ok) {
@@ -231,8 +242,9 @@ export function answer(run: Run, ok: boolean, worth: number): Outcome {
     return { run: { ...run, lit, streak: 0, charge: 0, part: partAfter(run, false, 0) }, points: 0, times: 1, gold, called: false, lost, relit: null };
   }
   const times = multiplier(run.streak + 1);
-  const called = !!tipOn(run)?.bluff;
-  const points = Math.round(worth * times) + (gold ? starWorth(run) : 0) + (called ? SCORE.bluff : 0);
+  const tip = tipOn(run);
+  const called = !!tip?.bluff;
+  const points = Math.round(worth * (tip && !called ? SCORE.asked : 1) * times) + (gold ? starWorth(run) : 0);
   const streak = run.streak + 1;
   let charge = run.charge + 1;
   let relit: number | null = null;

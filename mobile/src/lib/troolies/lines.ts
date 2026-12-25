@@ -8,6 +8,8 @@
 export const LINES = {
   /** Troo or Lie, right. */
   right: ["NAILED IT", "GOOD CALL", "GOT IT", "BULLSEYE", "SPOT ON", "SMOOTH", "CLEAN SHOT"],
+  /** The same, when Oo had told you. */
+  helped: ["THANKS, OO", "TEAMWORK", "GOOD TIP"],
   /** You believed a lie. */
   fell: ["GOT YOU", "FOOLED YOU", "BAMBOOZLED", "GOTCHA", "HOODWINKED", "SNEAKY, HUH?", "IT’S A TRAP"],
   /** You doubted a truth. */
@@ -45,12 +47,11 @@ export function nextOf(kind: LineKind, rand: () => number = Math.random): string
   return list[n % list.length]!;
 }
 
-/** What comes down on a Troo or Lie: the star, a rematch and Oo's bluffs have stamps of their own. */
-export function stampFor({ ok, troo, golden, rematch, bluff }: { ok: boolean; troo: boolean; golden: boolean; rematch: boolean; bluff: boolean }): string {
-  if (!ok) return rematch ? "AGAIN?!" : bluff ? "BLUFFED!" : nextOf(troo ? "doubted" : "fell");
-  if (rematch) return "REVENGE";
-  if (golden) return "PURE GOLD";
-  return bluff ? "CALLED IT" : nextOf("right");
+/** What comes down on a Troo or Lie: the star, a rematch and what Oo told you (`asked`) have stamps of their own. */
+export function stampFor({ ok, troo, golden, rematch, asked }: { ok: boolean; troo: boolean; golden: boolean; rematch: boolean; asked: { bluff: boolean } | null }): string {
+  if (!ok) return rematch ? "AGAIN?!" : asked?.bluff ? "BLUFFED!" : nextOf(troo ? "doubted" : "fell");
+  if (asked) return asked.bluff ? "CALLED IT" : nextOf("helped");
+  return rematch ? "REVENGE" : golden ? "PURE GOLD" : nextOf("right");
 }
 
 /** What the claim was, said plainly. */

@@ -315,7 +315,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
                     {story.intro}
                   </Text>
                   <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.rule}>
-                    Three throws to crack it open.
+                    Three questions to crack it open.
                   </Text>
                 </ScrollView>
               )}

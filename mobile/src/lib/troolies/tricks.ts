@@ -14,7 +14,7 @@ export const TRICKS: Record<Trick, { name: string; one: string; many: string; ti
   numbers: { name: "Bent numbers", one: "bent number", many: "bent numbers", tip: "97% of numbers sound true. We made that one up." },
   quote: { name: "Fake quote", one: "fake quote", many: "fake quotes", tip: "Great line. Wrong mouth." },
   madeup: { name: "Made up", one: "made-up story", many: "made-up stories", tip: "Everybody heard about it. Nobody saw it." },
-  stretched: { name: "Stretched", one: "stretched story", many: "stretched stories", tip: "A grain of truth that grew with every telling." },
+  stretched: { name: "Stretched truth", one: "stretched story", many: "stretched stories", tip: "A grain of truth that grew with every telling." },
   scam: { name: "Scam bait", one: "scam", many: "scam bait", tip: "It rushes you toward a link. Go to the real site yourself." },
 };
 

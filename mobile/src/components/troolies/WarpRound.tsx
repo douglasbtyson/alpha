@@ -160,7 +160,7 @@ export function WarpRound({ story, l, still, hint, last, onAnswer, onShake, onDo
       <View pointerEvents="none" style={{ position: "absolute", left: l.left + 18, width: l.cw - 36, top: askTop }}>
         <Pane color={GOLD} pad={l.small ? 14 : 17} depth={22}>
           <Text maxFontSizeMultiplier={1.1} style={[askStyles.kicker, sciFi(loaded, 1.4), { color: GOLD }]}>
-            TIME WARP
+            TIME WARP: WHAT YEAR?
           </Text>
           <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
             <Text allowFontScaling={false} style={{ fontSize: l.small ? 30 : 36 }}>

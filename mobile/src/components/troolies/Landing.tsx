@@ -131,7 +131,7 @@ export function Landing({
       );
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const share = () => void Share.share({ message: flightText(run, total, run.mode === "daily" ? streak : 0) }).catch(() => {});
+  const share = () => void Share.share({ message: flightText(run) }).catch(() => {});
   const orb = l.small ? 46 : 56;
   const wide = l.cw - 48;
   // Oo stands on the word, with room for a hat under the iPhone's own corner of the screen.

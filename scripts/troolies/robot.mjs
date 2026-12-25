@@ -7,7 +7,7 @@
  *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--table=4] [--still]
  *
  * `--right` is the share of stops it gets right. `--day` plays as if it were that day, by someone who
- * has flown before, so the day's planet has its own rule and route and Oo whispers its tips (without
+ * has flown before, so the day's planet has its own rule and route and Oo has tips to give (without
  * it, it's someone's very first flight). `--flights` more than one goes on with Free Flights, and
  * `--table` plays Lie to the Table after them, with that many people. `--still` turns Reduce Motion on,
  * and the pictures go in <folder>/shots. It needs Playwright and its browser (Claude Code's cloud sessions have both;
@@ -147,9 +147,12 @@ const landed = (text) => text.includes("WHAT YOU FLEW PAST");
 const play = {
   async claim(s, stop) {
     const says = right() ? s.troo : !s.troo;
-    // The star on the third stop, if it still can go on; and now and then Oo is heard out.
+    // The star on the third stop, if it still can go on; elsewhere Oo is asked, now and then, if it's offering.
     if (stop === 3) await tap("Your gold star").catch(() => {});
-    if (chance(0.4)) await wait(2300);
+    else if (chance(0.6) && /Ask me/.test(await words())) {
+      await tap("Ask Oo").catch(() => {});
+      await wait(1500);
+    }
     await shot(/Psst/.test(await words()) ? "claim-tip" : "claim-ready");
     if (stop % 2) await flick(s.emoji, says ? 1 : -1);
     else await tap(says ? "Troo" : "Lie");

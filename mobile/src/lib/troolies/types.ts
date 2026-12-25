@@ -104,6 +104,8 @@ export interface Boss extends Told {
   title: string;
   intro: string;
   steps: [BossStep, BossStep, BossStep];
+  /** Its best question, told so that it can go to a friend on its own: which one, and how it's asked. */
+  dare: { at: 0 | 1 | 2; ask: string };
 }
 
 export type Story = Claim | Trio | Warp | Guess | Boss;

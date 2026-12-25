@@ -3,6 +3,7 @@ import { Animated, Easing, StyleSheet, View } from "react-native";
 import { withAlpha } from "../../lib/glass";
 import { NEAR_AT, WARP, makeShells, nearness } from "../../lib/troolies/space";
 import { MOODS, type Mood } from "./look";
+import { glide } from "./motion";
 
 export interface SkyHandle {
   /** Flies on to the next stop: the stars streak past for a moment. */
@@ -10,6 +11,9 @@ export interface SkyHandle {
 }
 
 const STAR_COLORS = ["#ffffff", "#cfe0ff", "#a5f3fc", "#ddd6fe"];
+
+/** How bright the stars are where there's a lot to read straight on the sky: a star between two letters looks like part of a word. */
+const BEHIND_WORDS: Partial<Record<Mood, number>> = { landing: 0.36, home: 0.6, looks: 0.5 };
 
 /**
  * Deep space, seen from the front of the ship: the sky of the 3D tree, flown through. Seven layers of
@@ -23,6 +27,9 @@ export const WarpSky = forwardRef<SkyHandle, { w: number; h: number; far: { x: n
   const boost = useRef(new Animated.Value(0)).current;
   const streak = useRef(new Animated.Value(0)).current;
   const flown = useRef(0);
+  const bright = BEHIND_WORDS[mood] ?? 1;
+  const glow = useRef(new Animated.Value(bright)).current;
+  useEffect(() => glide(glow, bright, 900).start(), [bright, glow]);
 
   useEffect(() => {
     if (still) return;
@@ -56,10 +63,10 @@ export const WarpSky = forwardRef<SkyHandle, { w: number; h: number; far: { x: n
       return {
         stars: shell.stars,
         scale: p.interpolate({ inputRange: [...NEAR_AT], outputRange: near }),
-        opacity: p.interpolate({ inputRange: [0, 0.2, 0.86, 1], outputRange: [0, 1, 1, 0] }),
+        opacity: Animated.multiply(glow, p.interpolate({ inputRange: [0, 0.2, 0.86, 1], outputRange: [0, 1, 1, 0] })),
       };
     });
-  }, [cruise, boost]);
+  }, [cruise, boost, glow]);
 
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.sky]}>

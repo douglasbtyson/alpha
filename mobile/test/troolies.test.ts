@@ -3,11 +3,11 @@ import { BUILT_IN, storiesOf, storyOf, withKinds } from "../src/lib/troolies/dec
 import { DAY_PLANETS, ROUTE, ROUTES, planetBy, planetOf, planetsSeen, ruleAt, stopsOf, type PlanetId } from "../src/lib/troolies/days";
 import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/lines";
 import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, whoseFlight, type Met } from "../src/lib/troolies/flight";
-import { RUSH, SCORE, afterAnswer, answer, armed, blown, boom, canRush, finalScore, canStar, inARow, isDark, isStarred, jokeMs, landed, lastStar, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
+import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, boom, canAsk, canRush, finalScore, canStar, darkness, inARow, isDark, isStarred, jokeMs, landed, lastStar, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { bossSpots, layoutFor, lineWidth, printSize, printSpot, trioTops, claimSize, COLUMN, NOTE, noteSize, PRINT, wordWidth } from "../src/lib/troolies/layout";
 import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
 import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
-import { EMPTY, afterFlight, afterRush, afterStop, givenUp, gridOf, habits, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen } from "../src/lib/troolies/progress";
+import { EMPTY, afterFlight, afterRush, afterStop, givenUp, gridOf, habits, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen, type Progress } from "../src/lib/troolies/progress";
 import { answerText, askText, commas, dareOf, flightText, rushText, spheresText } from "../src/lib/troolies/share";
 import { GLOBE, NEAR_AT, WARP, constellation, cornerOf, cornerPose, flickSide, flickUp, labeledYears, leanOf, makeShards, makeShells, nearness, outOfStep, overTurn, pointsPerYear, rolled, shellOpacity, starAt, starNear, starSpot, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
 import { DAY_LINES, TAGLINES, tagline } from "../src/lib/troolies/taglines";
@@ -25,7 +25,7 @@ const deck: Deck = withKinds({
   trios: many(20, trio),
   warps: many(12, (i) => ({ ...told(`w${i}`), say: "When?", year: 1990, from: 1950, to: 2026 })),
   guesses: many(12, (i) => ({ ...told(`g${i}`), say: "How many?", n: 300, unit: "things", from: 1, to: 10_000 })),
-  bosses: many(12, (i) => ({ ...told(`b${i}`), title: `Boss ${i}`, intro: "I.", steps: many(3, () => ({ ask: "?", options: ["x", "y"], right: 1, because: "z" })) as never })),
+  bosses: many(12, (i) => ({ ...told(`b${i}`), title: `Boss ${i}`, intro: "I.", dare: { at: 1, ask: "Which?" }, steps: many(3, () => ({ ask: "?", options: ["x", "y"], right: 1, because: "z" })) as never })),
 });
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const kindsOf = (stops: readonly { kind: string }[]) => stops.map((s) => s.kind);
@@ -628,33 +628,34 @@ describe("what Troolies keeps", () => {
     expect(answerText(warp)).toContain(`It was ${warp.year}.`);
     expect(askText(trio)).toMatch(/\n1\. .*\n2\. .*\n3\. .*\n/);
     expect(answerText(trio)).toContain(`The lie is number ${trio.says.findIndex((x) => x.lie) + 1}.`);
-    expect(askText(boss)).toContain(boss.steps[0].ask);
-    expect(answerText(boss)).toContain(`It’s number ${boss.steps[0].right + 1}.`);
+    // The Big One goes out as its best question, asked so that it stands on its own, and the answer says why.
+    const real = BUILT_IN.bosses.find((s) => s.id === "eight-spiders-a-year")!;
+    expect(askText(real)).toMatch(/Lisa Birgit Holst.*spell\?\n1\. .*\n2\. .*\n\nTake a guess/s);
+    expect(answerText(real)).toMatch(/^🕸️ It’s number 1\. It’s an anagram.*\n\nEven the fact check was a test\./s);
+    expect(answerText(boss)).toContain(`It’s number ${boss.steps[1].right + 1}. z\n\n${boss.punch}`);
   });
   it("dares a friend with a Rush, and one to warm up on", () => {
-    expect(rushText(18, null)).toBe("⚡ I told true stories from lies 18 times in 60 seconds. Beat that. (Troolies Rush)");
+    expect(rushText(18, null)).toBe("⚡ Troolies Rush: 18 right in 60 seconds. Beat that.");
     const troo = deck.claims.find((c) => c.troo)!;
     expect(rushText(18, troo)).toContain(`\n\nWarm up on this one. Troo or lie?\n“${troo.say}”\nTake a guess.`);
   });
-  it("shares a flight so that someone who has never heard of the game has something to answer", () => {
+  it("shares a flight in one glance, with something to answer for someone who has never heard of the game", () => {
     expect(spheresText(2)).toBe("🔵🟢⚫");
     expect([0, 999, 1000, 12345.4, 1234567].map(commas)).toEqual(["0", "999", "1,000", "12,345", "1,234,567"]);
     const day = "2026-12-25";
     const stops = freeFlight(BUILT_IN, { met: {}, month: 4, rand: seeded(3) });
     const flown = (missed: number[]) => ({ ...startRun("daily", day, stops), at: 8, marks: stops.map((s, i) => ({ id: s.id, kind: s.kind, ok: !missed.includes(i), points: 100 })) });
-    const fooled = flightText(flown([2, 3]), 1840, 3);
+    const fooled = flightText(flown([2, 3]));
     const got = stops[3] as Claim;
-    expect(fooled).toBe(`I told true stories from lies 6 times out of 8. ${stops[2]!.emoji} ${got.emoji} got me.\nTroolies · flight 2 · 1,840 points · 3 days in a row\n\nThis one fooled me. Troo or lie?\n“${got.say}”\nTake a guess. No looking it up!`);
+    expect(fooled).toBe(`Troolies, Dec 25: 6 of 8\n🟡🟡🟣🟣🟡🟡🟡🟡\n\nThis one fooled me. Troo or lie?\n“${got.say}”\nTake a guess. No looking it up!`);
     // Nothing got past you: the hardest one, then.
-    const all = flightText(flown([]), 9000);
-    expect(all).toMatch(/^I told true stories from lies 8 times out of 8\. Nothing got past me\. 👀\nTroolies · flight 2 · 9,000 points\n\nNow you\. Troo or lie\?/);
-    // "Once", as people say it, not "1 times".
-    expect(flightText(flown([1, 2, 3, 4, 5, 6, 7]), 100)).toMatch(/^I told true stories from lies once out of 8\./);
-    expect(rushText(1, null)).toMatch(/^⚡ I told true stories from lies once in 60 seconds\./);
+    const all = flightText(flown([]));
+    expect(all).toMatch(/^Troolies, Dec 25: 8 of 8 👀\n(🟡){8}\n\nNow you\. Troo or lie\?/u);
     const dare = dareOf(flown([]))!.story as Claim;
     expect(dare.level).toBe(Math.max(...stops.flatMap((s) => (s.kind === "claim" ? s.level : []))));
     for (const s of stops) for (const text of [fooled, all]) for (const told of [s.punch, s.story, s.source.url]) expect(text).not.toContain(told);
-    expect(flightText({ ...flown([]), mode: "free" }, 9000)).not.toContain("flight 2");
+    // A free flight isn't any day's.
+    expect(flightText({ ...flown([]), mode: "free" })).toMatch(/^Troolies: 8 of 8/);
     expect(gridOf([{ id: "a", kind: "warp", ok: false, points: 0, off: 20 }, { id: "b", kind: "boss", ok: true, points: 0, hits: 2 }, { id: "c", kind: "trio", ok: false, points: 0 }])).toBe("⚫🟢⚫");
   });
 });
@@ -687,6 +688,8 @@ describe("each day's own planet", () => {
     const one = answer(on("moon"), true, 100);
     expect(one).toMatchObject({ relit: 0, points: 100, times: 1 });
     expect(isDark(one.run)).toBe(false);
+    // Each light makes the Moon a little brighter; anywhere else it's dark only when they're all out.
+    expect([[false, false, false], [true, false, false], [true, true, false], [true, true, true]].map((lit) => [on("moon"), on("sun")].map((r) => Number(darkness({ ...r, lit: lit as Run["lit"] }).toFixed(2))))).toEqual([[1, 1], [0.67, 0], [0.33, 0], [0, 0]]);
     const two = answer(one.run, true, 100);
     expect(two).toMatchObject({ relit: 1, times: 2 });
     const three = answer(two.run, true, 100).run;
@@ -722,7 +725,7 @@ describe("each day's own planet", () => {
   });
   it("says its rule as the flight starts, and a word where the second of something comes up", () => {
     const of = (planet: PlanetId) => freeFlight(deck, { met: {}, month: 1, rand: seeded(4), planet });
-    expect(ruleAt("venus", 0, stops)).toBe("LIE-DAY! Oo only lies today. Don’t believe a word.");
+    expect(ruleAt("venus", 0, stops)).toBe("LIE-DAY! Oo only lies today. Ask it anyway.");
     expect(ruleAt("venus", 1, stops)).toBeNull();
     const warps = of("mercury");
     const [w1, w2] = warps.flatMap((s, i) => (s.kind === "warp" ? [i] : []));
@@ -731,30 +734,26 @@ describe("each day's own planet", () => {
     const [b1, b2] = bosses.flatMap((s, i) => (s.kind === "boss" ? [i] : []));
     expect([ruleAt("jupiter", b1!, bosses), ruleAt("jupiter", b2!, bosses)]).toEqual([null, "And the second strike."]);
     expect(ruleAt(null, 0, stops)).toBeNull();
-    expect(ruleAt("mars", 0, stops, true)).toBe("OFF TO MARS! Oo can’t tell a lie here. Trust it.");
+    expect(ruleAt("mars", 0, stops, true)).toBe("OFF TO MARS! Oo can’t lie here. Ask it once.");
     // On one line of the smallest iPhone.
     for (const p of DAY_PLANETS) for (const free of [true, false]) expect(ruleAt(p.id, 0, stops, free)!.length).toBeLessThanOrEqual(56);
   });
-  it("has Oo whisper one tip a flight, not on the first Troo or Lie, as likely a bluff as not", () => {
+  it("lets you ask Oo about any Troo or Lie, once a flight: mostly it's honest, and one time in three it's bluffing", () => {
     const claims = stops.flatMap((s, i) => (s.kind === "claim" ? [i] : []));
     const flights = many(200, (i) => tipsFor(stops, "jupiter", seeded(i + 1)));
-    expect(flights.every((t) => t.length === 1 && claims.slice(1).includes(t[0]!.at))).toBe(true);
-    expect(new Set(flights.map((t) => t[0]!.at))).toEqual(new Set(claims.slice(1)));
-    const bluffs = flights.filter((t) => t[0]!.bluff).length;
-    expect(bluffs).toBeGreaterThan(70);
-    expect(bluffs).toBeLessThan(130);
+    for (const t of flights) expect(t.map((x) => x.at)).toEqual(claims);
+    const bluffs = flights.flat().filter((t) => t.bluff).length / flights.flat().length;
+    expect(bluffs).toBeGreaterThan(0.27);
+    expect(bluffs).toBeLessThan(0.4);
+    // The same for everyone on the same day.
     expect(tipsFor(stops, "jupiter", seeded(3))).toEqual(tipsFor(stops, "jupiter", seeded(3)));
-    // On your very first flight it's a bluff, whatever the day.
-    for (let i = 1; i < 40; i++) expect(tipsFor(stops, null, seeded(i), true)).toMatchObject([{ bluff: true }]);
+    // On your very first flight it offers from the third on, and it's bluffing.
+    expect(tipsFor(stops, null, seeded(4), true)).toEqual(claims.slice(2).map((at) => ({ at, bluff: true })));
   });
-  it("has Oo honest on Mars, lying on Venus, and whispering all the way on the Sun", () => {
+  it("has Oo honest on Mars, lying on Venus, and there to be asked all the way on the Sun", () => {
     const claims = stops.flatMap((s, i) => (s.kind === "claim" ? [i] : []));
     for (let i = 1; i < 60; i++) {
-      for (const [planet, bluff] of [["mars", false], ["venus", true]] as const) {
-        const tips = tipsFor(stops, planet, seeded(i));
-        expect(tips.map((t) => t.bluff)).toEqual([bluff, bluff]);
-        expect(tips.every((t) => claims.slice(1).includes(t.at)) && tips[0]!.at < tips[1]!.at).toBe(true);
-      }
+      for (const [planet, bluff] of [["mars", false], ["venus", true]] as const) expect(tipsFor(stops, planet, seeded(i))).toEqual(claims.map((at) => ({ at, bluff })));
       // On the Sun some are bluffs and some aren't, so none can be told from the others.
       const sun = tipsFor(stops, "sun", seeded(i));
       expect(sun.map((t) => t.at)).toEqual(claims);
@@ -762,15 +761,28 @@ describe("each day's own planet", () => {
     }
     expect(tipsFor([], "sun", seeded(3))).toEqual([]);
     expect(tipsFor([], "venus", seeded(3))).toEqual([]);
+    const asks = (planet: PlanetId | null, first = false) => startRun("daily", day, stops, planet, tipsFor(stops, planet, seeded(1), first)).asks;
+    expect([asks(null, true), asks("moon"), asks("mars"), asks("venus"), asks("sun")]).toEqual([1, 1, 1, 1, claims.length]);
+    expect(startRun("daily", day, stops).asks).toBe(0);
   });
-  it("pays for calling Oo's bluff, and not for a tip that was true or for falling for it", () => {
+  it("takes half the points for being told, nothing for seeing through a bluff, and says nothing unless it's asked", () => {
     const first = at("claim");
-    const told = (bluff: boolean) => ({ ...on(null, first), tips: [{ at: first, bluff }] });
-    expect(tipOn(told(true))).toEqual({ at: first, bluff: true });
-    expect(tipOn({ ...told(true), at: first + 1 })).toBeNull();
-    expect(answer(told(true), true, 100)).toMatchObject({ called: true, points: 100 + SCORE.bluff });
-    expect(answer(told(false), true, 100)).toMatchObject({ called: false, points: 100 });
-    expect(answer(told(true), false, 100)).toMatchObject({ called: false, points: 0 });
+    const told = (bluff: boolean): Run => ({ ...on(null, first), tips: [{ at: first, bluff }], asks: 1, marks: many(first, (i) => ({ id: `m${i}`, kind: "claim" as const, ok: true, points: 0 })) });
+    // Not asked: it's worth what it always is, whatever Oo would have said.
+    expect([tipOn(told(true)), canAsk(told(true)), answer(told(true), true, 100).points, answer(told(true), true, 100).called]).toEqual([null, true, 100, false]);
+    expect(tipOn(ask(told(true)))).toEqual({ at: first, bluff: true });
+    expect(answer(ask(told(false)), true, 100)).toMatchObject({ called: false, points: 50 });
+    expect(answer(ask(told(true)), true, 100)).toMatchObject({ called: true, points: 100 });
+    expect(answer(ask(told(true)), false, 100)).toMatchObject({ called: false, points: 0 });
+    // Once, and about the stop you're at.
+    const asked = ask(told(false));
+    expect(asked).toMatchObject({ asks: 0, asked: [first] });
+    expect([canAsk(asked), ask(asked), tipOn({ ...asked, at: first + 1 })]).toEqual([false, asked, null]);
+    const later = { ...told(true), at: at("trio") };
+    expect([canAsk(later), ask(later)]).toEqual([false, later]);
+    // Your star is for what you know yourself: never on one you asked about, nor the other way round.
+    const starry = { ...told(false), stars: 1 };
+    expect([canStar(starry), canStar(ask(starry)), canAsk(withStar(starry, true))]).toEqual([true, false, false]);
     const s = stops[first]!;
     expect(afterStop(afterStop(EMPTY, s, true, day, { called: true }), s, true, day).called).toBe(1);
   });
@@ -783,13 +795,16 @@ describe("each day's own planet", () => {
     const daily = withOpen(EMPTY, afterAnswer(answer(on(null), true, 100).run, true, 100));
     expect(givenUp(daily)).toBe(daily);
   });
-  it("is kept with a flight left partway, its stars too, and one kept from before there were any has none", () => {
-    const tips = [{ at: 4, bluff: true }];
-    const r = afterAnswer(answer({ ...on("moon"), tips }, true, 100).run, true, 100);
+  it("is kept with a flight left partway, its stars and Oo's tips too, and one kept from before there were any has none", () => {
+    const tips = [{ at: 1, bluff: true }];
+    const r = afterAnswer(answer({ ...on("moon"), tips, asks: 1 }, true, 100).run, true, 100);
+    const back = (p: Progress) => resumed(readProgress(JSON.stringify(p)), "daily", day, (id) => storyOf(deck, id));
+    expect(back(withOpen(EMPTY, r))).toMatchObject({ planet: "moon", tips, asks: 1, asked: [], stars: 1, starred: [] });
+    // Asked, and left before answering: it was asked.
+    expect(back(withOpen(EMPTY, ask(r)))).toMatchObject({ tips, asks: 0, asked: [1] });
     const kept = readProgress(JSON.stringify(withOpen(EMPTY, r)));
-    expect(resumed(kept, "daily", day, (id) => storyOf(deck, id))).toMatchObject({ planet: "moon", tips, stars: 1, starred: [] });
-    const { planet: _none, tips: _either, stars: _nor, starred: _these, ...old } = kept.open.daily!;
-    expect(resumed(readProgress(JSON.stringify({ ...kept, open: { daily: old } })), "daily", day, (id) => storyOf(deck, id))).toMatchObject({ planet: null, tips: [], stars: 0, starred: [] });
+    const { planet: _none, tips: _either, asks: _of, asked: _them, stars: _nor, starred: _these, ...old } = kept.open.daily!;
+    expect(resumed(readProgress(JSON.stringify({ ...kept, open: { daily: old } })), "daily", day, (id) => storyOf(deck, id))).toMatchObject({ planet: null, tips: [], asks: 0, asked: [], stars: 0, starred: [] });
     // A star that was put on an answer stays with it.
     const claimed = afterAnswer(answer(withStar({ ...on("saturn"), stops: [stops[at("claim")]!, ...stops.filter((_s, i) => i !== at("claim"))] }, true), true, 100).run, true, 100);
     expect(resumed(readProgress(JSON.stringify(withOpen(EMPTY, claimed))), "daily", day, (id) => storyOf(deck, id))).toMatchObject({ stars: 1, starred: [0] });
@@ -806,17 +821,21 @@ describe("what's said as a stop is answered", () => {
     }
   });
   it("keeps the stamps short and in capitals, and the words on one line", () => {
-    const stamps = [...LINES.right, ...LINES.fell, ...LINES.doubted, ...LINES.popped, ...LINES.missed, ...LINES.solved, ...LINES.away];
+    const stamps = [...LINES.right, ...LINES.helped, ...LINES.fell, ...LINES.doubted, ...LINES.popped, ...LINES.missed, ...LINES.solved, ...LINES.away];
     for (const s of stamps) {
       expect(s).toBe(s.toUpperCase());
       expect(s.length).toBeLessThanOrEqual(12);
     }
     for (const w of [...LINES.caught, ...LINES.knew, ...LINES.exact]) expect(w.length).toBeLessThanOrEqual(25);
   });
-  it("has stamps of their own for the star, a rematch and Oo's bluffs", () => {
-    const plain = { ok: true, troo: false, golden: false, rematch: false, bluff: false };
-    expect([stampFor({ ...plain, golden: true }), stampFor({ ...plain, rematch: true }), stampFor({ ...plain, bluff: true })]).toEqual(["PURE GOLD", "REVENGE", "CALLED IT"]);
-    expect([stampFor({ ...plain, ok: false, rematch: true }), stampFor({ ...plain, ok: false, bluff: true })]).toEqual(["AGAIN?!", "BLUFFED!"]);
+  it("has stamps of their own for the star, a rematch and what Oo told you", () => {
+    const plain = { ok: true, troo: false, golden: false, rematch: false, asked: null };
+    const [bluff, honest] = [{ bluff: true }, { bluff: false }];
+    expect([stampFor({ ...plain, golden: true }), stampFor({ ...plain, rematch: true }), stampFor({ ...plain, asked: bluff })]).toEqual(["PURE GOLD", "REVENGE", "CALLED IT"]);
+    // Told, it isn't a revenge.
+    for (const rematch of [true, false]) expect(LINES.helped).toContain(stampFor({ ...plain, rematch, asked: honest }));
+    expect([stampFor({ ...plain, ok: false, rematch: true }), stampFor({ ...plain, ok: false, asked: bluff })]).toEqual(["AGAIN?!", "BLUFFED!"]);
+    expect(LINES.fell).toContain(stampFor({ ...plain, ok: false, asked: honest }));
     expect(LINES.fell).toContain(stampFor({ ...plain, ok: false }));
     expect(LINES.doubted).toContain(stampFor({ ...plain, ok: false, troo: true }));
     expect(LINES.right).toContain(stampFor(plain));

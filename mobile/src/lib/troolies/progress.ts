@@ -6,7 +6,7 @@
 import { DAY_PLANETS } from "./days";
 import { daysBetween, type Met } from "./flight";
 import { parseFresh } from "./fresh";
-import { SCORE, finalScore, perfect, spheresLit, trickOf, type Mark, type Mode, type Part, type Run, type RushRun, type Tip } from "./game";
+import { SCORE, finalScore, perfect, spheresLit, trickOf, type Mark, type Mode, type Part, type Run, type RushRun } from "./game";
 import { isLook, withLooks, type LookId } from "./looks";
 import { TRICK_IDS } from "./tricks";
 import type { Story, Trick } from "./types";
@@ -150,12 +150,16 @@ function flightFrom(mode: Mode, o: OpenFlight | null | undefined): OpenFlight | 
   const marks = Array.isArray(o.marks) && o.marks.length === o.at && o.marks.every((m) => m && typeof m.id === "string" && typeof m.kind === "string");
   const lit = Array.isArray(o.lit) && o.lit.length === 3;
   if (!strings || !marks || !lit || !(o.at > 0 && o.at <= o.ids.length)) return null;
-  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part), ...starsFrom(o), planet: DAY_PLANETS.find((x) => x.id === o.planet)?.id ?? null, tips: tipsFrom(o.tips) };
+  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part), ...starsFrom(o), planet: DAY_PLANETS.find((x) => x.id === o.planet)?.id ?? null, ...tipsFrom(o) };
 }
 
-/** Oo's tips on a flight. (One left before there were any has none.) */
-function tipsFrom(list: Tip[] | undefined): Tip[] {
-  return Array.isArray(list) ? list.filter((t) => t && Number.isInteger(t.at)).map((t) => ({ at: t.at, bluff: t.bluff === true })) : [];
+/** What Oo would whisper on it, and where it was asked. (A flight left before Oo could be asked has none of it.) */
+function tipsFrom(o: OpenFlight): Pick<Run, "tips" | "asks" | "asked"> {
+  if (!Array.isArray(o.tips) || !Array.isArray(o.asked)) return { tips: [], asks: 0, asked: [] };
+  const tips = o.tips.filter((t) => t && Number.isInteger(t.at)).map((t) => ({ at: t.at, bluff: t.bluff === true }));
+  // (It may have been asked at the stop it's at, which isn't answered yet.)
+  const asked = o.asked.filter((at) => Number.isInteger(at) && at >= 0 && at <= o.at);
+  return { tips, asks: Math.min(tips.length, num(o.asks)), asked };
 }
 
 /** Its gold stars: the stops they were put on, and those still in hand. */

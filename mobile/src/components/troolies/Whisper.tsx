@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef } from "react";
-import { AccessibilityInfo, Animated, Platform, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { withAlpha } from "../../lib/glass";
 import type { PlanetId } from "../../lib/troolies/days";
 import { feel } from "./feel";
 import { N, OO } from "./look";
-import { bounce, from01, glide } from "./motion";
+import { from01, glide, useArrive } from "./motion";
 
-/** When Oo leans in with a tip, how long after its words a bluff gives itself away, for how long its eyes are off, and how long until the next time (ms). */
-export const WHISPER = { after: 1900, tell: 640, awayMs: 560, again: [2600, 3300, 2300] };
+/** When Oo offers to help, how long it thinks once it's asked, how long after its words a bluff gives itself away, for how long its eyes are off, and how long until the next time (ms). */
+export const WHISPER = { offer: 1100, thinks: 620, tell: 640, awayMs: 560, again: [2600, 3300, 2300] };
 /** How tall its bubble is (points). */
 export const WHISPER_H = 46;
 
@@ -58,38 +58,75 @@ export function useShifty({ on, bluff, truth, still }: { on: boolean; bluff: boo
   return useMemo(() => ({ x: dart, y: Animated.add(from01(level, 0, -0.45), dart.interpolate({ inputRange: [-1, 0, 1], outputRange: [-0.8, 0, -0.8] })) }), [dart, level]);
 }
 
-/** Oo's tip, in a little speech bubble at its left. `right`, `top`: where it ends and starts, in the box it's in. */
-export function Whisper({ tip, right, top, still }: { tip: Told; right: number; top: number; still: boolean }) {
-  const come = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    feel.hop();
-    if (still) glide(come, 1, 160).start();
-    else bounce(come, 1, 6, 120).start();
-    // What eyes can tell, said in words.
-    if (Platform.OS !== "web") AccessibilityInfo.announceForAccessibility(`Oo whispers: psst, it's ${tip.troo ? "troo" : "a lie"}. ${tip.bluff ? "It looks away as it says so." : "It looks you in the eye."}`);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+/** Where Oo's bubble ends and starts, in the box it's in. */
+interface At {
+  right: number;
+  top: number;
+}
+
+/** `tight`: on the narrowest iPhone, where its words are a little smaller to stay on the screen. */
+interface Shown {
+  tight: boolean;
+  still: boolean;
+}
+
+/** Something Oo says, in a little speech bubble at its left: two short lines, the second quieter. `faint`: it isn't pressing. */
+function Speech({ still, tight, says, under, after = 0, faint = false }: Shown & { says: string; under: string; after?: number; faint?: boolean }) {
+  const come = useArrive(still, after, 420, true);
+  const edge = withAlpha(OO, faint ? 0.55 : 0.9);
   return (
     <Animated.View
-      pointerEvents="none"
-      style={[styles.at, { right, top, opacity: come.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: "clamp" }), transform: [{ translateX: from01(come, 46, 0) }, { translateY: from01(come, 14, 0) }, { scale: from01(come, 0.4, 1) }] }]}
+      style={[styles.speech, { opacity: come.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: "clamp" }), transform: [{ translateX: from01(come, 46, 0) }, { translateY: from01(come, 14, 0) }, { scale: from01(come, 0.4, 1) }] }]}
     >
-      <View style={styles.tail} />
-      <View style={styles.bubble}>
-        <Text allowFontScaling={false} numberOfLines={1} style={styles.tip}>
-          Psst. It’s {tip.troo ? "troo" : "a lie"}.
+      <View style={[styles.tail, { borderColor: edge }]} />
+      <View style={[styles.bubble, { borderColor: edge }, faint ? null : styles.lit, tight ? { paddingHorizontal: 8 } : null]}>
+        <Text allowFontScaling={false} numberOfLines={1} style={styles.says}>
+          {says}
         </Text>
-        <Text allowFontScaling={false} numberOfLines={1} style={styles.oath}>
-          {tip.oath}
+        <Text allowFontScaling={false} numberOfLines={1} style={[styles.under, tight ? { fontSize: 11 } : null]}>
+          {under}
         </Text>
       </View>
     </Animated.View>
   );
 }
 
+/** Oo offering to help with a Troo or Lie: tap it and it whispers. (Oo itself is for poking.) `asked`: it's thinking. */
+export function AskMe({ at, asked, onAsk, ...shown }: Shown & { at: At; asked: boolean; onAsk(): void }) {
+  return (
+    <Pressable onPress={onAsk} disabled={asked} hitSlop={8} accessibilityRole="button" accessibilityLabel="Ask Oo" accessibilityHint="Oo whispers which one it is, for half the points. It may be bluffing" style={[styles.at, at]}>
+      <Speech {...shown} after={asked ? 0 : WHISPER.offer} says={asked ? "Hmm…" : "Ask me"} under={asked ? "Let me think." : "Half the points"} faint={!asked} />
+    </Pressable>
+  );
+}
+
+/** The very first time: who this is. */
+export const Hello = ({ at, ...shown }: Shown & { at: At }) => (
+  <View pointerEvents="none" style={[styles.at, at]}>
+    <Speech {...shown} after={WHISPER.offer} says="Hi. I’m Oo." under="I’ll be watching." faint />
+  </View>
+);
+
+/** What Oo whispers, once it has been asked. */
+export function Whisper({ at, tip, ...shown }: Shown & { at: At; tip: Told }) {
+  useEffect(() => {
+    feel.hop();
+    // What eyes can tell, said in words.
+    if (Platform.OS !== "web") AccessibilityInfo.announceForAccessibility(`Oo whispers: psst, it's ${tip.troo ? "troo" : "a lie"}. ${tip.bluff ? "It looks away as it says so." : "It looks you in the eye."}`);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <View pointerEvents="none" style={[styles.at, at]}>
+      <Speech {...shown} says={`Psst. It’s ${tip.troo ? "troo" : "a lie"}.`} under={tip.oath} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  at: { position: "absolute", height: WHISPER_H, zIndex: 3 },
-  bubble: { height: WHISPER_H, borderRadius: 15, borderWidth: 1.4, borderColor: withAlpha(OO, 0.85), backgroundColor: "#0a1826", paddingHorizontal: 11, justifyContent: "center", alignItems: "center", boxShadow: `0px 0px 14px ${withAlpha(OO, 0.35)}, 0px 3px 8px ${withAlpha("#000000", 0.5)}` },
-  tail: { position: "absolute", right: -5, bottom: 11, width: 12, height: 12, borderRadius: 2.5, borderWidth: 1.4, borderColor: withAlpha(OO, 0.85), backgroundColor: "#0a1826", transform: [{ rotate: "45deg" }] },
-  tip: { color: "#ffffff", fontSize: 14.5, lineHeight: 19, fontWeight: "800" },
-  oath: { color: N.text2, fontSize: 12, lineHeight: 15.5, fontWeight: "600" },
+  at: { position: "absolute", zIndex: 3 },
+  speech: { height: WHISPER_H },
+  bubble: { height: WHISPER_H, borderRadius: 15, borderWidth: 1.4, backgroundColor: "#0a1826", paddingHorizontal: 11, justifyContent: "center", alignItems: "center", boxShadow: `0px 3px 8px ${withAlpha("#000000", 0.5)}` },
+  lit: { boxShadow: `0px 0px 14px ${withAlpha(OO, 0.35)}, 0px 3px 8px ${withAlpha("#000000", 0.5)}` },
+  tail: { position: "absolute", right: -5, bottom: 11, width: 12, height: 12, borderRadius: 2.5, borderWidth: 1.4, backgroundColor: "#0a1826", transform: [{ rotate: "45deg" }] },
+  says: { color: "#ffffff", fontSize: 14.5, lineHeight: 19, fontWeight: "800" },
+  under: { color: N.text2, fontSize: 12, lineHeight: 15.5, fontWeight: "600" },
 });

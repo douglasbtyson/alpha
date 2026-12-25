@@ -7,21 +7,24 @@ import { bounce, from01, glide } from "./motion";
 
 /**
  * Lights out: with all three spheres gone, the sky goes dark behind whatever stop you're at, until
- * three right answers in a row light one again. It flickers first, the way lights do. On Moon Day
- * it's dark the whole way: that's its dark side.
+ * three right answers in a row light one again. It flickers first, the way lights do. Moon Day starts
+ * on its dark side, and each light you get makes it a little brighter. `dark`: how dark, 0 to 1.
  */
-export function Night({ on, still }: { on: boolean; still: boolean }) {
-  const v = useRef(new Animated.Value(on ? 1 : 0)).current;
+export function Night({ dark, still }: { dark: number; still: boolean }) {
+  const v = useRef(new Animated.Value(dark)).current;
+  const was = useRef(dark);
   const first = useRef(true);
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
-    if (still) glide(v, on ? 1 : 0, 400).start();
-    else if (on) Animated.sequence([glide(v, 0.85, 70), glide(v, 0.2, 90), glide(v, 0.95, 80), glide(v, 0.45, 120), glide(v, 1, 420, Easing.out(Easing.quad))]).start();
-    else bounce(v, 0, 9, 40).start();
-  }, [on, still, v]);
+    const darker = dark > was.current;
+    was.current = dark;
+    if (still) glide(v, dark, 400).start();
+    else if (darker) Animated.sequence([glide(v, dark * 0.85, 70), glide(v, dark * 0.2, 90), glide(v, dark * 0.95, 80), glide(v, dark * 0.45, 120), glide(v, dark, 420, Easing.out(Easing.quad))]).start();
+    else bounce(v, dark, 9, 40).start();
+  }, [dark, still, v]);
   return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "#010208", opacity: from01(v, 0, 0.78) }]} />;
 }
 

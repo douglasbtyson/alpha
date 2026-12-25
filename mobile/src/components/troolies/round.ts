@@ -40,7 +40,10 @@ export interface RoundProps<S extends Story> {
   early: boolean;
   /** It fooled you on another day, and you haven't won it back. */
   rematch: boolean;
-  /** What Oo whispers about it, if it does. */
+  /** Whether Oo can be asked about it, and the first time ever that it can. What it whispered, once it has been. */
+  ask: boolean;
+  newAsk: boolean;
+  onAsk(): void;
   tip: Told | null;
   /** The Big One, left partway and picked up again. */
   part: Part | null;

@@ -5,7 +5,7 @@
  * (`answerText`). No React Native imports, so it is unit-tested.
  */
 import { commas, counted, inWords } from "./ballpark";
-import { flightNumber } from "./flight";
+import { shortDay } from "./flight";
 import type { Run } from "./game";
 import type { Claim, Story } from "./types";
 
@@ -32,7 +32,7 @@ function question(s: Story): string {
     case "trio":
       return `${s.title}: two of these are true and one’s a lie. Which one?\n${s.says.map((x, i) => `${i + 1}. ${x.text}`).join("\n")}`;
     case "boss":
-      return `${s.intro}\n${s.steps[0].ask}\n${s.steps[0].options.map((x, i) => `${i + 1}. ${x}`).join("\n")}`;
+      return `${s.dare.ask}\n${s.steps[s.dare.at].options.map((x, i) => `${i + 1}. ${x}`).join("\n")}`;
   }
 }
 
@@ -43,7 +43,7 @@ export function askText(s: Story): string {
 
 /** Once they've guessed: the answer, the true story, and the page that settles it. */
 export function answerText(s: Story): string {
-  return `${s.emoji} ${answerOf(s)} ${s.punch} ${s.story}\n\n${s.source.name}: ${s.source.url}`;
+  return `${s.emoji} ${answerOf(s)} ${s.punch} ${s.story}\n\n${s.source.name}: ${s.source.url}`.replace(/\n\n /, "\n\n");
 }
 
 function answerOf(s: Story): string {
@@ -56,8 +56,10 @@ function answerOf(s: Story): string {
       return `${[inWords(s.n, s.unit), counted(s)].filter(Boolean).join(" ")}.`;
     case "trio":
       return `The lie is number ${s.says.findIndex((x) => x.lie) + 1}.`;
-    case "boss":
-      return `It’s number ${s.steps[0].right + 1}.`;
+    case "boss": {
+      const { right, because } = s.steps[s.dare.at];
+      return `It’s number ${right + 1}. ${because}\n\n`;
+    }
   }
 }
 
@@ -71,16 +73,13 @@ export function dareOf(run: Pick<Run, "stops" | "marks">): { story: Story; got: 
   return short.find((x) => x.got) ?? short.sort((a, b) => hard(b.story) - hard(a.story))[0] ?? null;
 }
 
-/** How often: "3 times", and "once". */
-const often = (n: number) => (n === 1 ? "once" : `${n} times`);
-
-/** A flight's result, for people who may never have heard of the game: how often you were right, what got you, and one to try. `streak`: days in a row. */
-export function flightText(run: Pick<Run, "stops" | "marks" | "mode" | "day">, score: number, streak = 0): string {
-  const { marks, stops } = run;
+/** A flight's result, taken in at a glance: the day, how many were right, a dot for each in the game's own colors, and one to try. */
+export function flightText(run: Pick<Run, "stops" | "marks" | "mode" | "day">): string {
+  const { marks } = run;
   const right = marks.filter((m) => m.ok).length;
-  const fooled = marks.flatMap((m, i) => (m.ok ? [] : (stops[i]?.emoji ?? [])));
-  const flight = ["Troolies", run.mode === "daily" ? `flight ${flightNumber(run.day)}` : null, `${commas(score)} points`, streak > 1 ? `${streak} days in a row` : null].filter(Boolean).join(" · ");
-  const lines = [right === marks.length ? `I told true stories from lies ${right} times out of ${right}. Nothing got past me. 👀` : `I told true stories from lies ${often(right)} out of ${marks.length}.${fooled.length ? ` ${fooled.join(" ")} got me.` : ""}`, flight];
+  // ("Dec 25": the game's own lettering has it in capitals.)
+  const day = shortDay(run.day).replace(/[A-Z]+/, (m) => m[0] + m.slice(1).toLowerCase());
+  const lines = [`Troolies${run.mode === "daily" ? `, ${day}` : ""}: ${right} of ${marks.length}${right === marks.length ? " 👀" : ""}`, marks.map((m) => (m.ok ? "🟡" : "🟣")).join("")];
   const dare = dareOf(run);
   if (dare) lines.push("", `${dare.got ? "This one fooled me" : "Now you"}. ${question(dare.story)}`, NO_PEEKING);
   return lines.join("\n");
@@ -88,6 +87,6 @@ export function flightText(run: Pick<Run, "stops" | "marks" | "mode" | "day">, s
 
 /** A Rush to beat, and one of its claims to warm up on. */
 export function rushText(right: number, warmUp: Claim | null): string {
-  const dare = `⚡ I told true stories from lies ${often(right)} in 60 seconds. Beat that. (Troolies Rush)`;
+  const dare = `⚡ Troolies Rush: ${right} right in 60 seconds. Beat that.`;
   return warmUp ? `${dare}\n\nWarm up on this one. ${question(warmUp)}\n${NO_PEEKING}` : dare;
 }

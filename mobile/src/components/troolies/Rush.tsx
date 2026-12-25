@@ -26,7 +26,7 @@ import { RushEnd } from "./RushEnd";
  * Rush: a minute, and claims coming at you one after another. Swipe each left (LIE) or right (TROO),
  * or tap a side. After each, the clock stands still while its joke is told, big; a touch goes on. Three
  * in a row is worth double, and so on up; a right one buys a moment, a wrong one costs two seconds and
- * a sphere, and the third ends it. When the time runs out, the one you were on is told too.
+ * a sphere, and the third ends it. When the time runs out, the one you were on is told too, for as long as you like.
  */
 export function Rush({ l, still, hint, claims, best, onHop, onShake, onOver, onAgain, onLooks, onHome, find }: { l: Layout; still: boolean; /** The first one: how it's played is told before it starts. */ hint: boolean; claims: Claim[]; best: number; onHop(times?: number): void; onShake(): void; onOver(r: RushRun): void; onAgain(): void; onLooks(): void; onHome(): void; find(id: string): Story | null }) {
   const [stage, setStage] = useState<"ready" | "go" | "over">("ready");
@@ -202,6 +202,8 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
     setJoke({ ...j, n: atRef.current });
     const { punch, troo } = j.claim;
     if (slow.current) AccessibilityInfo.announceForAccessibility(`${j.ok === null ? "Time’s up." : j.ok ? "Right." : "Wrong."} It’s ${troo ? "troo" : "a lie"}. ${punch}`);
+    // (There's no hurry with the last one: it waits for a touch.)
+    if (j.ok === null && !slow.current) return;
     later(
       () => {
         if (next.current === then) goOn();
@@ -347,9 +349,9 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
         <GoneCard key={g.n} {...g} top={cardTop} height={cardH} l={l} still={still} />
       ))}
       {joke ? <Told key={joke.n} {...joke} top={cardTop} height={cardH} l={l} still={still} /> : null}
-      {joke && hint && joke.n === 0 ? (
+      {joke && ((hint && joke.n === 0) || joke.ok === null) ? (
         <Text pointerEvents="none" maxFontSizeMultiplier={1.15} style={{ position: "absolute", left: l.left, width: l.cw, top: btnY - (l.small ? 26 : 34), color: N.text2, fontSize: 15, lineHeight: 20, fontWeight: "600", textAlign: "center" }}>
-          The clock’s stopped. Tap to go on.
+          {joke.ok === null ? "Tap to see how you did" : "The clock’s stopped. Tap to go on."}
         </Text>
       ) : null}
 
