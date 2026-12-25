@@ -55,7 +55,7 @@ function Sparks({ R, n }: { R: number; n: number }) {
   );
 }
 
-/** Flames all round the ball's top half, each a drop with its tip up, flickering in its own time; longest at the top. */
+/** Flames all around the ball's top half, each a drop with its tip up, flickering in its own time; longest at the top. */
 function Fire({ R, gold }: { R: number; gold: boolean }) {
   const t = useTurn(false, FLICKER_MS);
   const all = useMemo(() => {

@@ -43,7 +43,7 @@ interface Kept {
   failures: number;
   /** When someone last opened the game. */
   played_at: string | null;
-  /** What the game has had lately and what didn't hold up, newest first, so nothing comes round again. */
+  /** What the game has had lately and what didn't hold up, newest first, so nothing comes around again. */
   past: string[];
 }
 

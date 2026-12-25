@@ -36,7 +36,7 @@ type Phase = "ask" | "fly" | "hit" | "told";
  * ask Oo, who whispers which it is for half the points, and may be bluffing (Whisper.tsx). Get it wrong
  * and the portal spits the bubble back.
  */
-export function ClaimRound({ story, l, still, hint, last, star, newStar, lastStar, starPays, starWas, onStar, heat, planet, dark, early, rematch: again, ask, newAsk, onAsk, tip, knows, onAnswer, onShake, onDone }: RoundProps<Claim>) {
+export function ClaimRound({ story, l, still, hint, last, star, newStar, lastStar, starPays, starWas, onStar, heat, planet, dark, early, rematch: again, had, ask, newAsk, onAsk, tip, knows, onAnswer, onShake, onDone }: RoundProps<Claim>) {
   const loaded = useSciFi();
   const later = useLater();
   const [phase, setPhase] = useState<Phase>("ask");
@@ -45,6 +45,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
   const [spat, setSpat] = useState(false);
   // (As it was when the claim came up: answered right, it's won back.)
   const [rematch] = useState(again);
+  const [retold] = useState(Boolean(story.flipped && had));
   const golden = star === "on" || !!result?.out.gold;
   const [hadStar] = useState(star !== null);
   // Asked, Oo thinks for a moment, and then leans in.
@@ -149,7 +150,10 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
       <Reveal
         l={l}
         still={still}
-        story={story}
+        // Told the other way around, the card has how the story goes over it: that's what the rest of it is about.
+        story={story.flipped ?? story}
+        setup={story.flipped?.say}
+        sure={story.flipped?.troo}
         stamp={result.stamp}
         ok={result.ok}
         you={result.ok ? undefined : `You said ${story.troo ? "LIE" : "TROO"}.`}
@@ -158,6 +162,8 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
         points={result.out.points}
         said={result.ok ? undefined : story.say}
         trick={story.trick ?? null}
+        ours={Boolean(story.flipped) && !story.troo}
+        turned={retold}
         tip={!result.ok || (story.trick != null && !knows(story.trick))}
         oo={tip ? oosWord(tip, result.ok, planet) : undefined}
         next={last ? "LAND" : "FLY ON"}
@@ -299,7 +305,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
 /** How long a wrong answer's portal chews on the bubble before it throws it back (ms). */
 const SPIT = { chewMs: 170 };
 
-/** The bubble's dock: one faint ring it floats in, gold once a star is on it. (Marks round it, like a dial's, looked as if they counted something.) */
+/** The bubble's dock: one faint ring it floats in, gold once a star is on it. (Marks around it, like a dial's, looked as if they counted something.) */
 function Dock({ x, y, size, golden }: { x: number; y: number; size: number; golden: boolean }) {
   const r = size / 2 + 13;
   return <View style={{ position: "absolute", left: x - r, top: y - r, width: r * 2, height: r * 2, borderRadius: r, borderWidth: golden ? 2 : 1.5, borderColor: withAlpha(golden ? GOLD : N.hue.sky, golden ? 0.9 : 0.28) }} />;

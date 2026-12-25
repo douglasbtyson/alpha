@@ -68,7 +68,7 @@ its questions come from a story in the deck told another way: the two never fly 
 After every answer, in two beats: first what happened ("BUSTED", the claim with its mark, a one-line
 punch), then the true story in a sentence or two, how the trick works ("Swapped photo: a real picture
 with the wrong story"), and a link to the source. Tap to fly on. A miss is told as a miss, kindly and
-with a joke, and never looks like a win. What's stamped and said comes round in turn, so nothing repeats
+with a joke, and never looks like a win. What's stamped and said comes around in turn, so nothing repeats
 for a while (`lines.ts`).
 
 **The real picture.** Then the story's own photo prints out from under the glass, a little crooked, and a
@@ -142,7 +142,9 @@ Flying on all seven days earns Oo a ring like Saturn's.
 - **Rush**: a minute on the clock, swipe left for a lie and right for troo; three misses end it. The clock
   stands still while a story's punch line shows, big. It deals mostly stories you've met, the ones that
   fooled you first, and one new one in four (`rushClaims`), so it's about how much of it stuck, and doesn't
-  use up the flights' stories. It starts again at once, and its end shows the best of what you just learned.
+  use up the flights' stories. **About half of the ones you've met come back flipped** (see the stories,
+  below): "Oo flipped that one. You noticed." It starts again at once, and its end shows the best of what you
+  just learned.
 - **My Sky**: every true story you've uncovered is a star in a globe you can spin, each subject a
   constellation. Tap a star to read it again or share it. **Tap a constellation's name to fly there**: a
   flight all about that subject, as far as there are stories (`steered`). A star still hidden says which
@@ -239,9 +241,22 @@ at no cost: 201 claims (99 troo, 102 lies), 52 trios, 40 warps, 48 guesses (Ball
 a third of them about things that went around in 2024, 2025 and 2026.
 
 **How long they last.** A week of daily flights uses 26 claims, 8 trios, 7 warps, 6 guesses and 8 big ones,
-so the first big ones come round again after four weeks, warps and trios after about six, claims and guesses
+so the first big ones come around again after four weeks, warps and trios after about six, claims and guesses
 after about eight, each time in a new order. Free Flights and Rush use them up sooner. More big ones are what
 would make it last longest.
+
+**Every Troo or Lie can be told the other way around** (`flip` in `deck.json`: the same story, the opposite
+answer, in 82 letters at most). "Australia sent soldiers to fight emus, and the emus won" is also "In 1932,
+Australia's soldiers beat 20,000 emus in a matter of days". Without it, a story you've met is only a button
+you remember; with it, you have to know the story. Stories that come back are told flipped about half of the
+time in Rush and on Free Flights (`retold`), and the days' own on every other time through the deck, the same
+for everyone. Never a new one, a rematch, or one at the table, and nothing says so until it's answered: then
+it says Oo flipped it, and that's the joke. On a flight, the answer card then starts with how the story really
+goes, with a ✓ or a ✕, over its own punch line and story, so a flip never needs a story of its own. In Rush the
+punch line stands alone, so a flip has its own (`punch`) where the story's wouldn't follow. The flips were
+checked twice, like the stories: by someone with the true story beside them, and blind (every answer the same
+as ours; about 110 were reworded because they could be argued, or gave themselves away: guessing from the words
+alone is now a coin flip).
 
 **How they were checked.** Each was researched with web searches and links to the page that settles it.
 Every answer was then checked twice more by someone given only the statement, not the answer; two
@@ -280,10 +295,10 @@ they sound like, sprinkled in, would put an end to that.)
 
 A Pop the Lie's story is about its lie, and each true statement can carry a `note` with its own short
 "wait, really?". `ours` marks a lie that was written for the game and isn't one that went around: its
-badge says OO'S BLUFF, so the game never says people fell for it.
+badge says Oo made it up, so the game never says people fell for it.
 
 **To add stories**, put new ones at the **end** of their list in `deck.json`, one to a line, in the
-form `types.ts` describes. The first time through, the days' flights take the stories in the order of
+form `types.ts` describes (a Troo or Lie with its `flip`). The first time through, the days' flights take the stories in the order of
 the list, so adding at the end leaves the days already dealt as they were; put one in the middle, and
 two people with different versions of the app get different flights. `months` keeps a story to its time of
 year. `mobile/test/troolies-deck.test.ts` checks the format, that every line fits its place on a small

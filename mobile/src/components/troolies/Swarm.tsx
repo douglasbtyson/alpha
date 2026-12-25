@@ -37,7 +37,7 @@ function Seeds({ v, n, what, from, to, reach, seed }: { v: Animated.Value; n: nu
       opacity: v.interpolate({ inputRange: [0, 3.4, 4.4], outputRange: [1, 1, 0], extrapolate: "clamp" }),
     };
   }, [v, from, to, reach]);
-  // (A few of them wouldn't sit round the middle by themselves.)
+  // (A few of them wouldn't sit around the middle by themselves.)
   const middle = n < 12 ? centerOf(seeds, n) : { x: 0, y: 0 };
   return (
     <Animated.View style={{ position: "absolute", width: 0, height: 0, opacity: look.opacity, transform: [{ scale: look.scale }] }}>

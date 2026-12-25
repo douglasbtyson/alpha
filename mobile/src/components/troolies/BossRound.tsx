@@ -455,10 +455,10 @@ function GoOn({ l, loaded, still }: { l: RoundProps<Boss>["l"]; loaded: boolean;
   );
 }
 
-/** A page of the pane turning over to the next. */
+/** A page of the pane turning over to the next; with Reduce Motion, it fades in. */
 function Turn({ still, children }: { still: boolean; children: ReactNode }) {
   const v = useArrive(still, 0, 380);
-  return <Animated.View style={{ opacity: from01(v, 0.2, 1), transform: [{ scaleX: from01(v, 0.05, 1) }] }}>{children}</Animated.View>;
+  return <Animated.View style={{ opacity: from01(v, 0.2, 1), transform: [{ scaleX: from01(v, still ? 1 : 0.05, 1) }] }}>{children}</Animated.View>;
 }
 
 /** Why, coming up under the answers. */

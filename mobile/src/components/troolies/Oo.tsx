@@ -39,7 +39,7 @@ export const hangOf = (id: LookId | null) => Math.max(0, ((id ? lookOf(id).show 
 /**
  * Oo: the troonooz logo's two rings, alive (docs/troolies.md). A pair of goggles that looks where you're
  * looking (`look`, each -1 to 1), blinks now and then, widens its eyes at a surprise (`wow`), droops
- * when something got past you (`oops`), goes `dizzy`, its eyes rolling round, when something hits it,
+ * when something got past you (`oops`), goes `dizzy`, its eyes rolling around, when something hits it,
  * and winks when you're right: the right eye becomes the logo's check. It's also the double O in the game's name. Drawn flat, in layers, like the logo.
  *
  * It has on whatever you chose for it (Wear.tsx), unless told what to wear: a look put on while it's
@@ -165,7 +165,7 @@ export function Oo({
         opacity: drop.interpolate({ inputRange: [0, 0.75, 1], outputRange: [1, 1, 0], extrapolate: "clamp" }),
         transform: [{ translateY: Animated.add(hop.interpolate({ inputRange: [-1, 0, 1], outputRange: [0, 0, -size * 0.13] }), drop.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 1.7] })) }],
       },
-      // Where it looks, and dizzy, round and round that. (Turned back again, so wherever the rolling stops it doesn't change where Oo looks next.)
+      // Where it looks, and dizzy, around and around that. (Turned back again, so wherever the rolling stops it doesn't change where Oo looks next.)
       gaze: {
         transform: [
           { translateX: span(at.x) },

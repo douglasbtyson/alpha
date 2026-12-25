@@ -26,6 +26,8 @@ const [width, height] = option("size", "393x852").split("x").map(Number);
 const share = Number(option("right", "0.7"));
 const day = option("day", null);
 const deck = JSON.parse(readFileSync(fileURLToPath(new URL("../../mobile/src/lib/troolies/deck.json", import.meta.url)), "utf8"));
+// (Told the other way around, as those that come back sometimes are, a Troo or Lie has the opposite answer.)
+const claims = deck.claims.flatMap((s) => [s, { ...s, say: s.flip.say, troo: !s.troo }]);
 const shots = join(folder, "shots", [day ?? "first", option("size", "")].filter(Boolean).join("-"));
 mkdirSync(shots, { recursive: true });
 
@@ -132,7 +134,7 @@ function onScreen(text) {
     ["trio", find(deck.trios, (s) => [s.title, ...s.says.map((x) => x.text)])],
     ["warp", find(deck.warps, (s) => [s.say, "LOCK IN"])],
     ["guess", find(deck.guesses, (s) => [s.say, "LOCK IN"])],
-    ["claim", find(deck.claims, (s) => [s.say])],
+    ["claim", find(claims, (s) => [s.say])],
     ["boss", find(deck.bosses, (s) => [s.title, s.intro, "TAKE IT ON"])],
   ])
     if (story) return { kind, story };

@@ -33,6 +33,27 @@ export function storiesOf(deck: Deck): Story[] {
   return [...deck.claims, ...deck.trios, ...deck.warps, ...deck.guesses, ...deck.bosses];
 }
 
+/**
+ * A Troo or Lie told the other way around: the same story, and the opposite answer. Someone who has met
+ * it needs to know the story then, not which button it was. There's no trick in it: that was the lie's.
+ * As it was, when it has no other telling.
+ */
+export function flipped(s: Claim): Claim {
+  if (!s.flip || s.flipped) return s;
+  const { trick: _the, ...rest } = s;
+  return { ...rest, say: s.flip.say, punch: s.flip.punch ?? s.punch, troo: !s.troo, flipped: s };
+}
+
+/** What a telling of a story is kept as: the story's id, with a "~" after it when it was flipped; and the story's id, from that. */
+export const tellingOf = (s: { id: string; flipped?: unknown }): string => (s.flipped ? `${s.id}~` : s.id);
+export const idOf = (telling: string): string => (telling.endsWith("~") ? telling.slice(0, -1) : telling);
+
+/** The story as it was told (`tellingOf`), or null when it's no longer here. */
+export function toldAs(telling: string, find: (id: string) => Story | null): Story | null {
+  const s = find(idOf(telling));
+  return s?.kind === "claim" && telling.endsWith("~") ? flipped(s) : s;
+}
+
 const byId = new WeakMap<Deck, Map<string, Story>>();
 /** A story by its id, or null. */
 export function storyOf(deck: Deck, id: string): Story | null {

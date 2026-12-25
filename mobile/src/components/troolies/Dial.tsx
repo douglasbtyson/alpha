@@ -4,7 +4,7 @@ import { withAlpha } from "../../lib/glass";
 import { GOLD, LOST, MAX_TEXT, N, WON } from "./look";
 import { from01, glide, useArrive } from "./motion";
 
-/** What the dials of Time Warp and Ballpark share: a ruler sliding under a needle, with a lit stretch round it for how near counts. */
+/** What the dials of Time Warp and Ballpark share: a ruler sliding under a needle, with a lit stretch around it for how near counts. */
 
 /**
  * Where a dial is, for a finger to move and for it to glide by itself: `v` is what everything on it is

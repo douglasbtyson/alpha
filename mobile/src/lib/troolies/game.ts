@@ -3,7 +3,7 @@
  * (docs/troolies.md). No React Native imports, so it is unit-tested.
  */
 import type { PlanetId } from "./days";
-import { storiesOf } from "./deck";
+import { storiesOf, tellingOf } from "./deck";
 import type { Claim, Deck, StopKind, Story, Topic, Trick } from "./types";
 
 export const SPHERES = 3;
@@ -373,7 +373,7 @@ export interface RushRun {
   streak: number;
   longest: number;
   score: number;
-  /** The claims missed, in order, and all those answered. */
+  /** The claims missed, in order, and all those answered, as they were told (`tellingOf`). */
   missed: string[];
   answered: { id: string; ok: boolean }[];
 }
@@ -381,10 +381,10 @@ export interface RushRun {
 export const startRush = (): RushRun => ({ right: 0, wrong: 0, streak: 0, longest: 0, score: 0, missed: [], answered: [] });
 
 /** A Rush answer: 50 points times the streak's multiplier (one step for every three in a row, up to ×5). */
-export function rushAnswer(r: RushRun, claim: Pick<Claim, "id" | "troo">, said: boolean): { run: RushRun; ok: boolean; points: number; times: number } {
+export function rushAnswer(r: RushRun, claim: Pick<Claim, "id" | "troo" | "flipped">, said: boolean): { run: RushRun; ok: boolean; points: number; times: number } {
   const ok = said === claim.troo;
-  const answered = [...r.answered, { id: claim.id, ok }];
-  if (!ok) return { run: { ...r, wrong: r.wrong + 1, streak: 0, missed: [...r.missed, claim.id], answered }, ok, points: 0, times: 1 };
+  const answered = [...r.answered, { id: tellingOf(claim), ok }];
+  if (!ok) return { run: { ...r, wrong: r.wrong + 1, streak: 0, missed: [...r.missed, tellingOf(claim)], answered }, ok, points: 0, times: 1 };
   const streak = r.streak + 1;
   const times = rushTimes(streak);
   const points = RUSH.point * times;

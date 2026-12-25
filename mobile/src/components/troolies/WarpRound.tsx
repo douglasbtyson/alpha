@@ -19,7 +19,7 @@ import type { RoundProps } from "./round";
 /**
  * Time Warp: when did it really happen? You fly through a tunnel of years: drag anywhere, or the ruler
  * at the bottom, and the rings rush at you as the years go forward and fall back as they go back. The
- * lit stretch round the needle is how near counts as a hit. Lock a year in and that stretch stays with
+ * lit stretch around the needle is how near counts as a hit. Lock a year in and that stretch stays with
  * it as the ship carries on to the true one, however far that is: still under the needle, it's a hit.
  * Closer is worth more; the exact year is worth the most.
  */
@@ -247,7 +247,7 @@ const Tunnel = memo(function Tunnel({ v, from, span, x, y, still }: { v: Animate
   );
 });
 
-/** The ruler of years, sliding under a needle, with the stretch that counts as a hit lit round it. Drawn once, like the tunnel. */
+/** The ruler of years, sliding under a needle, with the stretch that counts as a hit lit around it. Drawn once, like the tunnel. */
 const Ruler = memo(function Ruler({ v, from, to, per, width, reach, guess, answer, close }: { v: Animated.Value; from: number; to: number; per: number; width: number; reach: number; guess: number | null; answer: number | null; close: boolean }) {
   const loaded = useSciFi();
   const labels = useMemo(() => new Set(labeledYears(from, to)), [from, to]);

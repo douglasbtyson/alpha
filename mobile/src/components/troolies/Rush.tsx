@@ -26,7 +26,7 @@ import { RushEnd } from "./RushEnd";
  * Rush: a minute, and claims coming at you one after another. Swipe each left (LIE) or right (TROO),
  * or tap a side. After each, the clock stands still while its joke is told, big; a touch goes on. Three
  * in a row is worth double, and so on up; a right one buys a moment, a wrong one costs two seconds and
- * a sphere, and the third ends it. When the time runs out, the one you were on is told too, for as long as you like.
+ * a sphere, and the third ends it. Most are stories you've met, and Oo has flipped about half of those. When the time runs out, the one you were on is told too, for as long as you like.
  */
 export function Rush({ l, still, hint, claims, best, onHop, onShake, onOver, onAgain, onLooks, onHome, find }: { l: Layout; still: boolean; /** The first one: how it's played is told before it starts. */ hint: boolean; claims: Claim[]; best: number; onHop(times?: number): void; onShake(): void; onOver(r: RushRun): void; onAgain(): void; onLooks(): void; onHome(): void; find(id: string): Story | null }) {
   const [stage, setStage] = useState<"ready" | "go" | "over">("ready");
@@ -159,6 +159,10 @@ function Count({ n, still }: { n: number; still: boolean }) {
   );
 }
 
+/** What's said of one you'd met that came back told the other way around, under its joke; and how much longer that takes to read (ms). */
+const flippedWord = (ok: boolean | null) => (ok ? "Oo flipped that one. You noticed." : ok === null ? "Oo had flipped that one." : "You’ve met this one. Oo flipped it!");
+const FLIPPED_MS = 650;
+
 /** The answer to a claim, as it's told: right, wrong, or (null) the one you were on when the time ran out. */
 interface Joke {
   n: number;
@@ -200,15 +204,15 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
   const tell = (j: Omit<Joke, "n">, then: () => void) => {
     next.current = then;
     setJoke({ ...j, n: atRef.current });
-    const { punch, troo } = j.claim;
-    if (slow.current) AccessibilityInfo.announceForAccessibility(`${j.ok === null ? "Time’s up." : j.ok ? "Right." : "Wrong."} It’s ${troo ? "troo" : "a lie"}. ${punch}`);
+    const { punch, troo, flipped } = j.claim;
+    if (slow.current) AccessibilityInfo.announceForAccessibility(`${j.ok === null ? "Time’s up." : j.ok ? "Right." : "Wrong."} It’s ${troo ? "troo" : "a lie"}. ${punch}${flipped ? ` ${flippedWord(j.ok)}` : ""}`);
     // (There's no hurry with the last one: it waits for a touch.)
     if (j.ok === null && !slow.current) return;
     later(
       () => {
         if (next.current === then) goOn();
       },
-      jokeMs(punch.length, j.ok === true) * (slow.current ? 2.6 : 1) + (j.ok === null ? 500 : 0),
+      jokeMs(punch.length, j.ok === true) * (slow.current ? 2.6 : 1) + (j.ok === null ? 500 : 0) + (flipped ? FLIPPED_MS : 0),
     );
   };
 
@@ -461,6 +465,11 @@ function Told({ claim, ok, points, top, height, l, still }: Joke & { top: number
         <Text maxFontSizeMultiplier={1.15} style={[{ color: "#ffffff", fontSize: size, lineHeight: Math.round(size * 1.28), fontWeight: "800", textAlign: "center" }, glowText("#000000", 8, 0.7)]}>
           {claim.punch}
         </Text>
+        {claim.flipped ? (
+          <Text maxFontSizeMultiplier={1.15} style={{ color: ok ? GOLD : N.hue.sky, fontSize: l.small ? 14.5 : 16, lineHeight: l.small ? 20 : 22, fontWeight: "700", textAlign: "center", marginTop: l.small ? 10 : 16 }}>
+            {flippedWord(ok)}
+          </Text>
+        ) : null}
       </Animated.View>
     </View>
   );

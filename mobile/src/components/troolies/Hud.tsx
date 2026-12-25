@@ -124,7 +124,7 @@ function Said({ l, note, talk }: { l: Layout; note: Note; talk: Animated.Value }
   );
 }
 
-/** Which bit of the words each piece shows (from, how much, as shares of their width), and where it falls: across, and how far round it turns (degrees). */
+/** Which bit of the words each piece shows (from, how much, as shares of their width), and where it falls: across, and how far around it turns (degrees). */
 const PIECES: readonly [number, number, number, number][] = [
   [0, 0.3, -16, -46],
   [0.3, 0.38, -2, 24],

@@ -92,7 +92,7 @@ export function trioTops(l: Layout, headBottom: number, h: number): number[] {
 
 /**
  * The real picture on its white paper: at full size (tapped), as wide as the page less `side` on each
- * side, with `edge` round the picture and `foot` under it for who it's from. At rest it hangs out from
+ * side, with `edge` around the picture and `foot` under it for who it's from. At rest it hangs out from
  * under the answer's glass by all but `tuck`, `clear` of the button, at most `most` of its full size;
  * with less than `least` of room there, it's a small one, `corner` wide, on the glass's corner.
  */

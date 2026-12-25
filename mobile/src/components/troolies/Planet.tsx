@@ -5,11 +5,11 @@ import type { PlanetId } from "../../lib/troolies/days";
 import { GoldStar } from "./GoldStar";
 import { useFloat, useTurn } from "./motion";
 
-/** The ring round the planet: how wide against it, how flat it's seen, and how far it leans (degrees). */
+/** The ring around the planet: how wide against it, how flat it's seen, and how far it leans (degrees). */
 const RING = { wide: 1.62, flat: 0.27, lean: -15 };
 const STEPS = 48;
 
-/** A stripe, a crater or a spot on a planet: its left, top, width (1: all the way round) and height in shares of the planet, and how light (up to 1) or dark (down to -1) it is, or a color of its own. */
+/** A stripe, a crater or a spot on a planet: its left, top, width (1: all the way around) and height in shares of the planet, and how light (up to 1) or dark (down to -1) it is, or a color of its own. */
 type Mark = [x: number, y: number, w: number, h: number, light: number | string];
 export interface Skin {
   color: string;
@@ -96,7 +96,7 @@ export const skinOf = (id: PlanetId | null): Skin => SKINS[id ?? "first"];
 /** What lights a ball from the top left, its far side in the dark. */
 const shine = (color: string) => `radial-gradient(circle at 32% 26%, ${withAlpha("#ffffff", 0.55)} 0%, ${withAlpha("#ffffff", 0.06)} 30%, ${withAlpha(mix(color, "#000000", 0.82), 0.72)} 78%, ${withAlpha("#02040a", 0.92)} 100%)`;
 
-/** `times`: how many times side by side, for the planet to turn; a stripe all the way round is one long one. */
+/** `times`: how many times side by side, for the planet to turn; a stripe all the way around is one long one. */
 function Marks({ size, marks, times = 1 }: { size: number; marks: readonly Mark[]; times?: number }) {
   return marks.flatMap(([x, y, w, h, light], i) =>
     Array.from({ length: w >= 1 ? 1 : times }, (_, copy) => (

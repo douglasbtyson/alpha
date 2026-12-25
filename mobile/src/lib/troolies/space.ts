@@ -251,7 +251,7 @@ export function starNear<T extends { corner: { lon: number; lat: number }; spot:
   return best;
 }
 
-/** The turn (in turns, near `from`) that brings a corner round to the front, the short way. */
+/** The turn (in turns, near `from`) that brings a corner around to the front, the short way. */
 export function turnToFront(corner: { lon: number }, from: number): number {
   const want = -corner.lon / TAU;
   return want + Math.round(from - want);
@@ -281,7 +281,7 @@ export function rolled(a: number, b: number, t: number): number {
 
 /**
  * Something that happens over and over, started `phase` (0-1) of the way in, for one shared value going
- * round from 0 to 1: `values` are where it is at each of `at` (0 to 1, in order). What Animated needs to
+ * around from 0 to 1: `values` are where it is at each of `at` (0 to 1, in order). What Animated needs to
  * draw many things, each at its own moment, from one value.
  */
 export function outOfStep(phase: number, at: readonly number[], values: readonly number[]): { inputRange: number[]; outputRange: number[] } {

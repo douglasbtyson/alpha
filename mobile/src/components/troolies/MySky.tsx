@@ -72,7 +72,7 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly, onFly
   const R = Math.min(l.cw * 0.455, (bottom - top) / 2 - 4);
   const mid = { x: l.cx, y: (top + bottom) / 2 };
 
-  // How far it has turned, in turns. It drifts round by itself until you touch it, and again a while after.
+  // How far it has turned, in turns. It drifts around by itself until you touch it, and again a while after.
   const start = useMemo(() => {
     const fullest = [...corners].sort((a, b) => b.lit - a.lit)[0]!;
     return turnToFront(cornerOf(fullest.topic), 0) + 1;
@@ -109,7 +109,7 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly, onFly
     }, ms);
   };
 
-  /** A corner of the sky, brought round to the front. */
+  /** A corner of the sky, brought around to the front. */
   const face = (corner: { lon: number }) => {
     feel.tap();
     hold();
@@ -209,7 +209,7 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly, onFly
               <Corner key={c.topic} {...c} R={R} turn={turn} picked={picked?.story.topic === c.topic ? picked.story.id : null} named={named === c.topic} />
             ))}
           </Animated.View>
-          {/* A finger anywhere round the globe spins it. */}
+          {/* A finger anywhere around the globe spins it. */}
           <View
             {...pan.panHandlers}
             accessible
@@ -267,7 +267,7 @@ function Key({ color, text }: { color: string; text: string }) {
   );
 }
 
-/** The globe's glass: a faint round shine with three rings round it, seen from a little above. */
+/** The globe's glass: a faint round shine with three rings around it, seen from a little above. */
 function Globe({ R }: { R: number }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>

@@ -18,15 +18,18 @@ export function verdictOf(s: Story): { text: string; color: string } {
   return s.kind === "trio" ? { text: "Pop the Lie", color: N.hue.violet } : { text: "The Big One", color: N.hue.rose };
 }
 
-/** The true story in full, with the picture from the page that settles it, that page, and a way to pass it on. `bare`: without its punch line, which is already there. */
-export function StoryBody({ story, bare }: { story: Story; bare?: boolean }) {
-  const lie = story.kind === "trio" ? story.says.find((s) => s.lie)?.text : null;
+/** The true story in full, with the picture from the page that settles it, that page, and a way to pass it on. `bare`: without its punch line, which is already there. (One told the other way around starts with how it goes.) */
+export function StoryBody({ story: s, bare }: { story: Story; bare?: boolean }) {
+  const first = s.kind === "claim" ? s.flipped : undefined;
+  const story = first ?? s;
+  const lie = story.kind === "trio" ? story.says.find((x) => x.lie)?.text : null;
+  const over = first ? { color: first.troo ? TROO : LIE, is: first.troo ? "Troo: " : "Lie: ", text: first.say } : lie ? { color: LIE, is: "The lie: ", text: lie } : null;
   return (
     <View>
-      {lie ? (
+      {over ? (
         <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.lie}>
-          <Text style={{ color: LIE, fontWeight: "800" }}>The lie: </Text>
-          {lie}
+          <Text style={{ color: over.color, fontWeight: "800" }}>{over.is}</Text>
+          {over.text}
         </Text>
       ) : null}
       {bare ? null : (

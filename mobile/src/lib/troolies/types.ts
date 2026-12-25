@@ -48,6 +48,10 @@ export interface Claim extends Told {
   /** How likely it sounds to people who've never looked it up (0 to 100), and how much a mixed table enjoys it (1 to 5), as judged without the answer: what Lie to the Table goes by (table.ts). */
   sounds?: number;
   fun?: number;
+  /** The same story told the other way around, with the opposite answer (`flipped`, deck.ts): what's said, and a punch line of its own where the story's wouldn't follow. */
+  flip?: { say: string; punch?: string };
+  /** This is that telling, of this story. */
+  flipped?: Claim;
 }
 
 /** Pop the Lie: one story, two true statements and one lie. */

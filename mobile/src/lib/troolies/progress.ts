@@ -4,6 +4,7 @@
  * (docs/troolies.md). No React Native imports, so it is unit-tested; store.ts reads and writes it.
  */
 import { DAY_PLANETS } from "./days";
+import { tellingOf, toldAs } from "./deck";
 import { daysBetween, type Met } from "./flight";
 import { parseFresh } from "./fresh";
 import { SCORE, finalScore, perfect, spheresLit, trickOf, type Mark, type Mode, type Part, type Run, type RushRun } from "./game";
@@ -179,15 +180,15 @@ function openFrom(mode: Mode, o: OpenFlight | undefined): Partial<Record<Mode, O
   return f ? { [mode]: f } : {};
 }
 
-/** A flight without its stories, only their ids: what's kept of it. (Not what it was after or where it was off to: that's said once, as it sets off.) */
+/** A flight without its stories, only their ids and which way each was told: what's kept of it. (Not what it was after or where it was off to: that's said once, as it sets off.) */
 function packed(run: Run): OpenFlight {
   const { stops, hunt: _hunt, topic: _topic, ...rest } = run;
-  return { ...rest, ids: stops.map((s) => s.id) };
+  return { ...rest, ids: stops.map(tellingOf) };
 }
 
 /** What was kept, with its stories again; null when one of them is no longer here. */
 function unpacked(o: OpenFlight, find: (id: string) => Story | null): Run | null {
-  const stops = o.ids.map(find);
+  const stops = o.ids.map((id) => toldAs(id, find));
   if (stops.some((s) => !s)) return null;
   const { ids: _ids, ...rest } = o;
   return { ...rest, stops: stops as Story[] };
@@ -296,7 +297,7 @@ export function afterFlight(p: Progress, run: Run, today: string): Progress {
 export function afterRush(p: Progress, r: RushRun, storyFor: (id: string) => Story | null, day: string): Progress {
   let next: Progress = p;
   for (const a of r.answered) {
-    const s = storyFor(a.id);
+    const s = toldAs(a.id, storyFor);
     if (s) next = afterStop(next, s, a.ok, day);
   }
   const best = { ...next.best, rush: Math.max(next.best.rush, r.score), rushRight: Math.max(next.best.rushRight, r.right) };

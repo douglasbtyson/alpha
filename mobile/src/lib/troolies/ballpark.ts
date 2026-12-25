@@ -184,7 +184,7 @@ export function seedsOf(seed: number): Bit[] {
   });
 }
 
-/** How far the first `n` of them have to be moved to sit round the middle (from about a dozen on, they do). */
+/** How far the first `n` of them have to be moved to sit around the middle (from about a dozen on, they do). */
 export function centerOf(seeds: readonly Bit[], n: number): { x: number; y: number } {
   const some = seeds.slice(0, Math.max(1, Math.min(n, seeds.length)));
   const mean = (f: (b: Bit) => number) => some.reduce((a, b) => a + f(b), 0) / some.length;

@@ -184,6 +184,7 @@ export function Flight({
       tip: whispered(live.current),
       early,
       rematch: story ? isRematch(currentProgress().met[story.id], run.day) : false,
+      had: Boolean(story && currentProgress().met[story.id]),
       knows: knownTricks(),
       onAnswer: (ok: boolean, worth: number, at: Spot, off?: number) => {
         const out = answer(live.current, ok, worth);

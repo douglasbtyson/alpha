@@ -272,7 +272,7 @@ describe("what the table has heard", () => {
     const two = claims.slice(0, 2);
     const p = withHeard(EMPTY, two, "2026-12-24");
     for (const c of two) expect(p.met[c.id]).toEqual({ n: 0, ok: 0, last: "2026-12-24" });
-    // So it isn't one that fooled you, and it comes round after everything new.
+    // So it isn't one that fooled you, and it comes around after everything new.
     expect(isRematch(p.met[two[0]!.id], "2027-02-01")).toBe(false);
     expect(inPlayOrder(claims.slice(0, 9), { met: p.met, rand: seeded(3) }).slice(-2).map((c) => c.id).sort()).toEqual(two.map((c) => c.id).sort());
     expect(p.points).toBe(EMPTY.points);

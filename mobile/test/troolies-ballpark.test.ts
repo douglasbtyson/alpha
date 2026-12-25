@@ -201,7 +201,7 @@ describe("when Ballpark comes up", () => {
     expect(flights.some(together)).toBe(false);
     for (let n = 0; n < 300; n++) expect(together(freeFlight(BUILT_IN, { met: {}, month: 3, rand: seeded(n) }))).toBe(false);
   });
-  it("isn't given away by a free flight the days before, or the other way round", () => {
+  it("isn't given away by a free flight the days before, or the other way around", () => {
     const soon = comingUp(BUILT_IN, FIRST_DAY);
     const on = flights.slice(0, AHEAD).flat().find((s): s is Guess => s.kind === "guess")!;
     expect(spoils(storyOf(BUILT_IN, on.of!)!, soon)).toBe(true);

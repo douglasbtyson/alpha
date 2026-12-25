@@ -241,7 +241,7 @@ function Patch() {
   const strap = (x: number, y: number, w: number, turn: number) => <Bit x={x} y={y} w={w} h={0.1} r={0.02} turn={turn} color={ink ? leather : "#56648a"} lit="down" />;
   return (
     <>
-      {/* Its strap goes over the other eye's rim, and round the back. */}
+      {/* Its strap goes over the other eye's rim, and around the back. */}
       {strap(1.13, 0.105, 0.72, -14)}
       {strap(0.09, 0.3, 0.18, -28)}
       <Bit x={LEFT} y={0.54} w={0.86} h={0.82} color={leather} style={[{ borderTopLeftRadius: 0.16 * s, borderTopRightRadius: 0.16 * s, borderBottomLeftRadius: 0.44 * s, borderBottomRightRadius: 0.44 * s, borderWidth: 0.045 * s, borderColor: ink ?? "#8391b3", alignItems: "center", justifyContent: "center" }, ink ? null : { backgroundImage: "linear-gradient(160deg, #56648a 0%, #2b3550 40%, #151b2c 100%)" }]}>
@@ -541,10 +541,10 @@ function Crown() {
   );
 }
 
-/** The path of the moon round Oo: how wide, how flat it's seen, and how far it leans (degrees). */
+/** The path of the moon around Oo: how wide, how flat it's seen, and how far it leans (degrees). */
 const ORBIT = { r: 1.22, flat: 0.3, lean: -13 };
 
-/** Grand Tour: rings like Saturn's, round behind it and in front. `near`: the half of them on your side. */
+/** Grand Tour: rings like Saturn's, around behind it and in front. `near`: the half of them on your side. */
 function Rings({ near }: { near: boolean }) {
   const { s, ink } = useKit();
   const flat = 0.27;

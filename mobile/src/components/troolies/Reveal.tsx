@@ -75,6 +75,7 @@ export function Reveal({
   trick,
   tip,
   ours,
+  turned,
   oo,
   party,
   next,
@@ -94,7 +95,7 @@ export function Reveal({
   /** A word on it. */
   word?: string;
   points: number;
-  /** The lie the punch line answers, over it: when it was one of several things said, and it got you. */
+  /** What the punch line answers, over it: the lie, when it was one of several things said and it got you; and how a story goes, when it was told the other way around. */
   setup?: string;
   /** What `setup` was, when it wasn't a lie: it really is troo. */
   sure?: boolean;
@@ -105,6 +106,8 @@ export function Reveal({
   tip?: boolean;
   /** The lie was the game's own invention: the badge owns up to it, in place of a trick's name. */
   ours?: boolean;
+  /** You had met this one, and it came back told the other way around: the badge says so. */
+  turned?: boolean;
   /** What Oo has to say about it. */
   oo?: string;
   /** Told to a room full of people (Table.tsx): nothing about your own looks, or for one friend. */
@@ -217,10 +220,11 @@ export function Reveal({
   const shift = useMemo(
     () => ({
       stamp: { opacity: drop.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 0.6, 1] }), transform: [{ scale: drop.interpolate({ inputRange: [0, 1], outputRange: [3.4, 1] }) }, { rotate: "-3deg" }] },
-      pane: { opacity: flip.interpolate({ inputRange: [0, 0.25], outputRange: [0.45, 1], extrapolate: "clamp" }), transform: [{ translateY: Animated.add(lift, thud.interpolate({ inputRange: [-1, 1], outputRange: [-7, 7] })) }, { scaleX: flip.interpolate({ inputRange: [0, 1], outputRange: [0.02, 1] }) }] },
+      // It turns over to face you; with Reduce Motion, it fades in.
+      pane: { opacity: flip.interpolate({ inputRange: [0, still ? 1 : 0.25], outputRange: [still ? 0 : 0.45, 1], extrapolate: "clamp" }), transform: [{ translateY: Animated.add(lift, thud.interpolate({ inputRange: [-1, 1], outputRange: [-7, 7] })) }, { scaleX: flip.interpolate({ inputRange: [0, 1], outputRange: [still ? 1 : 0.02, 1] }) }] },
       tale: { opacity: tale.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 0, 1] }), transform: [{ translateY: from01(tale, 14, 0) }] },
     }),
-    [drop, flip, thud, lift, tale],
+    [drop, flip, thud, lift, tale, still],
   );
 
   // The glass and the punch line, measured, to know where the picture goes.
@@ -316,17 +320,17 @@ export function Reveal({
               </Text>
               {said ? <Said text={said} troo={truth?.troo} size={words.said} /> : null}
               {extra?.(words.said)}
-              {trick ? (
+              {trick || turned || ours ? (
                 <View style={{ marginTop: 13 * words.gap }}>
                   <View style={styles.how}>
                     <View style={[styles.badge, { borderColor: withAlpha(N.hue.violet, 0.8), backgroundColor: withAlpha(N.hue.violet, 0.2) }]}>
                       <Text maxFontSizeMultiplier={1.15} style={[sciFi(loaded, 0.8), { color: mix(N.hue.violet, "#ffffff", 0.45), fontSize: 11 }]}>
-                        {ours ? "Oo MADE IT UP" : TRICKS[trick].name.toUpperCase()}
+                        {turned ? "Oo FLIPPED IT" : ours || !trick ? "Oo MADE IT UP" : TRICKS[trick].name.toUpperCase()}
                       </Text>
                     </View>
-                    {!party && (collecting || won.length) ? <TowardLook trick={trick} caught={ok} still={still} soon={won.indexOf(lookFor(trick).id) >= put} /> : null}
+                    {trick && !party && (collecting || won.length) ? <TowardLook trick={trick} caught={ok} still={still} soon={won.indexOf(lookFor(trick).id) >= put} /> : null}
                   </View>
-                  {tip ? (
+                  {tip && trick ? (
                     <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.tip, line(words.said, 1.34)]}>
                       {TRICKS[trick].tip}
                     </Text>

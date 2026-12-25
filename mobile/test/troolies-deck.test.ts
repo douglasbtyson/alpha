@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILT_IN, storiesOf } from "../src/lib/troolies/deck";
+import { BUILT_IN, flipped, storiesOf } from "../src/lib/troolies/deck";
 import { ROUTES, planetOf } from "../src/lib/troolies/days";
 import { FIRST_DAY, FIRST_FLIGHT, dailyFlight, firstFlight, gently } from "../src/lib/troolies/flight";
 import { canRush } from "../src/lib/troolies/game";
@@ -11,6 +11,8 @@ function lines(s: Story): [string, string, number][] {
   const all: [string, string, number][] = [["punch", s.punch, 48], ["story", s.story, s.kind === "boss" ? 260 : 170], ["source", s.source.name, 32]];
   if (s.kind === "claim" || s.kind === "warp" || s.kind === "guess") all.push(["say", s.say, 90]);
   else all.push(["title", s.title, 30]);
+  // (Told the other way around it's only ever in a Rush or on a later flight, and a Rush has room for 82.)
+  if (s.kind === "claim" && s.flip) all.push(["flipped", s.flip.say, 82], ...(s.flip.punch === undefined ? [] : [["flipped punch", s.flip.punch, 48] as [string, string, number]]));
   if (s.kind === "trio") s.says.forEach((x) => all.push(["statement", x.text, 72], ...(x.note === undefined ? [] : [["note", x.note, 60] as [string, string, number]])));
   if (s.kind === "boss") {
     all.push(["intro", s.intro, 130], ["question for a friend", s.dare.ask, 150]);
@@ -59,6 +61,17 @@ describe("Troolies' built-in stories", () => {
     }
     expect(BUILT_IN.bosses.filter((s) => s.steps.length !== 3 || s.steps.some((x) => x.options.length !== 2 || x.options[0] === x.options[1] || ![0, 1].includes(x.right))).map((s) => s.id)).toEqual([]);
     expect(canRush(BUILT_IN)).toBe(true);
+  });
+
+  it("has another telling of every Troo or Lie, with the opposite answer, in words of its own", () => {
+    expect(BUILT_IN.claims.filter((s) => !s.flip || s.flip.say === s.say || s.flip.punch === s.punch || s.flip.say === s.flip.punch).map((s) => s.id)).toEqual([]);
+    for (const s of BUILT_IN.claims) {
+      const other = flipped(s);
+      const { trick: _none, ...rest } = s;
+      expect({ ...other, say: "", punch: "" }).toEqual({ ...rest, say: "", punch: "", troo: !s.troo, flipped: s });
+      // Flipped once is as far as it goes.
+      expect(flipped(other)).toBe(other);
+    }
   });
 
   it("tells what's behind the two true ones, and owns up to a lie it made up itself", () => {

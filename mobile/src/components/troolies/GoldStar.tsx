@@ -2,7 +2,7 @@ import { Animated, StyleSheet, Text, View } from "react-native";
 import { GOLD, glowText } from "./look";
 import { useFloat } from "./motion";
 
-/** A small gold star with four points, centered in a box `size` across: the one you bet on an answer, where it was right on the route and round the planet, and what twinkles round its bubble. */
+/** A small gold star with four points, centered in a box `size` across: the one you bet on an answer, where it was right on the route and around the planet, and what twinkles round its bubble. */
 export function GoldStar({ size, color = GOLD, glow = 0.9 }: { size: number; color?: string; glow?: number }) {
   return (
     <View style={{ width: size, height: size }}>
@@ -16,7 +16,7 @@ export function GoldStar({ size, color = GOLD, glow = 0.9 }: { size: number; col
   );
 }
 
-/** Where a golden bubble's little stars are round it (degrees, 0 to the right, down is positive): clear of the words beside it and the line under it. Then how big each is. */
+/** Where a golden bubble's little stars are around it (degrees, 0 to the right, down is positive): clear of the words beside it and the line under it. Then how big each is. */
 const STARS: readonly [angle: number, size: number][] = [
   [-146, 15],
   [-62, 12],
@@ -24,7 +24,7 @@ const STARS: readonly [angle: number, size: number][] = [
   [150, 9],
 ];
 
-/** Small stars round a golden bubble, twinkling by turns. */
+/** Small stars around a golden bubble, twinkling by turns. */
 export function Twinkles({ x, y, r, still }: { x: number; y: number; r: number; still: boolean }) {
   const beat = useFloat(still, 1300);
   return (

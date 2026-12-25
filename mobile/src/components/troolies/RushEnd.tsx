@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Animated, Share, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
+import { idOf, toldAs } from "../../lib/troolies/deck";
 import { wildest, type RushRun } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { fitted, type LookId } from "../../lib/troolies/looks";
@@ -45,8 +46,9 @@ export function RushEnd({ l, still, run, best, came, won, onAgain, onLooks, onHo
   const wide = l.cw - 48;
   // (The touch that went on from the last joke, or one tap too many in the rush of it, isn't for these buttons.)
   const listening = useListening(280);
-  const missed = run.missed.map(find).filter(isClaim);
-  const caught = run.answered.filter((a) => a.ok).map((a) => find(a.id)).filter(isClaim);
+  // (Missed ones are shown as they were told; the ones to tell people, the way the story goes.)
+  const missed = run.missed.map((id) => toldAs(id, find)).filter(isClaim);
+  const caught = run.answered.filter((a) => a.ok).map((a) => find(idOf(a.id))).filter(isClaim);
   const tell = useMemo(() => wildest(caught), [run]); // eslint-disable-line react-hooks/exhaustive-deps
   const dare = () => {
     feel.tap();

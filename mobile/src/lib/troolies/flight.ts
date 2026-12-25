@@ -5,7 +5,7 @@
  */
 import { seeded } from "../stars";
 import { DAY_PLANETS, planetOf, planetsSeen, routeOf, stopsOf, weekday, type PlanetId } from "./days";
-import { storiesOf, storyOf } from "./deck";
+import { flipped, storiesOf, storyOf } from "./deck";
 import type { Claim, Deck, Guess, StopKind, Story, Topic, Trick, Trio } from "./types";
 
 /** The day of the first flight: Christmas Eve 2026. */
@@ -70,7 +70,7 @@ function dealer<T extends { id: string }>(list: readonly T[], salt: string): (pl
   const rounds = new Map<number, readonly T[]>([[0, list]]);
   return (place) => {
     const round = Math.floor(place / list.length);
-    // (Worked out once for each time round, not for each story.)
+    // (Worked out once for each time through, not for each story.)
     if (!rounds.has(round)) rounds.set(round, shuffled([...list].sort((a, b) => (a.id < b.id ? -1 : 1)), seeded(seedOf(`${salt}:${round}`))));
     return rounds.get(round)![place % list.length]!;
   };
@@ -78,9 +78,9 @@ function dealer<T extends { id: string }>(list: readonly T[], salt: string): (pl
 
 /**
  * `count` stories of the deal, from place `from` on: it goes through the whole list before any comes
- * round again. The first time through, they come in the order the deck has them: it's put together so
+ * around again. The first time through, they come in the order the deck has them: it's put together so
  * the best come early and nothing gives away what's next to it (docs/troolies.md), and stories added
- * at its end leave the days already dealt as they were. After that, each time round is in a new order.
+ * at its end leave the days already dealt as they were. After that, each time through is in a new order.
  */
 export function dealt<T extends { id: string }>(list: readonly T[], from: number, count: number, salt: string): T[] {
   if (!list.length) return [];
@@ -113,7 +113,7 @@ const byLevel = (a: Claim, b: Claim) => a.level - b.level;
 /** Four claims all with the same answer would give themselves away: one of the last is swapped for one that isn't (`spare`: where it's taken from, worked out only when it's needed). */
 function mixed(claims: Claim[], spare: () => readonly Claim[]): Claim[] {
   if (claims.length < 3 || !claims.every((s) => s.troo === claims[0]!.troo)) return claims;
-  const other = spare().find((s) => s.troo !== claims[0]!.troo && !claims.includes(s));
+  const other = spare().find((s) => s.troo !== claims[0]!.troo && !claims.some((c) => c.id === s.id));
   return other ? [...claims.slice(0, -1), other] : claims;
 }
 
@@ -149,7 +149,7 @@ export interface Met {
   last: string;
 }
 
-/** How long until a story you've met may come round in a day's flight as if new: next year's Christmas has this year's stories. */
+/** How long until a story you've met may come around in a day's flight as if new: next year's Christmas has this year's stories. */
 const AGAIN_DAYS = 200;
 
 /** Whether a story is new to you on `day`. One met earlier the same day still is, so the day's flight stays as it is while you fly it. */
@@ -175,16 +175,18 @@ const isChristmas = (day: string) => day.endsWith("-12-24") || day.endsWith("-12
  * (possibly nothing), the newest first: up to two of its claims and one of its trios fly along, never
  * one you've already had (`met`). The same goes for the stories that belong to a time of year. And
  * one of the day's own that you've had already, in a Rush or on a free flight, gives way to one you
- * haven't. A Ballpark never flies with the story its number comes from.
+ * haven't. A Ballpark never flies with the story its number comes from. Once every Troo or Lie has had
+ * its day, they come around again told the other way around, and so on, every other time.
  */
 export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims" | "trios"> | null, met: Record<string, Met | undefined> = {}): Story[] {
   const n = flightNumber(day) - 1;
   const month = Number(day.slice(5, 7));
   const planet = planetOf(day).id;
-  const turn = <T extends Story>(list: readonly T[], kind: StopKind, alike: (a: T, b: T) => boolean = () => true, fits: (s: T) => boolean = () => true): T[] => {
+  const turn = <T extends Story>(list: readonly T[], kind: StopKind, alike: (a: T, b: T) => boolean = () => true, fits: (s: T) => boolean = () => true, again: (s: T) => T = (s) => s): T[] => {
     const always = list.filter((s) => !s.months);
     const from = stopsBefore(n, kind);
-    const picks = dealt(always, from, stopsOf(planet, kind), kind);
+    const own = dealt(always, from, stopsOf(planet, kind), kind);
+    const picks = [...own];
     const turnOf = isChristmas(day) ? n : Math.floor(n / (kind === "claim" ? 2 : 3));
     const [season] = isChristmas(day) || SEASON[kind](n) ? dealt(list.filter((s) => s.months?.includes(month)), turnOf, 1, `season:${kind}`) : [];
     if (season && picks.length && isNew(season, met, day)) picks[picks.length - 1] = season;
@@ -199,10 +201,10 @@ export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims"
         return;
       }
     });
-    return picks;
+    return picks.map((s, i) => (s === own[i] && Math.floor((from + i) / always.length) % 2 ? again(s) : s));
   };
   const news = (fresh?.claims ?? []).filter((s) => isNew(s, met, day)).slice(0, FRESH_CLAIMS);
-  const claims = mixed([...news, ...turn(deck.claims, "claim", (a, b) => a.troo === b.troo).slice(news.length)], () => {
+  const claims = mixed([...news, ...turn(deck.claims, "claim", (a, b) => a.troo === b.troo, undefined, flipped).slice(news.length)], () => {
     const always = deck.claims.filter((s) => !s.months);
     return dealt(always, n, always.length, "spare");
   });
@@ -296,6 +298,9 @@ export function inPlayOrder<T extends { id: string }>(list: readonly T[], { met,
   return shuffled(list, rand).sort((a, b) => group(a) - group(b) || within[group(a)]!(a, b));
 }
 
+/** One you've met, told the other way around about every other time: it's knowing the story that counts then, not remembering a button. */
+const retold = (s: Claim, { met, rand }: Pick<Picking, "met" | "rand">): Claim => (met[s.id] && rand() < 0.5 ? flipped(s) : s);
+
 /** Whether a story has a rematch coming on `day`: it fooled you on another day, every time so far. */
 export const isRematch = (m: Met | undefined, day: string) => Boolean(m && m.n && m.ok === 0 && m.last < day);
 
@@ -320,9 +325,10 @@ export function freeFlight(deck: Deck, { planet = null, day, hidden, ...how }: P
     const picks = inPlayOrder(ok.length >= need ? ok : list, how).slice(0, need);
     return hidden?.kind === kind ? [hidden as T, ...picks.filter((s) => s.id !== hidden.id)].slice(0, Math.max(1, picks.length)) : picks;
   };
+  // (A rematch is told the way its story goes.)
   const [again] = day ? free(deck.claims).filter((s) => isRematch(met[s.id], day)).sort((a, b) => (met[a.id]!.last < met[b.id]!.last ? -1 : 1)) : [];
-  const picked = pick(deck.claims, "claim");
-  const claims = mixed(again ? [again, ...picked.filter((s) => s !== again)].slice(0, picked.length) : picked, () => inPlayOrder(free(deck.claims), how)).sort((a, b) => Number(b === again) - Number(a === again) || byLevel(a, b));
+  const picked = pick(deck.claims, "claim").map((s) => (s === hidden || s.id === again?.id ? s : retold(s, how)));
+  const claims = mixed(again ? [again, ...picked.filter((s) => s.id !== again.id)].slice(0, picked.length) : picked, () => inPlayOrder(free(deck.claims), how)).sort((a, b) => Number(b === again) - Number(a === again) || byLevel(a, b));
   const tucked = <T extends Story>(list: T[]): T[] => {
     const rest = list.filter((s) => s !== hidden);
     if (rest.length === list.length || !rest.length) return list;
@@ -366,12 +372,12 @@ export const RUSH_NEW = 4;
 /**
  * The claims for a Rush: short ones, and as far as there are any, ones you've met. It's about how much
  * of them stuck, and so it doesn't use up the stories the flights live on: only one in four is new. Of
- * those you've met, the ones that fooled you come first, then the ones from longest ago. With nothing
- * met yet it starts with a few easy ones.
+ * those you've met, the ones that fooled you come first, then the ones from longest ago, and about half
+ * of them are told the other way around. With nothing met yet it starts with a few easy ones.
  */
 export function rushClaims(deck: Deck, how: Picking, longest = 82): Claim[] {
   const ok = inPlayOrder(deck.claims.filter((s) => s.say.length <= longest && inSeason(s, how.month) && !spoils(s, how.soon)), how);
-  const met = ok.filter((s) => how.met[s.id]);
+  const met = ok.filter((s) => how.met[s.id]).map((s) => retold(s, how));
   const easy = ok.filter((s) => !how.met[s.id] && s.level === 1).slice(0, 3);
   const fresh = [...easy, ...ok.filter((s) => !how.met[s.id] && !easy.includes(s))];
   const out: Claim[] = [];

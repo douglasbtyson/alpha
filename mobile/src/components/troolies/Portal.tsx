@@ -13,7 +13,7 @@ const TILT = 13;
 /**
  * A portal: a thick glowing ring turned toward you, light swirling down into it, with its word
  * across it. `awake` (0-1) is how much the bubble leans its way: it brightens and opens wider. `gold`:
- * a gold rim round it, for the hottest streak. `won`: it has just swallowed the right one, and its word
+ * a gold rim around it, for the hottest streak. `won`: it has just swallowed the right one, and its word
  * makes way for the points.
  * Drawn flat: rings squeezed and tilted, swirls of light turning inside them.
  */
@@ -68,7 +68,7 @@ export function Portal({ size, color, word, mark, side, awake, gold, won = false
           const f = (slices - i) / slices;
           return <View key={i} style={[StyleSheet.absoluteFill, { borderRadius: size / 2, borderWidth: rim, borderColor: mix(color, "#000000", 0.45 + f * 0.3), transform: [{ translateX: side * deep * f }] }]} />;
         })}
-        {/* The way down: dark in the middle, light turning round it. */}
+        {/* The way down: dark in the middle, light turning around it. */}
         <View style={{ position: "absolute", left: rim, top: rim, right: rim, bottom: rim, borderRadius: size / 2, backgroundColor: "#03050b", backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha("#000000", 0.95)} 0%, ${withAlpha(mix(color, "#000000", 0.72), 0.95)} 48%, ${withAlpha(color, 0.75)} 100%)` }} />
         <Animated.View style={[StyleSheet.absoluteFill, parts.swirls[0]]}>
           <View style={swirl(0.86, size * 0.045, 0.85, "a")} />

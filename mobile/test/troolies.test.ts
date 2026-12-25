@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILT_IN, storiesOf, storyOf, withKinds } from "../src/lib/troolies/deck";
+import { BUILT_IN, flipped, storiesOf, storyOf, toldAs, withKinds } from "../src/lib/troolies/deck";
 import { DAY_PLANETS, ROUTE, ROUTES, dayNamed, planetBy, planetOf, planetsSeen, ruleAt, stopsOf, type PlanetId } from "../src/lib/troolies/days";
 import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/lines";
 import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, whoseFlight, type Met } from "../src/lib/troolies/flight";
@@ -63,7 +63,7 @@ describe("picking a Troolies flight", () => {
     expect(dealt(list, 10, 10, "s")).not.toEqual(list);
     expect(dealt([...list].reverse(), 10, 10, "s")).toEqual(dealt(list, 10, 10, "s"));
   });
-  it("goes through every story before one comes round again", () => {
+  it("goes through every story before one comes around again", () => {
     const list = many(12, (i) => ({ id: `x${i}` }));
     const seen = many(3, (n) => dealt(list, n * 4, 4, "s")).flat();
     expect(new Set(seen.map((s) => s.id)).size).toBe(12);
@@ -113,7 +113,7 @@ describe("picking a Troolies flight", () => {
       // One you've met on the flight itself stays where it is.
       expect(dailyFlight(deck, day, null, { [had.id]: { n: 1, ok: 1, last: day } })).toEqual(plain);
     }
-    // With everything met, the day's own come round again.
+    // With everything met, the day's own come around again.
     const all = Object.fromEntries(storiesOf(deck).map((s) => [s.id, { n: 1, ok: 1, last: "2027-01-02" }]));
     expect(dailyFlight(deck, day, null, all)).toEqual(plain);
   });
@@ -277,6 +277,52 @@ describe("picking a Troolies flight", () => {
     const few = rushClaims(BUILT_IN, { met: three, month: 4, rand: seeded(3) });
     expect(few.slice(0, 4).filter((s) => three[s.id])).toHaveLength(3);
     expect(few).toHaveLength(short.length);
+  });
+  it("tells about half of a Rush's stories you've met the other way around, and never one that's new to you", () => {
+    const met: Record<string, Met> = Object.fromEntries(BUILT_IN.claims.slice(0, 80).map((s) => [s.id, { n: 1, ok: 1, last: "2027-01-10" }]));
+    const list = rushClaims(BUILT_IN, { met, month: 4, rand: seeded(5) });
+    const turned = list.filter((s) => s.flipped);
+    expect(turned.every((s) => met[s.id])).toBe(true);
+    expect(turned.length).toBeGreaterThan(24);
+    expect(turned.length).toBeLessThan(56);
+    // Each story once, whichever way it's told, and still never four of the same answer in a row.
+    expect(new Set(list.map((s) => s.id)).size).toBe(list.length);
+    expect(list.slice(0, 80).some((_s, i, all) => i >= 3 && [1, 2, 3].every((k) => all[i - k]!.troo === all[i]!.troo))).toBe(false);
+    expect(rushClaims(BUILT_IN, { met: {}, month: 4, rand: seeded(5) }).some((s) => s.flipped)).toBe(false);
+  });
+  it("tells the days' Troo or Lies the other way around every other time they come up, the same for everyone", () => {
+    const always = BUILT_IN.claims.filter((s) => !s.months).length;
+    // How many claims the days before a day had, and so which time through it is.
+    const time = (day: string) => Math.floor(stopsBefore(flightNumber(day) - 1, "claim") / always);
+    const seen = { 0: 0, 1: 0 };
+    let day = FIRST_DAY;
+    for (let i = 0; i < 130; i++, day = dayAfter(day)) {
+      const claims = dailyFlight(BUILT_IN, day).filter((s): s is Claim => s.kind === "claim");
+      const next = time(dayAfter(day));
+      if (time(day) !== next || time(day) > 1) continue;
+      const of = time(day) as 0 | 1;
+      seen[of]++;
+      // The season's own are told as they are, and so is one put in so that they aren't all the same answer.
+      const own = claims.filter((s) => !s.months);
+      expect(own.filter((s) => Boolean(s.flipped) !== Boolean(of)).length, day).toBeLessThanOrEqual(of);
+      expect(new Set(claims.map((s) => s.id)).size, day).toBe(claims.length);
+      if (claims.length > 2) expect(new Set(claims.map((s) => s.troo)).size, day).toBe(2);
+    }
+    expect(seen[0]).toBeGreaterThan(40);
+    expect(seen[1]).toBeGreaterThan(40);
+  });
+  it("tells some of a free flight's stories you've met the other way around, but a rematch and one you're after as they were", () => {
+    const met: Record<string, Met> = Object.fromEntries(BUILT_IN.claims.map((s, i) => [s.id, { n: 1, ok: i === 7 ? 0 : 1, last: "2027-01-10" }]));
+    const hidden = BUILT_IN.claims[30]!;
+    let turned = 0;
+    for (let i = 0; i < 40; i++) {
+      const claims = freeFlight(BUILT_IN, { met, month: 4, rand: seeded(i + 1), day: "2027-04-02", hidden }).filter((s): s is Claim => s.kind === "claim");
+      expect(claims[0]).toBe(BUILT_IN.claims[7]);
+      expect(claims).toContain(hidden);
+      expect(new Set(claims.map((s) => s.id)).size).toBe(claims.length);
+      turned += claims.filter((s) => s.flipped).length;
+    }
+    expect(turned).toBeGreaterThan(15);
   });
   it("lines up a Rush with never more than three of the same answer in a row", () => {
     const list = rushClaims(deck, { met: {}, month: 1, rand: seeded(9) });
@@ -461,6 +507,15 @@ describe("Troolies' rules", () => {
     }
     expect(rushOver(r)).toBe(true);
     expect(r.missed).toEqual(["m0", "m1", "m2"]);
+    // One that came back flipped is shown again as it was told, and counts for its story.
+    const back = flipped(BUILT_IN.claims[1]!);
+    const { run } = rushAnswer(startRush(), back, !back.troo);
+    expect(toldAs(run.missed[0]!, (id) => storyOf(BUILT_IN, id))).toEqual(back);
+    const lie = BUILT_IN.claims.find((s) => !s.troo)!;
+    const kept = afterRush(EMPTY, rushAnswer(run, flipped(lie), true).run, (id) => storyOf(BUILT_IN, id), "2027-01-05");
+    expect(kept.met).toMatchObject({ [back.id]: { n: 1, ok: 0 }, [lie.id]: { n: 1, ok: 1 } });
+    // (Nobody saw through a trick, or fell for one, that wasn't there.)
+    expect(kept.tricks).toEqual({});
     expect(r.longest).toBe(3);
     expect(canRush(deck)).toBe(true);
     expect(canRush({ ...deck, claims: [] })).toBe(false);
@@ -782,7 +837,7 @@ describe("each day's own planet", () => {
     expect([canAsk(asked), ask(asked), tipOn({ ...asked, at: first + 1 })]).toEqual([false, asked, null]);
     const later = { ...told(true), at: at("trio") };
     expect([canAsk(later), ask(later)]).toEqual([false, later]);
-    // Your star is for what you know yourself: never on one you asked about, nor the other way round.
+    // Your star is for what you know yourself: never on one you asked about, nor the other way around.
     const starry = { ...told(false), stars: 1 };
     expect([canStar(starry), canStar(ask(starry)), canAsk(withStar(starry, true))]).toEqual([true, false, false]);
     const s = stops[first]!;
@@ -796,6 +851,15 @@ describe("each day's own planet", () => {
     // The day's own stays as it is.
     const daily = withOpen(EMPTY, afterAnswer(answer(on(null), true, 100).run, true, 100));
     expect(givenUp(daily)).toBe(daily);
+  });
+  it("goes on with its stories told the way they were, when it's left partway", () => {
+    const turned = flipped(BUILT_IN.claims[2]!);
+    const flight = [BUILT_IN.claims[0]!, turned, BUILT_IN.trios[0]!];
+    const r = afterAnswer(answer({ ...on(null), stops: flight }, true, 100).run, true, 100);
+    const find = (id: string) => storyOf(BUILT_IN, id);
+    expect(resumed(readProgress(JSON.stringify(withOpen(EMPTY, r))), "daily", day, find)?.stops).toEqual(flight);
+    expect(toldAs("nobody~", find)).toBeNull();
+    expect(toldAs(`${BUILT_IN.trios[0]!.id}~`, find)).toBe(BUILT_IN.trios[0]);
   });
   it("is kept with a flight left partway, its stars and Oo's tips too, and one kept from before there were any has none", () => {
     const tips = [{ at: 1, bluff: true }];
@@ -961,7 +1025,7 @@ describe("Troolies' sky", () => {
     expect(starNear(stars, 3, 3, yaw, 0.12)).toBeNull();
     const turn = overTurn((y) => cornerPose(it.corner, y).x);
     expect(turn.outputRange[0]).toBeCloseTo(turn.outputRange.at(-1)!);
-    // Turning to the front goes the short way round.
+    // Turning to the front goes the short way around.
     for (const topic of TOPIC_IDS) {
       const t = turnToFront(cornerOf(topic), 3.3);
       expect(Math.abs(t - 3.3)).toBeLessThanOrEqual(0.5);
@@ -972,7 +1036,7 @@ describe("Troolies' sky", () => {
     expect(lines).toHaveLength(5);
     expect(lines.every((x) => x.a < x.b)).toBe(true);
   });
-  it("bursts evenly all round", () => {
+  it("bursts evenly all around", () => {
     const shards = makeShards(16, 5);
     expect(shards).toHaveLength(16);
     expect(Math.abs(shards.reduce((s, p) => s + p.x, 0))).toBeLessThan(3);

@@ -25,8 +25,8 @@ const CALL_MS = 1250;
 
 /**
  * Ballpark: how many, or how much, really? You drag a dial of powers of ten, and a swarm of whatever
- * it counts grows round you as it goes up. From half of it to twice it counts, which is the lit stretch
- * round the needle. A first shot that's out only tells you which way it is: HIGHER, or LOWER, or a long
+ * it counts grows around you as it goes up. From half of it to twice it counts, which is the lit stretch
+ * around the needle. A first shot that's out only tells you which way it is: HIGHER, or LOWER, or a long
  * way either way. Then there's one more. Once it's settled the number runs on to the real one, and the
  * swarm with it, however far that is.
  */
@@ -286,7 +286,7 @@ function Called({ word, line, l, y, still }: { word: string; line: string; l: Ro
   );
 }
 
-/** The ruler of powers of ten, sliding under a needle: the stretch that counts as a hit lit round it, and what the first shot ruled out in the dark. Drawn once: the number going by doesn't redraw it. */
+/** The ruler of powers of ten, sliding under a needle: the stretch that counts as a hit lit around it, and what the first shot ruled out in the dark. Drawn once: the number going by doesn't redraw it. */
 const Tens = memo(function Tens({ v, story, width, said, missed, answer, close }: { v: Animated.Value; story: Guess; width: number; said: number | null; missed: number | null; answer: boolean; close: boolean }) {
   const loaded = useSciFi();
   const marks = useMemo(() => marksOn(story), [story]);
