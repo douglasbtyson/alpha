@@ -9,7 +9,7 @@ import { fitted } from "../../lib/troolies/looks";
 import { commas } from "../../lib/troolies/share";
 import { TRICKS } from "../../lib/troolies/tricks";
 import type { Claim } from "../../lib/troolies/types";
-import { FLIERS, calledAs, weekText, type Told } from "../../lib/troolies/week";
+import { FLIERS, FLIER_IDS, calledAs, weekText, type Told } from "../../lib/troolies/week";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
@@ -37,7 +37,7 @@ export function Week({ l, still, told, story, met, onTold, onHome }: { l: Layout
   const later = useLater();
   const scrolled = useScrolled();
   const s = l.small;
-  const { tally, id, days, best, trick, was } = told;
+  const { tally, id, days, best, trick, was, kinds } = told;
   const { name, wears, says } = FLIERS[id];
   const flew = days.filter((d) => d.score !== null);
   // How far it has been told: how many of the days, the name, what Oo says, and all the rest.
@@ -165,6 +165,12 @@ export function Week({ l, still, told, story, met, onTold, onHome }: { l: Layout
                 </Text>
                 <StoryRow story={story} ok={m?.n ? m.ok > 0 : null} joke onOpen={bringUp} />
               </>
+            ) : null}
+            {/* (Not the first time: "1 of 21" says nothing yet.) */}
+            {kinds > 1 ? (
+              <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.quiet, { marginTop: 18 }]}>
+                {`You’ve been ${kinds} of the ${FLIER_IDS.length} kinds of flier.`}
+              </Text>
             ) : null}
           </Rise>
         ) : null}

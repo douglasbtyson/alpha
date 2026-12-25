@@ -237,7 +237,8 @@ Under it: how many you got right, what got you most, and one story to tell at di
   line to them. What stood out the most wins, but something you've been lately has to stand out more to be
   told again (`AGAIN`): forty made-up players over eight weeks never heard the same thing twice running.
 - **It comes once.** On Saturday, when the day's flight has landed, the way on is YOUR WEEK in place of FLY HOME; in the
-  week after, it's a gold pill under the title, and the card in Settings says it's in. A tap tells all of it at once.
+  week after, it's a gold pill under the title, and the card in Settings says it's in. A tap tells all of it at once. At its foot, from the second time on: how
+  many of the 21 kinds you've been.
 - **Nobody is scolded.** A day you didn't fly is only a dark spot, "better than last week" is said and worse isn't, and a
   week with fewer than three days flown isn't told at all, or mentioned.
 

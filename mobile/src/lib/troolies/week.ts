@@ -200,6 +200,8 @@ export interface Told {
   trick: { id: Trick; times: number } | null;
   /** What you were the week before, and whether you've got more of them right since. */
   was: { id: FlierId; better: boolean } | null;
+  /** How many kinds of flier you've been by now, this one included. */
+  kinds: number;
 }
 
 /** The week you haven't been told about yet, if there is one: last week, or this one once Saturday's flight has landed. Not one with next to nothing in it. */
@@ -213,13 +215,15 @@ export function weekToTell({ weeks, days }: { weeks: Weeks; days: Record<string,
   const scores = seven.flatMap(({ score }) => (score === null ? [] : [score]));
   if (scores.length < ENOUGH.days) return null;
   const [trick, n] = (Object.entries(t.fell) as [Trick, number][]).reduce<[Trick | null, number]>((a, b) => (b[1] > a[1] ? b : a), [null, 1]);
+  const id = flierFor(t, been);
   return {
     tally: t,
-    id: flierFor(t, been),
+    id,
     days: seven,
     best: Math.max(...scores),
     trick: trick && { id: trick, times: n },
     was: told?.of === shifted(t.of, -7) && been[0] ? { id: been[0], better: share(t.right) > share(told.right) } : null,
+    kinds: new Set([id, ...been]).size,
   };
 }
 
