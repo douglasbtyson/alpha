@@ -4,7 +4,7 @@ import { inPlayOrder, inSeason, isRematch } from "../src/lib/troolies/flight";
 import { lineWidth, sizeIn } from "../src/lib/troolies/layout";
 import { LOOKS } from "../src/lib/troolies/looks";
 import { EMPTY } from "../src/lib/troolies/progress";
-import { ABOUT_YOU, Called, DARES, PEOPLE, VOICES, called, crowned, dealTable, funOf, hatsOn, lapsFor, lastLap, mentions, placeOf, scores, soundsLike, sweep, toldBy, withHeard, type Turn } from "../src/lib/troolies/table";
+import { ABOUT_YOU, Called, DARES, OWN_LIE, PEOPLE, VOICES, called, crowned, dealTable, eachOf, funOf, hatsOn, heardAtATable, lapsFor, madeUp, mentions, ownLaps, placeOf, ranked, scores, soundsLike, stakes, sweep, toldBy, withHeard, type Turn } from "../src/lib/troolies/table";
 import { seeded } from "../src/lib/stars";
 
 const claims = BUILT_IN.claims;
@@ -40,13 +40,26 @@ describe("the hats", () => {
 describe("dealing", () => {
   const deals = Array.from({ length: 40 }, (_, i) => dealTable(BUILT_IN, 6, 1, how(i + 1)));
 
-  it("gives everybody a turn, and two people two each", () => {
-    expect([2, 3, 4, 8].map(lapsFor)).toEqual([2, 1, 1, 1]);
-    for (let n = PEOPLE.least; n <= PEOPLE.most; n += 1) {
-      const turns = dealTable(BUILT_IN, n, lapsFor(n), how(n));
-      expect(turns).toHaveLength(n * lapsFor(n));
-      expect(turns.map((t) => t.liar)).toEqual(turns.map((_, i) => i % n));
+  it("gives everybody a turn with a script and one without, and few people more of those", () => {
+    expect([2, 3, 4, 5, 8].map((n) => lapsFor(n, "both"))).toEqual([{ script: 1, own: 2 }, ...Array(4).fill({ script: 1, own: 1 })]);
+    // Without any script: about as long.
+    expect([2, 3, 4, 5, 8].map((n) => lapsFor(n, "own"))).toEqual([3, 2, 2, 1, 1].map((own) => ({ script: 0, own })));
+    for (let n = PEOPLE.least; n <= PEOPLE.most; n += 1) expect(dealTable(BUILT_IN, n, 1, how(n)).map((t) => t.liar)).toEqual(Array.from({ length: n }, (_, i) => i));
+    expect(dealTable(BUILT_IN, 3, 2, how(1)).map((t) => t.liar)).toEqual([0, 1, 2, 0, 1, 2]);
+  });
+
+  it("never brings back what a table has had while there's anything else, for many rounds in a row", () => {
+    let met = {};
+    const had = new Set<string>();
+    for (let round = 0; round < 6; round += 1) {
+      const got = ids(dealTable(BUILT_IN, 4, 1, how(round + 5, { met }), heardAtATable(met)));
+      for (const id of got) expect(had.has(id), `${id} in round ${round + 1}`).toBe(false);
+      got.forEach((id) => had.add(id));
+      met = withHeard({ ...EMPTY, met }, claims.filter((c) => got.includes(c.id)), "2026-12-31").met;
     }
+    // Once it has had them all, it goes on with the lot.
+    const all = Object.fromEntries(claims.map((c) => [c.id, { n: 0, ok: 0, last: "2026-12-01" }]));
+    expect(dealTable(BUILT_IN, 8, 1, how(4, { met: all }), heardAtATable(all))).toHaveLength(8);
   });
 
   it("puts three things about one topic on the cards, one of them a lie or none, and never repeats one", () => {
@@ -118,16 +131,37 @@ describe("dealing", () => {
 
   it("dares everybody something else, on two lines of a small phone at the most", () => {
     const turns = dealTable(BUILT_IN, 8, 1, how(9));
-    expect(new Set(turns.map((t) => t.dares[0])).size).toBe(turns.length);
+    const plain = turns.map((t) => t.dares[0]!).filter((d) => d !== OWN_LIE);
+    expect(new Set(plain).size).toBe(plain.length);
     // Two to swap it for, one of them with a voice.
     for (const t of turns) {
       expect(new Set(t.dares).size).toBe(3);
-      expect(t.dares.filter((d) => VOICES.includes(d))).toEqual([t.dares[1]]);
+      expect(t.dares.filter((d) => VOICES.includes(d))).toHaveLength(1);
     }
-    for (const all of [DARES, VOICES]) {
+    for (const all of [DARES, VOICES, [OWN_LIE]]) {
       expect(new Set(all).size).toBe(all.length);
       for (const d of all) expect(lineWidth(d) * 14, d).toBeLessThan(339);
     }
+  });
+
+  it("dares them to make up a lie of their own whenever there's one to swap for, and never on the first turn", () => {
+    for (const turns of deals) turns.forEach((t, i) => expect(t.dares.includes(OWN_LIE)).toBe(i > 0 && t.lie !== null));
+    const could = deals.flatMap((turns) => turns.slice(1)).filter((t) => t.lie !== null);
+    const first = could.filter((t) => t.dares[0] === OWN_LIE).length / could.length;
+    expect(first).toBeGreaterThan(0.25);
+    expect(first).toBeLessThan(0.55);
+    // Then nobody has heard Oo's: a true one's story is told in its place.
+    const t = could.find((x) => x.dares[0] === OWN_LIE)!;
+    expect([madeUp(t, { dared: true }), madeUp(t, {}), madeUp(t, undefined), madeUp({ ...t, dares: [DARES[0]!] }, { dared: true })]).toEqual([true, false, false, false]);
+    expect(toldBy(t, true).troo).toBe(true);
+    expect(toldBy(t, false)).toBe(t.claims[t.lie!]);
+  });
+
+  it("tells two people the story of the one that was doubted, when it was troo", () => {
+    const honest = deals.flat().find((t) => t.lie === null)!;
+    for (const i of [0, 1, 2]) expect(toldBy(honest, false, i)).toBe(honest.claims[i]);
+    const lying = deals.flat().find((t) => t.lie !== null)!;
+    for (const i of [0, 1, 2]) expect(toldBy(lying, false, i)).toBe(lying.claims[lying.lie!]);
   });
 
   it("tells the lie's story, or that of the one that was hardest to believe", () => {
@@ -154,15 +188,18 @@ describe("Oo's beams", () => {
 
 describe("the last lap", () => {
   it("asks everybody three things about themselves, no two alike, and it's theirs to say which is the lie", () => {
-    expect(ABOUT_YOU.length).toBeGreaterThanOrEqual(PEOPLE.most * 3);
-    for (let n = PEOPLE.least; n <= PEOPLE.most; n += 1) {
-      const turns = lastLap(n, seeded(n));
-      expect(turns.map((t) => t.liar)).toEqual(Array.from({ length: n }, (_, i) => i));
-      const all = turns.flatMap((t) => t.items.map((x) => x.text));
-      expect(all).toHaveLength(n * 3);
-      expect(new Set(all).size).toBe(all.length);
-      for (const t of turns) expect(t).toMatchObject({ own: true, lie: null, claims: [], dares: [] });
-    }
+    expect(new Set(ABOUT_YOU.map((x) => x.text)).size).toBe(ABOUT_YOU.length);
+    for (let n = PEOPLE.least; n <= PEOPLE.most; n += 1)
+      for (const play of ["both", "own"] as const) {
+        const laps = lapsFor(n, play).own;
+        const turns = ownLaps(n, laps, seeded(n));
+        expect(turns.map((t) => t.liar)).toEqual(Array.from({ length: n * laps }, (_, i) => i % n));
+        // And three others to swap them for, which nobody else gets either.
+        const all = turns.flatMap((t) => [...t.items, ...t.spare!].map((x) => x.text));
+        expect(all).toHaveLength(n * laps * 6);
+        expect(new Set(all).size).toBe(all.length);
+        for (const t of turns) expect(t).toMatchObject({ own: true, lie: null, claims: [], dares: [] });
+      }
     for (const x of ABOUT_YOU) expect(x.text.length, x.text).toBeLessThanOrEqual(34);
   });
 });
@@ -187,6 +224,27 @@ describe("the points", () => {
     const all = scores(3, [...told, { liar: 1, fell: [0, 2], twice: true }, { liar: 2, fell: [], twice: true }]);
     expect(all.map((s) => s.points)).toEqual([6, 7, 2]);
     expect(all[1]).toMatchObject({ fooled: 2, caught: 2 });
+  });
+
+  it("are worth double only where there was a script first", () => {
+    const [read, own] = [dealTable(BUILT_IN, 2, 1, how(1)), ownLaps(2, 2, seeded(1))];
+    expect([eachOf(read[0]!, read), eachOf(own[0]!, [...read, ...own]), eachOf(own[0]!, own)]).toEqual([1, 2, 1]);
+  });
+
+  it("say what there is to win while nobody sees them", () => {
+    const of = (...points: number[]) => points.map((n) => ({ points: n, fooled: 0, caught: 0, fell: 0 }));
+    expect(stakes(of(5, 3, 1), 0, 2)).toBe("ahead");
+    expect(stakes(of(5, 3, 1), 1, 2)).toBe("within reach");
+    expect(stakes(of(5, 3, 1), 2, 2)).toBeNull();
+    expect(stakes(of(5, 5, 1), 0, 2)).toBe("within reach");
+    expect(stakes(of(0, 0, 0), 0, 1)).toBeNull();
+  });
+
+  it("are told from the last place up to the first", () => {
+    const of = (points: number, fooled: number) => ({ points, fooled, caught: 0, fell: 0 });
+    const all = [of(4, 4), of(5, 2), of(5, 3), of(1, 0)];
+    expect(ranked(all)).toEqual([2, 1, 0, 3]);
+    expect(ranked(all).slice(0, 1)).toEqual(crowned(all));
   });
 
   it("give everybody as many turns at winning: each turn pays a point a head", () => {

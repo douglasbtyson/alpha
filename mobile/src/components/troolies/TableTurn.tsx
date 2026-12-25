@@ -5,7 +5,7 @@ import { mix, withAlpha } from "../../lib/glass";
 import { lineWidth, sizeIn, wordWidth, type Layout } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
 import { seeded } from "../../lib/stars";
-import { Called, called, sweep, type Hat, type Item, type Turn } from "../../lib/troolies/table";
+import { Called, OWN_LIE, called, sweep, type Hat, type Item, type Turn } from "../../lib/troolies/table";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
@@ -23,8 +23,8 @@ const say = (what: string) => {
 /**
  * What only whoever has the phone gets to see: which of the three is the lie, or that there's none, and
  * what Oo dares them to do as they read. In plain colors and no bigger than it needs to be, since the
- * next chair can see a phone turn red. On the last lap it's three things about themselves, and they
- * tap the one they'll make up.
+ * next chair can see a phone turn red. With no script it's three things about themselves, or three
+ * others if none of those brings anything to mind, and they tap the one they'll make up.
  */
 export function Secret({ l, still, hat, turn, onReady, onLeave }: { l: Layout; still: boolean; hat: Hat; turn: Turn; /** With the dare they picked, and on the last lap the lie. */ onReady(turn: Turn): void; onLeave(): void }) {
   const loaded = useSciFi();
@@ -34,6 +34,8 @@ export function Secret({ l, still, hat, turn, onReady, onLeave }: { l: Layout; s
   const [dare, setDare] = useState(0);
   // On the last lap: the one that will be made up; 3 for none of them, undefined until it's picked.
   const [pick, setPick] = useState<number | undefined>(undefined);
+  const [swapped, setSwapped] = useState(false);
+  const items = swapped && turn.spare ? turn.spare : turn.items;
   const armed = useArmed("secret", 900);
   const full = s ? 40 : turn.own ? 54 : 66;
   const { eye, down } = fitted(full, upOf(hat.id), s ? 8 : 20);
@@ -43,7 +45,7 @@ export function Secret({ l, still, hat, turn, onReady, onLeave }: { l: Layout; s
   const lie = turn.lie === null ? null : turn.items[turn.lie]!;
   const go = () => {
     feel.tap();
-    if (turn.own) onReady({ ...turn, lie: pick === undefined || pick > 2 ? null : pick });
+    if (turn.own) onReady({ ...turn, items, lie: pick === undefined || pick > 2 ? null : pick });
     else onReady({ ...turn, dares: [turn.dares[dare]!, ...turn.dares.filter((_, i) => i !== dare)] });
   };
   const head = (title: string, size: number) => (
@@ -53,7 +55,9 @@ export function Secret({ l, still, hat, turn, onReady, onLeave }: { l: Layout; s
   );
   const cardTop = under + (s ? 34 : 46);
   const gap = s ? 9 : 12;
-  const room = l.next.y - (s ? 14 : 24) - (cardTop + (turn.own ? (s ? 24 : 32) : 0));
+  const swapH = turn.own && turn.spare ? (s ? 30 : 36) : 0;
+  const listTop = cardTop + (s ? 31 : 34);
+  const room = l.next.y - (s ? 14 : 24) - (turn.own ? listTop : cardTop) - swapH;
   const h = Math.min(s ? 84 : 98, (room - gap * 3) / 3.6);
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -71,8 +75,8 @@ export function Secret({ l, still, hat, turn, onReady, onLeave }: { l: Layout; s
       </Animated.View>
 
       {turn.own ? (
-        <Animated.View style={{ position: "absolute", left: l.left + 18, width: l.cw - 36, top: cardTop + (s ? 24 : 32), gap, opacity: rest }}>
-          {[...turn.items, null].map((item, i) => {
+        <Animated.View style={{ position: "absolute", left: l.left + 18, width: l.cw - 36, top: listTop, gap, opacity: rest }}>
+          {[...items, null].map((item, i) => {
             const on = pick === i;
             const color = item ? CAPSULE_COLORS[i]! : N.accent;
             return (
@@ -97,6 +101,22 @@ export function Secret({ l, still, hat, turn, onReady, onLeave }: { l: Layout; s
               </Pressable>
             );
           })}
+          {swapH ? (
+            <Pressable
+              onPress={() => {
+                feel.grab();
+                setSwapped((x) => !x);
+                setPick(undefined);
+              }}
+              accessibilityRole="button"
+              hitSlop={8}
+              style={({ pressed }) => ({ alignSelf: "center", height: swapH - gap, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
+            >
+              <Text maxFontSizeMultiplier={1.1} style={{ color: N.link, fontSize: 15.5, fontWeight: "700" }}>
+                Not these
+              </Text>
+            </Pressable>
+          ) : null}
         </Animated.View>
       ) : (
         <Animated.View style={{ position: "absolute", left: l.left + 22, width: l.cw - 44, top: cardTop, opacity: rest, transform: [{ translateY: from01(rest, 18, 0) }] }}>
@@ -250,7 +270,8 @@ export function Telling({ l, still, hats, turn, fist, onShake, onBurned, onDone,
         feel.tick();
       }, i * step),
     );
-    path.slice(1).forEach((_, i) => glide(at, i + 1, TIMES.move, Easing.inOut(Easing.quad), i * step + TIMES.on).start());
+    // (One after another in one go: each start on its own would stop the one before it, waiting or not.)
+    Animated.sequence(path.slice(1).map((_, i) => glide(at, i + 1, TIMES.move, Easing.inOut(Easing.quad), TIMES.on))).start();
     later(land, (path.length - 1) * step + 180);
   };
 
@@ -259,7 +280,7 @@ export function Telling({ l, still, hats, turn, fist, onShake, onBurned, onDone,
   const word =
     phase === "read"
       ? own
-        ? "One’s made up. Little details help."
+        ? "Little details help. Take your time."
         : turn.dares[0]!
       : phase === "ask"
         ? two
@@ -270,7 +291,7 @@ export function Telling({ l, still, hats, turn, fist, onShake, onBurned, onDone,
             ? "Say: “Fingers on three! No lie? A fist!”"
             : "Say: “Hold up fingers, on three!”"
         : phase === "vote"
-          ? "Leave them up."
+          ? "Leave them up. Now turn the phone around!"
           : shown && own
             ? lie === null
               ? "All of it?! They’ll want to hear more."
@@ -332,8 +353,8 @@ export function Telling({ l, still, hats, turn, fist, onShake, onBurned, onDone,
           <>
             {own ? null : (
               <GlassButton
-                title="PEEK"
-                label="Which one is the lie?"
+                title="REMIND ME"
+                label="Which one was the lie?"
                 quiet
                 onPress={() => {
                   feel.grab();
@@ -341,7 +362,7 @@ export function Telling({ l, still, hats, turn, fist, onShake, onBurned, onDone,
                   say(lie === null ? "There’s no lie." : `Number ${lie + 1} is the lie.`);
                   later(() => setPeek(false), 2200);
                 }}
-                style={{ flex: 0.55 }}
+                style={{ flex: 0.72 }}
               />
             )}
             <GlassButton title="TIME TO VOTE" disabled={!armed} onPress={vote} style={{ flex: 1 }} />
@@ -503,10 +524,11 @@ function Ash({ x, y, w, h, still, seed }: { x: number; y: number; w: number; h: 
 
 /**
  * The turn's score, with the fingers still in the air: whoever didn't go for the right one is tapped,
- * or it's nobody or everybody. And Oo's dare comes out: did they really do it? That's a point, if the
- * table says so.
+ * or it's nobody or everybody. Whoever wasn't fooled has their point on their hat; tap them, and it goes
+ * to the one who fooled them. And Oo's dare comes out: did they really do it? That's a point too, if the
+ * table saw it.
  */
-export function Tally({ l, still, hats, turn, was, dared, pick, onTold, onLeave }: { l: Layout; still: boolean; hats: readonly Hat[]; turn: Turn; /** Who fell for it and whether the dare was done, when it's put right again. */ was?: readonly number[]; dared?: boolean; /** The card that was tapped, when there are two of you. */ pick?: number | null; onTold(fell: number[], dared: boolean): void; onLeave(): void }) {
+export function Tally({ l, still, hats, turn, each, was, dared, pick, onTold, onLeave }: { l: Layout; still: boolean; hats: readonly Hat[]; turn: Turn; /** What each one fooled is worth, and each who wasn't. */ each: number; /** Who fell for it and whether the dare was done, when it's put right again. */ was?: readonly number[]; dared?: boolean; /** The card that was tapped, when there are two of you. */ pick?: number | null; onTold(fell: number[], dared: boolean): void; onLeave(): void }) {
   const loaded = useSciFi();
   const s = l.small;
   const others = hats.map((_, i) => i).filter((i) => i !== turn.liar);
@@ -520,23 +542,29 @@ export function Tally({ l, still, hats, turn, was, dared, pick, onTold, onLeave 
   const title = lie === null ? "NO LIE AT ALL" : `${lie + 1} WAS THE LIE`;
   const top = l.hud.y + (s ? 52 : 66);
   const size = Math.min(s ? 29 : 37, (l.cw - 44) / wordWidth(title));
-  const line = lie === null ? "All three are troo." : turn.items[lie]!.text;
+  const mine = did && lie !== null && turn.dares[0] === OWN_LIE;
+  const line = lie === null ? "All three are troo." : mine ? `${Called(hat)} made that one up!` : turn.items[lie]!.text;
   const lineSize = sizeIn(line, l.cw - 60, 46, [16, 15, 14]);
   const askY = top + size * 1.3 + (s ? 50 : 62);
+  const tiles = askY + (s ? 47 : 53);
   const gap = 9;
   const across = others.length < 5 ? others.length : others.length < 7 ? 3 : 4;
   const rows = Math.ceil(others.length / across);
   const tileW = Math.min(s ? 92 : 112, (l.cw - 32 - gap * (across - 1)) / across);
   const dareH = turn.dares.length ? (s ? 62 : 72) : 0;
-  const tileH = Math.min(s ? 82 : 112, (l.next.y - (s ? 12 : 26) - dareH - (dareH ? (s ? 12 : 22) : 0) - (askY + 34) - (rows - 1) * gap) / rows);
+  const tileH = Math.min(s ? 82 : 112, (l.next.y - (s ? 12 : 26) - dareH - (dareH ? (s ? 12 : 22) : 0) - tiles - (rows - 1) * gap) / rows);
   const tilesH = rows * tileH + (rows - 1) * gap;
-  const dareY = Math.min(l.next.y - (s ? 12 : 26) - dareH, askY + 34 + (two ? (s ? 110 : 150) : tilesH) + (s ? 14 : 30));
+  // With two of you there's room for both: whoever has the point, and whoever hasn't.
+  const pair = Math.min(s ? 46 : 62, (l.cw - 90) / 2 / 1.76);
+  const pairY = askY + (s ? 104 : 142) + pair * 0.8;
+  const dareY = Math.min(l.next.y - (s ? 12 : 26) - dareH, (two ? (s ? tiles + 97 : pairY + pair * 1.3) : tiles + tilesH) + (s ? 14 : 30));
   const go = (who: readonly number[]) => {
     if (who.length) feel.right(Math.min(5, who.length));
     else feel.wrong();
     onTold([...who], did);
   };
   const got = fell.length > 0;
+  const dared1 = `Oo DARED ${called(hat).toUpperCase()}`;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Close l={l} label="Leave the table" onPress={onLeave} />
@@ -552,15 +580,31 @@ export function Tally({ l, still, hats, turn, was, dared, pick, onTold, onLeave 
             <BigType text={got ? "FOOLED YOU" : "NOT FOOLED"} size={s ? 36 : 46} color={got ? GOLD : N.hue.violet} />
           </Pop>
           <Text maxFontSizeMultiplier={1.1} style={[styles.quiet, { marginTop: 10, color: N.text }]}>
-            {got ? `${Called(hat)} got ${called(hats[others[0]!]!)}.` : `${Called(hats[others[0]!]!)} saw right through ${called(hat)}.`}
+            {got ? `${Called(hat)} got ${called(hats[others[0]!]!)}. ` : `${Called(hats[others[0]!]!)} saw right through ${called(hat)}. `}
+            <Text style={{ color: GOLD, fontWeight: "900" }}>+{each}</Text>
           </Text>
+          {pairY + pair * 1.3 < (dareH ? dareY : l.next.y) - 16 ? (
+            <View style={{ flexDirection: "row", gap: 34, marginTop: pairY - askY - 88 }}>
+              {[turn.liar, others[0]!].map((p) => {
+                const won = (p === turn.liar) === got;
+                return (
+                  <View key={p} style={{ opacity: won ? 1 : 0.62 }}>
+                    <Oo size={pair} still={still} wear={hats[p]!.id} mood={won ? "wink" : "dizzy"} />
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
         </Animated.View>
       ) : (
         <>
           <Text allowFontScaling={false} style={[sciFi(loaded, 0.8), { position: "absolute", left: l.left, width: l.cw, top: askY, color: GOLD, fontSize: s ? 14.5 : 16, textAlign: "center" }]}>
-            {lie === null ? "WHO DIDN’T MAKE A FIST?" : `WHO DIDN’T SAY ${lie + 1}?`}
+            WHO GOT FOOLED?
           </Text>
-          <View style={{ position: "absolute", left: l.cx - (across * (tileW + gap)) / 2, width: across * (tileW + gap), top: askY + 34, flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap }}>
+          <Text allowFontScaling={false} numberOfLines={1} style={[styles.quiet, { position: "absolute", left: l.left, width: l.cw, top: askY + (s ? 19 : 23), fontSize: s ? 13.5 : 14.5, lineHeight: 19, color: got ? "#ffffff" : N.text2 }]}>
+            {got ? `+${fell.length * each} for ${called(hat)}` : lie === null ? "Everybody who didn’t make a fist." : `Everybody who didn’t say ${lie + 1}.`}
+          </Text>
+          <View style={{ position: "absolute", left: l.cx - (across * (tileW + gap)) / 2, width: across * (tileW + gap), top: tiles, flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap }}>
             {others.map((p, i) => {
               const on = fell.includes(p);
               return (
@@ -572,6 +616,7 @@ export function Tally({ l, still, hats, turn, was, dared, pick, onTold, onLeave 
                   i={i - 4}
                   still={still}
                   color={on ? N.hue.violet : null}
+                  badge={on ? undefined : `+${each}`}
                   mood={on ? "dizzy" : undefined}
                   label={`${Called(hats[p]!)}${on ? ", fooled" : ""}`}
                   onPress={() => {
@@ -597,8 +642,8 @@ export function Tally({ l, still, hats, turn, was, dared, pick, onTold, onLeave 
             style={({ pressed }) => [styles.dare, { borderColor: withAlpha(GOLD, did ? 1 : 0.5), backgroundColor: withAlpha(mix("#0b1220", GOLD, did ? 0.24 : 0.08), 0.85), opacity: pressed ? 0.8 : 1 }]}
           >
             <View style={{ flex: 1 }}>
-              <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), { color: GOLD, fontSize: s ? 10.5 : 11.5 }]} numberOfLines={1}>
-                {`Oo DARED ${called(hat).toUpperCase()}`}
+              <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), { color: GOLD, fontSize: Math.min(s ? 10.5 : 11.5, (l.cw - 188) / (wordWidth(dared1) + 1)) }]} numberOfLines={1}>
+                {dared1}
               </Text>
               <Text maxFontSizeMultiplier={1.05} numberOfLines={2} adjustsFontSizeToFit style={{ color: "#ffffff", fontSize: s ? 14.5 : 16, lineHeight: s ? 18 : 20, fontWeight: "700", marginTop: 3 }}>
                 {turn.dares[0]}
@@ -606,7 +651,7 @@ export function Tally({ l, still, hats, turn, was, dared, pick, onTold, onLeave 
             </View>
             <View style={[styles.did, did ? { backgroundColor: GOLD, borderColor: GOLD } : { borderColor: withAlpha(GOLD, 0.8) }]}>
               <Text allowFontScaling={false} style={[sciFi(loaded, 0.4), { color: did ? "#1a1405" : GOLD, fontSize: 12.5 }]}>
-                {did ? "DID IT +1" : "DID IT?"}
+                {did ? "WE SAW IT +1" : "WE SAW IT?"}
               </Text>
             </View>
           </Pressable>

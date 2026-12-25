@@ -110,7 +110,8 @@ export function Reveal({
   /** Told to a room full of people (Table.tsx): nothing about your own looks, or for one friend. */
   party?: boolean;
   next: string;
-  onNext(): void;
+  /** (False when it isn't going anywhere yet: it can be asked again.) */
+  onNext(): boolean | void;
   /** What else the stop has to tell, under the story, in words of this size. */
   extra?(size: number): ReactNode;
 }) {
@@ -159,7 +160,7 @@ export function Reveal({
     if (now.current.gone) return;
     now.current.gone = true;
     feel.tap();
-    onNext();
+    if (onNext() === false) now.current.gone = false;
   };
   const flick = useMemo(() => {
     const free = () => now.current.open && !now.current.tall && !now.current.gone && !now.current.big;

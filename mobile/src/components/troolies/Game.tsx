@@ -10,7 +10,7 @@ import { layoutFor, type Frame } from "../../lib/troolies/layout";
 import { dressed, type LookId } from "../../lib/troolies/looks";
 import { afterFlight, afterRush, afterStop, givenUp, landLeft, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
 import { currentProgress, keepProgress, loadProgress, useProgress } from "../../lib/troolies/store";
-import { dealTable, withHeard } from "../../lib/troolies/table";
+import { dealTable, heardAtATable, withHeard } from "../../lib/troolies/table";
 import type { Claim, Story, Topic, Trick } from "../../lib/troolies/types";
 import { ACT, Act } from "./Act";
 import type { Next } from "./Coming";
@@ -242,7 +242,7 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
           l={l}
           still={still}
           today={today}
-          deal={(people, laps) => dealTable(deck, people, laps, { met: currentProgress().met, month, rand: Math.random, soon: soon() })}
+          deal={(people, laps) => dealTable(deck, people, laps, { met: currentProgress().met, month, rand: Math.random, soon: soon() }, heardAtATable(currentProgress().met))}
           onHeard={(claims) => keepProgress((p) => withHeard(p, claims, today))}
           onHop={(times) => sky.current?.hop(times)}
           onShake={jolt}

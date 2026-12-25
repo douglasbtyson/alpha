@@ -282,10 +282,10 @@ async function table(people) {
     await wait(900);
     await shot(`${as}-burned`);
     if (own) await go(people === 2 ? "NOW I KNOW" : "WHO GOT FOOLED?");
-    await until((t) => /WHO DIDN’T|FOOLED YOU|NOT FOOLED/.test(t));
+    await until((t) => /WHO GOT FOOLED\?.*NOBODY|FOOLED YOU|NOT FOOLED/.test(t));
     await wait(1000);
     if (people > 2) for (const hat of hats.filter((_, i) => i !== turn % people).slice(0, turn % 3)) await tap(hat);
-    if (!own && turn % 2) await press("DID IT?");
+    if (!own && turn % 2) await press("WE SAW IT?");
     await wait(200);
     await shot(`${as}-count`);
     await press(/^(NOBODY|ALL OF THEM|JUST THAT ONE|THOSE \d|SO WHAT’S TRUE\?|NEXT)$/);
@@ -304,7 +304,9 @@ async function table(people) {
     if (await until((t) => (/THAT’S ME/.test(t) ? "on" : /THE CROWN GOES TO/.test(t) ? "over" : null)) === "over") break;
   }
   if (!(await until((t) => /THE CROWN GOES TO/.test(t)))) throw new Error("nobody got the crown");
-  await wait(2500);
+  // (From the last place up: with eight of you that takes a while.)
+  await until((t) => /PLAY AGAIN/.test(t) && /\d POINTS?/.test(t));
+  await wait(1500);
   await shot("table-crown");
   console.log(`a table of ${people}:`, (await words()).match(/THE CROWN GOES TO.*?(\d+ POINTS?( EACH)?)/)?.[1]);
 }

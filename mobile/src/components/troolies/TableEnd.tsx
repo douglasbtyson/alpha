@@ -4,7 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { lineWidth, wordWidth, type Layout } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
-import { Called, called, crowned, mentions, type Hat, type Score } from "../../lib/troolies/table";
+import { Called, called, crowned, mentions, ranked, type Hat, type Score } from "../../lib/troolies/table";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
@@ -12,11 +12,11 @@ import { GlassButton } from "./Glass";
 import { Close } from "./Hud";
 import { Stage } from "./Looks";
 import { GOLD, LIE, N, sciFi } from "./look";
-import { from01, glide, useArrive, useLater } from "./motion";
+import { from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { Oo, ooWidth, upOf } from "./Oo";
 import { Points, Pop, useArmed } from "./TableBits";
 
-/** Everybody has read their three: one more lap, with no script, or the crown right now. */
+/** Everybody has read their three: one more lap, with no script and with the points out of sight, or the crown right now. */
 export function LastLap({ l, still, hats, all, onLap, onCrown, onLeave }: { l: Layout; still: boolean; hats: readonly Hat[]; all: readonly Score[]; onLap(): void; onCrown(): void; onLeave(): void }) {
   const loaded = useSciFi();
   const s = l.small;
@@ -48,7 +48,7 @@ export function LastLap({ l, still, hats, all, onLap, onCrown, onLeave }: { l: L
         <View style={{ marginTop: s ? 12 : 22 }}>
           {point("🤥", "Tell the table three things about yourself.")}
           {point("🔥", "Make one up. Oo burns it.")}
-          {point("✌️", "Everything counts double.")}
+          {point("🙈", "Double points, hidden until the end. Take a last look!")}
         </View>
       </Animated.View>
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 12, width: l.cw - 24, top: l.next.y - (s ? 138 : 176), alignItems: "center", opacity: rest }}>
@@ -64,27 +64,47 @@ export function LastLap({ l, still, hats, all, onLap, onCrown, onLeave }: { l: L
   );
 }
 
-/** The end of it: the crown for whoever has the most, a word on the biggest liar and on whoever believes everything, and how everybody did. */
+/** How it's told who won (ms): when the first place is told, how long from one to the next (with few of you, and with many), and the breath held before the crown comes down. */
+const REVEAL = { from: 650, few: 720, many: 430, breath: 900, dropMs: 460 };
+
+/**
+ * The end of it: how everybody did, from last place to first, with the crown hanging over an empty
+ * stage; and then it comes down on whoever has the most, with a word on the biggest liar and on whoever
+ * believes everything.
+ */
 export function Crowned({ l, still, hats, all, onAgain, onHome }: { l: Layout; still: boolean; hats: readonly Hat[]; all: readonly Score[]; onAgain(): void; onHome(): void }) {
   const loaded = useSciFi();
   const later = useLater();
   const s = l.small;
   const kings = useMemo(() => crowned(all), [all]);
   const { liar, trusting } = useMemo(() => mentions(all), [all]);
-  const rest = useArrive(still, still ? 0 : 1250, 620);
-  const armed = useArmed("end", 1500);
+  const order = useMemo(() => ranked(all), [all]);
+  const each = hats.length > 4 ? REVEAL.many : REVEAL.few;
+  const below = hats.length - kings.length;
+  const crownAt = still ? 0 : REVEAL.from + below * each + REVEAL.breath;
+  const rest = useArrive(still, still ? 0 : crownAt + 700, 520);
+  const armed = useArmed("end", crownAt + 900);
   const drop = useRef(new Animated.Value(0)).current;
+  const sway = useFloat(still, 1500);
+  // How many have been told, from the last place up; and whether the crown is down.
+  const [shown, setShown] = useState(still ? hats.length : 0);
   const [on, setOn] = useState(still);
   useEffect(() => {
     if (still) {
       drop.setValue(1);
       return;
     }
-    glide(drop, 1, 460, Easing.in(Easing.cubic), 420).start();
+    for (let i = 0; i < below; i++)
+      later(() => {
+        setShown(i + 1);
+        feel.tick();
+      }, REVEAL.from + i * each);
+    glide(drop, 1, REVEAL.dropMs, Easing.in(Easing.cubic), crownAt - REVEAL.dropMs).start();
     later(() => {
+      setShown(hats.length);
       setOn(true);
       feel.win();
-    }, 880);
+    }, crownAt);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // (A crown each when they're level, however many there are.)
@@ -117,20 +137,33 @@ export function Crowned({ l, still, hats, all, onAgain, onHome }: { l: Layout; s
       <Text pointerEvents="none" allowFontScaling={false} style={[sciFi(loaded, 1), { position: "absolute", left: l.left, width: l.cw, top: top + 4, color: N.text, fontSize: s ? 13.5 : 15, textAlign: "center" }]}>
         THE CROWN GOES TO
       </Text>
-      {kings.map((i, k) => {
-        const x = l.cx + (k - (many - 1) / 2) * apart;
-        return (
-          <View key={i} pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Stage x={x} y={ooY + eye * 1.06} wide={ooWidth(eye) * 1.1} color={GOLD} />
-            <View style={{ position: "absolute", left: x - ooWidth(eye) / 2, top: ooY }}>
-              <Oo size={eye} still={still} wear={hats[i]!.id} mood={on ? "wink" : "calm"} />
-            </View>
-            <Animated.Text allowFontScaling={false} style={{ position: "absolute", left: x - 40, width: 80, top: ooY - eye * (upOf(hats[i]!.id) + 0.57), fontSize: Math.min(40, eye * 0.62), lineHeight: Math.min(48, eye * 0.76), textAlign: "center", opacity: drop.interpolate({ inputRange: [0, 0.2], outputRange: [0, 1], extrapolate: "clamp" }), transform: [{ translateY: from01(drop, -190, 0) }, { rotate: "-6deg" }] }}>
-              👑
-            </Animated.Text>
-          </View>
-        );
-      })}
+      {/* (Until it's told, one empty stage with one crown over it: two would say that it's a tie.) */}
+      {on ? null : (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <Stage x={l.cx} y={ooY + eye * 1.06} wide={ooWidth(eye) * 1.1} color={GOLD} />
+          <Animated.Text allowFontScaling={false} style={{ position: "absolute", left: l.cx - 40, width: 80, top: ooY - eye * 0.2, fontSize: 38, lineHeight: 46, textAlign: "center", transform: [{ translateY: Animated.add(from01(drop, 0, eye * 0.5), sway.interpolate({ inputRange: [0, 1], outputRange: [-5, 5] })) }, { rotate: sway.interpolate({ inputRange: [0, 1], outputRange: ["-9deg", "7deg"] }) }] }}>
+            👑
+          </Animated.Text>
+        </View>
+      )}
+      {on
+        ? kings.map((i, k) => {
+            const x = l.cx + (k - (many - 1) / 2) * apart;
+            return (
+              <View key={i} pointerEvents="none" style={StyleSheet.absoluteFill}>
+                <Stage x={x} y={ooY + eye * 1.06} wide={ooWidth(eye) * 1.1} color={GOLD} />
+                <View style={{ position: "absolute", left: x - ooWidth(eye) / 2, top: ooY }}>
+                  <Pop still={still}>
+                    <Oo size={eye} still={still} wear={hats[i]!.id} mood="wink" />
+                  </Pop>
+                </View>
+                <Text allowFontScaling={false} style={{ position: "absolute", left: x - 40, width: 80, top: ooY - eye * (upOf(hats[i]!.id) + 0.57), fontSize: Math.min(40, eye * 0.62), lineHeight: Math.min(48, eye * 0.76), textAlign: "center", transform: [{ rotate: "-6deg" }] }}>
+                  👑
+                </Text>
+              </View>
+            );
+          })
+        : null}
       {on ? <Burst x={l.cx} y={ooY + eye * 0.4} reach={s ? 190 : 230} color={GOLD} count={34} rings={3} still={still} seed={best.points * 7 + 5} ms={1500} /> : null}
       {on ? (
         <View pointerEvents="none" style={{ position: "absolute", left: l.left, width: l.cw, top: nameY, alignItems: "center" }}>
@@ -147,14 +180,18 @@ export function Crowned({ l, still, hats, all, onAgain, onHome }: { l: Layout; s
           ))}
         </View>
       ) : null}
-      <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 16, width: l.cw - 32, top: list, flexDirection: "row", flexWrap: "wrap", gap: 8, columnGap: 10, justifyContent: "center", opacity: rest, transform: [{ translateY: from01(rest, 18, 0) }] }}>
-        {hats.map((hat, i) => {
+      <View pointerEvents="none" style={{ position: "absolute", left: l.left + 16, width: l.cw - 32, top: list, flexDirection: "row", flexWrap: "wrap", gap: 8, columnGap: 10, justifyContent: "center" }}>
+        {order.map((i, place) => {
+          const hat = hats[i]!;
           const oo = l.cw < 350 ? 0 : rowH * 0.36;
-          const fit = fitted(oo, upOf(hat.id), rowH * 0.3);
+          // (A helmet is wider than what's in it.)
+          const fit = fitted(oo, upOf(hat.id), hat.id === "helmet" ? 0 : rowH * 0.3);
           const me = all[i]!;
           const top1 = kings.includes(i);
-          return (
-            <View key={hat.id} accessible accessibilityLabel={`${Called(hat)}: ${me.points} points, fooled ${me.fooled}, fell for ${me.fell || "none"}`} style={[styles.card, { width: w, height: rowH, borderColor: withAlpha(top1 ? GOLD : N.hue.sky, top1 ? 0.9 : 0.35) }]}>
+          // (Its place is kept, empty, until it's told: from the last one up.)
+          if (place < hats.length - shown) return <View key={hat.id} style={[styles.card, { width: w, height: rowH, opacity: 0.45, borderColor: withAlpha(N.hue.sky, 0.3) }]} />;
+          const card = (
+            <View accessible accessibilityLabel={`${Called(hat)}: ${me.points} points, fooled ${me.fooled}, fell for ${me.fell || "none"}`} style={[styles.card, { width: w, height: rowH, borderColor: withAlpha(top1 ? GOLD : N.hue.sky, top1 ? 0.9 : 0.35) }]}>
               {oo ? (
                 <View style={{ width: ooWidth(oo), height: oo, alignItems: "center", paddingTop: fit.down }}>
                   <Oo size={fit.eye} still thick={false} wear={hat.id} />
@@ -173,8 +210,13 @@ export function Crowned({ l, still, hats, all, onAgain, onHome }: { l: Layout; s
               </Text>
             </View>
           );
+          return (
+            <Pop key={hat.id} still={still}>
+              {card}
+            </Pop>
+          );
         })}
-      </Animated.View>
+      </View>
       <Animated.View style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: l.next.y, flexDirection: "row", gap: 12, opacity: rest }}>
         <GlassButton title="FLY HOME" quiet disabled={!armed} onPress={onHome} style={{ flex: 0.8 }} />
         <GlassButton title="PLAY AGAIN" disabled={!armed} onPress={onAgain} style={{ flex: 1 }} />

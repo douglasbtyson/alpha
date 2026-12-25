@@ -4,7 +4,8 @@
  * dares them to; the others hold up one, two or three fingers for the one they don't believe. From the
  * second turn on there may be no lie at all, and then it's a fist. Oo burns the lie, whoever fell for it
  * owns up, the true story is told, and the phone goes on. The last lap has no script: everybody lies
- * about themselves, for double. No React Native imports, so it is unit-tested.
+ * about themselves, for double, with the points out of sight until the crown. A table that only wants
+ * those can have just those. No React Native imports, so it is unit-tested.
  */
 import { inPlayOrder, inSeason, shuffled, spoils, type Picking } from "./flight";
 import { inItsDays, lookOf, withLooks, type LookId } from "./looks";
@@ -52,8 +53,14 @@ export const Called = (h: Hat) => `The ${h.name}`;
 /** How many people it takes, and how many it's still fun with. */
 export const PEOPLE = { least: 2, most: 8 };
 
-/** How often everybody reads in one go, before the last lap: it's better to end early and go again. */
-export const lapsFor = (people: number) => (people <= 2 ? 2 : 1);
+/** What a table plays: Oo's three things to read out loud and then a lap about themselves, or only about themselves. */
+export type Play = "both" | "own";
+
+/** How often everybody has the phone, with a script and without: it's better to end early and go again. */
+export function lapsFor(people: number, play: Play): { script: number; own: number } {
+  if (play === "own") return { script: 0, own: people <= 2 ? 3 : people <= 4 ? 2 : 1 };
+  return { script: 1, own: people <= 2 ? 2 : 1 };
+}
 
 /**
  * What Oo dares whoever has the phone to do as they read. Nobody else knows until the lie has burned;
@@ -77,7 +84,7 @@ export const DARES: readonly string[] = [
   "Look shocked by every single one.",
   "Wink at somebody after number\u00a01.",
   "Read one of them twice.",
-  "Cross your arms for number\u00a01.",
+  "Hand on your heart for number\u00a01.",
   "Say one of them much too fast.",
   "Laugh at one. Any one.",
   "Lean in close for number\u00a03.",
@@ -95,6 +102,10 @@ export const VOICES: readonly string[] = [
   "Read them like a ghost.",
   "Read them like a proud grandparent.",
 ];
+/** The boldest of all: it's whoever has the phone who lies then, not Oo. (It doesn't say which number: it's on the screen while they read.) */
+export const OWN_LIE = "Don’t read the lie. Make up your own!";
+/** How often that's the first thing they're dared to do; it's always one of the others. */
+const BOLD = 0.4;
 
 /** What's on one of the three cards. */
 export interface Item {
@@ -136,6 +147,36 @@ export const ABOUT_YOU: readonly Item[] = [
   { emoji: "🧳", text: "Something you left behind" },
   { emoji: "🍀", text: "The luckiest you ever got" },
   { emoji: "🧁", text: "What you’d eat every day" },
+  { emoji: "💇", text: "The worst haircut you ever had" },
+  { emoji: "👕", text: "The worst thing you ever wore" },
+  { emoji: "🛟", text: "A time you needed rescuing" },
+  { emoji: "🎭", text: "A part you played on a stage" },
+  { emoji: "🥶", text: "The coldest you’ve ever been" },
+  { emoji: "🌙", text: "The latest you ever stayed up" },
+  { emoji: "🧗", text: "The highest you ever climbed" },
+  { emoji: "🎢", text: "The scariest ride you were on" },
+  { emoji: "🐍", text: "An animal you’ve held" },
+  { emoji: "🛏️", text: "The oddest place you fell asleep" },
+  { emoji: "📺", text: "A time you made the news" },
+  { emoji: "😂", text: "The hardest you ever laughed" },
+  { emoji: "🤝", text: "A bet you lost" },
+  { emoji: "🍳", text: "A dish of yours that went wrong" },
+  { emoji: "🧸", text: "A toy you still have" },
+  { emoji: "🎂", text: "Your strangest birthday" },
+  { emoji: "🚪", text: "A door you shouldn’t have opened" },
+  { emoji: "📸", text: "A photo you hope nobody finds" },
+  { emoji: "🪞", text: "Who people say you look like" },
+  { emoji: "🎒", text: "A trip that went wrong" },
+  { emoji: "👃", text: "A smell you can’t stand" },
+  { emoji: "🧑‍🏫", text: "The strangest teacher you had" },
+  { emoji: "🏃", text: "Something you ran away from" },
+  { emoji: "🔑", text: "A time you got locked out" },
+  { emoji: "🎣", text: "The biggest thing you ever caught" },
+  { emoji: "🧱", text: "Something you built" },
+  { emoji: "🦷", text: "How you lost a tooth" },
+  { emoji: "🐶", text: "The worst thing a pet of yours did" },
+  { emoji: "🛒", text: "The silliest thing you ever bought" },
+  { emoji: "🏠", text: "An odd rule at your house" },
 ];
 
 /** One turn: who has the phone, what's on the three cards, and which of them is the lie. */
@@ -148,8 +189,10 @@ export interface Turn {
   claims: readonly Claim[];
   /** What Oo dares them to do: the first of these, or one of the others in its place. */
   dares: readonly string[];
-  /** The last lap: about yourself, with no script, for double. */
+  /** About yourself, with no script. */
   own?: boolean;
+  /** Three others to tell about, for when none of these brings anything to mind. */
+  spare?: readonly Item[];
 }
 
 /** How likely a statement sounds to people who've never looked it up (0 to 100), and how much a mixed table enjoys it (1 to 5). For this week's stories, which nobody has judged, it goes by how many it fools. */
@@ -173,13 +216,15 @@ export const placeOf = (lie: Claim, truths: readonly Claim[]) => truths.reduce((
  * three things about one topic. By how they sound, the lie is the likeliest of the three as often as
  * it's the least likely one or the one between: people who found out that it's always the
  * boring one never missed again. The first turn has the silliest there are, and always a lie; after
- * that, now and then there's none. `told`: what the table has already had.
+ * that, now and then there's none, and now and then they're dared to make up a lie of their own.
+ * `told`: what a table has already had. It never comes back while there's anything else.
  */
 export function dealTable(deck: Deck, people: number, laps: number, how: Picking, told: ReadonlySet<string> = new Set()): Turn[] {
   const { met, month, rand, soon } = how;
-  const all = deck.claims.filter((s) => inSeason(s, month) && !told.has(s.id));
-  const free = all.filter((s) => !spoils(s, soon));
-  let left = inPlayOrder(free.length >= people * laps * 6 ? free : all, how);
+  const need = people * laps * 6;
+  const all = deck.claims.filter((s) => inSeason(s, month));
+  const pools = [all.filter((s) => !told.has(s.id) && !spoils(s, soon)), all.filter((s) => !told.has(s.id)), all];
+  let left = inPlayOrder(pools.find((p) => p.length >= need) ?? all, how);
   const luck = new Map(left.map((s) => [s.id, rand() * COST.luck]));
   const places = Array.from({ length: Math.ceil((people * laps) / 3) }, () => shuffled([0, 1, 2], rand)).flat();
   const acts = shuffled(DARES, rand);
@@ -220,7 +265,8 @@ export function dealTable(deck: Deck, people: number, laps: number, how: Picking
     if (!found) break;
     const claims = shuffled(found.three, rand);
     left = left.filter((s) => !claims.includes(s));
-    turns.push(turnOf(i % people, claims, [acts[(i * 2) % acts.length]!, voices[i % voices.length]!, acts[(i * 2 + 1) % acts.length]!]));
+    const [act, voice, other] = [acts[(i * 2) % acts.length]!, voices[i % voices.length]!, acts[(i * 2 + 1) % acts.length]!];
+    turns.push(turnOf(i % people, claims, honest || !i ? [act, voice, other] : rand() < BOLD ? [OWN_LIE, act, voice] : [act, OWN_LIE, voice]));
     last = claims[0]!.topic;
   }
   return turns;
@@ -231,10 +277,13 @@ function turnOf(liar: number, claims: readonly Claim[], dares: readonly string[]
   return { liar, claims, lie: lie < 0 ? null : lie, dares, items: claims.map((c) => ({ text: c.say, emoji: c.emoji, ...(c.wide ? { wide: c.wide } : {}) })) };
 }
 
-/** The last lap: three things about yourself for everybody, no two alike. */
-export function lastLap(people: number, rand: () => number): Turn[] {
+/** With no script: three things about yourself each time, and three others in their place, no two alike in one go. */
+export function ownLaps(people: number, laps: number, rand: () => number): Turn[] {
   const all = shuffled(ABOUT_YOU, rand);
-  return Array.from({ length: people }, (_, i) => ({ liar: i, items: all.slice(i * 3, i * 3 + 3), lie: null, claims: [], dares: [], own: true }));
+  const some = (n: number) => Array.from({ length: 3 }, (_, k) => all[(n * 3 + k) % all.length]!);
+  // (The ones to swap for come from the far end, so that with a full table it's those that are had twice.)
+  const turns = people * laps;
+  return Array.from({ length: turns }, (_, i) => ({ liar: i % people, items: some(i), spare: some(turns + i), lie: null, claims: [], dares: [], own: true }));
 }
 
 /**
@@ -246,8 +295,19 @@ export function sweep(lie: number | null): number[] {
   return [0, 1, 2, end === 1 ? 0 : 1, end];
 }
 
-/** The story that's told once a turn is over: the lie's, or when there was none, that of the one that was hardest to believe. */
-export const toldBy = (t: Turn): Claim => (t.lie === null ? [...t.claims].sort((a, b) => soundsLike(a) - soundsLike(b))[0]! : t.claims[t.lie]!);
+/** Whether the lie was whoever had the phone's own, in place of the one Oo had for them. */
+export const madeUp = (t: Turn, told: Pick<Told, "dared"> | undefined): boolean => Boolean(told?.dared) && t.dares[0] === OWN_LIE && t.lie !== null;
+
+/**
+ * The story that's told once a turn is over: the lie's. When there was none, or nobody heard it because
+ * they'd made up their own, it's that of the one that somebody wouldn't believe (`doubted`, with two of
+ * you), or else of the one that was hardest to believe.
+ */
+export function toldBy(t: Turn, own = false, doubted: number | null = null): Claim {
+  if (t.lie !== null && !own) return t.claims[t.lie]!;
+  const pick = doubted === null ? undefined : t.claims[doubted];
+  return pick?.troo ? pick : t.claims.filter((c) => c.troo).sort((a, b) => soundsLike(a) - soundsLike(b))[0]!;
+}
 
 /** A turn, told: who had the phone, who fell for it, whether they did what Oo dared them to, and whether it counts double. */
 export interface Told {
@@ -256,6 +316,9 @@ export interface Told {
   dared?: boolean;
   twice?: boolean;
 }
+
+/** What a turn is worth to everybody: a point for each one fooled, and for each who wasn't; double on the last lap of a table that began with a script. */
+export const eachOf = (t: Pick<Turn, "own">, turns: readonly Turn[]) => (t.own && turns.some((x) => !x.own) ? 2 : 1);
 
 /** How somebody has done. */
 export interface Score {
@@ -289,11 +352,24 @@ export function scores(people: number, told: readonly Told[]): Score[] {
   });
 }
 
+/** How somebody has done, as one number: the points, and when those are level, how many they've fooled. */
+const worth = (s: Score) => s.points * 1000 + s.fooled;
+
 /** Who gets the crown: the most points, and when they're level, the better liar. More than one only when that's level too. */
 export function crowned(all: readonly Score[]): number[] {
-  const worth = (s: Score) => s.points * 1000 + s.fooled;
   const top = Math.max(...all.map(worth));
   return all.flatMap((s, i) => (worth(s) === top ? [i] : []));
+}
+
+/** Everybody, from first to last. */
+export const ranked = (all: readonly Score[]): number[] => all.map((_, i) => i).sort((a, b) => worth(all[b]!) - worth(all[a]!) || a - b);
+
+/** With the points out of sight, what whoever has the phone gets told: that they're in front, or that fooling everybody would put them there. */
+export function stakes(all: readonly Score[], who: number, each: number): "ahead" | "within reach" | null {
+  const others = Math.max(...all.filter((_, i) => i !== who).map((s) => s.points));
+  const mine = all[who]!.points;
+  if (!mine && !others) return null;
+  return mine > others ? "ahead" : mine + (all.length - 1) * each > others ? "within reach" : null;
 }
 
 /** Who else gets a mention, when there are enough of you for it to say something: whoever fooled the most, and whoever fell for the most. One each, or none. */
@@ -305,6 +381,9 @@ export function mentions(all: readonly Score[]): { liar: number | null; trusting
   };
   return { liar: only((s) => s.fooled), trusting: only((s) => s.fell) };
 }
+
+/** The stories only a table has been told, never met on a flight: whoever's at the next one was likely at that one too. */
+export const heardAtATable = (met: Progress["met"]): Set<string> => new Set(Object.entries(met).flatMap(([id, m]) => (m && m.n === 0 ? [id] : [])));
 
 /** What the table was told counts as uncovered, neither right nor wrong: those stories are in My Sky from now on, and no flight brings them soon. */
 export function withHeard(p: Progress, claims: readonly Claim[], day: string): Progress {

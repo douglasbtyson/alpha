@@ -3,7 +3,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { useKeepAwake } from "../../lib/keepAwake";
 import { wordWidth, type Layout } from "../../lib/troolies/layout";
-import { Called, PEOPLE, called, hatsOn, lapsFor, lastLap, scores, toldBy, type Hat, type Score, type Told, type Turn } from "../../lib/troolies/table";
+import { Called, PEOPLE, called, eachOf, hatsOn, lapsFor, madeUp, ownLaps, scores, stakes, toldBy, type Hat, type Play, type Score, type Told, type Turn } from "../../lib/troolies/table";
 import type { Claim } from "../../lib/troolies/types";
 import { BigType } from "./BigType";
 import { feel } from "./feel";
@@ -25,6 +25,7 @@ type Step = "pass" | "secret" | "telling" | "tally" | "story" | "lap" | "end";
 /** A table at play: who's at it, the turns so far and to come, whose it is, and how those told went. */
 interface Sitting {
   hats: Hat[];
+  play: Play;
   turns: Turn[];
   at: number;
   told: Told[];
@@ -50,7 +51,7 @@ const goingOn = (s: Sitting | null): Sitting | null => (!s || s.step === "end" ?
  * the lie, and what Oo dares them to do; they read all three out loud, everybody votes with their
  * fingers, and Oo burns the lie. A point for everybody they fooled, and one for everybody they didn't.
  * Then the true story, and the phone goes on. In the last lap there's no script: they lie about
- * themselves.
+ * themselves, and nobody sees the points until the crown. A table can have just those, too.
  */
 export function Table({ l, still, today, deal, onHeard, onHop, onShake, onHome }: { l: Layout; still: boolean; today: string; /** The turns for this many people, each reading so many times. */ deal(people: number, laps: number): Turn[]; /** Stories the table has been told. */ onHeard(claims: readonly Claim[]): void; onHop(times?: number): void; onShake(): void; onHome(): void }) {
   const [sitting, setSitting] = useState<Sitting | null>(() => goingOn(left));
@@ -61,16 +62,17 @@ export function Table({ l, still, today, deal, onHeard, onHop, onShake, onHome }
   // Nobody touches it while three things are read out loud and argued about.
   useKeepAwake(true, "troolies-table");
   // The real pictures of the story that's told after this turn and the next, looked up in good time.
-  useWantPhotos((sitting?.turns.slice(sitting.at, sitting.at + 2) ?? []).filter((t) => !t.own).map(toldBy));
+  useWantPhotos((sitting?.turns.slice(sitting.at, sitting.at + 2) ?? []).filter((t) => !t.own).map((t) => toldBy(t)));
   const keep = (s: Sitting | null) => {
     left = s;
     setSitting(s);
     setAside({ claim: null, back: false });
     opened.current = Date.now();
   };
-  const start = (hats: Hat[]) => {
+  const start = (hats: Hat[], play: Play) => {
     seats = hats;
-    keep({ hats, turns: deal(hats.length, lapsFor(hats.length)), at: 0, told: [], step: "pass" });
+    const laps = lapsFor(hats.length, play);
+    keep({ hats, play, turns: laps.script ? deal(hats.length, laps.script) : ownLaps(hats.length, laps.own, Math.random), at: 0, told: [], step: "pass" });
     setAgain(false);
     onHop(1.2);
   };
@@ -79,6 +81,7 @@ export function Table({ l, still, today, deal, onHeard, onHop, onShake, onHome }
   if (!sitting || !turn) return <Hats l={l} still={still} all={hatsOn(today)} onStart={start} onLeave={onHome} />;
   const { hats, at, told, step } = sitting;
   const hat = hats[turn.liar]!;
+  const each = eachOf(turn, sitting.turns);
   const all = scores(hats.length, told);
   const last = at + 1 >= sitting.turns.length;
   const next = (now: Sitting) => {
@@ -104,7 +107,8 @@ export function Table({ l, still, today, deal, onHeard, onHop, onShake, onHome }
           all={all}
           who={turn.liar}
           first={at === 0}
-          news={at === 1 && !turn.own ? "New: there may be no lie. Then it’s a fist." : turn.own && sitting.turns[at - 1]?.own !== true ? "No script. Have a think while it comes to you." : null}
+          dark={turn.own ? stakes(all, turn.liar, each) : undefined}
+          news={at === 1 && !turn.own ? "Tell everybody: now there may be no lie. Then it’s a fist." : turn.own && sitting.turns[at - 1]?.own !== true ? "No script. Get your poker face ready." : null}
           turn={`TURN ${at + 1} OF ${sitting.turns.length}`}
           onReady={() => {
             setAgain(false);
@@ -141,13 +145,16 @@ export function Table({ l, still, today, deal, onHeard, onHop, onShake, onHome }
           still={still}
           hats={hats}
           turn={turn}
+          each={each}
           was={sitting.was?.fell}
           dared={sitting.was?.dared}
           pick={sitting.pick}
           onTold={(fell, dared) => {
-            const now: Sitting = { ...sitting, told: [...told, { liar: turn.liar, fell, ...(dared ? { dared } : {}), ...(turn.own ? { twice: true } : {}) }], was: undefined };
+            const t: Told = { liar: turn.liar, fell, ...(dared ? { dared } : {}), ...(each > 1 ? { twice: true } : {}) };
+            const now: Sitting = { ...sitting, told: [...told, t], was: undefined };
             if (turn.own) return next(now);
-            onHeard(turn.claims);
+            // (A lie that wasn't read out hasn't been told.)
+            onHeard(turn.claims.filter((c) => c.troo || !madeUp(turn, t)));
             keep({ ...now, step: "story" });
           }}
           onLeave={onHome}
@@ -157,15 +164,19 @@ export function Table({ l, still, today, deal, onHeard, onHop, onShake, onHome }
       const n = told[at]?.fell.length ?? 0;
       const everybody = n === hats.length - 1;
       const two = hats.length === 2;
+      const own = madeUp(turn, told[at]);
       const how = !n ? `Nobody believed ${called(hat)}.` : two ? `${Called(hat)} got you.` : everybody ? `${Called(hat)} got everybody.` : `${Called(hat)} got ${n === 1 ? "one" : n} of you.`;
-      const main = toldBy(turn);
+      const main = toldBy(turn, own, sitting.pick ?? null);
       const truths = turn.claims.filter((c) => c.troo && c !== main);
       // (Neither goes on at once: the button was under a thumb a moment ago.)
-      const unhurried = (go: () => void) => () => Date.now() - opened.current > 900 && go();
+      const unhurried = (go: () => void) => () => {
+        if (Date.now() - opened.current < 900) return false;
+        go();
+      };
       if (aside.claim)
         return (
           <OoDressing.Provider value={{ on: hat.id, won: [] }}>
-            <Reveal key={aside.claim.id} l={l} still={still} story={aside.claim} stamp="TROO" ok word={aside.claim.say} points={0} party next="BACK" onNext={() => setAside({ claim: null, back: true })} />
+            <Reveal key={aside.claim.id} l={l} still={still} story={aside.claim} stamp="TROO" ok setup={aside.claim.say} sure points={0} party next="BACK" onNext={() => setAside({ claim: null, back: true })} />
           </OoDressing.Provider>
         );
       return (
@@ -176,10 +187,10 @@ export function Table({ l, still, today, deal, onHeard, onHop, onShake, onHome }
             story={main}
             stamp={!n ? "BUSTED" : two ? "FOOLED YOU" : everybody ? "FOOLED ALL" : `FOOLED ${n}`}
             ok={n > 0}
-            word={at === 0 ? `${how}\nNow read this out loud:` : how}
+            word={at === 0 ? `${how}\n${hat.name}, read this out loud:` : how}
             points={0}
-            setup={turn.lie === null ? main.say : undefined}
-            sure={turn.lie === null}
+            setup={main.say}
+            sure={main.troo}
             party
             next={last ? "WHAT’S NEXT?" : "PASS IT ON"}
             onNext={unhurried(() => next(sitting))}
@@ -203,7 +214,7 @@ export function Table({ l, still, today, deal, onHeard, onHop, onShake, onHome }
           all={all}
           onLap={() => {
             feel.gold();
-            keep({ ...sitting, turns: [...sitting.turns, ...lastLap(hats.length, Math.random)], at: at + 1, step: "pass" });
+            keep({ ...sitting, turns: [...sitting.turns, ...ownLaps(hats.length, lapsFor(hats.length, "both").own, Math.random)], at: at + 1, step: "pass" });
             onHop(1.2);
           }}
           onCrown={() => {
@@ -215,11 +226,11 @@ export function Table({ l, still, today, deal, onHeard, onHop, onShake, onHome }
       );
     case "end":
       // (Somebody else goes first next time.)
-      return <Crowned l={l} still={still} hats={hats} all={all} onAgain={() => start([...hats.slice(1), hats[0]!])} onHome={onHome} />;
+      return <Crowned l={l} still={still} hats={hats} all={all} onAgain={() => start([...hats.slice(1), hats[0]!], sitting.play)} onHome={onHome} />;
   }
 }
 
-/** The truths that went with it, each with its own punch line, and its whole story when it's tapped: "How does a marathon take 54 years?" */
+/** The truths that went with it, each with its own punch line, and its whole story when it's tapped. */
 function Truths({ claims, size, onOpen }: { claims: readonly Claim[]; size: number; onOpen(claim: Claim): void }) {
   return (
     <View style={{ marginTop: 8, gap: 7 }}>
@@ -238,8 +249,9 @@ function Truths({ claims, size, onOpen }: { claims: readonly Claim[]; size: numb
           <Text allowFontScaling={false} style={{ fontSize: 19, width: 26, textAlign: "center" }}>
             {c.emoji}
           </Text>
-          <Text maxFontSizeMultiplier={1.15} style={{ flex: 1, color: N.text, fontSize: size, lineHeight: Math.round(size * 1.31) }}>
-            {c.say} <Text style={{ color: N.link, fontWeight: "800" }}>How?{"\u00a0"}›</Text>
+          <Text maxFontSizeMultiplier={1.15} style={{ flex: 1, color: N.text2, fontSize: size, lineHeight: Math.round(size * 1.31) }}>
+            {c.say} <Text style={{ color: "#ffffff", fontWeight: "800" }}>{c.punch}</Text>
+            <Text style={{ color: N.link, fontWeight: "800" }}>{"\u00a0"}›</Text>
           </Text>
         </Pressable>
       ))}
@@ -247,8 +259,8 @@ function Truths({ claims, size, onOpen }: { claims: readonly Claim[]; size: numb
   );
 }
 
-/** Everybody picks a hat: tap one each, and whoever tapped first goes first. */
-function Hats({ l, still, all, onStart, onLeave }: { l: Layout; still: boolean; all: Hat[]; onStart(hats: Hat[]): void; onLeave(): void }) {
+/** Everybody picks a hat: tap one each, and whoever tapped first goes first. Then it's Oo's stories first, or only their own. */
+function Hats({ l, still, all, onStart, onLeave }: { l: Layout; still: boolean; all: Hat[]; onStart(hats: Hat[], play: Play): void; onLeave(): void }) {
   const loaded = useSciFi();
   const [picked, setPicked] = useState<Hat[]>(() => seats.filter((h) => all.some((x) => x.id === h.id)));
   const s = l.small;
@@ -258,7 +270,7 @@ function Hats({ l, still, all, onStart, onLeave }: { l: Layout; still: boolean; 
   const gap = 9;
   const w = (l.cw - 32 - gap * 3) / 4;
   const grid = top + size * 2.5 + (s ? 56 : 84);
-  const h = Math.min(96, (l.next.y - (s ? 26 : 50) - grid) / 3 - gap, w * 1.12);
+  const h = Math.min(96, (l.next.y - (s ? 44 : 60) - grid) / 3 - gap, w * 1.12);
   const short = PEOPLE.least - picked.length;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -299,14 +311,36 @@ function Hats({ l, still, all, onStart, onLeave }: { l: Layout; still: boolean; 
         })}
       </View>
       <Animated.View style={{ position: "absolute", left: l.left + 40, width: l.cw - 80, top: l.next.y, opacity: rise }}>
-        <GlassButton title={short > 0 ? `PICK ${short === PEOPLE.least ? "TWO OR MORE" : "ONE MORE"}` : `DEAL ${picked.length} OF US IN`} disabled={short > 0} onPress={() => onStart(picked)} />
+        <GlassButton title={short > 0 ? `PICK ${short === PEOPLE.least ? "TWO OR MORE" : "ONE MORE"}` : `DEAL ${picked.length} OF US IN`} disabled={short > 0} onPress={() => onStart(picked, "both")} />
       </Animated.View>
+      {short > 0 ? null : (
+        <Link l={l} title="Or only lies about ourselves" onPress={() => onStart(picked, "own")} />
+      )}
     </View>
   );
 }
 
-/** Whose turn it is: Oo stands there in their hat until the phone has reached them, with everybody's points underneath. */
-function Pass({ l, still, hats, all, who, first, news, turn, onReady, onOver, onFix, onLeave }: { l: Layout; still: boolean; hats: readonly Hat[]; all: readonly Score[]; who: number; first: boolean; /** Something new from this turn on. */ news: string | null; turn: string; onReady(): void; /** The table was left partway: it can start over. */ onOver?(): void; /** The last turn's count can be put right. */ onFix?(): void; onLeave(): void }) {
+/** The quieter thing to do, over the button. */
+function Link({ l, title, onPress }: { l: Layout; title: string; onPress(): void }) {
+  return (
+    <Pressable
+      onPress={() => {
+        feel.tap();
+        onPress();
+      }}
+      accessibilityRole="button"
+      hitSlop={8}
+      style={({ pressed }) => ({ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y - 36, height: 28, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
+    >
+      <Text maxFontSizeMultiplier={1.1} numberOfLines={1} style={{ color: N.link, fontSize: 15.5, fontWeight: "700" }}>
+        {title} ›
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Whose turn it is: Oo stands there in their hat until the phone has reached them, with everybody's points underneath, or, on the last lap, only what there is to win. */
+function Pass({ l, still, hats, all, who, first, news, dark, turn, onReady, onOver, onFix, onLeave }: { l: Layout; still: boolean; hats: readonly Hat[]; all: readonly Score[]; who: number; first: boolean; /** Something new from this turn on. */ news: string | null; /** The points are out of sight; how whoever's turn it is stands, if there's anything to say about it. */ dark?: "ahead" | "within reach" | null; turn: string; onReady(): void; /** The table was left partway: it can start over. */ onOver?(): void; /** The last turn's count can be put right. */ onFix?(): void; onLeave(): void }) {
   const loaded = useSciFi();
   const s = l.small;
   const hat = hats[who]!;
@@ -314,9 +348,13 @@ function Pass({ l, still, hats, all, who, first, news, turn, onReady, onOver, on
   const rest = useArrive(still, 420, 520);
   const bob = useFloat(still, 3200);
   const armed = useArmed("pass", 700);
+  // Starting over takes a second tap: it's right over the button everybody's thumb is after.
+  const [sure, setSure] = useState(false);
   const eye = s ? 70 : 92;
-  const board = first ? 0 : s ? 62 : 72;
+  const hidden = dark !== undefined;
+  const board = first || hidden ? 0 : s ? 62 : 72;
   const link = onOver || onFix ? 34 : 0;
+  const stake = dark === "ahead" ? "You’re in the lead. Don’t let on." : dark ? `Fool ${hats.length === 2 ? "the other one" : "everybody"}, and the lead is yours.` : null;
   const mid = l.top + (l.next.y - board - l.top) * 0.45;
   const name = Called(hat).toUpperCase();
   return (
@@ -336,11 +374,11 @@ function Pass({ l, still, hats, all, who, first, news, turn, onReady, onOver, on
       </Animated.View>
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: mid + eye * (0.86 + hangOf(hat.id)) + (s ? 8 : 16), alignItems: "center", opacity: rest }}>
         <BigType text={name} size={Math.min(s ? 38 : 46, (l.cw - 44) / wordWidth(name))} color={GOLD} />
-        <Text maxFontSizeMultiplier={1.1} style={[styles.quiet, { marginTop: s ? 7 : 12 }, news ? { color: "#ffffff" } : null]}>
-          {news ?? "Everybody else, no peeking."}
+        <Text maxFontSizeMultiplier={1.1} style={[styles.quiet, { marginTop: s ? 7 : 12 }, news ?? stake ? { color: "#ffffff" } : null]}>
+          {news ?? stake ?? "Everybody else, no peeking."}
         </Text>
       </Animated.View>
-      {first ? null : (
+      {first || hidden ? null : (
         <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 12, top: l.next.y - link - board - (s ? 8 : 18), opacity: rest }}>
           <Points hats={hats} all={all} now={who} width={l.cw - 24} small={s} />
         </Animated.View>
@@ -355,13 +393,7 @@ function Pass({ l, still, hats, all, who, first, news, turn, onReady, onOver, on
           }}
         />
       </Animated.View>
-      {link ? (
-        <Pressable onPress={onOver ?? onFix} accessibilityRole="button" hitSlop={8} style={({ pressed }) => ({ position: "absolute", left: l.left + 90, width: l.cw - 180, top: l.next.y - 38, height: 28, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
-          <Text maxFontSizeMultiplier={1.15} style={{ color: N.link, fontSize: 15.5, fontWeight: "700" }}>
-            {onOver ? "Start a new table" : "Fix the last count"}
-          </Text>
-        </Pressable>
-      ) : null}
+      {link && armed ? <Link l={l} title={onOver ? (sure ? "Tap again to start over" : "Start a new table") : "Fix the last count"} onPress={() => (onOver && !sure ? setSure(true) : (onOver ?? onFix)?.())} /> : null}
     </View>
   );
 }
