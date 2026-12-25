@@ -8,6 +8,7 @@ import { SmallPlanet, skinOf } from "./Planet";
 /** The next day's flight: its planet, the Big One at its end, and whether its day has begun (the last one landed past midnight). */
 export interface Next {
   planet: DayPlanet;
+  /** Its name; "Round two: …" for one you've met. */
   boss: string | null;
   today: boolean;
 }
@@ -25,7 +26,7 @@ export function Coming({ planet, boss, today, streak, small, left }: Next & { st
   const color = skinOf(planet.id).ring;
   const when = today ? "Today" : "Tomorrow";
   return (
-    <View accessible accessibilityLabel={`${when} is ${planet.name}${left ? `, in ${left}` : ""}. ${boss ? `The Big One: ${boss}.` : planet.rule} It would be day ${streak + 1} in a row.`}>
+    <View accessible accessibilityLabel={`${when} is ${planet.name}${left ? `, in ${left}` : ""}. ${boss ? `The Big One. ${boss}.` : planet.rule} It would be day ${streak + 1} in a row.`}>
       <Pane color={color} fill={NAVY} pad={0} depth={12} solid={0.94} radius={17}>
         <View style={{ height: small ? COMING_H.small : COMING_H.tall, flexDirection: "row", alignItems: "center", gap: 19, paddingLeft: 19, paddingRight: 13 }}>
           <SmallPlanet id={planet.id} size={small ? 30 : 34} />

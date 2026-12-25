@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILT_IN, flipped, storiesOf } from "../src/lib/troolies/deck";
+import { BUILT_IN, flipped, secondRound, storiesOf } from "../src/lib/troolies/deck";
 import { ROUTES, planetOf } from "../src/lib/troolies/days";
 import { EGGS_FROM, FIRST_DAY, FIRST_FLIGHT, dailyFlight, firstFlight, gently, known } from "../src/lib/troolies/flight";
 import { canRush } from "../src/lib/troolies/game";
@@ -17,13 +17,16 @@ function lines(s: Story): [string, string, number][] {
   if (s.kind === "trio" && s.setup !== undefined) all.push(["setup", s.setup, 44]);
   if (s.kind === "trio") s.says.forEach((x) => all.push(["statement", x.text, 72], ...(x.note === undefined ? [] : [["note", x.note, 60] as [string, string, number]])));
   if (s.kind === "boss") {
-    all.push(["intro", s.intro, 130], ["question for a friend", s.dare.ask, 150]);
+    all.push(["intro", s.intro, 130], ["question for a friend", s.dare.ask, 150], ["all three", s.won, 42]);
     for (const x of s.steps) all.push(["question", x.ask, 90], ["option", x.options[0], 34], ["option", x.options[1], 34], ["answer", x.because, 130]);
+    if (!s.first) all.push(...lines(secondRound(s)).map(([what, t, most]): [string, string, number] => [`second round's ${what}`, t, most]));
   }
   return all;
 }
 
 const stories = storiesOf(BUILT_IN);
+/** The Big Ones, as they're met first, and again. */
+const ROUNDS = [BUILT_IN.bosses, BUILT_IN.bosses.map(secondRound)];
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 /** Which stories break a rule, by name, so a failure says which one to fix. */
 const broken = (bad: (s: Story) => unknown) => stories.filter((s) => bad(s)).map((s) => s.id);
@@ -71,7 +74,7 @@ describe("Troolies' built-in stories", () => {
       expect(s.dare.ask, s.id).toMatch(/\?$/);
       expect(s.dare.ask.toLowerCase(), s.id).not.toContain(options[right].toLowerCase());
     }
-    expect(BUILT_IN.bosses.filter((s) => s.steps.length !== 3 || s.steps.some((x) => x.options.length !== 2 || x.options[0] === x.options[1] || ![0, 1].includes(x.right))).map((s) => s.id)).toEqual([]);
+    expect(ROUNDS.flat().filter((s) => s.steps.length !== 3 || s.steps.some((x) => x.options.length !== 2 || x.options[0] === x.options[1] || ![0, 1].includes(x.right))).map((s) => s.id)).toEqual([]);
     expect(canRush(BUILT_IN)).toBe(true);
   });
 
@@ -117,24 +120,37 @@ describe("Troolies' built-in stories", () => {
     const share = (n: number, of: number) => n / of;
     expect(share(BUILT_IN.claims.filter((s) => s.troo).length, BUILT_IN.claims.length)).toBeGreaterThan(0.4);
     expect(share(BUILT_IN.claims.filter((s) => s.troo).length, BUILT_IN.claims.length)).toBeLessThan(0.6);
-    const right = BUILT_IN.bosses.flatMap((s) => s.steps.map((x) => x.right));
-    expect(share(right.filter(Boolean).length, right.length)).toBeGreaterThan(0.35);
-    expect(share(right.filter(Boolean).length, right.length)).toBeLessThan(0.65);
+    for (const round of ROUNDS) {
+      const right = round.flatMap((s) => s.steps.map((x) => x.right));
+      expect(share(right.filter(Boolean).length, right.length)).toBeGreaterThan(0.35);
+      expect(share(right.filter(Boolean).length, right.length)).toBeLessThan(0.65);
+    }
   });
 
-  it("gives nothing away in how The Big One's answers look: their sides, their lengths, or a yes or no", () => {
+  it.each(ROUNDS.map((bosses, i) => ({ round: i + 1, bosses })))("gives nothing away in how The Big One's answers look: their sides, their lengths, or a yes or no (round $round)", ({ bosses }) => {
     // Three answers can fall left and right in eight ways, and each comes up about as often as the others.
-    const ways = BUILT_IN.bosses.map((s) => s.steps.map((x) => x.right).join(""));
+    const ways = bosses.map((s) => s.steps.map((x) => x.right).join(""));
     const each = Object.values(Object.groupBy(ways, (w) => w)).map((w) => w!.length);
     expect(each).toHaveLength(8);
     expect(Math.max(...each)).toBeLessThanOrEqual(BUILT_IN.bosses.length / 8 + 2);
-    const pairs = BUILT_IN.bosses.flatMap((s) => s.steps.map((x) => ({ yes: x.options[x.right], no: x.options[1 - x.right]! })));
+    const pairs = bosses.flatMap((s) => s.steps.map((x) => ({ yes: x.options[x.right], no: x.options[1 - x.right]! })));
     const uneven = pairs.filter((p) => p.yes.length !== p.no.length);
     const shorter = uneven.filter((p) => p.yes.length < p.no.length).length / uneven.length;
     expect(shorter).toBeGreaterThan(0.4);
     expect(shorter).toBeLessThan(0.6);
     const starting = (word: RegExp) => pairs.filter((p) => word.test(p.yes)).length;
     expect(Math.abs(starting(/^Yes\b/) - starting(/^No\b/))).toBeLessThanOrEqual(2);
+  });
+
+  it("has nothing in a Big One's second round word for word as it was in the first, nor its answers where they were", () => {
+    for (const s of BUILT_IN.bosses) {
+      const again = secondRound(s);
+      const said = (b: typeof s) => [b.intro, b.punch, b.story, ...b.steps.flatMap((x) => [x.ask, x.because])];
+      expect(said(again).filter((t) => said(s).includes(t)), s.id).toEqual([]);
+      expect(again.steps.map((x) => x.right).join(""), s.id).not.toBe(s.steps.map((x) => x.right).join(""));
+    }
+    // Every one has a line of its own for all three.
+    expect(new Set(BUILT_IN.bosses.map((s) => s.won)).size).toBe(BUILT_IN.bosses.length);
   });
 });
 

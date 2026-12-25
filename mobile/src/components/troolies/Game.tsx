@@ -41,7 +41,7 @@ type Place =
   | { name: "table" }
   /** `news`: how many stories about each topic are new to you. */
   | { name: "where"; news: Untold }
-  | { name: "sky" }
+  | { name: "sky"; /** The corner in front. */ to?: Topic }
   | { name: "looks" };
 
 /**
@@ -143,7 +143,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
     // (Dealing a flight is some work, and this is asked each time the screen is drawn.)
     if (!ahead.has(day)) {
       const end = dailyFlight(BUILT_IN, day, null, currentProgress().met).at(-1);
-      ahead.set(day, end?.kind === "boss" ? end.title : null);
+      ahead.set(day, end?.kind === "boss" ? (end.first ? `Round two: ${end.title}` : end.title) : null);
     }
     return { planet: planetOf(day), boss: ahead.get(day)!, today: day === today };
   };
@@ -247,7 +247,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
           }}
         />
       ) : place.name === "landing" ? (
-        <Landing l={l} still={still} run={place.run} before={place.before} progress={progress} again={place.again} coming={place.run.mode === "daily" ? coming(place.run.day) : null} onAgain={place.run.topic ? () => flyThere(place.run.topic!) : flyFree} onHunt={hunt} onLooks={looks} onHome={home} />
+        <Landing l={l} still={still} run={place.run} before={place.before} progress={progress} again={place.again} coming={place.run.mode === "daily" ? coming(place.run.day) : null} onAgain={place.run.topic ? () => flyThere(place.run.topic!) : flyFree} stories={storiesOf(deck)} onHunt={hunt} onLooks={looks} onSky={(to) => go({ name: "sky", to })} onHome={home} />
       ) : place.name === "rush" ? (
         <Rush
           l={l}
@@ -292,7 +292,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
       ) : place.name === "looks" ? (
         <Looks l={l} still={still} progress={progress} today={today} onHunt={hunt} onWear={wear} onSeen={() => keepProgress((p) => (p.seen === p.looks.length ? p : { ...p, seen: p.looks.length }))} onHome={home} />
       ) : (
-        <MySky l={l} still={still} stories={storiesOf(deck)} progress={progress} whose={whose} onHome={home} onFly={flyTo} onFlyThere={flyThere} />
+        <MySky l={l} still={still} stories={storiesOf(deck)} progress={progress} to={place.to} whose={whose} onHome={home} onFly={flyTo} onFlyThere={flyThere} />
       )}
     </Act>
   );

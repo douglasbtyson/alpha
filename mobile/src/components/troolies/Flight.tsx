@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { ruleAt } from "../../lib/troolies/days";
-import { gotYouOn, isRematch } from "../../lib/troolies/flight";
+import { isRematch, lastTime } from "../../lib/troolies/flight";
 import { SCORE, afterAnswer, answer, ask, blown, boom, canAsk, canStar, darkness, homeUnused, isDark, isStarred, landed, lastStar, lockIn, multiplier, spheresLit, starWas, starWorth, tipOn, withStar, type Outcome, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { newLooks } from "../../lib/troolies/looks";
@@ -159,7 +159,7 @@ export function Flight({
   // Whether it's a rematch, and when it got you ("on Dec 28"): settled as you get here, before your answer changes what's kept.
   const again = useMemo(() => {
     const met = story && currentProgress().met[story.id];
-    return met && isRematch(met, run.day) ? gotYouOn(met.last, run.day) : null;
+    return met && isRematch(met, run.day) ? lastTime(met.last, run.day) : null;
   }, [story, run.day]);
   const starred = isStarred(run);
   const claims = run.stops.slice(0, run.at).filter((s) => s.kind === "claim").length;

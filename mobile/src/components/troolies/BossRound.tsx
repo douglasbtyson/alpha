@@ -5,7 +5,7 @@ import { mix, withAlpha } from "../../lib/glass";
 import { seeded } from "../../lib/stars";
 import { planetOf } from "../../lib/troolies/days";
 import { BUILT_IN } from "../../lib/troolies/deck";
-import { dayOf } from "../../lib/troolies/flight";
+import { dayOf, lastTime } from "../../lib/troolies/flight";
 import { SCORE, bombPays, isDark, multiplier } from "../../lib/troolies/game";
 import { bossSpots } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
@@ -53,6 +53,9 @@ const LAST = SCORE.bossAsks - 1;
  * now for a sure thing, or go for one more, worth half as much again, and a dud if it's wrong. With a miss behind you
  * it's your last chance: right, and you get the bomb after all. If it gets away, its true story is
  * still told.
+ *
+ * One you've met before is back for its second round, with three other questions about the same story;
+ * and if you cracked it then, with bandages on.
  */
 export function BossRound({ story, l, still, hint, last, part, heat, planet, dark, onAnswer, onBoom, onShake, onDone }: RoundProps<Boss>) {
   const loaded = useSciFi();
@@ -76,6 +79,12 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
   // The bomb's thrown without the last question.
   const [early, setEarly] = useState(false);
   const [stamps] = useState(() => [nextOf("solved"), nextOf("away")] as const);
+  // How the first round went, when this is the second.
+  const [before] = useState(() => {
+    const met = story.first && currentProgress().met[story.id];
+    return met ? { cracked: met.ok > 0 && !met.won, when: lastTime(met.last, dayOf(new Date())) } : null;
+  });
+  const name = story.first ? "ROUND TWO" : "THE BIG ONE";
   const hits = marks.filter(Boolean).length;
   const cracked = early || marks[LAST] === true;
   /** The first two were both right: the bomb's there for the taking while the last question is asked. */
@@ -260,7 +269,11 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
     };
   }, [phase, l, at.x, at.y, at.last.x, at.last.y, jolt, float, lunge, final, leave, fold, held, lean, dock, ball.gone]);
 
-  if (phase === "over")
+  // (Settled as it ends, not each time the screen is drawn: its lines take turns.)
+  const over = phase === "over";
+  const word = useMemo(() => (over ? howItWent({ story, hits, early, cracked, dud, lost: before?.cracked === false }) : ""), [over]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (over)
     return (
       <Reveal
         l={l}
@@ -269,7 +282,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
         about={{ text: story.title }}
         stamp={stamps[cracked ? 0 : 1]}
         ok={cracked}
-        word={howItWent({ hits, early, cracked, dud })}
+        word={word}
         points={earned}
         extra={cracked && firstOne ? (size) => <NowAPlanet size={size} /> : undefined}
         more={early ? { title: "The one you skipped", body: (size) => <Skipped q={story.steps[LAST]!} size={size} /> } : undefined}
@@ -292,7 +305,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
       )}
       {sky.dark && words ? <Lamp l={l} y={top} h={Math.max(120, tall)} /> : null}
       <Animated.View pointerEvents="none" style={[{ position: "absolute", left: orb.x - at.size / 2, top: orb.y - at.size / 2 }, parts.planet]}>
-        <Whopper size={at.size} story={story} hits={hits} flash={flash} burst={phase === "boom" ? leave : null} shaking={bomb} still={still} seed={story.id.length * 7 + story.title.length} />
+        <Whopper size={at.size} story={story} hits={hits} flash={flash} burst={phase === "boom" ? leave : null} shaking={bomb} still={still} seed={story.id.length * 7 + story.title.length + (story.first ? 3 : 0)} patched={before?.cracked} />
       </Animated.View>
       {/* (In front of the planet's ring; and up out of the way when the planet comes to the middle, larger.) */}
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: oo.x, top: oo.y, width: ooWidth(eye), transform: [{ translateY: from01(final, 0, l.small ? -14 : -30) }] }}>
@@ -305,7 +318,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
             <Pane color={N.hue.rose} pad={0} solid={0.84}>
               {q ? (
                 <View style={{ padding: l.small ? 14 : 18 }}>
-                  <Head marks={marks} step={step} title={step < LAST ? "THE BIG ONE" : offered ? "TRUTH BOMB ARMED" : "THIS ONE DECIDES"} gold={offered} loaded={loaded} />
+                  <Head marks={marks} step={step} title={step < LAST ? name : offered ? "TRUTH BOMB ARMED" : "THIS ONE DECIDES"} gold={offered} loaded={loaded} />
                   <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityRole="header" style={[styles.ask, l.small ? { fontSize: 18.5, lineHeight: 24 } : null]}>
                     {q.ask}
                   </Text>
@@ -323,7 +336,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
                   indicatorStyle="white"
                 >
                   <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4)]}>
-                    THE BIG ONE
+                    {name}
                   </Text>
                   <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityRole="header" style={[styles.title, l.small ? { fontSize: 23, lineHeight: 28 } : null]}>
                     {story.title}
@@ -332,7 +345,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
                     {story.intro}
                   </Text>
                   <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.rule}>
-                    Three questions to crack it open.
+                    {before ? `${before.cracked ? "You cracked it" : "It got away"} ${before.when}. Three new questions.` : "Three questions to crack it open."}
                   </Text>
                 </ScrollView>
               )}
@@ -423,13 +436,13 @@ const GAP = 12;
 /** How long Oo's beams burn before the planet gives (ms). */
 const BEAM_MS = 310;
 
-/** A line on how it went, with what it all paid right after it. */
-function howItWent({ hits, early, cracked, dud }: { hits: number; early: boolean; cracked: boolean; dud: boolean }): string {
-  if (early) return "Took the sure thing. Boom.";
-  if (dud) return "One too many: the bomb was a dud. You keep";
-  if (!cracked) return "It got away. Its true story didn’t.";
-  if (hits === SCORE.bossAsks) return "All three. It never had a chance.";
-  return hits === 1 ? "Down to your last throw. What a save." : "Cracked it at the last second.";
+/** A line on how it went, with what it all paid right after it. `lost`: it had gotten away the first time. */
+function howItWent({ story, hits, early, cracked, dud, lost }: { story: Boss; hits: number; early: boolean; cracked: boolean; dud: boolean; lost: boolean }): string {
+  if (early) return nextOf("sure");
+  if (dud) return nextOf("dud");
+  if (!cracked) return nextOf("loose");
+  if (hits === SCORE.bossAsks) return story.first ? nextOf(lost ? "wonBack" : "twice") : story.won;
+  return nextOf(hits === 1 ? "saved" : "late");
 }
 
 /** What the last question was, and its answer, for whoever threw the bomb instead: the true story leaves none of it out. */
@@ -557,7 +570,7 @@ function Armed({ l, loaded, still, dud, onTake }: { l: RoundProps<Boss>["l"]; lo
 /** What's at stake with this question, and which one it is: a light for each, gold where you hit it and violet where it threw you off. */
 function Head({ marks, step, title, gold, loaded }: { marks: readonly boolean[]; step: number; title: string; gold: boolean; loaded: boolean }) {
   return (
-    <View accessible accessibilityLabel={`${title === "THE BIG ONE" ? "The Big One" : title === "TRUTH BOMB ARMED" ? "The truth bomb is armed" : "This one decides"}. Question ${step + 1} of ${SCORE.bossAsks}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+    <View accessible accessibilityLabel={`${title === "THE BIG ONE" ? "The Big One" : title === "ROUND TWO" ? "Round two" : title === "TRUTH BOMB ARMED" ? "The truth bomb is armed" : "This one decides"}. Question ${step + 1} of ${SCORE.bossAsks}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
       <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4), { marginBottom: 0 }, gold ? { color: GOLD } : null]}>
         {title}
       </Text>
@@ -633,9 +646,9 @@ function Hit({ x, y, reach, still }: { x: number; y: number; reach: number; stil
 /**
  * The huge planet: a crust of what everyone gets wrong, ringed, and lit from behind like an eclipse, with
  * the truth shut up inside: a golden light, brighter with each crack. `burst` (0 to 1): the crust flying
- * off, and what was in it hanging there in its own light.
+ * off, and what was in it hanging there in its own light. `patched`: it has been cracked before.
  */
-function Whopper({ size, story, hits, flash, burst, shaking, still, seed }: { size: number; story: Boss; hits: number; flash: Animated.Value; burst: Animated.Value | null; shaking: boolean; still: boolean; seed: number }) {
+function Whopper({ size, story, hits, flash, burst, shaking, still, seed, patched }: { size: number; story: Boss; hits: number; flash: Animated.Value; burst: Animated.Value | null; shaking: boolean; still: boolean; seed: number; patched?: boolean }) {
   const cracks = useMemo(() => makeCracks(size, seed), [size, seed]);
   const shiver = useShiver(still || burst ? 0 : shaking ? 3.4 : hits * 0.9, shaking ? 40 : 900 - hits * 200);
   const skin = skinOf("big");
@@ -646,7 +659,7 @@ function Whopper({ size, story, hits, flash, burst, shaking, still, seed }: { si
       <Animated.View style={[StyleSheet.absoluteFill, shell]}>
         <Corona size={size} still={still} />
         <Ring size={size} skin={skin} />
-        <Globe size={size} skin={skin} still={still} edge={`, 0px 0px ${Math.round(size * 0.14)}px ${withAlpha(N.hue.rose, 0.9)}`} />
+        <Globe size={size} skin={skin} still={still} patched={patched} edge={`, 0px 0px ${Math.round(size * 0.14)}px ${withAlpha(N.hue.rose, 0.9)}`} />
         {/* Light from inside, brighter with each crack. */}
         <View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, opacity: Math.min(1, 0.6 + hits * 0.2), backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha("#fff1b8", 0.95)} 0%, ${withAlpha("#ffc27a", 0.62)} 20%, ${withAlpha("#ff8f6b", 0)} ${46 + hits * 9}%)` }]} />
       </Animated.View>

@@ -1,23 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Pressable, Share, StyleSheet, Text, View, type HostInstance, type ScrollViewInstance } from "react-native";
+import { Animated, Easing, Pressable, Share, StyleSheet, Text, View, type HostInstance, type ScrollViewInstance } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
+import { FIGURES, drewOn, saidOf, starsIn, type Drew } from "../../lib/troolies/figures";
 import { SCORE, finalScore, inARow, perfect, spheresLit, verdictOn, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { lookProgress, newLooks, nextLook, toEarn } from "../../lib/troolies/looks";
 import { rankOf, streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas, flightText } from "../../lib/troolies/share";
-import { asSentence, headlineOf, type Story, type Trick } from "../../lib/troolies/types";
+import { TOPICS } from "../../lib/troolies/tricks";
+import { asSentence, headlineOf, type Story, type Topic, type Trick } from "../../lib/troolies/types";
 import { ACT } from "./Act";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { COMING_H, Coming, type Next } from "./Coming";
+import { CLOUD, Drawing } from "./Drawing";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
 import { Close } from "./Hud";
 import { HuntPill } from "./HuntPill";
 import { GOLD, LOCKED, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, ball, burnt, girth, glowText, numerals, sciFi } from "./look";
-import { bounce, from01, useArrive, useLater, useRolling } from "./motion";
+import { bounce, from01, glide, useArrive, useLater, useRolling } from "./motion";
 import { Dots, NewLooks } from "./NewLooks";
 import { Oo, ooWidth, upOf } from "./Oo";
 import { Pilot } from "./Pilot";
@@ -37,8 +40,8 @@ const CLOSE = 0.12;
  * The landing: how the flight went, and why to fly again. Oo comes down on the word over it all, and
  * takes a bow after a perfect flight. The lights still on pay out one by one and the score settles,
  * with the one thing most worth saying about it under it; then the pictures of what you flew past, with
- * the ones that fooled you marked, what Oo has new to wear, your rank, the look Oo is nearest to (with a
- * hunt for what it takes), and every story to read again. With no light left it's a crash. The buttons
+ * the ones that fooled you marked, what Oo has new to wear, or how much further a picture in My Sky has
+ * come, your rank, the look Oo is nearest to (with a hunt for what it takes), and every story to read again. With no light left it's a crash. The buttons
  * stay put along the bottom, and after a day's flight tomorrow's planet over them: that one ends at home,
  * where tomorrow's is waiting, and a free one can go straight on to another.
  */
@@ -50,9 +53,11 @@ export function Landing({
   progress,
   again,
   coming,
+  stories,
   onAgain,
   onHunt,
   onLooks,
+  onSky,
   onHome,
 }: {
   l: Layout;
@@ -64,10 +69,14 @@ export function Landing({
   again?: boolean;
   /** After a day's flight, the next one. */
   coming: Next | null;
+  /** All there are: the stars in My Sky. */
+  stories: readonly Story[];
   onAgain(): void;
   /** Off after one more lie of a kind; null when there's none to find. */
   onHunt(trick: Trick): (() => void) | null;
   onLooks(): void;
+  /** To My Sky, with this corner of it in front. */
+  onSky(topic: Topic): void;
   onHome(): void;
 }) {
   const loaded = useSciFi();
@@ -92,6 +101,7 @@ export function Landing({
   const here = useArrive(still, ACT.inMs, 300);
   const streak = streakNow(progress, run.day);
   const looks = useMemo(() => newLooks(before, progress), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const drew = useMemo(() => (looks.length ? null : drewOn(stories, progress.met, run.marks)), []); // eslint-disable-line react-hooks/exhaustive-deps
   const seen = useRef(false);
   // A picture tapped goes down to its story, open.
   const page = useRef<ScrollViewInstance>(null);
@@ -205,6 +215,7 @@ export function Landing({
           </View>
           <View style={{ marginTop: 18, gap: 18 }}>
             {looks.length ? <NewLooks looks={looks} first={!before.looks.length} still={still} delay={PAY.first + lit * PAY.apart + 900} onAll={onLooks} /> : null}
+            {drew ? <Drawn {...drew} still={still} delay={PAY.first + lit * PAY.apart + 900} onOpen={() => onSky(drew.topic)} /> : null}
             <RankBar points={progress.points} from={before.points} width={wide} still={still} delay={PAY.first + lit * PAY.apart + 500} />
           </View>
           <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" style={[sciFi(loaded, 1.2), styles.section]}>
@@ -285,6 +296,71 @@ function Past({ story, ok, size, onPress }: { story: Story; ok: boolean; size: n
       {ok ? null : (
         <GotYou style={{ right: -4, top: -5 }} />
       )}
+    </Pressable>
+  );
+}
+
+/** A picture from My Sky on the landing: how far it reaches from its middle (points), and how long the new part takes to be drawn (ms). */
+const DRAWN = { unit: 35, ms: 1300 };
+
+/** A picture in My Sky that got somewhere on this flight: the new part is drawn as you watch. Tap it to see it up there. */
+function Drawn({ topic, was, now, all, still, delay, onOpen }: Drew & { still: boolean; delay: number; onOpen(): void }) {
+  const loaded = useSciFi();
+  const pen = useRef(still ? null : new Animated.Value(0)).current;
+  useEffect(() => {
+    if (pen) glide(pen, 1, DRAWN.ms, Easing.inOut(Easing.quad), delay).start();
+  }, [pen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const whole = now >= all;
+  const color = whole ? GOLD : mix(CLOUD[topic], "#ffffff", 0.25);
+  const said = saidOf(FIGURES[topic], now, all);
+  const { unit } = DRAWN;
+  const stars = starsIn(topic, all);
+  const dot = Math.max(1.4, Math.min(2.4, stars.apart * unit * 0.42));
+  // Finished: it gets a burst of its own once the last line is in.
+  const [done, setDone] = useState(false);
+  const later = useLater();
+  useEffect(() => {
+    if (whole && !still) later(() => setDone(true), delay + DRAWN.ms);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Pressable
+      onPress={() => {
+        feel.tap();
+        onOpen();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={`My Sky. ${said} ${now} of ${all} stories about ${TOPICS[topic].name} uncovered.`}
+      accessibilityHint="Opens My Sky"
+      style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
+    >
+      <Pane color={color} pad={0} depth={18}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 16, paddingLeft: 14, paddingRight: 15, paddingVertical: 9 }}>
+          <View style={{ width: unit * 2, height: unit * 2 }}>
+            <Drawing topic={topic} share={now / all} was={was / all} x={unit} y={unit} unit={unit} pen={pen} />
+            {stars.at.slice(0, now).map(([x, y], i) => {
+              const size = i < was ? dot : dot + 1.6;
+              return <View key={i} style={{ position: "absolute", left: unit + x * unit - size / 2, top: unit - y * unit - size / 2, width: size, height: size, borderRadius: size / 2, backgroundColor: i < was ? withAlpha("#dbe4ff", 0.75) : "#ffffff" }} />;
+            })}
+            {done ? <Burst x={unit} y={unit} reach={unit * 2} color={GOLD} count={16} rings={1} still={still} seed={all} ms={900} /> : null}
+          </View>
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
+              <Text maxFontSizeMultiplier={1.1} style={[sciFi(loaded, 1.2), { color, fontSize: 11.5 }]}>
+                MY SKY
+              </Text>
+              <Text maxFontSizeMultiplier={1.15} style={{ color: N.link, fontSize: 14, fontWeight: "600" }}>
+                See it ›
+              </Text>
+            </View>
+            <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.cardTitle, { marginTop: 4 }]}>
+              {said}
+            </Text>
+            <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.text2, fontSize: 14, lineHeight: 19, marginTop: 3 }}>
+              {TOPICS[topic].sky}: {now} of {all} uncovered
+            </Text>
+          </View>
+        </View>
+      </Pane>
     </Pressable>
   );
 }

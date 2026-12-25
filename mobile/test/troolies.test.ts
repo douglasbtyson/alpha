@@ -1,19 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { BUILT_IN, flipped, storiesOf, storyOf, toldAs, withKinds } from "../src/lib/troolies/deck";
+import { BUILT_IN, flipped, secondRound, storiesOf, storyOf, tellingOf, toldAs, withKinds } from "../src/lib/troolies/deck";
 import { fibsOf } from "../src/lib/troolies/fib";
 import { DAY_PLANETS, ROUTE, ROUTES, dayNamed, planetBy, planetOf, planetsSeen, ruleAt, ruleFor, stopsOf, type PlanetId } from "../src/lib/troolies/days";
 import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/lines";
-import { AHEAD, EGGS_FROM, FIRST_DAY, KEEP, REMATCH_FROM, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, gotYouOn, inPlayOrder, inSeason, isRematch, known, monthOf, nextFlight, numberTold, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, withRematch, type Untold, type Met } from "../src/lib/troolies/flight";
+import { AHEAD, EGGS_FROM, FIRST_DAY, KEEP, REMATCH_FROM, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, known, monthOf, nextFlight, numberTold, quarry, rushClaims, lastTime, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, withRematch, type Untold, type Met } from "../src/lib/troolies/flight";
 import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, bombPays, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
+import { starsIn } from "../src/lib/troolies/figures";
 import { bossSpots, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, NOTE, noteSize, PRINT, SHOT, wordWidth } from "../src/lib/troolies/layout";
 import { FLY, appOpacity, appScale, cameFrom, cardGrew, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, titleAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
 import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
 import { EMPTY, afterFlight, afterRush, afterStop, givenUp, gridOf, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen, type Progress } from "../src/lib/troolies/progress";
 import { answerText, askText, commas, dareOf, flightText, rushText } from "../src/lib/troolies/share";
-import { GLOBE, NEAR_AT, WARP, constellation, cornerOf, cornerPose, flickSide, flickUp, labeledYears, leanOf, makeShards, makeShells, nearness, outOfStep, overTurn, pointsPerYear, starAt, starNear, starSpot, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
+import { GLOBE, NEAR_AT, WARP, cornerOf, cornerPose, flickSide, flickUp, labeledYears, leanOf, makeShards, makeShells, nearness, outOfStep, overTurn, pointsPerYear, starAt, starNear, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
 import { DAY_LINES, TAGLINES, tagline } from "../src/lib/troolies/taglines";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
-import { headlineOf, type Claim, type Deck, type Story, type Trio } from "../src/lib/troolies/types";
+import { headlineOf, type Boss, type Claim, type Deck, type Story, type Trio } from "../src/lib/troolies/types";
 import { seeded } from "../src/lib/stars";
 
 const src = { name: "S", url: "https://s.example/a" };
@@ -21,12 +22,13 @@ const told = (id: string) => ({ id, emoji: "🦈", topic: "nature" as const, pun
 const claim = (i: number, over: Partial<Claim> = {}): Omit<Claim, "kind"> => ({ ...told(`c${i}`), say: `Claim ${i}.`, troo: i % 2 === 0, level: ((i % 3) + 1) as 1 | 2 | 3, ...(i % 2 ? { trick: "madeup" as const } : {}), ...over });
 const trio = (i: number): Omit<Trio, "kind"> => ({ ...told(`t${i}`), title: `Trio ${i}`, says: [{ text: "a" }, { text: "b", lie: true }, { text: "c" }], trick: "old", level: 2 });
 const many = <T>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
+const asks = (ask: string) => many(3, () => ({ ask, options: ["x", "y"], right: 1, because: "z" })) as unknown as Boss["steps"];
 const deck: Deck = withKinds({
   claims: [...many(26, (i) => claim(i)), ...many(12, (i) => claim(60 + i, { fib: { say: "One [a] and [b|c] and [d]." } })), claim(90, { months: [12] }), claim(91, { months: [12] }), claim(92, { months: [10] })],
   trios: many(20, trio),
   warps: many(12, (i) => ({ ...told(`w${i}`), say: "When?", year: 1990, from: 1950, to: 2026 })),
   guesses: many(12, (i) => ({ ...told(`g${i}`), say: "How many?", n: 300, unit: "things", from: 1, to: 10_000 })),
-  bosses: many(12, (i) => ({ ...told(`b${i}`), title: `Boss ${i}`, intro: "I.", dare: { at: 1, ask: "Which?" }, steps: many(3, () => ({ ask: "?", options: ["x", "y"], right: 1, because: "z" })) as never })),
+  bosses: many(12, (i) => ({ ...told(`b${i}`), title: `Boss ${i}`, intro: "I.", dare: { at: 1, ask: "Which?" }, steps: asks("?"), won: "W.", again: { intro: "Again.", steps: asks("Again?"), punch: "P2.", story: "The rest of it." } })),
 });
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const kindsOf = (stops: readonly { kind: string }[]) => stops.map((s) => s.kind);
@@ -155,9 +157,9 @@ describe("picking a Troolies flight", () => {
       // One you've met on the flight itself stays where it is.
       expect(dailyFlight(deck, day, null, { [had.id]: { n: 1, ok: 1, last: day } })).toEqual(plain);
     }
-    // With everything met, the day's own come around again.
+    // With everything met, the day's own come around again (The Big One with its second round).
     const all = Object.fromEntries(storiesOf(deck).map((s) => [s.id, { n: 1, ok: 1, last: "2027-01-02" }]));
-    expect(dailyFlight(deck, day, null, all)).toEqual(plain);
+    expect(dailyFlight(deck, day, null, all)).toEqual(plain.map((s) => (s.kind === "boss" ? secondRound(s) : s)));
   });
   it("has a first-ever flight open with a Troo or Lie, whatever the day's route", () => {
     const a = dailyFlight(deck, "2027-01-05");
@@ -254,7 +256,30 @@ describe("picking a Troolies flight", () => {
     // The week's news and the season's stories keep their seats.
     const all = stops.map((s) => (s.kind === "claim" ? { ...s, fresh: true } : s));
     expect(on(met, REMATCH_FROM, all)).toEqual(all);
-    expect([gotYouOn("2027-01-19", day), gotYouOn("2026-12-28", day)]).toEqual(["yesterday", "on Dec 28"]);
+    expect([lastTime(day, day), lastTime("2027-01-19", day), lastTime("2026-12-28", day)]).toEqual(["earlier today", "yesterday", "on Dec 28"]);
+  });
+  it("has a Big One you've met come around with its second round, and then with its first again", () => {
+    const day = "2027-02-10";
+    const [had] = dailyFlight(deck, day).filter((s): s is Boss => s.kind === "boss");
+    expect(had!.first).toBeUndefined();
+    const on = (n: number, last: string) => dailyFlight(deck, day, null, { ...Object.fromEntries(deck.bosses.map((s) => [s.id, { n, ok: 0, last }])) }).find((s): s is Boss => s.kind === "boss")!;
+    const again = on(1, "2027-01-10");
+    expect(again).toMatchObject({ intro: "Again.", punch: "P2.", first: { intro: "I." } });
+    expect(again.steps[0].ask).toBe("Again?");
+    expect(on(2, "2027-01-10").first).toBeUndefined();
+    // Met on the day itself, it stays as it was while the day's flight is flown.
+    expect(on(1, day).first).toBeUndefined();
+    // On a free flight, too, wherever it goes.
+    const met = Object.fromEntries(deck.bosses.map((s) => [s.id, { n: 1, ok: 1, last: "2027-01-10" }]));
+    const how = { met, month: 2, rand: seeded(5) };
+    const free = freeFlight(deck, { ...how, day });
+    expect((free.at(-1) as Boss).first).toBeDefined();
+    expect((steered(free, deck, "nature", how).at(-1) as Boss).first).toBeDefined();
+    // It's kept as it was told, for a flight left partway; and a friend gets the first round's best question either way.
+    expect(toldAs(tellingOf(again), (id) => storyOf(deck, id))).toEqual(again);
+    expect(toldAs(tellingOf(had!), (id) => storyOf(deck, id))).toEqual(had);
+    expect(askText(again)).toBe(askText(again.first!));
+    expect(answerText(again)).toBe(answerText(again.first!));
   });
   it("takes you to a hidden star's story: on this week's flights if it's there, else on a free one with it on board", () => {
     const today = "2027-01-05";
@@ -1194,21 +1219,18 @@ describe("Troolies' sky", () => {
     expect(labeledYears(1901, 2000)).toEqual([1920, 1940, 1960, 1980, 2000]);
   });
   it("lays each topic's corner flat on the globe, and finds the star you tap", () => {
-    const stars = TOPIC_IDS.flatMap((topic) => many(32, (i) => ({ topic, i, corner: cornerOf(topic), spot: starSpot(i, 32) })));
+    const stars = TOPIC_IDS.flatMap((topic) => starsIn(topic, 32).at.map(([x, y], i) => ({ topic, i, corner: cornerOf(topic), spot: { u: x * GLOBE.wide, v: y * GLOBE.wide } })));
     // The patch's own math agrees with where the star really is on the sphere, near the middle of its corner.
     const onSphere = (lon: number, lat: number, yaw: number) => {
       const around = Math.cos(lat) * Math.cos(lon + yaw);
       return { x: Math.cos(lat) * Math.sin(lon + yaw), y: -(Math.sin(lat) * Math.cos(GLOBE.tilt) - around * Math.sin(GLOBE.tilt)) };
     };
-    for (const s of stars.filter((q) => q.i < 12))
+    for (const s of stars.filter((q) => Math.hypot(q.spot.u, q.spot.v) < 0.3))
       for (const yaw of [-0.5, 0, 0.7]) {
         const flat = starAt(s.corner, s.spot, yaw - s.corner.lon);
         const real = onSphere(s.corner.lon + s.spot.u / Math.cos(s.corner.lat), s.corner.lat + s.spot.v, yaw - s.corner.lon);
         expect(Math.hypot(flat.x - real.x, flat.y - real.y)).toBeLessThan(0.075);
       }
-    // No two stars of a corner on top of each other, and no corner running into the next.
-    for (let a = 0; a < 32; a++) for (let b = a + 1; b < 32; b++) expect(Math.hypot(starSpot(a, 32).u - starSpot(b, 32).u, starSpot(a, 32).v - starSpot(b, 32).v)).toBeGreaterThan(0.055);
-    expect(Math.hypot(starSpot(59, 60).u, starSpot(59, 60).v)).toBeLessThanOrEqual(GLOBE.wide);
     const it = stars[42]!;
     const yaw = 0.2 - it.corner.lon;
     const p = starAt(it.corner, it.spot, yaw);
@@ -1224,9 +1246,6 @@ describe("Troolies' sky", () => {
       expect(cornerPose(cornerOf(topic), t * Math.PI * 2).x).toBeCloseTo(0);
       expect(cornerPose(cornerOf(topic), t * Math.PI * 2).z).toBeGreaterThan(0.6);
     }
-    const lines = constellation(many(6, (i) => starSpot(i, 6)));
-    expect(lines).toHaveLength(5);
-    expect(lines.every((x) => x.a < x.b)).toBe(true);
   });
   it("bursts evenly all around", () => {
     const shards = makeShards(16, 5);

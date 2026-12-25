@@ -49,6 +49,19 @@ export const LINES = {
   /** The Big One: about the planet, never its story, which may be true, or still a mystery. */
   solved: ["CRACKED IT", "KABOOM", "DIRECT HIT", "BIG ONE DOWN", "WHAT A SHOT"],
   away: ["GOT AWAY", "IT ESCAPED", "FLEW OFF", "SLIPPERY ONE", "NEXT TIME"],
+  /**
+   * How it went, with what it paid right after it. All three in its first round has a line of each story's
+   * own (`won`); in its second, these: cracked both times, or only now. The bomb thrown without the last
+   * question; the last question wrong, with the bomb in hand; got away; and saved by the last throw, with
+   * one hit, or two.
+   */
+  twice: ["All three. Both rounds are yours.", "All three. Same planet, same winner.", "All three. You were listening!", "All three. It should have stayed home."],
+  wonBack: ["All three. It doesn’t get away twice.", "All three. Now that’s a comeback.", "All three. It never saw you coming."],
+  sure: ["Took the sure thing. Boom.", "No need to be greedy. Boom.", "A bomb in the hand. Boom."],
+  dud: ["One too many: the bomb was a dud. You keep", "So close. The bomb fizzled out. You keep", "Pfft went the bomb. You keep"],
+  loose: ["It got away. Its true story didn’t.", "It’s out there. But now you know its story.", "Gone. It left its true story behind."],
+  saved: ["Down to your last throw. What a save.", "One chance left, and you took it."],
+  late: ["Cracked it at the last second.", "Made it wait. Cracked it anyway."],
 } as const satisfies Record<string, readonly string[]>;
 
 export type LineKind = keyof typeof LINES;

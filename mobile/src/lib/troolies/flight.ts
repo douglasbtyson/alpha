@@ -5,11 +5,11 @@
  */
 import { seeded } from "../stars";
 import { DAY_PLANETS, EGG_FOR, ROUTE, planetOf, planetsSeen, routeOf, stopsOf, weekday, type PlanetId } from "./days";
-import { flipped, storiesOf, storyOf } from "./deck";
+import { flipped, secondRound, storiesOf, storyOf } from "./deck";
 import { toldBy } from "./eggs";
 import { fibsOf } from "./fib";
 import { TOPIC_IDS } from "./tricks";
-import type { Claim, Deck, Eggs, Guess, StopKind, Story, Topic, Trick, Trio } from "./types";
+import type { Boss, Claim, Deck, Eggs, Guess, StopKind, Story, Topic, Trick, Trio } from "./types";
 
 /** The day of the first flight: Christmas Eve 2026. */
 export const FIRST_DAY = "2026-12-24";
@@ -209,6 +209,9 @@ export function isNew(s: { id: string }, met: Record<string, Met | undefined>, d
   return !m || m.last >= day || daysBetween(m.last, day) > AGAIN_DAYS;
 }
 
+/** A Big One you've met `times` times: every other time, it's its second round. */
+const roundOf = (s: Boss, times: number): Boss => (times % 2 === 1 ? secondRound(s) : s);
+
 /** The days a kind of stop may be one for the time of year, so a flight has one or two at most: every other day a claim, every third day each of the rest. */
 const SEASON: Record<StopKind, (n: number) => boolean> = {
   claim: (n) => n % 2 === 0,
@@ -232,7 +235,7 @@ const isChristmas = (day: string) => day.endsWith("-12-24") || day.endsWith("-12
  * Ballpark never flies with the story its number comes from, nor a Chicken or Egg with one that tells
  * its years, and a story that can be told as a Fix the Fib has its day as one, never as a Troo or Lie.
  * Once every Troo or Lie has had its day, they come around again told the other way around, and so on,
- * every other time.
+ * every other time; and a Big One you've met comes around with its second round.
  */
 export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims" | "trios"> | null, met: Record<string, Met | undefined> = {}): Story[] {
   const n = flightNumber(day) - 1;
@@ -281,7 +284,7 @@ export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims"
   if (newTrio && trios.length) trios[0] = newTrio;
   const fibs = turn(fibsOf(deck), "fib");
   const warps = turn(deck.warps, "warp");
-  const bosses = turn(deck.bosses, "boss");
+  const bosses = turn(deck.bosses, "boss").map((s) => roundOf(s, times(s)));
   const others = [...claims, ...fibs, ...trios, ...warps, ...bosses];
   const guesses = turn(deck.guesses, "guess", undefined, apartFrom(others));
   return routed(
@@ -380,8 +383,11 @@ const retold = (s: Claim, { met, rand }: Pick<Picking, "met" | "rand">): Claim =
 /** Whether a story has a rematch coming on `day`: it fooled you on another day, every time so far. */
 export const isRematch = (m: Met | undefined, day: string) => Boolean(m && m.n && m.ok === 0 && m.last < day);
 
-/** When a story got you, for its rematch: "yesterday", "on Dec 28". */
-export const gotYouOn = (last: string, today: string) => (daysBetween(last, today) <= 1 ? "yesterday" : `on ${dayInText(last)}`);
+/** When you last met a story, for one that's back: "yesterday", "on Dec 28". */
+export function lastTime(last: string, today: string): string {
+  const n = daysBetween(last, today);
+  return n <= 0 ? "earlier today" : n === 1 ? "yesterday" : `on ${dayInText(last)}`;
+}
 
 /** How many flights you've landed when a day's flight first has a rematch on it, and how many days it leaves a story alone before that. */
 export const REMATCH_FROM = 4;
@@ -442,7 +448,7 @@ export function freeFlight(deck: Deck, { planet = null, day, hidden, ...how }: P
     return rest;
   };
   const fib = pick(fibsOf(deck).filter((s) => !claims.some((c) => c.id === s.id)), "fib");
-  const rest = { claim: tucked(claims), fib, trio: tucked(pick(deck.trios, "trio")), warp: pick(deck.warps, "warp"), boss: pick(deck.bosses, "boss") };
+  const rest = { claim: tucked(claims), fib, trio: tucked(pick(deck.trios, "trio")), warp: pick(deck.warps, "warp"), boss: pick(deck.bosses, "boss").map((s) => roundOf(s, met[s.id]?.n ?? 0)) };
   const guess = pick(deck.guesses.filter(apartFrom(Object.values(rest).flat())), "guess");
   // (Never in place of the story you're after.)
   const eggs = pick(deck.eggs.filter(apartFrom([...Object.values(rest).flat(), ...guess])), "eggs");
@@ -515,7 +521,7 @@ export function steered(stops: readonly Story[], deck: Deck, topic: Topic, how: 
     if (at) put(at.i, x, at.next);
   }
   turn((s) => s.topic === topic, false);
-  return out;
+  return out.map((s) => (s.kind === "boss" ? roundOf(s, how.met[s.id]?.n ?? 0) : s));
 }
 
 /** For each topic, how many stories are still new to you: `now`, those a free flight there could have, and `later`, those that wait for one of the next week's flights or for their season. */

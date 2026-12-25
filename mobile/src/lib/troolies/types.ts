@@ -162,6 +162,12 @@ export interface Boss extends Told {
   steps: [BossStep, BossStep, BossStep];
   /** Its best question, told so that it can go to a friend on its own: which one, and how it's asked. */
   dare: { at: 0 | 1 | 2; ask: string };
+  /** What's said when all three were right. */
+  won: string;
+  /** Its second round, for whoever meets it again: three more questions about the same story, told anew. */
+  again: Pick<Boss, "intro" | "steps" | "punch" | "story">;
+  /** In its second round (`secondRound`), as it was the first time. */
+  first?: Boss;
 }
 
 export type Story = Claim | Fib | Trio | Warp | Guess | Eggs | Boss;

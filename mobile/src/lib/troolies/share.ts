@@ -44,15 +44,20 @@ function question(s: Story): string {
   }
 }
 
+/** A Big One goes to a friend with its best question, which its first round has, whichever you had. */
+const asFirst = (s: Story): Story => (s.kind === "boss" && s.first ? s.first : s);
+
 /** One story to stump a friend with. */
-export function askText(s: Story): string {
+export function askText(story: Story): string {
+  const s = asFirst(story);
   // (A Fix the Fib's own emoji is of what's so: a dancer, where it says they were laughing. A hunt's is of the lie, and a Chicken or Egg's of the one that came first.)
   const sign = s.kind === "fib" ? "🔧" : s.kind === "eggs" ? "🥚" : s.kind === "trio" ? s.sign : undefined;
   return `${sign ?? s.emoji} ${question(s)}\n\n${NO_PEEKING}`;
 }
 
 /** Once they've guessed: the answer, the true story, and the page that settles it. */
-export function answerText(s: Story): string {
+export function answerText(story: Story): string {
+  const s = asFirst(story);
   return `${s.emoji} ${answerOf(s)} ${s.punch} ${s.story}\n\n${s.source.name}: ${s.source.url}`.replace(/\n\n /, "\n\n");
 }
 

@@ -188,14 +188,26 @@ export function Ring({ size, skin, near }: { size: number; skin: Skin; near?: bo
   );
 }
 
-/** A planet's globe, turning in the light from the top left. `edge`: more of its shadow, for one lit from behind too. */
-export function Globe({ size, skin, still, edge = "" }: { size: number; skin: Skin; still: boolean; edge?: string }) {
+/** Where a planet that has been cracked before is patched up: from its left and its top, in shares of it, and how each bandage lies (degrees). */
+const PATCHES = [[0.13, 0.13, -28], [0.6, 0.6, 14], [0.34, 0.72, -62]] as const;
+
+/** A planet's globe, turning in the light from the top left. `edge`: more of its shadow, for one lit from behind too. `patched`: with bandages on. */
+export function Globe({ size, skin, still, edge = "", patched = false }: { size: number; skin: Skin; still: boolean; edge?: string; patched?: boolean }) {
   const { color, marks, glow = 1 } = skin;
   const spin = useTurn(still, 30_000);
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: size / 2, backgroundColor: color, boxShadow: `0px 0px ${Math.round(size * 0.34 * glow)}px ${withAlpha(color, 0.62)}${edge}`, overflow: "hidden" }]}>
       <Animated.View style={{ position: "absolute", left: -size, top: 0, width: size * 2, height: size, transform: [{ translateX: spin.interpolate({ inputRange: [0, 1], outputRange: [0, size] }) }] }}>
         <Marks size={size} marks={marks} times={2} />
+        {patched
+          ? [0, 1].flatMap((copy) =>
+              PATCHES.map(([x, y, turn]) => (
+                <Text key={`${copy}${x}`} allowFontScaling={false} style={{ position: "absolute", left: (copy + x) * size, top: y * size, fontSize: size * 0.23, lineHeight: size * 0.3, transform: [{ rotate: `${turn}deg` }] }}>
+                  🩹
+                </Text>
+              )),
+            )
+          : null}
       </Animated.View>
       <View style={[StyleSheet.absoluteFill, { backgroundImage: shine(color) }]} />
     </View>

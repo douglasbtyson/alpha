@@ -3,12 +3,14 @@ import { Animated, Easing, PanResponder, Pressable, ScrollView, SectionList, Sty
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { dayNamed, planetOf, type DayPlanet } from "../../lib/troolies/days";
+import { FIGURES, saidOf, starsIn } from "../../lib/troolies/figures";
 import { dayInText } from "../../lib/troolies/flight";
 import { wordWidth, type Layout } from "../../lib/troolies/layout";
 import type { Progress } from "../../lib/troolies/progress";
-import { GLOBE, constellation, cornerOf, cornerPose, overTurn, starAt, starNear, starSpot, starsApart, turnToFront } from "../../lib/troolies/space";
+import { GLOBE, cornerOf, cornerPose, overTurn, starAt, starNear, turnToFront } from "../../lib/troolies/space";
 import { TOPICS, TOPIC_IDS } from "../../lib/troolies/tricks";
 import { headlineOf, type Story, type Topic } from "../../lib/troolies/types";
+import { CLOUD, Drawing } from "./Drawing";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
 import { Close } from "./Hud";
@@ -20,8 +22,6 @@ import { StoryBody, StoryRow, verdictOf } from "./StoryRow";
 
 /** What a star is: one you knew is gold, one that got past you violet until you catch it another time, and one only told at the table neither. */
 const starColor = (ok: boolean | null) => (ok === null ? "#e0f2fe" : ok ? WON : LOST);
-/** The cloud each corner glows with, brighter the more of it is uncovered. */
-const CLOUD: Record<Topic, string> = { ai: "#22d3ee", photos: "#f472b6", space: "#818cf8", nature: "#34d399", science: "#38bdf8", tech: "#60a5fa", money: "#fbbf24", food: "#fb923c", history: "#f59e6b", culture: "#e879f9" };
 const TAU = Math.PI * 2;
 /** How long the globe holds still after it was last touched (ms). */
 const REST_MS = 4500;
@@ -38,30 +38,32 @@ interface Star {
   spot: { u: number; v: number };
 }
 
-/** Each topic's corner of the sky: its uncovered stories from the middle outward, in the order they were uncovered, then the ones still hidden. */
+/** Each topic's corner of the sky, its stories the stars in its picture (figures.ts): the uncovered ones from the middle outward, in the order they were uncovered, then the ones still hidden. */
 export function cornersOf(stories: readonly Story[], met: Progress["met"]): { topic: Topic; stars: Star[]; lit: number }[] {
   const order = new Map(Object.keys(met).map((id, i) => [id, i]));
   return TOPIC_IDS.map((topic) => {
     const corner = cornerOf(topic);
     const mine = stories.filter((s) => s.topic === topic).sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9) || (a.id < b.id ? -1 : 1));
+    const { at } = starsIn(topic, mine.length);
     const stars = mine.map((story, i) => {
       const m = met[story.id];
       const ok = m?.n ? m.ok * 2 >= m.n : null;
       const day = m ? (m.won ?? m.last) : null;
-      return { story, met: Boolean(m), ok, planet: story.kind === "boss" && day && ok ? planetOf(day) : null, day, corner, spot: starSpot(i, mine.length) };
+      return { story, met: Boolean(m), ok, planet: story.kind === "boss" && day && ok ? planetOf(day) : null, day, corner, spot: { u: at[i]![0] * GLOBE.wide, v: at[i]![1] * GLOBE.wide } };
     });
     return { topic, stars, lit: stars.filter((s) => s.met).length };
   });
 }
 
 /**
- * My Sky: a globe of stars to spin with a finger, one for each story, in ten corners by topic. The
- * ones you've uncovered shine, each corner's joined up as a constellation; the rest are faint dust. A
+ * My Sky: a globe of stars to spin with a finger, one for each story, in ten corners by topic, each a
+ * picture as on an old star map (figures.ts). The ones you've uncovered shine, and each draws a little more
+ * of its picture; the rest are faint dust, in faint lines. A
  * Big One you cracked is a planet, the one of the day it happened, and one still hidden has a faint ring.
  * Tap a star for its true story, or a constellation's name to fly there. Each corner is a flat patch laid on the sphere with our own math
  * (`cornerPose`), so the whole globe turns on the phone's animation thread.
  */
-export function MySky({ l, still, stories, progress, whose, onHome, onFly, onFlyThere }: { l: Layout; still: boolean; stories: Story[]; progress: Progress; /** Whose flight a hidden story is on this week ("today's", "Saturday's"); null when it's on none of them. */ whose(story: Story): string | null; onHome(): void; /** Off to find a hidden story: on today's flight if it's there, else on one to its corner of the sky. */ onFly(story: Story): void; /** Off to one corner of the sky: a flight all about it. */ onFlyThere(topic: Topic): void }) {
+export function MySky({ l, still, stories, progress, to, whose, onHome, onFly, onFlyThere }: { l: Layout; still: boolean; stories: Story[]; progress: Progress; /** The corner it opens on; the one of the story uncovered last, unless it's said. */ to?: Topic; /** Whose flight a hidden story is on this week ("today's", "Saturday's"); null when it's on none of them. */ whose(story: Story): string | null; onHome(): void; /** Off to find a hidden story: on today's flight if it's there, else on one to its corner of the sky. */ onFly(story: Story): void; /** Off to one corner of the sky: a flight all about it. */ onFlyThere(topic: Topic): void }) {
   const loaded = useSciFi();
   const corners = useMemo(() => cornersOf(stories, progress.met), [stories, progress.met]);
   const all = useMemo(() => corners.flatMap((c) => c.stars), [corners]);
@@ -77,7 +79,8 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly, onFly
 
   // How far it has turned, in turns. It opens on what you uncovered last, and after a while drifts around by itself until you touch it, and again a while after.
   const newest = useMemo(() => newestOf(stories, progress.met), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const start = useMemo(() => turnToFront(cornerOf(newest?.topic ?? "space"), 0) + 1, [newest]);
+  const front = to ?? newest?.topic ?? "space";
+  const start = useMemo(() => turnToFront(cornerOf(front), 0) + 1, [front]);
   const turn = useRef(new Animated.Value(start)).current;
   const at = useRef(start);
   const drift = () => {
@@ -141,8 +144,8 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly, onFly
   };
   /** The constellation whose name is at (`x`, `y`), in shares of the globe's radius. */
   const nameAt = (x: number, y: number): Topic | null => {
-    const near = corners.find(({ topic, stars }) => {
-      const p = starAt(cornerOf(topic), { u: 0, v: -(nameDown(stars.length, R) + 9) / R }, at.current * TAU);
+    const near = corners.find(({ topic }) => {
+      const p = starAt(cornerOf(topic), { u: 0, v: -(nameDown(topic, R) + 9) / R }, at.current * TAU);
       return p.z > 0.3 && Math.abs(x - p.x) * R < (wordWidth(TOPICS[topic].sky.toUpperCase()) * nameSize(R)) / 2 + 14 && Math.abs(y - p.y) * R < 17;
     });
     return near?.topic ?? null;
@@ -215,7 +218,7 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly, onFly
           <Animated.View style={{ position: "absolute", left: mid.x - R, top: mid.y - R, width: R * 2, height: R * 2, opacity: rise, transform: [{ scale: from01(rise, 0.8, 1) }] }}>
             <Globe R={R} />
             {corners.map((c) => (
-              <Corner key={c.topic} {...c} R={R} turn={turn} still={still} newest={newest?.topic === c.topic ? newest.id : null} picked={picked?.story.topic === c.topic ? picked.story.id : null} named={named === c.topic} />
+              <Corner key={c.topic} {...c} R={R} turn={turn} still={still} newest={newest?.topic === c.topic ? newest.id : null} draws={front === c.topic} picked={picked?.story.topic === c.topic ? picked.story.id : null} named={named === c.topic} />
             ))}
           </Animated.View>
           {/* A finger anywhere around the globe spins it. */}
@@ -226,8 +229,8 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly, onFly
             accessibilityLabel={`A globe of ${all.length} stars, ${lit} of them uncovered. Use the list button to read them.`}
             style={{ position: "absolute", left: 0, right: 0, top: top - 20, height: bottom - top + 40 }}
           />
-          {/* (It stands on the button, so larger text that needs a second line takes it upward.) */}
-          <View pointerEvents="none" style={{ position: "absolute", left: l.left + 16, width: l.cw - 32, top: l.next.y - 90, height: 90 - (l.small ? 13 : 19), flexDirection: "row", justifyContent: "center", alignItems: "flex-end", gap: 16, opacity: picked || named ? 0 : 1 }}>
+          {/* (It stands on the button, so what needs a second line, on a narrow phone or with larger text, takes it upward.) */}
+          <View pointerEvents="none" style={{ position: "absolute", left: l.left + 16, width: l.cw - 32, top: l.next.y - 90, height: 90 - (l.small ? 13 : 19), flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignContent: "flex-end", alignItems: "flex-end", columnGap: 16, rowGap: 3, opacity: picked || named ? 0 : 1 }}>
             {lit ? (
               <>
                 <Key color={WON} text="You knew it" />
@@ -238,7 +241,7 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly, onFly
               </>
             ) : (
               <Text maxFontSizeMultiplier={1.15} style={styles.key}>
-                Every story you uncover lights a star.
+                Every story lights a star and draws a line.
               </Text>
             )}
           </View>
@@ -301,8 +304,8 @@ function Globe({ R }: { R: number }) {
   );
 }
 
-/** How far under a corner's middle its name is, with `n` stars, and how big its letters are, on a globe of radius `R` (points). */
-const nameDown = (n: number, R: number) => starsApart(n) * Math.sqrt(n + 0.5) * R + 10;
+/** How far under a corner's middle its name is, just under its picture, and how big its letters are, on a globe of radius `R` (points). */
+const nameDown = (topic: Topic, R: number) => -Math.min(...FIGURES[topic].outline.map(([, y]) => y)) * GLOBE.wide * R + 8;
 const nameSize = (R: number) => Math.max(11, Math.min(15, R * 0.08));
 /** A cracked Big One's planet (points across). */
 const PLANET = 17;
@@ -313,8 +316,11 @@ export function newestOf(stories: readonly Story[], met: Progress["met"]): Story
   return Object.keys(met).reduceRight<Story | null>((found, id) => found ?? by.get(id) ?? null, null);
 }
 
+/** How long the picture in front takes to be drawn as the sky opens, and how long it waits for that (ms). */
+const PEN = { ms: 1500, after: 650 };
+
 /** One topic's corner, laid flat on the globe: all its stars turn as one. */
-function Corner({ topic, stars, lit, R, turn, still, newest, picked, named }: { topic: Topic; stars: Star[]; lit: number; R: number; turn: Animated.Value; still: boolean; /** The star uncovered last, if it's here: it twinkles. */ newest: string | null; picked: string | null; /** Its name was tapped. */ named: boolean }) {
+function Corner({ topic, stars, lit, R, turn, still, newest, draws, picked, named }: { topic: Topic; stars: Star[]; lit: number; R: number; turn: Animated.Value; still: boolean; /** The star uncovered last, if it's here: it twinkles. */ newest: string | null; /** In front as the sky opens: its picture is drawn as you watch. */ draws: boolean; picked: string | null; /** Its name was tapped. */ named: boolean }) {
   const loaded = useSciFi();
   const corner = cornerOf(topic);
   const pose = useMemo(() => {
@@ -337,29 +343,28 @@ function Corner({ topic, stars, lit, R, turn, still, newest, picked, named }: { 
       ],
     };
   }, [turn, R, corner.lon, corner.lat]); // eslint-disable-line react-hooks/exhaustive-deps
-  const on = stars.filter((s) => s.met);
-  const lines = useMemo(() => constellation(on.map((s) => s.spot)), [on.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pen = useRef(draws && !still ? new Animated.Value(0) : null).current;
+  useEffect(() => {
+    if (pen) glide(pen, 1, PEN.ms, Easing.inOut(Easing.quad), PEN.after).start();
+  }, [pen]);
   // Room for its stars, and its name just under them.
-  const reach = nameDown(stars.length, R) + 2;
-  const box = Math.max(reach * 2, R * 0.9);
+  const reach = nameDown(topic, R) + 2;
+  const box = Math.max(reach * 2, R * GLOBE.wide * 2.1);
   const c = box / 2;
   const full = lit === stars.length && lit > 0;
   const cloud = CLOUD[topic];
   const glow = 0.2 + 0.42 * Math.sqrt(lit / Math.max(1, stars.length));
+  // (A star has the room its neighbors leave it.)
+  const room = starsIn(topic, stars.length).apart * GLOBE.wide * R;
+  const wide = Math.max(4.5, Math.min(8, room * 0.84));
+  const halo = Math.min(13, room * 1.15 + 1);
   return (
     <Animated.View pointerEvents="none" style={{ position: "absolute", left: R - c, top: R - c, width: box, height: box, opacity: pose.opacity, transform: pose.transform }}>
       <View style={{ position: "absolute", left: c - reach * 1.35, top: c - reach * 1.35, width: reach * 2.7, height: reach * 2.7, borderRadius: reach * 1.35, backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha(cloud, glow)} 0%, ${withAlpha(cloud, glow * 0.55)} 30%, ${withAlpha(cloud, 0)} 70%)` }} />
-      {lines.map(({ a, b }) => {
-        const p = on[a]!.spot;
-        const q = on[b]!.spot;
-        const dx = (q.u - p.u) * R;
-        const dy = -(q.v - p.v) * R;
-        const long = Math.hypot(dx, dy);
-        return <View key={`${a}-${b}`} style={{ position: "absolute", left: c + ((p.u + q.u) / 2) * R - long / 2, top: c - ((p.v + q.v) / 2) * R - 0.6, width: long, height: 1.2, backgroundColor: withAlpha(full ? GOLD : "#ffffff", full ? 0.7 : 0.42), transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }] }} />;
-      })}
+      <Drawing topic={topic} share={lit / Math.max(1, stars.length)} x={c} y={c} unit={GLOBE.wide * R} pen={pen} />
       {/* (Its planets last, over the stars next to them.) */}
       {[...stars.filter((s) => !s.planet), ...stars.filter((s) => s.planet)].map((s) => {
-        const size = s.met ? 8 : 3;
+        const size = s.met ? wide : 2.4;
         const own = starColor(s.ok);
         const x = c + s.spot.u * R;
         const y = c - s.spot.v * R;
@@ -373,7 +378,7 @@ function Corner({ topic, stars, lit, R, turn, still, newest, picked, named }: { 
         return (
           <View key={s.story.id} style={{ position: "absolute", left: x - 9, top: y - 9, width: 18, height: 18, alignItems: "center", justifyContent: "center" }}>
             {s.story.kind === "boss" && !s.met ? <View style={{ position: "absolute", left: 2, top: 2, width: 14, height: 14, borderRadius: 7, borderWidth: 1.4, borderColor: withAlpha("#c7d2fe", 0.5), transform: [{ rotate: "-15deg" }, { scaleY: 0.34 }] }} /> : null}
-            {s.met ? <View style={{ position: "absolute", left: -4, top: -4, right: -4, bottom: -4, borderRadius: 13, backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha(own, 0.75)} 0%, ${withAlpha(own, 0.3)} 40%, ${withAlpha(own, 0)} 70%)` }} /> : null}
+            {s.met ? <View style={{ position: "absolute", left: 9 - halo, top: 9 - halo, width: halo * 2, height: halo * 2, borderRadius: halo, backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha(own, 0.75)} 0%, ${withAlpha(own, 0.3)} 40%, ${withAlpha(own, 0)} 70%)` }} /> : null}
             {me ? <View style={{ position: "absolute", left: -3, top: -3, right: -3, bottom: -3, borderRadius: 12, backgroundColor: withAlpha(s.met ? own : "#a5b4fc", 0.3), borderWidth: 1.5, borderColor: "#ffffff" }} /> : null}
             {newest === s.story.id ? <Newest color={own} still={still} /> : null}
             <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: s.met ? mix(own, "#ffffff", 0.35) : withAlpha("#c7d2fe", 0.62) }} />
@@ -413,7 +418,7 @@ function There({ topic, stars, lit, l, still, onClose, onFly }: ReturnType<typeo
           {name}
         </Text>
         <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.text2, fontSize: 15, lineHeight: 20, marginTop: 5 }}>
-          {all ? `All ${stars.length} stories uncovered` : `${lit} of ${stars.length} stories uncovered`}
+          {all ? `All ${stars.length} stories uncovered.` : `${lit} of ${stars.length} stories uncovered.`} {lit ? saidOf(FIGURES[topic], lit, stars.length) : null}
         </Text>
         <View style={{ height: 8, borderRadius: 4, backgroundColor: withAlpha("#ffffff", 0.12), marginTop: 10, marginBottom: 16, overflow: "hidden" }}>
           <View style={{ width: `${(100 * lit) / stars.length}%`, height: 8, borderRadius: 4, backgroundColor: all ? GOLD : mix(N.hue.violet, "#ffffff", 0.3) }} />

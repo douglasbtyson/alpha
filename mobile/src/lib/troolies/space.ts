@@ -169,8 +169,7 @@ export const GLOBE = {
   steps: 36,
   /** One turn by itself, slowly (ms). */
   turnMs: 90_000,
-  /** How far apart a corner's stars are, and how wide a corner may get before they move closer (radians). */
-  apart: 0.088,
+  /** From the middle of a corner's picture to its edge (radians). */
   wide: 0.43,
 } as const;
 
@@ -178,18 +177,6 @@ export const GLOBE = {
 export function cornerOf(topic: Topic): { lon: number; lat: number } {
   const t = Math.max(0, TOPIC_IDS.indexOf(topic));
   return { lon: (t / TOPIC_IDS.length) * TAU, lat: t % 2 === 0 ? 0.7 : -0.06 };
-}
-
-/** How far apart the stars are in a corner of `n`. */
-export function starsApart(n: number): number {
-  return Math.min(GLOBE.apart, GLOBE.wide / Math.sqrt(n + 0.5));
-}
-
-/** Where story number `i` of a corner's `n` sits in it, across and up from its middle (radians): a sunflower's spiral, so the stars spread out evenly however many there are. */
-export function starSpot(i: number, n: number): { u: number; v: number } {
-  const a = i * 2.399963 + 0.8;
-  const r = starsApart(n) * Math.sqrt(i + 0.5);
-  return { u: Math.cos(a) * r, v: Math.sin(a) * r };
 }
 
 /**
@@ -253,22 +240,6 @@ export function starNear<T extends { corner: { lon: number; lat: number }; spot:
 export function turnToFront(corner: { lon: number }, from: number): number {
   const want = -corner.lon / TAU;
   return want + Math.round(from - want);
-}
-
-/** The lines of a constellation: each lit star joined to the nearest one lit before it. */
-export function constellation(spots: readonly { u: number; v: number }[]): { a: number; b: number }[] {
-  return spots.flatMap((s, i) => {
-    let best = -1;
-    let near = Infinity;
-    for (let j = 0; j < i; j++) {
-      const d = Math.hypot(spots[j]!.u - s.u, spots[j]!.v - s.v);
-      if (d < near) {
-        near = d;
-        best = j;
-      }
-    }
-    return best < 0 ? [] : [{ a: best, b: i }];
-  });
 }
 
 /**

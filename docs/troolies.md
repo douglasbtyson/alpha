@@ -56,13 +56,23 @@ week.
 | **Chicken or Egg** | Two glass eggs, each with a thing in it: the Oreo and sliced bread. Tap the one that came first. Both shake, the older one hatches with its year, then the other. |
 | **The Big One** | Always last: a fight with a planet that's hiding a famous misunderstood story, over up to three questions. Throw the bubble at one of two glass targets; every right answer cracks the planet. |
 
-**The Big One is a dare** (`bossAsks`, `bomb`, `bombAll` in `game.ts`). The first two right, and you hold the
-**truth bomb**, beside the last question: answer it for 900 more, where a miss makes the bomb a dud, or throw
-the bomb now for a sure 300. Either way the planet bursts open on the true story, and whoever threw the bomb can
-still read the question they skipped. Miss along the way, and the last question is the last chance: right, and
-the bomb goes off after all; wrong, and the planet gets away. Its name is on the title screen, under FLY, from
-the second flight on: it's what you're flying toward. The planet is ringed and lit from behind like an eclipse,
-with the truth glowing through its crust, brighter with each crack (`Whopper` in `BossRound.tsx`).
+**The Big One is a dare** (`bombPays` in `game.ts`). The first two right, and you hold the **truth bomb**, beside
+the last question: answer it for 900 more, where a miss makes the bomb a dud, or throw the bomb now for a sure
+600. (It used to be a sure 300, and nobody ever took it: a bet is only one when both sides tempt you.) Either way
+the planet bursts open on the true story, and whoever threw the bomb can still read the question they skipped.
+Miss along the way, and the last question is the last chance: right, and the bomb goes off after all, for 300;
+wrong, and the planet gets away. Its name is on the title screen, under FLY, from the second flight on: it's what
+you're flying toward. The planet is ringed and lit from behind like an eclipse, with the truth glowing through its
+crust, brighter with each crack (`Whopper` in `BossRound.tsx`). All three right is answered with a line of that
+story's own (`won`): "All three. Click your heels."
+
+**A Big One you've met comes back for ROUND TWO** (`again` on each in the deck; `secondRound` in `deck.ts`): the same
+story with three other questions, another punch line, and the rest of what's known about it, so nobody wins it by
+remembering which side the answers were on. The first time, you learned that Pixar really deleted most of "Toy Story
+2"; the second, how the computer that saved it got back there (belted into a Volvo). If you cracked it then, it
+comes with bandages on, and it says when: "You cracked it on Jan 3. Three new questions." A third meeting has the
+first questions again, and so on, by how often *you* have met it, whatever the day dealt. A flight keeps it as
+`toy-story-2-deleted+`.
 
 **Ballpark's numbers are the punch line** (`ballpark.ts`, `Dial.tsx`, `Swarm.tsx`, `BallparkRound.tsx`): 413,793
 KitKat bars, $12.1 million for a gold toilet, 20,000 emus. The dial runs on powers of ten, so a flick goes
@@ -82,9 +92,10 @@ right. The answer card has the whole sentence across its picture, the fib struck
   keeps it as `goldfish-drivers*`. 43 stories have one, and those have their day as a Fix the Fib, never as a
   Troo or Lie; Rush, the table and a rematch still tell them the plain way. One a day, but on Thor's Day.
 - **What makes a good one** (a test player tried 72 of them): four suspects, one of them the lie, and a truth
-  stranger than the lie. A fib that only changes a number falls flat. The lie is in each of the four places
-  about equally often, never in the same one two days in a row, and nothing about how long or how odd a bit
-  is says which it is; the tests hold the deck to that.
+  stranger than the lie. A fib that only changes a number falls flat, unless the number is the joke. The lie is in
+  each of the four places about equally often, never in the same one two days in a row, and nothing about how long or
+  how odd a bit is says which it is, nor whether it's a number (for a while a number was never the lie, and a player
+  who noticed had one suspect fewer every day); the tests hold the deck to that.
 
 **Chicken or Egg is two surprises and the gap between them** (`eggs.ts`, `EggRound.tsx`, `Egg.tsx`): "Which came
 first?" The fax machine or the telephone? The fax, by 33 years. It's the quickest stop there is, and the wait while
@@ -125,8 +136,9 @@ somebody's grin (`props` on every story in `deck.json`; `PROPS` in `Scene.tsx`).
 nothing shows them before it.
 
 **The gold star.** You carry one star a flight (two on Saturn), for the Troo or Lie you're surest of: put
-it on before you answer. Right pays 400 more, and it grows with every one you hold it past (800, then
-1,500), so there's a reason to wait and a risk in waiting; wrong burns it. The last claim of the flight
+it on before you answer. Right pays 1,000 more, and a little on top for every one you hold it past (1,100, then
+1,200); wrong burns it. (It used to grow from 400 to 1,500, so everybody always held it for the last one. Now it
+belongs on the claim you're surest of, wherever that comes.) The last claim of the flight
 says it's the last chance to use it (`star` in `SCORE`, `canStar`, `lastStar`).
 
 **Ask Oo.** Once a flight, on a Troo or Lie, you can ask: "Hmm… Let me think." Then: "Psst. It's troo. Would I
@@ -154,8 +166,11 @@ Take a guess. No looking it up!
 
 A Big One goes out as its best question, with what there is to choose from (`dare` on it in the deck).
 
-**Rematches.** A story that has fooled you every time comes back first in a Free Flight on a later day,
-marked REMATCH ("This one got you last time."), and beating it is stamped REVENGE (`isRematch`).
+**Rematches.** A Troo or Lie that has fooled you every time so far comes back: on a day's flight, from your fifth on
+and at least three days later, in the place of one with the same answer (`withRematch`, one a flight), and first in
+a Free Flight. It's marked REMATCH ("This one got you on Dec 28."), told the way its story goes, with no star and no
+asking Oo, and beating it is stamped REVENGE (`isRematch`). Someone who gets most of them right hardly ever sees one;
+someone who's fooled a lot has one on most days, and gets to settle it.
 
 **The landing.** Oo lands with you (`Pilot.tsx`): two bows for a perfect flight, crooked and smoking after a
 crash. Then your score, and that it's your best yet, or how close it came, but only when it was close: nobody
@@ -168,7 +183,8 @@ Flight and Rush are beside it for anyone who wants more now.
 
 The days of the week are named after the Sun, the Moon and five planets, so each day's flight goes to
 its own, with its own colors, its own route (which stops, in which order: `ROUTES`), and one thing that's
-different there. It changes what you know or what you carry, never what an answer pays:
+different there. It changes what you know or what you carry, never what an answer pays. (Free Flights shuffle their
+stops, always with a Troo or Lie first and a Big One last: `anyRoute`.)
 
 | Day | Its name here | What's different |
 | --- | --- | --- |
@@ -267,8 +283,9 @@ while it's open.
 ## Scoring
 
 - Troo or Lie: 100. Chicken or Egg: 100. Pop the Lie: 200. Fix the Fib: 200, or 100 on the second tap. Time Warp: up to
-  300 by closeness, 500 for the exact year. Ballpark: up to 300 by closeness and 500 on the nose (within a tenth), half on the second shot. The Big One: 150 a
-  question, plus the bomb's 300 or 900.
+  300 by closeness, 500 for the exact year. Ballpark: up to 300 by closeness and 500 on the nose (within a tenth), half
+  on the second shot. The Big One: 150 a question, plus the bomb: 900 for all three, 600 thrown before the last one, or
+  300 on the last chance.
 - An answer Oo gave you pays half. A streak multiplies: ×2 from two in a row, up to ×5; the star's points
   aren't multiplied. Each sphere still lit at the end adds 500.
 - Rush starts with 60 seconds; right adds a little time and wrong takes some.
@@ -303,9 +320,9 @@ at no cost: 201 claims (106 troo, 95 lies; 43 of them also a Fix the Fib), 52 tr
 went around in 2024, 2025 and 2026.
 
 **How long they last.** From the second week on, a week of daily flights uses 21 claims, 5 fibs, 5 trios, 5 warps, 4
-guesses, 7 pairs and 8 big ones, so the first big ones come around again after not quite four weeks, pairs after six,
-and the rest after seven or more. Free Flights and Rush use them up sooner. More big ones are what would make it last
-longest.
+guesses, 7 pairs and 8 big ones, so the first big ones come around again after not quite four weeks (for their second
+round, so their questions last twice as long), pairs after six, and the rest after seven or more. Free Flights and Rush
+use them up sooner. More big ones are what would make it last longest.
 
 **Nothing comes back too soon.** From the second time through on, each eighth of a list is shuffled on its own
 (`PARTS` in `flight.ts`), so a story waits until seven eighths of the others have had their turn; and a story you
@@ -363,7 +380,9 @@ and a joke is never the answer. Now they're things that could well have happened
 tapping the odd one is right a third of the time, and a gut feeling about two times out of three. The answer that
 makes the better story was right too often as well (14 times out of 15 for one player), so about 60 of the made-up
 ones were rewritten to be good stories themselves; and which side the true one is on, which is shorter, and yes or
-no say nothing (a test holds the deck to that). **So can its picture**: the emoji in the bubble shows what the
+no say nothing (a test holds the deck to that, in both rounds). **A dial can, too**: the answer used to be a little past
+the middle of nearly every Time Warp, so staying put was a good guess. Now it's in each fifth of the dials about
+equally often, and where a dial starts is drawn by lot (`startYear`). **So can its picture**: the emoji in the bubble shows what the
 story is about, never how it ends (no 🚫, and no 🤖 on a video that turns out to be AI's). How it ends is what its
 `props` are for.
 
