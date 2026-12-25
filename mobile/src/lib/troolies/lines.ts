@@ -78,7 +78,7 @@ export const LINES = {
    * question; the last question wrong, with the bomb in hand; got away; and saved by the last throw, with
    * one hit, or two.
    */
-  twice: ["All three. Both rounds are yours.", "All three. Same planet, same winner.", "All three. You were listening!", "All three. It should have stayed home."],
+  twice: ["All three. Both rounds are yours.", "All three. Same planet, same winner.", "All three. You were listening!", "All three. It came back for nothing."],
   wonBack: ["All three. It doesn’t get away twice.", "All three. Now that’s a comeback.", "All three. It never saw you coming."],
   sure: ["Took the sure thing. Boom.", "No need to be greedy. Boom.", "A bomb in the hand. Boom."],
   dud: ["One too many: the bomb was a dud. You keep", "So close. The bomb fizzled out. You keep", "Pfft went the bomb. You keep"],
