@@ -16,6 +16,9 @@ export const SCORE = {
   /** Time Warp: the most for being close, and for the exact year. */
   warp: 300,
   warpExact: 500,
+  /** Ballpark: the most for being close, and on the nose; half on the second shot. */
+  park: 300,
+  parkNose: 500,
   /** The Big One: each question; and what the truth bomb adds as it goes off, and what it adds after all three right. */
   boss: 150,
   bomb: 300,
@@ -69,7 +72,7 @@ export interface Mark {
   points: number;
   /** For The Big One, how many of its three questions were right. */
   hits?: number;
-  /** For Time Warp, how many years off. */
+  /** For Time Warp, how many years off. For Ballpark, 0 on the nose, or else which shot it was (1 or 2). */
   off?: number;
   /** A gold star was on it. */
   gold?: boolean;
@@ -270,7 +273,7 @@ export function stopDone(run: Run, mark: Omit<Mark, "id" | "kind">): Run {
  * stop, so leaving before flying on loses nothing, and an answer that's been seen can't be given
  * again. The Big One has three questions: until the last of them it's kept where it is, partway, and
  * the last one decides: right, and the bomb goes off; wrong, and it's a dud, whatever came before.
- * `off`: for Time Warp, how many years off.
+ * `off`: for Time Warp and Ballpark, how far off (`Mark`).
  */
 export function afterAnswer(run: Run, ok: boolean, points: number, off?: number): Run {
   if (run.stops[run.at]?.kind !== "boss") return stopDone(run, off === undefined ? { ok, points } : { ok, points, off });

@@ -11,6 +11,7 @@ import { currentProgress } from "../../lib/troolies/store";
 import { TOPICS, TRICKS } from "../../lib/troolies/tricks";
 import type { StopKind, Story, Trick } from "../../lib/troolies/types";
 import { ACT, Act } from "./Act";
+import { BallparkRound } from "./BallparkRound";
 import { BossRound } from "./BossRound";
 import { ClaimRound } from "./ClaimRound";
 import { feel } from "./feel";
@@ -261,6 +262,7 @@ function Round({ story, ...rest }: RoundCommon & { story: Story }) {
   if (story.kind === "claim") return <ClaimRound story={story} {...rest} />;
   if (story.kind === "trio") return <TrioRound story={story} {...rest} />;
   if (story.kind === "warp") return <WarpRound story={story} {...rest} />;
+  if (story.kind === "guess") return <BallparkRound story={story} {...rest} />;
   return <BossRound story={story} {...rest} />;
 }
 

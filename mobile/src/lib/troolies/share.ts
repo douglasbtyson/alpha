@@ -4,6 +4,7 @@
  * has the answer with it, or nobody is stumped: that goes in a message of its own, once they've guessed
  * (`answerText`). No React Native imports, so it is unit-tested.
  */
+import { commas, counted, inWords } from "./ballpark";
 import { flightNumber } from "./flight";
 import type { Run } from "./game";
 import type { Claim, Story } from "./types";
@@ -15,10 +16,7 @@ export function spheresText(lit: number): string {
   return SPHERE.map((s, i) => (i < lit ? s : "⚫")).join("");
 }
 
-/** 4230 as "4,230": worked out here, since the iPhone's own way is too slow for a score counting up on every frame. */
-export function commas(n: number): string {
-  return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ",");
-}
+export { commas };
 
 const NO_PEEKING = "Take a guess. No looking it up!";
 
@@ -29,6 +27,8 @@ function question(s: Story): string {
       return `Troo or lie?\n“${s.say}”`;
     case "warp":
       return `What year was this?\n“${s.say}”`;
+    case "guess":
+      return `${s.say}\nAnywhere from half to double counts.`;
     case "trio":
       return `${s.title}: two of these are true and one’s a lie. Which one?\n${s.says.map((x, i) => `${i + 1}. ${x.text}`).join("\n")}`;
     case "boss":
@@ -43,16 +43,29 @@ export function askText(s: Story): string {
 
 /** Once they've guessed: the answer, the true story, and the page that settles it. */
 export function answerText(s: Story): string {
-  const [step] = s.kind === "boss" ? s.steps : [];
-  const it = s.kind === "claim" ? (s.troo ? "It’s TROO." : "It’s a LIE.") : s.kind === "warp" ? `It was ${s.year}.` : s.kind === "trio" ? `The lie is number ${s.says.findIndex((x) => x.lie) + 1}.` : `It’s number ${(step?.right ?? 0) + 1}.`;
-  return `${s.emoji} ${it} ${s.punch} ${s.story}\n\n${s.source.name}: ${s.source.url}`;
+  return `${s.emoji} ${answerOf(s)} ${s.punch} ${s.story}\n\n${s.source.name}: ${s.source.url}`;
 }
 
-/** The story of a flight for friends to try: the first Troo or Lie or Time Warp that got you, or the hardest one that didn't. */
+function answerOf(s: Story): string {
+  switch (s.kind) {
+    case "claim":
+      return s.troo ? "It’s TROO." : "It’s a LIE.";
+    case "warp":
+      return `It was ${s.year}.`;
+    case "guess":
+      return `${[inWords(s.n, s.unit), counted(s)].filter(Boolean).join(" ")}.`;
+    case "trio":
+      return `The lie is number ${s.says.findIndex((x) => x.lie) + 1}.`;
+    case "boss":
+      return `It’s number ${s.steps[0].right + 1}.`;
+  }
+}
+
+/** The story of a flight for friends to try: the first Troo or Lie, Time Warp or Ballpark that got you, or the hardest one that didn't. */
 export function dareOf(run: Pick<Run, "stops" | "marks">): { story: Story; got: boolean } | null {
   const short = run.marks.flatMap((m, i) => {
     const story = run.stops[i];
-    return story && (story.kind === "claim" || story.kind === "warp") ? [{ story, got: !m.ok }] : [];
+    return story && story.kind !== "trio" && story.kind !== "boss" ? [{ story, got: !m.ok }] : [];
   });
   const hard = (s: Story) => (s.kind === "claim" ? s.level : 1);
   return short.find((x) => x.got) ?? short.sort((a, b) => hard(b.story) - hard(a.story))[0] ?? null;

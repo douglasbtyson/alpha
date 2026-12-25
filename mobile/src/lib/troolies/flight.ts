@@ -5,7 +5,8 @@
  */
 import { seeded } from "../stars";
 import { DAY_PLANETS, planetOf, planetsSeen, routeOf, stopsOf, weekday, type PlanetId } from "./days";
-import type { Claim, Deck, StopKind, Story, Topic, Trick, Trio } from "./types";
+import { storiesOf } from "./deck";
+import type { Claim, Deck, Guess, StopKind, Story, Topic, Trick, Trio } from "./types";
 
 /** The day of the first flight: Christmas Eve 2026. */
 export const FIRST_DAY = "2026-12-24";
@@ -116,16 +117,16 @@ function mixed(claims: Claim[], spare: () => readonly Claim[]): Claim[] {
 
 /** The stories put into a route's stops, in order. A kind with too few stories leaves its stop out. */
 export function routed(picks: Record<StopKind, Story[]>, planet: PlanetId | null): Story[] {
-  const left: Record<StopKind, Story[]> = { claim: [...picks.claim], trio: [...picks.trio], warp: [...picks.warp], boss: [...picks.boss] };
+  const left: Record<StopKind, Story[]> = { claim: [...picks.claim], trio: [...picks.trio], warp: [...picks.warp], guess: [...picks.guess], boss: [...picks.boss] };
   return routeOf(planet)
     .map((kind) => left[kind].shift())
     .filter((s): s is Story => Boolean(s));
 }
 
-/** A flight's stops for someone's very first: the same ones, but opening with a Troo or Lie, which is what the game is, and with no Big One but the last. */
+/** A flight's stops for someone's very first: the same ones, but opening with a Troo or Lie, which is what the game is, with no Big One but the last, and no Ballpark yet: four kinds of stop are enough to take in. */
 export function gently(stops: readonly Story[]): Story[] {
   const first = stops.find((s) => s.kind === "claim");
-  const rest = stops.filter((s, i) => s !== first && (s.kind !== "boss" || i === stops.length - 1));
+  const rest = stops.filter((s, i) => s !== first && s.kind !== "guess" && (s.kind !== "boss" || i === stops.length - 1));
   return first ? [first, ...rest] : rest;
 }
 
@@ -151,6 +152,7 @@ const SEASON: Record<StopKind, (n: number) => boolean> = {
   claim: (n) => n % 2 === 0,
   trio: (n) => n % 3 === 0,
   warp: (n) => n % 3 === 1,
+  guess: (n) => n % 3 === 1,
   boss: (n) => n % 3 === 2,
 };
 
@@ -162,13 +164,13 @@ const isChristmas = (day: string) => day.endsWith("-12-24") || day.endsWith("-12
  * (possibly nothing), the newest first: up to two of its claims and one of its trios fly along, never
  * one you've already had (`met`). The same goes for the stories that belong to a time of year. And
  * one of the day's own that you've had already, in a Rush or on a free flight, gives way to one you
- * haven't.
+ * haven't. A Ballpark never flies with the story its number comes from.
  */
 export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims" | "trios"> | null, met: Record<string, Met | undefined> = {}): Story[] {
   const n = flightNumber(day) - 1;
   const month = Number(day.slice(5, 7));
   const planet = planetOf(day).id;
-  const turn = <T extends Story>(list: readonly T[], kind: StopKind, alike: (a: T, b: T) => boolean = () => true): T[] => {
+  const turn = <T extends Story>(list: readonly T[], kind: StopKind, alike: (a: T, b: T) => boolean = () => true, fits: (s: T) => boolean = () => true): T[] => {
     const always = list.filter((s) => !s.months);
     const from = stopsBefore(n, kind);
     const picks = dealt(always, from, stopsOf(planet, kind), kind);
@@ -177,11 +179,11 @@ export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims"
     if (season && picks.length && isNew(season, met, day)) picks[picks.length - 1] = season;
     // In place of one you've had: a new one from as far ahead as they go, where a Rush looks first too.
     picks.forEach((had, i) => {
-      if (isNew(had, met, day)) return;
+      if (isNew(had, met, day) && fits(had)) return;
       const at = dealer(always, kind);
       for (let k = from + always.length - 1; k > from; k--) {
         const s = at(k);
-        if (picks.includes(s) || !alike(s, had) || !isNew(s, met, day)) continue;
+        if (picks.includes(s) || !alike(s, had) || !isNew(s, met, day) || !fits(s)) continue;
         picks[i] = s;
         return;
       }
@@ -196,17 +198,23 @@ export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims"
   const trios = turn(deck.trios, "trio");
   const newTrio = fresh?.trios.find((s) => isNew(s, met, day));
   if (newTrio && trios.length) trios[0] = newTrio;
+  const warps = turn(deck.warps, "warp");
+  const bosses = turn(deck.bosses, "boss");
   return routed(
     {
       // The week's news opens the flight; the rest get harder.
       claim: [...claims.filter((s) => s.fresh).sort(byLevel), ...claims.filter((s) => !s.fresh).sort(byLevel)],
       trio: trios,
-      warp: turn(deck.warps, "warp"),
-      boss: turn(deck.bosses, "boss"),
+      warp: warps,
+      guess: turn(deck.guesses, "guess", undefined, apartFrom([...claims, ...trios, ...warps, ...bosses])),
+      boss: bosses,
     },
     planet,
   );
 }
+
+/** Whether a Ballpark's number isn't told by one of these stories. */
+const apartFrom = (others: readonly Story[]) => (g: Guess) => !others.some((s) => s.id === g.of);
 
 /** How many days' flights, today's included, a free flight and a Rush stay clear of, so they never spoil them. */
 export const AHEAD = 7;
@@ -241,11 +249,11 @@ export function fliesOn(deck: Deck, id: string, today: string, met: Record<strin
 /** The day whose flight comes after the one of `flown`: the next, or today's when that one was landed later. */
 export const nextFlight = (flown: string, today: string) => (dayAfter(flown) < today ? today : dayAfter(flown));
 
-/** The stories of today's flight and the ones coming up, each with how many days until it flies. */
+/** The stories of today's flight and the ones coming up, each with how many days until it flies; for a Ballpark, the story that tells its number too. */
 export function comingUp(deck: Deck, day: string, met: Record<string, Met | undefined> = {}, days: number = KEEP): Map<string, number> {
   const soon = new Map<string, number>();
   let on = day;
-  for (let i = 0; i < days; i++, on = dayAfter(on)) for (const s of dailyFlight(deck, on, null, met)) if (!soon.has(s.id)) soon.set(s.id, i);
+  for (let i = 0; i < days; i++, on = dayAfter(on)) for (const s of dailyFlight(deck, on, null, met)) for (const id of numberTold(s)) if (!soon.has(id)) soon.set(id, i);
   return soon;
 }
 
@@ -258,7 +266,10 @@ export interface Picking {
   soon?: ReadonlyMap<string, number>;
 }
 
-export const spoils = (s: Story, soon: Picking["soon"]) => (soon?.get(s.id) ?? AHEAD) < AHEAD;
+/** A story, and the one its number comes from, if it's a Ballpark: having either gives the other away. */
+const numberTold = (s: Story): string[] => (s.kind === "guess" && s.of ? [s.id, s.of] : [s.id]);
+
+export const spoils = (s: Story, soon: Picking["soon"]) => numberTold(s).some((id) => (soon?.get(id) ?? AHEAD) < AHEAD);
 
 /**
  * `list` in the order to play it: stories you haven't met first (those still to come in the days'
@@ -307,7 +318,8 @@ export function freeFlight(deck: Deck, { planet = null, day, hidden, ...how }: P
     rest.splice(1 + Math.floor(rand() * rest.length), 0, hidden as T);
     return rest;
   };
-  return routed({ claim: tucked(claims), trio: tucked(pick(deck.trios, "trio")), warp: pick(deck.warps, "warp"), boss: pick(deck.bosses, "boss") }, planet);
+  const rest = { claim: tucked(claims), trio: tucked(pick(deck.trios, "trio")), warp: pick(deck.warps, "warp"), boss: pick(deck.bosses, "boss") };
+  return routed({ ...rest, guess: pick(deck.guesses.filter(apartFrom(Object.values(rest).flat())), "guess") }, planet);
 }
 
 /**
@@ -318,7 +330,7 @@ export function freeFlight(deck: Deck, { planet = null, day, hidden, ...how }: P
  */
 export function steered(stops: readonly Story[], deck: Deck, topic: Topic, how: Picking): Story[] {
   const aboard = new Set(stops.map((s) => s.id));
-  const about: Story[] = [...deck.claims, ...deck.trios, ...deck.warps, ...deck.bosses].filter((s) => s.topic === topic && !aboard.has(s.id) && inSeason(s, how.month) && !spoils(s, how.soon));
+  const about = storiesOf(deck).filter((s) => s.topic === topic && !numberTold(s).some((id) => aboard.has(id)) && inSeason(s, how.month) && !spoils(s, how.soon));
   let left = inPlayOrder(about, how);
   return stops.map((s) => {
     if (s.topic === topic) return s;

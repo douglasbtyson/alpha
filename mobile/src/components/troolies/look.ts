@@ -35,6 +35,7 @@ export const MOODS: Record<Mood, [string, string]> = {
   claim: ["#0e7490", "#1d4ed8"],
   trio: ["#7c3aed", "#0e7490"],
   warp: ["#b45309", "#7c3aed"],
+  guess: ["#c2410c", "#1d4ed8"],
   boss: ["#be123c", "#6d28d9"],
   rush: ["#0369a1", "#be185d"],
   table: ["#9d174d", "#4c1d95"],
@@ -44,7 +45,7 @@ export const MOODS: Record<Mood, [string, string]> = {
 };
 
 /** The color each kind of stop goes by. */
-export const KIND_COLOR: Record<StopKind, string> = { claim: N.hue.sky, trio: N.hue.violet, warp: GOLD, boss: N.hue.rose };
+export const KIND_COLOR: Record<StopKind, string> = { claim: N.hue.sky, trio: N.hue.violet, warp: GOLD, guess: N.hue.orange, boss: N.hue.rose };
 
 /** A lit sphere: bright at its top left, darker underneath, glowing in its own color. */
 export function ball(color: string, size: number, glow = 0.55) {

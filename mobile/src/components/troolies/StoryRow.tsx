@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
+import { inShort } from "../../lib/troolies/ballpark";
 import { asSentence, headlineOf, type Story } from "../../lib/troolies/types";
 import { feel } from "./feel";
 import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, WON, girth } from "./look";
@@ -13,6 +14,7 @@ import { Truths } from "./TrioRound";
 export function verdictOf(s: Story): { text: string; color: string } {
   if (s.kind === "claim") return s.troo ? { text: "Troo", color: TROO } : { text: "Lie", color: LIE };
   if (s.kind === "warp") return { text: String(s.year), color: GOLD };
+  if (s.kind === "guess") return { text: inShort(s.n, s.unit), color: GOLD };
   return s.kind === "trio" ? { text: "Pop the Lie", color: N.hue.violet } : { text: "The Big One", color: N.hue.rose };
 }
 

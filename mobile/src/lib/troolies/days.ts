@@ -31,17 +31,17 @@ export const DAY_PLANETS: readonly [DayPlanet, DayPlanet, DayPlanet, DayPlanet, 
 ];
 
 /** The stops of a flight in open space, in order: something quick first, the big story last. */
-export const ROUTE: readonly StopKind[] = ["claim", "claim", "trio", "claim", "warp", "claim", "trio", "boss"];
+export const ROUTE: readonly StopKind[] = ["claim", "claim", "trio", "claim", "guess", "claim", "warp", "boss"];
 
 /** The stops of each planet's flight, in order. No two days fly alike, and The Big One is always last. */
 export const ROUTES: Readonly<Record<PlanetId, readonly StopKind[]>> = {
-  sun: ["claim", "trio", "claim", "warp", "claim", "trio", "claim", "boss"],
-  moon: ["claim", "claim", "warp", "trio", "claim", "claim", "trio", "boss"],
-  mars: ["trio", "claim", "claim", "warp", "claim", "trio", "claim", "boss"],
+  sun: ["claim", "guess", "claim", "warp", "claim", "trio", "claim", "boss"],
+  moon: ["claim", "claim", "guess", "trio", "claim", "claim", "warp", "boss"],
+  mars: ["trio", "claim", "claim", "warp", "claim", "guess", "claim", "boss"],
   mercury: ["claim", "warp", "claim", "trio", "claim", "warp", "claim", "boss"],
-  jupiter: ["claim", "trio", "claim", "boss", "warp", "claim", "boss"],
-  venus: ["trio", "claim", "claim", "trio", "warp", "claim", "trio", "boss"],
-  saturn: ["claim", "claim", "trio", "claim", "warp", "trio", "claim", "boss"],
+  jupiter: ["claim", "trio", "claim", "boss", "guess", "claim", "boss"],
+  venus: ["trio", "claim", "claim", "warp", "guess", "claim", "trio", "boss"],
+  saturn: ["guess", "claim", "claim", "trio", "claim", "warp", "claim", "boss"],
 };
 
 export const routeOf = (planet: PlanetId | null): readonly StopKind[] => (planet ? ROUTES[planet] : ROUTE);

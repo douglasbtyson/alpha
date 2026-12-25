@@ -82,6 +82,21 @@ const flick = async (emoji, side) => {
   }
   await touch("touchEnd");
 };
+/** A finger dragged `dx` points across the middle of the screen, slowing to a stop before it lifts. */
+const dragBy = async (dx) => {
+  const x = dx < 0 ? width - 40 : 40;
+  const touch = (type, to) => fingers.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: to, y: height * 0.6, id: 1 }] });
+  await touch("touchStart", x);
+  for (let i = 1; i <= 14; i++) {
+    await touch("touchMove", x + dx * (1 - (1 - i / 14) ** 2));
+    await wait(16);
+  }
+  for (let i = 1; i <= 3; i++) {
+    await touch("touchMove", x + dx + i * 0.3);
+    await wait(50);
+  }
+  await touch("touchEnd");
+};
 /** What can be read just now: everything that has at least begun to fade in. */
 const words = () =>
   page.evaluate(() => {
@@ -116,6 +131,7 @@ function onScreen(text) {
   for (const [kind, story] of [
     ["trio", find(deck.trios, (s) => [s.title, ...s.says.map((x) => x.text)])],
     ["warp", find(deck.warps, (s) => [s.say, "LOCK IN"])],
+    ["guess", find(deck.guesses, (s) => [s.say, "LOCK IN"])],
     ["claim", find(deck.claims, (s) => [s.say])],
     ["boss", find(deck.bosses, (s) => [s.title, s.intro, "TAKE IT ON"])],
   ])
@@ -150,6 +166,36 @@ const play = {
     await tap(/^LOCK IN/);
     await wait(900);
     await shot("warp-flying");
+  },
+  async guess(s) {
+    // Now and then right at once; mostly it's told which way to go first, and gets it (or doesn't) with its second shot.
+    let at = Math.log10(s.from);
+    const real = Math.log10(s.n);
+    const to = async (v) => {
+      for (let left = (v - at) * 132; Math.abs(left) > 1; ) {
+        const step = Math.max(80 - width, Math.min(width - 80, left));
+        await dragBy(-step);
+        await wait(150);
+        left -= step;
+      }
+      at = v;
+    };
+    const wins = right();
+    if (!wins || chance(0.7)) {
+      const low = real - at > 1.2;
+      await to(real + (low ? -0.8 : 0.8));
+      await shot("guess-dial");
+      await tap(/^LOCK IN/);
+      if (!(await until((t) => /One more shot/.test(t)))) throw new Error("it never said which way to go");
+      await wait(700);
+      await shot("guess-called");
+      await wait(900);
+      at += low ? Math.log10(2) : -Math.log10(2);
+    }
+    if (wins) await to(real);
+    await tap(/^LOCK IN/);
+    await wait(900);
+    await shot("guess-flying");
   },
   async boss(s) {
     await tap("TAKE IT ON");

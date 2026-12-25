@@ -9,7 +9,7 @@ import type { Claim, Story } from "../src/lib/troolies/types";
 /** Every line of a story that's read on screen, with the most letters it has room for (docs/troolies.md). */
 function lines(s: Story): [string, string, number][] {
   const all: [string, string, number][] = [["punch", s.punch, 48], ["story", s.story, s.kind === "boss" ? 260 : 170], ["source", s.source.name, 32]];
-  if (s.kind === "claim" || s.kind === "warp") all.push(["say", s.say, 90]);
+  if (s.kind === "claim" || s.kind === "warp" || s.kind === "guess") all.push(["say", s.say, 90]);
   else all.push(["title", s.title, 30]);
   if (s.kind === "trio") s.says.forEach((x) => all.push(["statement", x.text, 72], ...(x.note === undefined ? [] : [["note", x.note, 60] as [string, string, number]])));
   if (s.kind === "boss") {
@@ -97,7 +97,7 @@ describe("the flights the built-in stories make", () => {
   it("is all about the season on Christmas Eve", () => {
     const eve = days[0]!;
     const seasonal = (f: Story[]) => f.filter((s) => s.months?.includes(12)).map((s) => s.kind).sort();
-    expect(seasonal(eve)).toEqual(["boss", "claim", "trio", "warp"]);
+    expect(seasonal(eve)).toEqual(["boss", "claim", "trio"]);
     expect(eve.at(-1)!.months).toEqual([12]);
     // Christmas Day has others, and whoever flew the day before gets a regular last stop: there's one boss for the season.
     const day = dailyFlight(BUILT_IN, "2026-12-25", null, Object.fromEntries(eve.map((s) => [s.id, { n: 1, ok: 1, last: "2026-12-24" }])));

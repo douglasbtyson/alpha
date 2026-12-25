@@ -21,6 +21,13 @@ export const LINES = {
   missed: ["GOT YOU", "IT HID WELL", "SLIPPED BY", "WRONG BUBBLE", "SO SNEAKY"],
   /** Time Warp, to the very year. */
   exact: ["The exact year!", "To the very year!", "Were you there?!"],
+  /** Ballpark: on the nose; near enough. What's called after a first shot that missed: which way, and with a long way to go. */
+  nose: ["On the nose!", "Dead on!", "Did you count them?!"],
+  park: ["In the ballpark!", "Near enough!", "Good eye!"],
+  higher: ["Think bigger.", "Keep going.", "More than that."],
+  wayHigher: ["Not even close.", "Way, way up.", "Dream bigger."],
+  lower: ["Easy there.", "Back it up.", "Fewer than that."],
+  wayLower: ["Come back down.", "Let’s not get carried away.", "Whoa. Way down."],
   /** The Big One. */
   solved: ["SOLVED", "CRACKED IT", "CASE CLOSED"],
   away: ["GOT AWAY", "IT ESCAPED", "FLEW OFF"],

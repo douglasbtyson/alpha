@@ -4,6 +4,7 @@
  * the built-in ones. The game never waits for them: without them, or without a server, it plays
  * with its own. No React Native imports, so it is unit-tested.
  */
+import { storiesOf } from "./deck";
 import { curly } from "./quotes";
 import { TOPIC_IDS, TRICK_IDS } from "./tricks";
 import type { Claim, Deck, Story, Topic, Trick, Trio } from "./types";
@@ -77,7 +78,7 @@ function sayings(s: Story): { asks: Set<string>; whole: Set<string> } {
   return w;
 }
 
-const asked = (s: Story) => (s.kind === "claim" || s.kind === "warp" ? s.say : s.kind === "trio" ? [s.title, ...s.says.map((x) => x.text)].join(" ") : `${s.title} ${s.intro}`);
+const asked = (s: Story) => (s.kind === "trio" ? [s.title, ...s.says.map((x) => x.text)].join(" ") : s.kind === "boss" ? `${s.title} ${s.intro}` : s.say);
 
 /**
  * Whether two stories are one: most of what the first asks about is in the second. The server's
@@ -93,7 +94,7 @@ export function sameStory(a: Story, b: Story): boolean {
 
 /** The week's stories without any that the game already tells. */
 export function untold(deck: Deck, fresh: Fresh): Fresh {
-  const told: Story[] = [...deck.claims, ...deck.trios, ...deck.warps, ...deck.bosses];
+  const told = storiesOf(deck);
   const isNew = (s: Story) => !told.some((t) => t.id === s.id || sameStory(s, t));
   return { claims: fresh.claims.filter(isNew), trios: fresh.trios.filter(isNew) };
 }

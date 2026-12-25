@@ -10,7 +10,7 @@ import type { Claim, Deck, Trio } from "../src/lib/troolies/types";
 const source = { name: "NASA", url: "https://www.nasa.gov/a" };
 const bare = (id: string, over: object = {}) => ({ id, emoji: "🦝", topic: "nature", level: 2, punch: "P.", story: "S.", source, say: `Statement ${id}.`, troo: true, ...over });
 const trio = (id: string, over: object = {}) => ({ ...bare(id), title: `Trio ${id}`, says: [{ text: "One." }, { text: "Two.", lie: true }, { text: "Three." }], trick: "old", ...over });
-const EMPTY_DECK: Deck = { claims: [], trios: [], warps: [], bosses: [] };
+const EMPTY_DECK: Deck = { claims: [], trios: [], warps: [], guesses: [], bosses: [] };
 
 describe("Troolies' stories from the server", () => {
   it("takes every round as the server sends it", () => {
@@ -97,6 +97,7 @@ describe("Troolies' stories from the server", () => {
     claims: many(60, (i) => bare(`c${i}`, { troo: i % 2 === 0 })),
     trios: many(20, (i) => trio(`t${i}`)),
     warps: many(12, (i) => ({ ...bare(`w${i}`), year: 1990, from: 1950, to: 2026 })),
+    guesses: many(12, (i) => ({ ...bare(`g${i}`), n: 300, unit: "things", from: 1, to: 10_000 })),
     bosses: many(12, (i) => ({ ...bare(`b${i}`), title: "B", intro: "I.", steps: many(3, () => ({ ask: "?", options: ["x", "y"], right: 1, because: "z" })) })),
   } as never);
   const fresh = parseFresh({ claims: many(5, (i) => bare(`n${i}`, { troo: i % 2 === 0 })), trios: many(2, (i) => trio(`m${i}`)) });

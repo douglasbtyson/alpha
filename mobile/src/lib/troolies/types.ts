@@ -72,6 +72,23 @@ export interface Warp extends Told {
   to: number;
 }
 
+/** Ballpark: how many, or how much, really? */
+export interface Guess extends Told {
+  kind: "guess";
+  say: string;
+  /** The real number. */
+  n: number;
+  /** What it counts ("KitKat bars"), or "$" for money. */
+  unit: string;
+  /** The ends of the dial, both powers of ten. */
+  from: number;
+  to: number;
+  /** What the swarm is made of, when it isn't the story's own emoji: banknotes, for a price. */
+  pile?: string;
+  /** The story its number comes from: never on the same flight, nor just before or after it. */
+  of?: string;
+}
+
 /** One question of The Big One. */
 export interface BossStep {
   ask: string;
@@ -89,13 +106,14 @@ export interface Boss extends Told {
   steps: [BossStep, BossStep, BossStep];
 }
 
-export type Story = Claim | Trio | Warp | Boss;
+export type Story = Claim | Trio | Warp | Guess | Boss;
 export type StopKind = Story["kind"];
 
 export interface Deck {
   claims: Claim[];
   trios: Trio[];
   warps: Warp[];
+  guesses: Guess[];
   bosses: Boss[];
 }
 

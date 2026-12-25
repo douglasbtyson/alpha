@@ -24,6 +24,7 @@ const deck: Deck = withKinds({
   claims: [...many(26, (i) => claim(i)), claim(90, { months: [12] }), claim(91, { months: [12] }), claim(92, { months: [10] })],
   trios: many(20, trio),
   warps: many(12, (i) => ({ ...told(`w${i}`), say: "When?", year: 1990, from: 1950, to: 2026 })),
+  guesses: many(12, (i) => ({ ...told(`g${i}`), say: "How many?", n: 300, unit: "things", from: 1, to: 10_000 })),
   bosses: many(12, (i) => ({ ...told(`b${i}`), title: `Boss ${i}`, intro: "I.", steps: many(3, () => ({ ask: "?", options: ["x", "y"], right: 1, because: "z" })) as never })),
 });
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -71,7 +72,7 @@ describe("picking a Troolies flight", () => {
     for (let n = 0; n < 60; n++) expect(new Set(dealt(odd, n * 4, 4, "z").map((s) => s.id)).size).toBe(4);
     expect(dealt([], 3, 2, "e")).toEqual([]);
     // Each day goes on where the day before stopped, though no two days take the same number of each kind.
-    for (const kind of ["claim", "trio", "warp", "boss"] as const) {
+    for (const kind of ["claim", "trio", "warp", "guess", "boss"] as const) {
       expect(stopsBefore(0, kind)).toBe(0);
       for (let n = 0; n < 30; n++) expect(stopsBefore(n + 1, kind) - stopsBefore(n, kind)).toBe(stopsOf(planetOf(addDays(FIRST_DAY, n)).id, kind));
     }
@@ -120,7 +121,9 @@ describe("picking a Troolies flight", () => {
     const a = dailyFlight(deck, "2027-01-05");
     expect(a[0]!.kind).toBe("trio");
     expect(gently(a)[0]).toBe(a.find((s) => s.kind === "claim"));
-    expect([...gently(a)].sort((x, y) => a.indexOf(x) - a.indexOf(y))).toEqual(a);
+    // All but a Ballpark: the first flight is the game at its plainest.
+    expect(kindsOf(a)).toContain("guess");
+    expect([...gently(a)].sort((x, y) => a.indexOf(x) - a.indexOf(y))).toEqual(a.filter((s) => s.kind !== "guess"));
     expect(gently([])).toEqual([]);
     // On Thor's Day, with one Big One: the last.
     const thor = dailyFlight(deck, "2026-12-31");
@@ -198,7 +201,7 @@ describe("picking a Troolies flight", () => {
     expect([today, "2027-01-06", "2027-01-09"].map((day) => whoseFlight(day, today))).toEqual(["today’s", "tomorrow’s", "Saturday’s"]);
     expect([FIRST_DAY, "2027-01-05"].map(shortDay)).toEqual(["DEC 24", "JAN 5"]);
     // One of each kind, whatever else is on it, and still with a story at every stop, none of them twice.
-    for (const id of ["c20", "t5", "w3", "b4"]) {
+    for (const id of ["c20", "t5", "w3", "g4", "b4"]) {
       const f = freeFlight(deck, { met: {}, month: 1, rand: seeded(3), day: today, hidden: storyOf(deck, id)! });
       expect(f.map((x) => x.kind)).toEqual([...ROUTE]);
       expect(f.filter((x) => x.id === id)).toHaveLength(1);
@@ -219,9 +222,10 @@ describe("picking a Troolies flight", () => {
         const f = freeFlight(deck, { met: {}, month: 1, rand: seeded(n), day: today, hidden: quarry });
         expect(f.map((x) => x.kind)).toEqual([...ROUTE]);
         expect(f.filter((x) => x.id === id)).toHaveLength(1);
+        expect(f[0]!.id).not.toBe(id);
         return f.filter((x) => x.kind === quarry.kind).indexOf(quarry);
       });
-      expect(Math.min(...at), id).toBeGreaterThan(0);
+      if (stopsOf(null, quarry.kind) > 1) expect(Math.min(...at), id).toBeGreaterThan(0);
       if (quarry.kind === "claim") expect(new Set(at).size).toBeGreaterThan(1);
     }
   });
@@ -235,7 +239,7 @@ describe("picking a Troolies flight", () => {
         const stops = steered(dealt, BUILT_IN, topic, how);
         expect(kindsOf(stops)).toEqual(kindsOf(dealt));
         expect(new Set(stops.map((s) => s.id)).size).toBe(stops.length);
-        for (const kind of ["claim", "trio", "warp", "boss"] as const) {
+        for (const kind of ["claim", "trio", "warp", "guess", "boss"] as const) {
           const want = Math.min(stopsOf(null, kind), own.filter((s) => s.kind === kind).length);
           expect(stops.filter((s) => s.kind === kind && s.topic === topic).length, `${topic} ${kind}`).toBeGreaterThanOrEqual(want);
         }
@@ -288,7 +292,7 @@ describe("picking a Troolies flight", () => {
     expect(seedOf("a")).not.toBe(seedOf("b"));
     expect(storyOf(deck, "t3")?.kind).toBe("trio");
     expect(storyOf(deck, "nope")).toBeNull();
-    expect(storiesOf(deck)).toHaveLength(29 + 20 + 12 + 12);
+    expect(storiesOf(deck)).toHaveLength(29 + 20 + 12 + 12 + 12);
   });
 });
 
@@ -479,7 +483,7 @@ describe("what Troolies keeps", () => {
     while (!landed(r)) {
       const kind = r.stops[r.at]!.kind;
       const o = answer(r, true, 100);
-      r = stopDone(o.run, { ok: true, points: o.points, ...(kind === "boss" ? { hits: 3 } : {}), ...(kind === "warp" ? { off: 0 } : {}) });
+      r = stopDone(o.run, { ok: true, points: o.points, ...(kind === "boss" ? { hits: 3 } : {}), ...(kind === "warp" || kind === "guess" ? { off: 0 } : {}) });
     }
     return r;
   };
@@ -487,7 +491,7 @@ describe("what Troolies keeps", () => {
     let p = afterFlight(EMPTY, landedRun("2027-01-05"), "2027-01-05");
     expect(p.streak).toEqual({ n: 1, last: "2027-01-05", best: 1 });
     const first = p.days["2027-01-05"]!;
-    expect(first.grid).toBe("💥🟢🟢🎯🟢💥🟢🌟");
+    expect(first.grid).toBe("💥🟢🟢🎯🟢🎯🟢🌟");
     p = afterFlight(p, landedRun("2027-01-05"), "2027-01-05");
     expect(p.streak.n).toBe(1);
     expect(p.days["2027-01-05"]).toEqual(first);

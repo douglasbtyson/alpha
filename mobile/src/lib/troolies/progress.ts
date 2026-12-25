@@ -254,7 +254,7 @@ function withTrick(tricks: Progress["tricks"], story: Story | undefined, ok: boo
   return { ...tricks, [t]: ok ? [caught + 1, missed] : [caught, missed + 1] };
 }
 
-/** A stop's question has been answered, and its story told: it's a star in My Sky from now on, whether or not the answer was right. A trick caught often enough earns Oo a look. `off`: for Time Warp, how many years off; `called`: right against what Oo whispered. */
+/** A stop's question has been answered, and its story told: it's a star in My Sky from now on, whether or not the answer was right. A trick caught often enough earns Oo a look. `off`: for Time Warp and Ballpark, how far off (`Mark`); `called`: right against what Oo whispered. */
 export function afterStop(p: Progress, story: Story, ok: boolean, day: string, { off, called }: { off?: number; called?: boolean } = {}): Progress {
   const kept = story.fresh && !p.kept.some((s) => s.id === story.id) ? [...p.kept, story].slice(-MAX_KEPT) : p.kept;
   const exacts = p.exacts + (story.kind === "warp" && off === 0 ? 1 : 0);
@@ -332,11 +332,12 @@ export function habits(p: Progress, justNow: readonly Trick[] = []): { weak: Tri
 /** A flight as the pictures of its stories, for sharing: a black dot where one got past you. Different each day, and it gives nothing away but makes people ask ("what's with the duck?"). */
 export const rowOf = (run: Pick<Run, "marks" | "stops">): string => run.marks.map((m, i) => (m.ok ? (run.stops[i]?.emoji ?? "🟢") : "⚫")).join("");
 
-/** How each stop went, a mark for each: green for right, black for missed; the gold star, Time Warp and The Big One have their own. */
+/** How each stop went, a mark for each: green for right, black for missed; the gold star and the other kinds of stop have their own. */
 export function gridOf(marks: readonly Mark[]): string {
   return marks
     .map((m) => {
       if (m.kind === "warp") return m.off === 0 ? "🎯" : m.ok ? "🟢" : "⚫";
+      if (m.kind === "guess") return m.off === 0 ? "🎯" : m.ok ? "⚾" : "⚫";
       if (m.kind === "trio") return m.ok ? "💥" : "⚫";
       if (m.kind === "boss") return m.hits === 3 ? "🌟" : m.ok ? "🟢" : "⚫";
       return m.ok ? (m.gold ? "🟡" : "🟢") : "⚫";
