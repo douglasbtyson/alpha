@@ -110,7 +110,7 @@ const dragBy = async (dx) => {
   }
   await touch("touchEnd");
 };
-/** What can be read just now: everything that has at least begun to fade in. */
+/** What can be read just now: everything that has at least begun to fade in. (Without the unseen joiners in "Pac-Man": lib/troolies/quotes.ts.) */
 const words = () =>
   page.evaluate(() => {
     const clear = (el) => {
@@ -121,7 +121,7 @@ const words = () =>
     const out = [];
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.data.trim() && clear(n.parentElement) >= 0.4) out.push(n.data);
-    return out.join(" ").replace(/\s+/g, " ");
+    return out.join(" ").replace(/\u2060/g, "").replace(/\s+/g, " ");
   });
 /** Waits until something is there to be read, and gives what `find` made of it; null when it never came. */
 const until = async (find, ms = 9000) => {

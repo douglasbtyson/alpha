@@ -46,8 +46,8 @@ type Place =
   /** `news`: how many stories about each topic are new to you. */
   | { name: "where"; news: Untold }
   | { name: "sky"; /** The corner in front. */ to?: Topic }
-  /** `story`: the one to tell at dinner. */
-  | { name: "week"; told: Told; story: Claim | null }
+  /** `story`: the one to tell at dinner. `back`: back from getting even, with this many caught. */
+  | { name: "week"; told: Told; story: Claim | null; back?: number }
   | { name: "looks" };
 
 /**
@@ -207,8 +207,17 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   /** Off after one more lie of a kind, for the look it earns, and back to where you were. Null when there's none to find. */
   const hunt = (trick: Trick): (() => void) | null => {
     const first = lineUp(deck, trick, how());
-    return first && (() => go({ name: "hunt", trick, first, back: place.name === "landing" ? { ...place, again: true } : { name: "looks" } }));
+    const back: Place = place.name === "landing" ? { ...place, again: true } : place.name === "week" ? place : { name: "looks" };
+    return (
+      first &&
+      (() => {
+        caught.current = 0;
+        go({ name: "hunt", trick, first, back });
+      })
+    );
   };
+  /** How many the hunt has caught so far. */
+  const caught = useRef(0);
   const rush = () => go({ name: "rush", hint: !currentProgress().hints.rush, claims: rushClaims(deck, { ...how(), day: dayOf(new Date()) }) }, 1.6);
 
   const at = (
@@ -274,7 +283,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
       ) : place.name === "landing" ? (
         <Landing l={l} still={still} run={place.run} before={place.before} progress={progress} again={place.again} coming={place.run.mode === "daily" ? coming(place.run.day) : null} onAgain={place.run.topic ? () => flyThere(place.run.topic!) : flyFree} stories={storiesOf(deck)} onHunt={hunt} onLooks={looks} onSky={(to) => go({ name: "sky", to })} onHome={home} onWeek={place.run.mode === "daily" ? toWeek : null} />
       ) : place.name === "week" ? (
-        <Week l={l} still={still} told={place.told} story={place.story} met={progress.met} onTold={() => keepProgress((p) => ({ ...p, weeks: heard(p.weeks, place.told) }))} onHome={home} />
+        <Week l={l} still={still} told={place.told} story={place.story} back={place.back} met={progress.met} onHunt={hunt} onTold={() => keepProgress((p) => ({ ...p, weeks: heard(p.weeks, place.told) }))} onHome={home} />
       ) : place.name === "rush" ? (
         <Rush
           l={l}
@@ -298,10 +307,13 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
           first={place.first}
           progress={progress}
           deal={() => lineUp(deck, place.trick, how())}
-          onTold={(line, ok) => keepProgress((p) => afterHunt(p, line, ok, today))}
+          onTold={(line, ok) => {
+            if (ok) caught.current++;
+            keepProgress((p) => afterHunt(p, line, ok, today));
+          }}
           onHop={() => sky.current?.hop()}
           onShake={jolt}
-          onDone={() => go(place.back)}
+          onDone={() => go(place.back.name === "week" ? { ...place.back, back: (place.back.back ?? 0) + caught.current } : place.back)}
         />
       ) : place.name === "where" ? (
         <Where l={l} still={still} news={place.news} open={openFree} onTopic={flyThere} onAnywhere={flyFree} onHome={home} />

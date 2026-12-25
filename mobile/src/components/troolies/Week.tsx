@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Animated, Platform, Pressable, Share, StyleSheet, Text, View, type HostInstance, type ScrollViewInstance, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
@@ -6,16 +6,18 @@ import { dayNamed, planetOf } from "../../lib/troolies/days";
 import { dayInText, type Met } from "../../lib/troolies/flight";
 import { inTwo, wordWidth, type Layout } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
+import { unstranded } from "../../lib/troolies/quotes";
 import { commas } from "../../lib/troolies/share";
 import { TRICKS } from "../../lib/troolies/tricks";
-import type { Claim } from "../../lib/troolies/types";
-import { FLIERS, FLIER_IDS, calledAs, weekText, type Told } from "../../lib/troolies/week";
+import type { Claim, Trick } from "../../lib/troolies/types";
+import { FLIERS, FLIER_IDS, calledAs, evenText, weekText, type Told } from "../../lib/troolies/week";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
 import { Close } from "./Hud";
-import { GOLD, MAX_TEXT, N, OO, sciFi, useGrown } from "./look";
+import { HuntPill } from "./HuntPill";
+import { GOLD, LOST, MAX_TEXT, N, OO, sciFi, useGrown } from "./look";
 import { bounce, from01, useArrive, useLater } from "./motion";
 import { Oo, hangOf, upOf, useWorn, type OoMood } from "./Oo";
 import { SmallPlanet } from "./Planet";
@@ -29,10 +31,34 @@ const TELL = { from: 700, each: 150, breath: 1000, says: 750, rest: 1500 };
 /**
  * Your week, over (week.ts): its seven planets light up one by one, the ones you flew, each with its
  * score; a breath; and down comes what kind of flier you were, with Oo dressed for it. Then what Oo has
- * to say about that, how many you got right, and the one story of the week to tell at dinner. A tap
- * tells it all at once. `story`: that one, and how it went.
+ * to say about that, how many you got right, the kind of lie that got you most, with a chance to get
+ * even, and the one story of the week to tell at dinner. A tap tells it all at once. `story`: that
+ * one, and how it went. `back`: back from getting even, with this many caught, and nothing left to tell.
  */
-export function Week({ l, still, told, story, met, onTold, onHome }: { l: Layout; still: boolean; told: Told; story: Claim | null; met: Record<string, Met | undefined>; onTold(): void; onHome(): void }) {
+export function Week({
+  l,
+  still: calm,
+  told,
+  story,
+  back,
+  met,
+  onTold,
+  onHunt,
+  onHome,
+}: {
+  l: Layout;
+  still: boolean;
+  told: Told;
+  story: Claim | null;
+  back?: number;
+  met: Record<string, Met | undefined>;
+  onTold(): void;
+  /** Off after one more lie of a kind; null when there's none to find. */
+  onHunt(trick: Trick): (() => void) | null;
+  onHome(): void;
+}) {
+  const again = back !== undefined;
+  const still = calm || again;
   const loaded = useSciFi();
   const later = useLater();
   const scrolled = useScrolled();
@@ -44,7 +70,7 @@ export function Week({ l, still, told, story, met, onTold, onHome }: { l: Layout
   const [lit, setLit] = useState(still ? days.length : 0);
   const [step, setStep] = useState(still ? 3 : 0);
   const [mood, setMood] = useState<OoMood>("calm");
-  const at = useRef(0);
+  const at = useRef(again ? 3 : 0);
   /** On to a step, unless it's already past it (it was tapped through). */
   const upTo = (n: number) => {
     if (at.current >= n) return;
@@ -81,7 +107,8 @@ export function Week({ l, still, told, story, met, onTold, onHome }: { l: Layout
   const grown = useGrown();
   const [first, ...words] = name;
   const size = Math.min(s ? 38 : Math.min(54, l.page.h * 0.0565), ...words.map((w) => (wide - 6) / wordWidth(w.toUpperCase())));
-  const worn = useWorn();
+  const wearing = useWorn();
+  const worn = again ? wears : wearing;
   const on = step ? wears : worn;
   // Oo stands on the name, with room over it for the hat it's about to get, and under it for what hangs down.
   const room = s ? 18 : 30;
@@ -113,7 +140,7 @@ export function Week({ l, still, told, story, met, onTold, onHome }: { l: Layout
           ))}
         </View>
         <View pointerEvents="none" style={{ alignItems: "center", marginTop: room + (s ? 4 : 8), paddingTop: fit.down }}>
-          <Oo size={fit.eye} still={still} mood={mood} wear={on} />
+          <Oo size={fit.eye} still={calm} mood={mood} wear={on} />
         </View>
         {/* (The room for it is there from the start, so nothing jumps as it comes down.) */}
         <View style={{ alignItems: "center", marginTop: hang ? hang + 3 : 0, height: (s ? 18 : 23) + words.length * size * 1.2 + 6 }}>
@@ -131,7 +158,7 @@ export function Week({ l, still, told, story, met, onTold, onHome }: { l: Layout
           ) : (
             <Drum still={still} on={lit >= days.length} text={s ? "SO, YOU WERE…" : "THIS WEEK, YOU WERE…"} />
           )}
-          {step ? <Burst x={wide / 2} y={size * 0.9} reach={wide * 0.62} color={GOLD} count={36} rings={3} still={still} seed={tally.right[1] * 7 + tally.right[0]} ms={1500} /> : null}
+          {step && !again ? <Burst x={wide / 2} y={size * 0.9} reach={wide * 0.62} color={GOLD} count={36} rings={3} still={still} seed={tally.right[1] * 7 + tally.right[0]} ms={1500} /> : null}
         </View>
         {step > 1 ? (
           <Rise still={still}>
@@ -152,13 +179,13 @@ export function Week({ l, still, told, story, met, onTold, onHome }: { l: Layout
           <Rise still={still}>
             <View style={{ alignItems: "center", marginTop: s ? 13 : 20 }}>
               <Line style={styles.right} parts={was?.better ? [`${right} right.`, "Better than last week!"] : [`${right} right`]} />
-              {trick ? <Line style={styles.quiet} parts={["What got you most:", TRICKS[trick.id].many]} /> : null}
               {was ? (
                 <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.quiet}>
                   {`Last week you were ${calledAs(was.id)}.`}
                 </Text>
               ) : null}
             </View>
+            {trick ? <GotYou trick={trick} back={back} onHunt={onHunt} style={{ marginTop: s ? 14 : 18 }} /> : null}
             {story ? (
               <>
                 <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" style={[sciFi(loaded, 1.2), styles.section, s ? { marginTop: 18 } : null]}>
@@ -224,6 +251,27 @@ function Day({ planet, score, on, best, size, wide, still }: Told["days"][number
   );
 }
 
+/** The kind of lie that got you the most, and a chance to get even: hunts for ones like it, until you've caught as many (`back`, so far). */
+function GotYou({ trick, back = 0, onHunt, style }: { trick: NonNullable<Told["trick"]>; back?: number; onHunt(trick: Trick): (() => void) | null; style: StyleProp<ViewStyle> }) {
+  const { id, times } = trick;
+  const even = back >= times;
+  // (Which lie it is, is settled once.)
+  const go = useMemo(() => (even ? null : onHunt(id)), [id, even]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Pane color={even ? GOLD : LOST} pad={0} depth={14} style={style}>
+      <View style={styles.gotYou}>
+        <Text allowFontScaling={false} accessible={false} style={styles.sign}>
+          {TRICKS[id].sign}
+        </Text>
+        <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.got}>
+          {unstranded(evenText(trick, back))}
+        </Text>
+        {go ? <HuntPill trick={id} color={GOLD} even onPress={go} /> : null}
+      </View>
+    </Pane>
+  );
+}
+
 /** What's said while the breath is held. */
 function Drum({ on, text, still }: { on: boolean; text: string; still: boolean }) {
   const loaded = useSciFi();
@@ -266,5 +314,8 @@ const styles = StyleSheet.create({
   line: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: 5 },
   right: { color: "#ffffff", fontSize: 17.5, lineHeight: 24, fontWeight: "800", textAlign: "center" },
   quiet: { color: N.text2, fontSize: 15.5, lineHeight: 22, fontWeight: "600", textAlign: "center" },
+  gotYou: { flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 15, paddingRight: 13, paddingVertical: 11 },
+  sign: { fontSize: 25, lineHeight: 32 },
+  got: { flex: 1, color: "#ffffff", fontSize: 16, lineHeight: 21, fontWeight: "700" },
   section: { color: N.text2, fontSize: 12.5, marginTop: 26, marginBottom: 2 },
 });

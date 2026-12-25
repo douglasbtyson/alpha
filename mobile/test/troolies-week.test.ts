@@ -9,7 +9,7 @@ import { lookOf } from "../src/lib/troolies/looks";
 import { EMPTY, afterFlight, afterStop, readProgress, type Progress } from "../src/lib/troolies/progress";
 import { DAY_LINES, tagline } from "../src/lib/troolies/taglines";
 import type { Claim, Story } from "../src/lib/troolies/types";
-import { ENOUGH, FLIERS, FLIER_IDS, NO_WEEKS, bestOn, calledAs, dinnerStory, evened, flierFor, heard, atStake, perfectRun, toBeat, weekOf, weekText, weekToTell, weeksFrom, withFlight, type FlierId, type Tally, type Weeks } from "../src/lib/troolies/week";
+import { ENOUGH, FLIERS, FLIER_IDS, NO_WEEKS, bestOn, calledAs, dinnerStory, evenText, evened, flierFor, heard, atStake, perfectRun, toBeat, weekOf, weekText, weekToTell, weeksFrom, withFlight, type FlierId, type Tally, type Weeks } from "../src/lib/troolies/week";
 
 /** Sun Day, December 27, 2026, and the days after it. */
 const SUN = "2026-12-27";
@@ -166,6 +166,12 @@ describe("being told about your week", () => {
     // Once each isn't anything to speak of.
     const one = { ...p, weeks: { ...p.weeks, now: { ...p.weeks.now!, fell: { old: 1, scam: 1 } } } };
     expect(weekToTell(one, day(8))!.trick).toBeNull();
+  });
+
+  it("lets you get even with what got you most, and counts how far you've got", () => {
+    const old = { id: "old", times: 3 } as const;
+    expect([0, 1, 2, 3, 5].map((back) => evenText(old, back))).toEqual(["Old news got you 3 times.", "1 back. 2 to go!", "2 back. 1 to go!", "You and old news are even.", "You and old news are even."]);
+    expect(evenText({ id: "ai", times: 2 }, 0)).toBe("AI fakes got you twice.");
   });
 
   it("says what you were the week before, and only when it's so that you did better", () => {

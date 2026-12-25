@@ -9,7 +9,7 @@ import { daysBetween, inSeason, monthOf, seedOf, type Met } from "./flight";
 import { perfect, spheresLit, trickOf, type Run } from "./game";
 import type { LookId } from "./looks";
 import { commas } from "./share";
-import { TRICK_IDS } from "./tricks";
+import { TRICKS, TRICK_IDS } from "./tricks";
 import type { Claim, StopKind, Story, Trick } from "./types";
 
 /** So many of one thing, out of so many. */
@@ -202,6 +202,14 @@ export interface Told {
   was: { id: FlierId; better: boolean } | null;
   /** How many kinds of flier you've been by now, this one included. */
   kinds: number;
+}
+
+/** The kind of lie that got you the most, and how far you've got with getting even: how many of its kind you've caught since you were told. */
+export function evenText({ id, times }: NonNullable<Told["trick"]>, back: number): string {
+  const { many } = TRICKS[id];
+  if (back >= times) return `You and ${many} are even.`;
+  if (back) return `${back} back. ${times - back} to go!`;
+  return `${many[0]!.toUpperCase()}${many.slice(1)} got you ${times === 2 ? "twice" : `${times} times`}.`;
 }
 
 /** The week you haven't been told about yet, if there is one: last week, or this one once Saturday's flight has landed. Not one with next to nothing in it. */
