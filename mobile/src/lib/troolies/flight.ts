@@ -67,13 +67,25 @@ export function seedOf(text: string): number {
   return h >>> 0;
 }
 
-/** The story at each place in the deal, 0 the first ever dealt: the list in its own order the first time through, and in a new order each time after. */
+/** The parts of the deck shuffled each on its own, from the second time through on. */
+const PARTS = 8;
+
+/**
+ * The story at each place in the deal, 0 the first ever dealt: the list in its own order the first time
+ * through. Each time after, every eighth of it is in a new order: what flies together is never the same
+ * twice, and yet no story comes back until seven eighths of the others have had their turn.
+ */
 function dealer<T extends { id: string }>(list: readonly T[], salt: string): (place: number) => T {
   const rounds = new Map<number, readonly T[]>([[0, list]]);
+  const part = Math.ceil(list.length / PARTS);
+  const again = (round: number) => {
+    const rand = seeded(seedOf(`${salt}:${round}`));
+    return Array.from({ length: PARTS }, (_, i) => shuffled(list.slice(i * part, (i + 1) * part), rand)).flat();
+  };
   return (place) => {
     const round = Math.floor(place / list.length);
     // (Worked out once for each time through, not for each story.)
-    if (!rounds.has(round)) rounds.set(round, shuffled([...list].sort((a, b) => (a.id < b.id ? -1 : 1)), seeded(seedOf(`${salt}:${round}`))));
+    if (!rounds.has(round)) rounds.set(round, again(round));
     return rounds.get(round)![place % list.length]!;
   };
 }
@@ -82,7 +94,7 @@ function dealer<T extends { id: string }>(list: readonly T[], salt: string): (pl
  * `count` stories of the deal, from place `from` on: it goes through the whole list before any comes
  * around again. The first time through, they come in the order the deck has them: it's put together so
  * the best come early and nothing gives away what's next to it (docs/troolies.md), and stories added
- * at its end leave the days already dealt as they were. After that, each time through is in a new order.
+ * at its end leave the days already dealt as they were.
  */
 export function dealt<T extends { id: string }>(list: readonly T[], from: number, count: number, salt: string): T[] {
   if (!list.length) return [];
@@ -118,7 +130,7 @@ export function inSeason(s: { months?: number[] }, month: number): boolean {
 /** Easier ones first. */
 const byLevel = (a: Claim, b: Claim) => a.level - b.level;
 
-/** Four claims all with the same answer would give themselves away: one of the last is swapped for one that isn't (`spare`: where it's taken from, worked out only when it's needed). */
+/** Four claims all with the same answer would give themselves away: the last is swapped for one that isn't (`spare`: where it's taken from, worked out only when it's needed). */
 function mixed(claims: Claim[], spare: () => readonly Claim[]): Claim[] {
   if (claims.length < 3 || !claims.every((s) => s.troo === claims[0]!.troo)) return claims;
   const other = spare().find((s) => s.troo !== claims[0]!.troo && !claims.some((c) => c.id === s.id));
@@ -163,6 +175,10 @@ export interface Met {
 
 /** How long until a story you've met may come around in a day's flight as if new: next year's Christmas has this year's stories. */
 const AGAIN_DAYS = 200;
+/** With nothing new left, one you had fewer days ago than this gives way to the one from longest ago. (The days' flights alone bring none back sooner, so for people who fly every one of them they stay the same.) */
+const RESTED = 24;
+/** Longer ago than any day. */
+const NEVER = 1e6;
 
 /** Whether a story is new to you on `day`. One met earlier the same day still is, so the day's flight stays as it is while you fly it. */
 export function isNew(s: { id: string }, met: Record<string, Met | undefined>, day: string): boolean {
@@ -188,14 +204,18 @@ const isChristmas = (day: string) => day.endsWith("-12-24") || day.endsWith("-12
  * (possibly nothing), the newest first: up to two of its claims and one of its trios fly along, never
  * one you've already had (`met`). The same goes for the stories that belong to a time of year. And
  * one of the day's own that you've had already, in a Rush or on a free flight, gives way to one you
- * haven't. A Ballpark never flies with the story its number comes from, and a story that can be told as
- * a Fix the Fib has its day as one, never as a Troo or Lie. Once every Troo or Lie has had its day, they
- * come around again told the other way around, and so on, every other time.
+ * haven't; with none of those left, one you had not long ago gives way to the one from longest ago. A
+ * Ballpark never flies with the story its number comes from, and a story that can be told as a Fix the
+ * Fib has its day as one, never as a Troo or Lie. Once every Troo or Lie has had its day, they come
+ * around again told the other way around, and so on, every other time.
  */
 export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims" | "trios"> | null, met: Record<string, Met | undefined> = {}): Story[] {
   const n = flightNumber(day) - 1;
   const month = monthOf(day);
   const planet = planetOf(day).id;
+  /** How many days ago you had a story, and how many times before today. */
+  const ago = (s: Story) => (isNew(s, met, day) ? NEVER : daysBetween(met[s.id]!.last, day));
+  const times = (s: Story) => (met[s.id]?.n ?? 0) - ((met[s.id]?.last ?? "") >= day ? 1 : 0);
   const turn = <T extends Story>(list: readonly T[], kind: StopKind, alike: (a: T, b: T) => boolean = () => true, fits: (s: T) => boolean = () => true, again: (s: T) => T = (s) => s): T[] => {
     const always = list.filter((s) => !s.months);
     const from = stopsBefore(n, kind);
@@ -206,24 +226,29 @@ export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims"
     if (season && picks.length && isNew(season, met, day)) picks[picks.length - 1] = season;
     // In place of one you've had: a new one from as far ahead as they go, where a Rush looks first too.
     picks.forEach((had, i) => {
-      if (isNew(had, met, day) && fits(had)) return;
+      const since = fits(had) ? ago(had) : -1;
+      if (since === NEVER) return;
       const at = dealer(always, kind);
-      for (let k = from + always.length - 1; k > from; k--) {
+      let best = had;
+      let longest = since;
+      for (let k = from + always.length - 1; k > from && longest < NEVER; k--) {
         const s = at(k);
-        if (picks.includes(s) || !alike(s, had) || !isNew(s, met, day) || !fits(s)) continue;
-        picks[i] = s;
-        return;
+        if (picks.includes(s) || !alike(s, had) || !fits(s) || ago(s) <= longest) continue;
+        best = s;
+        longest = ago(s);
       }
+      if (longest === NEVER || since < RESTED) picks[i] = best;
     });
-    return picks.map((s, i) => (s === own[i] && Math.floor((from + i) / always.length) % 2 ? again(s) : s));
+    // The second time through, told the other way around; and so is one that came in for another, if you've had it before.
+    return picks.map((s, i) => ((s === own[i] ? Math.floor((from + i) / always.length) : times(s)) % 2 === 1 ? again(s) : s));
   };
   const news = (fresh?.claims ?? []).filter((s) => isNew(s, met, day)).slice(0, FRESH_CLAIMS);
   const own = deck.claims.filter((s) => !s.fib);
   const claims = mixed([...news, ...turn(own, "claim", (a, b) => a.troo === b.troo, undefined, flipped).slice(news.length)], () => {
-    // (One you haven't had, if there is one.)
+    // (One you haven't had, if there is one, or else from longest ago.)
     const always = own.filter((s) => !s.months);
-    const all = dealt(always, n, always.length, "spare");
-    return [...all.filter((s) => isNew(s, met, day)), ...all];
+    const all = dealt(always, n, always.length, "spare").map((s) => ({ s: times(s) % 2 === 1 ? flipped(s) : s, since: ago(s) }));
+    return all.sort((a, b) => b.since - a.since).map((x) => x.s);
   });
   const trios = turn(deck.trios, "trio");
   const newTrio = fresh?.trios.find((s) => isNew(s, met, day));

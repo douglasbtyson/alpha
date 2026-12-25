@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN, flipped, storiesOf, storyOf, toldAs, withKinds } from "../src/lib/troolies/deck";
+import { fibsOf } from "../src/lib/troolies/fib";
 import { DAY_PLANETS, ROUTE, ROUTES, dayNamed, planetBy, planetOf, planetsSeen, ruleAt, ruleFor, stopsOf, type PlanetId } from "../src/lib/troolies/days";
 import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/lines";
 import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, plainly, inSeason, isRematch, monthOf, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, type Met } from "../src/lib/troolies/flight";
@@ -12,7 +13,7 @@ import { answerText, askText, commas, dareOf, flightText, rushText } from "../sr
 import { GLOBE, NEAR_AT, WARP, constellation, cornerOf, cornerPose, flickSide, flickUp, labeledYears, leanOf, makeShards, makeShells, nearness, outOfStep, overTurn, pointsPerYear, starAt, starNear, starSpot, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
 import { DAY_LINES, TAGLINES, tagline } from "../src/lib/troolies/taglines";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
-import { headlineOf, type Claim, type Deck, type Trio } from "../src/lib/troolies/types";
+import { headlineOf, type Claim, type Deck, type Story, type Trio } from "../src/lib/troolies/types";
 import { seeded } from "../src/lib/stars";
 
 const src = { name: "S", url: "https://s.example/a" };
@@ -59,9 +60,42 @@ describe("picking a Troolies flight", () => {
     expect(many(3, (n) => dealt(list, n * 3, 3, "s").map((s) => s.id)).flat()).toEqual(["x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8"]);
     const longer = [...list, { id: "a-new-one" }, { id: "another" }];
     for (let n = 0; n < 3; n++) expect(dealt(longer, n * 3, 3, "s")).toEqual(dealt(list, n * 3, 3, "s"));
-    // The second time through, the order is new, and doesn't depend on the deck's.
+    // The second time through, the order is new.
     expect(dealt(list, 10, 10, "s")).not.toEqual(list);
-    expect(dealt([...list].reverse(), 10, 10, "s")).toEqual(dealt(list, 10, 10, "s"));
+  });
+  it("brings no story back until seven eighths of the others have had their turn, in a new order each time", () => {
+    const list = many(40, (i) => ({ id: `x${i}` }));
+    const rounds = many(6, (r) => dealt(list, r * 40, 40, "s").map((s) => s.id));
+    expect(new Set(rounds.map(String)).size).toBe(6);
+    for (const r of rounds) expect(new Set(r).size).toBe(40);
+    for (let r = 1; r < 6; r++) for (const [i, id] of rounds[r]!.entries()) expect(40 - rounds[r - 1]!.indexOf(id) + i).toBeGreaterThan(35);
+    // So someone who flies every day's flight has more than three weeks without any of them.
+    const met: Record<string, Met> = {};
+    let day = FIRST_DAY;
+    let soonest = Infinity;
+    for (let i = 0; i < 150; i++, day = dayAfter(day))
+      for (const s of dailyFlight(BUILT_IN, day, null, met)) {
+        const m = met[s.id];
+        if (m) soonest = Math.min(soonest, daysBetween(m.last, day));
+        met[s.id] = { n: (m?.n ?? 0) + 1, ok: 1, last: day };
+      }
+    expect(soonest).toBeGreaterThan(21);
+  });
+  it("once every story has been met, trades one you've only just had for the one from longest ago", () => {
+    const day = "2027-01-05";
+    const own = dailyFlight(deck, day);
+    const all = Object.fromEntries(storiesOf(deck).map((s) => [s.id, { n: 1, ok: 1, last: "2026-12-08" }]));
+    for (const [i, had] of own.entries()) {
+      // (The same kind; and for a Troo or Lie, the same answer, and none that flies as a Fix the Fib.)
+      const pool: readonly Story[] = had.kind === "fib" ? fibsOf(deck) : storiesOf(deck);
+      const old = pool.filter((s) => s.kind === had.kind && !s.months && !own.some((x) => x.id === s.id) && (s.kind !== "claim" || (!s.fib && s.troo === (had as Claim).troo))).at(-1)!;
+      const met = { ...all, [had.id]: { n: 1, ok: 1, last: "2027-01-02" }, [old.id]: { n: 1, ok: 0, last: "2026-12-01" } };
+      const mine = dailyFlight(deck, day, null, met);
+      expect(mine.some((s) => s.id === had.id), had.id).toBe(false);
+      expect(mine.some((s) => s.id === old.id), old.id).toBe(true);
+      // One that's had its rest keeps its place, for everyone to have the same flight.
+      expect(dailyFlight(deck, day, null, { ...all, [old.id]: { n: 1, ok: 0, last: "2026-11-01" } })[i]!.id).toBe(had.id);
+    }
   });
   it("goes through every story before one comes around again", () => {
     const list = many(12, (i) => ({ id: `x${i}` }));

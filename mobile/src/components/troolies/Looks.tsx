@@ -68,6 +68,11 @@ export function Looks({ l, still, progress, today, onHunt, onWear, onSeen, onHom
     [later, onWear],
   );
   const tiles = useMemo(() => [null, ...LOOKS], []);
+  // A row at a time as the place comes in: all of them at once would hold up the tap that opens it.
+  const [rows, setRows] = useState(2);
+  useEffect(() => {
+    if (rows * ACROSS < tiles.length) later(() => setRows(rows + 1), 50);
+  }, [rows, tiles, later]);
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Close l={l} label="Back to the start" onPress={onHome} />
@@ -121,7 +126,7 @@ export function Looks({ l, still, progress, today, onHunt, onWear, onSeen, onHom
         </View>
 
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingLeft: grid, paddingTop: 8, paddingBottom: Math.max(l.bottom, 14) + 14, flexDirection: "row", flexWrap: "wrap", gap: GAP, width: grid + (tile + GAP) * ACROSS }} showsVerticalScrollIndicator={false}>
-          {tiles.map((k) => {
+          {tiles.slice(0, rows * ACROSS).map((k) => {
             const q = k ? lookProgress(k, progress) : null;
             return <Tile key={k?.id ?? "none"} look={k} size={tile} earned={!q || q.earned} here={!k || !q || q.earned || inItsDays(k, today)} have={q?.have ?? 0} goal={q?.goal ?? 0} on={(k?.id ?? null) === worn} picked={(k?.id ?? null) === at} onPick={pick} />;
           })}
