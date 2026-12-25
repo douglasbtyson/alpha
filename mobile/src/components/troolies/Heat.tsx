@@ -12,9 +12,13 @@ export const HEAT = { tail: 2, sparks: 3, fire: 4, gold: 5 } as const;
 /** The color of a streak that multiplies points by `heat`: hotter and hotter. The bubble's tail has it, and Rush's cards. */
 export const heatColor = (heat: number) => (heat >= HEAT.gold ? "#fff1b8" : heat >= HEAT.fire ? "#ff8a3c" : heat >= HEAT.sparks ? GOLD : N.hue.sky);
 
-/** How long a spark takes to rise and go out, and one flicker of the flames (ms). */
+/** How long a spark takes to rise and go out, and the flames' few uneven flickers, before they start over (ms). */
 const SPARK_MS = 1300;
-const FLICKER_MS = 760;
+const FLICKER_MS = 2000;
+/** The flickers: when, how tall a flame is then, and how far it sways (degrees). */
+const FLICKER = { at: [0, 0.13, 0.27, 0.41, 0.58, 0.71, 0.86, 1], tall: [0.7, 1.18, 0.84, 1.3, 0.74, 1.12, 0.92, 0.7], sway: [-4, 5, 1, -6, 4, -3, 5, -4] } as const;
+/** How long the flames are, from one side of the ball to the other: every other one longer would be a paw. */
+const UNEVEN = [0.82, 1.06, 0.8, 1.18, 0.9, 1.24, 0.98, 0.76, 1] as const;
 
 /** Sparks, then flames, off a bubble `size` across; drawn behind it. */
 export function Flames({ size, heat, still, low = false }: { size: number; heat: number; still: boolean; /** Shorter flames, where there's something right above. */ low?: boolean }) {
@@ -69,12 +73,12 @@ function Fire({ R, gold, low }: { R: number; gold: boolean; low: boolean }) {
         const u = n > 1 ? i / (n - 1) : 0.5;
         const a = Math.PI * (1 + u) + (u - 0.5) * 0.25;
         const top = Math.sin(Math.PI * u);
-        const long = R * reach * (0.45 + (low ? 0.22 : 0.75) * top) * (i % 2 ? 0.74 : 1.12);
-        // They lean out a little, but mostly they rise.
-        const lean = (u - 0.5) * 52;
+        const long = R * reach * (low ? 0.56 : 0.6 + 0.44 * top) * UNEVEN[(i * (n === UNEVEN.length ? 1 : 2)) % UNEVEN.length]!;
+        // They lean out a little, but mostly they rise: the ones at its sides are slim, and lick up along it.
+        const lean = (u - 0.5) * 34;
         const phase = ((i * 5) % n) / n;
-        const move = (values: number[]) => t.interpolate(outOfStep(phase, [0, 0.3, 0.62, 1], values));
-        return { x: Math.cos(a) * R * 0.84, y: Math.sin(a) * R * 0.84, w: R * wide * (0.8 + 0.2 * top), long, lean, tint, tall: move([0.72, 1.2, 0.9, 0.72]), sway: move([-5, 4, -3, -5]) };
+        const move = (values: readonly number[]) => t.interpolate(outOfStep(phase, FLICKER.at, values));
+        return { x: Math.cos(a) * R * 0.84, y: Math.sin(a) * R * 0.84, w: R * wide * (0.56 + 0.4 * top), long, lean, tint, tall: move(FLICKER.tall), sway: move(FLICKER.sway) };
       });
     return [
       ...make(9, gold ? 1.46 : 1.3, 1.16, gold ? soft("#ffbe55", "#ff9a30", "#ff5f28") : soft("#ff9340", "#ff6a2a", "#ef2f2c")),

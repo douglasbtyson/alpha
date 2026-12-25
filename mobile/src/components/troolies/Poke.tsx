@@ -47,7 +47,7 @@ export function Poke({ still, size, right, wear, say, children }: { still: boole
   return (
     <Pressable onPress={poke} hitSlop={6} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ alignItems: "center" }}>
       {children(said?.mood ?? null)}
-      {said ? <Words key={said.n} text={said.text} ms={said.ms} still={still} top={said.mood ? -28 - over : size + 7} up={said.mood ? size * 0.5 : 0} right={right} /> : null}
+      {said ? <Words key={said.n} text={said.text} ms={said.ms} still={still} top={said.mood ? -28 - over : size + 15} up={said.mood ? size * 0.5 : 0} right={right} /> : null}
     </Pressable>
   );
 }

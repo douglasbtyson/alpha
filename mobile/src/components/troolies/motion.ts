@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing } from "react-native";
+import { Animated, Easing, Platform } from "react-native";
 
 /** Moves `v` to `to` on the phone's animation thread. */
 export function glide(v: Animated.Value, to: number, ms: number, easing: (t: number) => number = Easing.out(Easing.cubic), delay = 0): Animated.CompositeAnimation {
@@ -9,6 +9,11 @@ export function glide(v: Animated.Value, to: number, ms: number, easing: (t: num
 /** Springs `v` to `to`, past it and back. */
 export function bounce(v: Animated.Value, to: number, friction = 5, tension = 90, delay = 0): Animated.CompositeAnimation {
   return Animated.spring(v, { toValue: to, friction, tension, delay, useNativeDriver: true });
+}
+
+/** `one` over and over, from where it began. (The phone's animation thread repeats it by itself. A browser has none, and there it would run once and stop: a sequence is repeated by the library.) */
+export function forever(one: Animated.CompositeAnimation): Animated.CompositeAnimation {
+  return Animated.loop(Platform.OS === "web" ? Animated.sequence([one]) : one);
 }
 
 /** 0 to 1 once, as something first shows (at once with Reduce Motion): `spring` overshoots a little. */
@@ -43,7 +48,7 @@ export function useTurn(still: boolean, ms: number): Animated.Value {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (still) return;
-    const loop = Animated.loop(glide(v, 1, ms, Easing.linear));
+    const loop = forever(glide(v, 1, ms, Easing.linear));
     loop.start();
     return () => loop.stop();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

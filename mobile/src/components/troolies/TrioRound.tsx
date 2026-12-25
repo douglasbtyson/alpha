@@ -57,6 +57,8 @@ export function TrioRound({
   const lookY = useRef(new Animated.Value(0.5)).current;
   const lie = Math.max(0, story.says.findIndex((s) => s.lie));
   const ok = shot === lie;
+  /** The true one you popped, if you did. */
+  const mine = shot !== null && !ok ? story.says[shot]! : null;
 
   const full = l.small ? 44 : 54;
   const ooTop = l.route + (l.small ? 12 : 20);
@@ -121,7 +123,9 @@ export function TrioRound({
         plate={!hunt}
         next={hunt ? hunt.next : last ? "LAND" : "FLY ON"}
         onNext={onDone}
-        more={{ title: "The other two", body: (size) => <Truths story={story} picked={shot} size={size} /> }}
+        // (Popped a true one: that one is what they want to know about.)
+        extra={mine ? (size) => <Mine text={mine.text} note={mine.note} size={size} /> : undefined}
+        more={{ title: mine ? "The other one" : "The other two", body: (size) => <Truths story={story} but={mine ? shot : null} size={size} /> }}
       />
     );
   }
@@ -179,14 +183,21 @@ export function TrioRound({
   );
 }
 
-/** The two true statements, under the story of the lie: each with the story behind it, and the one you picked, if that was it. */
-export function Truths({ story, picked, size }: { story: Trio; picked?: number | null; size?: number }) {
+/** The two true statements, under the story of the lie, each with the story behind it. `but`: without this one, which has been told. */
+export function Truths({ story, but, size }: { story: Trio; but?: number | null; size?: number }) {
   return (
     <View style={{ marginTop: 3 }}>
-      {story.says.map((s, i) => (s.lie ? null : <Said key={i} troo text={s.text} note={s.note} mine={i === picked} size={size} />))}
+      {story.says.map((s, i) => (s.lie || i === but ? null : <Said key={i} troo text={s.text} note={s.note} size={size} />))}
     </View>
   );
 }
+
+/** The true one you popped, with the story behind it. */
+const Mine = ({ text, note, size }: { text: string; note?: string; size: number }) => (
+  <View style={{ marginTop: 6 }}>
+    <Said troo text={text} note={note} mine size={size} />
+  </View>
+);
 
 type CapsuleState = "wait" | "shot" | "popped" | "caught" | "held" | "troo";
 

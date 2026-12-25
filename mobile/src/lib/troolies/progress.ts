@@ -98,7 +98,7 @@ export function readProgress(text: string | null | undefined): Progress {
   if (!d || typeof d !== "object") return EMPTY;
   const met: Progress["met"] = {};
   for (const [id, m] of Object.entries(d.met ?? {})) {
-    if (m && typeof m === "object") met[id] = { n: num(m.n), ok: Math.min(num(m.ok), num(m.n)), last: DAY.test(String(m.last)) ? m.last : "2026-12-24" };
+    if (m && typeof m === "object") met[id] = { n: num(m.n), ok: Math.min(num(m.ok), num(m.n)), last: DAY.test(String(m.last)) ? m.last : "2026-12-24", ...(DAY.test(String(m.won)) ? { won: m.won } : {}) };
   }
   const days: Progress["days"] = {};
   for (const [day, r] of Object.entries(d.days ?? {})) {
@@ -266,7 +266,8 @@ export function streakNow(p: Progress, today: string): number {
 
 function withMet(p: Progress, id: string, ok: boolean, day: string): Progress["met"] {
   const m = p.met[id];
-  return { ...p.met, [id]: { n: (m?.n ?? 0) + 1, ok: (m?.ok ?? 0) + (ok ? 1 : 0), last: day } };
+  const won = ok ? undefined : (m?.won ?? (m?.ok ? m.last : undefined));
+  return { ...p.met, [id]: { n: (m?.n ?? 0) + 1, ok: (m?.ok ?? 0) + (ok ? 1 : 0), last: day, ...(won ? { won } : {}) } };
 }
 
 function withTrick(tricks: Progress["tricks"], story: Story | undefined, ok: boolean): Progress["tricks"] {

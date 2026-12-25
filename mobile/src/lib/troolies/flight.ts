@@ -182,6 +182,8 @@ export interface Met {
   n: number;
   ok: number;
   last: string;
+  /** The last day it was right, when it has been wrong since. */
+  won?: string;
 }
 
 /** How long until a story you've met may come around in a day's flight as if new: next year's Christmas has this year's stories. */

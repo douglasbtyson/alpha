@@ -36,6 +36,9 @@ const PASSES: Partial<Record<Trick, (s: Claim) => boolean>> = {
   scam: (s) => s.topic === "money" || s.topic === "tech",
 };
 
+/** True, and about a fake itself: beside a lie you're to pick out for being one, it could only mix you up. */
+const aboutFakes = (s: Claim) => /\bfak|\bAI (images|made)|made with AI|exist/i.test(s.say);
+
 /**
  * Three stories side by side, one of them a lie of this kind: one you haven't met if there's one left, and
  * never one of the next days' flights. The two true ones sound about as likely as it does, and tell about
@@ -50,7 +53,7 @@ export function lineUp(deck: Deck, trick: Trick, how: Picking): LineUp | null {
   const cost = (s: Claim) => Math.abs(soundsLike(s) - soundsLike(after)) + (passes(s) ? 0 : COST.odd) + (met[s.id] ? COST.met : soon?.has(s.id) ? COST.soon : 0) + rand() * COST.luck;
   const near = deck.claims
     // (Never the lie's own story told as it really goes.)
-    .filter((s) => s.troo && s.id !== after.id && s.say.length <= LONGEST && inSeason(s, month) && !spoils(s, soon))
+    .filter((s) => s.troo && s.id !== after.id && !aboutFakes(s) && s.say.length <= LONGEST && inSeason(s, month) && !spoils(s, soon))
     .map((s) => ({ s, cost: cost(s) }))
     .sort((a, b) => a.cost - b.cost)
     .map((x) => x.s);

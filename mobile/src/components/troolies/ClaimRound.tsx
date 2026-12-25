@@ -284,7 +284,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
         <Animated.View style={{ transform: [{ translateY: from01(bubbleIn, 90, 0, true) }] }}>
           <Nudge on={hint && !still && phase === "ask"} held={ball.held}>
             <Animated.View style={ball.style}>
-              {result ? null : <Flames size={b.size} heat={heat} still={still} />}
+              {result ? null : <Flames size={b.size} heat={heat} still={still} low={l.small} />}
               <Bubble size={b.size} emoji={story.emoji} color={spat ? LOST : golden ? GOLD : SPHERE_COLORS[0]} />
             </Animated.View>
           </Nudge>

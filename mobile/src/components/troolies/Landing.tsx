@@ -178,7 +178,7 @@ export function Landing({
               return (
                 <View key={i} style={{ width: orb, alignItems: "center" }}>
                   <View style={on ? ball(SPHERE_COLORS[i]!, orb, 0.55) : burnt(SPHERE_COLORS[i]!, orb)} />
-                  {on && paid >= nth ? <PaidOut key="p" color={SPHERE_COLORS[i]!} orb={orb} still={still} /> : null}
+                  {on && paid >= nth ? <PaidOut color={SPHERE_COLORS[i]!} orb={orb} still={still} /> : null}
                 </View>
               );
             })}
@@ -337,7 +337,17 @@ function Nearest({ progress, onHunt, onOpen }: { progress: Progress; onHunt(tric
 
 /** A sphere paying out: it swells for a moment and sparks. */
 function PaidOut({ color, orb, still }: { color: string; orb: number; still: boolean }) {
-  return <Burst x={orb / 2} y={orb / 2} reach={orb * 1.3} color={color} count={9} rings={1} still={still} seed={orb} ms={700} />;
+  const v = useArrive(still, 0, 380, true);
+  return (
+    <>
+      <Burst x={orb / 2} y={orb / 2} reach={orb * 1.3} color={color} count={9} rings={1} still={still} seed={orb} ms={700} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center", opacity: from01(v, 0, 1), transform: [{ scale: from01(v, 0.3, 1, true) }] }]}>
+        <Text allowFontScaling={false} accessible={false} style={[{ color: "#ffffff", fontSize: orb * 0.27, lineHeight: orb * 0.36, fontWeight: "900", letterSpacing: -0.2 }, glowText(mix(color, "#000000", 0.7), 4, 0.95)]}>
+          +{SCORE.sphere}
+        </Text>
+      </Animated.View>
+    </>
+  );
 }
 
 const styles = StyleSheet.create({

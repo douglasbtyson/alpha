@@ -451,7 +451,7 @@ function GoneCard({ claim, side, ok, x, top, height, l, still }: { claim: Claim;
   );
 }
 
-/** What a claim was, and its joke, big, in the card's place. The clock stands still for it. */
+/** What a claim was, and its joke, big, in the card's place, under what was said: the joke is on that. The clock stands still for it. */
 function Told({ claim, ok, points, top, height, l, still }: Joke & { top: number; height: number; l: Layout; still: boolean }) {
   const loaded = useSciFi();
   const word = useArrive(still, still ? 0 : 60, 300, true);
@@ -462,11 +462,12 @@ function Told({ claim, ok, points, top, height, l, still }: Joke & { top: number
   const size = (claim.punch.length > 34 ? 25 : 28) - (l.small ? 3 : 0);
   return (
     <View pointerEvents="none" accessible accessibilityLiveRegion="polite" style={{ position: "absolute", left: l.left + 26, width: l.cw - 52, top, height, justifyContent: "center", alignItems: "center" }}>
-      {ok === null ? (
-        <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: 17, lineHeight: 23, fontWeight: "600", textAlign: "center", marginBottom: 14 }}>
+      <Animated.View style={{ opacity: line }}>
+        <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: l.small ? 14.5 : 17, lineHeight: l.small ? 19 : 23, fontWeight: "600", textAlign: "center", marginBottom: l.small ? 8 : 14 }}>
           {unstranded(claim.say)}
         </Text>
-      ) : (
+      </Animated.View>
+      {ok === null ? null : (
         <Animated.View style={{ opacity: line }}>
           <Text allowFontScaling={false} accessibilityLabel={ok ? `${points} points.` : "Nope."} style={[sciFi(loaded, 1.2), { color: ok ? GOLD : LOST, fontSize: ok ? 20 : 17, marginBottom: 8 }]}>
             {ok ? `+${numerals(points, loaded)}` : "NOPE"}

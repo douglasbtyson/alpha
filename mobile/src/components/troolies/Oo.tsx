@@ -5,7 +5,7 @@ import { dayOf } from "../../lib/troolies/flight";
 import { lookOf, wornOn, type LookId } from "../../lib/troolies/looks";
 import { currentProgress, useProgress } from "../../lib/troolies/store";
 import { OO } from "./look";
-import { bounce } from "./motion";
+import { bounce, forever, glide } from "./motion";
 import { HATS, LOWS, Wear } from "./Wear";
 
 export type OoMood = "calm" | "wink" | "oops" | "wow" | "dizzy";
@@ -129,7 +129,7 @@ export function Oo({
     }
     if (mood !== "dizzy") return;
     round.setValue(0);
-    const rolling = Animated.loop(Animated.timing(round, { toValue: 1, duration: 520, easing: Easing.linear, useNativeDriver: true }));
+    const rolling = forever(glide(round, 1, 520, Easing.linear));
     rolling.start();
     return () => rolling.stop();
   }, [mood, still, hop, shake, wide, wink, swirl, round]);

@@ -6,7 +6,7 @@ import { seeded } from "../../lib/stars";
 import { planetOf } from "../../lib/troolies/days";
 import { BUILT_IN } from "../../lib/troolies/deck";
 import { dayOf } from "../../lib/troolies/flight";
-import { SCORE, isDark, multiplier } from "../../lib/troolies/game";
+import { SCORE, bombPays, isDark, multiplier } from "../../lib/troolies/game";
 import { bossSpots } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
 import { fitted } from "../../lib/troolies/looks";
@@ -364,7 +364,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
         {bomb ? <Twinkles x={b.x} y={b.y} r={b.size / 2 + 27} still={still} /> : null}
         {bomb || (hint && step === 0) ? (
           <Text maxFontSizeMultiplier={1.15} style={[styles.hint, l.small ? { fontSize: 14 } : null, { top: b.y + b.size / 2 + (l.small ? 17 : 20), left: l.left, width: l.cw }, bomb ? { color: GOLD } : null]}>
-            {bomb ? "Flick it up!" : "Flick the bubble at your answer, or tap it"}
+            {bomb ? `Flick it up for +${commas(bombPays(hits))}!` : "Flick the bubble at your answer, or tap it"}
           </Text>
         ) : null}
       </Animated.View>
@@ -423,10 +423,10 @@ const GAP = 12;
 /** How long Oo's beams burn before the planet gives (ms). */
 const BEAM_MS = 310;
 
-/** A line on how it went. */
+/** A line on how it went, with what it all paid right after it. */
 function howItWent({ hits, early, cracked, dud }: { hits: number; early: boolean; cracked: boolean; dud: boolean }): string {
   if (early) return "Took the sure thing. Boom.";
-  if (dud) return "One too many. The bomb was a dud.";
+  if (dud) return "One too many: the bomb was a dud. You keep";
   if (!cracked) return "It got away. Its true story didn’t.";
   if (hits === SCORE.bossAsks) return "All three. It never had a chance.";
   return hits === 1 ? "Down to your last throw. What a save." : "Cracked it at the last second.";

@@ -648,6 +648,18 @@ describe("what Troolies keeps", () => {
     const troo = deck.claims.find((s) => s.troo)!;
     expect(afterStop(EMPTY, troo, true, "2027-01-05").tricks).toEqual({});
   });
+  it("remembers the day a story was last right, when it's been wrong since", () => {
+    // (A Big One cracked is the planet of that day in My Sky, whatever comes of betting on it again.)
+    const one = deck.bosses[0]!;
+    const won = afterStop(EMPTY, one, true, "2027-01-05");
+    expect(won.met[one.id]).toEqual({ n: 1, ok: 1, last: "2027-01-05" });
+    const lost = afterStop(afterStop(won, one, false, "2027-02-03"), one, false, "2027-02-27");
+    expect(lost.met[one.id]).toEqual({ n: 3, ok: 1, last: "2027-02-27", won: "2027-01-05" });
+    expect(readProgress(JSON.stringify(lost)).met).toEqual(lost.met);
+    expect(afterStop(lost, one, true, "2027-03-23").met[one.id]).toEqual({ n: 4, ok: 2, last: "2027-03-23" });
+    expect(afterStop(EMPTY, one, false, "2027-01-05").met[one.id]).toEqual({ n: 1, ok: 0, last: "2027-01-05" });
+    expect(readProgress('{"met":{"a":{"n":2,"ok":1,"last":"2027-01-05","won":"soon"}}}').met).toEqual({ a: { n: 2, ok: 1, last: "2027-01-05" } });
+  });
   it("adds a Rush to it", () => {
     let r = startRush();
     r = rushAnswer(r, deck.claims[1]!, true).run;

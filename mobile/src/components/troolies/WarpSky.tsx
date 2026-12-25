@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, View } from "react-native";
 import { withAlpha } from "../../lib/glass";
 import { NEAR_AT, WARP, makeShells, nearness } from "../../lib/troolies/space";
 import { MOODS, type Mood } from "./look";
-import { glide } from "./motion";
+import { forever, glide } from "./motion";
 
 export interface SkyHandle {
   /** Flies on to the next stop: the stars streak past for a moment. Less than nothing (-1) backs away: they fall back into the distance. */
@@ -33,7 +33,7 @@ export const WarpSky = forwardRef<SkyHandle, { w: number; h: number; far: { x: n
 
   useEffect(() => {
     if (still) return;
-    const loop = Animated.loop(Animated.timing(cruise, { toValue: 1, duration: WARP.cruiseMs, easing: Easing.linear, useNativeDriver: true }));
+    const loop = forever(glide(cruise, 1, WARP.cruiseMs, Easing.linear));
     loop.start();
     return () => loop.stop();
   }, [cruise, still]);

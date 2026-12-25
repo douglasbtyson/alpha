@@ -31,7 +31,7 @@ interface Star {
   /** Uncovered, and whether it was right more often than not: null when it was only told at the table. */
   met: boolean;
   ok: boolean | null;
-  /** A Big One that was cracked: a planet, the one of the day it was last flown at (`day`). */
+  /** A Big One that was cracked: a planet, the one of the day it last was (`day`). */
   planet: DayPlanet | null;
   day: string | null;
   corner: { lon: number; lat: number };
@@ -47,7 +47,8 @@ export function cornersOf(stories: readonly Story[], met: Progress["met"]): { to
     const stars = mine.map((story, i) => {
       const m = met[story.id];
       const ok = m?.n ? m.ok * 2 >= m.n : null;
-      return { story, met: Boolean(m), ok, planet: story.kind === "boss" && m && ok ? planetOf(m.last) : null, day: m?.last ?? null, corner, spot: starSpot(i, mine.length) };
+      const day = m ? (m.won ?? m.last) : null;
+      return { story, met: Boolean(m), ok, planet: story.kind === "boss" && day && ok ? planetOf(day) : null, day, corner, spot: starSpot(i, mine.length) };
     });
     return { topic, stars, lit: stars.filter((s) => s.met).length };
   });
@@ -82,7 +83,15 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly, onFly
   const drift = () => {
     if (still) return;
     turn.stopAnimation();
-    Animated.loop(Animated.timing(turn, { toValue: at.current - 1, duration: GLOBE.turnMs, easing: Easing.linear, useNativeDriver: true })).start();
+    const lap = () => {
+      const to = at.current - 1;
+      glide(turn, to, GLOBE.turnMs, Easing.linear).start(({ finished }) => {
+        if (!finished) return;
+        at.current = to;
+        lap();
+      });
+    };
+    lap();
   };
   const driftRef = useRef(drift);
   driftRef.current = drift;
@@ -474,10 +483,18 @@ function Picked({ star, l, still, whose, onClose, onFly }: { star: Star; l: Layo
   );
 }
 
-/** The same stories as a list, by topic: to read down, and for VoiceOver. */
+/** With no more stories uncovered than this, the list has them all open. */
+const FEW = 14;
+
+/** The same stories as a list, by topic: to read down, and for VoiceOver. With more than a few, it's the ten topics, and a tap opens one. */
 function SkyList({ l, corners, onFlyThere }: { l: Layout; corners: ReturnType<typeof cornersOf>; onFlyThere(topic: Topic): void }) {
   const loaded = useSciFi();
-  const sections = corners.map((c) => ({ key: c.topic, topic: c.topic, lit: c.lit, of: c.stars.length, data: c.stars.filter((s) => s.met) })).filter((s) => s.of);
+  const [open, setOpen] = useState<readonly Topic[]>(() => (corners.reduce((n, c) => n + c.lit, 0) > FEW ? [] : TOPIC_IDS));
+  const fold = (topic: Topic) => {
+    feel.tick();
+    setOpen((all) => (all.includes(topic) ? all.filter((t) => t !== topic) : [...all, topic]));
+  };
+  const sections = corners.map((c) => ({ key: c.topic, topic: c.topic, lit: c.lit, of: c.stars.length, data: open.includes(c.topic) ? c.stars.filter((s) => s.met) : [] })).filter((s) => s.of);
   return (
     <SectionList
       style={{ position: "absolute", left: l.left, width: l.cw, top: l.hud.y + l.hud.h + 6, height: l.next.y - l.hud.y - l.hud.h - 16 }}
@@ -489,14 +506,23 @@ function SkyList({ l, corners, onFlyThere }: { l: Layout; corners: ReturnType<ty
       showsVerticalScrollIndicator={false}
       renderSectionHeader={({ section }) => (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14, marginTop: 20 }}>
-          <View style={{ flex: 1 }}>
-            <Text accessibilityRole="header" maxFontSizeMultiplier={1.15} style={[sciFi(loaded, 1), { color: "#e0e7ff", fontSize: 13.5 }]}>
+          <Pressable
+            onPress={() => fold(section.topic)}
+            disabled={!section.lit}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open.includes(section.topic), disabled: !section.lit }}
+            accessibilityLabel={`${TOPICS[section.topic].name}: ${section.lit} of ${section.of} uncovered`}
+            hitSlop={{ top: 9, bottom: 9 }}
+            style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.6 : 1 })}
+          >
+            <Text maxFontSizeMultiplier={1.15} style={[sciFi(loaded, 1), { color: "#e0e7ff", fontSize: 13.5 }]}>
               {TOPICS[section.topic].name.toUpperCase()}
+              {section.lit ? <Text style={styles.caret}>{open.includes(section.topic) ? "  ▴" : "  ▾"}</Text> : null}
             </Text>
             <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: 14, marginTop: 2 }}>
               {section.lit} of {section.of} uncovered
             </Text>
-          </View>
+          </Pressable>
           <Pressable onPress={() => onFlyThere(section.topic)} accessibilityRole="button" accessibilityLabel={`Fly to ${TOPICS[section.topic].sky}`} hitSlop={8} style={({ pressed }) => [styles.there, { opacity: pressed ? 0.6 : 1 }]}>
             <Text maxFontSizeMultiplier={1.15} style={{ color: mix(N.hue.violet, "#ffffff", 0.6), fontSize: 14.5, fontWeight: "700" }}>
               Fly there
@@ -518,5 +544,6 @@ function SkyList({ l, corners, onFlyThere }: { l: Layout; corners: ReturnType<ty
 
 const styles = StyleSheet.create({
   key: { color: N.text2, fontSize: 13.5, fontWeight: "600" },
+  caret: { color: mix(N.hue.violet, "#ffffff", 0.45), fontFamily: "System", fontSize: 14, letterSpacing: 0 },
   there: { borderRadius: 14, borderWidth: 1.2, borderColor: withAlpha(N.hue.violet, 0.75), backgroundColor: withAlpha(N.hue.violet, 0.16), paddingHorizontal: 12, height: 32, alignItems: "center", justifyContent: "center" },
 });

@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { GOLD, glowText, sciFi } from "./look";
-import { from01, glide } from "./motion";
+import { forever, from01, glide } from "./motion";
 import type { Moving } from "./Oo";
 
 /** How squeezed a portal is, seen from the side (its disc is turned toward the middle of the screen), and how far it leans. */
@@ -22,7 +22,7 @@ export function Portal({ size, color, word, mark, side, awake, gold, won = false
   const spin = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (still) return;
-    const loop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: true }));
+    const loop = forever(glide(spin, 1, 9000, Easing.linear));
     loop.start();
     return () => loop.stop();
   }, [spin, still]);

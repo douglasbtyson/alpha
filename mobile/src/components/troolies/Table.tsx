@@ -108,7 +108,7 @@ export function Table({ l, still, today, deal, onHeard, onHop, onShake, onHome }
           who={turn.liar}
           first={at === 0}
           dark={turn.own}
-          news={at === 1 && !turn.own ? "Tell everybody: now there may be no lie. Then it’s a fist." : turn.own && sitting.turns[at - 1]?.own !== true ? "No script. Get your poker face ready." : null}
+          news={at === 1 && !turn.own ? "New rule, tell everybody: maybe there’s no lie at all. If you think so, hold up a fist." : turn.own && sitting.turns[at - 1]?.own !== true ? "No script. Get your poker face ready." : null}
           turn={`TURN ${at + 1} OF ${sitting.turns.length}`}
           onReady={() => {
             setAgain(false);

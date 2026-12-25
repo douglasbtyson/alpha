@@ -58,6 +58,9 @@ describe("the hunt", () => {
     const p = afterHunt(EMPTY, line, true, DAY);
     expect([p.tricks.half, p.met[myth.id]]).toEqual([[1, 0], { n: 1, ok: 1, last: DAY }]);
   });
+  it("never stands a true story about a fake next to the fake you're after", () => {
+    for (const trick of ["ai", "swapped", "madeup"] as const) for (const { beside } of many(trick)) for (const s of beside) expect(s.say).not.toMatch(/\bfake|made with AI|exist/i);
+  });
   it("picks true ones that could pass for it", () => {
     const claims = (trick: Trick) => many(trick).filter((x) => x.trio.sign);
     for (const { beside } of claims("quote")) for (const s of beside) expect(s.say).toContain("“");
