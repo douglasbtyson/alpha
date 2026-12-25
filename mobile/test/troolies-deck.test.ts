@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN, storiesOf } from "../src/lib/troolies/deck";
 import { ROUTES, planetOf } from "../src/lib/troolies/days";
-import { dailyFlight, FIRST_DAY } from "../src/lib/troolies/flight";
+import { FIRST_DAY, FIRST_FLIGHT, dailyFlight, firstFlight, gently } from "../src/lib/troolies/flight";
 import { canRush } from "../src/lib/troolies/game";
 import { TOPIC_IDS, TRICK_IDS } from "../src/lib/troolies/tricks";
 import type { Claim, Story } from "../src/lib/troolies/types";
@@ -99,6 +99,22 @@ describe("the flights the built-in stories make", () => {
       expect(claims.filter((s) => !s.troo).length).toBeGreaterThanOrEqual(1);
       expect(claims[0]!.level).toBeLessThanOrEqual(claims.at(-1)!.level);
     }
+  });
+  it("sets off with the same hand-picked stories for everyone, any day of the year", () => {
+    const f = firstFlight(BUILT_IN);
+    expect(f.map((s) => s.id)).toEqual([...FIRST_FLIGHT]);
+    expect(f.map((s) => s.kind)).toEqual(["claim", "trio", "claim", "warp", "claim", "trio", "boss"]);
+    expect(f.filter((s) => s.months)).toEqual([]);
+    // Nothing more to simplify; and a claim that sounds right and is, one that sounds wrong and is, and then one nobody believes.
+    expect(gently(f)).toEqual(f);
+    const [a, b, c] = f.filter((s): s is Claim => s.kind === "claim");
+    expect([a!.troo, b!.troo, c!.troo]).toEqual([true, false, true]);
+    expect(a!.sounds!).toBeGreaterThan(50);
+    expect(b!.sounds!).toBeLessThan(50);
+    expect(c!.sounds!).toBeLessThan(20);
+    // The day's own flight never brings one of them back the same week.
+    const met = Object.fromEntries(f.map((s) => [s.id, { n: 1, ok: 1, last: FIRST_DAY }]));
+    for (let n = 1; n < 28; n++) expect(dailyFlight(BUILT_IN, addDays(FIRST_DAY, n), null, met).filter((s) => met[s.id])).toEqual([]);
   });
   it("is all about the season on Christmas Eve", () => {
     const eve = days[0]!;

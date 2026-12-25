@@ -134,7 +134,7 @@ export function NewLooks({ looks, first = false, still, delay = 0, onAll }: { lo
           </View>
           {onAll ? (
             <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: N.link, fontSize: 15, fontWeight: "600", alignSelf: "flex-end", marginTop: 10 }}>
-              See all of Oo’s looks ›
+              See all of Oo’s looks{"\u00a0›"}
             </Text>
           ) : null}
         </Pane>

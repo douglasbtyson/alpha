@@ -4,7 +4,7 @@ import { seeded } from "../../lib/stars";
 import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
 import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
 import { planetOf, type PlanetId } from "../../lib/troolies/days";
-import { comingUp, dailyFlight, dayOf, fliesOn, freeFlight, freePlanet, gently, nextFlight, quarry, rushClaims, seedOf, steered, whoseFlight } from "../../lib/troolies/flight";
+import { comingUp, dailyFlight, dayOf, fliesOn, firstFlight, freeFlight, freePlanet, gently, nextFlight, quarry, rushClaims, seedOf, steered, whoseFlight } from "../../lib/troolies/flight";
 import { canRush, startRun, tipsFor, type Mode, type Run, type RushRun } from "../../lib/troolies/game";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
 import { dressed, type LookId } from "../../lib/troolies/looks";
@@ -61,8 +61,8 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
   const open = useMemo(() => resumed(progress, "daily", today, find), [progress, today, deck]); // eslint-disable-line react-hooks/exhaustive-deps
   const openFree = useMemo(() => resumed(progress, "free", today, find), [progress, today, deck]); // eslint-disable-line react-hooks/exhaustive-deps
   const flown = Boolean(progress.days[today]);
-  // Today's flight: as it was flown, once it has been, and the very first in its gentler form.
-  const daily = useMemo(() => open?.stops ?? landedOn(progress, today, find)?.stops ?? (progress.flights ? dealtToday : gently(dealtToday)), [open, progress, today, dealtToday]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Today's flight: as it was flown, once it has been. The very first is picked by hand.
+  const daily = useMemo(() => open?.stops ?? landedOn(progress, today, find)?.stops ?? (progress.flights ? dealtToday : firstFlight(BUILT_IN)), [open, progress, today, dealtToday]); // eslint-disable-line react-hooks/exhaustive-deps
   /** The stories on today's flight, those still ahead on a free one left partway, and the ones coming up, and how soon: a Rush, a free flight or the table doesn't spoil them. */
   const soon = () => new Map([...comingUp(BUILT_IN, today, currentProgress().met), ...[...daily, ...(openFree?.stops.slice(openFree.at) ?? [])].map((s) => [s.id, 0] as const)]);
 
@@ -136,7 +136,8 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
   };
   /** A free flight: back to a planet you've flown on its day, or into open space. `hidden`: a story you're after, somewhere along the way. */
   const free = (hidden?: Story) => {
-    const { days, met } = currentProgress();
+    const { days, met, flights } = currentProgress();
+    if (!flights && !hidden) return depart("free", firstFlight(BUILT_IN), null, Math.random);
     const planet = freePlanet(days, Math.random, been.current);
     return depart("free", freeFlight(deck, { met, month, rand: Math.random, soon: soon(), planet, day: today, hidden }), planet, Math.random);
   };

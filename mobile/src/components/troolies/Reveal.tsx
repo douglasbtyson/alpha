@@ -336,8 +336,9 @@ export function Reveal({
               <View style={[styles.foot, { marginTop: 13 * words.gap }]}>
                 <Pressable onPress={() => openLink(story.source.url)} accessibilityRole="link" accessibilityLabel={`See it: ${story.source.name}`} accessibilityHint="Opens the page" hitSlop={10} style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.6 : 1 })}>
                   <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={2} style={styles.link}>
-                    {story.source.name.length > 17 ? "" : "See it: "}
-                    {story.source.name} ›
+                    {story.source.name.length > 13 ? "" : "See it: "}
+                    {story.source.name}
+                    {"\u00a0›"}
                   </Text>
                 </Pressable>
                 {party ? null : <Stump key={story.id} story={story} style={styles.friend} word={styles.friendWord} max={1.15} />}

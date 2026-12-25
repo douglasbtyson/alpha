@@ -42,7 +42,8 @@ export function StoryBody({ story, bare }: { story: Story; bare?: boolean }) {
       <View style={styles.foot}>
         <Pressable onPress={() => openLink(story.source.url)} accessibilityRole="link" accessibilityHint="Opens the page" hitSlop={8} style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.6 : 1 })}>
           <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={2} style={styles.link}>
-            {story.source.name} ›
+            {story.source.name}
+            {"\u00a0›"}
           </Text>
         </Pressable>
         <Stump key={story.id} story={story} word={styles.tell} max={MAX_TEXT} />

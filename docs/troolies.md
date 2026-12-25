@@ -36,9 +36,13 @@ a lie got it right, so nothing about winning may be drawn in the lie's color (`W
 About three minutes and seven or eight stops, dealt by the day (stories you've already had are swapped for
 new ones). Five kinds of stop:
 
-(The very first flight is the game at its plainest: six stops, starting with a Troo or Lie, with no star,
-no planet's rule and one Big One (`gently` in `flight.ts`). The star comes with the second flight, and the
-way to a look you still need with the third.)
+**The very first flight is picked by hand, and the same for everyone** (`FIRST_FLIGHT` in `flight.ts`): the
+Louvre's password, Glasgow's Wonka event, the eagle in Montreal, the first "OMG", the officer who turned into a
+frog, a trick your own memory plays, and Jimothy the raccoon. They're the stories the two readers laughed at
+and would retell the most, and someone's first minute shouldn't hang on what the day happened to deal. It's the game at
+its plainest: seven stops, with no star, no Ballpark, no planet's rule and one Big One (`gently` sees to that for
+any other flight someone starts with). The star comes with the second flight, and the way to a look you still
+need with the third.
 
 | Round | What you do |
 | --- | --- |

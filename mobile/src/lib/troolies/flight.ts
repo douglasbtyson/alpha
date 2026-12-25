@@ -5,7 +5,7 @@
  */
 import { seeded } from "../stars";
 import { DAY_PLANETS, planetOf, planetsSeen, routeOf, stopsOf, weekday, type PlanetId } from "./days";
-import { storiesOf } from "./deck";
+import { storiesOf, storyOf } from "./deck";
 import type { Claim, Deck, Guess, StopKind, Story, Topic, Trick, Trio } from "./types";
 
 /** The day of the first flight: Christmas Eve 2026. */
@@ -125,7 +125,16 @@ export function routed(picks: Record<StopKind, Story[]>, planet: PlanetId | null
     .filter((s): s is Story => Boolean(s));
 }
 
-/** A flight's stops for someone's very first: the same ones, but opening with a Troo or Lie, which is what the game is, with no Big One but the last, and no Ballpark yet: four kinds of stop are enough to take in. */
+/**
+ * The very first flight, picked by hand and the same for everyone, whatever the day dealt: the stories
+ * readers laughed at and would retell the most. A true one that's easy to believe and a made-up one that
+ * isn't come early, so most people get one right before the frog.
+ */
+export const FIRST_FLIGHT = ["louvre-password", "wonka-warehouse", "eagle-grabs-toddler", "first-omg-year", "frog-police-officer", "look-closer", "jimothy-raccoon-2026"] as const;
+
+export const firstFlight = (deck: Deck): Story[] => FIRST_FLIGHT.map((id) => storyOf(deck, id)).filter((s): s is Story => s !== null);
+
+/** Any other flight's stops, for someone who hasn't flown before: the same ones, but opening with a Troo or Lie, which is what the game is, with no Big One but the last, and no Ballpark yet: four kinds of stop are enough to take in. */
 export function gently(stops: readonly Story[]): Story[] {
   const first = stops.find((s) => s.kind === "claim");
   const rest = stops.filter((s, i) => s !== first && s.kind !== "guess" && (s.kind !== "boss" || i === stops.length - 1));
