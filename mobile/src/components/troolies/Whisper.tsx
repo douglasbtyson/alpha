@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { withAlpha } from "../../lib/glass";
 import type { PlanetId } from "../../lib/troolies/days";
+import { nextOf } from "../../lib/troolies/lines";
 import { useListening } from "./Act";
 import { feel } from "./feel";
 import { N, OO } from "./look";
@@ -12,21 +13,20 @@ export const WHISPER = { offer: 1100, thinks: 620, tell: 640, awayMs: 560, again
 /** How tall its bubble is (points). */
 export const WHISPER_H = 46;
 
-/** A tip of Oo's: whether it says that the claim is troo, whether it's having you on, and what it swears by: on Mars it can't lie and on Venus it does nothing else, and it lets you know which day it is. */
+/** A tip of Oo's: whether it says that the claim is troo, whether it's having you on, and what it swears by where that says which day it is. */
 export interface Told {
   troo: boolean;
   bluff: boolean;
-  oath: string;
+  oath: string | null;
 }
 
-/** What Oo swears by, on a planet, on its day or on a free flight there. */
-export const oathOn = (planet: PlanetId | null, free: boolean): string => (planet === "mars" ? `I can’t lie ${free ? "here" : "today"}.` : planet === "venus" ? `Would I lie? ${free ? "Here" : "Today"}?` : "Would I lie to you?");
+/** What Oo swears by where there's more to it, on its day or on a free flight there: on Mars it can't lie, and on Venus it does nothing else. Anywhere else, whatever comes to mind. */
+export const oathOn = (planet: PlanetId | null, free: boolean): string | null => (planet === "mars" ? `I can’t lie ${free ? "here" : "today"}.` : planet === "venus" ? `Would I lie? ${free ? "Here" : "Today"}?` : null);
 
-/** What Oo says about a tip once the claim is answered: whether it was a bluff, and whether you got it right. How to tell a bluff is only ever let slip here. */
+/** What Oo says about a tip once the claim is answered: whether it was a bluff, and whether you got it right. Another line each time, so it's asked for once. */
 export function oosWord(tip: Told, ok: boolean, planet: PlanetId | null = null): string {
   if (tip.bluff && planet === "venus") return ok ? "You’re onto me." : "On this planet? I only lie.";
-  if (tip.bluff) return ok ? "How did you know? My eyes?" : "Never trust shifty eyes.";
-  return ok ? "See? I can be honest." : `I told you it was ${tip.troo ? "troo" : "a lie"}!`;
+  return nextOf(tip.bluff ? (ok ? "called" : "bluffed") : ok ? "honest" : "ignored");
 }
 
 /**
@@ -112,6 +112,7 @@ export const Hello = ({ at, ...shown }: Shown & { at: At }) => (
 
 /** What Oo whispers, once it has been asked. */
 export function Whisper({ at, tip, ...shown }: Shown & { at: At; tip: Told }) {
+  const [oath] = useState(() => tip.oath ?? nextOf("oath"));
   useEffect(() => {
     feel.hop();
     // What eyes can tell, said in words.
@@ -119,7 +120,7 @@ export function Whisper({ at, tip, ...shown }: Shown & { at: At; tip: Told }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <View pointerEvents="none" style={[styles.at, at]}>
-      <Speech {...shown} says={`Psst. It’s ${tip.troo ? "troo" : "a lie"}.`} under={tip.oath} />
+      <Speech {...shown} says={`Psst. It’s ${tip.troo ? "troo" : "a lie"}.`} under={oath} />
     </View>
   );
 }

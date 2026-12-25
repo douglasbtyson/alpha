@@ -406,8 +406,3 @@ export const rushOver = (r: RushRun) => r.wrong >= RUSH.misses;
 export function trickOf(s: Story): Trick | null {
   return s.kind === "claim" ? (s.trick ?? null) : s.kind === "trio" ? s.trick : null;
 }
-
-/** How many stories there are to uncover. */
-export function deckSize(deck: Deck): number {
-  return storiesOf(deck).length;
-}

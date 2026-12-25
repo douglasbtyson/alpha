@@ -58,6 +58,8 @@ export interface Claim extends Told {
 export interface Trio extends Told {
   kind: "trio";
   title: string;
+  /** What that is, in a line, for someone who has never heard of it; it gives none of the three away. */
+  setup?: string;
   /** Three statements, one of them a lie. `note`: on a true one, the story behind it in a few words, when `story` doesn't tell it. */
   says: { text: string; lie?: boolean; note?: string }[];
   trick: Trick;

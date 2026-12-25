@@ -40,7 +40,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
   const loaded = useSciFi();
   const later = useLater();
   const [phase, setPhase] = useState<Phase>("ask");
-  const [result, setResult] = useState<{ side: -1 | 1; ok: boolean; out: Outcome; stamp: string; word?: string } | null>(null);
+  const [result, setResult] = useState<{ side: -1 | 1; ok: boolean; out: Outcome; stamp: string; word?: string; oo?: string } | null>(null);
   // Wrong: it has been spat back.
   const [spat, setSpat] = useState(false);
   // (As it was when the claim came up: answered right, it's won back.)
@@ -78,7 +78,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
       // (Its points come up under the portal, clear of its word.)
       const out = onAnswer(ok, ok ? SCORE.claim : 0, { x: to.x, y: p.y + p.size / 2 + (l.small ? 34 : 42) });
       const word = ok ? (rematch ? (story.troo ? "It forgives you." : "It had this coming.") : nextOf(story.troo ? "knew" : "caught")) : out.gold && !l.small ? "Bye, star." : undefined;
-      setResult({ side, ok, out, word, stamp: stampFor({ ok, troo: story.troo, golden: out.gold, rematch, asked: tip }) });
+      setResult({ side, ok, out, word, stamp: stampFor({ ok, troo: story.troo, golden: out.gold, rematch, asked: tip }), oo: tip ? oosWord(tip, ok, planet) : undefined });
       go("hit");
       if (ok) {
         feel.right(out.times);
@@ -164,7 +164,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
         points={result.out.points}
         trick={story.trick ?? null}
         tip={!result.ok || (story.trick != null && !knows(story.trick))}
-        oo={tip ? oosWord(tip, result.ok, planet) : undefined}
+        oo={result.oo}
         next={last ? "LAND" : "FLY ON"}
         onNext={onDone}
       />

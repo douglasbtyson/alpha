@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, PanResponder, Platform, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
-import { PARK, REACH, callOf, counted, farOff, inPark, inShort, inWords, leftAt, marksOn, marksPast, nudged, numberAt, onNose, openOf, parkPoints, roundStep, runMs, written, type Shot } from "../../lib/troolies/ballpark";
+import { PARK, REACH, beside, callOf, counted, farOff, inPark, inShort, inWords, leftAt, marksOn, marksPast, nudged, numberAt, onNose, openOf, parkPoints, roundStep, runMs, written, type Shot } from "../../lib/troolies/ballpark";
 import type { Outcome } from "../../lib/troolies/game";
 import { wordWidth } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
@@ -207,7 +207,7 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, onA
         about={{ text: story.say }}
         stamp={inShort(real, unit)}
         ok={close}
-        word={[what ? `${what[0]!.toUpperCase()}${what.slice(1)}.` : "", `You said ${inWords(said, unit)}${close ? "." : `: ${farOff(said, real)}.`}`, nose ? lines.nose : close ? lines.park : ""].filter(Boolean).join(" ")}
+        word={beside(story, said, nose ? lines.nose : close ? lines.park : "")}
         points={out.points}
         next={last ? "LAND" : "FLY ON"}
         onNext={onDone}
@@ -224,7 +224,7 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, onA
 
       <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: numberY, alignItems: "center" }}>
         <Animated.View style={{ alignItems: "center", transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.3] }) }] }}>
-          <BigType text={w.figures} size={size} color={there ? (close ? WON : LOST) : flying ? N.hue.violet : N.accent} depth={6} silent />
+          <BigType text={w.figures} size={size} color={there ? (close ? WON : LOST) : flying ? "#ffffff" : N.accent} depth={6} silent />
           <Text allowFontScaling={false} style={[styles.unit, l.small ? { fontSize: 14.5, lineHeight: 20 } : null]}>
             {w.word ? <Text style={[sciFi(loaded, 1), { color: "#ffffff" }]}>{w.word.toUpperCase()}</Text> : null}
             {w.word && what ? "  " : ""}

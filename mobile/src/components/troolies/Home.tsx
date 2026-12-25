@@ -9,14 +9,14 @@ import type { Layout } from "../../lib/troolies/layout";
 import { LOOKS } from "../../lib/troolies/looks";
 import { titleAt } from "../../lib/troolies/panel";
 import { streakNow, type Progress } from "../../lib/troolies/progress";
-import { commas, spheresText } from "../../lib/troolies/share";
+import { commas } from "../../lib/troolies/share";
 import { tagline } from "../../lib/troolies/taglines";
 import type { Story } from "../../lib/troolies/types";
 import { Coming, type Next } from "./Coming";
 import { feel } from "./feel";
 import { GlassButton } from "./Glass";
 import { Close } from "./Hud";
-import { GOLD, KIND_COLOR, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, ball, glowText, sciFi } from "./look";
+import { GOLD, KIND_COLOR, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, ball, burnt, glowText, sciFi } from "./look";
 import { from01, useArrive, useFloat } from "./motion";
 import { Oo, hangOf, useWorn } from "./Oo";
 import { Planet, skinOf } from "./Planet";
@@ -145,7 +145,8 @@ export function Home({
   // Halfway between what's written under the spheres and the rank. (The smallest screen there is has room for one of the two.)
   const ranked = !company || l.h > 620;
   const menuEnd = yMenu + (s ? 98 : 111);
-  const yTable = menuEnd + (l.h - Math.max(l.bottom, 14) - (ranked ? (s ? 36 : 44) : 0) - menuEnd - TABLE_H) / 2;
+  const tableH = ranked ? TABLE_H : TABLE_LOW;
+  const yTable = menuEnd + (l.h - Math.max(l.bottom, ranked ? 14 : 6) - (ranked ? (s ? 36 : 44) : 0) - menuEnd - tableH - TABLE_DEPTH) / 2;
 
   const n = flightNumber(today);
   // The day's planet comes with the second flight: the first has enough to take in.
@@ -203,16 +204,24 @@ export function Home({
             <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), styles.on, { color: "#ffffff", fontSize: planet * 0.18, lineHeight: planet * 0.29 }]}>
               {done ? commas(done.score) : shortDay(today)}
             </Text>
-            <Text allowFontScaling={false} style={[done ? null : sciFi(loaded, 0.6), styles.on, { fontSize: done ? planet * 0.1 : small }]}>
-              {done ? spheresText(done.lit) : open ? `STOP ${open.at + 1} OF ${open.stops.length}` : streak > 1 ? `${streak}-DAY STREAK` : "TAP TO FLY"}
-            </Text>
+            {done ? (
+              <View style={{ flexDirection: "row", gap: planet * 0.045, marginTop: planet * 0.012 }}>
+                {SPHERE_COLORS.map((color, i) => (
+                  <View key={color} style={i < done.lit ? ball(color, planet * 0.095, 0.5) : burnt(color, planet * 0.095)} />
+                ))}
+              </View>
+            ) : open || streak > 1 ? (
+              <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), styles.on, { fontSize: small }]}>
+                {open ? `STOP ${open.at + 1} OF ${open.stops.length}` : `${streak}-DAY STREAK`}
+              </Text>
+            ) : null}
           </Planet>
         </Pressable>
       </Animated.View>
 
       <Animated.View style={{ position: "absolute", left: l.left + (next ? 24 : 40), width: l.cw - (next ? 48 : 80), top: yButton, opacity: low, transform: [{ translateY: from01(low, 26, 0) }] }}>
         {next ? (
-          <Coming {...next} streak={streak} small left={left} />
+          <Coming {...next} streak={streak} small left={l.cw < 340 ? left.split(" ")[0]! : left} />
         ) : (
           <GlassButton
             title={open ? "FLY ON" : "FLY"}
@@ -243,7 +252,7 @@ export function Home({
         <MenuOrb i={2} color={SPHERE_COLORS[2]} mark="✦" title="MY SKY" sub={uncovered ? `${uncovered} of ${total} found` : "Your stories"} label={`My Sky: ${uncovered} of ${total} true stories uncovered`} small={s} width={Math.min(112, (l.cw - 16) / 3)} still={still} onPress={onSky} />
       </View>
       {company ? (
-        <Animated.View pointerEvents="box-none" style={{ position: "absolute", left: l.left, width: l.cw, top: yTable, alignItems: "center", opacity: low }}>
+        <Animated.View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: yTable, opacity: low, transform: [{ translateY: from01(low, 26, 0) }] }}>
           <Pressable
             onPress={() => {
               feel.tap();
@@ -251,18 +260,28 @@ export function Home({
             }}
             accessibilityRole="button"
             accessibilityLabel="Lie to the Table: a round for two to eight people and one phone"
-            hitSlop={8}
-            style={({ pressed }) => [styles.pill, { height: TABLE_H, borderRadius: TABLE_H / 2, paddingHorizontal: 15, borderColor: withAlpha(LIE, 0.75), backgroundColor: withAlpha(mix("#0b1220", LIE, 0.12), 0.75), opacity: pressed ? 0.6 : 1 }]}
           >
-            <Text allowFontScaling={false} style={{ fontSize: 16 }}>
-              🤥
-            </Text>
-            <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), { color: "#ffffff", fontSize: 11.5 }]}>
-              LIE TO THE TABLE
-            </Text>
-            <Text allowFontScaling={false} style={{ color: N.text2, fontSize: 13, fontWeight: "600" }}>
-              2 to 8 people
-            </Text>
+            {({ pressed }) => (
+              <>
+                <View pointerEvents="none" style={[styles.table, StyleSheet.absoluteFill, { top: TABLE_DEPTH, bottom: -TABLE_DEPTH, backgroundColor: mix(LIE, "#000000", 0.66), borderColor: withAlpha(mix(LIE, "#000000", 0.4), 0.9) }]} />
+                <View style={[styles.table, styles.tableFace, { height: tableH, transform: [{ translateY: pressed ? TABLE_DEPTH - 1 : 0 }] }]}>
+                  <Text allowFontScaling={false} style={{ fontSize: 27, lineHeight: 36 }}>
+                    🤥
+                  </Text>
+                  <View style={{ flex: 1 }}>
+                    <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit style={[sciFi(loaded, 0.7), { color: "#ffffff", fontSize: l.cw < 340 ? 12.5 : 14 }]}>
+                      LIE TO THE TABLE
+                    </Text>
+                    <Text allowFontScaling={false} numberOfLines={1} style={{ color: N.text2, fontSize: 13.5, fontWeight: "600", marginTop: 2 }}>
+                      2 to 8 people, one phone
+                    </Text>
+                  </View>
+                  <Text allowFontScaling={false} style={{ color: mix(LIE, "#ffffff", 0.45), fontSize: 24, lineHeight: 28, fontWeight: "700" }}>
+                    ›
+                  </Text>
+                </View>
+              </>
+            )}
           </Pressable>
         </Animated.View>
       ) : null}
@@ -275,8 +294,10 @@ export function Home({
   );
 }
 
-/** How tall the way to Lie to the Table is, and a line under FLY. */
-const TABLE_H = 34;
+/** How tall the way to Lie to the Table is (`low`: on the smallest screen there is), how thick, and how tall a line under FLY is. */
+const TABLE_H = 56;
+const TABLE_LOW = 46;
+const TABLE_DEPTH = 5;
 const UNDER_H = 22;
 
 /** One of the three spheres under the planet: where it goes is written in it and under it. */
@@ -317,6 +338,8 @@ function MenuOrb({ i, color, mark, title, sub, label, small, width, still, disab
 }
 
 const styles = StyleSheet.create({
+  table: { borderRadius: 18, borderWidth: 1.3 },
+  tableFace: { flexDirection: "row", alignItems: "center", gap: 13, paddingLeft: 16, paddingRight: 15, borderColor: withAlpha(LIE, 0.8), backgroundColor: mix("#0b1220", LIE, 0.24), backgroundImage: "linear-gradient(172deg, rgba(255, 255, 255, 0.2) 0px, rgba(255, 255, 255, 0.04) 24px, rgba(255, 255, 255, 0) 48px)", boxShadow: `0px 0px 16px ${withAlpha(LIE, 0.28)}` },
   pill: { flexDirection: "row", gap: 9, height: 30, borderRadius: 15, paddingHorizontal: 12, alignItems: "center", justifyContent: "center", borderWidth: 1.2, backgroundColor: withAlpha("#0b1220", 0.6) },
   tag: { color: N.text2, fontSize: 16.5, fontWeight: "600" },
   on: { color: withAlpha("#ffffff", 0.92), ...glowText("#000000", 7, 0.75, { down: 1 }) },

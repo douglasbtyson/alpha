@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN } from "../src/lib/troolies/deck";
 import { inPlayOrder, inSeason, isRematch } from "../src/lib/troolies/flight";
-import { lineWidth, sizeIn } from "../src/lib/troolies/layout";
+import { lineWidth, linesAt, sizeIn } from "../src/lib/troolies/layout";
 import { LOOKS } from "../src/lib/troolies/looks";
 import { EMPTY } from "../src/lib/troolies/progress";
 import { ABOUT_YOU, Called, DARES, OWN_LIE, PEOPLE, VOICES, called, crowned, dealTable, eachOf, funOf, hatsOn, heardAtATable, lapsFor, madeUp, mentions, ownLaps, placeOf, ranked, scores, soundsLike, stakes, sweep, toldBy, withHeard, type Turn } from "../src/lib/troolies/table";
@@ -293,8 +293,11 @@ describe("the size of a line to read out loud", () => {
     for (const [w, h, sizes] of [[166, 96, [19, 17.5, 16, 15, 14, 13, 12]], [146, 80, [19, 17.5, 16, 15, 14, 13, 12]]] as const)
       for (const c of claims) {
         const size = sizeIn(c.say, w, h, [...sizes]);
-        expect(Math.ceil((lineWidth(c.say) * size) / (w * 0.92)) * size * 1.31, `${c.id} at ${size}`).toBeLessThanOrEqual(h + 8);
+        expect(linesAt(c.say, w, size) * size * 1.31, `${c.id} at ${size}`).toBeLessThanOrEqual(h + 8);
       }
     expect(sizeIn("Short.", 200, 60, [18, 14])).toBe(18);
+    // Long words leave room at the ends of their lines, which has to be counted too.
+    expect(linesAt("McDonald’s Chicken McNuggets are made with pink slime.", 166, 19)).toBe(5);
+    expect(sizeIn("McDonald’s Chicken McNuggets are made with pink slime.", 166, 92, [19, 17.5, 16, 15, 14])).toBeLessThan(19);
   });
 });

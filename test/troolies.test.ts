@@ -129,6 +129,22 @@ describe("Troolies' stories of the week", () => {
     const week = cleanWeek({ trios: [trio(noted(["Three days out.", null, null]))] }, ledger, "2026-12-24");
     expect(checkInstruction(statementsOf(week), "2026-12-24")).not.toContain("Three days out");
   });
+
+  it("sets a trio up in a line that's checked like the rest, and only that line goes when it's too long or doesn't hold up", () => {
+    const setup = "A kangaroo got loose in Ohio in December.";
+    const weekOf = (line: string | null | undefined) => cleanWeek({ trios: [trio({ setup: line })] }, ledger, "2026-12-24");
+    for (const none of [undefined, null, "", "a".repeat(TROOLIES_LIMITS.setup + 1)]) expect(weekOf(none).trios[0]).not.toHaveProperty("setup");
+    const week = weekOf(setup);
+    expect(week.trios[0]!.setup).toBe(setup);
+    const statements = statementsOf(week);
+    expect(statements.map((s) => s.text)).toEqual([setup, ...trio().statements.map((s) => s.text)]);
+    const say = (first: string) => ({ verdicts: [first, "true", "false", "true"].map((verdict, i) => ({ n: i + 1, verdict, because: "A page says so.", fits: true })) });
+    expect(agreedWeek(week, statements, say("true"))).toEqual({ week, dropped: [], rejected: [] });
+    const without = agreedWeek(week, statements, say("unclear"));
+    expect(without.week).toEqual(weekOf(null));
+    expect(without.dropped).toHaveLength(1);
+    expect(without.rejected).toEqual([]);
+  });
   it("leaves out a round with a page nobody saw, a line too long for the screen, two lies, or one the game has had, and only that round", () => {
     const week = cleanWeek(
       {

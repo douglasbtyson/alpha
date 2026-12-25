@@ -55,7 +55,8 @@ export function parseFresh(data: unknown): Fresh {
       const said = (Array.isArray(r.says) ? r.says : []) as (Record<string, unknown> | null)[];
       const says = said.map((s) => ({ text: line(s?.text, 90), lie: s?.lie === true, note: s?.lie === true ? null : line(s?.note, 72) }));
       if (!base || !title || says.length !== 3 || says.some((s) => !s.text) || says.filter((s) => s.lie).length !== 1) return null;
-      return { ...base, kind: "trio", title, says: says.map((s) => ({ text: s.text!, ...(s.lie ? { lie: true } : {}), ...(s.note ? { note: s.note } : {}) })), trick: one<Trick>(r.trick, TRICK_IDS) ?? "madeup", level: level(r.level) };
+      const setup = line(r.setup, 56);
+      return { ...base, kind: "trio", title, ...(setup ? { setup } : {}), says: says.map((s) => ({ text: s.text!, ...(s.lie ? { lie: true } : {}), ...(s.note ? { note: s.note } : {}) })), trick: one<Trick>(r.trick, TRICK_IDS) ?? "madeup", level: level(r.level) };
     }),
   };
 }

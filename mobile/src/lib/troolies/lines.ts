@@ -7,32 +7,39 @@
 
 export const LINES = {
   /** Troo or Lie, right. */
-  right: ["NAILED IT", "GOOD CALL", "GOT IT", "BULLSEYE", "SPOT ON", "SMOOTH", "CLEAN SHOT"],
+  right: ["NAILED IT", "GOOD CALL", "LOOK AT YOU", "BULLSEYE", "SPOT ON", "NO NOTES", "SMOOTH", "SHOW-OFF", "CLEAN SHOT", "EAGLE EYE", "GOT IT", "LIKE A PRO", "CHEF’S KISS"],
   /** The same, when Oo had told you. */
-  helped: ["THANKS, OO", "TEAMWORK", "GOOD TIP"],
+  helped: ["THANKS, OO", "TEAMWORK", "GOOD TIP", "INSIDE JOB"],
   /** You believed a lie. */
-  fell: ["GOT YOU", "FOOLED YOU", "BAMBOOZLED", "GOTCHA", "HOODWINKED", "SNEAKY, HUH?", "IT’S A TRAP"],
+  fell: ["GOT YOU", "FOOLED YOU", "BAMBOOZLED", "SMOOTH LIAR", "GOTCHA", "HOODWINKED", "FAKED OUT", "SNEAKY, HUH?", "NICE BAIT", "IT’S A TRAP", "IF ONLY"],
   /** You doubted a truth. */
-  doubted: ["NO, REALLY", "BELIEVE IT", "WHOOPS", "IT’S REAL", "WEIRD, HUH?", "SURPRISE!", "OH, BUT YES"],
+  doubted: ["NO, REALLY", "BELIEVE IT", "PINKY SWEAR", "WHOOPS", "IT’S REAL", "NO JOKE", "WEIRD, HUH?", "SURPRISE!", "WE CHECKED", "OH, BUT YES", "SWEAR TO OO", "HONEST!"],
   /** After "It's a lie.", when you caught it. */
-  caught: ["Sharp eyes.", "Nice try, lie.", "Caught it mid-air.", "Nothing gets past you.", "One less out there.", "Down it goes.", "It never stood a chance.", "Smelled it a mile off.", "Return to sender.", "Didn’t even blink.", "So long, lie."],
+  caught: ["Sharp eyes.", "Nice try, lie.", "Caught it mid-air.", "Nothing gets past you.", "One less out there.", "Down it goes.", "It never stood a chance.", "Smelled it a mile off.", "Return to sender.", "Didn’t even blink.", "So long, lie.", "Pants: on fire.", "Blocked and reported.", "Not on your watch.", "It had one job.", "Straight to spam.", "Somebody’s uncle sighed.", "Unsubscribed."],
   /** After "It's troo.", when you knew it. */
-  knew: ["Odd, and you knew it.", "Truth is weirder.", "Good instincts.", "Strange, but there it is.", "You can’t make it up.", "Weird world. Good eye.", "Stranger than fiction.", "And you didn’t flinch.", "Reality, showing off.", "It had us going, too.", "Believe it. You did."],
+  knew: ["Odd, and you knew it.", "Truth is weirder.", "Good instincts.", "Strange, but there it is.", "You can’t make it up.", "Weird world. Good eye.", "Stranger than fiction.", "And you didn’t flinch.", "Reality, showing off.", "It had us going, too.", "Believe it. You did.", "Sounds fake. Isn’t.", "Reality needs an editor.", "You’ve met this planet.", "Tell someone at dinner.", "Nobody would write that.", "File under: wow."],
+  /** What Oo swears by when it's asked, true or not. */
+  oath: ["Would I lie to you?", "Cross my goggles.", "Trust the logo.", "99% sure. Ish.", "Look at this face.", "I read it somewhere.", "Pinky swear."],
+  /** What it says once the claim is answered: its bluff was called, or wasn't, and how to tell a bluff is only ever let slip here; it had told the truth, and was believed, or wasn't. */
+  called: ["How did you know? My eyes?", "Caught me peeking, huh?", "I need sunglasses.", "My eyes gave it away?"],
+  bluffed: ["Never trust shifty eyes.", "My eyes tried to warn you.", "Next time, watch my eyes.", "I couldn’t even look at you."],
+  honest: ["See? I can be honest.", "I know things.", "Half of that was me.", "You’re welcome."],
+  ignored: ["I looked right at you!", "And after I told you.", "I even whispered.", "Nobody listens to a logo."],
   /** Pop the Lie: the lie, popped; and one of the true ones, popped. */
-  popped: ["POPPED IT", "FOUND IT", "BURST IT", "LIE DOWN", "THERE IT IS"],
-  missed: ["GOT YOU", "IT HID WELL", "SLIPPED BY", "WRONG BUBBLE", "SO SNEAKY"],
+  popped: ["POPPED IT", "FOUND IT", "KABLOOEY", "BURST IT", "LIE DOWN", "ZAPPED", "THERE IT IS", "NICE AIM", "TOAST"],
+  missed: ["GOT YOU", "IT HID WELL", "BOUNCED OFF", "SLIPPED BY", "WRONG BUBBLE", "POOR TRUTH", "SO SNEAKY", "BOINK"],
   /** Time Warp, to the very year. */
-  exact: ["The exact year!", "To the very year!", "Were you there?!"],
+  exact: ["The exact year!", "Do you own a DeLorean?", "To the very year!", "Were you there?!", "Time traveler!"],
   /** Ballpark: on the nose; near enough. What's called after a first shot that missed: which way, and with a long way to go. */
-  nose: ["On the nose!", "Dead on!", "Did you count them?!"],
-  park: ["In the ballpark!", "Near enough!", "Good eye!"],
-  higher: ["Think bigger.", "Keep going.", "More than that."],
-  wayHigher: ["Not even close.", "Way, way up.", "Dream bigger."],
-  lower: ["Easy there.", "Back it up.", "Fewer than that."],
-  wayLower: ["Come back down.", "Let’s not get carried away.", "Whoa. Way down."],
+  nose: ["On the nose!", "Suspiciously good!", "Dead on!", "Did you count them?!", "Nailed it!"],
+  park: ["In the ballpark!", "Near enough!", "Good eye!", "Close enough!", "Not bad at all!"],
+  higher: ["Think bigger.", "Keep going.", "More than that.", "Don’t be shy.", "Aim higher."],
+  wayHigher: ["Not even close.", "Way, way up.", "Dream bigger.", "Add some zeros.", "Think ridiculous."],
+  lower: ["Easy there.", "Back it up.", "Fewer than that.", "Trim it a bit.", "Cool your jets."],
+  wayLower: ["Come back down.", "Let’s not get carried away.", "Whoa. Way down.", "Lose some zeros.", "Somebody got excited."],
   /** The Big One. */
-  solved: ["SOLVED", "CRACKED IT", "CASE CLOSED"],
-  away: ["GOT AWAY", "IT ESCAPED", "FLEW OFF"],
+  solved: ["SOLVED", "CRACKED IT", "CASE CLOSED", "ELEMENTARY", "BUSTED"],
+  away: ["GOT AWAY", "IT ESCAPED", "FLEW OFF", "SLIPPERY ONE", "NEXT TIME"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type LineKind = keyof typeof LINES;

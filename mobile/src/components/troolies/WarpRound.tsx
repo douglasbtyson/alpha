@@ -163,7 +163,7 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, onAnswe
 
       <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: mid - 46, alignItems: "center" }}>
         <Animated.View style={{ transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] }) }] }}>
-          <BigType text={String(year)} size={l.small ? 58 : 68} color={there ? (close ? WON : LOST) : flying ? N.hue.violet : N.accent} depth={7} silent />
+          <BigType text={String(year)} size={l.small ? 58 : 68} color={there ? (close ? WON : LOST) : flying ? "#ffffff" : N.accent} depth={7} silent />
         </Animated.View>
         {there ? <Verdict text={off === 0 ? "THE EXACT YEAR!" : close ? `${years} off. That counts!` : `${years} off. Too far.`} good={close} still={still} /> : null}
       </View>

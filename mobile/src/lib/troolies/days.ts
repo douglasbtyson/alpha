@@ -21,13 +21,13 @@ export interface DayPlanet {
 
 /** Sunday first, the way a Date counts them. */
 export const DAY_PLANETS: readonly [DayPlanet, DayPlanet, DayPlanet, DayPlanet, DayPlanet, DayPlanet, DayPlanet] = [
-  { id: "sun", name: "SUN DAY", place: "THE SUN", rule: "Ask Oo all you like. Watch its eyes.", why: "Sunday really is the Sun’s day." },
-  { id: "moon", name: "MOON DAY", place: "THE MOON", rule: "It’s dark. Get one right, get a light.", why: "Monday really is the Moon’s day." },
-  { id: "mars", name: "TROOSDAY", place: "MARS", rule: "Oo can’t lie today. Ask it once.", why: "Tuesday = martes = Mars." },
-  { id: "mercury", name: "WHENSDAY", place: "MERCURY", rule: "Two Time Warps. Bring a watch.", why: "Wednesday = miércoles = Mercury." },
-  { id: "jupiter", name: "THOR’S DAY", place: "JUPITER", rule: "Lightning strikes twice: two Big Ones.", why: "Thursday really is Thor’s day." },
-  { id: "venus", name: "LIE-DAY", place: "VENUS", rule: "Oo only lies today. Ask it anyway.", why: "Friday = viernes = Venus." },
-  { id: "saturn", name: "SATURN DAY", place: "SATURN", rule: "Two gold stars today. Spend them well.", why: "Saturday really is Saturn’s day." },
+  { id: "sun", name: "SUN DAY", place: "THE SUN", rule: "Ask Oo all you like. Watch its eyes.", why: "The Sun’s own day. It earned it." },
+  { id: "moon", name: "MOON DAY", place: "THE MOON", rule: "It’s dark. Get one right, get a light.", why: "The Moon’s day. Explains a lot." },
+  { id: "mars", name: "TROOSDAY", place: "MARS", rule: "Oo can’t lie today. Ask it once.", why: "Mars’s day, at least in Spain." },
+  { id: "mercury", name: "WHENSDAY", place: "MERCURY", rule: "Two Time Warps. Bring a watch.", why: "Mercury’s day. Just ask France." },
+  { id: "jupiter", name: "THOR’S DAY", place: "JUPITER", rule: "Lightning strikes twice: two Big Ones.", why: "Thor’s day. Bring a hammer." },
+  { id: "venus", name: "LIE-DAY", place: "VENUS", rule: "Oo only lies today. Ask it anyway.", why: "Venus’s day. All’s fair in love." },
+  { id: "saturn", name: "SATURN DAY", place: "SATURN", rule: "Two gold stars today. Spend them well.", why: "Saturn’s day. Hence the rings." },
 ];
 
 /** The stops of a flight in open space, in order: something quick first, the big story last. */

@@ -7,9 +7,9 @@ import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, boom, canAsk, canR
 import { bossSpots, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, NOTE, noteSize, PRINT, SHOT, wordWidth } from "../src/lib/troolies/layout";
 import { FLY, appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
 import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
-import { EMPTY, afterFlight, afterRush, afterStop, givenUp, gridOf, habits, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen, type Progress } from "../src/lib/troolies/progress";
-import { answerText, askText, commas, dareOf, flightText, rushText, spheresText } from "../src/lib/troolies/share";
-import { GLOBE, NEAR_AT, WARP, constellation, cornerOf, cornerPose, flickSide, flickUp, labeledYears, leanOf, makeShards, makeShells, nearness, outOfStep, overTurn, pointsPerYear, rolled, shellOpacity, starAt, starNear, starSpot, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
+import { EMPTY, afterFlight, afterRush, afterStop, givenUp, gridOf, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen, type Progress } from "../src/lib/troolies/progress";
+import { answerText, askText, commas, dareOf, flightText, rushText } from "../src/lib/troolies/share";
+import { GLOBE, NEAR_AT, WARP, constellation, cornerOf, cornerPose, flickSide, flickUp, labeledYears, leanOf, makeShards, makeShells, nearness, outOfStep, overTurn, pointsPerYear, starAt, starNear, starSpot, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
 import { DAY_LINES, TAGLINES, tagline } from "../src/lib/troolies/taglines";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
 import type { Claim, Deck, Trio } from "../src/lib/troolies/types";
@@ -571,11 +571,6 @@ describe("what Troolies keeps", () => {
     p = afterStop(p, lie, true, "2027-01-07");
     expect(p.met[lie.id]).toEqual({ n: 3, ok: 1, last: "2027-01-07" });
     expect(p.tricks.madeup).toEqual([1, 2]);
-    expect(habits(p)).toEqual({ weak: "madeup", strong: null });
-    for (let i = 0; i < 9; i++) p = afterStop(p, lie, true, "2027-01-08");
-    expect(habits(p)).toEqual({ weak: null, strong: "madeup" });
-    // Never said of a trick that got through on the flight just flown.
-    expect(habits(p, ["madeup"])).toEqual({ weak: null, strong: null });
     const troo = deck.claims.find((s) => s.troo)!;
     expect(afterStop(EMPTY, troo, true, "2027-01-05").tricks).toEqual({});
   });
@@ -701,6 +696,9 @@ describe("what Troolies keeps", () => {
     expect(askText(warp)).toContain("What year was this?");
     expect(answerText(warp)).toContain(`It was ${warp.year}.`);
     expect(askText(trio)).toMatch(/\n1\. .*\n2\. .*\n3\. .*\n/);
+    // One a friend may never have heard of starts by saying what it is.
+    expect(askText({ ...trio, title: "The heist", setup: undefined })).toContain("The heist: two of these are true and one’s a lie.");
+    expect(askText({ ...trio, title: "The heist", setup: "Somebody took a truck." })).toContain("The heist. Somebody took a truck. Two of these are true and one’s a lie.");
     expect(answerText(trio)).toContain(`The lie is number ${trio.says.findIndex((x) => x.lie) + 1}.`);
     // The Big One goes out as its best question, asked so that it stands on its own, and the answer says why.
     const real = BUILT_IN.bosses.find((s) => s.id === "eight-spiders-a-year")!;
@@ -714,7 +712,6 @@ describe("what Troolies keeps", () => {
     expect(rushText(18, troo)).toContain(`\n\nWarm up on this one. Troo or lie?\n“${troo.say}”\nTake a guess.`);
   });
   it("shares a flight in one glance, with something to answer for someone who has never heard of the game", () => {
-    expect(spheresText(2)).toBe("🔵🟢⚫");
     expect([0, 999, 1000, 12345.4, 1234567].map(commas)).toEqual(["0", "999", "1,000", "12,345", "1,234,567"]);
     const day = "2026-12-25";
     const stops = freeFlight(BUILT_IN, { met: {}, month: 4, rand: seeded(3) });
@@ -910,7 +907,11 @@ describe("what's said as a stop is answered", () => {
       expect(s).toBe(s.toUpperCase());
       expect(s.length).toBeLessThanOrEqual(12);
     }
-    for (const w of [...LINES.caught, ...LINES.knew, ...LINES.exact]) expect(w.length).toBeLessThanOrEqual(25);
+    for (const w of [...LINES.caught, ...LINES.knew, ...LINES.exact]) expect(w.length, w).toBeLessThanOrEqual(25);
+    // In Oo's little speech bubble, and beside it on the answer card.
+    for (const w of LINES.oath) expect(w.length, w).toBeLessThanOrEqual(20);
+    for (const w of [...LINES.called, ...LINES.bluffed, ...LINES.honest, ...LINES.ignored]) expect(w.length, w).toBeLessThanOrEqual(28);
+    for (const w of Object.values(LINES).flat()) expect(w).not.toMatch(/['"]|viral|scoop/i);
   });
   it("has stamps of their own for the star, a rematch and what Oo told you", () => {
     const plain = { ok: true, troo: false, golden: false, rematch: false, asked: null };
@@ -932,7 +933,7 @@ describe("the line under Troolies' title", () => {
     const seen = many(TAGLINES.length, (visit) => tagline("2027-03-09", visit, false));
     expect(new Set(seen).size).toBe(TAGLINES.length);
     // The first of a day says how that day got its name.
-    expect(tagline("2027-03-09", 0, false)).toBe("Tuesday = martes = Mars.");
+    expect(tagline("2027-03-09", 0, false)).toBe("Mars’s day, at least in Spain.");
     expect(tagline("2027-03-10", 1, false)).not.toBe(tagline("2027-03-09", 1, false));
     // Also with the iPhone's clock set to before the first flight.
     expect(TAGLINES).toContain(tagline("2020-01-07", 1, false));
@@ -982,9 +983,6 @@ describe("Troolies' sky", () => {
     expect(NEAR_AT[0]).toBe(0);
     expect(NEAR_AT.at(-1)).toBe(1);
     expect([...NEAR_AT].sort((a, b) => a - b)).toEqual([...NEAR_AT]);
-    expect(shellOpacity(0)).toBe(0);
-    expect(shellOpacity(0.5)).toBe(1);
-    expect(shellOpacity(1)).toBe(0);
     const shells = makeShells();
     expect(shells).toHaveLength(WARP.shells);
     expect(shells).toEqual(makeShells());
@@ -1059,9 +1057,6 @@ describe("Troolies' sky", () => {
     expect(shards).toHaveLength(16);
     expect(Math.abs(shards.reduce((s, p) => s + p.x, 0))).toBeLessThan(3);
     expect(shards).toEqual(makeShards(16, 5));
-    expect(rolled(0, 100, 0)).toBe(0);
-    expect(rolled(0, 100, 1)).toBe(100);
-    expect(rolled(0, 100, 0.5)).toBeGreaterThan(50);
   });
   it("fits every iPhone and an iPad, with nothing on top of anything else", () => {
     const phones = [

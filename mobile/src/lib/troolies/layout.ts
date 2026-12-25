@@ -133,9 +133,21 @@ export function lineWidth(text: string): number {
   return [...text].reduce((n, c) => n + (c === " " ? 0.27 : /[.,:;’'!|]/.test(c) ? 0.32 : /[A-Z×]/.test(c) ? 0.76 : 0.61), 0);
 }
 
-/** The largest of `sizes` at which `text`, in heavy lettering with lines `lead` times as far apart, fits a box: a word that doesn't fit on a line goes to the next, so a line is taken to hold a little less than its width. */
+/** On how many lines `text` goes at a size: a word that doesn't fit on a line goes to the next. */
+export function linesAt(text: string, width: number, size: number): number {
+  let [lines, used] = [1, 0];
+  for (const word of text.split(" ")) {
+    const w = lineWidth(word) * size;
+    const both = used ? used + 0.27 * size + w : w;
+    if (used && both > width) lines += 1;
+    used = used && both > width ? w : both;
+  }
+  return lines;
+}
+
+/** The largest of `sizes` at which `text`, in heavy lettering with lines `lead` times as far apart, fits a box. */
 export function sizeIn(text: string, width: number, height: number, sizes: readonly number[], lead = 1.31): number {
-  const fits = (size: number) => Math.ceil((lineWidth(text) * size) / (width * 0.92)) * size * lead <= height;
+  const fits = (size: number) => linesAt(text, width, size) * size * lead <= height;
   return sizes.find(fits) ?? sizes[sizes.length - 1]!;
 }
 

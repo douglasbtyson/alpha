@@ -211,8 +211,13 @@ export function Telling({ l, still, hats, turn, fist, onShake, onBurned, onDone,
   const w = l.cw - 36;
   // (On the narrowest screen the words need the room.)
   const slim = l.cw < 350;
-  const number = Math.min(h * 0.62, slim ? 48 : s ? 58 : 76);
-  const face = Math.min(h * 0.46, slim ? 36 : s ? 44 : 58);
+  const number = Math.min(h * 0.58, slim ? 48 : s ? 54 : 66);
+  const face = Math.min(h * 0.43, slim ? 36 : s ? 42 : 50);
+  // All three in the same lettering: the largest the longest of them has room for.
+  const size = useMemo(() => {
+    const { left, right } = sides(number, face);
+    return Math.min(...items.map((x) => sizeIn(x.text, w - left - right - 6, h - 18, s ? [19, 17.5, 16, 15, 14, 13, 12] : [22, 20, 18.5, 17, 16, 15, 14])));
+  }, [items, number, face, w, h, s]);
   const eyes = { x: l.cx - ooWidth(eye) / 2 + eye / 2, y: ooY + eye / 2, apart: eye * OO_SHAPE.apart };
   const path = useMemo(() => sweep(lie), [lie]);
 
@@ -336,6 +341,7 @@ export function Telling({ l, still, hats, turn, fist, onShake, onBurned, onDone,
           h={h}
           number={number}
           face={face}
+          size={size}
           still={still}
           small={s}
           lit={lit === i}
@@ -359,7 +365,7 @@ export function Telling({ l, still, hats, turn, fist, onShake, onBurned, onDone,
           <>
             {own ? null : (
               <GlassButton
-                title="REMIND ME"
+                title="PEEK"
                 label="Which one was the lie?"
                 quiet
                 onPress={() => {
@@ -391,8 +397,11 @@ function Head({ text, size, width }: { text: string; size: number; width: number
   );
 }
 
+/** How much of a card its number takes on the left, and its picture on the right. */
+const sides = (number: number, face: number) => ({ left: number * 1.32 + 10, right: face * 1.3 + 12 });
+
 /** One of the three, big enough to be seen across a table: its number and its picture; the words are for whoever's closest. The lie burns away, and what's troo lights up green. */
-function Card({ n, item, x, y, w, h, number, face, still, small, lit, mark, onPress }: { n: number; item: Item; x: number; y: number; w: number; h: number; /** How large its number and its picture are. */ number: number; face: number; still: boolean; small: boolean; lit: boolean; mark: "lie" | "troo" | null; onPress?(): void }) {
+function Card({ n, item, x, y, w, h, number, face, size, still, small, lit, mark, onPress }: { n: number; item: Item; x: number; y: number; w: number; h: number; /** How large its number, its picture and its words are. */ number: number; face: number; size: number; still: boolean; small: boolean; lit: boolean; mark: "lie" | "troo" | null; onPress?(): void }) {
   const loaded = useSciFi();
   const come = useArrive(still, 100 + n * 100, 600, true);
   const bob = useFloat(still, 2900 + n * 420, n * 500);
@@ -405,9 +414,7 @@ function Card({ n, item, x, y, w, h, number, face, still, small, lit, mark, onPr
     kick.setValue(1);
     bounce(kick, 0, 3, 260).start();
   }, [mark, still, kick, char]);
-  const left = number * 1.32 + 10;
-  const right = face * 1.3 + 12;
-  const size = sizeIn(item.text, w - left - right - 6, h - 14, small ? [19, 17.5, 16, 15, 14, 13, 12] : [22, 20, 18.5, 17, 16, 15, 14]);
+  const { left, right } = sides(number, face);
   const color = mark ? (mark === "lie" ? LIE : TROO) : CAPSULE_COLORS[(n - 1) % 3]!;
   const style = useMemo(
     () => ({

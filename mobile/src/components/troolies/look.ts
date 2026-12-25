@@ -47,6 +47,11 @@ export const MOODS: Record<Mood, [string, string]> = {
 /** The color each kind of stop goes by. */
 export const KIND_COLOR: Record<StopKind, string> = { claim: N.hue.sky, trio: N.hue.violet, warp: GOLD, guess: N.hue.orange, boss: N.hue.rose };
 
+/** A light that has gone out: only its rim, and the dark in it. */
+export function burnt(color: string, size: number) {
+  return { width: size, height: size, borderRadius: size / 2, borderWidth: Math.max(1.1, size * 0.026), borderColor: withAlpha(color, 0.45), backgroundColor: withAlpha(mix(color, "#000000", 0.82), 0.7) };
+}
+
 /** A lit sphere: bright at its top left, darker underneath, glowing in its own color. */
 export function ball(color: string, size: number, glow = 0.55) {
   return {

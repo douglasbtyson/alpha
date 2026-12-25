@@ -32,13 +32,6 @@ export function nearness(p: number): number {
 /** Where to sample `nearness` for Animated: closer together as things rush up to you. */
 export const NEAR_AT = [0, 0.15, 0.3, 0.42, 0.53, 0.62, 0.7, 0.77, 0.83, 0.88, 0.92, 0.95, 0.975, 1];
 
-/** How visible a layer of stars is `p` of the way: it fades in far away, and out as it passes you. */
-export function shellOpacity(p: number): number {
-  if (p < 0.2) return Math.max(0, p / 0.2);
-  if (p > 0.86) return Math.max(0, (1 - p) / 0.14);
-  return 1;
-}
-
 export interface WarpStar {
   /** Where it is from the vanishing point: which way (radians), and how far as a share of half the screen's diagonal. */
   angle: number;
@@ -271,12 +264,6 @@ export function constellation(spots: readonly { u: number; v: number }[]): { a: 
     }
     return best < 0 ? [] : [{ a: best, b: i }];
   });
-}
-
-/** A number rolling from `a` to `b`, for a score counting up. */
-export function rolled(a: number, b: number, t: number): number {
-  const k = Math.max(0, Math.min(1, t));
-  return Math.round(a + (b - a) * (1 - (1 - k) ** 3));
 }
 
 /**

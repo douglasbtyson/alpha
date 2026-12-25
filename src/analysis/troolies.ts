@@ -40,6 +40,7 @@ export const TROOLIES_LIMITS = {
   punch: 56,
   story: 200,
   title: 34,
+  setup: 50,
   text: 82,
   note: 64,
   sourceName: 36,
@@ -73,6 +74,8 @@ export interface WeekClaim extends WeekStory {
 /** Pop the Lie: two true statements and one lie about the same story. */
 export interface WeekTrio extends WeekStory {
   title: string;
+  /** What that is, in a line, for someone who hasn't heard of it. */
+  setup?: string;
   /** `note`: what's behind a true one, in a few words. */
   says: { text: string; lie?: true; note?: string }[];
   trick: (typeof TRICKS)[number];
@@ -118,6 +121,7 @@ const ClaimInput = z.object({
 
 const TrioInput = z.object({
   title: z.string().describe('What the three statements are about, under 30 characters: "The Louvre jewel heist".'),
+  setup: z.string().nullish().describe('What that is, for someone who hasn\'t heard of it: one plain, true line under 44 characters that gives none of the three away ("Thieves robbed the Louvre in October 2025."). null when the title says it all.'),
   statements: z
     .array(
       z.object({
@@ -281,7 +285,8 @@ export function cleanWeek(input: unknown, ledger: Pick<UrlLedger, "has">, day: s
     const says = r.statements.map((s) => ({ text: fit(s.text, TROOLIES_LIMITS.text), lie: s.lie, note: s.lie ? null : fit(s.note ?? "", TROOLIES_LIMITS.note) }));
     if (!title || says.length !== 3 || says.some((s) => !s.text) || says.filter((s) => s.lie).length !== 1) continue;
     const base = told(r, title);
-    if (base) trios.push({ ...base, title, says: says.map((s) => ({ text: s.text!, ...(s.lie ? { lie: true as const } : {}), ...(s.note ? { note: s.note } : {}) })), trick: r.trick });
+    const setup = fit(r.setup ?? "", TROOLIES_LIMITS.setup);
+    if (base) trios.push({ ...base, title, ...(setup ? { setup } : {}), says: says.map((s) => ({ text: s.text!, ...(s.lie ? { lie: true as const } : {}), ...(s.note ? { note: s.note } : {}) })), trick: r.trick });
   }
   return { claims, trios };
 }
@@ -294,13 +299,15 @@ export interface Statement {
   text: string;
   /** Whether the first look has it as true. Never shown to the second. */
   troo: boolean;
+  /** It's the line that sets a trio up: one that doesn't hold up goes, and the round stays. */
+  setup?: true;
 }
 
-/** Every statement in the week's rounds. */
+/** Every statement in the week's rounds, what sets a trio up included. */
 export function statementsOf(week: Week): Statement[] {
   return [
     ...week.claims.map((c) => ({ id: c.id, about: null, text: c.say, troo: c.troo })),
-    ...week.trios.flatMap((t) => t.says.map((s) => ({ id: t.id, about: t.title, text: s.text, troo: !s.lie }))),
+    ...week.trios.flatMap((t) => [...(t.setup ? [{ id: t.id, about: t.title, text: t.setup, troo: true, setup: true as const }] : []), ...t.says.map((s) => ({ id: t.id, about: t.title, text: s.text, troo: !s.lie }))]),
   ];
 }
 
@@ -341,17 +348,18 @@ export function agreedWeek(week: Week, statements: readonly Statement[], input: 
   }
   const dropped: string[] = [];
   const out = new Set<string>();
+  const unset = new Set<string>();
   const against = new Set<string>();
   statements.forEach((s, i) => {
     const v = verdicts.get(i + 1);
     const agrees = v?.verdict === (s.troo ? "true" : "false");
     if (agrees && v?.fits) return;
-    out.add(s.id);
-    if (v) against.add(s.id);
+    (s.setup ? unset : out).add(s.id);
+    if (v && !s.setup) against.add(s.id);
     dropped.push(`"${s.text}" (${!v ? "no verdict" : !agrees ? `written as ${s.troo}, found ${v.verdict}: ${v.because}` : "doesn't fit the game"})`);
   });
   return {
-    week: { claims: week.claims.filter((c) => !out.has(c.id)), trios: week.trios.filter((t) => !out.has(t.id)) },
+    week: { claims: week.claims.filter((c) => !out.has(c.id)), trios: week.trios.filter((t) => !out.has(t.id)).map(({ setup, ...t }) => (setup && !unset.has(t.id) ? { ...t, setup } : t)) },
     dropped,
     rejected: [...week.claims.filter((c) => against.has(c.id)).map((c) => c.say), ...week.trios.filter((t) => against.has(t.id)).map((t) => t.title)],
   };

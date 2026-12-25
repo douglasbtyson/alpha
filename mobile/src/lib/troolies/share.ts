@@ -9,13 +9,6 @@ import { dayInText } from "./flight";
 import type { Run } from "./game";
 import type { Claim, Story } from "./types";
 
-const SPHERE = ["🔵", "🟢", "🟣"];
-
-/** "3 of 3 spheres" as the spheres themselves: lit ones in their colors. */
-export function spheresText(lit: number): string {
-  return SPHERE.map((s, i) => (i < lit ? s : "⚫")).join("");
-}
-
 export { commas };
 
 const NO_PEEKING = "Take a guess. No looking it up!";
@@ -30,7 +23,7 @@ function question(s: Story): string {
     case "guess":
       return `${s.say}\nAnywhere from half to double counts.`;
     case "trio":
-      return `${s.title}: two of these are true and one’s a lie. Which one?\n${s.says.map((x, i) => `${i + 1}. ${x.text}`).join("\n")}`;
+      return `${s.title}${s.setup ? `. ${s.setup} Two` : ": two"} of these are true and one’s a lie. Which one?\n${s.says.map((x, i) => `${i + 1}. ${x.text}`).join("\n")}`;
     case "boss":
       return `${s.dare.ask}\n${s.steps[s.dare.at].options.map((x, i) => `${i + 1}. ${x}`).join("\n")}`;
   }

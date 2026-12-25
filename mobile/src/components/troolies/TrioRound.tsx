@@ -3,7 +3,7 @@ import { Animated, Easing, PanResponder, Pressable, StyleSheet, Text, View } fro
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { SCORE, type Outcome } from "../../lib/troolies/game";
-import { trioTops } from "../../lib/troolies/layout";
+import { lineWidth, trioTops } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
 import { fitted } from "../../lib/troolies/looks";
 import type { Trio } from "../../lib/troolies/types";
@@ -52,7 +52,8 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
   // A long title is set smaller, to stay on its one line.
   const titleSize = Math.min(l.small ? 20 : 23, (l.cw - 40 - headH - 8) / (story.title.length * 0.56));
   const h = l.small ? 86 : l.h > 800 ? 108 : 100;
-  const tops = trioTops(l, headTop + headH, h);
+  const setupTop = headTop + headH + (l.small ? 5 : 9);
+  const tops = trioTops(l, story.setup ? setupTop + 22 : headTop + headH, h);
   const orbSize = l.small ? 34 : 40;
   const orbX = l.left + 18 + 18 + orbSize / 2;
   const eyes = { x: l.cx - ooWidth(eye) / 2 + eye / 2, y: ooY + eye / 2, apart: eye * OO_SHAPE.apart };
@@ -131,6 +132,11 @@ export function TrioRound({ story, l, still, hint, last, onAnswer, onShake, onDo
           </Text>
         </View>
       </View>
+      {story.setup ? (
+        <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit pointerEvents="none" style={[styles.setup, { left: l.left + 16, width: l.cw - 32, top: setupTop, fontSize: Math.min(16, (l.cw - 34) / lineWidth(story.setup)) }]}>
+          {story.setup}
+        </Text>
+      ) : null}
       {story.says.map((s, i) => (
         <Capsule
           key={i}
@@ -254,6 +260,7 @@ function Capsule({ i, text, color, top, left, width, height, orb, still, small, 
 const styles = StyleSheet.create({
   week: { color: GOLD, fontSize: 10.5, marginBottom: 2 },
   title: { color: "#ffffff", fontWeight: "800" },
+  setup: { position: "absolute", color: N.text, lineHeight: 22, fontWeight: "600", textAlign: "center" },
   how: { color: withAlpha(N.accent, 0.95), fontSize: 11.5, marginTop: 4 },
   row: { ...StyleSheet.absoluteFill, flexDirection: "row", alignItems: "center", gap: 14 },
   say: { flex: 1, color: "#ffffff", fontSize: 17.5, lineHeight: 23, fontWeight: "700" },

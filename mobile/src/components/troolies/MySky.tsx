@@ -12,14 +12,16 @@ import { headlineOf, type Story, type Topic } from "../../lib/troolies/types";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
 import { Close } from "./Hud";
-import { GOLD, LIE, MAX_TEXT, N, girth, sciFi } from "./look";
-import { from01, glide, useArrive } from "./motion";
+import { GOLD, LOST, MAX_TEXT, N, WON, girth, sciFi } from "./look";
+import { from01, glide, useArrive, useFloat } from "./motion";
 import { Oo } from "./Oo";
 import { SmallPlanet } from "./Planet";
 import { StoryBody, StoryRow, verdictOf } from "./StoryRow";
 
-/** A star that got past you: a warm amber, until you catch it another time. */
-const MISSED = "#f59e0b";
+/** What a star is: one you knew is gold, one that got past you violet until you catch it another time, and one only told at the table neither. */
+const starColor = (ok: boolean | null) => (ok === null ? "#e0f2fe" : ok ? WON : LOST);
+/** The cloud each corner glows with, brighter the more of it is uncovered. */
+const CLOUD: Record<Topic, string> = { ai: "#22d3ee", photos: "#f472b6", space: "#818cf8", nature: "#34d399", science: "#38bdf8", tech: "#60a5fa", money: "#fbbf24", food: "#fb923c", history: "#f59e6b", culture: "#e879f9" };
 const TAU = Math.PI * 2;
 /** How long the globe holds still after it was last touched (ms). */
 const REST_MS = 4500;
@@ -72,11 +74,9 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly, onFly
   const R = Math.min(l.cw * 0.455, (bottom - top) / 2 - 4);
   const mid = { x: l.cx, y: (top + bottom) / 2 };
 
-  // How far it has turned, in turns. It drifts around by itself until you touch it, and again a while after.
-  const start = useMemo(() => {
-    const fullest = [...corners].sort((a, b) => b.lit - a.lit)[0]!;
-    return turnToFront(cornerOf(fullest.topic), 0) + 1;
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // How far it has turned, in turns. It opens on what you uncovered last, and after a while drifts around by itself until you touch it, and again a while after.
+  const newest = useMemo(() => newestOf(stories, progress.met), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const start = useMemo(() => turnToFront(cornerOf(newest?.topic ?? "space"), 0) + 1, [newest]);
   const turn = useRef(new Animated.Value(start)).current;
   const at = useRef(start);
   const drift = () => {
@@ -90,13 +90,13 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly, onFly
     const id = turn.addListener(({ value }) => {
       at.current = value;
     });
-    driftRef.current();
+    rest(REST_MS);
     return () => {
       turn.removeListener(id);
       turn.stopAnimation();
       if (resting.current) clearTimeout(resting.current);
     };
-  }, [turn]);
+  }, [turn]); // eslint-disable-line react-hooks/exhaustive-deps
   const resting = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hold = () => {
     if (resting.current) clearTimeout(resting.current);
@@ -206,7 +206,7 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly, onFly
           <Animated.View style={{ position: "absolute", left: mid.x - R, top: mid.y - R, width: R * 2, height: R * 2, opacity: rise, transform: [{ scale: from01(rise, 0.8, 1) }] }}>
             <Globe R={R} />
             {corners.map((c) => (
-              <Corner key={c.topic} {...c} R={R} turn={turn} picked={picked?.story.topic === c.topic ? picked.story.id : null} named={named === c.topic} />
+              <Corner key={c.topic} {...c} R={R} turn={turn} still={still} newest={newest?.topic === c.topic ? newest.id : null} picked={picked?.story.topic === c.topic ? picked.story.id : null} named={named === c.topic} />
             ))}
           </Animated.View>
           {/* A finger anywhere around the globe spins it. */}
@@ -220,8 +220,8 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly, onFly
           <View pointerEvents="none" style={{ position: "absolute", left: l.left + 16, width: l.cw - 32, top: l.next.y - (l.small ? 32 : 38), flexDirection: "row", justifyContent: "center", gap: 16, opacity: picked || named ? 0 : 1 }}>
             {lit ? (
               <>
-                <Key color="#ffffff" text="You knew it" />
-                <Key color={MISSED} text="It got you" />
+                <Key color={WON} text="You knew it" />
+                <Key color={LOST} text="It got you" />
                 <Text maxFontSizeMultiplier={1.15} style={[styles.key, { color: mix(GOLD, "#ffffff", 0.3) }]}>
                   Tap a name to fly
                 </Text>
@@ -259,7 +259,7 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly, onFly
 function Key({ color, text }: { color: string; text: string }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }} />
+      <View style={{ width: 9, height: 9, borderRadius: 4.5, backgroundColor: mix(color, "#ffffff", 0.35), boxShadow: `0px 0px 6px ${color}` }} />
       <Text maxFontSizeMultiplier={1.15} style={styles.key}>
         {text}
       </Text>
@@ -278,14 +278,14 @@ function Globe({ R }: { R: number }) {
             borderRadius: R,
             borderWidth: 1,
             borderColor: withAlpha(N.hue.violet, 0.35),
-            backgroundImage: `radial-gradient(circle at 34% 24%, ${withAlpha("#c7d2fe", 0.2)} 0%, ${withAlpha("#4338ca", 0.12)} 34%, ${withAlpha("#0b1026", 0.5)} 78%, ${withAlpha("#818cf8", 0.24)} 100%)`,
-            boxShadow: `0px 0px ${Math.round(R * 0.3)}px ${withAlpha("#6366f1", 0.35)}`,
+            backgroundImage: `radial-gradient(circle at 34% 24%, ${withAlpha("#c7d2fe", 0.3)} 0%, ${withAlpha("#4f46e5", 0.24)} 32%, ${withAlpha("#141a45", 0.5)} 74%, ${withAlpha("#818cf8", 0.42)} 100%)`,
+            boxShadow: `0px 0px ${Math.round(R * 0.36)}px ${withAlpha("#6366f1", 0.5)}`,
           },
         ]}
       />
       {[0.85, 0, -0.85].map((lat) => {
         const a = Math.cos(lat) * R;
-        return <View key={lat} style={{ position: "absolute", left: R - a, top: R - Math.sin(lat) * Math.cos(GLOBE.tilt) * R - a, width: a * 2, height: a * 2, borderRadius: a, borderWidth: 1.5, borderColor: withAlpha("#a5b4fc", lat ? 0.13 : 0.2), transform: [{ scaleY: Math.sin(GLOBE.tilt) }] }} />;
+        return <View key={lat} style={{ position: "absolute", left: R - a, top: R - Math.sin(lat) * Math.cos(GLOBE.tilt) * R - a, width: a * 2, height: a * 2, borderRadius: a, borderWidth: 1.5, borderColor: withAlpha("#a5b4fc", lat ? 0.16 : 0.24), transform: [{ scaleY: Math.sin(GLOBE.tilt) }] }} />;
       })}
     </View>
   );
@@ -297,8 +297,14 @@ const nameSize = (R: number) => Math.max(11, Math.min(15, R * 0.08));
 /** A cracked Big One's planet (points across). */
 const PLANET = 17;
 
+/** The story uncovered last. */
+export function newestOf(stories: readonly Story[], met: Progress["met"]): Story | null {
+  const by = new Map(stories.map((s) => [s.id, s]));
+  return Object.keys(met).reduceRight<Story | null>((found, id) => found ?? by.get(id) ?? null, null);
+}
+
 /** One topic's corner, laid flat on the globe: all its stars turn as one. */
-function Corner({ topic, stars, lit, R, turn, picked, named }: { topic: Topic; stars: Star[]; lit: number; R: number; turn: Animated.Value; picked: string | null; /** Its name was tapped. */ named: boolean }) {
+function Corner({ topic, stars, lit, R, turn, still, newest, picked, named }: { topic: Topic; stars: Star[]; lit: number; R: number; turn: Animated.Value; still: boolean; /** The star uncovered last, if it's here: it twinkles. */ newest: string | null; picked: string | null; /** Its name was tapped. */ named: boolean }) {
   const loaded = useSciFi();
   const corner = cornerOf(topic);
   const pose = useMemo(() => {
@@ -328,20 +334,23 @@ function Corner({ topic, stars, lit, R, turn, picked, named }: { topic: Topic; s
   const box = Math.max(reach * 2, R * 0.9);
   const c = box / 2;
   const full = lit === stars.length && lit > 0;
+  const cloud = CLOUD[topic];
+  const glow = 0.2 + 0.42 * Math.sqrt(lit / Math.max(1, stars.length));
   return (
     <Animated.View pointerEvents="none" style={{ position: "absolute", left: R - c, top: R - c, width: box, height: box, opacity: pose.opacity, transform: pose.transform }}>
+      <View style={{ position: "absolute", left: c - reach * 1.35, top: c - reach * 1.35, width: reach * 2.7, height: reach * 2.7, borderRadius: reach * 1.35, backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha(cloud, glow)} 0%, ${withAlpha(cloud, glow * 0.55)} 30%, ${withAlpha(cloud, 0)} 70%)` }} />
       {lines.map(({ a, b }) => {
         const p = on[a]!.spot;
         const q = on[b]!.spot;
         const dx = (q.u - p.u) * R;
         const dy = -(q.v - p.v) * R;
         const long = Math.hypot(dx, dy);
-        return <View key={`${a}-${b}`} style={{ position: "absolute", left: c + ((p.u + q.u) / 2) * R - long / 2, top: c - ((p.v + q.v) / 2) * R - 0.6, width: long, height: 1.2, backgroundColor: withAlpha(full ? GOLD : "#c4b5fd", 0.5), transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }] }} />;
+        return <View key={`${a}-${b}`} style={{ position: "absolute", left: c + ((p.u + q.u) / 2) * R - long / 2, top: c - ((p.v + q.v) / 2) * R - 0.6, width: long, height: 1.2, backgroundColor: withAlpha(full ? GOLD : "#ffffff", full ? 0.7 : 0.42), transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }] }} />;
       })}
       {/* (Its planets last, over the stars next to them.) */}
       {[...stars.filter((s) => !s.planet), ...stars.filter((s) => s.planet)].map((s) => {
-        const size = s.met ? (s.ok === false ? 6.5 : 7.5) : 3;
-        const color = !s.met ? withAlpha("#c7d2fe", 0.55) : s.ok === false ? MISSED : full ? "#fff3c4" : "#ffffff";
+        const size = s.met ? 8 : 3;
+        const own = starColor(s.ok);
         const x = c + s.spot.u * R;
         const y = c - s.spot.v * R;
         const me = picked === s.story.id;
@@ -354,14 +363,28 @@ function Corner({ topic, stars, lit, R, turn, picked, named }: { topic: Topic; s
         return (
           <View key={s.story.id} style={{ position: "absolute", left: x - 9, top: y - 9, width: 18, height: 18, alignItems: "center", justifyContent: "center" }}>
             {s.story.kind === "boss" && !s.met ? <View style={{ position: "absolute", left: 2, top: 2, width: 14, height: 14, borderRadius: 7, borderWidth: 1.4, borderColor: withAlpha("#c7d2fe", 0.5), transform: [{ rotate: "-15deg" }, { scaleY: 0.34 }] }} /> : null}
-            {s.met || me ? <View style={{ position: "absolute", left: me ? -3 : 1, top: me ? -3 : 1, right: me ? -3 : 1, bottom: me ? -3 : 1, borderRadius: 12, backgroundColor: withAlpha(s.ok === false ? MISSED : full ? GOLD : "#a5b4fc", me ? 0.35 : 0.22), borderWidth: me ? 1.5 : 0, borderColor: "#ffffff" }} /> : null}
-            <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />
+            {s.met ? <View style={{ position: "absolute", left: -4, top: -4, right: -4, bottom: -4, borderRadius: 13, backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha(own, 0.75)} 0%, ${withAlpha(own, 0.3)} 40%, ${withAlpha(own, 0)} 70%)` }} /> : null}
+            {me ? <View style={{ position: "absolute", left: -3, top: -3, right: -3, bottom: -3, borderRadius: 12, backgroundColor: withAlpha(s.met ? own : "#a5b4fc", 0.3), borderWidth: 1.5, borderColor: "#ffffff" }} /> : null}
+            {newest === s.story.id ? <Newest color={own} still={still} /> : null}
+            <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: s.met ? mix(own, "#ffffff", 0.35) : withAlpha("#c7d2fe", 0.62) }} />
           </View>
         );
       })}
       <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 1), { position: "absolute", left: -20, right: -20, top: c + reach - 2, textAlign: "center", color: named ? "#ffffff" : withAlpha(full ? GOLD : lit ? "#e0e7ff" : "#a5b4fc", lit ? 0.95 : 0.6), fontSize: nameSize(R) }]}>
         {TOPICS[topic].sky.toUpperCase()}
       </Text>
+    </Animated.View>
+  );
+}
+
+/** The star uncovered last, sparkling: four points of light, brighter and dimmer. */
+function Newest({ color, still }: { color: string; still: boolean }) {
+  const beat = useFloat(still, 900);
+  const point = (turned: string) => <View style={{ position: "absolute", left: 7.9, top: -8, width: 2.2, height: 34, borderRadius: 1.1, transform: [{ rotate: turned }], backgroundImage: `linear-gradient(180deg, ${withAlpha(color, 0)} 0%, #ffffff 50%, ${withAlpha(color, 0)} 100%)` }} />;
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, { opacity: from01(beat, 0.45, 1), transform: [{ scale: from01(beat, 0.75, 1.1) }] }]}>
+      {point("0deg")}
+      {point("90deg")}
     </Animated.View>
   );
 }
@@ -411,7 +434,7 @@ function Picked({ star, l, still, whose, onClose, onFly }: { star: Star; l: Layo
   const bottom = Math.max(l.bottom, 12) + 4;
   return (
     <Animated.View style={{ position: "absolute", left: l.left + 14, width: l.cw - 28, bottom, opacity: from01(v, 0, 1), transform: [{ translateY: from01(v, 60, 0) }] }}>
-      <Pane color={!star.met ? N.hue.violet : star.ok === false ? MISSED : N.hue.sky} solid={0.93} pad={star.met ? 0 : 16}>
+      <Pane color={!star.met || star.ok === null ? N.hue.sky : starColor(star.ok)} solid={0.93} pad={star.met ? 0 : 16}>
         {star.met ? (
           // (A long story with its picture is taller than a small iPhone has room for: it scrolls then.)
           <ScrollView style={{ maxHeight: l.h - bottom - l.hud.y - l.hud.h - 14 }} contentContainerStyle={{ padding: 16 }} bounces={false} indicatorStyle="white">

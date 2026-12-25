@@ -2,12 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Pressable, Share, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
-import { SCORE, finalScore, inARow, perfect, spheresLit, trickOf, verdictOn, type Run } from "../../lib/troolies/game";
+import { SCORE, finalScore, inARow, perfect, spheresLit, verdictOn, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { lookProgress, newLooks, nextLook, toEarn } from "../../lib/troolies/looks";
-import { habits, rankOf, streakNow, type Progress } from "../../lib/troolies/progress";
+import { rankOf, streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas, flightText } from "../../lib/troolies/share";
-import { TRICKS } from "../../lib/troolies/tricks";
 import { asSentence, headlineOf, type Story, type Trick } from "../../lib/troolies/types";
 import { ACT } from "./Act";
 import { BigType } from "./BigType";
@@ -17,7 +16,7 @@ import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
 import { Close } from "./Hud";
 import { HuntPill } from "./HuntPill";
-import { GOLD, LIE, LOCKED, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, ball, girth, glowText, numerals, sciFi } from "./look";
+import { GOLD, LOCKED, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, ball, burnt, girth, glowText, numerals, sciFi } from "./look";
 import { bounce, from01, useArrive, useLater, useRolling } from "./motion";
 import { Dots, NewLooks } from "./NewLooks";
 import { Oo, ooWidth, upOf } from "./Oo";
@@ -29,8 +28,10 @@ import { BottomFade, TopFade, useScrolled } from "./TopFade";
 /** When each sphere still lit pays out, and how far apart (ms). */
 const PAY = { first: 900, apart: 330 };
 
-/** From which flight on the landing also tells what Oo could wear next and which trick keeps getting you: the first two have enough new in them. */
+/** From which flight on the landing also tells what Oo could wear next: the first two have enough new in them. */
 const MORE_FROM = 3;
+/** How near your best a flight comes (as a share of it) for the landing to say so: further off, it's only rubbing it in. */
+const CLOSE = 0.12;
 
 /**
  * The landing: how the flight went, and why to fly again. Oo comes down on the word over it all, and
@@ -90,10 +91,6 @@ export function Landing({
   // (The dark behind the buttons waits until the page has flown in, or its edges would show.)
   const here = useArrive(still, ACT.inMs, 300);
   const streak = streakNow(progress, run.day);
-  const { weak, strong } = useMemo(() => {
-    const justNow = run.marks.flatMap((m, i) => (m.ok ? [] : (trickOf(run.stops[i]!) ?? []))) as Trick[];
-    return habits(progress, justNow);
-  }, [progress, run]);
   const looks = useMemo(() => newLooks(before, progress), []); // eslint-disable-line react-hooks/exhaustive-deps
   const seen = useRef(false);
   // A picture tapped goes down to its story, open.
@@ -138,14 +135,20 @@ export function Landing({
   const pilot = l.small ? { eye: 28, room: 16 } : { eye: 40, room: 27 };
   const headY = l.hud.y + (l.small ? 46 : 64);
   const short = before.best.flight - total;
-  // Under the score, the one thing most worth saying.
+  // Under the score, the one thing most worth saying, if there is one.
   const said = up
     ? { text: `New rank: ${now.name}!`, gold: true }
     : before.flights === 0
       ? { text: "That’s the score to beat.", gold: false }
       : best
         ? { text: "Your best flight yet!", gold: true }
-        : { text: flawless ? "Take a bow." : short ? `${commas(short)} short of your best` : "Level with your best", gold: flawless };
+        : flawless
+          ? { text: "Take a bow.", gold: true }
+          : short === 0
+            ? { text: "Level with your best.", gold: false }
+            : short <= before.best.flight * CLOSE
+              ? { text: `So close: ${commas(short)} short of your best.`, gold: false }
+              : null;
   const more3 = (again ? progress.flights : before.flights + 1) >= MORE_FROM;
   const plate = coming ? (l.small ? COMING_H.small : COMING_H.tall) + 16 : 0;
   return (
@@ -174,7 +177,7 @@ export function Landing({
               const nth = run.lit.slice(0, i + 1).filter(Boolean).length;
               return (
                 <View key={i} style={{ width: orb, alignItems: "center" }}>
-                  <View style={on ? ball(SPHERE_COLORS[i]!, orb, 0.55) : [{ width: orb, height: orb, borderRadius: orb / 2, borderWidth: 1.4, borderColor: withAlpha(SPHERE_COLORS[i]!, 0.4), backgroundColor: withAlpha(mix(SPHERE_COLORS[i]!, "#000000", 0.82), 0.7) }]} />
+                  <View style={on ? ball(SPHERE_COLORS[i]!, orb, 0.55) : burnt(SPHERE_COLORS[i]!, orb)} />
                   {on && paid >= nth ? <PaidOut key="p" color={SPHERE_COLORS[i]!} orb={orb} still={still} /> : null}
                   <Text allowFontScaling={false} style={[sciFi(loaded, 0.3), { color: GOLD, fontSize: 13, marginTop: 7, opacity: on && paid >= nth ? 1 : 0 }]}>
                     +{SCORE.sphere}
@@ -189,9 +192,11 @@ export function Landing({
           <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.right}>
             {`${run.stops.length - missed} of ${run.stops.length} right${row > 2 ? ` · ${row} in a row` : ""}`}
           </Text>
-          <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.best, said.gold ? { color: GOLD } : null]}>
-            {said.text}
-          </Text>
+          {said ? (
+            <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.best, said.gold ? { color: GOLD } : null]}>
+              {said.text}
+            </Text>
+          ) : null}
           {cheer && (best || flawless || up) && !still ? <Burst x={wide / 2} y={l.small ? 150 : 190} reach={wide * 0.6} color={GOLD} count={34} rings={2} still={still} seed={total} ms={1600} /> : null}
         </View>
 
@@ -203,16 +208,6 @@ export function Landing({
             {looks.length ? <NewLooks looks={looks} first={!before.looks.length} still={still} delay={PAY.first + lit * PAY.apart + 900} onAll={onLooks} /> : null}
             <RankBar points={progress.points} from={before.points} width={wide} still={still} delay={PAY.first + lit * PAY.apart + 500} />
             {more3 && !looks.length ? <Nearest progress={progress} onHunt={onHunt} onOpen={onLooks} /> : null}
-            {more3 && (weak || (strong && !looks.length)) ? (
-              <Pane color={N.hue.violet} pad={15} depth={18}>
-                <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.cardTitle}>
-                  {weak ? `Your nemesis: ${TRICKS[weak].many}` : `You eat ${TRICKS[strong!].many} for breakfast.`}
-                </Text>
-                <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.cardText}>
-                  {weak ? TRICKS[weak].tip : "Hardly one gets past you."}
-                </Text>
-              </Pane>
-            ) : null}
           </View>
           <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" style={[sciFi(loaded, 1.2), styles.section]}>
             WHAT YOU FLEW PAST
@@ -350,7 +345,6 @@ const styles = StyleSheet.create({
   right: { color: N.text, fontSize: 16, lineHeight: 21, fontWeight: "700" },
   best: { color: N.text2, fontSize: 15, lineHeight: 21, fontWeight: "600", marginTop: 1 },
   cardTitle: { color: "#ffffff", fontSize: 16.5, lineHeight: 21.5, fontWeight: "800" },
-  cardText: { color: N.text2, fontSize: 15, lineHeight: 20.5, marginTop: 3 },
   section: { color: N.text2, fontSize: 12.5, marginTop: 26, marginBottom: 2 },
   got: { position: "absolute", right: -4, top: -5, width: 16, height: 16, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   gotMark: { color: "#1a1030", fontSize: 9.5, lineHeight: 13, fontWeight: "900" },

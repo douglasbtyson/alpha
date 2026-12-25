@@ -331,15 +331,6 @@ export function rankOf(points: number): { name: string; next: string | null; sha
   return { name: here.name, next: next.name, share: (points - here.at) / (next.at - here.at), left: next.at - points };
 }
 
-/** The trick that gets through most often, once it has been met a few times; and the one you catch best. */
-export function habits(p: Progress, justNow: readonly Trick[] = []): { weak: Trick | null; strong: Trick | null } {
-  const seen = TRICK_IDS.map((t) => ({ t, c: p.tricks[t]?.[0] ?? 0, m: p.tricks[t]?.[1] ?? 0 })).filter((x) => x.c + x.m >= 3);
-  const rate = (x: { c: number; m: number }) => x.m / (x.c + x.m);
-  const weak = [...seen].filter((x) => x.m >= 2 && rate(x) >= 0.4).sort((a, b) => rate(b) - rate(a) || b.m - a.m)[0];
-  const strong = [...seen].filter((x) => rate(x) <= 0.25 && !justNow.includes(x.t)).sort((a, b) => rate(a) - rate(b) || b.c - a.c)[0];
-  return { weak: weak?.t ?? null, strong: strong?.t ?? null };
-}
-
 /** A flight as the pictures of its stories, for sharing: a black dot where one got past you. Different each day, and it gives nothing away but makes people ask ("what's with the duck?"). */
 export const rowOf = (run: Pick<Run, "marks" | "stops">): string => run.marks.map((m, i) => (m.ok ? (run.stops[i]?.emoji ?? "🟢") : "⚫")).join("");
 

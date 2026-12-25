@@ -104,15 +104,17 @@ function Grew({ by }: { by: number }) {
   useEffect(() => glide(t, 1, 1900, Easing.out(Easing.quad)).start(), [t]);
   return (
     <Animated.View pointerEvents="none" style={[styles.grew, { opacity: t.interpolate({ inputRange: [0, 0.1, 0.72, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateY: from01(t, 6, -20) }] }]}>
-      <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 0.3), { color: GOLD, fontSize: 11.5 }, glowText("#000000", 6, 0.9, { down: 1, top: 2 })]}>
-        +{commas(by)} FOR WAITING
-      </Text>
+      {["+" + commas(by), "FOR WAITING"].map((line, i) => (
+        <Text key={i} allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 0.3), { color: GOLD, fontSize: i ? 10.5 : 15 }, glowText("#000000", 6, 0.9, { down: 1, top: 2 })]}>
+          {line}
+        </Text>
+      ))}
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  grew: { position: "absolute", right: 4, top: -16, width: 190, alignItems: "flex-end" },
+  grew: { position: "absolute", right: 12, bottom: 36, width: 120, alignItems: "flex-end" },
   at: { position: "absolute", right: -7, top: -19, zIndex: 2 },
   pill: { height: 34, borderRadius: 17, borderWidth: 1.6, paddingHorizontal: 11, justifyContent: "center" },
   row: { flexDirection: "row", alignItems: "center", gap: 5 },

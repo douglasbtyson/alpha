@@ -48,7 +48,7 @@ need with the third.
 | Round | What you do |
 | --- | --- |
 | **Troo or Lie** | A claim floats on glass with its picture in a bubble. Flick the bubble into the LIE portal (left) or the TROO portal (right), or tap a portal. |
-| **Pop the Lie** | Three statements about one story, two of them true. Tap or flick the lie and Oo's beams burst it. |
+| **Pop the Lie** | Three statements about one story, two of them true. Tap or flick the lie and Oo's beams burst it. A story you may never have heard of says what it is under its title, in one short line (`setup`). |
 | **Time Warp** | "When did this really happen?" Spin through the years and lock one in. The closer, the more points; the dial then runs from your year to the real one. |
 | **Ballpark** | "How many KitKats got stolen?" A number on a dial of tens, hundreds, thousands and millions, with that many of the thing piling up in the sky as you turn it. Half to double counts, and there are two shots: after the first, it's HIGHER! or LOWER!. |
 | **The Big One** | Always last: a fight with a planet that's hiding a famous misunderstood story, over up to three questions. Throw the bubble at one of two glass targets; every right answer cracks the planet. |
@@ -94,8 +94,9 @@ lie to you?" Now and then it would, and then its eyes dart to the portal that's 
 gave you pays half; a bluff you saw through pays in full (`tipsFor`, `SCORE.asked`, `Whisper.tsx`). It's never
 said unasked: when Oo still whispered by itself, watching its eyes answered 6 of one test player's 14 Troo or
 Lies for them. A claim you've asked about can't carry the star. On the very first flight, Oo only answers from the
-third claim on, and it's always a bluff: that's how you get to know Oo. In the game only: nothing Oo says
-here is what a review says.
+third claim on, and it's always a bluff: that's how you get to know Oo. What it swears by ("Cross my goggles.",
+"99% sure. Ish.") and what it says once it's caught are another line each time (`oath`, `called`, `bluffed` in
+`lines.ts`), and never tell which it is. In the game only: nothing Oo says here is what a review says.
 
 **Stump a friend.** Every true story can be sent as a question, without its answer; tapped again, once
 they've guessed, it sends the answer (`Stump.tsx`, `askText` and `answerText` in `share.ts`). What's
@@ -117,8 +118,9 @@ A Big One goes out as its best question, with what there is to choose from (`dar
 marked REMATCH ("This one got you last time."), and beating it is stamped REVENGE (`isRematch`).
 
 **The landing.** Oo lands with you (`Pilot.tsx`): two bows for a perfect flight, crooked and smoking after a
-crash. Then your score against your best, what fooled you, and tomorrow's planet, with its Big One by
-name and how long until it's there (`Coming.tsx`). After the day's flight the way on is home: the title
+crash. Then your score, and that it's your best yet, or how close it came, but only when it was close: nobody
+wants to hear by how much they missed. Then what fooled you, and tomorrow's planet, with its Big One by name
+and how long until it's there (`Coming.tsx`). After the day's flight the way on is home: the title
 screen then shows tomorrow in FLY's place, so the day's flight is something to come back for, and Free
 Flight and Rush are beside it for anyone who wants more now.
 
@@ -152,7 +154,9 @@ Flying on all seven days earns Oo a ring like Saturn's.
   below): "Oo flipped that one. You noticed." It starts again at once, and its end shows the best of what you
   just learned.
 - **My Sky**: every true story you've uncovered is a star in a globe you can spin, each subject a
-  constellation. Tap a star to read it again or share it. **Tap a constellation's name to fly there**: a
+  constellation with a glowing cloud of its own color, brighter the more of it you've found. A story you knew
+  is a gold star and one that got you a violet one, as everywhere in the game; it opens on the last one you
+  found, which sparkles. Tap a star to read it again or share it. **Tap a constellation's name to fly there**: a
   flight all about that subject, as far as there are stories (`steered`). A star still hidden says which
   of this week's flights it's on, or **Fly to find it** takes you to its corner (`fliesOn`, `aboard`). A
   free flight already under way turns that way and keeps its score. **A Big One you cracked is a planet
@@ -164,8 +168,8 @@ Flying on all seven days earns Oo a ring like Saturn's.
 
 ## Lie to the Table
 
-For a room full of people and one phone (`table.ts`, `Table.tsx`): two to eight of you, from the pill
-under the three spheres on the title screen, there once you've flown a flight.
+For a room full of people and one phone (`table.ts`, `Table.tsx`): two to eight of you, from the
+wide button at the foot of the title screen, there once you've flown a flight.
 
 1. **Everybody picks a hat**, one of Oo's looks: you're the Pirate, the Clown, or on Christmas Eve, the Elf.
    No names to type. Then DEAL, or the link over it, **Or only lies about ourselves**: the whole game
@@ -301,7 +305,8 @@ story is about, never how it ends (no 🚫, and no 🤖 on a video that turns ou
 always saying the opposite would do well, which no test player has noticed yet. More stories that are just what
 they sound like, sprinkled in, would put an end to that.)
 
-A Pop the Lie's story is about its lie, and each true statement can carry a `note` with its own short
+A Pop the Lie a reader may never have heard of has a `setup`: what it is, in one line of 44 letters at
+most that gives none of the three away ("Reporters let an AI run a vending machine."). A Pop the Lie's story is about its lie, and each true statement can carry a `note` with its own short
 "wait, really?". `ours` marks a lie that was written for the game and isn't one that went around: "Oo made
 that up", it says after it, so the game never says people fell for it.
 
@@ -332,7 +337,8 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
   come up in the searches.
 - **They're written by the same rules as the built-in ones**: the first Claude is told what readers liked in a
   punch line, that a lie gets the same odd details as a true one, that the emoji never shows the ending, and
-  to give each of a trio's true statements its own `note`.
+  to give each of a trio's true statements its own `note`, and a trio about something people may have missed a
+  line that says what it is (checked like the rest; one that doesn't hold up is left out, and the round stays).
 - **What it costs**: up to about 12 cents a look-up, nearly all of it searches (a cent each, at most 5
   and then 7), at most once every `TROONOOZ_TROOLIES_HOURS` (20; `0` turns it off), and only while
   someone plays: when the game is opened, and when HQ is opened within three days of a game. One
