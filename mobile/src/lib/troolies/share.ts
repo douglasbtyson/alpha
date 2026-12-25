@@ -5,6 +5,7 @@
  * (`answerText`). No React Native imports, so it is unit-tested.
  */
 import { commas, counted, inWords } from "./ballpark";
+import { capital, sidesOf } from "./eggs";
 import { bent, fibIn } from "./fib";
 import { dayInText } from "./flight";
 import type { Run } from "./game";
@@ -27,6 +28,8 @@ function question(s: Story): string {
       return `Troo or lie?\n“${s.say}”`;
     case "fib":
       return `One bit of this is a lie. Which one?\n${quoted(bent(s.parts))}`;
+    case "eggs":
+      return `Which came first?\n${sidesOf(s).map((x, i) => `${i + 1}. ${capital(x.name)}`).join("\n")}`;
     case "warp":
       return `What year was this?\n“${s.say}”`;
     case "guess":
@@ -43,8 +46,8 @@ function question(s: Story): string {
 
 /** One story to stump a friend with. */
 export function askText(s: Story): string {
-  // (A Fix the Fib's own emoji is of what's so: a dancer, where it says they were laughing. And a hunt's is of the lie.)
-  const sign = s.kind === "fib" ? "🔧" : s.kind === "trio" ? s.sign : undefined;
+  // (A Fix the Fib's own emoji is of what's so: a dancer, where it says they were laughing. A hunt's is of the lie, and a Chicken or Egg's of the one that came first.)
+  const sign = s.kind === "fib" ? "🔧" : s.kind === "eggs" ? "🥚" : s.kind === "trio" ? s.sign : undefined;
   return `${sign ?? s.emoji} ${question(s)}\n\n${NO_PEEKING}`;
 }
 
@@ -61,6 +64,8 @@ function answerOf(s: Story): string {
       const { said, so } = fibIn(s.parts);
       return `The lie was ${ending(said)} It’s really ${ending(so)}`;
     }
+    case "eggs":
+      return `It’s number ${sidesOf(s).indexOf(s.first) + 1}.`;
     case "warp":
       return `It was ${s.year}.`;
     case "guess":

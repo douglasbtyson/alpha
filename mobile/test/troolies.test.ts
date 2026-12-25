@@ -3,7 +3,7 @@ import { BUILT_IN, flipped, storiesOf, storyOf, toldAs, withKinds } from "../src
 import { fibsOf } from "../src/lib/troolies/fib";
 import { DAY_PLANETS, ROUTE, ROUTES, dayNamed, planetBy, planetOf, planetsSeen, ruleAt, ruleFor, stopsOf, type PlanetId } from "../src/lib/troolies/days";
 import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/lines";
-import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, plainly, inSeason, isRematch, monthOf, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, type Untold, type Met } from "../src/lib/troolies/flight";
+import { AHEAD, EGGS_FROM, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, known, monthOf, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, type Untold, type Met } from "../src/lib/troolies/flight";
 import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { bossSpots, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, NOTE, noteSize, PRINT, SHOT, wordWidth } from "../src/lib/troolies/layout";
 import { FLY, appOpacity, appScale, cameFrom, cardGrew, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, titleAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
@@ -158,7 +158,7 @@ describe("picking a Troolies flight", () => {
     expect(gently(a)[0]).toBe(a.find((s) => s.kind === "claim"));
     // All but a Ballpark, and the Fix the Fib as the Troo or Lie it also is: the first flight is the game at its plainest.
     expect(kindsOf(a)).toEqual(expect.arrayContaining(["guess", "fib"]));
-    const plain = plainly(a);
+    const plain = known(a, 0);
     expect(plain.map((s) => s.id)).toEqual(a.map((s) => s.id));
     expect(kindsOf(plain)).toEqual(kindsOf(a).map((k) => (k === "fib" ? "claim" : k)));
     expect([...gently(a)].sort((x, y) => plain.indexOf(x) - plain.indexOf(y))).toEqual(plain.filter((s) => s.kind !== "guess"));
@@ -274,14 +274,15 @@ describe("picking a Troolies flight", () => {
       const own = storiesOf(BUILT_IN).filter((s) => s.topic === topic && inSeason(s, month));
       for (const n of [1, 2, 3]) {
         const how = { met: {}, month, rand: seeded(n) };
-        const dealt = freeFlight(BUILT_IN, how);
+        // (As it is before Chicken or Eggs, and with one in place of its Ballpark.)
+        const dealt = known(freeFlight(BUILT_IN, how), n === 1 ? EGGS_FROM - 1 : EGGS_FROM);
         const stops = steered(dealt, BUILT_IN, topic, how);
         // Where there's no fib to fix, there's one more Troo or Lie.
         expect(kindsOf(stops).map((k, i) => (kindsOf(dealt)[i] === "fib" && k === "claim" ? "fib" : k))).toEqual(kindsOf(dealt));
         expect(stops.find((_s, i) => dealt[i]!.kind === "fib")!.topic, topic).toBe(topic);
         expect(new Set(stops.map((s) => s.id)).size).toBe(stops.length);
         for (const kind of ["claim", "trio", "warp", "guess", "boss"] as const) {
-          const want = Math.min(stopsOf(null, kind), own.filter((s) => s.kind === kind).length);
+          const want = Math.min(kindsOf(dealt).filter((k) => k === kind).length, own.filter((s) => s.kind === kind).length);
           expect(stops.filter((s) => s.kind === kind && s.topic === topic).length, `${topic} ${kind}`).toBeGreaterThanOrEqual(want);
         }
         // Still a mix of troo and lies.
@@ -762,7 +763,7 @@ describe("what Troolies keeps", () => {
     for (const s of [troo, lie, trio, warp, boss, ...storiesOf(BUILT_IN)]) {
       const ask = askText(s);
       for (const told of [s.punch, s.story, s.source.url, s.source.name + ":", "TROO", "LIE"]) expect(ask, s.id).not.toContain(told);
-      expect(ask.startsWith(`${s.emoji} `)).toBe(true);
+      expect(ask.startsWith(`${s.kind === "eggs" ? "🥚" : s.emoji} `)).toBe(true);
       expect(ask.endsWith("\n\nTake a guess. No looking it up!")).toBe(true);
       expect(answerText(s)).toContain(`${s.punch} ${s.story}\n\n${s.source.name}: https`);
     }

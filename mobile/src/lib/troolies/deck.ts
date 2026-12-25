@@ -4,6 +4,7 @@
  * unit-tested.
  */
 import raw from "./deck.json";
+import { withPages, type RawEggs } from "./eggs";
 import { asFib } from "./fib";
 import type { Boss, Claim, Deck, Guess, Story, Trio, Warp } from "./types";
 
@@ -13,16 +14,19 @@ interface RawDeck {
   trios: Bare<Trio>[];
   warps: Bare<Warp>[];
   guesses?: Bare<Guess>[];
+  eggs?: RawEggs[];
   bosses: Bare<Boss>[];
 }
 
 /** Each story marked with the kind of stop it makes. */
 export function withKinds(d: RawDeck): Deck {
+  const pages = new Map([d.claims, d.trios, d.warps, d.guesses ?? [], d.bosses].flat().map((s) => [s.id, s.source]));
   return {
     claims: d.claims.map((s) => ({ ...s, kind: "claim" as const })),
     trios: d.trios.map((s) => ({ ...s, kind: "trio" as const })),
     warps: d.warps.map((s) => ({ ...s, kind: "warp" as const })),
     guesses: (d.guesses ?? []).map((s) => ({ ...s, kind: "guess" as const })),
+    eggs: (d.eggs ?? []).map((s) => withPages(s, (id) => pages.get(id)!)),
     bosses: d.bosses.map((s) => ({ ...s, kind: "boss" as const })),
   };
 }
@@ -31,7 +35,7 @@ export const BUILT_IN: Deck = withKinds(raw as unknown as RawDeck);
 
 /** Every story in a deck, once. (A Fix the Fib is a Troo or Lie told another way: `fibsOf`.) */
 export function storiesOf(deck: Deck): Story[] {
-  return [...deck.claims, ...deck.trios, ...deck.warps, ...deck.guesses, ...deck.bosses];
+  return [...deck.claims, ...deck.trios, ...deck.warps, ...deck.guesses, ...deck.bosses, ...deck.eggs];
 }
 
 /**

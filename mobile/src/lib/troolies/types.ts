@@ -122,6 +122,29 @@ export interface Guess extends Told {
   of?: string;
 }
 
+/** One of the two things in a Chicken or Egg. */
+export interface Thing {
+  emoji: string;
+  /** As it goes in a sentence: "the first smartphone", "Coca-Cola". */
+  name: string;
+  year: number;
+  /** The story that tells its year, and the page that settles it. */
+  of: string;
+  source: Source;
+}
+
+/** Chicken or Egg: which of two things came first? */
+export interface Eggs extends Told {
+  kind: "eggs";
+  /** What it asks, in a line: "Which came first: Coca-Cola or cat photos with funny captions?" */
+  say: string;
+  /** The older one, and the one that came along after it. */
+  first: Thing;
+  then: Thing;
+  /** The stop it takes the place of, for someone who hasn't been flying long enough to meet this kind (`known`, flight.ts). */
+  instead?: Story;
+}
+
 /** One question of The Big One. */
 export interface BossStep {
   ask: string;
@@ -141,7 +164,7 @@ export interface Boss extends Told {
   dare: { at: 0 | 1 | 2; ask: string };
 }
 
-export type Story = Claim | Fib | Trio | Warp | Guess | Boss;
+export type Story = Claim | Fib | Trio | Warp | Guess | Eggs | Boss;
 export type StopKind = Story["kind"];
 
 export interface Deck {
@@ -149,6 +172,7 @@ export interface Deck {
   trios: Trio[];
   warps: Warp[];
   guesses: Guess[];
+  eggs: Eggs[];
   bosses: Boss[];
 }
 

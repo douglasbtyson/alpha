@@ -16,6 +16,7 @@ import { BallparkRound } from "./BallparkRound";
 import { BossRound } from "./BossRound";
 import { ClaimRound } from "./ClaimRound";
 import { feel } from "./feel";
+import { EggRound } from "./EggRound";
 import { FibRound } from "./FibRound";
 import { Hud, type Note } from "./Hud";
 import { GOLD, sciFi, numerals } from "./look";
@@ -286,6 +287,7 @@ function Round({ story, ...rest }: RoundCommon & { story: Story }) {
   if (story.kind === "trio") return <TrioRound story={story} {...rest} />;
   if (story.kind === "warp") return <WarpRound story={story} {...rest} />;
   if (story.kind === "guess") return <BallparkRound story={story} {...rest} />;
+  if (story.kind === "eggs") return <EggRound story={story} {...rest} />;
   return <BossRound story={story} {...rest} />;
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SWARM, WREATH_AT, WREATH_SEEN, beside, callOf, centerOf, commas, counted, farOff, inPark, inShort, inWords, leftAt, marksOn, marksPast, nudged, numberAt, onNose, openOf, parkPoints, roundStep, runMs, seedScale, seedsOf, told, wreathScale, wreathSize, wreathsOf, written } from "../src/lib/troolies/ballpark";
 import { BUILT_IN, storiesOf, storyOf } from "../src/lib/troolies/deck";
-import { AHEAD, FIRST_DAY, comingUp, dailyFlight, dayAfter, freeFlight, gently, spoils, steered } from "../src/lib/troolies/flight";
+import { AHEAD, EGGS_FROM, FIRST_DAY, comingUp, dailyFlight, dayAfter, freeFlight, gently, known, spoils, steered } from "../src/lib/troolies/flight";
 import { SCORE } from "../src/lib/troolies/game";
 import { gridOf } from "../src/lib/troolies/progress";
 import { answerText, askText, dareOf } from "../src/lib/troolies/share";
@@ -202,8 +202,10 @@ describe("when Ballpark comes up", () => {
   const days = Array.from({ length: 70 }, (_, i) => i).reduce<string[]>((all) => [...all, dayAfter(all.at(-1)!)], [FIRST_DAY]);
   const flights = days.map((d) => dailyFlight(BUILT_IN, d));
   it("is most days, and not every day", () => {
-    const with_ = flights.slice(0, 28).filter((f) => f.some((s) => s.kind === "guess")).length;
-    expect(with_).toBe(24);
+    const with_ = (all: typeof flights) => all.slice(0, 28).filter((f) => f.some((s) => s.kind === "guess")).length;
+    expect(with_(flights.map((f) => known(f, EGGS_FROM - 1)))).toBe(24);
+    // (On two of its days there's a Chicken or Egg in its place, for whoever has flown a week.)
+    expect(with_(flights)).toBe(16);
     expect(flights.every((f) => f.filter((s) => s.kind === "guess").length <= 1)).toBe(true);
   });
   it("never flies near the story its number comes from, the first time through", () => {

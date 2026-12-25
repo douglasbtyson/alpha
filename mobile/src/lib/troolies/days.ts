@@ -44,10 +44,17 @@ export const ROUTES: Readonly<Record<PlanetId, readonly StopKind[]>> = {
   saturn: ["guess", "claim", "trio", "claim", "fib", "warp", "claim", "boss"],
 };
 
+/**
+ * The kind of stop that's a Chicken or Egg instead, on each planet, once you've flown enough to meet them
+ * (`EGGS_FROM`, flight.ts): never a Troo or Lie, which the gold star and Oo's help go on, nor what the
+ * day is about.
+ */
+export const EGG_FOR: Readonly<Record<PlanetId, StopKind>> & { open: StopKind } = { sun: "trio", moon: "guess", mars: "warp", mercury: "fib", jupiter: "trio", venus: "warp", saturn: "guess", open: "guess" };
+
 export const routeOf = (planet: PlanetId | null): readonly StopKind[] => (planet ? ROUTES[planet] : ROUTE);
 
-/** How many of a kind of stop a route has. */
-export const stopsOf = (planet: PlanetId | null, kind: StopKind): number => routeOf(planet).filter((k) => k === kind).length;
+/** How many of a kind of stop a route has; one of them is a Chicken or Egg. */
+export const stopsOf = (planet: PlanetId | null, kind: StopKind): number => (kind === "eggs" ? 1 : routeOf(planet).filter((k) => k === kind).length);
 
 /** Which day of the week it is, Sunday 0. */
 export const weekday = (day: string): number => new Date(`${day}T12:00:00Z`).getUTCDay();

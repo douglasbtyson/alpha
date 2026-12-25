@@ -12,7 +12,7 @@ import type { Claim, Deck, Trio } from "../src/lib/troolies/types";
 const source = { name: "NASA", url: "https://www.nasa.gov/a" };
 const bare = (id: string, over: object = {}) => ({ id, emoji: "🦝", topic: "nature", level: 2, punch: "P.", story: "S.", source, say: `Statement ${id}.`, troo: true, ...over });
 const trio = (id: string, over: object = {}) => ({ ...bare(id), title: `Trio ${id}`, says: [{ text: "One." }, { text: "Two.", lie: true }, { text: "Three." }], trick: "old", ...over });
-const EMPTY_DECK: Deck = { claims: [], trios: [], warps: [], guesses: [], bosses: [] };
+const EMPTY_DECK: Deck = { claims: [], trios: [], warps: [], guesses: [], eggs: [], bosses: [] };
 
 describe("Troolies' stories from the server", () => {
   it("takes every round as the server sends it", () => {

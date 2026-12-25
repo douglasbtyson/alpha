@@ -15,6 +15,8 @@ export const SCORE = {
   trio: 200,
   /** Fix the Fib: half of it on the second tap. */
   fib: 200,
+  /** Chicken or Egg: one of two, like a Troo or Lie. */
+  eggs: 100,
   /** Time Warp: the most for being close, and for the exact year. */
   warp: 300,
   warpExact: 500,

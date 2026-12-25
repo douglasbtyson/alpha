@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from "react";
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { TILE, bent, fibSize, firstTap, laidOut, mended, type Bite } from "../../lib/troolies/fib";
 import { fibPoints, type Outcome } from "../../lib/troolies/game";
@@ -11,7 +10,8 @@ import { Beams } from "./Beams";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { Pane } from "./Glass";
-import { GOLD, GOLD_SIDE, INK, KIND_COLOR, LIE, N, TROO, glassOf, sciFi } from "./look";
+import { GOLD, GOLD_SIDE, INK, KIND_COLOR, LIE, N, TROO, glassOf } from "./look";
+import { Head } from "./Head";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { OO_SHAPE, Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { Poke } from "./Poke";
@@ -32,7 +32,6 @@ const COLOR = KIND_COLOR.fib;
  * the fib gives itself away.
  */
 export function FibRound({ story, l, still, hint, last, locked, onLock, onAnswer, onShake, onDone }: RoundProps<Fib>) {
-  const loaded = useSciFi();
   const later = useLater();
   const { parts } = story;
   const fib = parts.findIndex((p) => p.fib !== undefined);
@@ -163,7 +162,7 @@ export function FibRound({ story, l, still, hint, last, locked, onLock, onAnswer
           {(poked) => <Oo size={eye} still={still} mood={done || caught ? mood : (poked ?? mood)} look={{ x: lookX, y: lookY }} />}
         </Poke>
       </View>
-      <Head key={head.text} {...head} still={still} loaded={loaded} style={{ left: l.left + 16, width: l.cw - 32, top: headTop, height: headH }} small={l.small} />
+      <Head key={head.text} {...head} still={still} style={{ left: l.left + 16, width: l.cw - 32, top: headTop, height: headH }} small={l.small} />
 
       <View style={{ position: "absolute", left: l.cx - paneW / 2, top: paneTop, width: paneW, height: fits.h }} pointerEvents="box-none">
         <Pane color={COLOR} pad={0} radius={22} solid={0.8} style={StyleSheet.absoluteFill} />
@@ -197,21 +196,6 @@ export function FibRound({ story, l, still, hint, last, locked, onLock, onAnswer
       {done ? <Pressable accessible={false} onPress={() => (Date.now() - hitAt.current > SHOWN.touch ? setTold(true) : undefined)} style={StyleSheet.absoluteFill} /> : null}
       {done ? <Burst x={done.at.x} y={done.at.y} reach={done.ok ? 200 : 74} color={done.ok ? LIE : TROO} count={done.ok ? 28 : 8} rings={done.ok ? 3 : 1} still={still} seed={seedOfId(story.id)} ms={done.ok ? 1050 : 700} /> : null}
     </View>
-  );
-}
-
-/** What there is to do, or what just happened: it pops up anew each time it changes. */
-function Head({ text, under, color, still, loaded, small, style }: { text: string; under: string; color: string; still: boolean; loaded: boolean; small: boolean; style: { left: number; width: number; top: number; height: number } }) {
-  const v = useArrive(still, 0, 420, true);
-  return (
-    <Animated.View pointerEvents="none" accessibilityLiveRegion="polite" style={[styles.head, style, { opacity: from01(v, 0, 1), transform: [{ scale: from01(v, 0.86, 1, true) }] }]}>
-      <Text allowFontScaling={false} accessibilityRole="header" numberOfLines={1} style={[sciFi(loaded, 1.6), { color: mix(color, "#ffffff", 0.3), fontSize: small ? 16.5 : 21 }]}>
-        {text}
-      </Text>
-      <Text maxFontSizeMultiplier={1.1} numberOfLines={1} adjustsFontSizeToFit style={[styles.under, { fontSize: small ? 14.5 : 16 }]}>
-        {under}
-      </Text>
-    </Animated.View>
   );
 }
 
@@ -313,8 +297,6 @@ function Mark({ lie, late, still }: { lie: boolean; late: boolean; still: boolea
 }
 
 const styles = StyleSheet.create({
-  head: { position: "absolute", alignItems: "center", justifyContent: "center", gap: 3 },
-  under: { color: N.text, fontWeight: "600", textAlign: "center" },
   line: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   chunk: { flexDirection: "row", alignItems: "center" },
   word: { color: "#ffffff", fontWeight: "800" },

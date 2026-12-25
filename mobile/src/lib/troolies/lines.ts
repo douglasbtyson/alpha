@@ -34,6 +34,9 @@ export const LINES = {
   first: ["First try!", "Straight to it.", "Out of a whole lineup.", "You read the fine print.", "Never even blinked.", "Truth, restored."],
   second: ["Second tap, still counts.", "Took a detour. Got there.", "Fixed on the rebound."],
   unfixed: ["IT HID WELL", "SLY FIB", "SLIPPED BY", "SO SNEAKY", "SMOOTH ONE", "BLENDED IN"],
+  /** Chicken or Egg: yours hatched first; or the other one did. */
+  hatched: ["GOOD EGG", "EGG-CELLENT", "EGG-ZACTLY", "SUNNY SIDE UP", "NO YOLK", "EGG-SPERT", "GOLDEN EGG"],
+  scrambled: ["SCRAMBLED", "BAD EGG", "OVER EASY", "YOLK’S ON YOU", "SHELL SHOCK", "HARD-BOILED", "SOFT-BOILED"],
   /** Time Warp, to the very year. */
   exact: ["The exact year!", "Do you own a DeLorean?", "To the very year!", "Were you there?!", "Time traveler!"],
   /** Ballpark: on the nose; near enough. What's called after a first shot that missed: which way, and with a long way to go. */

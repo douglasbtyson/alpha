@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN, flipped, idOf, storyOf, tellingOf, toldAs } from "../src/lib/troolies/deck";
 import { TILE, asFib, bent, chunksOf, fibIn, fibSize, fibsOf, firstTap, laidOut, mended, partsOf, type Chunk } from "../src/lib/troolies/fib";
-import { FIRST_DAY, comingUp, dailyFlight, dayAfter, freeFlight, gently, steered } from "../src/lib/troolies/flight";
+import { EGGS_FROM, FIRST_DAY, comingUp, dailyFlight, dayAfter, freeFlight, gently, known, steered } from "../src/lib/troolies/flight";
 import { SCORE, answer, canAsk, canStar, fibPoints, lockIn, startRun, stopDone } from "../src/lib/troolies/game";
 import { layoutFor } from "../src/lib/troolies/layout";
 import { EMPTY, afterStop, gridOf, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
@@ -173,7 +173,8 @@ describe("the sentences", () => {
 
 describe("where it flies", () => {
   const days = Array.from({ length: 42 }, (_, i) => i).reduce<string[]>((a) => [...a, a.length ? dayAfter(a.at(-1)!) : FIRST_DAY], []);
-  const flights = days.map((d) => ({ d, f: dailyFlight(BUILT_IN, d) }));
+  // (Before Chicken or Eggs, which take its place on Mercury's days.)
+  const flights = days.map((d) => ({ d, f: known(dailyFlight(BUILT_IN, d), EGGS_FROM - 1) }));
   it("one a day but on Thor's Day, another one each time, never beside its own Ballpark or another of its topic", () => {
     const flown: string[] = [];
     for (const { d, f } of flights) {

@@ -17,6 +17,7 @@ import { Truths } from "./TrioRound";
 export function verdictOf(s: Story): { text: string; color: string } {
   if (s.kind === "claim") return s.troo ? { text: "Troo", color: TROO } : { text: "Lie", color: LIE };
   if (s.kind === "fib") return { text: "Fix the Fib", color: KIND_COLOR.fib };
+  if (s.kind === "eggs") return { text: `${s.first.year} beat ${s.then.year}`, color: GOLD };
   if (s.kind === "warp") return { text: String(s.year), color: GOLD };
   if (s.kind === "guess") return { text: told(s), color: GOLD };
   return s.kind === "trio" ? { text: "Pop the Lie", color: N.hue.violet } : { text: "The Big One", color: N.hue.rose };
@@ -28,6 +29,8 @@ export function StoryBody({ story: s, bare }: { story: Story; bare?: boolean }) 
   const first = story !== s && story.kind === "claim" ? story : undefined;
   const lie = story.kind === "trio" ? story.says.find((x) => x.lie)?.text : null;
   const fib = story.kind === "fib" ? fibIn(story.parts).said : null;
+  // (A Chicken or Egg has a page for each of its two years, unless one page tells both.)
+  const pages = story.kind === "eggs" && story.first.source.url !== story.then.source.url ? [story.first, story.then].map((t) => ({ ...t.source, name: `${t.year}: ${t.source.name}` })) : [story.source];
   const over = first ? { color: first.troo ? TROO : LIE, is: first.troo ? "Troo: " : "Lie: ", text: first.say } : lie ? { color: LIE, is: "The lie: ", text: lie } : fib ? { color: LIE, is: "The fib: ", text: fib } : null;
   return (
     <View>
@@ -48,12 +51,16 @@ export function StoryBody({ story: s, bare }: { story: Story; bare?: boolean }) 
       {story.kind === "trio" ? <Truths story={story} /> : null}
       <StoryPicture story={story} />
       <View style={styles.foot}>
-        <Pressable onPress={() => openLink(story.source.url)} accessibilityRole="link" accessibilityHint="Opens the page" hitSlop={8} style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.6 : 1 })}>
-          <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={2} style={styles.link}>
-            {story.source.name}
-            {"\u00a0›"}
-          </Text>
-        </Pressable>
+        <View style={{ flexShrink: 1, gap: 9 }}>
+          {pages.map((page) => (
+            <Pressable key={page.url} onPress={() => openLink(page.url)} accessibilityRole="link" accessibilityHint="Opens the page" hitSlop={pages.length > 1 ? { top: 4, bottom: 4, left: 8, right: 8 } : 8} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+              <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={2} style={styles.link}>
+                {page.name}
+                {"\u00a0›"}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
         <Stump key={story.id} story={story} word={styles.tell} max={MAX_TEXT} />
       </View>
     </View>

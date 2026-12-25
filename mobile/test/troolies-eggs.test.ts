@@ -1,0 +1,168 @@
+import { describe, expect, it } from "vitest";
+import { EGG_FOR, planetOf, routeOf } from "../src/lib/troolies/days";
+import { BUILT_IN, storiesOf, storyOf } from "../src/lib/troolies/deck";
+import { capital, gapOf, sidesOf, toldBy } from "../src/lib/troolies/eggs";
+import { AHEAD, EGGS_FROM, FIB_FROM, FIRST_DAY, comingUp, dailyFlight, dayAfter, firstFlight, freeFlight, gently, inSeason, known, spoils, steered } from "../src/lib/troolies/flight";
+import { SCORE, answer, canAsk, canStar, lockIn, startRun } from "../src/lib/troolies/game";
+import { EMPTY, afterStop, gridOf, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
+import { answerText, askText, dareOf } from "../src/lib/troolies/share";
+import { TOPIC_IDS } from "../src/lib/troolies/tricks";
+import type { Eggs, Story } from "../src/lib/troolies/types";
+import { seeded } from "../src/lib/stars";
+
+const eggs = BUILT_IN.eggs;
+const isEggs = (s: Story): s is Eggs => s.kind === "eggs";
+const of = (rule: (s: Eggs) => unknown) => eggs.filter(rule).map((s) => s.id);
+const cats = eggs.find((s) => s.id === "cats-or-coke")!;
+
+describe("Chicken or Egg's pairs", () => {
+  it("have the older one first, both years in their story, and neither in a name", () => {
+    expect(eggs.length).toBeGreaterThan(40);
+    expect(of((s) => gapOf(s) < 1)).toEqual([]);
+    expect(of((s) => [s.first, s.then].some((t) => !s.story.includes(String(t.year))))).toEqual([]);
+    expect(of((s) => [s.first, s.then].some((t) => /\d{4}/.test(t.name)))).toEqual([]);
+    expect(of((s) => /\d{4}/.test(s.punch))).toEqual([]);
+  });
+  it("take each year from a story that tells it, and the page that settles it too", () => {
+    const wrong = eggs.flatMap((s) => [s.first, s.then].filter((t) => {
+      const told = storyOf(BUILT_IN, t.of);
+      return !told || told.kind === "eggs" || t.source !== told.source || !JSON.stringify({ ...told, source: undefined }).includes(String(t.year));
+    }).map((t) => `${s.id}: ${t.of}`));
+    expect(wrong).toEqual([]);
+  });
+  it("ask about them from left to right, the older one on either side as often", () => {
+    for (const s of eggs) {
+      const [a, b] = sidesOf(s);
+      expect(new Set([a, b])).toEqual(new Set([s.first, s.then]));
+      expect(s.say).toBe(`Which came first: ${a.name} or ${b.name}?`);
+      expect(a.emoji).not.toBe(b.emoji);
+    }
+    const left = eggs.filter((s) => sidesOf(s)[0] === s.first).length / eggs.length;
+    expect(left).toBeGreaterThan(0.42);
+    expect(left).toBeLessThan(0.58);
+  });
+  it("start a name on its own with a capital, inside quotes too", () => {
+    expect(["the Oreo", "“Jingle Bells” played in space", "“new” Coke", "Photoshop"].map(capital)).toEqual(["The Oreo", "“Jingle Bells” played in space", "“New” Coke", "Photoshop"]);
+  });
+});
+
+describe("where Chicken or Egg flies", () => {
+  const days = Array.from({ length: 120 }, (_, i) => i).reduce<string[]>((a) => [...a, a.length ? dayAfter(a.at(-1)!) : FIRST_DAY], []);
+  const flights = days.map((d) => ({ d, f: dailyFlight(BUILT_IN, d) }));
+  const ofDay = (f: readonly Story[]) => f.find(isEggs)!;
+  it("once a day, in place of one other stop, and never of a Troo or Lie", () => {
+    for (const { d, f } of flights) {
+      const planet = planetOf(d).id;
+      expect(f.filter(isEggs).length, d).toBe(1);
+      const at = f.findIndex(isEggs);
+      expect(routeOf(planet)[at], d).toBe(EGG_FOR[planet]);
+      expect(ofDay(f).instead!.kind, d).toBe(EGG_FOR[planet]);
+      expect(EGG_FOR[planet]).not.toBe("claim");
+    }
+  });
+  it("only once you've landed a week of flights: until then you get what it's in place of", () => {
+    expect(EGGS_FROM).toBeGreaterThan(FIB_FROM);
+    for (const { d, f } of flights.slice(0, 28)) {
+      expect(known(f, EGGS_FROM), d).toEqual(f);
+      const before = known(f, EGGS_FROM - 1);
+      expect(before.map((s) => s.kind), d).toEqual([...routeOf(planetOf(d).id)]);
+      expect(before, d).toContain(ofDay(f).instead);
+      expect(gently(f).some(isEggs), d).toBe(false);
+    }
+    expect(firstFlight(BUILT_IN).some(isEggs)).toBe(false);
+  });
+  it("a new one each day, never the same thing in two of them within a week", () => {
+    const always = eggs.filter((s) => !s.months).length;
+    const flown = flights.slice(0, always).map(({ f }) => ofDay(f)).filter((s) => !s.months);
+    expect(new Set(flown.map((s) => s.id)).size).toBe(flown.length);
+    const close: string[] = [];
+    flown.forEach((s, i) => {
+      for (const t of flown.slice(i + 1, i + 7)) if ([t.first.name, t.then.name].some((n) => n === s.first.name || n === s.then.name)) close.push(`${s.id}, ${t.id}`);
+    });
+    expect(close).toEqual([]);
+  });
+  it("never near a story that tells one of its years, the first time through", () => {
+    const near: string[] = [];
+    flights.slice(0, eggs.filter((s) => !s.months).length).forEach(({ f }, i) => {
+      for (let k = Math.max(0, i - 3); k <= i + 3; k++) if (flights[k]!.f.some((s) => toldBy(ofDay(f)).includes(s.id))) near.push(`${ofDay(f).id}, day ${i}: on day ${k}`);
+    });
+    expect(near).toEqual([]);
+  });
+  it("never beside one, on any day or any free flight", () => {
+    const together = (f: readonly Story[]) => f.some((e) => isEggs(e) && f.some((s) => toldBy(e).includes(s.id) || (s.kind === "guess" && s.of && toldBy(e).includes(s.of))));
+    for (const { d, f } of flights) expect(together(f), d).toBe(false);
+    for (let n = 0; n < 200; n++) {
+      const how = { met: {}, month: 3, rand: seeded(n) };
+      const dealt = freeFlight(BUILT_IN, { ...how, hidden: n % 2 ? eggs[n % eggs.length] : undefined });
+      expect(together(dealt), String(n)).toBe(false);
+      const topic = TOPIC_IDS[n % TOPIC_IDS.length]!;
+      expect(together(steered(dealt, BUILT_IN, topic, how)), `${topic} ${n}`).toBe(false);
+    }
+  });
+  it("on a free flight too, where the one you're after is there however new you are to them", () => {
+    const how = { met: {}, month: 3, rand: seeded(4) };
+    const f = freeFlight(BUILT_IN, how);
+    expect(f.filter(isEggs)).toHaveLength(1);
+    expect(known(f, 1).some(isEggs)).toBe(false);
+    const after = freeFlight(BUILT_IN, { ...how, hidden: cats });
+    expect(known(after, 0)).toContain(cats);
+    // One on board never pushes off the story you're after.
+    const trophy = BUILT_IN.guesses[3]!;
+    expect(known(freeFlight(BUILT_IN, { ...how, hidden: trophy }), EGGS_FROM).some((s) => s.id === trophy.id)).toBe(true);
+  });
+  it("isn't told by a free flight the days before, and doesn't tell what's coming up", () => {
+    const soon = comingUp(BUILT_IN, FIRST_DAY);
+    for (const { f } of flights.slice(1, AHEAD)) {
+      expect(spoils(ofDay(f), soon)).toBe(true);
+      // (Nor the stop it's in place of: that's what a new player gets.)
+      expect(spoils(ofDay(f).instead!, soon)).toBe(true);
+    }
+    const warp = flights.slice(1, AHEAD).flatMap(({ f }) => f).find((s) => eggs.some((e) => toldBy(e).includes(s.id)));
+    if (warp) expect(spoils(eggs.find((e) => toldBy(e).includes(warp.id))!, soon)).toBe(true);
+  });
+  it("in December, about the season", () => {
+    const xmas = ["2027-12-24", "2027-12-25"].map((d) => ofDay(dailyFlight(BUILT_IN, d)));
+    expect(xmas.every((s) => s.months?.includes(12))).toBe(true);
+    expect(days.filter((d) => d > "2026-12-25" && d < "2027-03-01").every((d) => inSeason(ofDay(dailyFlight(BUILT_IN, d)), 1))).toBe(true);
+  });
+});
+
+describe("a Chicken or Egg on a flight", () => {
+  const run = startRun("daily", "2027-01-05", [cats, eggs[1]!], null);
+  it("pays like a Troo or Lie, with no gold star and no asking Oo", () => {
+    expect([canStar(run), canAsk(run)]).toEqual([false, false]);
+    expect(answer(run, true, SCORE.eggs)).toMatchObject({ points: SCORE.claim, times: 1 });
+  });
+  it("keeps which one you picked when it's left while they shake", () => {
+    const kept = readProgress(JSON.stringify(withOpen(EMPTY, lockIn(run, 2))));
+    const back = resumed(kept, "daily", "2027-01-05", (id) => storyOf(BUILT_IN, id));
+    expect(back?.locked).toEqual([2]);
+    expect(back?.stops.map((s) => s.id)).toEqual([cats.id, eggs[1]!.id]);
+  });
+  it("shows on the day's grid, hatched or not", () => {
+    const mark = (ok: boolean) => ({ id: cats.id, kind: "eggs" as const, ok, points: ok ? 100 : 0 });
+    expect(gridOf([mark(true), mark(false)])).toBe("🐣⚫");
+  });
+  it("is kept once met", () => {
+    const p = afterStop(EMPTY, cats, true, "2027-01-05");
+    expect(p.met[cats.id]).toEqual({ n: 1, ok: 1, last: "2027-01-05" });
+    expect(readProgress(JSON.stringify(p)).met[cats.id]).toEqual(p.met[cats.id]);
+  });
+});
+
+describe("Chicken or Egg, told to a friend", () => {
+  it("asks which came first, without a year, and answers with its number", () => {
+    const [a, b] = sidesOf(cats).map((t) => capital(t.name));
+    expect(askText(cats)).toBe(`🥚 Which came first?\n1. ${a}\n2. ${b}\n\nTake a guess. No looking it up!`);
+    for (const s of eggs) expect(askText(s), s.id).not.toMatch(/\b1[5-9]\d\d\b|\b20\d\d\b/);
+    expect(answerText(cats)).toContain(`It’s number ${sidesOf(cats)[0] === cats.first ? 1 : 2}. Cat memes are older than Coke.`);
+  });
+  it("can be what a friend is dared with", () => {
+    const run = { stops: [cats], marks: [{ id: cats.id, kind: "eggs" as const, ok: false, points: 0 }] };
+    expect(dareOf(run as never)?.story.id ?? null).toBe(cats.id);
+  });
+  it("has a place in My Sky like every other story", () => {
+    expect(storiesOf(BUILT_IN).filter(isEggs)).toHaveLength(eggs.length);
+    expect(of((s) => !TOPIC_IDS.includes(s.topic))).toEqual([]);
+  });
+});

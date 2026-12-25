@@ -7,9 +7,9 @@
  *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--table=4] [--text=1.25] [--still]
  *
  * `--right` is the share of stops it gets right. `--day` plays as if it were that day, by someone who
- * has flown twice before, so the day's planet has its own rule and route, Oo has tips to give, and
- * there's a Fix the Fib (without it, it's someone's very first flight). `--flights` more than one goes on with Free Flights, and
- * `--table` plays Lie to the Table after them, with that many people. `--text` grows its text, as an
+ * has flown a week before, so the day's planet has its own rule and route, Oo has tips to give, and
+ * there's a Chicken or Egg and mostly a Fix the Fib (without it, it's someone's very first flight).
+ * `--flights` more than one goes on with Free Flights, and `--table` plays Lie to the Table after them, with that many people. `--text` grows its text, as an
  * iPhone set to larger text does (the game lets it grow by a quarter at most). `--still` turns Reduce Motion on,
  * and the pictures go in <folder>/shots. It needs Playwright and its browser (Claude Code's cloud sessions have both;
  * elsewhere: npm install --no-save playwright, then npx playwright install chromium). It ends with
@@ -36,6 +36,8 @@ const fibs = deck.claims
     const bits = s.fib.say.match(/\[[^\]]*\]/g).map((x) => x.slice(1, -1));
     return { ...s, bits: bits.map((x) => x.split("|")[0]), bent: bits.findIndex((x) => x.includes("|")) };
   });
+// A Chicken or Egg's names, as they stand on their plates.
+const plate = (name) => name.replace(/^([“‘]?)([a-z])/, (_m, q, c) => q + c.toUpperCase());
 const text = option("text", "");
 const shots = join(folder, "shots", [day ?? "first", option("size", ""), text].filter(Boolean).join("-"));
 mkdirSync(shots, { recursive: true });
@@ -55,7 +57,7 @@ if (day)
       }
     };
     const before = new Real(Real.parse(`${today}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
-    localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, days: { [before]: { score: 2100, lit: 2, grid: "🟢⚫" } }, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 0, rushRight: 0 }, flights: 2, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
+    localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, days: { [before]: { score: 2100, lit: 2, grid: "🟢⚫" } }, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 0, rushRight: 0 }, flights: 7, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
   }, day);
 const page = await context.newPage();
 const fingers = await context.newCDPSession(page);
@@ -144,6 +146,7 @@ function onScreen(text) {
     ["warp", find(deck.warps, (s) => [s.say, "LOCK IN"])],
     ["guess", find(deck.guesses, (s) => [s.say, "LOCK IN"])],
     ["fib", find(fibs, (s) => ["FIX THE FIB", ...s.bits])],
+    ["eggs", find(deck.eggs, (s) => ["WHICH CAME FIRST?", plate(s.first.name), plate(s.then.name)])],
     ["claim", find(claims, (s) => [s.say])],
     ["boss", find(deck.bosses, (s) => [s.title, s.intro, "TAKE IT ON"])],
   ])
@@ -191,6 +194,15 @@ const play = {
     await hit(wins ? s.bent : others[1]);
     await wait(750);
     await shot(wins ? "fib-fixed" : "fib-missed");
+  },
+  async eggs(s) {
+    const pick = right() ? s.first : s.then;
+    await shot("eggs-ready");
+    await page.getByRole("button", { name: plate(pick.name), exact: true }).last().tap({ force: true, timeout: 3000 });
+    await wait(1100);
+    await shot("eggs-shaking");
+    if (!(await until((t) => /YEARS? APART/.test(t) && t.includes(String(s.first.year).replace(/0/g, "O")) , 6000))) throw new Error("they never both hatched");
+    await shot("eggs-hatched");
   },
   async warp() {
     await tap(/^LOCK IN/);

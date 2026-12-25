@@ -48,6 +48,7 @@ export const MOODS: Record<Mood, [string, string]> = {
   trio: ["#7c3aed", "#0e7490"],
   warp: ["#4338ca", "#0f766e"],
   guess: ["#a83e6a", "#1d4ed8"],
+  eggs: ["#0e7490", "#7c3aed"],
   boss: ["#be123c", "#6d28d9"],
   rush: ["#0369a1", "#be185d"],
   table: ["#9d174d", "#4c1d95"],
@@ -56,8 +57,13 @@ export const MOODS: Record<Mood, [string, string]> = {
   landing: ["#0f766e", "#6d28d9"],
 };
 
+/** A robin's egg. */
+export const ROBIN = "#9ff0ee";
+/** The two glass eggs of Chicken or Egg: that, and a lilac. Neither is a troo's green or a lie's rose, nor the violet of a miss. */
+export const EGG_COLORS = [ROBIN, "#cfc3ff"] as const;
+
 /** The color each kind of stop goes by. */
-export const KIND_COLOR: Record<StopKind, string> = { claim: N.hue.sky, fib: "#a9bcff", trio: N.hue.violet, warp: N.accent, guess: N.hue.orange, boss: N.hue.rose };
+export const KIND_COLOR: Record<StopKind, string> = { claim: N.hue.sky, fib: "#a9bcff", trio: N.hue.violet, warp: N.accent, guess: N.hue.orange, eggs: ROBIN, boss: N.hue.rose };
 
 /** A light that has gone out: only its rim, and the dark in it. */
 export function burnt(color: string, size: number) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN, flipped, storiesOf } from "../src/lib/troolies/deck";
 import { ROUTES, planetOf } from "../src/lib/troolies/days";
-import { FIRST_DAY, FIRST_FLIGHT, dailyFlight, firstFlight, gently } from "../src/lib/troolies/flight";
+import { EGGS_FROM, FIRST_DAY, FIRST_FLIGHT, dailyFlight, firstFlight, gently, known } from "../src/lib/troolies/flight";
 import { canRush } from "../src/lib/troolies/game";
 import { TOPIC_IDS, TRICK_IDS } from "../src/lib/troolies/tricks";
 import type { Claim, Story } from "../src/lib/troolies/types";
@@ -11,6 +11,7 @@ function lines(s: Story): [string, string, number][] {
   const all: [string, string, number][] = [["punch", s.punch, 48], ["story", s.story, s.kind === "boss" ? 260 : 170], ["source", s.source.name, 32]];
   if (s.kind === "claim" || s.kind === "warp" || s.kind === "guess") all.push(["say", s.say, 90]);
   else if (s.kind === "trio" || s.kind === "boss") all.push(["title", s.title, 30]);
+  else if (s.kind === "eggs") all.push(["name", s.first.name, 42], ["name", s.then.name, 42]);
   // (Told the other way around it's only ever in a Rush or on a later flight, and a Rush has room for 82.)
   if (s.kind === "claim" && s.flip) all.push(["flipped", s.flip.say, 82], ...(s.flip.punch === undefined ? [] : [["flipped punch", s.flip.punch, 48] as [string, string, number]]));
   if (s.kind === "trio" && s.setup !== undefined) all.push(["setup", s.setup, 44]);
@@ -131,7 +132,8 @@ describe("Troolies' built-in stories", () => {
 });
 
 describe("the flights the built-in stories make", () => {
-  const days = Array.from({ length: 24 }, (_, n) => dailyFlight(BUILT_IN, addDays(FIRST_DAY, n)));
+  // (As they are until you've flown a week. What a Chicken or Egg takes the place of is in troolies-eggs.test.ts.)
+  const days = Array.from({ length: 24 }, (_, n) => known(dailyFlight(BUILT_IN, addDays(FIRST_DAY, n)), EGGS_FROM - 1));
 
   it("has every stop, every day", () => {
     days.forEach((f, n) => expect(f.map((s) => s.kind)).toEqual([...ROUTES[planetOf(addDays(FIRST_DAY, n)).id]]));
@@ -174,7 +176,7 @@ describe("the flights the built-in stories make", () => {
     expect(seasonal(eve)).toEqual(["boss", "claim", "trio"]);
     expect(eve.at(-1)!.months).toEqual([12]);
     // Christmas Day has others, and whoever flew the day before gets a regular last stop: there's one boss for the season.
-    const day = dailyFlight(BUILT_IN, "2026-12-25", null, Object.fromEntries(eve.map((s) => [s.id, { n: 1, ok: 1, last: "2026-12-24" }])));
+    const day = known(dailyFlight(BUILT_IN, "2026-12-25", null, Object.fromEntries(eve.map((s) => [s.id, { n: 1, ok: 1, last: "2026-12-24" }]))), 1);
     expect(seasonal(day)).toEqual(["claim", "trio", "warp"]);
     expect(day.some((s) => eve.includes(s))).toBe(false);
   });

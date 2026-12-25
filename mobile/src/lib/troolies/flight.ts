@@ -4,11 +4,12 @@
  * stories you haven't seen first, then ones you missed. No React Native imports, so it is unit-tested.
  */
 import { seeded } from "../stars";
-import { DAY_PLANETS, planetOf, planetsSeen, routeOf, stopsOf, weekday, type PlanetId } from "./days";
+import { DAY_PLANETS, EGG_FOR, planetOf, planetsSeen, routeOf, stopsOf, weekday, type PlanetId } from "./days";
 import { flipped, storiesOf, storyOf } from "./deck";
+import { toldBy } from "./eggs";
 import { fibsOf } from "./fib";
 import { TOPIC_IDS } from "./tricks";
-import type { Claim, Deck, Fib, Guess, StopKind, Story, Topic, Trick, Trio } from "./types";
+import type { Claim, Deck, Eggs, Guess, StopKind, Story, Topic, Trick, Trio } from "./types";
 
 /** The day of the first flight: Christmas Eve 2026. */
 export const FIRST_DAY = "2026-12-24";
@@ -137,12 +138,15 @@ function mixed(claims: Claim[], spare: () => readonly Claim[]): Claim[] {
   return other ? [...claims.slice(0, -1), other] : claims;
 }
 
-/** The stories put into a route's stops, in order. A kind with too few stories leaves its stop out. */
+/** The stories put into a route's stops, in order. A kind with too few stories leaves its stop out. A Chicken or Egg takes the place of one of them, which it keeps with it (`instead`). */
 export function routed(picks: Record<StopKind, Story[]>, planet: PlanetId | null): Story[] {
-  const left: Record<StopKind, Story[]> = { claim: [...picks.claim], fib: [...picks.fib], trio: [...picks.trio], warp: [...picks.warp], guess: [...picks.guess], boss: [...picks.boss] };
-  return routeOf(planet)
+  const left: Record<StopKind, Story[]> = { claim: [...picks.claim], fib: [...picks.fib], trio: [...picks.trio], warp: [...picks.warp], guess: [...picks.guess], eggs: [...picks.eggs], boss: [...picks.boss] };
+  const stops = routeOf(planet)
     .map((kind) => left[kind].shift())
     .filter((s): s is Story => Boolean(s));
+  const [egg] = left.eggs;
+  const at = stops.findIndex((s) => s.kind === EGG_FOR[planet ?? "open"]);
+  return egg?.kind === "eggs" && at >= 0 ? stops.map((s, i) => (i === at ? { ...egg, instead: s } : s)) : stops;
 }
 
 /**
@@ -154,12 +158,19 @@ export const FIRST_FLIGHT = ["louvre-password", "wonka-warehouse", "eagle-grabs-
 
 export const firstFlight = (deck: Deck): Story[] => FIRST_FLIGHT.map((id) => storyOf(deck, id)).filter((s): s is Story => s !== null);
 
-/** A flight's stops with no Fix the Fib among them yet: its story is told as the Troo or Lie it also is. (Your second flight has a gold star and a Ballpark that are new already.) */
-export const plainly = (stops: readonly Story[]): Story[] => stops.map((s) => (s.kind === "fib" ? s.of : s));
+/** How many flights you've landed when a flight first has a Fix the Fib (your second has a gold star and a Ballpark that are new already), and when it first has a Chicken or Egg: something new for the second week. */
+export const FIB_FROM = 2;
+export const EGGS_FROM = 7;
 
-/** Any other flight's stops, for someone who hasn't flown before: the same ones, but opening with a Troo or Lie, which is what the game is, with no Big One but the last, and no Ballpark or Fix the Fib yet: four kinds of stop are enough to take in. */
+/** A flight's stops for somebody who has landed `flights`: a kind they're too new for is what it was in place of, or the Troo or Lie its story also is. */
+export function known(stops: readonly Story[], flights: number): Story[] {
+  const eggless = flights < EGGS_FROM ? stops.map((s) => (s.kind === "eggs" && s.instead ? s.instead : s)) : [...stops];
+  return flights < FIB_FROM ? eggless.map((s) => (s.kind === "fib" ? s.of : s)) : eggless;
+}
+
+/** Any other flight's stops, for someone who hasn't flown before: the same ones, but opening with a Troo or Lie, which is what the game is, with no Big One but the last, and no Ballpark, Fix the Fib or Chicken or Egg yet: four kinds of stop are enough to take in. */
 export function gently(all: readonly Story[]): Story[] {
-  const stops = plainly(all);
+  const stops = known(all, 0);
   const first = stops.find((s) => s.kind === "claim");
   const rest = stops.filter((s, i) => s !== first && s.kind !== "guess" && (s.kind !== "boss" || i === stops.length - 1));
   return first ? [first, ...rest] : rest;
@@ -193,6 +204,7 @@ const SEASON: Record<StopKind, (n: number) => boolean> = {
   trio: (n) => n % 3 === 0,
   warp: (n) => n % 3 === 1,
   guess: (n) => n % 3 === 1,
+  eggs: (n) => n % 3 === 0,
   boss: (n) => n % 3 === 2,
 };
 
@@ -205,9 +217,10 @@ const isChristmas = (day: string) => day.endsWith("-12-24") || day.endsWith("-12
  * one you've already had (`met`). The same goes for the stories that belong to a time of year. And
  * one of the day's own that you've had already, in a Rush or on a free flight, gives way to one you
  * haven't; with none of those left, one you had not long ago gives way to the one from longest ago. A
- * Ballpark never flies with the story its number comes from, and a story that can be told as a Fix the
- * Fib has its day as one, never as a Troo or Lie. Once every Troo or Lie has had its day, they come
- * around again told the other way around, and so on, every other time.
+ * Ballpark never flies with the story its number comes from, nor a Chicken or Egg with one that tells
+ * its years, and a story that can be told as a Fix the Fib has its day as one, never as a Troo or Lie.
+ * Once every Troo or Lie has had its day, they come around again told the other way around, and so on,
+ * every other time.
  */
 export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims" | "trios"> | null, met: Record<string, Met | undefined> = {}): Story[] {
   const n = flightNumber(day) - 1;
@@ -222,7 +235,8 @@ export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims"
     const own = dealt(always, from, stopsOf(planet, kind), kind);
     const picks = [...own];
     const turnOf = isChristmas(day) ? n : Math.floor(n / (kind === "claim" ? 2 : 3));
-    const [season] = isChristmas(day) || SEASON[kind](n) ? dealt(list.filter((s) => s.months?.includes(month)), turnOf, 1, `season:${kind}`) : [];
+    const forNow = isChristmas(day) || SEASON[kind](n) ? list.filter((s) => s.months?.includes(month)) : [];
+    const season = dealt(forNow, turnOf, forNow.length, `season:${kind}`).find(fits);
     if (season && picks.length && isNew(season, met, day)) picks[picks.length - 1] = season;
     // In place of one you've had: a new one from as far ahead as they go, where a Rush looks first too.
     picks.forEach((had, i) => {
@@ -256,6 +270,8 @@ export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims"
   const fibs = turn(fibsOf(deck), "fib");
   const warps = turn(deck.warps, "warp");
   const bosses = turn(deck.bosses, "boss");
+  const others = [...claims, ...fibs, ...trios, ...warps, ...bosses];
+  const guesses = turn(deck.guesses, "guess", undefined, apartFrom(others));
   return routed(
     {
       // The week's news opens the flight; the rest get harder.
@@ -263,15 +279,19 @@ export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims"
       fib: fibs,
       trio: trios,
       warp: warps,
-      guess: turn(deck.guesses, "guess", undefined, apartFrom([...claims, ...fibs, ...trios, ...warps, ...bosses])),
+      guess: guesses,
+      eggs: turn(deck.eggs, "eggs", undefined, apartFrom([...others, ...guesses])),
       boss: bosses,
     },
     planet,
   );
 }
 
-/** Whether a Ballpark's number isn't told by one of these stories. */
-const apartFrom = (others: readonly Story[]) => (g: Guess) => !others.some((s) => s.id === g.of);
+/** Whether a Ballpark's number, or a Chicken or Egg's years, aren't told by one of these stories (or by the one a Ballpark's own number comes from). */
+const apartFrom = (others: readonly Story[]) => (s: Guess | Eggs) => {
+  const told = numberTold(s).slice(1);
+  return !others.some((x) => told.includes(x.id) || (x.kind === "guess" && x.of !== undefined && told.includes(x.of)));
+};
 
 /** How many days' flights, today's included, a free flight and a Rush stay clear of, so they never spoil them. */
 export const AHEAD = 7;
@@ -306,11 +326,11 @@ export function fliesOn(deck: Deck, id: string, today: string, met: Record<strin
 /** The day whose flight comes after the one of `flown`: the next, or today's when that one was landed later. */
 export const nextFlight = (flown: string, today: string) => (dayAfter(flown) < today ? today : dayAfter(flown));
 
-/** The stories of today's flight and the ones coming up, each with how many days until it flies; for a Ballpark, the story that tells its number too. */
+/** The stories of today's flight and the ones coming up, each with how many days until it flies; for a Ballpark, the story that tells its number too, and for a Chicken or Egg the one it's in place of. */
 export function comingUp(deck: Deck, day: string, met: Record<string, Met | undefined> = {}, days: number = KEEP): Map<string, number> {
   const soon = new Map<string, number>();
   let on = day;
-  for (let i = 0; i < days; i++, on = dayAfter(on)) for (const s of dailyFlight(deck, on, null, met)) for (const id of numberTold(s)) if (!soon.has(id)) soon.set(id, i);
+  for (let i = 0; i < days; i++, on = dayAfter(on)) for (const s of dailyFlight(deck, on, null, met)) for (const id of s.kind === "eggs" ? [s.id, ...(s.instead ? numberTold(s.instead) : [])] : numberTold(s)) if (!soon.has(id)) soon.set(id, i);
   return soon;
 }
 
@@ -323,8 +343,8 @@ export interface Picking {
   soon?: ReadonlyMap<string, number>;
 }
 
-/** A story, and the one its number comes from, if it's a Ballpark: having either gives the other away. */
-const numberTold = (s: Story): string[] => (s.kind === "guess" && s.of ? [s.id, s.of] : [s.id]);
+/** A story, and the one its number comes from, if it's a Ballpark, or the two that tell a Chicken or Egg's years: having one gives the other away. */
+const numberTold = (s: Story): string[] => (s.kind === "eggs" ? [s.id, ...toldBy(s)] : s.kind === "guess" && s.of ? [s.id, s.of] : [s.id]);
 
 export const spoils = (s: Story, soon: Picking["soon"]) => numberTold(s).some((id) => (soon?.get(id) ?? AHEAD) < AHEAD);
 
@@ -383,7 +403,11 @@ export function freeFlight(deck: Deck, { planet = null, day, hidden, ...how }: P
   };
   const fib = pick(fibsOf(deck).filter((s) => !claims.some((c) => c.id === s.id)), "fib");
   const rest = { claim: tucked(claims), fib, trio: tucked(pick(deck.trios, "trio")), warp: pick(deck.warps, "warp"), boss: pick(deck.bosses, "boss") };
-  return routed({ ...rest, guess: pick(deck.guesses.filter(apartFrom(Object.values(rest).flat())), "guess") }, planet);
+  const guess = pick(deck.guesses.filter(apartFrom(Object.values(rest).flat())), "guess");
+  // (Never in place of the story you're after.)
+  const eggs = pick(deck.eggs.filter(apartFrom([...Object.values(rest).flat(), ...guess])), "eggs");
+  // (The one you're after is there however new you are to its kind.)
+  return routed({ ...rest, guess, eggs: hidden?.kind === EGG_FOR[planet ?? "open"] ? [] : eggs }, planet).map((s) => (hidden && s.id === hidden.id && s.kind === "eggs" ? hidden : s));
 }
 
 /**
@@ -397,8 +421,8 @@ export function steered(stops: readonly Story[], deck: Deck, topic: Topic, how: 
   const about = [...storiesOf(deck), ...fibsOf(deck)].filter((s) => s.topic === topic && !numberTold(s).some((id) => aboard.has(id)) && inSeason(s, how.month) && !spoils(s, how.soon));
   let left = inPlayOrder(about, how);
   const turned = new Map<Story, Story>();
-  // (The Ballpark first: the story its number comes from is then left out of the rest. Then the fib: there are fewer to choose from.)
-  const early = (s: Story) => (s.kind === "guess" ? 0 : s.kind === "fib" ? 1 : 2);
+  // (The Ballpark first: the story its number comes from is then left out of the rest. Then the fib: there are fewer to choose from. A Chicken or Egg last: it leaves two out.)
+  const early = (s: Story) => (s.kind === "guess" ? 0 : s.kind === "fib" ? 1 : s.kind === "eggs" ? 3 : 2);
   for (const s of [...stops].sort((a, b) => early(a) - early(b))) {
     if (s.topic === topic) continue;
     const kinds = (s.kind === "fib" ? (["fib", "claim"] as const) : [s.kind]).map((k) => left.filter((x) => x.kind === k));
