@@ -41,6 +41,8 @@ export interface Claim extends Told {
   troo: boolean;
   /** Only on a lie. */
   trick?: Trick;
+  /** A lie that's the game's own invention, not something people say, and the game owns up to it. */
+  ours?: boolean;
   /** 1 most people get it, 2 a coin flip, 3 fools most people. */
   level: 1 | 2 | 3;
   /** When it happened, or first went around. */
@@ -48,8 +50,8 @@ export interface Claim extends Told {
   /** How likely it sounds to people who've never looked it up (0 to 100), and how much a mixed table enjoys it (1 to 5), as judged without the answer: what Lie to the Table goes by (table.ts). */
   sounds?: number;
   fun?: number;
-  /** The same story told the other way around, with the opposite answer (`flipped`, deck.ts): what's said, and a punch line of its own where the story's wouldn't follow. */
-  flip?: { say: string; punch?: string };
+  /** The same story told the other way around, with the opposite answer (`flipped`, deck.ts): what's said, a punch line of its own where the story's wouldn't follow, and for a lie people really tell, how it fools them and how likely it sounds. */
+  flip?: { say: string; punch?: string; trick?: Trick; sounds?: number };
   /** This is that telling, of this story. */
   flipped?: Claim;
 }

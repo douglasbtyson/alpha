@@ -51,14 +51,15 @@ export function lineUp(deck: Deck, trick: Trick, how: Picking): LineUp | null {
   const passes = PASSES[trick] ?? (() => true);
   const cost = (s: Claim) => Math.abs(soundsLike(s) - soundsLike(after)) + (passes(s) ? 0 : COST.odd) + (met[s.id] ? COST.met : soon?.has(s.id) ? COST.soon : 0) + rand() * COST.luck;
   const near = deck.claims
-    .filter((s) => s.troo && s.say.length <= LONGEST && inSeason(s, month) && !spoils(s, soon))
+    // (Never the lie's own story told as it really goes.)
+    .filter((s) => s.troo && s.id !== after.id && s.say.length <= LONGEST && inSeason(s, month) && !spoils(s, soon))
     .map((s) => ({ s, cost: cost(s) }))
     .sort((a, b) => a.cost - b.cost)
     .map((x) => x.s);
   const [one] = near;
   const two = near.find((s) => s.topic !== one!.topic) ?? near[1];
   if (!one || !two) return null;
-  const { say, troo: _troo, kind: _kind, year: _year, flip: _flip, sounds: _sounds, fun: _fun, fresh: _fresh, trick: _trick, ...told } = after;
+  const { say, troo: _troo, kind: _kind, year: _year, flip: _flip, flipped: _flipped, sounds: _sounds, fun: _fun, fresh: _fresh, trick: _trick, ...told } = after;
   return {
     after,
     beside: [one, two],

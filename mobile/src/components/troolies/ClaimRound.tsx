@@ -147,21 +147,18 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
   })();
 
   if (phase === "told" && result) {
-    const real = story.flipped ?? story;
-    // It's Oo's doing: a story you'd met, told the other way around, or one whose lie is the game's own.
-    const turnedAround = !story.flipped ? undefined : retold ? "Oo flipped it!" : story.troo ? undefined : "Oo made it up.";
     return (
       <Reveal
         l={l}
         still={still}
-        // Told the other way around, the card has how the story really goes: that's what the rest of it is about.
-        story={real}
-        about={{ text: real.say, troo: real.troo }}
+        story={story}
+        about={{ text: story.say, troo: story.troo, ours: story.ours }}
         stamp={result.stamp}
         ok={result.ok}
         you={result.ok ? undefined : `You said ${story.troo ? "LIE" : "TROO"}.`}
         truth={{ text: truthOf(story.troo), troo: story.troo }}
-        word={turnedAround ?? result.word}
+        // A story you'd met, told the other way around: that's Oo's doing.
+        word={retold ? "Oo flipped it!" : result.word}
         points={result.out.points}
         trick={story.trick ?? null}
         tip={!result.ok || (story.trick != null && !knows(story.trick))}

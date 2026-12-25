@@ -35,14 +35,18 @@ export function storiesOf(deck: Deck): Story[] {
 
 /**
  * A Troo or Lie told the other way around: the same story, and the opposite answer. Someone who has met
- * it needs to know the story then, not which button it was. There's no trick in it: that was the lie's.
- * As it was, when it has no other telling.
+ * it needs to know the story then, not which button it was. A truth told that way is a lie: one people
+ * really tell, with its trick, or else one of the game's own. As it was, when it has no other telling.
  */
 export function flipped(s: Claim): Claim {
   if (!s.flip || s.flipped) return s;
-  const { trick: _the, ...rest } = s;
-  return { ...rest, say: s.flip.say, punch: s.flip.punch ?? s.punch, troo: !s.troo, flipped: s };
+  const { trick: _trick, ours: _ours, ...rest } = s;
+  const { say, punch = s.punch, trick, sounds = s.sounds } = s.flip;
+  return { ...rest, say, punch, troo: !s.troo, ...(sounds === undefined ? {} : { sounds }), ...(!s.troo ? {} : trick ? { trick } : { ours: true }), flipped: s };
 }
+
+/** What people say, or how it really goes, for a claim that was told the other way around: as it was first written. As it was told, when that would be a lie of the game's own. */
+export const shownAs = (s: Claim): Claim => (s.flipped && !s.flipped.ours ? s.flipped : s);
 
 /** What a telling of a story is kept as: the story's id, with a "~" after it when it was flipped; and the story's id, from that. */
 export const tellingOf = (s: { id: string; flipped?: unknown }): string => (s.flipped ? `${s.id}~` : s.id);

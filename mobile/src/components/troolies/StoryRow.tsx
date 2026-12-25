@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import { told } from "../../lib/troolies/ballpark";
+import { shownAs } from "../../lib/troolies/deck";
 import { unstranded } from "../../lib/troolies/quotes";
 import { asSentence, headlineOf, type Story } from "../../lib/troolies/types";
 import { feel } from "./feel";
@@ -21,8 +22,8 @@ export function verdictOf(s: Story): { text: string; color: string } {
 
 /** The true story in full, with the picture from the page that settles it, that page, and a way to pass it on. `bare`: without its punch line, which is already there. (One told the other way around starts with how it goes.) */
 export function StoryBody({ story: s, bare }: { story: Story; bare?: boolean }) {
-  const first = s.kind === "claim" ? s.flipped : undefined;
-  const story = first ?? s;
+  const story = s.kind === "claim" ? shownAs(s) : s;
+  const first = story !== s && story.kind === "claim" ? story : undefined;
   const lie = story.kind === "trio" ? story.says.find((x) => x.lie)?.text : null;
   const over = first ? { color: first.troo ? TROO : LIE, is: first.troo ? "Troo: " : "Lie: ", text: first.say } : lie ? { color: LIE, is: "The lie: ", text: lie } : null;
   return (

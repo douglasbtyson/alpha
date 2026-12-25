@@ -190,7 +190,7 @@ export function Table({ l, still, today, deal, onHeard, onHop, onShake, onHome }
             ok={n > 0}
             word={at === 0 ? `${how}\n${hat.name}, read this out loud:` : how}
             points={0}
-            about={{ text: main.say, troo: main.troo }}
+            about={{ text: main.say, troo: main.troo, ours: main.ours }}
             party
             next={last ? "WHAT’S NEXT?" : "PASS IT ON"}
             onNext={unhurried(() => next(sitting))}

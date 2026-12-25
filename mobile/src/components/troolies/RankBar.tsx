@@ -25,7 +25,7 @@ export function RankBar({ points, from, width, still, delay = 0 }: { points: num
           {r.name.toUpperCase()}
         </Text>
         <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={1} style={styles.left}>
-          {r.next ? `${commas(r.left)} to ${r.next}` : "Top rank"}
+          {r.next ? `${commas(r.left)} to ${width < 300 ? "go" : r.next}` : "Top rank"}
         </Text>
       </View>
       <View style={styles.track}>

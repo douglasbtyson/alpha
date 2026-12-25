@@ -68,8 +68,13 @@ describe("Troolies' built-in stories", () => {
     expect(BUILT_IN.claims.filter((s) => !s.flip || s.flip.say === s.say || s.flip.punch === s.punch || s.flip.say === s.flip.punch).map((s) => s.id)).toEqual([]);
     for (const s of BUILT_IN.claims) {
       const other = flipped(s);
-      const { trick: _none, ...rest } = s;
-      expect({ ...other, say: "", punch: "" }).toEqual({ ...rest, say: "", punch: "", troo: !s.troo, flipped: s });
+      const { trick: _none, ours: _nor, ...rest } = s;
+      // A lie either way has how it fools people, or it's one of the game's own; a truth has neither.
+      const how = !s.troo ? {} : s.flip!.trick ? { trick: s.flip!.trick } : { ours: true };
+      expect({ ...other, say: "", punch: "" }).toEqual({ ...rest, say: "", punch: "", troo: !s.troo, sounds: s.flip!.sounds ?? s.sounds, ...how, flipped: s });
+      expect(s.troo ? s.ours : s.flip!.trick, s.id).toBeUndefined();
+      // The hunt puts a myth beside two truths that sound about as likely, so it needs to know how the myth sounds.
+      expect(s.flip!.trick === undefined, s.id).toBe(s.flip!.sounds === undefined);
       // Flipped once is as far as it goes.
       expect(flipped(other)).toBe(other);
     }
@@ -79,7 +84,18 @@ describe("Troolies' built-in stories", () => {
     // The lie's own story is the punch line and the story, so a note on it would be told twice.
     expect(BUILT_IN.trios.filter((s) => s.says.some((x) => x.lie && x.note)).map((s) => s.id)).toEqual([]);
     expect(BUILT_IN.trios.filter((s) => !s.says.some((x) => x.note)).map((s) => s.id)).toEqual([]);
-    expect(BUILT_IN.trios.filter((s) => s.ours && s.trick === "scam").map((s) => s.id)).toEqual([]);
+    expect([...BUILT_IN.trios, ...BUILT_IN.claims].filter((s) => s.ours && s.trick === "scam").map((s) => s.id)).toEqual([]);
+  });
+
+  it("isn't won by going with how likely something sounds, nor by going against it", () => {
+    // A player found that anything that sounded nuts was troo, and anything everybody knows was a lie: it won two days out of three.
+    const against = BUILT_IN.claims.filter((s) => s.sounds! < 50 === s.troo).length / BUILT_IN.claims.length;
+    expect(against).toBeGreaterThan(0.44);
+    expect(against).toBeLessThan(0.56);
+    // Among the oddest and the likeliest, too.
+    const troo = (some: readonly Claim[]) => some.filter((s) => s.troo).length / some.length;
+    expect(troo(BUILT_IN.claims.filter((s) => s.sounds! < 40))).toBeLessThan(0.6);
+    expect(troo(BUILT_IN.claims.filter((s) => s.sounds! > 60))).toBeGreaterThan(0.3);
   });
 
   it("doesn't put the answer in the same place every time", () => {

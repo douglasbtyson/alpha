@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BUILT_IN, flipped, storiesOf, storyOf, toldAs, withKinds } from "../src/lib/troolies/deck";
 import { DAY_PLANETS, ROUTE, ROUTES, dayNamed, planetBy, planetOf, planetsSeen, ruleAt, ruleFor, stopsOf, type PlanetId } from "../src/lib/troolies/days";
 import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/lines";
-import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, type Met } from "../src/lib/troolies/flight";
+import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, monthOf, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, type Met } from "../src/lib/troolies/flight";
 import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { bossSpots, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, NOTE, noteSize, PRINT, SHOT, wordWidth } from "../src/lib/troolies/layout";
 import { FLY, appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
@@ -89,7 +89,9 @@ describe("picking a Troolies flight", () => {
   it("keeps a season's stories for its season", () => {
     const ids = (day: string) => dailyFlight(deck, day).map((s) => s.id);
     expect(ids("2026-12-24").some((id) => id === "c90" || id === "c91")).toBe(true);
-    for (let n = 0; n < 60; n++) expect(ids(addDays("2027-01-01", n)).some((id) => ["c90", "c91", "c92"].includes(id))).toBe(false);
+    // Christmas is over once it's over, not when the month is.
+    for (let n = 0; n < 60; n++) expect(ids(addDays("2026-12-26", n)).some((id) => ["c90", "c91", "c92"].includes(id))).toBe(false);
+    expect(["2026-11-30", "2026-12-01", "2026-12-25", "2026-12-26", "2026-12-31", "2027-01-01"].map(monthOf)).toEqual([11, 12, 12, 1, 1, 1]);
   });
   it("opens with this week's news when there is some, and at most two of its claims", () => {
     const fresh = withKinds({ claims: many(5, (i) => claim(i, { id: `n${i}`, fresh: true })), trios: [{ ...trio(0), id: "nt", fresh: true }], warps: [], bosses: [] });

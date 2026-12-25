@@ -4,7 +4,7 @@ import { seeded } from "../../lib/stars";
 import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
 import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
 import { planetOf, type PlanetId } from "../../lib/troolies/days";
-import { comingUp, dailyFlight, dayOf, fliesOn, firstFlight, freeFlight, freePlanet, gently, nextFlight, rushClaims, seedOf, steered, untoldOf, whoseFlight } from "../../lib/troolies/flight";
+import { comingUp, dailyFlight, dayOf, fliesOn, firstFlight, freeFlight, freePlanet, gently, monthOf, nextFlight, rushClaims, seedOf, steered, untoldOf, whoseFlight } from "../../lib/troolies/flight";
 import { canRush, startRun, tipsFor, type Mode, type Run, type RushRun } from "../../lib/troolies/game";
 import { afterHunt, lineUp, type LineUp } from "../../lib/troolies/hunt";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
@@ -63,7 +63,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
 
   const find = (id: string): Story | null => storyOf(deck, id);
   const today = dayOf(new Date());
-  const month = Number(today.slice(5, 7));
+  const month = monthOf(today);
   const dealtToday = useMemo(() => dailyFlight(BUILT_IN, today, fresh, progress.met), [today, fresh, progress.met]);
   const open = useMemo(() => resumed(progress, "daily", today, find), [progress, today, deck]); // eslint-disable-line react-hooks/exhaustive-deps
   const openFree = useMemo(() => resumed(progress, "free", today, find), [progress, today, deck]); // eslint-disable-line react-hooks/exhaustive-deps

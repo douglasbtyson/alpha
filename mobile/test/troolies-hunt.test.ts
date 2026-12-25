@@ -32,7 +32,9 @@ describe("the hunt", () => {
           continue;
         }
         const [one, two] = beside as [Claim, Claim];
+        expect(after.troo).toBe(false);
         expect([one.troo, two.troo, one.id === two.id, one.topic === two.topic]).toEqual([true, true, false, false]);
+        expect([one.id, two.id]).not.toContain(after.id);
         expect(trio.says.map((s) => s.text).sort()).toEqual([after.say, one.say, two.say].sort());
         expect(trio.says.filter((s) => !s.lie).every((s) => s.note)).toBe(true);
         // What pictures the question doesn't say which it is.
@@ -42,6 +44,15 @@ describe("the hunt", () => {
       }
       expect(places.size, trick).toBe(3);
     }
+  });
+  it("goes after myths the deck tells as the truth, too", () => {
+    const myth = BUILT_IN.claims.find((s) => s.flip?.trick === "half")!;
+    const met = Object.fromEntries(storiesOf(BUILT_IN).filter((s) => s.id !== myth.id && "trick" in s && s.trick === "half").map((s) => [s.id, { n: 1, ok: 1, last: DAY }]));
+    const others = Object.fromEntries(BUILT_IN.claims.filter((s) => s.flip?.trick === "half" && s !== myth).map((s) => [s.id, { n: 1, ok: 1, last: DAY }]));
+    const line = lineUp(BUILT_IN, "half", how({ ...EMPTY, met: { ...met, ...others } }))!;
+    expect([line.after.id, line.trio.says.find((s) => s.lie)!.text]).toEqual([myth.id, myth.flip!.say]);
+    const p = afterHunt(EMPTY, line, true, DAY);
+    expect([p.tricks.half, p.met[myth.id]]).toEqual([[1, 0], { n: 1, ok: 1, last: DAY }]);
   });
   it("picks true ones that could pass for it", () => {
     const claims = (trick: Trick) => many(trick).filter((x) => x.sign);

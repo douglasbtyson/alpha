@@ -103,7 +103,13 @@ export function stopsBefore(n: number, kind: StopKind): number {
   return Math.floor(n / 7) * inDays(7) + inDays(n % 7);
 }
 
-/** Whether a story belongs in this month. */
+/** The month a day belongs to, for the stories of a season: once Christmas is over it's January, and nobody wants another Santa story. */
+export function monthOf(day: string): number {
+  const month = Number(day.slice(5, 7));
+  return month === 12 && Number(day.slice(8, 10)) > 25 ? 1 : month;
+}
+
+/** Whether a story belongs in this month (`monthOf`). */
 export function inSeason(s: { months?: number[] }, month: number): boolean {
   return !s.months || s.months.includes(month);
 }
@@ -181,7 +187,7 @@ const isChristmas = (day: string) => day.endsWith("-12-24") || day.endsWith("-12
  */
 export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims" | "trios"> | null, met: Record<string, Met | undefined> = {}): Story[] {
   const n = flightNumber(day) - 1;
-  const month = Number(day.slice(5, 7));
+  const month = monthOf(day);
   const planet = planetOf(day).id;
   const turn = <T extends Story>(list: readonly T[], kind: StopKind, alike: (a: T, b: T) => boolean = () => true, fits: (s: T) => boolean = () => true, again: (s: T) => T = (s) => s): T[] => {
     const always = list.filter((s) => !s.months);
@@ -374,7 +380,9 @@ export function untoldOf(deck: Deck, { met, month, soon }: Pick<Picking, "met" |
 
 /** A lie of one kind to go after, for the look it earns: one you haven't met if there's one left, and none that's on the next week's flights. Null when there's none. */
 export function quarry(deck: Deck, trick: Trick, how: Picking): Claim | Trio | null {
-  const of = [...deck.claims, ...deck.trios].filter((s) => s.trick === trick && inSeason(s, how.month) && !spoils(s, how.soon));
+  // (Some of the lies people tell are in the deck as the truth, with the lie as their other telling.)
+  const claims = deck.claims.map((s) => (s.flip?.trick === trick ? flipped(s) : s));
+  const of = [...claims, ...deck.trios].filter((s) => s.trick === trick && inSeason(s, how.month) && !spoils(s, how.soon));
   return inPlayOrder<Claim | Trio>(of, how)[0] ?? null;
 }
 

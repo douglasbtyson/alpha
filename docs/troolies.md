@@ -133,7 +133,7 @@ different there. It changes what you know or what you carry, never what an answe
 
 | Day | Its name here | What's different |
 | --- | --- | --- |
-| Sunday | SUN DAY | Ask Oo on every Troo or Lie; some of what it says is a bluff. Watch its eyes. |
+| Sunday | SUN DAY | Ask Oo on every Troo or Lie; of every two answers one is a bluff. Watch its eyes. |
 | Monday | MOON DAY | It starts in the dark. Every right answer lights a sphere, and the sky brightens a step with it. |
 | Tuesday (Mars) | TROOSDAY | Oo can't tell a lie: ask it once, and it's true. |
 | Wednesday (Mercury) | WHENSDAY | Two Time Warps. |
@@ -256,7 +256,7 @@ those days.
 ## The stories
 
 372 come with the app, in `mobile/src/lib/troolies/deck.json`, so the game works offline, at once, and
-at no cost: 201 claims (99 troo, 102 lies), 52 trios, 40 warps, 48 guesses (Ballpark) and 31 big ones, about
+at no cost: 201 claims (100 troo, 101 lies), 52 trios, 40 warps, 48 guesses (Ballpark) and 31 big ones, about
 a third of them about things that went around in 2024, 2025 and 2026.
 
 **How long they last.** A week of daily flights uses 26 claims, 8 trios, 7 warps, 6 guesses and 8 big ones,
@@ -265,19 +265,20 @@ after about eight, each time in a new order. Free Flights and Rush use them up s
 would make it last longest.
 
 **Every Troo or Lie can be told the other way around** (`flip` in `deck.json`: the same story, the opposite
-answer, in 82 letters at most). "Australia sent soldiers to fight emus, and the emus won" is also "In 1932,
-Australia's soldiers beat 20,000 emus in a matter of days". Without it, a story you've met is only a button
+answer, in 82 letters at most). "Australia once sent soldiers to fight emus, and the soldiers won" is also
+"Australia sent soldiers to fight emus, and the emus won". Without it, a story you've met is only a button
 you remember; with it, you have to know the story. Stories that come back are told flipped about half of the
 time in Rush and on Free Flights (`retold`), and the days' own on every other time through the deck, the same
 for everyone. Never a new one, a rematch, or one at the table, and nothing says so until it's answered: then
-it says Oo flipped it, and that's the joke. On a flight, the answer card then has how the story really goes
-across the top of its picture, with a ✓ or a ✕, over its own punch line and story, so a flip never needs a story
-of its own. In Rush the punch line stands alone, so a flip has its own (`punch`) where the story's wouldn't
-follow. The flips were checked twice: with the true story beside them, and blind. Of 201, the blind check agreed
+it says Oo flipped it, and that's the joke. The answer card has what was asked across the top of its picture, with
+a ✓ or a ✕, over the flip's own punch line (`punch`, where the story's wouldn't follow) and the one story, so the
+story has to read well after either telling. The flips were checked twice: with the true story beside them, and blind. Of 201, the blind check agreed
 with 198 and couldn't tell on 3. About 110 were then reworded, because they could be argued or gave themselves
 away, and 79 of those were checked blind again: two came back the other way and were reworded once more, and that
 last wording, like fifteen small fixes made after it, had no blind check of its own. Guessing from the words
-alone is right on about half of them (47%).
+alone is right on about half of them (47%). The stories turned around later (see below) were checked blind too:
+76 of 76 statements and 6 of 6 rounds came back as they are here, and one lie the checker still wouldn't swear to
+was taken back.
 
 **How they were checked.** Each was researched with web searches and links to the page that settles it.
 Every answer was then checked twice more by someone given only the statement, not the answer; two
@@ -309,23 +310,32 @@ and a joke is never the answer. Now they're things that could well have happened
 always tapping the odd one is right a third of the time, and a gut feeling about two times out of three. **So can its picture**: the emoji in the bubble shows what the
 story is about, never how it ends (no 🚫, and no 🤖 on a video that turns out to be AI's).
 
-**What sounds likely is wrong two times out of three.** Going only by how likely two readers found each of the
-201 Troo or Lies, you'd be right on 34% of them: they really are things people get wrong. (It also means that
-always saying the opposite would do well, which no test player has noticed yet. More stories that are just what
-they sound like, sprinkled in, would put an end to that.)
+**Neither a gut feeling nor its opposite wins.** For a while, anything that sounded nuts was troo and anything
+everybody knows was a lie, and a player who noticed got 22 of 23 right. So 37 stories were turned around. Eighteen
+wild truths are now told as wild lies, with the truth as the punch line ("The Polish army once had a general who
+was a bear." "Don't be silly. He was a corporal."). Nineteen myths are now told as the truth behind them ("In the
+first “Oz” book, Dorothy's magic shoes were silver."), and the myth is their other telling, with its `trick`
+(`flip.trick`), so it can still be hunted for. Going by how likely readers find each one (`sounds`), or against it,
+now gets about half of them right, and a test holds the deck to that. When adding stories, add odd lies and
+plain-sounding truths too, not only the other two kinds.
 
 A Pop the Lie a reader may never have heard of has a `setup`: what it is, in one line of 44 letters at
 most that gives none of the three away ("Reporters let an AI run a vending machine."). A Pop the Lie's story is about its lie, and each true statement can carry a `note` with its own short
-"wait, really?". `ours` marks a lie that was written for the game and isn't one that went around: "Oo made
-that up", it says after it, so the game never says people fell for it.
+"wait, really?". `ours` marks a lie that was written for the game and isn't one that went around, in a Pop the Lie or a
+Troo or Lie: "Oo made that up", it says after it, so the game never says people fell for it.
 
 **To add stories**, put new ones at the **end** of their list in `deck.json`, one to a line, in the
 form `types.ts` describes (a Troo or Lie with its `flip`). The first time through, the days' flights take the stories in the order of
 the list, so adding at the end leaves the days already dealt as they were; put one in the middle, and
 two people with different versions of the app get different flights. `months` keeps a story to its time of
-year. `mobile/test/troolies-deck.test.ts` checks the format, that every line fits its place on a small
+year (once Christmas is over it's January: `monthOf`). `mobile/test/troolies-deck.test.ts` checks the format, that every line fits its place on a small
 iPhone, the spelling and the typeset quotes, and that no day in the first weeks repeats a story or has
 two claims on one topic.
+
+**The first weeks were put in order by a search**, before anyone had flown them: from December 26, 2026 on, three
+stories a day about something from 2024 on, the ones readers found the most fun first, a mix of answers every day
+with neither one usually coming first, jokes built alike two weeks apart, and what's told on everybody's first
+flight kept out of the way. The two days before that took the rest.
 
 **Stories to look up next.** Only names of stories the game doesn't have: nobody has checked a word of them, so
 none goes in before a page settles it and a second look agrees. The Big Ones run out first.
@@ -520,6 +530,15 @@ how the answer card came to be all picture. Not to be touched: the Settings card
 dropping into the name; flicking the bubble, the eye beams, the lights going out and the color flooding back;
 punch lines before explanations; Oo's bluffs and costumes, and the gold star growing; Ballpark filling the sky;
 each day's planet and twist; Lie to the Table from the hats to the crown; no scolding for a missed day.
+
+**Someone new to it** (27) flew three mornings, tried everything else once, and gave it 7 out of 10. They got 22
+of 23 right: anything that sounded nuts was true, and anything that sounded like common knowledge was a lie. So
+the deck was told again until that no longer works (see The stories). Hunting for a look was the worst of it, one
+story at a time with no end in sight: now it's three side by side, answered with one tap. My Sky was "a globe of
+dots", with the best thing on it, flying to a subject, hidden there: now FREE FLIGHT asks where to. A Santa story
+on December 26 ("Christmas is over") and first questions that were too easy are gone too, as are a dozen small
+things that looked broken: a crown floating over a blink, flames over The Big One's answers, a red LIE for a
+right answer in a Rush.
 
 What the designer said not to do, and it hasn't been done: no clock on a flight, no coins, shop or
 energy, no made-up percentages or pretend rivals, no longer flights, no quiz after the story, no scolding

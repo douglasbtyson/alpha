@@ -30,7 +30,7 @@ export function Coming({ planet, boss, today, streak, small, left }: Next & { st
         <View style={{ height: small ? COMING_H.small : COMING_H.tall, flexDirection: "row", alignItems: "center", gap: 19, paddingLeft: 19, paddingRight: 13 }}>
           <SmallPlanet id={planet.id} size={small ? 30 : 34} />
           <View style={{ flex: 1 }}>
-            <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 0.9), { color, fontSize: 11.5 }]}>
+            <Text allowFontScaling={false} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={[sciFi(loaded, 0.9), { color, fontSize: 11.5 }]}>
               {left && !today ? `${planet.name} IN ${left.toUpperCase()}` : `${when.toUpperCase()} IS ${planet.name}`}
             </Text>
             <Text maxFontSizeMultiplier={1.1} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.boss}>
