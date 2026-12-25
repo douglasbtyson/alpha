@@ -83,8 +83,8 @@ export function Flight({
   still: boolean;
   /** Kinds of stop met before: only new ones show how they're played. */
   hints: Record<string, boolean>;
-  /** The run after each answer, to pick it up again if it's left; `told`: the story it uncovered, once its stop is answered (`off`: for Time Warp, how many years off; `called`: against Oo's bluff). */
-  onKeep(run: Run, told: { story: Story; ok: boolean; off?: number; called?: boolean } | null): void;
+  /** The run after each answer, to pick it up again if it's left; `told`: the story it uncovered, once its stop is answered (`off`: for Time Warp, how many years off; `called`: against Oo's bluff). `left`: it had been left by then, with the answer still in the air. */
+  onKeep(run: Run, told: { story: Story; ok: boolean; off?: number; called?: boolean } | null, left?: boolean): void;
   onHop(kind: StopKind | null): void;
   onShake(): void;
   onLand(run: Run): void;
@@ -127,7 +127,7 @@ export function Flight({
     past.current = mark ? next : null;
     setAnswered(Boolean(mark));
     const before = currentProgress();
-    onKeep(next, s && mark ? { story: s, ok: mark.ok, off: mark.off, called } : null);
+    onKeep(next, s && mark ? { story: s, ok: mark.ok, off: mark.off, called } : null, left.current);
     const won = newLooks(before, currentProgress());
     if (won.length) setDressing((d) => ({ ...d, won: [...d.won, ...won] }));
   };

@@ -17,6 +17,8 @@ const NO_PEEKING = "Take a guess. No looking it up!";
 /** In quotes: with single ones inside, where it has quotes of its own; and at the end of a sentence. */
 const quoted = (text: string) => `“${text.replace(/“/g, "‘").replace(/”/g, "’")}”`;
 const ending = (text: string) => quoted(/[.”]$/.test(text) ? text : `${text}.`);
+/** A sentence, with a period where it hasn't an ending. (What a round is about, from the weekly look-up, may come without one.) */
+const stopped = (text: string) => (/[.!?”]$/.test(text) ? text : `${text}.`);
 
 /** A story as a question, its answer nowhere in it. */
 function question(s: Story): string {
@@ -30,7 +32,7 @@ function question(s: Story): string {
     case "guess":
       return `${s.say}\nAnywhere from half to double counts.`;
     case "trio":
-      return `${s.title}${s.setup ? `. ${s.setup} Two` : ": two"} of these are true and one’s a lie. Which one?\n${s.says.map((x, i) => `${i + 1}. ${x.text}`).join("\n")}`;
+      return `${s.title}${s.setup ? `. ${stopped(s.setup)} Two` : ": two"} of these are true and one’s a lie. Which one?\n${s.says.map((x, i) => `${i + 1}. ${x.text}`).join("\n")}`;
     case "boss":
       return `${s.dare.ask}\n${s.steps[s.dare.at].options.map((x, i) => `${i + 1}. ${x}`).join("\n")}`;
   }

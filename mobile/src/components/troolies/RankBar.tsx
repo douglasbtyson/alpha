@@ -4,14 +4,15 @@ import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { rankOf } from "../../lib/troolies/progress";
 import { commas } from "../../lib/troolies/share";
-import { MAX_TEXT, N, sciFi } from "./look";
+import { N, sciFi } from "./look";
 import { glide } from "./motion";
 
 /** Your rank and how far it is to the next one. With `from`, the bar fills from the points you had before. */
 export function RankBar({ points, from, width, still, delay = 0 }: { points: number; from?: number; width: number; still: boolean; delay?: number }) {
   const loaded = useSciFi();
-  // On the smallest iPhone the longest rank and the one after it only just fit side by side.
+  // On the smallest iPhone the longest rank and the one after it only just fit side by side, and on small ones not much larger.
   const tight = width < 300;
+  const most = tight ? 1 : width < 345 ? 1.06 : 1.15;
   const r = rankOf(points);
   const was = from === undefined ? r : rankOf(from);
   // A rank just reached fills from its start.
@@ -23,10 +24,10 @@ export function RankBar({ points, from, width, still, delay = 0 }: { points: num
   return (
     <View accessible accessibilityLabel={`Rank: ${r.name}. ${r.next ? `${commas(r.left)} points to ${r.next}.` : ""}`} style={{ width }}>
       <View style={styles.row}>
-        <Text maxFontSizeMultiplier={tight ? 1 : 1.15} numberOfLines={1} style={[sciFi(loaded, tight ? 0.6 : 1), { color: N.hue.sky, fontSize: tight ? 11.5 : 13 }]}>
+        <Text maxFontSizeMultiplier={most} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[sciFi(loaded, tight ? 0.6 : 1), { color: N.hue.sky, fontSize: tight ? 11.5 : 13 }]}>
           {r.name.toUpperCase()}
         </Text>
-        <Text maxFontSizeMultiplier={tight ? 1 : MAX_TEXT} numberOfLines={1} style={[styles.left, tight ? { fontSize: 12.5 } : null]}>
+        <Text maxFontSizeMultiplier={most} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.left, tight ? { fontSize: 12.5 } : null]}>
           {r.next ? `Next: ${r.next}` : "Top rank"}
         </Text>
       </View>

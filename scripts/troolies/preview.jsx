@@ -1,7 +1,7 @@
 /** The preview's page (preview.mjs): the bottom of Settings, in the starry sky, with the way into the game around it, as in the app. */
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { StarField } from "../../mobile/src/components/StarField";
 import { TrooliesCard } from "../../mobile/src/components/troolies/TrooliesCard";
 import { WithTroolies } from "../../mobile/src/components/troolies/WithTroolies";
@@ -11,12 +11,16 @@ import { useSettings } from "../../mobile/src/lib/settings";
 function Page() {
   const { reduceMotion } = useSettings();
   const sound = useSoundOn();
+  // In the middle of the window to begin with; then its top stays where it is as the card grows with Oo's hats, as in the app.
+  const { width, height } = useWindowDimensions();
+  const [top, setTop] = useState(null);
+  useEffect(() => setTop(null), [width, height]);
   return (
-    <View style={styles.page}>
+    <View style={[styles.page, top !== null && { justifyContent: "flex-start", paddingTop: top }]}>
       <View style={StyleSheet.absoluteFill}>
         <StarField reduceMotion={reduceMotion} />
       </View>
-      <View style={styles.settings}>
+      <View style={styles.settings} onLayout={(e) => (top === null && e.nativeEvent.layout.height > 300 ? setTop(Math.max(18, e.nativeEvent.layout.y)) : undefined)}>
         <Text style={styles.title}>Settings</Text>
         {/* Settings' own cards, only hinted at. */}
         <View style={[styles.card, { height: 54 }]} />

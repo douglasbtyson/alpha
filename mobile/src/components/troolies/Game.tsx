@@ -217,10 +217,12 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
           first={place.run}
           still={still}
           hints={progress.hints}
-          onKeep={(run, told) =>
+          onKeep={(run, told, left) =>
             keepProgress((p) => {
               const next = withOpen(p, run);
-              return told ? { ...afterStop(next, told.story, told.ok, today, told), hints: { ...p.hints, [told.story.kind]: true } } : next;
+              const kept = told ? { ...afterStop(next, told.story, told.ok, today, told), hints: { ...p.hints, [told.story.kind]: true } } : next;
+              // (Its last answer was still in the air when it was left: now it has landed.)
+              return left ? landLeft(kept, find, dayOf(new Date())) : kept;
             })
           }
           onHop={(kind) => {

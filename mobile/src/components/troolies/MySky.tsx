@@ -217,7 +217,8 @@ export function MySky({ l, still, stories, progress, whose, onHome, onFly, onFly
             accessibilityLabel={`A globe of ${all.length} stars, ${lit} of them uncovered. Use the list button to read them.`}
             style={{ position: "absolute", left: 0, right: 0, top: top - 20, height: bottom - top + 40 }}
           />
-          <View pointerEvents="none" style={{ position: "absolute", left: l.left + 16, width: l.cw - 32, top: l.next.y - (l.small ? 32 : 38), flexDirection: "row", justifyContent: "center", gap: 16, opacity: picked || named ? 0 : 1 }}>
+          {/* (It stands on the button, so larger text that needs a second line takes it upward.) */}
+          <View pointerEvents="none" style={{ position: "absolute", left: l.left + 16, width: l.cw - 32, top: l.next.y - 90, height: 90 - (l.small ? 13 : 19), flexDirection: "row", justifyContent: "center", alignItems: "flex-end", gap: 16, opacity: picked || named ? 0 : 1 }}>
             {lit ? (
               <>
                 <Key color={WON} text="You knew it" />

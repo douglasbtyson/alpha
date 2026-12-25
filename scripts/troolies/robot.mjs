@@ -4,12 +4,13 @@
  * takes a picture of each kind of screen on the way.
  *
  *   node scripts/troolies/preview.mjs <folder> --debug
- *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--table=4] [--still]
+ *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--table=4] [--text=1.25] [--still]
  *
  * `--right` is the share of stops it gets right. `--day` plays as if it were that day, by someone who
  * has flown twice before, so the day's planet has its own rule and route, Oo has tips to give, and
  * there's a Fix the Fib (without it, it's someone's very first flight). `--flights` more than one goes on with Free Flights, and
- * `--table` plays Lie to the Table after them, with that many people. `--still` turns Reduce Motion on,
+ * `--table` plays Lie to the Table after them, with that many people. `--text` grows its text, as an
+ * iPhone set to larger text does (the game lets it grow by a quarter at most). `--still` turns Reduce Motion on,
  * and the pictures go in <folder>/shots. It needs Playwright and its browser (Claude Code's cloud sessions have both;
  * elsewhere: npm install --no-save playwright, then npx playwright install chromium). It ends with
  * an error if a stop can't be played, or if the page reports a problem.
@@ -35,7 +36,8 @@ const fibs = deck.claims
     const bits = s.fib.say.match(/\[[^\]]*\]/g).map((x) => x.slice(1, -1));
     return { ...s, bits: bits.map((x) => x.split("|")[0]), bent: bits.findIndex((x) => x.includes("|")) };
   });
-const shots = join(folder, "shots", [day ?? "first", option("size", "")].filter(Boolean).join("-"));
+const text = option("text", "");
+const shots = join(folder, "shots", [day ?? "first", option("size", ""), text].filter(Boolean).join("-"));
 mkdirSync(shots, { recursive: true });
 
 const browser = await chromium.launch();
@@ -149,7 +151,7 @@ function onScreen(text) {
   return null;
 }
 /** The room an iPhone of that size keeps at its top and bottom: one with a Home button, or without. */
-const room = height < 700 ? "?top=20&bottom=0" : "?top=59&bottom=34";
+const room = (height < 700 ? "?top=20&bottom=0" : "?top=59&bottom=34") + (text && `&text=${text}`);
 /** The button once a story has been told. */
 const DONE = /FLY ON|LAND IT|\bLAND\b|FLY TO THE BIG ONE/;
 const landed = (text) => text.includes("WHAT YOU FLEW PAST");

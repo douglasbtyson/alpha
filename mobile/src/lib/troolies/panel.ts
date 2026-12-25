@@ -65,6 +65,11 @@ export function cameFrom(card: CameFrom): void {
   from = card;
 }
 
+/** What Oo wears changed while the game was open, and the card with it: it's taller by this much now, and its name as much lower. */
+export function cardGrew(by: number): void {
+  if (from) from = { card: { ...from.card, h: from.card.h + by }, name: { ...from.name, y: from.name.y + by } };
+}
+
 /** `back`: into the card it was opened from; not when you leave it for another page. */
 export function closeTroolies(back = true): void {
   if (!back) from = null;

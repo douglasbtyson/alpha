@@ -228,13 +228,18 @@ export function resumed(p: Progress, mode: Mode, day: string, find: (id: string)
 /**
  * Lands the flights whose every stop was answered but that were left before their landing (the ✕ on
  * the last story, or the iPhone closing the app there): the points, the day and the streak still
- * count. The same progress when there are none. `today`: the day it is now.
+ * count. And a day's flight left partway whose day has passed is given up: what it had earned still
+ * counts, the day doesn't. The same progress when there are none. `today`: the day it is now.
  */
 export function landLeft(p: Progress, find: (id: string) => Story | null, today: string): Progress {
   let next = p;
   for (const mode of ["daily", "free"] as const) {
     const o = next.open[mode];
-    if (!o || !answered(o)) continue;
+    if (!o) continue;
+    if (!answered(o)) {
+      if (mode === "daily" && o.day !== today) next = { ...next, points: next.points + o.score, open: without(next.open, mode) };
+      continue;
+    }
     const run = unpacked(o, find);
     next = run ? afterFlight(next, run, today) : { ...next, open: without(next.open, mode) };
   }

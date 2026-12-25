@@ -243,11 +243,15 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
   useEffect(() => clock.go(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const claim = claims[at];
-  const reply = (side: -1 | 1, dx = 0) => {
+  /** Says whether it was taken as an answer. */
+  const reply = (side: -1 | 1, dx = 0): boolean => {
     // While a joke is up, a tap on a side goes on, like any touch.
-    if (next.current) return goOn();
+    if (next.current) {
+      goOn();
+      return false;
+    }
     const c = claims[atRef.current];
-    if (!c || over.current || Date.now() - went.current < DEAF_MS) return;
+    if (!c || over.current || Date.now() - went.current < DEAF_MS) return false;
     const r = rushAnswer(live.current, c, side === 1);
     live.current = r.run;
     setRun(r.run);
@@ -275,6 +279,7 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
         clock.go();
       }
     });
+    return true;
   };
   const now = useRef({ reply, goOn });
   now.current = { reply, goOn };
@@ -299,8 +304,8 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
       onPanResponderRelease: (_e, g) => {
         if (spent || over.current) return;
         const side = flickSide(g.dx, 0, g.vx, 0);
-        if (side) now.current.reply(side, g.dx);
-        else back();
+        // (Too soon after a joke for anybody to have read it, it isn't taken, and the card comes back.)
+        if (!side || !now.current.reply(side, g.dx)) back();
       },
       onPanResponderTerminate: back,
     });

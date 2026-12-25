@@ -271,13 +271,15 @@ function Hats({ l, still, all, onStart, onLeave }: { l: Layout; still: boolean; 
   const top = l.hud.y + (s ? 6 : 34);
   const gap = 9;
   const w = (l.cw - 36 - gap * 3) / 4;
-  const grid = top + size * 2.5 + (s ? 56 : 84);
+  // (Under what's over them, however many lines that takes with larger text.)
+  const [over, setOver] = useState(0);
+  const grid = top + Math.max(size * 2.5 + (s ? 56 : 84), over + 6);
   const h = Math.min(96, (l.next.y - (s ? 44 : 60) - grid) / 3 - gap, w * 1.12);
   const short = PEOPLE.least - picked.length;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Close l={l} label="Back to the start" onPress={onLeave} />
-      <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left, width: l.cw, top, alignItems: "center", opacity: rise, transform: [{ translateY: from01(rise, 20, 0) }] }}>
+      <Animated.View pointerEvents="none" onLayout={(e) => setOver(Math.round(e.nativeEvent.layout.height))} style={{ position: "absolute", left: l.left, width: l.cw, top, alignItems: "center", opacity: rise, transform: [{ translateY: from01(rise, 20, 0) }] }}>
         <View accessible accessibilityRole="header" accessibilityLabel="Lie to the Table" style={{ alignItems: "center" }}>
           <BigType text="LIE TO" size={size} color={LIE} silent />
           <BigType text="THE TABLE" size={size} color={N.accent} silent />

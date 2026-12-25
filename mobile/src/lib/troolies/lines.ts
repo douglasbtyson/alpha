@@ -19,7 +19,7 @@ export const LINES = {
   /** After "It's troo.", when you knew it. */
   knew: ["Odd, and you knew it.", "Truth is weirder.", "Good instincts.", "Strange, but there it is.", "You can’t make it up.", "Weird world. Good eye.", "Stranger than fiction.", "And you didn’t flinch.", "Reality, showing off.", "It had us going, too.", "Believe it. You did.", "Sounds fake. Isn’t.", "Reality needs an editor.", "You’ve met this planet.", "Tell someone at dinner.", "Nobody would write that.", "File under: wow."],
   /** What Oo swears by when it's asked, true or not. */
-  oath: ["Would I lie to you?", "Cross my goggles.", "Trust the logo.", "99% sure. Ish.", "Look at this face.", "I read it somewhere.", "Pinky swear."],
+  oath: ["Would I lie to you?", "Cross my goggles.", "Trust the logo.", "99% sure. Ish.", "Look at this face.", "I read it online.", "Pinky swear."],
   /** What it says once the claim is answered: its bluff was called, or wasn't, and how to tell a bluff is only ever let slip here; it had told the truth, and was believed, or wasn't. */
   called: ["How did you know? My eyes?", "Caught me peeking, huh?", "I need sunglasses.", "My eyes gave it away?"],
   bluffed: ["Never trust shifty eyes.", "My eyes tried to warn you.", "Next time, watch my eyes.", "I couldn’t even look at you."],

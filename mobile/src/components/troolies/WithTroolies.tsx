@@ -33,27 +33,39 @@ export function WithTroolies({ children }: { children: ReactNode }) {
   // Drawn while it's open and while you fly out of it.
   const [shown, setShown] = useState(open);
   const t = useRef(new Animated.Value(open ? 1 : 0)).current;
+  // Closed while it's still flying in, it goes back the way it came, for as long as it has been coming.
+  const arrived = useRef(open);
+  const since = useRef(0);
 
   useEffect(() => {
     if (open) setShown(true);
     setGameSounds(open);
     if (reduceMotion) {
+      arrived.current = open;
       t.setValue(open ? 1 : 0);
       if (!open) setShown(false);
       return;
     }
+    const early = !open && !arrived.current;
+    const back = early ? Math.max(260, Math.min(FLY.inMs, Date.now() - since.current)) : FLY.outMs;
+    if (open) {
+      arrived.current = false;
+      since.current = Date.now();
+    }
     const move = Animated.timing(t, {
       toValue: open ? 1 : 0,
-      duration: open ? FLY.inMs : FLY.outMs,
+      duration: open ? FLY.inMs : back,
       // (The way out has its own pace, in outAt.)
-      easing: open ? Easing.inOut(Easing.quad) : Easing.linear,
+      easing: open || early ? Easing.inOut(Easing.quad) : Easing.linear,
       useNativeDriver: true,
     });
     move.start(({ finished }) => {
-      if (finished && !open) setShown(false);
+      if (!finished) return;
+      if (open) arrived.current = true;
+      else setShown(false);
     });
     // The game's screen touches down in its card.
-    const down = open ? null : setTimeout(feel.tick, FLY.outMs * FLY.backBy * 0.8);
+    const down = open || early ? null : setTimeout(feel.tick, FLY.outMs * FLY.backBy * 0.8);
     return () => {
       move.stop();
       if (down) clearTimeout(down);
@@ -71,7 +83,7 @@ export function WithTroolies({ children }: { children: ReactNode }) {
     through: t.interpolate({ ...sampled(appScale, 24), extrapolate: "clamp" }),
     game: t.interpolate({ ...sampled(gameOpacity, 24), extrapolate: "clamp" }),
   }));
-  const leaving = shown && !open && !reduceMotion;
+  const leaving = shown && !open && !reduceMotion && arrived.current;
   const out = useMemo(() => {
     if (!leaving) return null;
     const way = wayOut({ w, h });
@@ -100,7 +112,7 @@ export function WithTroolies({ children }: { children: ReactNode }) {
         {children}
       </Animated.View>
       {shown ? (
-        <Animated.View pointerEvents={open ? "auto" : "none"} accessibilityViewIsModal style={[StyleSheet.absoluteFill, out ? out.game : { opacity: curves.game }]}>
+        <Animated.View pointerEvents={open ? "auto" : "none"} accessibilityViewIsModal={open} style={[StyleSheet.absoluteFill, out ? out.game : { opacity: curves.game }]}>
           <Animated.View collapsable={false} style={[StyleSheet.absoluteFill, out?.over]}>
             <Animated.View collapsable={false} style={[StyleSheet.absoluteFill, out?.under]}>
               <Animated.View collapsable={false} style={[StyleSheet.absoluteFill, out?.inside]}>

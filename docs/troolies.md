@@ -306,8 +306,10 @@ was taken back.
 **How they were checked.** Each was researched with web searches and links to the page that settles it.
 Every answer was then checked twice more by someone given only the statement, not the answer; two
 reviewers went through the details of every true story, and what they doubted was fixed or softened; and
-the statements reworded since were checked blind once more. No check contradicted an answer; a few,
-mostly odd news from late 2026, came back as "can't tell". **The checks went by what the searches showed
+the statements reworded since were checked blind once more. So were all 43 Fix the Fib sentences (someone who
+wasn't told picked the same lie in every one) and the 93 questions of The Big One with their newest answers
+(the same answer every time); seven of those were then reworded, only to be clearer, and that wording had no
+check of its own. No check contradicted an answer; a few, mostly odd news from late 2026, came back as "can't tell". **The checks went by what the searches showed
 of each page, and by what the checkers knew: the pages themselves couldn't be opened from the session
 that wrote them.** Ballpark's 48 numbers come from the same checked stories and the notes made then; they
 didn't have a blind check of their own. If someone reports a story as wrong, open its page first.
@@ -495,6 +497,7 @@ node scripts/troolies/preview.mjs <folder> --debug    # the same, held to what a
 node scripts/troolies/robot.mjs <folder>              # plays a whole flight in it, with pictures of every screen
 node scripts/troolies/robot.mjs <folder> --day=2027-01-04 --size=375x667    # as if it were that day, on that size of phone
 node scripts/troolies/robot.mjs <folder> --table=4    # and then a round of Lie to the Table, with four people
+node scripts/troolies/robot.mjs <folder> --text=1.25  # with text as large as an iPhone set to larger text would draw it
 ```
 
 The page is the app's own code, with small stand-ins for the iPhone's parts: no haptics, and Share
@@ -590,6 +593,12 @@ card and the landing lost everything that wasn't needed.
 **A tester of Fix the Fib** tried its first 72 sentences on paper and gave the idea 7 out of 10. The lie was the
 plainest of the bits too often, sat at the end too often, and fell flat when it only changed a number, so 43 were
 kept, and many of those were bent somewhere else.
+
+**Two players looking only for bugs** played it as badly as they could: at random, tapping too soon and twice,
+leaving at the worst moment, with larger text, on screens the size of five iPhones. It never got stuck and never
+miscounted. What they did find is fixed: the day's flight was lost if you left within a second of its last
+answer, an extra tap on "TAP TO GO ON" took the truth bomb, a card in Rush could be left hanging half off, and
+larger text ran under a button here and there.
 
 What the designer said not to do, and it hasn't been done: no clock on a flight, no coins, shop or
 energy, no made-up percentages or pretend rivals, no longer flights, no quiz after the story, no scolding

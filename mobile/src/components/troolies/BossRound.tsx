@@ -503,6 +503,8 @@ const ARMED = { size: 64, apart: 122, up: 30, small: { size: 54, apart: 105, up:
 function Armed({ l, loaded, still, dud, onTake }: { l: RoundProps<Boss>["l"]; loaded: boolean; still: boolean; dud: boolean; onTake(): void }) {
   const { size, apart, up } = l.small ? ARMED.small : ARMED;
   const beat = useFloat(still, 640);
+  // (Like the answers, it takes nothing meant for the screen before it: one tap too many there would give up the last question.)
+  const listening = useListening(280);
   const out = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (dud) glide(out, 1, still ? 1 : ARMED.dudMs, Easing.linear).start();
@@ -513,9 +515,10 @@ function Armed({ l, loaded, still, dud, onTake }: { l: RoundProps<Boss>["l"]; lo
     <>
       <Pressable
         onPress={onTake}
+        disabled={!listening}
         // A flick at the planet does as well as a tap: wherever the finger's lifted, it counts.
         pressRetentionOffset={{ top: 500, left: 260, right: 160, bottom: 60 }}
-        hitSlop={{ top: 12, bottom: 30, left: 14, right: 20 }}
+        hitSlop={{ top: l.small ? 2 : 12, bottom: 30, left: 14, right: 20 }}
         accessibilityRole="button"
         accessibilityLabel={`Throw the truth bomb now instead, for ${SCORE.bomb} points`}
         style={({ pressed }) => ({ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size, transform: [{ scale: pressed ? 1.12 : 1 }] })}

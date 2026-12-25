@@ -5,7 +5,7 @@ import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/line
 import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, plainly, inSeason, isRematch, monthOf, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, type Met } from "../src/lib/troolies/flight";
 import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { bossSpots, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, NOTE, noteSize, PRINT, SHOT, wordWidth } from "../src/lib/troolies/layout";
-import { FLY, appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
+import { FLY, appOpacity, appScale, cameFrom, cardGrew, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, titleAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
 import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
 import { EMPTY, afterFlight, afterRush, afterStop, givenUp, gridOf, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen, type Progress } from "../src/lib/troolies/progress";
 import { answerText, askText, commas, dareOf, flightText, rushText } from "../src/lib/troolies/share";
@@ -707,9 +707,13 @@ describe("what Troolies keeps", () => {
     expect(landLeft(p, find, "2027-01-06")).toBe(p);
     // One of its stories gone in an update: it's let go.
     expect(landLeft(left, () => null, "2027-01-06")).toEqual(EMPTY);
-    // One still under way stays as it is.
-    const half = withOpen(EMPTY, { ...r, at: 3, marks: r.marks.slice(0, 3) });
-    expect(landLeft(half, find, "2027-01-06")).toBe(half);
+    // One still under way stays as it is on its day. After that it's given up: what it had earned counts, the day doesn't.
+    const half = withOpen(EMPTY, { ...r, at: 3, marks: r.marks.slice(0, 3), score: 450 });
+    expect(landLeft(half, find, "2027-01-05")).toBe(half);
+    expect(landLeft(half, find, "2027-01-06")).toEqual({ ...EMPTY, points: 450 });
+    // (A free flight has no day: it waits.)
+    const free = withOpen(EMPTY, { ...r, mode: "free", at: 3, marks: r.marks.slice(0, 3), score: 450 });
+    expect(landLeft(free, find, "2027-01-06")).toBe(free);
   });
   it("ranks by points over time", () => {
     expect(rankOf(0)).toMatchObject({ name: "Rookie", next: "Eyebrow Raiser", share: 0 });
@@ -734,7 +738,7 @@ describe("what Troolies keeps", () => {
     expect(askText(trio)).toMatch(/\n1\. .*\n2\. .*\n3\. .*\n/);
     // One a friend may never have heard of starts by saying what it is.
     expect(askText({ ...trio, title: "The heist", setup: undefined })).toContain("The heist: two of these are true and one’s a lie.");
-    expect(askText({ ...trio, title: "The heist", setup: "Somebody took a truck." })).toContain("The heist. Somebody took a truck. Two of these are true and one’s a lie.");
+    for (const setup of ["Somebody took a truck.", "Somebody took a truck"]) expect(askText({ ...trio, title: "The heist", setup })).toContain("The heist. Somebody took a truck. Two of these are true and one’s a lie.");
     expect(answerText(trio)).toContain(`The lie is number ${trio.says.findIndex((x) => x.lie) + 1}.`);
     // The Big One goes out as its best question, asked so that it stands on its own, and the answer says why.
     const real = BUILT_IN.bosses.find((s) => s.id === "eight-spiders-a-year")!;
@@ -1214,6 +1218,22 @@ describe("flying into Troolies and back out", () => {
       expect(drawn(0, o.top, u).y).toBeLessThanOrEqual(mid.y - (card.h / 2) * o.behind + 0.5);
       expect(drawn(0, screen.h - o.bottom, u).y).toBeGreaterThanOrEqual(mid.y + (card.h / 2) * o.behind - 0.5);
     }
+  });
+  it("lands on the card as it is by then, when Oo changed hats and it grew", () => {
+    const screen = { w: 393, h: 852 };
+    openTroolies();
+    cardGrew(33);
+    expect(wayOut(screen).card).toBeNull();
+    cameFrom({ card: { x: 32, y: 600, w: 329, h: 158 }, name: { y: 622, size: 43.7 } });
+    titleAt({ y: 118, size: 52 });
+    const before = wayOut(screen);
+    cardGrew(33);
+    const after = wayOut(screen);
+    expect(after.card).toEqual({ x: 32, y: 600, w: 329, h: 191 });
+    expect(after.y - before.y).toBeCloseTo(33, 6);
+    titleAt(null);
+    closeTroolies(false);
+    expect(wayOut(screen).card).toBeNull();
   });
   it("goes off into the distance when there's no card to go back into, or you leave from a flight", () => {
     const screen = { w: 375, h: 667 };

@@ -213,7 +213,9 @@ export function Reveal({
     );
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const headH = l.small ? 88 : 114;
+  // (Words that need more lines than there's room for, with larger text say, push the glass down rather than run onto it.)
+  const [headed, setHeaded] = useState(0);
+  const headH = Math.max(l.small ? 88 : 114, headed + 6);
   const top = l.route + (l.small ? 10 : 18);
   const color = ok ? WON : LOST;
   const glass = ok ? GLASS.won : GLASS.lost;
@@ -245,6 +247,8 @@ export function Reveal({
   if (!open) kept.current = best;
   const shot = open ? Math.min(kept.current, fits(true).h) : best;
   const lead = useRolling(Math.max(0, shot - punchH - SHOT.fade), still || !told, FOLD_MS);
+  // How tall the glass is once everything's on it; what doesn't fit scrolls.
+  const card = Math.min(kept.current + restH, most);
   const tall = measured && shot + restH > most + 1 && (open || smallest);
   now.current.tall = tall;
   // (Just folded shut, it's still as tall as it was until it's measured again: nothing to judge by.)
@@ -287,7 +291,7 @@ export function Reveal({
   return (
     <View style={StyleSheet.absoluteFill} {...flick.panHandlers}>
       <View pointerEvents="box-none" style={{ position: "absolute", zIndex: 1, left: l.left + 20, width: l.cw - 40, top, height: headH, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <View pointerEvents="none" style={{ flexShrink: 1 }}>
+        <View pointerEvents="none" onLayout={(e) => setHeaded(Math.round(e.nativeEvent.layout.height))} style={{ flexShrink: 1 }}>
           <Animated.View style={[{ alignSelf: "flex-start" }, shift.stamp]}>
             <BigType text={stamp} size={size} color={color} />
           </Animated.View>
@@ -329,8 +333,8 @@ export function Reveal({
                 ok={ok}
                 w={w}
                 h={kept.current}
-                whole={kept.current + restH}
-                clear={{ from: aboutH || 10, first: kept.current + restH - FOOT - punchH - 10, rest: shot - punchH - 10 }}
+                whole={card}
+                clear={{ from: aboutH || 10, first: card - FOOT - punchH - 10, rest: shot - punchH - 10 }}
                 light={((aboutH || 10) + kept.current - punchH - 10) / 2}
                 still={still}
                 tale={tale}

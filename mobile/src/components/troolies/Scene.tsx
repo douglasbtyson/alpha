@@ -175,7 +175,8 @@ function Things({ story, color, w, clear, still, tale }: { story: Story; color: 
   const letter = (size: number) => [{ fontSize: size * 0.84, lineHeight: size, textAlign: "center" as const }, girth(story)];
   const at = (y: Animated.AnimatedInterpolation<number>, x: number) => [{ translateX: x }, { translateY: y }];
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { left: w / 2, width: 0 }]}>
+    // (Only a drawing: VoiceOver goes straight to the words.)
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { left: w / 2, width: 0 }]}>
       {story.props?.map((emoji, i) => (i < PROPS.length ? <Prop key={i} emoji={emoji} i={i} flip={seedOfId(story.id) % 2 ? 1 : -1} big={big} w={w} first={first} rest={rest} still={still} tale={tale} /> : null))}
       {(story.props?.length ? [] : afar).map((a, i) => {
         const size = big * a.size;

@@ -7,7 +7,8 @@
  * colors, gradients, shadows and transforms), every animated one is held to what the iPhone's
  * animation thread can run, and glowing text has to have room for its glow (iOS draws text only
  * inside its own box). Each thing found is reported once in the console, where robot.mjs counts it as
- * a problem.
+ * a problem. And `?text=1.25` after the page's address grows its text as the iPhone's own text size
+ * would, each as far as it lets itself be grown.
  */
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -15,7 +16,7 @@ import { join } from "node:path";
 
 /** Added to the preview's "react-native": the same parts, each looking at its style first. */
 export const IPHONE_RULES = `
-  import { createElement } from "react";
+  import { createContext, createElement, useContext } from "react";
   import { Animated as WebAnimated, Pressable as WebPressable, ScrollView as WebScrollView, StyleSheet as Sheet, Text as WebText, View as WebView } from "react-native-web-itself";
   import KNOWN from "react-native-for-ios/Libraries/Components/View/ReactNativeStyleAttributes";
   const ANIMATES = new Set(["opacity", "transform", "zIndex", "borderRadius", "backgroundColor", "borderColor"]);
@@ -72,7 +73,21 @@ export const IPHONE_RULES = `
     }
   };
   const watched = (Of, animated, text) => (props) => { look(typeof props.style === "function" ? props.style({ pressed: false }) : props.style, animated, text); if (props.contentContainerStyle) look(props.contentContainerStyle, animated); return createElement(Of, props); };
-  export const View = watched(WebView), Text = watched(WebText, false, true), Pressable = watched(WebPressable), ScrollView = watched(WebScrollView);
+  const GROWN = Number(new URLSearchParams(location.search).get("text")) || 1;
+  const Around = createContext(null);
+  /** Text as big as the person's text size has it. Text inside other text grows with it, unless it says otherwise. */
+  const GrownText = (props) => {
+    const around = useContext(Around);
+    const { allowFontScaling, maxFontSizeMultiplier: most, style } = props;
+    if (GROWN === 1) return createElement(WebText, props);
+    const own = allowFontScaling === false ? 1 : most > 0 ? Math.min(GROWN, most) : GROWN;
+    const by = around !== null && allowFontScaling === undefined && most === undefined ? around : own;
+    const flat = { ...Sheet.flatten(style) };
+    if (typeof flat.fontSize === "number" || around === null) flat.fontSize = (flat.fontSize ?? 14) * by;
+    for (const key of ["lineHeight", "letterSpacing"]) if (typeof flat[key] === "number") flat[key] *= by;
+    return createElement(Around.Provider, { value: by }, createElement(WebText, { ...props, style: flat }));
+  };
+  export const View = watched(WebView), Text = watched(GrownText, false, true), Pressable = watched(WebPressable), ScrollView = watched(WebScrollView);
   export const Animated = { ...WebAnimated, View: watched(WebAnimated.View, true), Text: watched(WebAnimated.Text, true, true) };`;
 
 /** Lets the preview use React Native's own files: their types taken out, and told they're on iOS. */

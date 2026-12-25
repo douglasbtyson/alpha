@@ -1,11 +1,11 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View, type HostInstance, type StyleProp, type ViewStyle } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { useSettings } from "../../lib/settings";
 import { seeded } from "../../lib/stars";
 import { dayOf } from "../../lib/troolies/flight";
-import { cameFrom, openTroolies } from "../../lib/troolies/panel";
+import { cameFrom, cardGrew, openTroolies } from "../../lib/troolies/panel";
 import { streakNow } from "../../lib/troolies/progress";
 import { useProgress } from "../../lib/troolies/store";
 import { commas } from "../../lib/troolies/share";
@@ -41,6 +41,11 @@ export function TrooliesCard({ style }: { style?: StyleProp<ViewStyle> }) {
   const size = w ? Math.min(46, (w - 36) / (titleWidth(100) / 100)) : 0;
   // Room over Oo for its hat.
   const over = Math.max(20, 9 + upOf(useWorn()) * size * 0.94 - ooDown(size));
+  const was = useRef(over);
+  useEffect(() => {
+    if (over !== was.current) cardGrew(over - was.current);
+    was.current = over;
+  }, [over]);
   const stars = useMemo(() => STARS.map((s, i) => <View key={i} style={{ position: "absolute", left: `${s.x * 100}%`, top: `${s.y * 100}%`, width: s.size, height: s.size, borderRadius: 2, backgroundColor: withAlpha("#ffffff", s.alpha) }} />), []);
   return (
     <Pressable
