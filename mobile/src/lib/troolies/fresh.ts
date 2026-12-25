@@ -34,7 +34,8 @@ function told(d: Record<string, unknown>) {
   const name = line(src?.name, 40);
   const url = text(src?.url, 600);
   if (!id || !topic || !punch || !story || !name || !url || !/^https:\/\//.test(url)) return null;
-  return { id, topic, punch, story, emoji: text(d.emoji, 12) ?? "🛰️", source: { name, url }, fresh: true as const };
+  const props = (Array.isArray(d.props) ? d.props : []).map((p) => text(p, 12)).filter((p): p is string => p !== null);
+  return { id, topic, punch, story, emoji: text(d.emoji, 12) ?? "🛰️", ...(props.length >= 2 ? { props: props.slice(0, 3) } : {}), source: { name, url }, fresh: true as const };
 }
 
 /** The week's stories as the server sent them, or as they were kept. Anything that isn't a whole story is left out. */

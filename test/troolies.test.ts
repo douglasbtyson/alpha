@@ -191,6 +191,15 @@ describe("Troolies' stories of the week", () => {
     expect(cleanWeek({ claims: [claim({ emoji: "👩‍🚀" })] }, ledger, "2026-12-24").claims[0]!.emoji).toBe("👩‍🚀");
   });
 
+  it("keeps two or three emoji for the scene around a story's own, and none when what's left is too few", () => {
+    const props = (raw: unknown) => cleanWeek({ claims: [claim({ props: raw })] }, ledger, "2026-12-24").claims[0]!.props;
+    expect(props(["🍾", "🚽", "💤"])).toEqual(["🍾", "🚽", "💤"]);
+    expect(props(["🍾", " 🚽 ", "🍾", "🦝", "🇺🇸", "a bottle", "🧑‍🚀", "💤"])).toEqual(["🍾", "🚽", "🧑‍🚀"]); // Its own, repeats, flags and words go; three at most.
+    expect(props(["🍾", "🦝"])).toBeUndefined();
+    expect(props(null)).toBeUndefined();
+    expect(props(undefined)).toBeUndefined();
+  });
+
   it("names a story by its day and first real words", () => {
     expect(weekId("The Louvre jewel heist", "2026-12-24")).toBe("w-20261224-louvre-jewel-heist");
     expect(weekId("🦝 !!", "2026-12-24")).toBe("w-20261224-story");

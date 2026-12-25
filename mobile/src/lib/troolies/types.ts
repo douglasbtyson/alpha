@@ -20,6 +20,8 @@ interface Told {
   id: string;
   /** One emoji that pictures it. */
   emoji: string;
+  /** Up to three more that show how it really went, around it in the picture its answer opens on (Scene.tsx). They give it away, so they're never shown before. */
+  props?: readonly string[];
   topic: Topic;
   /** How much wider than it is its emoji is drawn, when that's what the story is about. */
   wide?: number;

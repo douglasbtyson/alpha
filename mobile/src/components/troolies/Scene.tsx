@@ -118,7 +118,49 @@ function Space({ w, h, light, glow, still, seed }: { w: number; h: number; light
   );
 }
 
-/** What floats in a scene: the story's emoji, up close, bouncing in with a burst, and small ones far behind it. */
+/**
+ * Where a scene's props stand around its emoji: how far to the side (shares of the picture's width),
+ * how far down (shares of the emoji's size) at first, with the whole card to stand in, and at rest,
+ * and how big (shares of the emoji's size) and how they lean (degrees).
+ */
+const PROPS = [
+  { x: 0.3, y: 0.36, rest: 0.18, size: 0.62, turn: 9 },
+  { x: -0.3, y: 0.18, rest: 0.08, size: 0.62, turn: -10 },
+  { x: 0.23, y: -0.62, rest: -0.4, size: 0.44, turn: 14 },
+] as const;
+
+/** One of a scene's props: it pops out from behind the emoji to its place, and floats there. */
+function Prop({ emoji, i, flip, big, w, first, rest, still, tale }: { emoji: string; i: number; flip: 1 | -1; big: number; w: number; first: { y: number; s: number }; rest: { y: number; s: number }; still: boolean; tale: Animated.Value }) {
+  const out = useRef(new Animated.Value(still ? 1 : 0)).current;
+  const float = useFloat(still, 2300 + i * 500);
+  useEffect(() => {
+    if (!still) bounce(out, 1, 5.5, 90, SHOT.popMs + 170 + i * 110).start();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const at = PROPS[i]!;
+  const size = big * at.size;
+  const x = at.x * w * flip;
+  return (
+    <Animated.View
+      style={{
+        position: "absolute",
+        left: -size,
+        top: -size,
+        width: size * 2,
+        height: size * 2,
+        alignItems: "center",
+        justifyContent: "center",
+        opacity: out.interpolate({ inputRange: [0, 0.2], outputRange: [0, 1], extrapolate: "clamp" }),
+        transform: [{ translateX: from01(out, 0, x) }, { translateY: from01(tale, first.y + at.y * big * first.s, rest.y + at.rest * big * rest.s) }, { translateY: from01(float, -3, 3) }, { rotate: `${at.turn * flip}deg` }, { scale: Animated.multiply(out, from01(tale, first.s, rest.s)) }],
+      }}
+    >
+      <Text allowFontScaling={false} style={{ fontSize: size * 0.84, lineHeight: size, textAlign: "center" }}>
+        {emoji}
+      </Text>
+    </Animated.View>
+  );
+}
+
+/** What floats in a scene: the story's emoji, up close, bouncing in with a burst, with its props popping out from behind it, or with none, small ones far behind it. */
 function Things({ story, color, w, clear, still, tale }: { story: Story; color: string; w: number; clear: { from: number; first: number; rest: number }; still: boolean; tale: Animated.Value }) {
   const later = useLater();
   const pop = useRef(new Animated.Value(still ? 1 : 0)).current;
@@ -144,7 +186,8 @@ function Things({ story, color, w, clear, still, tale }: { story: Story; color: 
   const at = (y: Animated.AnimatedInterpolation<number>, x: number) => [{ translateX: x }, { translateY: y }];
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { left: w / 2, width: 0 }]}>
-      {afar.map((a, i) => {
+      {story.props?.map((emoji, i) => (i < PROPS.length ? <Prop key={i} emoji={emoji} i={i} flip={seedOfId(story.id) % 2 ? 1 : -1} big={big} w={w} first={first} rest={rest} still={still} tale={tale} /> : null))}
+      {(story.props?.length ? [] : afar).map((a, i) => {
         const size = big * a.size;
         const y = (spot: { y: number; s: number }) => spot.y + a.y * big * Math.max(0.7, spot.s);
         return (

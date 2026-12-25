@@ -54,6 +54,8 @@ export const TOPICS = ["ai", "photos", "space", "nature", "science", "tech", "mo
 interface WeekStory {
   id: string;
   emoji: string;
+  /** Two or three more that show how it really went, around it in the picture its answer opens on. */
+  props?: string[];
   topic: (typeof TOPICS)[number];
   level: 1 | 2 | 3;
   /** The bold line once it's revealed. */
@@ -94,6 +96,10 @@ export const TROOLIES_TOOL = "list_rounds";
 export const CHECK_TOOL = "give_verdicts";
 
 const emoji = z.string().describe('One emoji that pictures what it\'s about, never how it ends (no 🚫, and no 🤖 on a video that turns out to be AI\'s): "🦝", "🚀". Just the emoji.');
+const props = z
+  .array(z.string())
+  .nullish()
+  .describe('Two or three more emoji that show how it really went, drawn around the first one once the answer is out, so these may give it away: for the raccoon that broke into a liquor store, "🍾", "🚽", "💤". Each one emoji, none twice, no flags, nothing violent.');
 const topic = z.enum(TOPICS).describe('What it\'s about. "photos" is for pictures and videos, "nature" for animals, weather and Earth, "culture" for movies, music and sports, "money" for brands, shopping and scams.');
 const level = z.number().describe("1: most people get it right. 2: a coin flip. 3: fools most people. Mostly 2 and 3.");
 const punch = z
@@ -120,6 +126,7 @@ const ClaimInput = z.object({
   punch,
   story,
   emoji,
+  props,
   topic,
   level,
   source_name: sourceName,
@@ -143,6 +150,7 @@ const TrioInput = z.object({
   punch,
   story,
   emoji,
+  props,
   topic,
   level,
   source_name: sourceName,
@@ -244,10 +252,21 @@ const fit = (raw: string | undefined, most: number): string | null => {
   return s && [...s].length <= most ? s : null;
 };
 
+/** Is it exactly one emoji? */
+function isEmoji(s: string): boolean {
+  return [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(s)].length === 1 && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(s);
+}
+
 /** Exactly one emoji, or a satellite. */
 function oneEmoji(raw: string | undefined): string {
-  const parts = [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment((raw ?? "").trim())].map((s) => s.segment);
-  return parts.length === 1 && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(parts[0]!) ? parts[0]! : "🛰️";
+  const s = (raw ?? "").trim();
+  return isEmoji(s) ? s : "🛰️";
+}
+
+/** Two or three emoji to stand around a story's own, or none: each one emoji, none twice, and no flags (they're letters on some screens). */
+function propsOf(raw: readonly string[] | null | undefined, own: string): string[] | null {
+  const good = [...new Set((raw ?? []).map((s) => s.trim()))].filter((s) => s !== own && isEmoji(s) && !/\p{Regional_Indicator}/u.test(s));
+  return good.length >= 2 ? good.slice(0, 3) : null;
 }
 
 /** What a story is known by: "w-20261224-raccoon-liquor-store". */
@@ -279,7 +298,9 @@ export function cleanWeek(input: unknown, ledger: Pick<UrlLedger, "has">, day: s
     if (!punchLine || !storyLine || !name || !/^https:\/\//i.test(url) || !ledger.has(url) || taken.has(key(by)) || ids.has(id)) return null;
     ids.add(id);
     taken.add(key(by));
-    return { id, emoji: oneEmoji(r.emoji), topic: r.topic, level: levelOf(r.level), punch: punchLine, story: storyLine, source: { name, url } };
+    const own = oneEmoji(r.emoji);
+    const around = propsOf(r.props, own);
+    return { id, emoji: own, ...(around ? { props: around } : {}), topic: r.topic, level: levelOf(r.level), punch: punchLine, story: storyLine, source: { name, url } };
   };
   const claims: WeekClaim[] = [];
   for (const r of each(lists.claims, ClaimInput)) {
@@ -398,8 +419,8 @@ export function demoWeek(day: string): Week {
   const nasa = { name: "NASA", url: "https://science.nasa.gov/venus/venus-facts/" };
   return {
     claims: [
-      { id: weekId("sample venus day", day), say: "On Venus, a day lasts longer than a year.", troo: true, emoji: "🪐", topic: "space", level: 2, punch: "Worst Monday in the solar system.", story: "Venus takes 243 Earth days to turn once, and only 225 to go around the Sun. (Sample story: demo mode.)", source: nasa },
-      { id: weekId("sample hottest mercury", day), say: "Mercury is the hottest planet, since it's closest to the Sun.", troo: false, trick: "half", emoji: "🔥", topic: "space", level: 3, punch: "Venus wins, thanks to a thick blanket.", story: "Mercury is closest, but Venus traps its heat under thick clouds and stays about 900 degrees Fahrenheit. (Sample story: demo mode.)", source: nasa },
+      { id: weekId("sample venus day", day), say: "On Venus, a day lasts longer than a year.", troo: true, emoji: "🪐", props: ["🐌", "☀️", "📅"], topic: "space", level: 2, punch: "Worst Monday in the solar system.", story: "Venus takes 243 Earth days to turn once, and only 225 to go around the Sun. (Sample story: demo mode.)", source: nasa },
+      { id: weekId("sample hottest mercury", day), say: "Mercury is the hottest planet, since it's closest to the Sun.", troo: false, trick: "half", emoji: "🔥", props: ["🥵", "☁️", "🏆"], topic: "space", level: 3, punch: "Venus wins, thanks to a thick blanket.", story: "Mercury is closest, but Venus traps its heat under thick clouds and stays about 900 degrees Fahrenheit. (Sample story: demo mode.)", source: nasa },
     ],
     trios: [
       {
@@ -412,6 +433,7 @@ export function demoWeek(day: string): Week {
         ],
         trick: "madeup",
         emoji: "🌋",
+        props: ["🌧️", "🔭", "🤷"],
         topic: "space",
         level: 2,
         punch: "No moons at all.",

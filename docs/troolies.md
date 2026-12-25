@@ -84,8 +84,13 @@ cost and with no Claude (`src/server/troolies-pictures.ts`, `GET /api/troolies/p
 `data/troolies-pictures.json`). Logos, icons, stand-ins and the one share card some sites put on every page
 ("og-image.png") don't count as photos, and neither does anything small. Reading them has been tried on the few
 real pages the building session could reach (nodejs.org, pypi.org, ubuntu.com), not yet on the stories' own; a
-site that turns robots away gives none. With no photo, no server or no connection, the game draws the scene itself: the story's emoji, big,
-floating in front of slowly turning beams, in gold light when you got it and violet when it got you.
+site that turns robots away gives none.
+
+**With no photo, the game draws the scene itself**, and lets it tell the joke: the story's emoji, big, floating in
+front of slowly turning beams (gold light when you got it, violet when it got you), with two or three more popping
+out from behind it that show how it really went. The bear gets a helmet and a medal, the banana a strip of tape and
+somebody's grin (`props` on every story in `deck.json`; `PROPS` in `Scene.tsx`). They give the answer away, so
+nothing shows them before it.
 
 **The gold star.** You carry one star a flight (two on Saturn), for the Troo or Lie you're surest of: put
 it on before you answer. Right pays 400 more, and it grows with every one you hold it past (700, 1,000,
@@ -310,7 +315,8 @@ lies with the same care for detail as the true ones, and keep them certainly wro
 answers have to be believable**: they were jokes for a while (a chess machine run by "magnets and a monkey"),
 and a joke is never the answer. Now they're things that could well have happened, though they didn't:
 always tapping the odd one is right a third of the time, and a gut feeling about two times out of three. **So can its picture**: the emoji in the bubble shows what the
-story is about, never how it ends (no 🚫, and no 🤖 on a video that turns out to be AI's).
+story is about, never how it ends (no 🚫, and no 🤖 on a video that turns out to be AI's). How it ends is what its
+`props` are for.
 
 **Neither a gut feeling nor its opposite wins.** For a while, anything that sounded nuts was troo and anything
 everybody knows was a lie, and a player who noticed got 22 of 23 right. So 37 stories were turned around. Eighteen
@@ -327,7 +333,7 @@ most that gives none of the three away ("Reporters let an AI run a vending machi
 Troo or Lie: "Oo made that up", it says after it, so the game never says people fell for it.
 
 **To add stories**, put new ones at the **end** of their list in `deck.json`, one to a line, in the
-form `types.ts` describes (a Troo or Lie with its `flip`). The first time through, the days' flights take the stories in the order of
+form `types.ts` describes (a Troo or Lie with its `flip`, every story with its `props`). The first time through, the days' flights take the stories in the order of
 the list, so adding at the end leaves the days already dealt as they were; put one in the middle, and
 two people with different versions of the app get different flights. `months` keeps a story to its time of
 year (once Christmas is over it's January: `monthOf`). `mobile/test/troolies-deck.test.ts` checks the format, that every line fits its place on a small
@@ -374,7 +380,8 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
   to give each of a trio's true statements its own `note`, and a trio about something people may have missed a
   line that says what it is (checked like the rest; one that doesn't hold up is left out, and the round stays).
   It's also told that a gut feeling shouldn't win, so some lies are as wild as the wildest true ones; a lie it
-  wrote itself comes marked (`ours`), and the game owns up to it on the card.
+  wrote itself comes marked (`ours`), and the game owns up to it on the card. It picks each story's `props` too;
+  without at least two good ones, the scene has only the story's emoji.
 - **What it costs**: up to about 12 cents a look-up, nearly all of it searches (a cent each, at most 5
   and then 7), at most once every `TROONOOZ_TROOLIES_HOURS` (20; `0` turns it off), and only while
   someone plays: when the game is opened, and when HQ is opened within three days of a game. One

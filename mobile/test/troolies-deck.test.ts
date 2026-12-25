@@ -34,6 +34,9 @@ describe("Troolies' built-in stories", () => {
     const pictures = (t: string) => [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(t)].length;
     expect(broken((s) => pictures(s.emoji) !== 1 || !/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(s.emoji))).toEqual([]);
     expect(broken((s) => !TOPIC_IDS.includes(s.topic))).toEqual([]);
+    // The scene its answer opens on: two or three more, each one emoji, none twice, and no flags (letters on some screens).
+    expect(broken((s) => !s.props || s.props.length < 2 || s.props.length > 3 || new Set([s.emoji, ...s.props]).size !== s.props.length + 1)).toEqual([]);
+    expect(broken((s) => s.props!.some((p) => pictures(p) !== 1 || !/\p{Extended_Pictographic}/u.test(p) || /\p{Regional_Indicator}/u.test(p)))).toEqual([]);
     expect(broken((s) => !/^https:\/\/[^\s]+\.[^\s]+/.test(s.source.url))).toEqual([]);
     expect(broken((s) => s.months && (!s.months.length || s.months.some((m) => m < 1 || m > 12)))).toEqual([]);
   });

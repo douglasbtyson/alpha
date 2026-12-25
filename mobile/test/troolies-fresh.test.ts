@@ -57,6 +57,14 @@ describe("Troolies' stories from the server", () => {
     expect([...got.claims, ...got.trios].map((s) => s.ours)).toEqual([true, undefined, undefined, true, undefined]);
   });
 
+  it("hears what stands around a story's emoji on its answer, three at most, and does without when there's only one", () => {
+    const props = (raw: unknown) => parseFresh({ claims: [bare("a", { props: raw })] }).claims[0]!.props;
+    expect(demoWeek("2026-12-24").claims.map((c) => c.props)).toEqual(parseFresh(demoWeek("2026-12-24")).claims.map((c) => c.props));
+    expect(props(["🍾", "🚽", "💤", "🎂"])).toEqual(["🍾", "🚽", "💤"]);
+    expect(props(["🍾", 4, null, "🚽"])).toEqual(["🍾", "🚽"]);
+    for (const none of [["🍾"], [], "🍾", undefined, { 0: "🍾" }]) expect(props(none)).toBeUndefined();
+  });
+
   it("sets its lines with a typesetter's quotes", () => {
     expect(curly(`"Wait," she said, "that's the '80s one."`)).toBe("“Wait,” she said, “that’s the ’80s one.”");
     expect(curly(`He called it "the 'good' one" (it's "fine").`)).toBe("He called it “the ‘good’ one” (it’s “fine”).");
