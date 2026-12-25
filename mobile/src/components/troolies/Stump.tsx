@@ -4,12 +4,12 @@ import { answerText, askText } from "../../lib/troolies/share";
 import type { Story } from "../../lib/troolies/types";
 import { feel } from "./feel";
 
-/** The stories a friend has been asked about since the app was opened: next, they get the answer. */
+/** The stories a friend has been asked about since the app was opened, and not told yet: next, they get the answer. */
 const asked = new Set<string>();
 
 /**
  * "Stump a friend": the story as a question, without its answer. Once it has gone out, the button sends
- * the answer, for when they've guessed.
+ * the answer, for when they've guessed; and after that it's ready for the next friend.
  */
 export function Stump({ story, style, word, max }: { story: Story; style?: StyleProp<ViewStyle>; word: StyleProp<TextStyle>; /** How much larger text may get. */ max: number }) {
   const [out, setOut] = useState(asked.has(story.id));
@@ -17,8 +17,9 @@ export function Stump({ story, style, word, max }: { story: Story; style?: Style
     feel.tap();
     const sent = await Share.share({ message: out ? answerText(story) : askText(story) }).catch(() => null);
     if (!sent || sent.action === Share.dismissedAction) return;
-    asked.add(story.id);
-    setOut(true);
+    if (out) asked.delete(story.id);
+    else asked.add(story.id);
+    setOut(!out);
   };
   return (
     <Pressable

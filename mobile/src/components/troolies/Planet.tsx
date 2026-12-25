@@ -141,11 +141,11 @@ export function SmallPlanet({ id, size }: { id: PlanetId; size: number }) {
 
 /**
  * A planet with a ring, turning slowly: today's flight, on the title screen. Its little moons ride the
- * ring, one for each stop, passing behind it and in front again; the one your gold star was right on
- * (`star`) is that star. `skin`: the day's own. Placed with our own math and drawn flat, like
+ * ring, one for each stop, passing behind it and in front again; the ones your gold stars were right on
+ * (`stars`) are those stars. `skin`: the day's own. Placed with our own math and drawn flat, like
  * everything on the 3D tree.
  */
-export function Planet({ size, skin, moons = [], star = null, still, children }: { size: number; skin: Skin; moons?: string[]; star?: number | null; still: boolean; children?: ReactNode }) {
+export function Planet({ size, skin, moons = [], stars = [], still, children }: { size: number; skin: Skin; moons?: string[]; stars?: readonly number[]; still: boolean; children?: ReactNode }) {
   const { color, ring, marks, glow = 1, band: wide = 1 } = skin;
   const turn = useTurn(still, 46_000);
   const spin = useTurn(still, 30_000);
@@ -194,7 +194,7 @@ export function Planet({ size, skin, moons = [], star = null, still, children }:
       <View pointerEvents="none" style={{ position: "absolute", left: size / 2, top: size / 2, width: 0, height: 0, transform: [{ rotate: `${RING.lean}deg` }] }}>
         {orbits.map((o, i) => {
           const place = { opacity: o.opacity, transform: [{ translateX: o.x }, { translateY: o.y }, { scale: o.scale }] };
-          return i === star ? (
+          return stars.includes(i) ? (
             <Animated.View key={i} style={[{ position: "absolute", left: -10, top: -10 }, place]}>
               <GoldStar size={20} />
             </Animated.View>

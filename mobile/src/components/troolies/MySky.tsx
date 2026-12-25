@@ -23,9 +23,9 @@ const REST_MS = 4500;
 
 interface Star {
   story: Story;
-  /** Uncovered, and whether it was right more often than not. */
+  /** Uncovered, and whether it was right more often than not: null when it was only told at the table. */
   met: boolean;
-  ok: boolean;
+  ok: boolean | null;
   corner: { lon: number; lat: number };
   spot: { u: number; v: number };
 }
@@ -38,7 +38,7 @@ export function cornersOf(stories: readonly Story[], met: Progress["met"]): { to
     const mine = stories.filter((s) => s.topic === topic).sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9) || (a.id < b.id ? -1 : 1));
     const stars = mine.map((story, i) => {
       const m = met[story.id];
-      return { story, met: Boolean(m), ok: Boolean(m && m.ok * 2 >= m.n), corner, spot: starSpot(i, mine.length) };
+      return { story, met: Boolean(m), ok: m?.n ? m.ok * 2 >= m.n : null, corner, spot: starSpot(i, mine.length) };
     });
     return { topic, stars, lit: stars.filter((s) => s.met).length };
   });
@@ -329,14 +329,14 @@ function Corner({ topic, stars, lit, R, turn, picked, named }: { topic: Topic; s
         return <View key={`${a}-${b}`} style={{ position: "absolute", left: c + ((p.u + q.u) / 2) * R - long / 2, top: c - ((p.v + q.v) / 2) * R - 0.6, width: long, height: 1.2, backgroundColor: withAlpha(full ? GOLD : "#c4b5fd", 0.5), transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }] }} />;
       })}
       {stars.map((s) => {
-        const size = s.met ? (s.ok ? 7.5 : 6.5) : 3;
-        const color = !s.met ? withAlpha("#c7d2fe", 0.55) : s.ok ? (full ? "#fff3c4" : "#ffffff") : MISSED;
+        const size = s.met ? (s.ok === false ? 6.5 : 7.5) : 3;
+        const color = !s.met ? withAlpha("#c7d2fe", 0.55) : s.ok === false ? MISSED : full ? "#fff3c4" : "#ffffff";
         const x = c + s.spot.u * R;
         const y = c - s.spot.v * R;
         const me = picked === s.story.id;
         return (
           <View key={s.story.id} style={{ position: "absolute", left: x - 9, top: y - 9, width: 18, height: 18, alignItems: "center", justifyContent: "center" }}>
-            {s.met || me ? <View style={{ position: "absolute", left: me ? -3 : 1, top: me ? -3 : 1, right: me ? -3 : 1, bottom: me ? -3 : 1, borderRadius: 12, backgroundColor: withAlpha(s.met && !s.ok ? MISSED : full ? GOLD : "#a5b4fc", me ? 0.35 : 0.22), borderWidth: me ? 1.5 : 0, borderColor: "#ffffff" }} /> : null}
+            {s.met || me ? <View style={{ position: "absolute", left: me ? -3 : 1, top: me ? -3 : 1, right: me ? -3 : 1, bottom: me ? -3 : 1, borderRadius: 12, backgroundColor: withAlpha(s.ok === false ? MISSED : full ? GOLD : "#a5b4fc", me ? 0.35 : 0.22), borderWidth: me ? 1.5 : 0, borderColor: "#ffffff" }} /> : null}
             <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />
           </View>
         );
@@ -393,7 +393,7 @@ function Picked({ star, l, still, whose, onClose, onFly }: { star: Star; l: Layo
   const bottom = Math.max(l.bottom, 12) + 4;
   return (
     <Animated.View style={{ position: "absolute", left: l.left + 14, width: l.cw - 28, bottom, opacity: from01(v, 0, 1), transform: [{ translateY: from01(v, 60, 0) }] }}>
-      <Pane color={!star.met ? N.hue.violet : star.ok ? N.hue.sky : MISSED} solid={0.93} pad={star.met ? 0 : 16}>
+      <Pane color={!star.met ? N.hue.violet : star.ok === false ? MISSED : N.hue.sky} solid={0.93} pad={star.met ? 0 : 16}>
         {star.met ? (
           // (A long story with its picture is taller than a small iPhone has room for: it scrolls then.)
           <ScrollView style={{ maxHeight: l.h - bottom - l.hud.y - l.hud.h - 14 }} contentContainerStyle={{ padding: 16 }} bounces={false} indicatorStyle="white">

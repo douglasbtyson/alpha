@@ -142,8 +142,11 @@ export function Flight({
     const after = off.current;
     off.current = null;
     // (On the very first flight, what the three lights are.)
-    const rule = kind ? (after ?? ruleAt(run.planet, run.at, run.stops, run.mode === "free") ?? (run.at === 0 && currentProgress().flights === 0 ? "Three lights, 500 points each. A miss puts one out." : null)) : null;
-    if (rule) later(() => say({ text: rule, good: true }), still ? 0 : 900);
+    const rule = kind ? (ruleAt(run.planet, run.at, run.stops, run.mode === "free") ?? (run.at === 0 && currentProgress().flights === 0 ? "Three lights, 500 points each. A miss puts one out." : null)) : null;
+    const wait = still ? 0 : 900;
+    if (after) later(() => say({ text: after, good: true }), wait);
+    // (On its way somewhere, it says so first; and then why it's dark, say, if you're still here.)
+    if (rule) later(() => live.current.at === run.at && say({ text: rule, good: true }), wait + (after ? 5400 : 0));
   }, [run.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const story = run.stops[run.at];

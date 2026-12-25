@@ -131,6 +131,7 @@ export function gently(stops: readonly Story[]): Story[] {
 
 /** What's known about a story you've met: how many times, how many times right, and the last day. */
 export interface Met {
+  /** 0 for one you've only been told (at the table): it was never yours to answer. */
   n: number;
   ok: number;
   last: string;
@@ -267,14 +268,14 @@ export const spoils = (s: Story, soon: Picking["soon"]) => (soon?.get(s.id) ?? A
 export function inPlayOrder<T extends { id: string }>(list: readonly T[], { met, rand, soon }: Pick<Picking, "met" | "rand" | "soon">): T[] {
   const group = (s: T) => {
     const m = met[s.id];
-    return !m ? (soon?.has(s.id) ? 1 : 0) : m.ok * 2 <= m.n ? 2 : 3;
+    return !m ? (soon?.has(s.id) ? 1 : 0) : m.n && m.ok * 2 <= m.n ? 2 : 3;
   };
   const within = [() => 0, (a: T, b: T) => soon!.get(b.id)! - soon!.get(a.id)!, () => 0, (a: T, b: T) => (met[a.id]!.last < met[b.id]!.last ? -1 : met[a.id]!.last > met[b.id]!.last ? 1 : 0)];
   return shuffled(list, rand).sort((a, b) => group(a) - group(b) || within[group(a)]!(a, b));
 }
 
 /** Whether a story has a rematch coming on `day`: it fooled you on another day, every time so far. */
-export const isRematch = (m: Met | undefined, day: string) => Boolean(m && m.ok === 0 && m.last < day);
+export const isRematch = (m: Met | undefined, day: string) => Boolean(m && m.n && m.ok === 0 && m.last < day);
 
 /** Where a free flight goes: back to a planet you've flown on its day, or into open space (null). Not where the `last` one went, if there's somewhere else. */
 export function freePlanet(days: Record<string, unknown>, rand: () => number, last?: PlanetId | null): PlanetId | null {

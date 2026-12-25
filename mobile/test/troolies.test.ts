@@ -537,7 +537,7 @@ describe("what Troolies keeps", () => {
     expect(readProgress("{oops")).toBe(EMPTY);
     expect(readProgress("7")).toBe(EMPTY);
     expect(readProgress('{"met":{"a":{"n":-3,"ok":9,"last":5}},"days":{"x":{}},"streak":{"n":"no"},"tricks":{"old":[2]}}')).toMatchObject({
-      met: { a: { n: 1, ok: 1, last: "2026-12-24" } },
+      met: { a: { n: 0, ok: 0, last: "2026-12-24" } },
       days: {},
       streak: { n: 0, last: null, best: 0 },
       tricks: { old: [2, 0] },

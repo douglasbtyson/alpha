@@ -63,8 +63,8 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
   const flown = Boolean(progress.days[today]);
   // Today's flight: as it was flown, once it has been, and the very first in its gentler form.
   const daily = useMemo(() => open?.stops ?? landedOn(progress, today, find)?.stops ?? (progress.flights ? dealtToday : gently(dealtToday)), [open, progress, today, dealtToday]); // eslint-disable-line react-hooks/exhaustive-deps
-  /** The stories on today's flight and the ones coming up, and how soon: a Rush or a free flight doesn't spoil them. */
-  const soon = () => new Map([...comingUp(BUILT_IN, today, currentProgress().met), ...daily.map((s) => [s.id, 0] as const)]);
+  /** The stories on today's flight, those still ahead on a free one left partway, and the ones coming up, and how soon: a Rush, a free flight or the table doesn't spoil them. */
+  const soon = () => new Map([...comingUp(BUILT_IN, today, currentProgress().met), ...[...daily, ...(openFree?.stops.slice(openFree.at) ?? [])].map((s) => [s.id, 0] as const)]);
 
   // Everything but the sky shakes when a lie gets through.
   const shake = useRef(new Animated.Value(0)).current;

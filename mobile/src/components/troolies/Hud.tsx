@@ -65,7 +65,7 @@ export function Hud({ l, run, answered, note, still, onClose }: { l: Layout; run
             <Orb key={i} color={SPHERE_COLORS[i]!} on={on} still={still} />
           ))}
         </View>
-        <Score score={run.score} times={multiplier(run.streak + 1)} next={answered} still={still} />
+        <Score score={run.score} times={multiplier(run.streak + 1)} next={answered} over={answered && run.at === run.stops.length - 1} still={still} />
       </View>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: from01(talk, 1, 0) }]}>
         <Route l={l} run={run} still={still} />
@@ -76,7 +76,7 @@ export function Hud({ l, run, answered, note, still, onClose }: { l: Layout; run
 }
 
 /** The score at the top right (once there is one; in the iPhone's own figures, since the raised lettering's sevens and zeros are hard to read this small), and under it what the next right answer is multiplied by: it jumps as it goes up, and a miss breaks it to pieces. */
-export function Score({ score, times, next, still, ms }: { score: number; times: number; /** What's here has been answered: it's what comes next that pays so much. */ next?: boolean; still: boolean; ms?: number }) {
+export function Score({ score, times, next, over, still, ms }: { score: number; times: number; /** What's here has been answered: it's what comes next that pays so much. */ next?: boolean; /** Nothing comes next. */ over?: boolean; still: boolean; ms?: number }) {
   const loaded = useSciFi();
   const shown = useRolling(score, still, ms);
   const pulse = useRef(new Animated.Value(0)).current;
@@ -103,7 +103,7 @@ export function Score({ score, times, next, still, ms }: { score: number; times:
           {commas(shown)}
         </Text>
       </Animated.View>
-      <Animated.View style={{ alignItems: "flex-end", opacity: times > 1 ? 1 : 0, transform: [{ translateX: from01(up, 0, -22, true) }, { scale: from01(up, 1, 1.75, true) }] }}>
+      <Animated.View style={{ alignItems: "flex-end", opacity: times > 1 && !over ? 1 : 0, transform: [{ translateX: from01(up, 0, -22, true) }, { scale: from01(up, 1, 1.75, true) }] }}>
         <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 11, marginTop: 1 }]}>
           {next ? `NEXT ONE ×${times}` : `×${times} POINTS`}
         </Text>

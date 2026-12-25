@@ -94,14 +94,14 @@ export function Home({
   const rise = useArrive(still, 620, 900);
   const low = useArrive(still, 1000, 700);
 
-  const { moons, star } = useMemo(() => {
+  const { moons, stars } = useMemo(() => {
     const marks = done ? [...done.grid] : null;
     const went = daily.map((_s, i) => (marks ? marks[i] !== "⚫" : open && i < open.at ? open.marks[i]?.ok : undefined));
-    // Where the gold star was put, if it was right.
-    const gold = marks ? marks.indexOf("🟡") : open ? open.marks.findIndex((m) => m.gold && m.ok) : -1;
+    // Where a gold star was put, if it was right. (There are two on Saturn's day.)
+    const gold = marks ? marks.map((m) => m === "🟡") : (open?.marks.map((m) => Boolean(m.gold && m.ok)) ?? []);
     return {
       moons: daily.map((s, i) => (went[i] === undefined ? KIND_COLOR[s.kind] : went[i] ? WON : LOST)),
-      star: gold < 0 ? null : gold,
+      stars: gold.flatMap((yes, i) => (yes ? [i] : [])),
     };
   }, [daily, done, open]);
 
@@ -182,7 +182,7 @@ export function Home({
           accessibilityLabel={done ? `Today's flight, flown: ${done.score} points, ${done.lit} of 3 lights on. See how it went.` : open ? "Go on with today's flight" : `Today's flight, number ${n}. ${planetToday ? `${planetToday.name}: ${planetToday.rule}` : ""}`}
           style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}
         >
-          <Planet size={planet} skin={skin} moons={moons} star={star} still={still}>
+          <Planet size={planet} skin={skin} moons={moons} stars={stars} still={still}>
             <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), styles.on, { fontSize: small }]}>
               {done ? "FLOWN TODAY" : (planetToday?.name ?? "TODAY’S FLIGHT")}
             </Text>

@@ -49,12 +49,13 @@ export function StoryBody({ story, bare }: { story: Story; bare?: boolean }) {
   );
 }
 
-/** One story in a list: how it went, its picture and what it said. Tap it for the true story. `joke`: its punch line is there from the start, big. */
-export function StoryRow({ story, ok, open: startsOpen = false, joke }: { story: Story; ok: boolean; open?: boolean; joke?: boolean }) {
+/** One story in a list: how it went (`ok`; null when it was only told at the table), its picture and what it said. Tap it for the true story. `joke`: its punch line is there from the start, big. */
+export function StoryRow({ story, ok, open: startsOpen = false, joke }: { story: Story; ok: boolean | null; open?: boolean; joke?: boolean }) {
   const [open, setOpen] = useState(startsOpen);
   const v = verdictOf(story);
+  const color = ok === null ? N.hue.sky : ok ? WON : LOST;
   return (
-    <View style={[styles.row, { borderColor: withAlpha(ok ? WON : LOST, open ? 0.9 : 0.5), backgroundColor: withAlpha(ok ? "#111a30" : mix("#0b1220", LOST, 0.12), 0.76) }]}>
+    <View style={[styles.row, { borderColor: withAlpha(color, open ? 0.9 : 0.5), backgroundColor: withAlpha(ok === false ? mix("#0b1220", LOST, 0.12) : "#111a30", 0.76) }]}>
       <Pressable
         onPress={() => {
           feel.tap();
@@ -62,7 +63,7 @@ export function StoryRow({ story, ok, open: startsOpen = false, joke }: { story:
         }}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${asSentence(headlineOf(story))} ${v.text}. You ${ok ? "got it" : "missed it"}.`}
+        accessibilityLabel={`${asSentence(headlineOf(story))} ${v.text}. ${ok === null ? "Told at the table" : ok ? "You got it" : "You missed it"}.`}
         style={({ pressed }) => [styles.head, { opacity: pressed ? 0.7 : 1 }]}
       >
         <Text allowFontScaling={false} style={[{ fontSize: 24 }, girth(story)]}>
@@ -83,9 +84,11 @@ export function StoryRow({ story, ok, open: startsOpen = false, joke }: { story:
             </Text>
           )}
         </View>
-        <Text allowFontScaling={false} style={{ color: ok ? WON : LOST, fontSize: 17, fontWeight: "900" }}>
-          {ok ? "✓" : "✕"}
-        </Text>
+        {ok === null ? null : (
+          <Text allowFontScaling={false} style={{ color, fontSize: 17, fontWeight: "900" }}>
+            {ok ? "✓" : "✕"}
+          </Text>
+        )}
       </Pressable>
       {open ? (
         <View style={styles.body}>

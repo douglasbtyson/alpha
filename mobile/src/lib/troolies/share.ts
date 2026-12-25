@@ -58,13 +58,16 @@ export function dareOf(run: Pick<Run, "stops" | "marks">): { story: Story; got: 
   return short.find((x) => x.got) ?? short.sort((a, b) => hard(b.story) - hard(a.story))[0] ?? null;
 }
 
+/** How often: "3 times", and "once". */
+const often = (n: number) => (n === 1 ? "once" : `${n} times`);
+
 /** A flight's result, for people who may never have heard of the game: how often you were right, what got you, and one to try. `streak`: days in a row. */
 export function flightText(run: Pick<Run, "stops" | "marks" | "mode" | "day">, score: number, streak = 0): string {
   const { marks, stops } = run;
   const right = marks.filter((m) => m.ok).length;
   const fooled = marks.flatMap((m, i) => (m.ok ? [] : (stops[i]?.emoji ?? [])));
   const flight = ["Troolies", run.mode === "daily" ? `flight ${flightNumber(run.day)}` : null, `${commas(score)} points`, streak > 1 ? `${streak} days in a row` : null].filter(Boolean).join(" · ");
-  const lines = [right === marks.length ? `I told true stories from lies ${right} times out of ${right}. Nothing got past me. 👀` : `I told true stories from lies ${right} times out of ${marks.length}.${fooled.length ? ` ${fooled.join(" ")} got me.` : ""}`, flight];
+  const lines = [right === marks.length ? `I told true stories from lies ${right} times out of ${right}. Nothing got past me. 👀` : `I told true stories from lies ${often(right)} out of ${marks.length}.${fooled.length ? ` ${fooled.join(" ")} got me.` : ""}`, flight];
   const dare = dareOf(run);
   if (dare) lines.push("", `${dare.got ? "This one fooled me" : "Now you"}. ${question(dare.story)}`, NO_PEEKING);
   return lines.join("\n");
@@ -72,6 +75,6 @@ export function flightText(run: Pick<Run, "stops" | "marks" | "mode" | "day">, s
 
 /** A Rush to beat, and one of its claims to warm up on. */
 export function rushText(right: number, warmUp: Claim | null): string {
-  const dare = `⚡ I told true stories from lies ${right} times in 60 seconds. Beat that. (Troolies Rush)`;
+  const dare = `⚡ I told true stories from lies ${often(right)} in 60 seconds. Beat that. (Troolies Rush)`;
   return warmUp ? `${dare}\n\nWarm up on this one. ${question(warmUp)}\n${NO_PEEKING}` : dare;
 }
