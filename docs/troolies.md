@@ -51,7 +51,7 @@ week.
 | **Troo or Lie** | A claim floats on glass with its picture in a bubble. Flick the bubble into the LIE portal (left) or the TROO portal (right), or tap a portal. |
 | **Pop the Lie** | Three statements about one story, two of them true. Tap or flick the lie and Oo's beams burst it. A story you may never have heard of says what it is under its title, in one short line (`setup`). |
 | **Fix the Fib** | A sentence in big letters, all of it true but for one bit, which is a lie. Three or four of its bits are glass tiles; tap the one that's bent. A first tap on a true bit only turns it green, and there's one more. |
-| **Time Warp** | "When did this really happen?" Spin through the years and lock one in. The closer, the more points; the dial then runs from your year to the real one. |
+| **Time Warp** | "When did this really happen?" Spin through the years and lock one in. The closer, the more points; the dial then runs from your year to the real one. A year or two too far makes a light flicker, and it holds (`warpAlmost`). |
 | **Ballpark** | "How many KitKats got stolen?" A number on a dial of tens, hundreds, thousands and millions, with that many of the thing piling up in the sky as you turn it. Half to double counts, and there are two shots: after the first, it's HIGHER! or LOWER!. |
 | **Chicken or Egg** | Two glass eggs, each with a thing in it: the Oreo and sliced bread. Tap the one that came first. Both shake, the older one hatches with its year, then the other. |
 | **The Big One** | Always last: a fight with a planet that's hiding a famous misunderstood story, over up to three questions. Throw the bubble at one of two glass targets; every right answer cracks the planet. |
@@ -234,7 +234,7 @@ Under it: how many you got right, what got you most, and one story to tell at di
   line to them. What stood out the most wins, but something you've been lately has to stand out more to be
   told again (`AGAIN`): forty made-up players over eight weeks never heard the same thing twice running.
 - **It comes once.** On Saturday, when the day's flight has landed, the way on is YOUR WEEK in place of FLY HOME; in the
-  week after, it's a gold pill under the title. A tap tells all of it at once.
+  week after, it's a gold pill under the title, and the card in Settings says it's in. A tap tells all of it at once.
 - **Nobody is scolded.** A day you didn't fly is only a dark spot, "better than last week" is said and worse isn't, and a
   week with fewer than three days flown isn't told at all, or mentioned.
 

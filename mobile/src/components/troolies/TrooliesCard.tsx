@@ -8,9 +8,10 @@ import { cameFrom, cardGrew, openTroolies } from "../../lib/troolies/panel";
 import { streakNow } from "../../lib/troolies/progress";
 import { useProgress } from "../../lib/troolies/store";
 import { useToday } from "../../lib/troolies/useToday";
+import { weekToTell } from "../../lib/troolies/week";
 import { commas } from "../../lib/troolies/share";
 import { feel } from "./feel";
-import { MAX_TEXT, N, SPHERE_COLORS, ball, sciFi } from "./look";
+import { GOLD, MAX_TEXT, N, SPHERE_COLORS, ball, sciFi } from "./look";
 import { upOf, useWorn } from "./Oo";
 import { Title, ooDown, titleWidth } from "./Title";
 
@@ -37,7 +38,8 @@ export function TrooliesCard({ style }: { style?: StyleProp<ViewStyle> }) {
   const today = useToday();
   const done = progress.days[today];
   const streak = streakNow(progress, today);
-  const line = done ? `Flown today: ${commas(done.score)} points` : streak ? `Day ${streak + 1} of your streak is ready` : "The truth is weirder.";
+  const week = useMemo(() => weekToTell(progress, today) !== null, [progress, today]);
+  const line = week ? "Your week is in!" : done ? `Flown today: ${commas(done.score)} points` : streak ? `Day ${streak + 1} of your streak is ready` : "The truth is weirder.";
   const size = w ? Math.min(46, (w - 36) / (titleWidth(100) / 100)) : 0;
   // Room over Oo for its hat.
   const over = Math.max(20, 9 + upOf(useWorn()) * size * 0.94 - ooDown(size));
@@ -67,7 +69,7 @@ export function TrooliesCard({ style }: { style?: StyleProp<ViewStyle> }) {
           <View style={[styles.face, styles.sky, { paddingTop: over, transform: [{ translateY: pressed ? 5 : 0 }] }]}>
             {stars}
             {size ? <Title size={size} still={reduceMotion} arrive={false} /> : <View style={{ height: 60 }} />}
-            <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.line}>
+            <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.line, week ? { color: GOLD } : null]}>
               {line}
             </Text>
             <View style={styles.play}>
@@ -98,7 +100,7 @@ const styles = StyleSheet.create({
     backgroundImage: `radial-gradient(circle at 12% 0%, ${withAlpha("#1d4ed8", 0.65)} 0%, ${withAlpha("#1d4ed8", 0)} 62%), radial-gradient(circle at 96% 100%, ${withAlpha("#7c3aed", 0.55)} 0%, ${withAlpha("#7c3aed", 0)} 60%)`,
     boxShadow: `0px 0px 20px ${withAlpha(N.accent, 0.38)}`,
   },
-  line: { color: N.text2, fontSize: 16, fontWeight: "600", marginTop: 14 },
+  line: { color: N.text2, fontSize: 16, fontWeight: "600", marginTop: 14, paddingHorizontal: 14, textAlign: "center" },
   play: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 14 },
   word: { color: N.accent, fontSize: 15.5, marginLeft: 6 },
 });

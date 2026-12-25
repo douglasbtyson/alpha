@@ -234,9 +234,10 @@ export interface Outcome {
   gold: boolean;
   /** Right, against what Oo whispered when it was asked: its bluff called. */
   called: boolean;
-  /** The sphere it put out or lit again (0-2), if it did. */
+  /** The sphere it put out or lit again (0-2), if it did; and the one that only flickered, after a miss by next to nothing. */
   lost: number | null;
   relit: number | null;
+  held: number | null;
 }
 
 /** The sphere that goes out next: the rightmost still lit. */
@@ -259,13 +260,14 @@ function partAfter(run: Run, ok: boolean, points: number): Part | null {
   return { asked: p.asked + 1, hits: p.hits + (ok ? 1 : 0), points: p.points + points };
 }
 
-/** One right or wrong answer's effect on the streak, the spheres and the score. `worth`: its points before the multiplier, half of them if Oo told you. A wrong one earns nothing. */
-export function answer(run: Run, ok: boolean, worth: number): Outcome {
+/** One right or wrong answer's effect on the streak, the spheres and the score. `worth`: its points before the multiplier, half of them if Oo told you. A wrong one earns nothing. `near`: wrong by next to nothing (`warpAlmost`), which ends the streak but puts nothing out. */
+export function answer(run: Run, ok: boolean, worth: number, near = false): Outcome {
   const gold = isStarred(run);
   if (!ok) {
-    const lost = nextOut(run.lit);
+    const next = nextOut(run.lit);
+    const lost = near ? null : next;
     const lit = run.lit.map((v, i) => v && i !== lost) as Run["lit"];
-    return { run: { ...run, lit, streak: 0, charge: 0, part: partAfter(run, false, 0) }, points: 0, times: 1, gold, called: false, lost, relit: null };
+    return { run: { ...run, lit, streak: 0, charge: 0, part: partAfter(run, false, 0) }, points: 0, times: 1, gold, called: false, lost, relit: null, held: near ? next : null };
   }
   const times = multiplier(run.streak + 1);
   const tip = tipOn(run);
@@ -282,7 +284,7 @@ export function answer(run: Run, ok: boolean, worth: number): Outcome {
       charge = 0;
     }
   }
-  return { run: { ...run, lit, streak, charge, longest: Math.max(run.longest, streak), score: run.score + points, part: partAfter(run, true, points) }, points, times, gold, called, lost: null, relit };
+  return { run: { ...run, lit, streak, charge, longest: Math.max(run.longest, streak), score: run.score + points, part: partAfter(run, true, points) }, points, times, gold, called, lost: null, relit, held: null };
 }
 
 /** The truth bomb goes off: what it adds, with no multiplier, and a sphere lit again whatever the streak, so nobody who cracks The Big One crashes. */

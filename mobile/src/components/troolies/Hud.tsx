@@ -44,7 +44,7 @@ export function Close({ l, label, onPress }: { l: Layout; label: string; onPress
  * right answer is multiplied by on the right, and under them the route, with Oo flying along it from
  * stop to stop. `answered`: the stop it's at has been.
  */
-export function Hud({ l, run, answered, note, still, onClose }: { l: Layout; run: Run; answered: boolean; note: Note | null; still: boolean; onClose(): void }) {
+export function Hud({ l, run, answered, note, held, still, onClose }: { l: Layout; run: Run; answered: boolean; note: Note | null; /** The light a near miss has just made flicker, and which near miss it was. */ held: { n: number; i: number } | null; still: boolean; onClose(): void }) {
   const lit = run.lit.filter(Boolean).length;
   // While something's being said there, the route makes way.
   const talk = useRef(new Animated.Value(0)).current;
@@ -62,7 +62,7 @@ export function Hud({ l, run, answered, note, still, onClose }: { l: Layout; run
       >
         <View style={styles.spheres}>
           {run.lit.map((on, i) => (
-            <Orb key={i} color={SPHERE_COLORS[i]!} on={on} still={still} />
+            <Orb key={i} color={SPHERE_COLORS[i]!} on={on} flicker={held?.i === i ? held.n : 0} still={still} />
           ))}
         </View>
         <Score score={run.score} times={multiplier(run.streak + 1)} next={answered} over={answered && run.at === run.stops.length - 1} still={still} />
@@ -178,8 +178,21 @@ function Pieces({ text }: { text: string }) {
   );
 }
 
-/** One of the three spheres: lit, or a dark ring where it was. It bursts as it goes out, and swells as it's lit again. */
-export function Orb({ color, on, still }: { color: string; on: boolean; still: boolean }) {
+/** How a light flickers before it holds: how bright, and for how long (ms). */
+const FLICKER: readonly [number, number][] = [[0.1, 90], [0.8, 70], [0.05, 130], [0.6, 90], [0.15, 260], [0.9, 80], [0.35, 110], [1, 420]];
+
+/** One of the three spheres: lit, or a dark ring where it was. It bursts as it goes out, swells as it's lit again, and after a near miss it flickers and holds (`flicker`: another number each time). */
+export function Orb({ color, on, flicker = 0, still }: { color: string; on: boolean; flicker?: number; still: boolean }) {
+  const spark = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (!flicker || still) return;
+    const run = Animated.sequence(FLICKER.map(([to, ms], i) => glide(spark, to, ms, Easing.linear, i ? 0 : 240)));
+    run.start();
+    return () => {
+      run.stop();
+      spark.setValue(1);
+    };
+  }, [flicker, spark, still]);
   const v = useRef(new Animated.Value(on ? 1 : 0)).current;
   const jolt = useRef(new Animated.Value(0)).current;
   const first = useRef(true);
@@ -205,7 +218,7 @@ export function Orb({ color, on, still }: { color: string; on: boolean; still: b
     <View style={{ width: ORB, height: ORB }}>
       <View style={[StyleSheet.absoluteFill, { borderRadius: ORB / 2, borderWidth: 1.2, borderColor: withAlpha(color, 0.4), backgroundColor: withAlpha(mix(color, "#000000", 0.8), 0.7) }]} />
       <Animated.View style={{ opacity: v.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1], extrapolate: "clamp" }), transform: [{ translateX: from01(jolt, 0, 6, true) }, { scale: v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.2, 1.3, 1] }) }] }}>
-        <View style={ball(color, ORB, 0.7)} />
+        <Animated.View style={[ball(color, ORB, 0.7), { opacity: spark }]} />
       </Animated.View>
       {outs.current % 2 === 1 ? <Burst key={outs.current} x={ORB / 2} y={ORB / 2} reach={46} color={color} count={10} rings={1} still={still} seed={outs.current + 4} ms={720} /> : null}
     </View>

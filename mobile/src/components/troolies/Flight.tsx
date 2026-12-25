@@ -4,7 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { ruleAt } from "../../lib/troolies/days";
 import { isRematch, lastTime } from "../../lib/troolies/flight";
-import { SCORE, afterAnswer, answer, ask, blown, boom, canAsk, canStar, darkness, homeUnused, isDark, isStarred, landed, lastStar, lockIn, multiplier, spheresLit, starWas, starWorth, tipOn, withStar, type Outcome, type Run } from "../../lib/troolies/game";
+import { SCORE, afterAnswer, answer, ask, blown, boom, canAsk, canStar, darkness, homeUnused, isDark, isStarred, landed, lastStar, lockIn, multiplier, spheresLit, starWas, starWorth, tipOn, warpAlmost, withStar, type Outcome, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { nextOf, voiceOf } from "../../lib/troolies/lines";
 import { newLooks } from "../../lib/troolies/looks";
@@ -45,6 +45,7 @@ const knownTricks = () => {
 const EARLY = 2;
 /** What just happened to the spheres, in words, where the route is. Going dark is always told: it isn't the end. */
 function noteOn(o: Outcome, early: boolean): Omit<Note, "n"> | null {
+  if (o.held !== null) return { text: "Phew. Your light held on.", good: false };
   const lit = spheresLit(o.run);
   // At The Big One it's the bomb that lights them again, until its last question is answered.
   const boss = o.run.part;
@@ -104,6 +105,8 @@ export function Flight({
   // Asking Oo comes partway through your first.
   const [newAsk] = useState(() => currentProgress().flights === 0);
   const [note, setNote] = useState<Note | null>(null);
+  // The light a near miss made flicker.
+  const [held, setHeld] = useState<{ n: number; i: number } | null>(null);
   // Oo keeps on what it had as the stop began, until its story is told: a look just earned is put on there, to be seen.
   const [dressing, setDressing] = useState(asItCame);
   // On its own days, and in the dark, Oo has something to say on every answer card. (Not on your very first flight.)
@@ -211,8 +214,10 @@ export function Flight({
       knows: knownTricks(),
       onAnswer: (ok: boolean, worth: number, at: Spot, off?: number) => {
         wasDark.current = isDark(live.current);
-        const out = answer(live.current, ok, worth);
+        const s = live.current.stops[live.current.at];
+        const out = answer(live.current, ok, worth, s?.kind === "warp" && off !== undefined && warpAlmost(off, s.to - s.from));
         keep(out.run);
+        if (out.held !== null) setHeld({ n: ++flown.current, i: out.held });
         const star = starWorth(live.current);
         flyPoints(at, { points: out.points, times: out.times, also: out.gold ? [`GOLD STAR +${commas(star)}`] : [] });
         settle(afterAnswer(out.run, ok, out.points, off), out.called);
@@ -277,6 +282,7 @@ export function Flight({
           run={run}
           answered={answered}
           note={note}
+          held={held}
           still={still}
           onClose={() => {
             left.current = live.current.score;

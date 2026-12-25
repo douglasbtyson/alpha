@@ -521,6 +521,16 @@ describe("Troolies' rules", () => {
     expect(o.relit).toBeNull();
     expect(answer(o.run, false, 0).run.charge).toBe(0);
   });
+  it("lets a light hold after a miss by next to nothing, though the streak is over", () => {
+    const two = answer(answer(run(), true, 100).run, true, 100).run;
+    expect(answer(two, false, 300, true)).toMatchObject({ points: 0, lost: null, held: 2, run: { lit: [true, true, true], streak: 0, charge: 0, score: two.score } });
+    // Not one that's out already, and nothing flickers for a plain miss or a hit.
+    const dark = { ...two, lit: [false, false, false] as [boolean, boolean, boolean] };
+    expect(answer(dark, false, 300, true)).toMatchObject({ lost: null, held: null, run: { lit: [false, false, false] } });
+    expect(answer({ ...two, lit: [true, false, false] }, false, 300, true).held).toBe(0);
+    expect(answer(two, false, 300)).toMatchObject({ lost: 2, held: null });
+    expect(answer(two, true, 300).held).toBeNull();
+  });
   it("never ends early, however many are missed", () => {
     let r = run();
     for (const _ of r.stops) r = stopDone(answer(r, false, 0).run, { ok: false, points: 0 });
