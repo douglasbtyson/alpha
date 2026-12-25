@@ -72,7 +72,7 @@ remembering which side the answers were on. The first time, you learned that Pix
 2"; the second, how the computer that saved it got back there (belted into a Volvo). If you cracked it then, it
 comes with bandages on, and it says when: "You cracked it on Jan 3. Three new questions." A third meeting has the
 first questions again, and so on, by how often *you* have met it, whatever the day dealt. A flight keeps it as
-`toy-story-2-deleted+`.
+`toy-story-2-deleted+`. (A planet that got away the first time comes back with its second round too.)
 
 **Ballpark's numbers are the punch line** (`ballpark.ts`, `Dial.tsx`, `Swarm.tsx`, `BallparkRound.tsx`): 413,793
 KitKat bars, $12.1 million for a gold toilet, 20,000 emus. The dial runs on powers of ten, so a flick goes
@@ -103,8 +103,10 @@ both eggs shake is the fun of it. One a day, in place of another kind of stop (`
 in for is kept as `instead`, for someone too new to have met it: `EGGS_FROM`, `known`). It pays like a Troo or Lie; the
 star and Oo's help aren't for it.
 - **It's made only of years the game's stories already tell**, 48 pairs of them (`eggs` in `deck.json`; `of` says which
-  story each year is from, and the opened story links to the page behind each one). So a pair never flies near a
-  story that gives one of its years away.
+  story each year is from, and the opened story links to the page behind each one). So a pair never flies in the days
+  after a story that gives one of its years away, nor in the week before one (`tellersOf`, `justTold`, `comingUp` in
+  `flight.ts`; the same goes for a Time Warp's year and a Ballpark's number). A Free Flight has a pair only when there's
+  one that's new to you, or that you haven't had for weeks.
 - **A hunch is worth nothing**: three judges who didn't know the answers said which one they'd have guessed, and how
   sure they were. In the pairs that were kept, the hunch is right for 22 of 48. Which side is first says nothing
   either.
@@ -117,7 +119,8 @@ said across its top, with its ✓ or ✕, and a one-line punch across its foot. 
 draws back and the true story comes in under it, a sentence or two. That's the moment someone turns the phone
 around and says "look at this," so the card has to make sense to the person it's turned to. Whatever else there
 is waits behind one tap: the other two statements, or how the trick works ("How it got you ▾"); what's folded
-out scrolls into view by itself. Under it all,
+out scrolls into view by itself. Pop a true one, and why it was true is right there, marked YOUR PICK (over the story
+on the smallest iPhones, where it would sit out of sight under it). Under it all,
 the page that settles it, and Stump a friend. A miss is told as a miss, kindly and with a joke, and never looks
 like a win. What's stamped and said comes around in turn, so nothing repeats for a while (`lines.ts`).
 
@@ -200,6 +203,13 @@ The title screen floats at the day's planet, which has a moon for each of its st
 becomes the picture of the story you found there, glowing gold or violet by how it went (`faces` in
 `Planet.tsx`), so by the end the day's stories circle the planet you got them from.
 
+**A day's twist reaches every stop, not just one.** Oo talks on the days that are about it (`voiceOf` in `lines.ts`,
+`OoVoice` in `Oo.tsx`): on Lie-day it has something untrue to say after each answer ("I'm a duck, by the way."), on
+Troosday something true ("I'm mostly two circles."), and in the dark on Moon Day something nervous ("Is that your
+elbow?"). And Moon Day's dark is one lamp for
+every kind of stop (`Lamp` in `Night.tsx`, `gloom` in `round.ts`): with no sphere lit there's only the glow of Oo's
+headlights, with one the stop is dim, with two nearly day.
+
 It's said under FLY and as the flight starts. A Free Flight goes back to a planet you've flown on its day,
 or out into open space (`freePlanet`). All of it is one table and a few short functions in `days.ts`.
 Flying on all seven days earns Oo a ring like Saturn's.
@@ -218,7 +228,12 @@ Flying on all seven days earns Oo a ring like Saturn's.
   below): "Oo flipped that one. You noticed." It starts again at once, and its end shows the best of what you
   just learned.
 - **My Sky**: every true story you've uncovered is a star in a globe you can spin, each subject a
-  constellation with a glowing cloud of its own color, brighter the more of it you've found. A story you knew
+  constellation with a glowing cloud of its own color, brighter the more of it you've found. **Its stars draw a
+  picture**, line by line as you find them: a camera for photos, a rocket for space, a shark for nature, a robot for
+  AI (`figures.ts`, `Drawing.tsx`; ten of them, the outline first and then what's inside, turning to gold once the
+  whole subject is uncovered). When a flight begins one, gets it a quarter further or finishes it, the landing draws the new part
+  as you watch and says how it's coming along ("So far, just a fin. Stay calm."); a tap opens My Sky on it. A story
+  you knew
   is a gold star and one that got you a violet one, as everywhere in the game; it opens on the last one you
   found, which sparkles. Tap a star to read it again or share it. **Tap a constellation's name to fly there**: a
   flight all about that subject, as far as there are stories (`steered`). A star still hidden says which
@@ -229,7 +244,8 @@ Flying on all seven days earns Oo a ring like Saturn's.
   ten headings; once there are more than a screenful, they start folded, and a tap opens one.
 - **Hunt one**: from Oo's Looks and the landing, for a look that takes one more of some kind of lie. A line-up
   (`hunt.ts`, `Hunt.tsx`): three things people say, one of them the kind you're after ("Find the AI fake."),
-  and the other two true. One tap, its story, and HUNT AGAIN until the look is earned, how far you've got at
+  and the other two true. A true story that could be taken for that kind (one *about* an AI fake, say) is never one
+  of the two (`tooClose`). One tap, its story, and HUNT AGAIN until the look is earned, how far you've got at
   the top the whole way. (It used to be a whole flight with one such lie hidden somewhere along it, and never
   said when it had gone by: a player called that the game's worst moment.)
 
@@ -328,7 +344,8 @@ use them up sooner. More big ones are what would make it last longest.
 (`PARTS` in `flight.ts`), so a story waits until seven eighths of the others have had their turn; and a story you
 had lately somewhere else (a Rush, a free flight, the table) gives its place to a new one, or, once there are none,
 to the one you haven't had for longest (`RESTED`). In months of pretend play nothing returned within three weeks;
-before this, it could be the very next day. Two friends still get mostly the same flight: four stops in five
+before this, it could be the very next day. On Free Flights a story that got you is left alone for a week before it
+comes for you again (`SORE`), but for the day's rematch, which is announced as one. Two friends still get mostly the same flight: four stops in five
 after three months of each missing a day now and then.
 
 **Every Troo or Lie can be told the other way around** (`flip` in `deck.json`: the same story, the opposite
@@ -359,6 +376,13 @@ that wrote them.** The 48 pairs of Chicken or Egg use only years from those stor
 put every pair in the same order; 13 names were then made clearer, with no check of their own. Ballpark's 48 numbers come from the same checked stories and the notes made then; they
 didn't have a blind check of their own. If someone reports a story as wrong, open its page first.
 
+**The Big Ones' second round was made without a search**: only from what the checked story texts already say, and a few
+things anybody can look up (NASA was founded in 1958). Someone who had those texts went through all 372 of its lines three
+times: none of the 93 answers was wrong, and about 50 lines were put right or made plainer (a made-up answer that was
+true after all, a reason that said more than its story does). Someone who had neither the texts nor the answers then
+picked the same 87 of 93, which says the answers are right, and also that they were too easy to guess; about 60 made-up
+answers have been rewritten since, and those had no blind reading of their own.
+
 **How the jokes were picked.** A comedy writer went through every punch line and story, and two readers (15
 and 68) through all of them again; the ones that fell flat were rewritten from the same facts. A judge who
 wasn't told which version was which then picked the new one 119 times out of 152; where the old one won, or the
@@ -380,7 +404,9 @@ and a joke is never the answer. Now they're things that could well have happened
 tapping the odd one is right a third of the time, and a gut feeling about two times out of three. The answer that
 makes the better story was right too often as well (14 times out of 15 for one player), so about 60 of the made-up
 ones were rewritten to be good stories themselves; and which side the true one is on, which is shorter, and yes or
-no say nothing (a test holds the deck to that, in both rounds). **A dial can, too**: the answer used to be a little past
+no say nothing (a test holds the deck to that, in both rounds). What gave the second round away, so watch for it: a
+made-up answer with a "no" in it, a place or a name on the true one only, a made-up number ten times the true one, a
+price that ends in .50, and a true answer that nobody would think of making up. **A dial can, too**: the answer used to be a little past
 the middle of nearly every Time Warp, so staying put was a good guess. Now it's in each fifth of the dials about
 equally often, and where a dial starts is drawn by lot (`startYear`). **So can its picture**: the emoji in the bubble shows what the
 story is about, never how it ends (no 🚫, and no 🤖 on a video that turns out to be AI's). How it ends is what its
@@ -499,6 +525,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `flight.ts` | Which stories a flight stops at: the day's, a free one, one to a constellation, a Rush |
 | `hunt.ts` | A hunt's line-up: one lie of the kind a look needs, and two true ones beside it |
 | `game.ts` | The rules: points, the streak, the spheres, the star, asking Oo, how far a flight has got. All the numbers are at the top, in `SCORE` and `RUSH` |
+| `figures.ts` | The ten pictures My Sky's stars draw, and how much of each is there |
 | `eggs.ts` | Chicken or Egg: which came first, by how much, and what's said about it |
 | `fib.ts` | Fix the Fib: how a sentence is written with its fib in it, and laid out in lines so a tile is never cut by the screen's edge |
 | `ballpark.ts` | Ballpark: the dial of powers of ten, what counts as close, the swarm, and how a big number is written |
@@ -531,7 +558,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `Reveal.tsx`, `Scene.tsx`, `RealPicture.tsx`, `photos.ts` | The answer card: the picture it opens on, the punch line and the true story; and its photo up close |
 | `Landing.tsx`, `Pilot.tsx`, `HuntPill.tsx`, `StoryRow.tsx`, `Stump.tsx` | The landing, Oo on it, "hunt one", a story in a list, and "Stump a friend" |
 | `Where.tsx`, `Hunt.tsx` | Where a free flight goes, and a hunt |
-| `Rush.tsx`, `RushEnd.tsx`, `clock.ts`, `MySky.tsx`, `Looks.tsx` | Rush, its end and its clock, My Sky, and Oo's looks |
+| `Rush.tsx`, `RushEnd.tsx`, `clock.ts`, `MySky.tsx`, `Drawing.tsx`, `Looks.tsx` | Rush, its end and its clock, My Sky and the pictures in it, and Oo's looks |
 | `Table.tsx`, `TableTurn.tsx`, `TableEnd.tsx`, `TableBits.tsx` | Lie to the Table: the hats and whose turn it is; a turn, from the card for one pair of eyes to who fell for it; the last lap and the crown; and what they share |
 | `Oo.tsx`, `Wear.tsx`, `NewLooks.tsx` | Oo, what it wears, and a new look being earned |
 | `Glass.tsx`, `Portal.tsx`, `Bubble.tsx`, `Beams.tsx`, `Burst.tsx`, `BigType.tsx`, `Night.tsx`, `TopFade.tsx`, `WarpSky.tsx` | What it's all made of |
@@ -675,6 +702,20 @@ paw": in a browser everything that goes round and round stopped after one turn, 
 you to agree that something was fake ("was never real") say what it was instead. What they said not to touch: the punch
 lines, Oo's bluffing eyes, the drumroll before the lie burns, the truth bomb, Fix the Fib's swap, My Sky, the planets
 and their days, the table's crown, and the fold back into the card in Settings.
+
+**A third critic** flew a week, a day at a time, and then the fifth week: "Three days of delight, a good first week, and
+a tired week five, because stories return word for word and every goal runs out at once. The writing never gets old."
+Day one got 9 out of 10, day seven 7, week five 5. By day four it felt samey: the same shape, the star always held for
+the last claim, the same bomb, and "All three. It never had a chance." after every Big One. So a Big One comes back
+with three new questions and a closing line of its own; a story that fooled you comes back for a rematch, one a day; the
+star and the bomb became real bets; the stops come in another order each day; what makes a day different reaches every
+stop; and each subject in My Sky is a picture to finish. (That critic hasn't played the game with those in it.) Not to be
+touched, they said: a story one second after FLY, the punch lines, the two-sentence answer card, Oo's bluffing eyes,
+gentle misses, going home with tomorrow's Big One, Rush's flips, and Lie to the Table.
+
+**One more reviewer of the newest code** found nine things, all fixed: a hunt that called a right answer wrong, an egg
+that went on rocking after it had hatched, a pair dealt two days after its years were told, words over Oo's eyes in a
+Rush with large text on the smallest iPhone, and a globe that stopped turning, among others.
 
 What the designer said not to do, and it hasn't been done: no clock on a flight, no coins, shop or
 energy, no made-up percentages or pretend rivals, no longer flights, no quiz after the story, no scolding
