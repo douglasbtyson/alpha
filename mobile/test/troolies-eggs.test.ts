@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EGG_FOR, planetOf, routeOf } from "../src/lib/troolies/days";
 import { BUILT_IN, storiesOf, storyOf } from "../src/lib/troolies/deck";
 import { capital, gapOf, sidesOf, toldBy } from "../src/lib/troolies/eggs";
-import { BEND_FROM, AHEAD, EGGS_FROM, FIB_FROM, FIRST_DAY, comingUp, dailyFlight, dayAfter, daysBetween, firstFlight, freeFlight, gently, inPlayOrder, inSeason, justTold, known, monthOf, spoils, steered, type Met } from "../src/lib/troolies/flight";
+import { AHEAD, EGGS_FROM, FIB_FROM, FIRST_DAY, FISHY_FROM, comingUp, dailyFlight, dayAfter, daysBetween, firstFlight, freeFlight, gently, inPlayOrder, inSeason, justTold, known, monthOf, spoils, steered, type Met } from "../src/lib/troolies/flight";
 import { SCORE, answer, canAsk, canStar, lockIn, startRun } from "../src/lib/troolies/game";
 import { EMPTY, afterStop, gridOf, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
 import { answerText, askText, dareOf } from "../src/lib/troolies/share";
@@ -63,7 +63,7 @@ describe("where Chicken or Egg flies", () => {
   it("only once you've landed a week of flights: until then you get what it's in place of", () => {
     expect(EGGS_FROM).toBeGreaterThan(FIB_FROM);
     for (const { d, f } of flights.slice(0, 28)) {
-      expect(known(f, BEND_FROM), d).toEqual(f);
+      expect(known(f, FISHY_FROM), d).toEqual(f);
       expect(known(f, EGGS_FROM).find(isEggs), d).toBe(ofDay(f));
       const before = known(f, EGGS_FROM - 1);
       expect(before.map((s) => s.kind), d).toEqual([...routeOf(planetOf(d).id)]);

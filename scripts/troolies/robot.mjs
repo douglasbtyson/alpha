@@ -7,8 +7,9 @@
  *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--table=4] [--faceoff] [--text=1.25] [--still]
  *
  * `--right` is the share of stops it gets right. `--day` plays as if it were that day, by someone who
- * has flown a week before, so the day's planet has its own rule and route, Oo has tips to give, and
- * there's a Chicken or Egg and mostly a Fix the Fib, or on a Friday a Your Turn to Lie (without it, it's someone's very first flight).
+ * has flown for twelve days before, so the day's planet has its own rule and route, Oo has tips to give, and
+ * there's a Chicken or Egg and mostly a Fix the Fib, or on a Friday a Your Turn to Lie, and on Sunday, Tuesday and Thursday a
+ * Smells Fishy (without it, it's someone's very first flight).
  * `--flights` more than one goes on with Free Flights, `--table` plays Lie to the Table after them, with that many people, and `--faceoff` a Face-Off, with two hands. `--text` grows its text, as an
  * iPhone set to larger text does (the game lets it grow by a quarter at most). `--still` turns Reduce Motion on,
  * and the pictures go in <folder>/shots. It needs Playwright and its browser (Claude Code's cloud sessions have both;
@@ -26,7 +27,8 @@ const option = (name, normal) => process.argv.find((a) => a.startsWith(`--${name
 const [width, height] = option("size", "393x852").split("x").map(Number);
 const share = Number(option("right", "0.7"));
 const day = option("day", null);
-const deck = JSON.parse(readFileSync(fileURLToPath(new URL("../../mobile/src/lib/troolies/deck.json", import.meta.url)), "utf8"));
+const read = (file) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../mobile/src/lib/troolies/${file}.json`, import.meta.url)), "utf8"));
+const deck = read("deck");
 // (Told the other way around, as those that come back sometimes are, a Troo or Lie has the opposite answer.)
 const claims = deck.claims.flatMap((s) => [s, { ...s, say: s.flip.say, troo: !s.troo }]);
 // The bits of each Fix the Fib as they're said, and which one is bent.
@@ -43,6 +45,17 @@ const bends = deck.claims
     const bits = s.fib.bend.match(/\[[^\]]*\]/g).map((x) => x.slice(1, -1).split("|"));
     return { ...s, bits: bits.map(([_lie, so]) => so), by: bits.findIndex(([_lie, _so, said]) => /^[a-z]+: /.test(said)) };
   });
+// The bits of each Smells Fishy's post, by what VoiceOver calls them, and which ones give it away.
+const posts = Object.entries(read("posts")).map(([id, p]) => ({
+  ...deck.claims.find((s) => s.id === id),
+  rumor: p.rumor,
+  bits: [
+    { ...p.who, name: `${p.who.text}, ${p.who.at}` },
+    ...[p.when, p.open, p.push].map((b) => ({ ...b, name: b.text })),
+    ...p.drawn.filter((d) => !d.free).map((d) => ({ ...d, name: d.is[0].toUpperCase() + d.is.slice(1) })),
+    p.link ? { ...p.link, name: `Link: ${p.link.text}` } : { ...p.reply, name: `${p.reply.by} answered: ${p.reply.text}` },
+  ],
+}));
 // A Chicken or Egg's names, as they stand on their plates.
 const plate = (name) => name.replace(/^([“‘]?)([a-z])/, (_m, q, c) => q + c.toUpperCase());
 const text = option("text", "");
@@ -64,7 +77,7 @@ if (day)
       }
     };
     const before = new Real(Real.parse(`${today}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
-    localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, days: { [before]: { score: 2100, lit: 2, grid: "🟢⚫" } }, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 0, rushRight: 0 }, flights: 8, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
+    localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, days: { [before]: { score: 2100, lit: 2, grid: "🟢⚫" } }, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 0, rushRight: 0 }, flights: 12, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
   }, day);
 const page = await context.newPage();
 const fingers = await context.newCDPSession(page);
@@ -155,6 +168,7 @@ function onScreen(text) {
     ["fib", find(fibs, (s) => ["FIX THE FIB", ...s.bits])],
     ["bend", find(bends, (s) => ["YOUR TURN TO LIE", ...s.bits])],
     ["eggs", find(deck.eggs, (s) => ["WHICH CAME FIRST?", plate(s.first.name), plate(s.then.name)])],
+    ["fishy", find(posts, (s) => ["SMELLS FISHY", s.rumor])],
     ["claim", find(claims, (s) => [s.say])],
     ["boss", find(deck.bosses, (s) => [s.title, s.intro, "TAKE IT ON"])],
   ])
@@ -235,6 +249,23 @@ const play = {
     if (!wins && !(await until((t) => /THE ONE THAT WORKS/.test(t)))) throw new Error("it never showed the one that works");
     await wait(wins ? 2100 : 700);
     await shot(wins ? "bend-bought" : "bend-busted");
+  },
+  async fishy(s) {
+    // One wrong tap on the way, sometimes; or three, and it's everywhere.
+    const fine = s.bits.filter((b) => !b.fishy);
+    const wins = right();
+    const off = wins ? Number(chance(0.4)) : 3;
+    await wait(700);
+    await shot("fishy-ready");
+    const order = wins ? [...fine.slice(0, off), ...s.bits.filter((b) => b.fishy)] : [fine[0], s.bits.find((b) => b.fishy), ...fine.slice(1, 3)];
+    for (const b of order) {
+      await tap(b.name);
+      await wait(330);
+      await shot(b.fishy ? "fishy-caught" : "fishy-fine");
+      await wait(500);
+    }
+    if (!(await until((t) => (wins ? /ALL THREE!/ : /IT’S EVERYWHERE/).test(t), 2000))) throw new Error("it never ended");
+    await shot(wins ? "fishy-school" : "fishy-everywhere");
   },
   async eggs(s) {
     const pick = right() ? s.first : s.then;

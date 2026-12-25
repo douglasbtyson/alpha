@@ -5,12 +5,13 @@
  * (`answerText`). No React Native imports, so it is unit-tested.
  */
 import { commas, counted, inWords } from "./ballpark";
+import { bentAt } from "./bend";
 import { capital, sidesOf } from "./eggs";
 import { asFib, bent, fibIn } from "./fib";
 import { dayInText } from "./flight";
 import type { Run } from "./game";
 import { quoted } from "./quotes";
-import type { Bend, Claim, Story } from "./types";
+import type { Bend, Claim, Fib, Fishy, Story } from "./types";
 
 export { commas };
 
@@ -21,6 +22,11 @@ const ending = (text: string) => quoted(/[.”]$/.test(text) ? text : `${text}.`
 /** A sentence, with a period where it hasn't an ending. (What a round is about, from the weekly look-up, may come without one.) */
 const stopped = (text: string) => (/[.!?”]$/.test(text) ? text : `${text}.`);
 
+/** A Your Turn to Lie for a friend to try, once Oo has bought it: the sentence with your own lie in it (`bit`: which of its pieces). */
+export const asYours = (s: Bend, bit: number): Yours => ({ ...s, kind: "fib", parts: bentAt(s.parts, bit), yours: true });
+type Yours = Fib & { yours: true };
+const isYours = (s: Story): boolean => "yours" in s;
+
 /** A story as a question, its answer nowhere in it. */
 function question(story: Story): string {
   const s = asFirst(story);
@@ -28,7 +34,7 @@ function question(story: Story): string {
     case "claim":
       return `Troo or lie?\n${quoted(s.say)}`;
     case "fib":
-      return `One bit of this is a lie. Which one?\n${quoted(bent(s.parts))}`;
+      return `${isYours(s) ? "I changed one bit of a true story. Which one?" : "One bit of this is a lie. Which one?"}\n${quoted(bent(s.parts))}`;
     case "eggs":
       return `Which came first?\n${sidesOf(s).map((x, i) => `${i + 1}. ${capital(x.name)}`).join("\n")}`;
     case "warp":
@@ -45,15 +51,15 @@ function question(story: Story): string {
   }
 }
 
-/** A Big One goes to a friend with its best question, which its first round has, whichever you had. And a Your Turn to Lie tells what's so: it goes as the Fix the Fib it also is, or as a Troo or Lie. */
-type Asked = Exclude<Story, Bend>;
-const asFirst = (s: Story): Asked => (s.kind === "boss" && s.first ? s.first : s.kind === "bend" ? (asFib(s.of) ?? s.of) : s);
+/** A Big One goes to a friend with its best question, which its first round has, whichever you had. And a Your Turn to Lie tells what's so: it goes as the Fix the Fib it also is, or as a Troo or Lie. So does a Smells Fishy, whose post is only on the screen. */
+type Asked = Exclude<Story, Bend | Fishy>;
+const asFirst = (s: Story): Asked => (s.kind === "boss" && s.first ? s.first : s.kind === "bend" ? (asFib(s.of) ?? s.of) : s.kind === "fishy" ? s.of : s);
 
 /** One story to stump a friend with. */
 export function askText(story: Story): string {
   const s = asFirst(story);
   // (A Fix the Fib's own emoji is of what's so: a dancer, where it says they were laughing. A hunt's is of the lie, and a Chicken or Egg's of the one that came first.)
-  const sign = s.kind === "fib" ? "🔧" : s.kind === "eggs" ? "🥚" : s.kind === "trio" ? s.sign : undefined;
+  const sign = s.kind === "fib" ? (isYours(s) ? "🤥" : "🔧") : s.kind === "eggs" ? "🥚" : s.kind === "trio" ? s.sign : undefined;
   return `${sign ?? s.emoji} ${question(s)}\n\n${NO_PEEKING}`;
 }
 
@@ -90,9 +96,10 @@ function answerOf(s: Asked): string {
 export function dareOf(run: Pick<Run, "stops" | "marks">): { story: Story; got: boolean } | null {
   const short = run.marks.flatMap((m, i) => {
     const story = run.stops[i];
-    return story && story.kind !== "trio" && story.kind !== "boss" ? [{ story, got: !m.ok && story.kind !== "bend" }] : [];
+    // (Oo not buying your lie, or a post getting away from you, doesn't mean its story fooled you.)
+    return story && story.kind !== "trio" && story.kind !== "boss" ? [{ story, got: !m.ok && story.kind !== "bend" && story.kind !== "fishy" }] : [];
   });
-  const hard = (s: Story) => (s.kind === "claim" || s.kind === "fib" || s.kind === "bend" ? s.level : 1);
+  const hard = (s: Story) => (s.kind === "claim" || s.kind === "fib" || s.kind === "bend" || s.kind === "fishy" ? s.level : 1);
   return short.find((x) => x.got) ?? short.sort((a, b) => hard(b.story) - hard(a.story))[0] ?? null;
 }
 

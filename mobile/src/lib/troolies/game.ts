@@ -15,6 +15,9 @@ export const SCORE = {
   trio: 200,
   /** Fix the Fib: half of it on the second tap. */
   fib: 200,
+  /** Smells Fishy: this much less for each wrong tap. */
+  fishy: 200,
+  fishyOff: 50,
   /** Chicken or Egg: one of two, like a Troo or Lie. */
   eggs: 100,
   /** Time Warp: the most for being close, and for the exact year. */
@@ -84,6 +87,9 @@ export function warpAlmost(off: number, span: number): boolean {
 /** What finding a fib pays, or slipping one of your own past Oo: half on the second try. */
 export const fibPoints = (tap: 1 | 2): number => SCORE.fib / tap;
 
+/** What a post's three fishy bits pay, with so many wrong taps on the way. */
+export const fishyPoints = (wrong: number): number => SCORE.fishy - SCORE.fishyOff * wrong;
+
 /** One answer on a flight. */
 export interface Mark {
   id: string;
@@ -93,7 +99,7 @@ export interface Mark {
   points: number;
   /** For The Big One, how many of its three questions were right. */
   hits?: number;
-  /** For Time Warp, how many years off. For Ballpark, 0 on the nose, or else which shot it was (1 or 2). For Fix the Fib, which tap it was. */
+  /** For Time Warp, how many years off. For Ballpark, 0 on the nose, or else which shot it was (1 or 2). For Fix the Fib, which tap it was. For Smells Fishy, how many wrong ones there were. */
   off?: number;
   /** A gold star was on it. */
   gold?: boolean;
@@ -136,7 +142,7 @@ export interface Run {
   marks: Mark[];
   /** The Big One, while it's under way. */
   part: Part | null;
-  /** What was locked in at the stop you're at, on a dial that's still running on to its answer: a Time Warp's year, a Ballpark's one or two numbers. On a Fix the Fib, the first tap, counting its pieces from 1, once it has missed; on a Your Turn to Lie, each lie as it's told, and one that Oo caught once more when it has had its say. On a Troo or Lie, the answer that Oo stopped to ask if you're sure (`SAID`). (Leaving and coming back isn't another shot.) */
+  /** What was locked in at the stop you're at, on a dial that's still running on to its answer: a Time Warp's year, a Ballpark's one or two numbers. On a Fix the Fib, the first tap, counting its pieces from 1, once it has missed; on a Your Turn to Lie, each lie as it's told, and one that Oo caught once more when it has had its say. On a Troo or Lie, the answer that Oo stopped to ask if you're sure (`SAID`); on a Smells Fishy, each tap that counted, as its place in `bitsOf` counted from 1. (Leaving and coming back isn't another shot.) */
   locked: number[];
   /** The Troo or Lie where Oo means to stop your answer at the portal and ask if you're sure, or `SURE.star`; null on a flight where it won't ask. */
   sure: number | null;
@@ -199,8 +205,9 @@ export const SAID = { lie: 1, troo: 2 } as const;
  * day has it at the same one.
  */
 export function sureAt(stops: readonly Story[], planet: PlanetId | null, rand: () => number, flights: number): number | null {
-  const claims = [SURE.star, ...stops.flatMap((s, i) => (s.kind === "claim" ? [i] : [])).slice(1)];
-  const at = claims[Math.floor(rand() * claims.length)]!;
+  const claims = stops.flatMap((s, i) => (s.kind === "claim" ? [i] : [])).slice(1);
+  // (The star about one time in three, however many Troo or Lies there are.)
+  const at = claims[Math.floor((rand() * 1.5 - 0.5) * claims.length)] ?? SURE.star;
   return rand() < SURE.often && flights >= SURE.from && planet !== "venus" ? at : null;
 }
 
@@ -459,5 +466,5 @@ export const rushOver = (r: RushRun) => r.wrong >= RUSH.misses;
 
 /** Which tricks a deck's stories use, for the "spot the trick" count. */
 export function trickOf(s: Story): Trick | null {
-  return s.kind === "claim" ? (s.trick ?? null) : s.kind === "trio" ? s.trick : null;
+  return s.kind === "claim" || s.kind === "fishy" ? (s.trick ?? null) : s.kind === "trio" ? s.trick : null;
 }

@@ -80,6 +80,7 @@ export function Reveal({
   l,
   still,
   story,
+  send = story,
   stamp,
   ok,
   you,
@@ -100,6 +101,8 @@ export function Reveal({
   l: Layout;
   still: boolean;
   story: Story;
+  /** What a friend is stumped with, when it isn't the story as it's always told. */
+  send?: Story;
   /** How it went, in a word or two; for Time Warp, the year. */
   stamp: string;
   ok: boolean;
@@ -413,7 +416,7 @@ export function Reveal({
                           {"\u00a0›"}
                         </Text>
                       </Pressable>
-                      {party ? null : <Stump key={story.id} story={story} style={styles.friend} word={styles.friendWord} max={1.15} />}
+                      {party ? null : <Stump key={story.id} story={send} style={styles.friend} word={styles.friendWord} max={1.15} />}
                     </View>
                   </Animated.View>
                 </View>

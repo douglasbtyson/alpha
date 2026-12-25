@@ -199,6 +199,7 @@ const WEEKS: Record<FlierId, Partial<Tally>> = {
   cracker: { kinds: { boss: [7, 7] } },
   popper: { kinds: { trio: [5, 6] } },
   fixer: { kinds: { fib: [6, 6] }, first: 4 },
+  bloodhound: { kinds: { fishy: [5, 5] } },
   surething: { stars: [7, 7] },
   firework: { stars: [1, 5] },
   whisperer: { bluffs: [3, 3] },
@@ -241,7 +242,7 @@ describe("what kind of flier you were", () => {
     const says = (id: FlierId, over: Partial<Tally> = {}) => FLIERS[id].says({ ...week(id), ...over });
     // Every number in a line is one of that week's own.
     const numbers: Record<FlierId, number[]> = {
-      comeback: [4], believer: [16, 20], doubter: [16, 20], unfoolable: [], showoff: [2], traveler: [6, 6], calculator: [5, 6], egghead: [5, 5], cracker: [7, 7], popper: [5, 6], fixer: [6, 6, 4],
+      comeback: [4], believer: [16, 20], doubter: [16, 20], unfoolable: [], showoff: [2], traveler: [6, 6], calculator: [5, 6], egghead: [5, 5], cracker: [7, 7], popper: [5, 6], fixer: [6, 6, 4], bloodhound: [5, 5],
       surething: [7], firework: [4], whisperer: [3], friend: [3], stoneface: [4], weathervane: [3], nightpilot: [3], hothand: [10], explorer: [5], sport: [24], flipper: [8, 8], copilot: [5, 40],
     };
     for (const id of FLIER_IDS) expect((says(id).match(/\d+/g) ?? []).map(Number), id).toEqual(numbers[id]);
@@ -250,6 +251,7 @@ describe("what kind of flier you were", () => {
     expect(says("popper")).toContain("5 of 6 lies popped. One got away.");
     expect(says("popper", { kinds: { trio: [8, 10] } })).toBe("8 of 10 lies popped. The others send their regards.");
     expect(says("popper", { kinds: { trio: [5, 5] } })).toContain("No truths were harmed.");
+    expect(says("bloodhound", { kinds: { fishy: [3, 4] } })).toBe("3 of 4 fishy posts sniffed out. Who’s a good flier?");
     expect(says("firework")).toContain("You burned 4 gold stars.");
     expect(says("surething")).toContain("7 gold stars, and not one burned.");
     expect(says("surething", { stars: [6, 7] })).toContain("6 of 7 gold stars paid off.");

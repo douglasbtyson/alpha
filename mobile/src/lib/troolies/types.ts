@@ -97,6 +97,66 @@ export interface Bend extends Told {
   of: Claim;
 }
 
+/** One bit of a made-up post that can be tapped, and what Oo says when it is. */
+export interface Bit {
+  /** What it says; in the picture, the emoji it's drawn with, or the words on a sign or in a corner. */
+  text: string;
+  oo: string;
+  /** It gives the post away. */
+  fishy?: true;
+}
+
+/** Where a post's picture was taken (PostPicture.tsx). */
+export type Place = "day" | "night" | "space" | "sea" | "beach" | "snow" | "street" | "dusk" | "storm" | "desert" | "indoors" | "arcade" | "studio" | "paper";
+
+/** Something in a post's picture. */
+export interface Drawn extends Bit {
+  /** What it is, for VoiceOver: everything there is to see in it, fishy or not. */
+  is: string;
+  /** How it's drawn, when it isn't simply its emoji: words on a sign, on a boarding pass or a blackboard, melting off a wall, or in small print in a corner; two of its emoji melting into each other; and what no emoji shows, its `text` then being just a name for it. */
+  as?: "sign" | "ticket" | "board" | "melt" | "print" | "ghost" | "hand" | "melon" | "ring" | "trampoline" | "shadow";
+  /** Where its middle is, in shares of the picture's width and height; how tall it is, in shares of its height; how far it's turned, in degrees; and how much wider than tall it is than its emoji. */
+  x: number;
+  y: number;
+  size: number;
+  turn?: number;
+  wide?: number;
+  /** It faces the other way. */
+  flip?: true;
+  /** It's what the rumor is about: a tap on it costs nothing, since it's what's being claimed, not what gives it away. */
+  free?: true;
+}
+
+/** A post the game made up, spreading a rumor people really pass along. */
+export interface Post {
+  /** Whose it is: the account's name, its handle or whatever stands under the name (`at`), and its picture (`face`). */
+  who: Bit & { at: string; face: string };
+  when: Bit;
+  /** What's said before the rumor, and after it. `small`: in tiny print. */
+  open: Bit;
+  rumor: string;
+  push: Bit & { small?: true };
+  place: Place;
+  drawn: readonly Drawn[];
+  /** Under the picture, one of the two: where it links to, or what somebody (`by`) answered. */
+  link?: Bit;
+  reply?: Bit & { by: string };
+  likes: string;
+}
+
+/** Smells Fishy: a made-up post about something that isn't so, with three bits that give it away. A Troo or Lie's story told another way, like Fix the Fib. */
+export interface Fishy extends Told {
+  kind: "fishy";
+  /** What people say, as the Troo or Lie has it. */
+  say: string;
+  trick?: Trick;
+  level: 1 | 2 | 3;
+  post: Post;
+  of: Claim;
+  /** The stop it takes the place of, for someone who hasn't been flying long enough to meet this kind (`known`, flight.ts). */
+  instead?: Story;
+}
+
 /** Pop the Lie: one story, two true statements and one lie. */
 export interface Trio extends Told {
   kind: "trio";
@@ -190,7 +250,7 @@ export interface Boss extends Told {
   first?: Boss;
 }
 
-export type Story = Claim | Fib | Bend | Trio | Warp | Guess | Eggs | Boss;
+export type Story = Claim | Fib | Bend | Fishy | Trio | Warp | Guess | Eggs | Boss;
 export type StopKind = Story["kind"];
 
 export interface Deck {

@@ -35,7 +35,7 @@ a lie got it right, so nothing about winning may be drawn in the lie's color (`W
 ## A flight
 
 About three minutes and seven or eight stops, dealt by the day (stories you've already had are swapped for
-new ones). Eight kinds of stop, one of them only on Lie-day:
+new ones). Nine kinds of stop, one of them only on Lie-day:
 
 **The very first flight is picked by hand, and the same for everyone** (`FIRST_FLIGHT` in `flight.ts`): the
 Louvre's password, Glasgow's Wonka event, the eagle in Montreal, the first "OMG", the officer who turned into a
@@ -44,7 +44,7 @@ and would retell the most, and someone's first minute shouldn't hang on what the
 its plainest: seven stops, with no star, no Ballpark, no Fix the Fib, no planet's rule and one Big One (`gently`
 sees to that for any other flight someone starts with). The star comes with the second flight, Fix the Fib and
 the way to a look you still need with the third, and Chicken or Egg with the eighth: something new for the second
-week. Your Turn to Lie waits for the first Lie-day after that.
+week. Your Turn to Lie waits for the first Lie-day after that, and Smells Fishy for the twelfth.
 
 | Round | What you do |
 | --- | --- |
@@ -55,6 +55,7 @@ week. Your Turn to Lie waits for the first Lie-day after that.
 | **Time Warp** | "When did this really happen?" Spin through the years and lock one in. The closer, the more points; the dial then runs from your year to the real one. A year or two too far makes a light flicker, and it holds (`warpAlmost`). |
 | **Ballpark** | "How many KitKats got stolen?" A number on a dial of tens, hundreds, thousands and millions, with that many of the thing piling up in the sky as you turn it. Half to double counts, and there are two shots: after the first, it's HIGHER! or LOWER!. |
 | **Chicken or Egg** | Two glass eggs, each with a thing in it: the Oreo and sliced bread. Tap the one that came first. Both shake, the older one hatches with its year, then the other. |
+| **Smells Fishy** | A social media post, made up by the game, that spreads a rumor people really shared. Three bits of it give it away: tap them, and out of each jumps a fish. A bit that's fine only says so, and the post gets shared some more; three of those, and it's everywhere. |
 | **The Big One** | Always last: a fight with a planet that's hiding a famous misunderstood story, over up to three questions. Throw the bubble at one of two glass targets; every right answer cracks the planet. |
 
 **The Big One is a dare** (`bombPays` in `game.ts`). The first two right, and you hold the **truth bomb**, beside
@@ -142,6 +143,34 @@ star and Oo's help aren't for it.
   spam email selling something", not "spam"), the years at least one apart (a few is better), and a punch line on the
   two together.
 
+**Smells Fishy takes a sharp eye, not a good memory** (`fishy.ts`, `posts.json`, `FishyRound.tsx`, `PostPicture.tsx`).
+"This February has FOUR of every day. Once in 823 years!", says Fun Fact Fairy, and you're to send it to 8 friends for
+good luck. The board behind it says 28 ÷ 7 = 823. Knowing the story is no help: everything there is to know is on the
+screen, which is what makes it a change by the third week. It's also what troonooz does with a screenshot, as a game.
+- **Everything on it can be tapped** but the rumor itself (and what's plainly the rumor in the picture: `free`. It's what
+  anybody taps first, so that costs nothing, and Oo says so: `star` in `lines.ts`), and Oo
+  has a word on all of it, fishy or not. There's no clock. How many times it has been shared is at its foot, and each
+  wrong tap sends that up: 1,508, 55,796, 2.1 million, everywhere.
+- **The post is ours, the rumor isn't**, and the answer card says so. So that no post could be anybody's, every account has
+  a hyphen in its name and every link in its ending (no app and no website allows those), a phone number starts with +00,
+  and no real news outlet, company or person is ever the one posting.
+- **It's another telling of a Troo or Lie**, one that's a lie and has no Fix the Fib (its key in `posts.json` is the claim's
+  id). The story, its star in My Sky and what's kept about it are the claim's own; a flight keeps it as `second-moon#`, and a
+  friend gets it as the Troo or Lie. It has the seat of a Troo or Lie on Sun Day, Troosday and Thor's Day
+  (`FISHY_FOR` in `days.ts`), never the first stop's or that of a story of the week, and keeps what was there as `instead`, for
+  somebody who hasn't landed eleven flights yet (`FISHY_FROM`, `known`). Posts you haven't had come first, and of
+  stories you've never met, or not for weeks (`gives` in `flight.ts`).
+- **What makes a good one**: three bits of different kinds, each with its reason on the post or in plain sense (a traffic
+  light with red, yellow and green all on, a sign that says the opposite, a witness who saw a pigeon), and five or more that
+  only look a little odd. Something odder than the clues that isn't one is unfair: make that the clue. So the tower in the post
+  about Paris gives it away, because the emoji is Tokyo's.
+  No kind of bit is always the fishy one, except a link: under a post like these it's always worth a second look. The
+  tests hold the posts to that, and to nothing in a picture covering something else, on any size of iPhone.
+- **What Oo says to a tap is a joke, not a ruling.** "Allowed", "fair question" and "nothing wrong with that" were most of
+  what it had for the bits that are fine, until a comedy writer (an AI) counted. "Hearts are allowed" is now "Same, and I
+  don't even have one." It doesn't read the bit back either, since the answer card prints the bit right before the line:
+  under DO NOT TUOCH, "Good news: nobody tuoched it."
+
 **The picture is the reveal** (`Reveal.tsx`, `Scene.tsx`). After every answer, two beats. First how it went
 ("BUSTED"), and the glass turns over with nothing on it but the story's own photo, filling the card: what was
 said across its top, with its ✓ or ✕, and a one-line punch across its foot. A second and a half later the photo
@@ -212,7 +241,8 @@ This one fooled me. Troo or lie?
 Take a guess. No looking it up!
 ```
 
-A Big One goes out as its best question, with what there is to choose from (`dare` on it in the deck).
+A Big One goes out as its best question, with what there is to choose from (`dare` on it in the deck). And a true story
+you bent on Lie-day goes out bent, once Oo has bought it: "🤥 I changed one bit of a true story. Which one?" (`asYours`).
 
 **Rematches.** A Troo or Lie that has fooled you every time so far comes back: on a day's flight, from your fifth on
 and at least three days later, in the place of any but the last (`withRematch`, one a flight), and as the first Troo or
@@ -284,13 +314,13 @@ gold, with Oo dressed for it, and Oo says why:
 Under it: how many you got right, the kind of lie that got you most, and one story to tell at dinner. SHARE sends the name, the reason and
 "What would you be?".
 
-- **It goes by nothing but what you did.** A small tally is kept as each flight lands (`withFlight`). Each of the 21
+- **It goes by nothing but what you did.** A small tally is kept as each flight lands (`withFlight`). Each of the 24
   kinds has a rule for when it's so (`how`), and what Oo says has the numbers it goes by (`says`); a test holds every
   line to them. What stood out the most wins, but something you've been lately has to stand out more to be
   told again (`AGAIN`): forty made-up players over eight weeks never heard the same thing twice running.
 - **It comes once.** On Saturday, when the day's flight has landed, the way on is YOUR WEEK in place of FLY HOME; in the
   week after, it's a gold pill under the title, and the card in Settings says it's in. A tap tells all of it at once. At its foot, from the second time on: how
-  many of the 21 kinds you've been.
+  many of the 24 kinds you've been.
 - **What got you most, you can get even with**: "Stretched stories got you twice.", and GET EVEN is a hunt (below)
   that goes on until you've caught as many as got you: "1 back. 1 to go!", and in the end "You and stretched stories
   are even." (`evenText`). Leave it when you like: what you caught has counted. A look earned on the way is a
@@ -416,7 +446,8 @@ and it's the one thing here most worth trying on a real iPhone.
 
 ## Scoring
 
-- Troo or Lie: 100. Chicken or Egg: 100. Pop the Lie: 200. Fix the Fib and Your Turn to Lie: 200, or 100 on the second try. Time Warp: up to
+- Troo or Lie: 100. Chicken or Egg: 100. Pop the Lie: 200. Fix the Fib and Your Turn to Lie: 200, or 100 on the second try. Smells
+  Fishy: 200, less 50 for each wrong tap. Time Warp: up to
   300 by closeness, 500 for the exact year. Ballpark: up to 300 by closeness and 500 on the nose (within a tenth), half
   on the second shot. The Big One: 150 a question, plus the bomb: 900 for all three, 600 thrown before the last one, or
   300 on the last chance.
@@ -449,13 +480,13 @@ those days.
 ## The stories
 
 420 come with the app, in `mobile/src/lib/troolies/deck.json`, so the game works offline, at once, and
-at no cost: 201 claims (106 troo, 95 lies; 43 of them also a Fix the Fib and a Your Turn to Lie), 52 trios, 40 warps, 48 guesses (Ballpark),
+at no cost: 201 claims (106 troo, 95 lies; 43 of them also a Fix the Fib and a Your Turn to Lie, 32 others also a Smells Fishy), 52 trios, 40 warps, 48 guesses (Ballpark),
 31 big ones, and 48 pairs (Chicken or Egg) made of years the others tell. About a third of them are about things that
 went around in 2024, 2025 and 2026.
 
-**How long they last.** From the second week on, a week of daily flights uses 21 claims, 5 fibs, 5 trios, 5 warps, 4
+**How long they last.** From the second week on, a week of daily flights uses 18 claims, 3 posts, 5 fibs, 5 trios, 5 warps, 4
 guesses, 7 pairs and 8 big ones, so the first big ones come around again after not quite four weeks (for their second
-round, so their questions last twice as long), pairs after six, and the rest after seven or more. Free Flights and Rush
+round, so their questions last twice as long), pairs after six, posts after ten, and the rest after seven or more. Free Flights and Rush
 use them up sooner. More big ones are what would make it last longest.
 
 **Nothing comes back too soon.** From the second time through on, each eighth of a list is shuffled on its own
@@ -697,11 +728,12 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `eggs.ts` | Chicken or Egg: which came first, by how much, and what's said about it |
 | `fib.ts` | Fix the Fib: how a sentence is written with its fib in it, and laid out in lines so a tile is never cut by the screen's edge |
 | `bend.ts` | Your Turn to Lie: the same sentences with lies to pick from, what Oo says to each, and what nobody checks |
+| `fishy.ts`, `posts.json`, `picture.ts` | Smells Fishy: the posts, what a tap on each bit of one comes to, and where things go in its picture |
 | `ballpark.ts` | Ballpark: the dial of powers of ten, what counts as close, the swarm, and how a big number is written |
 | `table.ts` | Lie to the Table: the hats, the dares, dealing the turns, the last lap, and everybody's points |
 | `faceoff.ts` | Face-Off: whose light it is, how long there is to read, which claims are dealt, where everything goes on half a phone, and what each side is told |
 | `days.ts` | Each day's planet: its name, its route, and what's said of it (what it changes is in `game.ts`) |
-| `week.ts` | Your week: what's kept of it, the 23 kinds of flier and when each is so, and what there is to beat on each planet |
+| `week.ts` | Your week: what's kept of it, the 24 kinds of flier and when each is so, and what there is to beat on each planet |
 | `progress.ts`, `store.ts` | What's kept on the iPhone, and keeping it |
 | `fresh.ts`, `useFresh.ts` | This week's stories from the server |
 | `useToday.ts` | What day it is, also in a game left open past midnight |
@@ -724,8 +756,9 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `Game.tsx` | The game: one sky and the places in it |
 | `Home.tsx`, `Planet.tsx`, `Title.tsx`, `RankBar.tsx`, `Coming.tsx` | The title screen, and tomorrow's flight on it |
 | `Flight.tsx`, `Hud.tsx`, `Act.tsx` | A flight, the row at its top, and how a place arrives and passes |
-| `ClaimRound.tsx`, `TrioRound.tsx`, `FibRound.tsx`, `BendRound.tsx`, `EggRound.tsx`, `WarpRound.tsx`, `BallparkRound.tsx`, `BossRound.tsx`, `Head.tsx`, `round.ts` | The eight kinds of stop, and the heading most of them share |
+| `ClaimRound.tsx`, `TrioRound.tsx`, `FibRound.tsx`, `BendRound.tsx`, `EggRound.tsx`, `FishyRound.tsx`, `WarpRound.tsx`, `BallparkRound.tsx`, `BossRound.tsx`, `Head.tsx`, `round.ts` | The nine kinds of stop, and the heading most of them share |
 | `Egg.tsx` | A glass egg, and how it shakes and hatches |
+| `PostPicture.tsx` | The picture on a Smells Fishy's post: a place, and what's in it |
 | `Dial.tsx`, `Swarm.tsx` | The dial Time Warp and Ballpark turn, and Ballpark's pile of whatever is being counted |
 | `flick.ts`, `Heat.tsx`, `GoldStar.tsx`, `StarBadge.tsx`, `Whisper.tsx`, `Poke.tsx` | Throwing the bubble, how it burns on a streak, the star, asking Oo (and Oo asking you), and poking Oo |
 | `Reveal.tsx`, `Scene.tsx`, `RealPicture.tsx`, `photos.ts` | The answer card: the picture it opens on, the punch line and the true story; and its photo up close |
@@ -947,6 +980,12 @@ What the designer said not to do, and it hasn't been done: no clock on a flight,
 energy, no made-up percentages or pretend rivals, no longer flights, no quiz after the story, no scolding
 for a day missed. What the critic said not to touch: no tutorial, with a story one second after FLY; the
 flick; Oo's laser; the dial running from your year to the real one; ×5 snapping off on a miss; the jokes.
+
+**Two who read Smells Fishy's 32 posts blind**, with everything on them listed and nothing said about which is which. One,
+careful, found all 96 clues, unsure on nine posts. The other, half distracted, found 84 in their first three taps a post, and
+all three on 27 posts with two taps more. What they called unfair was something that smelled as much as the clues did, and
+thirteen posts were changed for it. Favorites: the head from Easter Island at Stonehenge, the cookie for a moon, "TOP SECRET!
+Please share!", and "Send flowers. Or crypto."
 
 ## Open questions and ideas
 

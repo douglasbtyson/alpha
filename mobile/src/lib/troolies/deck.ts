@@ -7,6 +7,7 @@ import { asBend } from "./bend";
 import raw from "./deck.json";
 import { withPages, type RawEggs } from "./eggs";
 import { asFib } from "./fib";
+import { asPost } from "./fishy";
 import type { Boss, Claim, Deck, Guess, Story, Trio, Warp } from "./types";
 
 type Bare<T> = Omit<T, "kind">;
@@ -34,7 +35,7 @@ export function withKinds(d: RawDeck): Deck {
 
 export const BUILT_IN: Deck = withKinds(raw as unknown as RawDeck);
 
-/** Every story in a deck, once. (A Fix the Fib is a Troo or Lie told another way, `fibsOf`, and so is a Your Turn to Lie.) */
+/** Every story in a deck, once. (A Fix the Fib is a Troo or Lie told another way, `fibsOf`, and so are a Your Turn to Lie and a Smells Fishy, `postsOf`.) */
 export function storiesOf(deck: Deck): Story[] {
   return [...deck.claims, ...deck.trios, ...deck.warps, ...deck.guesses, ...deck.bosses, ...deck.eggs];
 }
@@ -57,16 +58,16 @@ export const shownAs = (s: Claim): Claim => (s.flipped && !s.flipped.ours ? s.fl
 /** The Big One's second round: the same story, with three other questions. Cracked once, it isn't won by remembering which side the answers were on. */
 export const secondRound = (s: Boss): Boss => (s.first || !s.again ? s : { ...s, ...s.again, first: s });
 
-/** What a telling of a story is kept as: the story's id, with a "~" after it when it was flipped, a "*" when it was a Fix the Fib, a "^" when it was a Your Turn to Lie, and a "+" for a Big One's second round; and the story's id, from that. */
-export const tellingOf = (s: { id: string; kind?: string; flipped?: unknown; first?: unknown }): string => (s.kind === "fib" ? `${s.id}*` : s.kind === "bend" ? `${s.id}^` : s.flipped ? `${s.id}~` : s.kind === "boss" && s.first ? `${s.id}+` : s.id);
-export const idOf = (telling: string): string => telling.replace(/[~*^+]$/, "");
+/** What a telling of a story is kept as: the story's id, with a "~" after it when it was flipped, a "*" when it was a Fix the Fib, a "^" when it was a Your Turn to Lie, a "#" when it was a Smells Fishy, and a "+" for a Big One's second round; and the story's id, from that. */
+export const tellingOf = (s: { id: string; kind?: string; flipped?: unknown; first?: unknown }): string => (s.kind === "fib" ? `${s.id}*` : s.kind === "bend" ? `${s.id}^` : s.kind === "fishy" ? `${s.id}#` : s.flipped ? `${s.id}~` : s.kind === "boss" && s.first ? `${s.id}+` : s.id);
+export const idOf = (telling: string): string => telling.replace(/[~*^#+]$/, "");
 
 /** The story as it was told (`tellingOf`), or null when it's no longer here. */
 export function toldAs(telling: string, find: (id: string) => Story | null): Story | null {
   const s = find(idOf(telling));
   if (s?.kind === "boss") return telling.endsWith("+") ? secondRound(s) : s;
   if (s?.kind !== "claim") return s;
-  return telling.endsWith("~") ? flipped(s) : telling.endsWith("*") ? asFib(s) : telling.endsWith("^") ? asBend(s) : s;
+  return telling.endsWith("~") ? flipped(s) : telling.endsWith("*") ? asFib(s) : telling.endsWith("^") ? asBend(s) : telling.endsWith("#") ? asPost(s) : s;
 }
 
 const byId = new WeakMap<Deck, Map<string, Story>>();

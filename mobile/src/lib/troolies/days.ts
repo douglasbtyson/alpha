@@ -51,10 +51,17 @@ export const ROUTES: Readonly<Record<PlanetId, readonly StopKind[]>> = {
  */
 export const EGG_FOR: Readonly<Record<PlanetId, StopKind>> & { open: StopKind } = { sun: "trio", moon: "guess", mars: "warp", mercury: "fib", jupiter: "trio", venus: "warp", saturn: "guess", open: "guess" };
 
+/**
+ * Which of a planet's Troo or Lies is a Smells Fishy instead (0 the first), once you've flown enough to
+ * meet them (`FISHY_FROM`, flight.ts): far from its Fix the Fib, which is about finding a bit too. The
+ * other days go without: they have a second Time Warp, a lie of your own to tell, or the dark.
+ */
+export const FISHY_FOR: Readonly<Partial<Record<PlanetId | "open", number>>> = { sun: 1, mars: 2, jupiter: 2, open: 2 };
+
 export const routeOf = (planet: PlanetId | null): readonly StopKind[] => (planet ? ROUTES[planet] : ROUTE);
 
-/** How many of a kind of stop a route has; one of them is a Chicken or Egg. */
-export const stopsOf = (planet: PlanetId | null, kind: StopKind): number => (kind === "eggs" ? 1 : routeOf(planet).filter((k) => k === kind).length);
+/** How many of a kind of stop a route has; one of them is a Chicken or Egg, and on some a Troo or Lie is a Smells Fishy. */
+export const stopsOf = (planet: PlanetId | null, kind: StopKind): number => (kind === "eggs" ? 1 : kind === "fishy" ? Number(FISHY_FOR[planet ?? "open"] !== undefined) : routeOf(planet).filter((k) => k === kind).length);
 
 /** Which day of the week it is, Sunday 0. */
 export const weekday = (day: string): number => new Date(`${day}T12:00:00Z`).getUTCDay();

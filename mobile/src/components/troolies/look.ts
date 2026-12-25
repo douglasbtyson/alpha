@@ -53,6 +53,7 @@ export const MOODS: Record<Mood, [string, string]> = {
   warp: ["#4338ca", "#0f766e"],
   guess: ["#a83e6a", "#1d4ed8"],
   eggs: ["#0e7490", "#7c3aed"],
+  fishy: ["#0369a1", "#0f766e"],
   boss: ["#be123c", "#6d28d9"],
   rush: ["#0369a1", "#be185d"],
   table: ["#9d174d", "#4c1d95"],
@@ -71,8 +72,11 @@ export const EGG_COLORS = [ROBIN, "#cfc3ff"] as const;
 export const SIDES = [N.hue.sky, N.hue.orange] as const;
 export const SIDE_NAMES = ["Blue", "Orange"] as const;
 
+/** A salmon, for what smells fishy. */
+export const SALMON = "#ffb59e";
+
 /** The color each kind of stop goes by. */
-export const KIND_COLOR: Record<StopKind, string> = { claim: N.hue.sky, fib: "#a9bcff", bend: "#a9bcff", trio: N.hue.violet, warp: N.accent, guess: N.hue.orange, eggs: ROBIN, boss: N.hue.rose };
+export const KIND_COLOR: Record<StopKind, string> = { claim: N.hue.sky, fib: "#a9bcff", bend: "#a9bcff", trio: N.hue.violet, warp: N.accent, guess: N.hue.orange, eggs: ROBIN, fishy: SALMON, boss: N.hue.rose };
 
 /** A light that has gone out: only its rim, and the dark in it. */
 export function burnt(color: string, size: number) {

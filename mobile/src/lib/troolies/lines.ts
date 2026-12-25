@@ -15,6 +15,15 @@ export const LINES = {
   fell: ["GOT YOU", "FOOLED YOU", "BAMBOOZLED", "SMOOTH LIAR", "GOTCHA", "HOODWINKED", "FAKED OUT", "SNEAKY, HUH?", "NICE BAIT", "IT’S A TRAP", "IF ONLY"],
   /** You doubted a truth. */
   doubted: ["NO, REALLY", "BELIEVE IT", "PINKY SWEAR", "WHOOPS", "IT’S REAL", "NO JOKE", "WEIRD, HUH?", "SURPRISE!", "WE CHECKED", "OH, BUT YES", "SWEAR TO OO", "HONEST!"],
+  /** What Oo says as a fishy post comes in, once you know how it goes. */
+  sniff: ["Something smells. Three things, actually.", "I almost shared this. Show me why not.", "Sniff around. There are three.", "Somebody’s trying something. Find all 3.", "Three bits of this give it away.", "My cousin believed this one. Find all 3."],
+  /** What it says to a tap on what the rumor's about, in the picture: that costs nothing, and it's the first thing anybody taps. */
+  star: ["Everybody taps that one. It’s free.", "That’s the star of the show. Look around it.", "That’s the rumor itself. What’s off around it?", "Famous, but not one of the three."],
+  /** All three, without a wrong tap. */
+  clean: ["Not one wrong tap.", "Three for three.", "You didn’t miss a bit.", "Straight to all three."],
+  /** A fishy post, seen through, or not. */
+  hooked: ["NICE CATCH", "REELED IN", "GOOD NOSE", "SNIFFED OUT", "IN THE NET"],
+  escaped: ["IT GOT AWAY", "OFF IT SWIMS", "SWALLOWED IT", "HOOK AND ALL", "TOOK THE BAIT"],
   /** Your gold star was on it; and a word on one that burned. */
   golden: ["PURE GOLD", "SOLID GOLD", "STRUCK GOLD", "STAR POWER", "JACKPOT", "WORTH IT", "SHINY"],
   toasted: ["Bye, star.", "So long, star.", "One star, well done.", "Twinkle no more.", "That star had dreams."],

@@ -181,6 +181,14 @@ export function sizeIn(text: string, width: number, height: number, sizes: reado
   return sizes.find(fits) ?? sizes[sizes.length - 1]!;
 }
 
+/** What somebody says in a bubble that's always the same size: as large as fits (`sizeIn`), and in lines that don't leave a word alone (`inTwo`), where there's room for that. */
+export function saidIn(text: string, width: number, height: number, sizes: readonly number[], lead = 1.24): { text: string; size: number } {
+  const size = sizeIn(text, width, height, sizes, lead);
+  const two = inTwo(text, width, size);
+  const lines = two.split("\n").reduce((n, line) => n + linesAt(line, width, size), 0);
+  return { text: lines * size * lead <= height ? two : text, size };
+}
+
 /** The size at which a line fits its room: `size`, or as much smaller as it takes, down to `least`. (An iPhone can shrink a line by itself; a browser cuts it off.) */
 export const lineSize = (text: string, width: number, size: number, least: number) => Math.max(least, Math.min(size, width / lineWidth(text)));
 

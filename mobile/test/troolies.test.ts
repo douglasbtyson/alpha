@@ -7,7 +7,7 @@ import { AHEAD, EGGS_FROM, FIRST_DAY, KEEP, REMATCH_FROM, comingUp, dailyFlight,
 import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, bombPays, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { starsIn } from "../src/lib/troolies/figures";
 import { LANDINGS } from "../src/lib/troolies/landings";
-import { bossSpots, inTwo, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, LIGHTER, NOTE, noteSize, PAGE, PRINT, SHOT, wordsSize, wordWidth } from "../src/lib/troolies/layout";
+import { bossSpots, inTwo, layoutFor, lineWidth, printSize, saidIn, shotHeight, trioTops, claimSize, COLUMN, LIGHTER, NOTE, noteSize, PAGE, PRINT, SHOT, wordsSize, wordWidth } from "../src/lib/troolies/layout";
 import { FLY, appOpacity, appScale, cameFrom, cardGrew, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, titleAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
 import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
 import { EMPTY, afterFlight, afterRush, afterStop, givenUp, gridOf, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen, type Progress } from "../src/lib/troolies/progress";
@@ -1442,6 +1442,9 @@ describe("Troolies' sky", () => {
     }
     expect(inTwo("You trusted Oo. Oo is sorry. Oo is also laughing.", 345, 17)).toBe("You trusted Oo. Oo is sorry.\nOo is also laughing.");
     expect(inTwo("You lit up the whole runway.", 345, 17)).toBe("You lit up the whole\u00a0runway.");
+    // In a bubble that's always the same size, only where there's room for it.
+    expect(saidIn("My cousin believed this one. Find all 3.", 290, 38, [15, 14])).toEqual({ text: "My cousin believed this one.\nFind all 3.", size: 15 });
+    expect(saidIn("My cousin believed this one. Find all 3.", 290, 22, [15, 12])).toEqual({ text: "My cousin believed this one. Find all\u00a03.", size: 12 });
   });
   it("writes an answer with a long word smaller rather than cutting the word in two", () => {
     expect(wordsSize("The governor of the island", 130, 17.5, 11)).toBe(17.5);

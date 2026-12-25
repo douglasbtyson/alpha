@@ -106,7 +106,7 @@ export function readProgress(text: string | null | undefined): Progress {
   if (!d || typeof d !== "object") return EMPTY;
   const met: Progress["met"] = {};
   for (const [id, m] of Object.entries(d.met ?? {})) {
-    if (m && typeof m === "object") met[id] = { n: num(m.n), ok: Math.min(num(m.ok), num(m.n)), last: DAY.test(String(m.last)) ? m.last : "2026-12-24", ...(DAY.test(String(m.got)) ? { got: m.got } : {}), ...(DAY.test(String(m.won)) ? { won: m.won } : {}) };
+    if (m && typeof m === "object") met[id] = { n: num(m.n), ok: Math.min(num(m.ok), num(m.n)), last: DAY.test(String(m.last)) ? m.last : "2026-12-24", ...(DAY.test(String(m.got)) ? { got: m.got } : {}), ...(DAY.test(String(m.won)) ? { won: m.won } : {}), ...(DAY.test(String(m.post)) ? { post: m.post } : {}) };
   }
   const days: Progress["days"] = {};
   for (const [day, r] of Object.entries(d.days ?? {})) {
@@ -163,7 +163,7 @@ function flightFrom(mode: Mode, o: OpenFlight | null | undefined): OpenFlight | 
   const lit = Array.isArray(o.lit) && o.lit.length === 3;
   if (!strings || !marks || !lit || !Number.isInteger(o.at) || o.at < 0 || o.at > o.ids.length) return null;
   const tips = tipsFrom(o);
-  const locked = Array.isArray(o.locked) ? o.locked.filter((n) => Number.isFinite(n) && n > 0).slice(0, 3) : [];
+  const locked = Array.isArray(o.locked) ? o.locked.filter((n) => Number.isFinite(n) && n > 0).slice(0, 6) : [];
   if (!underWay({ at: o.at, locked, asked: tips.asked })) return null;
   return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part), locked, sure: Number.isInteger(o.sure) ? o.sure : null, ...starsFrom(o), planet: DAY_PLANETS.find((x) => x.id === o.planet)?.id ?? null, ...tips };
 }
@@ -275,10 +275,11 @@ export function streakNow(p: Progress, today: string): number {
   return gap <= 1 ? p.streak.n : 0;
 }
 
-function withMet(p: Progress, id: string, ok: boolean, day: string): Progress["met"] {
+function withMet(p: Progress, id: string, ok: boolean, day: string, asPost = false): Progress["met"] {
   const m = p.met[id];
   const won = ok ? undefined : (m?.won ?? (m?.ok ? answeredOn(m) : undefined));
-  return { ...p.met, [id]: { n: (m?.n ?? 0) + 1, ok: (m?.ok ?? 0) + (ok ? 1 : 0), last: day, ...(won ? { won } : {}) } };
+  const post = asPost ? day : m?.post;
+  return { ...p.met, [id]: { n: (m?.n ?? 0) + 1, ok: (m?.ok ?? 0) + (ok ? 1 : 0), last: day, ...(won ? { won } : {}), ...(post ? { post } : {}) } };
 }
 
 function withTrick(tricks: Progress["tricks"], story: Story | undefined, ok: boolean): Progress["tricks"] {
@@ -293,7 +294,7 @@ export function afterStop(p: Progress, story: Story, ok: boolean, day: string, {
   const exacts = p.exacts + (story.kind === "warp" && off === 0 ? 1 : 0);
   const told = story.kind === "bend";
   const weeks = ok && !told && isRematch(p.met[story.id], day) ? evened(p.weeks, day) : p.weeks;
-  return withLooks({ ...p, met: withMet(p, story.id, ok || told, day), tricks: withTrick(p.tricks, story, ok), kept: withKept(p.kept, [story]), exacts, called: p.called + (called ? 1 : 0), weeks }, day);
+  return withLooks({ ...p, met: withMet(p, story.id, ok || told, day, story.kind === "fishy"), tricks: withTrick(p.tricks, story, ok), kept: withKept(p.kept, [story]), exacts, called: p.called + (called ? 1 : 0), weeks }, day);
 }
 
 /** The flight has landed, `today`. The day's flight counts for the streak, on its own day, and only its first landing is kept. */
@@ -372,6 +373,7 @@ export function gridOf(marks: readonly Mark[]): string {
       if (m.kind === "fib") return m.ok ? "🔧" : "⚫";
       if (m.kind === "bend") return m.ok ? "🤥" : "⚫";
       if (m.kind === "eggs") return m.ok ? "🐣" : "⚫";
+      if (m.kind === "fishy") return m.ok ? "🐟" : "⚫";
       if (m.kind === "boss") return m.hits === 3 ? "🌟" : m.ok ? "🟢" : "⚫";
       return m.ok ? (m.gold ? "🟡" : "🟢") : "⚫";
     })

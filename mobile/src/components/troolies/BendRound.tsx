@@ -8,6 +8,7 @@ import { fibPoints, type Outcome } from "../../lib/troolies/game";
 import { capsSize, lineSize, wordWidth } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
 import { fitted } from "../../lib/troolies/looks";
+import { asYours } from "../../lib/troolies/share";
 import type { Bend, Part } from "../../lib/troolies/types";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
@@ -214,6 +215,7 @@ export function BendRound({ story, l, still, hint, last, locked, onLock, gone, o
         l={l}
         still={still}
         story={story}
+        send={done.ok ? asYours(story, works) : story}
         stamp={!done.ok ? lines.busted : done.nth === 1 ? lines.sold : lines.resold}
         ok={done.ok}
         word={done.ok ? SLIPS[slip].nobody : "Oo caught both of your lies."}

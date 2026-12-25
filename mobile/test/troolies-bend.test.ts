@@ -9,7 +9,8 @@ import { LANDINGS, landingLine } from "../src/lib/troolies/landings";
 import { LIGHTER, layoutFor, lineWidth, wordWidth } from "../src/lib/troolies/layout";
 import { LINES } from "../src/lib/troolies/lines";
 import { EMPTY, afterStop, gridOf, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
-import { answerText, askText, dareOf } from "../src/lib/troolies/share";
+import { quoted } from "../src/lib/troolies/quotes";
+import { answerText, askText, asYours, dareOf } from "../src/lib/troolies/share";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
 import type { Bend } from "../src/lib/troolies/types";
 import { seeded } from "../src/lib/stars";
@@ -241,6 +242,13 @@ describe("sharing one", () => {
     for (const b of bends) {
       expect(askText(b), b.id).toBe(askText(asFib(b.of)!));
       expect(answerText(b), b.id).toBe(answerText(asFib(b.of)!));
+      // Once Oo has bought it, it goes with your own lie in it.
+      const yours = asYours(b, slipOf(b.parts));
+      const { fib, text } = b.parts[slipOf(b.parts)]!;
+      expect(askText(yours), b.id).toBe(`🤥 I changed one bit of a true story. Which one?\n${quoted(bent(bentAt(b.parts, slipOf(b.parts))))}\n\nTake a guess. No looking it up!`);
+      expect(askText(yours), b.id).toContain(fib!.replace(/[“”.]/g, ""));
+      expect(answerText(yours), b.id).toContain(`The lie was ${quoted(/[.”]$/.test(fib!) ? fib! : `${fib}.`)} It’s really`);
+      expect(answerText(yours), b.id).toContain(text.replace(/[“”.]/g, ""));
     }
   });
   it("never as one that fooled you", () => {
