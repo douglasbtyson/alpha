@@ -18,7 +18,7 @@ export const LINES = {
   /** Your gold star was on it; and a word on one that burned. */
   golden: ["PURE GOLD", "SOLID GOLD", "STRUCK GOLD", "STAR POWER", "JACKPOT", "WORTH IT", "SHINY"],
   toasted: ["Bye, star.", "So long, star.", "One star, well done.", "Twinkle no more.", "That star had dreams."],
-  /** A rematch won, with a word for a truth you hadn't believed, or a lie you had; and one lost again. */
+  /** A rematch won, and what Oo says of a truth you hadn't believed, or a lie you had; and one lost again. */
   revenge: ["REVENGE", "PAYBACK", "WE’RE EVEN", "ALL SQUARE", "NOT TWICE", "NOT TODAY"],
   forgiven: ["It forgives you.", "No hard feelings.", "You two are good now.", "It knew you’d be back.", "Friends at last."],
   settled: ["It had this coming.", "It thought you’d forget.", "It’s out of tricks.", "Fooled you once. Once.", "That’s one apiece."],
@@ -37,6 +37,25 @@ export const LINES = {
   bluffed: ["Never trust shifty eyes.", "My eyes tried to warn you.", "Next time, watch my eyes.", "I couldn’t even look at you."],
   honest: ["See? I can be honest.", "I know things.", "Half of that was me.", "You’re welcome."],
   ignored: ["I looked right at you!", "And after I told you.", "I even whispered.", "Nobody listens to a logo."],
+  /**
+   * "You sure?" is all Oo asks as it stops your answer at the portal, and it asks the same whether you're right or
+   * not. Then a stamp, and what it has to say for itself: you stuck to a right answer, or to a wrong one;
+   * you switched to the right one, or away from it. (All of it is so, or it couldn't be said on Troosday.)
+   */
+  doubt: ["You sure?", "Really?", "Final answer?", "That one?", "Is it, though?", "Hmm. You sure?", "Positive?", "Wait. That one?"],
+  /** The same, with your gold star on it. */
+  doubtStar: ["Star and all?", "A whole star?", "Gold? On that?", "With your star?", "Your star, huh?"],
+  /** A word on the card: you stuck to it, or you switched, and either way you were right. */
+  firm: ["You said so. Twice.", "Same answer. Same smile.", "Not one wobble.", "Asked twice, right twice.", "Said it. Meant it."],
+  turned: ["Second thoughts win.", "Good U-turn.", "Changed your mind. Phew."],
+  unmoved: ["DIDN’T BLINK", "ROCK SOLID", "STOOD FIRM", "UNSHAKEN", "ICE COLD"],
+  unmovedOo: ["Fine. You knew.", "Not even a twitch.", "OK, you’re good.", "You’re no fun.", "It was worth a try."],
+  stubborn: ["SO SURE", "SURE, HUH?", "TOO SURE"],
+  stubbornOo: ["I did ask.", "Sure isn’t always right.", "So sure. So wrong.", "You had a second chance."],
+  rescued: ["NICE SAVE", "CLOSE CALL", "PHEW", "GOOD SWITCH"],
+  rescuedOo: ["Good thing I asked.", "Doubt looks good on you.", "See? I can be useful.", "You’re welcome."],
+  folded: ["YOU FOLDED", "YOU BLINKED", "MIND GAMES", "PSYCHED OUT"],
+  foldedOo: ["I’d have asked either way.", "All I did was ask.", "You had it!", "Made you blink."],
   /**
    * What Oo says on every answer card of a day that's about Oo, once you're right, or wrong: on Lie-day it
    * only lies, so not a word of it is true (it says it never winks, winking); on Troosday it can't, so all
@@ -57,6 +76,12 @@ export const LINES = {
   first: ["First try!", "Straight to it.", "Out of a whole lineup.", "You read the fine print.", "Never even blinked.", "Truth, restored."],
   second: ["Second tap, still counts.", "Took a detour. Got there.", "Fixed on the rebound."],
   unfixed: ["IT HID WELL", "SLY FIB", "SLIPPED BY", "SO SNEAKY", "SMOOTH ONE", "BLENDED IN"],
+  /** Your Turn to Lie: Oo bought it, at once or on the second try; or it caught you both times. And what Oo says for itself on the card, not a word of it true. */
+  sold: ["OO BOUGHT IT", "SOLD!", "POKER FACE", "SILVER TONGUE", "SO CONVINCING", "SLICK", "WHAT A FIBBER"],
+  resold: ["OO BOUGHT IT", "SOLD!", "NICE RECOVERY", "SECOND WIND"],
+  busted: ["BUSTED", "OO SAW THAT", "HONEST FACE", "TOO HONEST"],
+  duped: ["I knew the whole time.", "I was being polite.", "I let you have that.", "I was only half listening."],
+  smug: ["I took a lucky guess.", "You almost had me.", "I barely noticed.", "I’ve never lied to YOU."],
   /** Chicken or Egg: yours hatched first; or the other one did. */
   hatched: ["GOOD EGG", "EGG-CELLENT", "EGG-ZACTLY", "SUNNY SIDE UP", "NO YOLK", "EGG-SPERT", "GOLDEN EGG"],
   scrambled: ["SCRAMBLED", "BAD EGG", "OVER EASY", "YOLK’S ON YOU", "SHELL SHOCK", "HARD-BOILED", "SOFT-BOILED"],
@@ -119,8 +144,12 @@ export function voiceOf({ planet, ok, dark, lit }: { planet: PlanetId | null; ok
   return !dark ? null : lit ? "light" : "dark";
 }
 
-/** What comes down on a Troo or Lie: the star, a rematch and what Oo told you (`asked`) have stamps of their own. */
-export function stampFor({ ok, troo, golden, rematch, asked }: { ok: boolean; troo: boolean; golden: boolean; rematch: boolean; asked: { bluff: boolean } | null }): string {
+/** What comes of "You sure?": you stuck to your answer or switched, and it was right or it wasn't. */
+export const swayed = (ok: boolean, stuck: boolean) => (stuck ? (ok ? "unmoved" : "stubborn") : ok ? "rescued" : "folded");
+
+/** What comes down on a Troo or Lie: the star, a rematch, what Oo told you (`asked`) and its "You sure?" (`stuck`: whether you stuck to it) have stamps of their own. */
+export function stampFor({ ok, troo, golden, rematch, asked, stuck = null }: { ok: boolean; troo: boolean; golden: boolean; rematch: boolean; asked: { bluff: boolean } | null; stuck?: boolean | null }): string {
+  if (stuck !== null) return nextOf(swayed(ok, stuck));
   if (!ok) return nextOf(rematch ? "again" : asked?.bluff ? "tricked" : troo ? "doubted" : "fell");
   if (asked) return nextOf(asked.bluff ? "onto" : "helped");
   return nextOf(rematch ? "revenge" : golden ? "golden" : "right");

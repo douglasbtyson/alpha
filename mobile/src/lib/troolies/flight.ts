@@ -7,7 +7,8 @@ import { seeded } from "../stars";
 import { DAY_PLANETS, EGG_FOR, ROUTE, planetOf, planetsSeen, routeOf, stopsOf, weekday, type PlanetId } from "./days";
 import { flipped, secondRound, storiesOf, storyOf } from "./deck";
 import { toldBy } from "./eggs";
-import { fibsOf } from "./fib";
+import { asBend } from "./bend";
+import { asFib, fibsOf } from "./fib";
 import { TOPIC_IDS } from "./tricks";
 import type { Boss, BossStep, Claim, Deck, Eggs, Guess, StopKind, Story, Topic, Trick, Trio } from "./types";
 
@@ -148,12 +149,13 @@ export function anyRoute(rand: () => number): readonly StopKind[] {
   return ROUTE;
 }
 
-/** The stories put into a route's stops, in order. A kind with too few stories leaves its stop out. A Chicken or Egg takes the place of one of them, which it keeps with it (`instead`). */
-export function routed(picks: Record<StopKind, Story[]>, planet: PlanetId | null, route: readonly StopKind[] = routeOf(planet)): Story[] {
-  const left: Record<StopKind, Story[]> = { claim: [...picks.claim], fib: [...picks.fib], trio: [...picks.trio], warp: [...picks.warp], guess: [...picks.guess], eggs: [...picks.eggs], boss: [...picks.boss] };
+/** The stories put into a route's stops, in order. A kind with too few stories leaves its stop out. A Chicken or Egg takes the place of one of them, which it keeps with it (`instead`). On Venus, where Oo only lies, a Fix the Fib is your turn to. */
+export function routed(picks: Record<Exclude<StopKind, "bend">, Story[]>, planet: PlanetId | null, route: readonly StopKind[] = routeOf(planet)): Story[] {
+  const left: Record<StopKind, Story[]> = { claim: [...picks.claim], fib: [...picks.fib], trio: [...picks.trio], warp: [...picks.warp], guess: [...picks.guess], eggs: [...picks.eggs], boss: [...picks.boss], bend: [] };
   const stops = route
     .map((kind) => left[kind].shift())
-    .filter((s): s is Story => Boolean(s));
+    .filter((s): s is Story => Boolean(s))
+    .map((s) => (planet === "venus" && s.kind === "fib" ? (asBend(s.of) ?? s) : s));
   const [egg] = left.eggs;
   const at = stops.findIndex((s) => s.kind === EGG_FOR[planet ?? "open"]);
   return egg?.kind === "eggs" && at >= 0 ? stops.map((s, i) => (i === at ? { ...egg, instead: s } : s)) : stops;
@@ -168,12 +170,14 @@ export const FIRST_FLIGHT = ["louvre-password", "wonka-warehouse", "eagle-grabs-
 
 export const firstFlight = (deck: Deck): Story[] => FIRST_FLIGHT.map((id) => storyOf(deck, id)).filter((s): s is Story => s !== null);
 
-/** How many flights you've landed when a flight first has a Fix the Fib (your second has a gold star and a Ballpark that are new already), and when it first has a Chicken or Egg: something new for the second week. */
+/** How many flights you've landed when a flight first has a Fix the Fib (your second has a gold star and a Ballpark that are new already), and when it first has a Chicken or Egg: something new for the second week. And when Venus first has a Your Turn to Lie in place of its Fix the Fib: by then you know what a fib is, and what Oo is like there. */
 export const FIB_FROM = 2;
 export const EGGS_FROM = 7;
+export const BEND_FROM = 8;
 
 /** A flight's stops for somebody who has landed `flights`: a kind they're too new for is what it was in place of, or the Troo or Lie its story also is. */
-export function known(stops: readonly Story[], flights: number): Story[] {
+export function known(all: readonly Story[], flights: number): Story[] {
+  const stops = flights < BEND_FROM ? all.map((s) => (s.kind === "bend" ? (asFib(s.of) ?? s.of) : s)) : all;
   const eggless = flights < EGGS_FROM ? stops.map((s) => (s.kind === "eggs" && s.instead ? s.instead : s)) : [...stops];
   return flights < FIB_FROM ? eggless.map((s) => (s.kind === "fib" ? s.of : s)) : eggless;
 }
@@ -238,6 +242,8 @@ const roundOf = (s: Boss, times: number): Boss => (times % 2 === 1 ? secondRound
 const SEASON: Record<StopKind, (n: number) => boolean> = {
   claim: (n) => n % 2 === 0,
   fib: (n) => n % 3 === 0,
+  // (Never dealt by itself: `routed`.)
+  bend: () => false,
   trio: (n) => n % 3 === 0,
   warp: (n) => n % 3 === 1,
   guess: (n) => n % 3 === 1,
@@ -442,27 +448,26 @@ const REMATCH_AFTER = 3;
 
 /**
  * A day's stops, with a rematch among them if there's one due: the story that fooled you longest ago,
- * and every time so far, as a Troo or Lie, in the seat of one with the same answer where there is one.
- * That one stays new to you, for another day. It never takes the last Troo or Lie's seat, where a gold
- * star still in hand has to go, nor that of the week's news or of a story for the time of year. One
- * that's on the flight anyway is told the way its story goes, as every rematch is.
+ * and every time so far, as a Troo or Lie. Nothing says so until you've answered, and it's told whichever
+ * way has the answer of the one whose seat it takes, so about half of them are turned around: it's the
+ * story you need to have kept, not which button it was. (Said beforehand, "This one got you" was as good
+ * as the answer.) The one it takes the place of stays new to you, for another day. It never takes the last
+ * Troo or Lie's seat, nor that of the week's news or of a story for the time of year.
  */
 export function withRematch(dealt: readonly Story[], deck: Deck, { met, day, flights }: { met: Record<string, Met | undefined>; day: string; flights: number }): Story[] {
-  const straight = dealt.map((s) => (s.kind === "claim" && s.flipped && isRematch(met[s.id], day) ? s.flipped : s));
-  // (Unless that leaves only troos or only lies.)
-  const stops = new Set(straight.flatMap((s) => (s.kind === "claim" ? [s.troo] : []))).size > 1 ? straight : dealt;
-  if (flights < REMATCH_FROM) return [...stops];
-  const aboard = new Set(stops.flatMap(numberTold));
+  if (flights < REMATCH_FROM) return [...dealt];
+  const aboard = new Set(dealt.flatMap(numberTold));
   const since = (s: Claim) => met[s.id]!.last;
   const due = deck.claims.filter((s) => isRematch(met[s.id], day) && daysBetween(since(s), day) >= REMATCH_AFTER && inSeason(s, monthOf(day)) && !aboard.has(s.id)).sort((a, b) => (since(a) < since(b) ? -1 : since(a) > since(b) ? 1 : 0));
-  const answers = stops.flatMap((s) => (s.kind === "claim" ? [s.troo] : []));
-  const seats = stops.flatMap((s, i) => (s.kind === "claim" ? [{ s, i }] : [])).slice(0, -1).filter(({ s }) => !s.fresh && !s.months);
-  for (const again of due) {
-    // (With another answer, only where there's still one of each left.)
-    const seat = seats.find(({ s }) => s.troo === again.troo) ?? seats.find(({ s }) => answers.filter((troo) => troo === s.troo).length > 1);
-    if (seat) return stops.map((s, i) => (i === seat.i ? again : s));
-  }
-  return [...stops];
+  const [again] = due;
+  const seats = dealt.flatMap((s, i) => (s.kind === "claim" ? [{ s, i }] : [])).slice(0, -1).filter(({ s }) => !s.fresh && !s.months);
+  // (Another seat from day to day, so where it sits doesn't say so either.)
+  const seat = again && seats[seedOf(`${day}${again.id}`) % seats.length];
+  if (!seat) return [...dealt];
+  const told = again.troo === seat.s.troo ? again : flipped(again);
+  // (One that has no other telling could leave only troos, or only lies.)
+  const stops = dealt.map((s, i) => (i === seat.i ? told : s));
+  return new Set(stops.flatMap((s) => (s.kind === "claim" ? [s.troo] : []))).size > 1 ? stops : [...dealt];
 }
 
 /** Whether a story may be told again, or for the first time: a Big One from the week's news has no second round, so it's flown once. */
@@ -499,10 +504,10 @@ export function freeFlight(deck: Deck, { planet = null, day, hidden, ...how }: P
     return hidden?.kind === kind ? [hidden as T, ...picks.filter((s) => s.id !== hidden.id)].slice(0, Math.max(1, picks.length)) : picks;
   };
   const bosses = deck.bosses.filter((s) => comesBack(s, met));
-  // (A rematch is told the way its story goes.)
   const some = deck.claims.filter((s) => !s.fib || met[s.id] || s === hidden);
-  const [again] = day ? free(deck.claims).filter((s) => isRematch(met[s.id], day)).sort((a, b) => (met[a.id]!.last < met[b.id]!.last ? -1 : 1)) : [];
-  const picked = pick(some, "claim").map((s) => (s === hidden || (day && isRematch(met[s.id], day)) ? s : retold(s, how)));
+  const [fooled] = day ? free(deck.claims).filter((s) => isRematch(met[s.id], day)).sort((a, b) => (met[a.id]!.last < met[b.id]!.last ? -1 : 1)) : [];
+  const again = fooled && retold(fooled, how);
+  const picked = pick(some, "claim").map((s) => (s === hidden ? s : retold(s, how)));
   const claims = mixed(again ? [again, ...picked.filter((s) => s.id !== again.id)].slice(0, picked.length) : picked, () => inPlayOrder(free(some), how)).sort((a, b) => Number(b === again) - Number(a === again) || byLevel(a, b));
   const tucked = <T extends Story>(list: T[]): T[] => {
     const rest = list.filter((s) => s !== hidden);
@@ -589,12 +594,11 @@ export function steered(stops: readonly Story[], deck: Deck, topic: Topic, how: 
   return evened(out, how).map((s) => (s.kind === "boss" ? roundOf(s, how.met[s.id]?.n ?? 0) : s));
 }
 
-/** A corner of the sky can have little but lies left (Pictures has ten, and three that are true): of three Troo or Lies or more with the same answer, and none with the other, about half are told the other way round (a rematch only if there aren't enough others). */
-function evened(stops: readonly Story[], { met, rand, today }: Picking): Story[] {
+/** A corner of the sky can have little but lies left (Pictures has ten, and three that are true): of three Troo or Lies or more with the same answer, and none with the other, about half are told the other way round. */
+function evened(stops: readonly Story[], { rand }: Picking): Story[] {
   const claims = stops.filter((s): s is Claim => s.kind === "claim");
   if (claims.length < 3 || claims.some((s) => s.troo !== claims[0]!.troo)) return [...stops];
-  const again = (s: Claim) => Number(Boolean(today && isRematch(met[s.id], today)));
-  const turned = new Set(shuffled(claims, rand).sort((a, b) => again(a) - again(b)).slice(0, Math.floor(claims.length / 2)));
+  const turned = new Set(shuffled(claims, rand).slice(0, Math.floor(claims.length / 2)));
   return stops.map((s) => (s.kind === "claim" && turned.has(s) ? flipped(s) : s));
 }
 

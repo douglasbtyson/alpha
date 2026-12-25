@@ -163,9 +163,9 @@ function flightFrom(mode: Mode, o: OpenFlight | null | undefined): OpenFlight | 
   const lit = Array.isArray(o.lit) && o.lit.length === 3;
   if (!strings || !marks || !lit || !Number.isInteger(o.at) || o.at < 0 || o.at > o.ids.length) return null;
   const tips = tipsFrom(o);
-  const locked = Array.isArray(o.locked) ? o.locked.filter((n) => Number.isFinite(n) && n > 0).slice(0, 2) : [];
+  const locked = Array.isArray(o.locked) ? o.locked.filter((n) => Number.isFinite(n) && n > 0).slice(0, 3) : [];
   if (!underWay({ at: o.at, locked, asked: tips.asked })) return null;
-  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part), locked, ...starsFrom(o), planet: DAY_PLANETS.find((x) => x.id === o.planet)?.id ?? null, ...tips };
+  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part), locked, sure: Number.isInteger(o.sure) ? o.sure : null, ...starsFrom(o), planet: DAY_PLANETS.find((x) => x.id === o.planet)?.id ?? null, ...tips };
 }
 
 /** What Oo would whisper on it, and where it was asked. (A flight left before Oo could be asked has none of it.) */
@@ -288,11 +288,12 @@ function withTrick(tricks: Progress["tricks"], story: Story | undefined, ok: boo
   return { ...tricks, [t]: ok ? [caught + 1, missed] : [caught, missed + 1] };
 }
 
-/** A stop's question has been answered, and its story told: it's a star in My Sky from now on, whether or not the answer was right. A trick caught often enough earns Oo a look. `off`: for Time Warp and Ballpark, how far off (`Mark`); `called`: right against what Oo whispered. */
+/** A stop's question has been answered, and its story told: it's a star in My Sky from now on, whether or not the answer was right. A trick caught often enough earns Oo a look. `off`: for Time Warp and Ballpark, how far off (`Mark`); `called`: right against what Oo whispered. (On a Your Turn to Lie you're told what's so, and it's Oo who may be fooled: the story itself never got you.) */
 export function afterStop(p: Progress, story: Story, ok: boolean, day: string, { off, called }: { off?: number; called?: boolean } = {}): Progress {
   const exacts = p.exacts + (story.kind === "warp" && off === 0 ? 1 : 0);
-  const weeks = ok && isRematch(p.met[story.id], day) ? evened(p.weeks, day) : p.weeks;
-  return withLooks({ ...p, met: withMet(p, story.id, ok, day), tricks: withTrick(p.tricks, story, ok), kept: withKept(p.kept, [story]), exacts, called: p.called + (called ? 1 : 0), weeks }, day);
+  const told = story.kind === "bend";
+  const weeks = ok && !told && isRematch(p.met[story.id], day) ? evened(p.weeks, day) : p.weeks;
+  return withLooks({ ...p, met: withMet(p, story.id, ok || told, day), tricks: withTrick(p.tricks, story, ok), kept: withKept(p.kept, [story]), exacts, called: p.called + (called ? 1 : 0), weeks }, day);
 }
 
 /** The flight has landed, `today`. The day's flight counts for the streak, on its own day, and only its first landing is kept. */
@@ -367,6 +368,7 @@ export function gridOf(marks: readonly Mark[]): string {
       if (m.kind === "guess") return m.off === 0 ? "🎯" : m.ok ? "⚾" : "⚫";
       if (m.kind === "trio") return m.ok ? "💥" : "⚫";
       if (m.kind === "fib") return m.ok ? "🔧" : "⚫";
+      if (m.kind === "bend") return m.ok ? "🤥" : "⚫";
       if (m.kind === "eggs") return m.ok ? "🐣" : "⚫";
       if (m.kind === "boss") return m.hits === 3 ? "🌟" : m.ok ? "🟢" : "⚫";
       return m.ok ? (m.gold ? "🟡" : "🟢") : "⚫";

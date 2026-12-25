@@ -17,12 +17,17 @@ export const LANDINGS = {
   one: ["One got away. It’s telling everyone.", "All but one. That one is very proud of itself.", "One slipped by. It looked so innocent.", "Just one got you. It’s having a little parade.", "One wrong. The rest went quietly.", "One got through. It didn’t even wipe its feet.", "You missed one. It has framed the moment."],
   shaky: ["Rough takeoff. After that, a work of art.", "You missed the first one. Then you woke up.", "One wrong, right at the start. That one was practice."],
   big: ["The Big One got away. The rest didn’t dare.", "You beat everything but The Big One. It’s gloating.", "All right, until something planet-sized came along.", "Only The Big One got away. It had a head start."],
+  /** Only your own lie went wrong: Oo caught it, twice. */
+  honest: ["Perfect, if only you could lie.", "Everything right but the lying. We’ll take it.", "Honest to a fault. Just the one fault.", "You can spot any lie but can’t tell one. Good."],
   /** A gold star on a wrong answer; and on a right one. */
   burned: ["Your gold star burned up. It was a good star.", "We swept up what’s left of your gold star.", "A moment of silence for your gold star.", "You bet a star. The house says thank you."],
   paid: ["That gold star knew exactly where to sit.", "You bet a star on yourself. Smart star.", "Your gold star made it home. Not all do."],
   /** Oo asked, and it bluffed: believed, or not. */
   fooled: ["Oo lied, and you bought it. Oo feels great.", "Never take directions from a logo.", "You trusted Oo. Oo is sorry. Oo is also laughing."],
   onto: ["You caught Oo lying. Oo needed that.", "Oo lied to your face. Your face knew."],
+  /** Oo asked if you were sure: you switched away from a right answer; or you stuck to one. */
+  folded: ["You had one right, until Oo asked.", "You sure? You were, and then you weren’t.", "Oo asked one question. One good answer, gone.", "You had it right the first time. So did Oo."],
+  unmoved: ["You sure? You sure were.", "Oo asked if you were sure. You were."],
   /** A Time Warp, to the very year. */
   year: ["You hit a year on the nose. Suspicious.", "The exact year. We’re checking your garage.", "You named the exact year. That’s unsettling."],
   /** How many lights were on. */
@@ -42,15 +47,17 @@ export function waysOf(run: Run): Way[] {
   const ways: Way[] = [];
   const wrong = run.marks.flatMap((m, i) => (m.ok ? [] : [i]));
   if (!wrong.length) ways.push(run.marks.some((m) => m.early) ? "early" : "almost");
-  if (wrong.length === 1) ways.push(run.marks[wrong[0]!]!.kind === "boss" ? "big" : wrong[0] === 0 ? "shaky" : "one");
+  if (wrong.length === 1) ways.push(run.marks[wrong[0]!]!.kind === "boss" ? "big" : run.marks[wrong[0]!]!.kind === "bend" ? "honest" : wrong[0] === 0 ? "shaky" : "one");
   const starred = run.starred.flatMap((i) => run.marks[i] ?? []);
   if (starred.some((m) => !m.ok)) ways.push("burned");
   const bluffs = run.asked.flatMap((i) => (run.tips.some((t) => t.at === i && t.bluff) ? (run.marks[i] ?? []) : []));
   if (bluffs.some((m) => !m.ok)) ways.push("fooled");
+  if (run.marks.some((m) => m.stuck === false && !m.ok)) ways.push("folded");
   // (Good news only where there isn't much else to say.)
   if (!ways.length) {
     if (starred.length) ways.push("paid");
     if (bluffs.length) ways.push("onto");
+    if (run.marks.some((m) => m.stuck && m.ok)) ways.push("unmoved");
     if (run.marks.some((m) => m.kind === "warp" && m.off === 0)) ways.push("year");
   }
   return ways.length ? ways : [lit === 3 ? "three" : lit === 2 ? "two" : "bumpy"];

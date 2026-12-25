@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
-import { SCORE, type Outcome } from "../../lib/troolies/game";
+import { SAID, SCORE, type Outcome } from "../../lib/troolies/game";
 import { claimSize } from "../../lib/troolies/layout";
-import { nextOf, stampFor, truthOf } from "../../lib/troolies/lines";
+import { nextOf, stampFor, swayed, truthOf } from "../../lib/troolies/lines";
 import { PEEK, lookOf } from "../../lib/troolies/looks";
 import { unstranded } from "../../lib/troolies/quotes";
 import { commas } from "../../lib/troolies/share";
@@ -12,11 +12,11 @@ import type { Claim } from "../../lib/troolies/types";
 import { Bubble } from "./Bubble";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
-import { THROW, useFlick } from "./flick";
+import { BUMP_MS, THROW, useFlick } from "./flick";
 import { Pane } from "./Glass";
 import { Twinkles } from "./GoldStar";
 import { Flames, HEAT, Tail } from "./Heat";
-import { GOLD, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, TROO, WON, sciFi } from "./look";
+import { GOLD, LIE, LOST, MAX_TEXT, N, OO, SPHERE_COLORS, TROO, WON, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useLater } from "./motion";
 import { Oo, ooWidth, useWorn } from "./Oo";
 import { Poke } from "./Poke";
@@ -24,27 +24,28 @@ import { Portal } from "./Portal";
 import { Reveal } from "./Reveal";
 import { seedOfId, type RoundProps } from "./round";
 import { StarBadge } from "./StarBadge";
-import { AskMe, Hello, WHISPER, WHISPER_H, Whisper, oosWord, useShifty } from "./Whisper";
+import { AskMe, Hello, Sure, WHISPER, WHISPER_H, Whisper, oosWord, useShifty } from "./Whisper";
 
-type Phase = "ask" | "fly" | "hit" | "told";
+/** ("sure": stopped at the portal by Oo, and on its way back to you.) */
+type Phase = "ask" | "fly" | "sure" | "hit" | "told";
 
 /**
  * Troo or Lie: a claim floats up on glass with Oo peeking over it, and a bubble waits in its dock
  * below. Flick the bubble into the portal on the left (LIE) or the right (TROO); the glass leans, the
  * portal wakes and Oo's eyes follow as you drag, and a tap on a portal works too. There's no clock. The
  * hotter your streak, the more the bubble burns. Once a flight you can put your gold star on it first, or
- * ask Oo, who whispers which it is for half the points, and may be bluffing (Whisper.tsx). Get it wrong
- * and the portal spits the bubble back.
+ * ask Oo, who whispers which it is for half the points, and may be bluffing (Whisper.tsx). And once a
+ * flight, from your second week on, Oo stops your answer at the portal and asks if you're sure, whether you're
+ * right or not: throw it again, or switch. Get it wrong and the portal spits the bubble back.
  */
-export function ClaimRound({ story, l, still, hint, last, star, newStar, lastStar, starPays, starWas, onStar, heat, planet, gloom, early, rematch: again, had, ask, newAsk, onAsk, tip, knows, onAnswer, onShake, onDone }: RoundProps<Claim>) {
+export function ClaimRound({ story, l, still, hint, last, star, newStar, lastStar, starPays, starWas, onStar, heat, planet, gloom, early, rematch: again, had, ask, newAsk, onAsk, tip, sure, locked, onLock, knows, onAnswer, onShake, onDone }: RoundProps<Claim>) {
   const loaded = useSciFi();
   const later = useLater();
   const [phase, setPhase] = useState<Phase>("ask");
-  const [result, setResult] = useState<{ side: -1 | 1; ok: boolean; out: Outcome; stamp: string; word?: string; oo?: string } | null>(null);
+  const [result, setResult] = useState<{ side: -1 | 1; ok: boolean; out: Outcome; stamp: string; stuck: boolean | null; word?: string; oo?: string } | null>(null);
   // Wrong: it has been spat back.
   const [spat, setSpat] = useState(false);
-  // (As it was when the claim came up: answered right, it's won back.)
-  // (When it got you: once it's answered, that's no longer kept.)
+  // When it got you, if it's a rematch: as it was when the claim came up, since once it's answered that's no longer kept.
   const [rematch] = useState(again);
   const [retold] = useState(Boolean(story.flipped && had));
   const golden = star === "on" || !!result?.out.gold;
@@ -53,7 +54,10 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
   const asked = tip !== null;
   const [psst, setPsst] = useState(false);
   useEffect(() => (asked ? later(() => setPsst(true), still ? 300 : WHISPER.thinks) : undefined), [asked]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shifty = useShifty({ on: asked && phase === "ask", bluff: psst && !!tip?.bluff, truth: story.troo ? 1 : -1, still });
+  // What you said before Oo asked if you're sure, once it has. (Also when you left while it was asking.)
+  const [said, setSaid] = useState<-1 | 1 | null>(() => (locked[0] === SAID.lie ? -1 : locked[0] === SAID.troo ? 1 : null));
+  const [stopped, setStopped] = useState(false);
+  const shifty = useShifty({ on: (asked || said !== null) && (phase === "ask" || phase === "sure"), bluff: psst && !!tip?.bluff, truth: story.troo ? 1 : -1, still });
   const phaseRef = useRef<Phase>("ask");
   const go = (p: Phase) => {
     phaseRef.current = p;
@@ -71,15 +75,39 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
   const send = (side: -1 | 1) => {
     if (phaseRef.current !== "ask") return;
     go("fly");
-    const ok = (side === 1) === story.troo;
     const to = portals[side];
+    if (sure && said === null) {
+      // (Kept at once: leaving and coming back isn't a way around the question.)
+      onLock(side === 1 ? SAID.troo : SAID.lie);
+      const asks = () => {
+        feel.hop();
+        setSaid(side);
+        go("sure");
+      };
+      if (still) {
+        ball.fresh();
+        asks();
+      } else {
+        ball.bump(to, side, () => {
+          setStopped(true);
+          asks();
+        });
+      }
+      later(() => go("ask"), still ? 450 : BUMP_MS);
+      return;
+    }
+    const ok = (side === 1) === story.troo;
+    const stuck = said === null ? null : said === side;
     const ms = still ? 1 : THROW.flyMs;
     ball.fly(to, side, ms);
     later(() => {
       // (Its points come up under the portal, clear of its word.)
       const out = onAnswer(ok, ok ? SCORE.claim : 0, { x: to.x, y: p.y + p.size / 2 + (l.small ? 34 : 42) });
-      const word = ok ? nextOf(rematch ? (story.troo ? "forgiven" : "settled") : story.troo ? "knew" : "caught") : out.gold && !l.small ? nextOf("toasted") : undefined;
-      setResult({ side, ok, out, word, stamp: stampFor({ ok, troo: story.troo, golden: out.gold, rematch: Boolean(rematch), asked: tip }), oo: tip ? oosWord(tip, ok, planet) : undefined });
+      // (A rematch says that it's one only now.)
+      const got = rematch ? `It got you ${rematch.replace(/ (?=\d)/, "\u00a0")}${ok ? "." : ", too."}` : null;
+      const word = got && (ok || !retold) ? got : retold ? "Oo flipped it!" : stuck !== null && ok ? nextOf(stuck ? "firm" : "turned") : ok ? nextOf(story.troo ? "knew" : "caught") : out.gold && !l.small ? nextOf("toasted") : undefined;
+      const says = tip ? oosWord(tip, ok, planet) : stuck !== null ? nextOf(`${swayed(ok, stuck)}Oo`) : rematch && ok && planet !== "venus" && planet !== "mars" ? nextOf(story.troo ? "forgiven" : "settled") : undefined;
+      setResult({ side, ok, out, word, stamp: stampFor({ ok, troo: story.troo, golden: out.gold, rematch: Boolean(rematch), asked: tip, stuck }), stuck, oo: says });
       go("hit");
       if (ok) {
         feel.right(out.times);
@@ -138,8 +166,8 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
   const line = (text: string, gold = false) => ({ text, gold });
   const says = (() => {
     if (hint) return line("Tap LIE or TROO, or flick the bubble");
+    if (said !== null) return line(star === "on" ? "Same answer, or switch? The star stays on." : "Same answer, or switch?");
     if (star === "on") return line(`Right: ${commas(starPays)} extra. Wrong: it burns up.`, true);
-    if (rematch) return line(`This one got you ${rematch}.`);
     if (ask && newAsk) return line("Stuck? Ask Oo. It’s usually honest.");
     if (star && newStar) return line("New: a gold star. Tap it when you’re sure.", true);
     if (star && lastStar) return line(lastStar, true);
@@ -155,10 +183,9 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
         about={{ text: story.say, troo: story.troo, ours: story.ours }}
         stamp={result.stamp}
         ok={result.ok}
-        you={result.ok ? undefined : `You said ${story.troo ? "LIE" : "TROO"}.`}
+        you={result.ok ? undefined : result.stuck === false ? "You had it the first time." : `You said ${story.troo ? "LIE" : "TROO"}.${result.stuck ? " Twice." : ""}`}
         truth={{ text: truthOf(story.troo), troo: story.troo }}
-        // A story you'd met, told the other way around: that's Oo's doing.
-        word={retold ? "Oo flipped it!" : result.word}
+        word={result.word}
         points={result.out.points}
         trick={story.trick ?? null}
         tip={!result.ok || (story.trick != null && !knows(story.trick))}
@@ -220,7 +247,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
             <Poke still={still} size={eye}>
               {(poked) => (
                 <View style={{ height: shows + over, marginTop: -over, paddingTop: over, paddingHorizontal: 30, overflow: "hidden" }}>
-                  <Oo size={eye} still={still} look={parts.look} mood={result ? (result.ok ? "wink" : spat ? "dizzy" : "wow") : (poked ?? "calm")} />
+                  <Oo size={eye} still={still} look={parts.look} mood={result ? (result.ok ? "wink" : spat ? "dizzy" : "wow") : phase === "sure" ? "wow" : (poked ?? "calm")} />
                 </View>
               )}
             </Poke>
@@ -228,9 +255,9 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
           <View pointerEvents="none">
             <Pane color={result ? (result.ok ? WON : LOST) : golden ? GOLD : N.hue.sky} lean={lean} pad={l.small ? 16 : 20} strong={gloom > 0.5}>
               {/* (Its topic isn't said: "AI" over a claim about a photo all but gives the answer away.) */}
-              {story.fresh || rematch ? (
-                <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4), rematch ? { color: LOST } : null]}>
-                  {rematch ? "REMATCH" : "THIS WEEK"}
+              {story.fresh ? (
+                <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4)]}>
+                  THIS WEEK
                 </Text>
               ) : null}
               <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.say, { fontSize: letters, lineHeight: Math.round(letters * 1.27) }]}>
@@ -243,7 +270,9 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
               <StarBadge on={star === "on"} burnt={!!result && !result.ok && result.out.gold} won={!!result && result.ok && result.out.gold} last={!!lastStar} pays={starPays} was={starWas} shut={phase !== "ask"} out={!star} still={still} onPut={onStar} />
             </View>
           ) : null}
-          {phase !== "ask" ? null : tip && psst ? (
+          {said !== null && !result && phase !== "fly" ? (
+            <Sure at={beside} said={said === 1 ? "TROO" : "LIE"} star={star === "on"} tight={tight} still={still} />
+          ) : phase !== "ask" ? null : tip && psst ? (
             <Whisper at={beside} tip={tip} tight={tight} still={still} />
           ) : ask || tip ? (
             <AskMe
@@ -273,7 +302,7 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
         <Text allowFontScaling={false} style={[styles.way, sciFi(loaded, 1.2), { left: b.x + b.size / 2 + 26, top: b.y - 9, color: withAlpha(TROO, 0.95) }]}>
           TROO ›
         </Text>
-        {phase === "ask" && says ? (
+        {(phase === "ask" || phase === "sure") && says ? (
           <Text maxFontSizeMultiplier={1.15} style={[styles.hint, l.small ? { fontSize: 14 } : null, { top: b.y + b.size / 2 + (l.small ? 17 : 20), left: l.left, width: l.cw }, says.gold ? { color: GOLD } : null]}>
             {says.text}
           </Text>
@@ -291,6 +320,8 @@ export function ClaimRound({ story, l, still, hint, last, star, newStar, lastSta
         </Animated.View>
       </Animated.View>
 
+      {/* Stopped, just short of it. */}
+      {stopped && !result && said !== null ? <Burst x={b.x + (portals[said].x - b.x) * THROW.rim} y={b.y + (portals[said].y - b.y) * THROW.rim} reach={74} color={OO} count={8} rings={1} still={still} seed={seedOfId(story.id)} /> : null}
       {result?.ok && !still ? (
         <Burst x={portals[result.side].x} y={portals[result.side].y} reach={golden || heat >= HEAT.gold ? 185 : 130} color={WON} count={golden || heat >= HEAT.gold ? 30 : 14} rings={2} still={still} seed={seedOfId(story.id)} />
       ) : null}

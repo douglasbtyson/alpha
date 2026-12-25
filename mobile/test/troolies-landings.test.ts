@@ -38,6 +38,15 @@ describe("what's said as a flight lands", () => {
     // Asked, and told the truth: nothing to tell. Nor of a bluff nobody asked for.
     expect(waysOf(flown([1, 4], 2, { tips: [{ at: 3, bluff: false }], asked: [3] }))).toEqual(["two"]);
     expect(waysOf(flown([1, 4], 2, { ...bluff, asked: [] }))).toEqual(["two"]);
+    // "You sure?": talked out of a right answer, or not. (Switching to the right one, or sticking to a wrong one, says it on its card.)
+    const asked = (stuck: boolean, wrong: number[]) => {
+      const run = flown(wrong, 2);
+      return waysOf({ ...run, marks: run.marks.map((m, i) => (i === 3 ? { ...m, stuck } : m)) });
+    };
+    expect(asked(false, [3])).toEqual(["one", "folded"]);
+    expect(asked(true, [1, 4])).toEqual(["unmoved"]);
+    expect(asked(false, [1, 4])).toEqual(["two"]);
+    expect(asked(true, [3])).toEqual(["one"]);
     const year = flown([1, 4], 2);
     expect(waysOf({ ...year, marks: year.marks.map((m) => (m.kind === "warp" ? { ...m, off: 0 } : m)) })).toEqual(["year"]);
   });

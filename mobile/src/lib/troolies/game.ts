@@ -49,8 +49,12 @@ export function multiplier(streak: number): number {
   return Math.min(5, 1 + Math.floor(Math.max(0, streak) / 2));
 }
 
-/** How many right in a row light a sphere again. */
-export const relightAfter = (planet: PlanetId | null): number => (planet === "moon" ? 1 : SCORE.relight);
+/**
+ * How many right answers in a row light a sphere again, with `lit` of them still on. On the Moon, where a
+ * flight starts with every light out, it takes one for the first, two for the next and three for the
+ * last: the first right answer is a relief, and the dark lasts most of the way, however good you are.
+ */
+export const relightAfter = (planet: PlanetId | null, lit: number): number => (planet === "moon" ? Math.min(lit + 1, SCORE.relight) : SCORE.relight);
 
 /** How many gold stars a flight has: one, and on Saturn two. (Your very first has none: it's started without.) */
 export const starsOn = (planet: PlanetId | null): number => (planet === "saturn" ? 2 : 1);
@@ -77,7 +81,7 @@ export function warpAlmost(off: number, span: number): boolean {
   return !warpClose(off, span) && Math.abs(off) <= warpReach(span) + Math.max(1, Math.floor(warpReach(span) / 4));
 }
 
-/** What finding a fib pays: half on the second tap. */
+/** What finding a fib pays, or slipping one of your own past Oo: half on the second try. */
 export const fibPoints = (tap: 1 | 2): number => SCORE.fib / tap;
 
 /** One answer on a flight. */
@@ -95,6 +99,8 @@ export interface Mark {
   gold?: boolean;
   /** The Big One's truth bomb was thrown before the last question, which was never answered. */
   early?: true;
+  /** Oo asked if you were sure: whether you stuck to your answer, or switched. */
+  stuck?: boolean;
 }
 
 export type Mode = "daily" | "free";
@@ -130,8 +136,10 @@ export interface Run {
   marks: Mark[];
   /** The Big One, while it's under way. */
   part: Part | null;
-  /** What was locked in at the stop you're at, on a dial that's still running on to its answer: a Time Warp's year, a Ballpark's one or two numbers. On a Fix the Fib, the first tap, counting its pieces from 1, once it has missed. (Leaving and coming back isn't another shot.) */
+  /** What was locked in at the stop you're at, on a dial that's still running on to its answer: a Time Warp's year, a Ballpark's one or two numbers. On a Fix the Fib, the first tap, counting its pieces from 1, once it has missed; on a Your Turn to Lie, each lie as it's told, and one that Oo caught once more when it has had its say. On a Troo or Lie, the answer that Oo stopped to ask if you're sure (`SAID`). (Leaving and coming back isn't another shot.) */
   locked: number[];
+  /** The Troo or Lie where Oo means to stop your answer at the portal and ask if you're sure, or `SURE.star`; null on a flight where it won't ask. */
+  sure: number | null;
   /** The gold stars still in hand, and the stops the others were put on. */
   stars: number;
   starred: number[];
@@ -145,10 +153,10 @@ export interface Run {
   topic?: Topic;
 }
 
-export function startRun(mode: Mode, day: string, stops: Story[], planet: PlanetId | null = null, tips: Tip[] = [], stars = starsOn(planet)): Run {
+export function startRun(mode: Mode, day: string, stops: Story[], planet: PlanetId | null = null, tips: Tip[] = [], stars = starsOn(planet), sure: number | null = null): Run {
   // (The Moon's flight starts in the dark, and lights up as you go.)
   const on = planet !== "moon";
-  return { mode, day, stops, at: 0, lit: [on, on, on], streak: 0, longest: 0, charge: 0, score: 0, marks: [], part: null, locked: [], stars, starred: [], planet, tips, asks: Math.min(tips.length, planet === "sun" ? tips.length : 1), asked: [] };
+  return { mode, day, stops, at: 0, lit: [on, on, on], streak: 0, longest: 0, charge: 0, score: 0, marks: [], part: null, locked: [], sure, stars, starred: [], planet, tips, asks: Math.min(tips.length, planet === "sun" ? tips.length : 1), asked: [] };
 }
 
 /** The dark: every sphere is out. */
@@ -178,7 +186,28 @@ export function tipsFor(stops: readonly Story[], planet: PlanetId | null, rand: 
   });
 }
 
+/** From how many flights landed on Oo asks "You sure?", and on what share of them: rarely enough that it still works. `star`: not at a stop picked beforehand, but wherever your star goes. */
+export const SURE = { from: 6, often: 0.35, star: -1 };
+/** How an answer that was stopped is kept (`Run.locked`). */
+export const SAID = { lie: 1, troo: 2 } as const;
+
+/**
+ * Where Oo means to stop your answer at the portal and ask if you're sure: at a Troo or Lie that isn't the
+ * first, or wherever your gold star goes. Whether you're right has nothing to do with it, so being asked
+ * says nothing at all: all it can do is make you doubt what you know, which is how the best lies work, too.
+ * Never on Venus, where Oo only lies and has enough to do. `rand` decides: from the date, so everyone's
+ * day has it at the same one.
+ */
+export function sureAt(stops: readonly Story[], planet: PlanetId | null, rand: () => number, flights: number): number | null {
+  const claims = [SURE.star, ...stops.flatMap((s, i) => (s.kind === "claim" ? [i] : [])).slice(1)];
+  const at = claims[Math.floor(rand() * claims.length)]!;
+  return rand() < SURE.often && flights >= SURE.from && planet !== "venus" ? at : null;
+}
+
 const isAsked = (run: Pick<Run, "asked" | "at">): boolean => run.asked.includes(run.at);
+
+/** Whether Oo will stop your answer here: once a flight, where it meant to, and not where it has just told you what it is. */
+export const willAsk = (run: Run): boolean => (run.sure === SURE.star ? isStarred(run) : run.sure === run.at) && !run.locked.length && !isAsked(run) && run.marks.every((m) => m.stuck === undefined);
 
 /** What Oo whispered on the stop you're at, if you asked. */
 export const tipOn = (run: Pick<Run, "tips" | "asked" | "at">): Tip | null => (isAsked(run) ? (run.tips.find((t) => t.at === run.at) ?? null) : null);
@@ -277,13 +306,14 @@ export function answer(run: Run, ok: boolean, worth: number, near = false): Outc
   }
   const times = multiplier(run.streak + 1);
   const tip = tipOn(run);
-  const called = !!tip?.bluff;
+  // (On Venus it only ever bluffs, and says so: seeing through that is no feat, and as good as being told.)
+  const called = !!tip?.bluff && run.planet !== "venus";
   const points = Math.round(worth * (tip && !called ? SCORE.asked : 1) * times) + (gold ? starWorth(run) : 0);
   const streak = run.streak + 1;
   let charge = run.charge + 1;
   let relit: number | null = null;
   let lit = run.lit;
-  if (charge >= relightAfter(run.planet)) {
+  if (charge >= relightAfter(run.planet, spheresLit(run))) {
     relit = nextLit(lit);
     if (relit !== null) {
       lit = litAgain(lit, relit);
@@ -315,7 +345,9 @@ export function stopDone(run: Run, mark: Omit<Mark, "id" | "kind">): Run {
   const s = run.stops[run.at];
   if (!s) return run;
   const gold = isStarred(run) ? { gold: true } : null;
-  return { ...run, at: run.at + 1, marks: [...run.marks, { id: s.id, kind: s.kind, ...mark, ...gold }], part: null, locked: [] };
+  const [said] = run.locked;
+  const stuck = s.kind === "claim" && said ? { stuck: (said === SAID.troo) === (mark.ok === s.troo) } : null;
+  return { ...run, at: run.at + 1, marks: [...run.marks, { id: s.id, kind: s.kind, ...mark, ...gold, ...stuck }], part: null, locked: [] };
 }
 
 /**

@@ -88,6 +88,26 @@ export const DARES: readonly string[] = [
   "Say one of them much too fast.",
   "Laugh at one. Any one.",
   "Lean in close for number\u00a03.",
+  "Keep one hand behind your back.",
+  "Smile the whole time. Too much.",
+  "Swallow hard before number\u00a02.",
+  "Check the door before you start.",
+  "Grin like a movie villain.",
+  "Look guilty after number\u00a01.",
+  "Yawn in the middle of one.",
+  "Say “don’t repeat this” after one.",
+  "Try not to blink until you’re done.",
+  "Clear your throat before number\u00a03.",
+  "Shrug after every one.",
+  "Apologize after one of them.",
+  "Fan yourself like it’s hot in here.",
+  "Look very relieved when you’re done.",
+  "Cover your mouth for one of them.",
+  "Nod at somebody like they’re in on it.",
+  "Stand up for number\u00a02. Sit down again.",
+  "Count on your fingers as you read.",
+  "Give one of them a thumbs-up.",
+  "Take a bow when you’re done.",
 ];
 /** The ones that take a voice. */
 export const VOICES: readonly string[] = [
@@ -101,6 +121,16 @@ export const VOICES: readonly string[] = [
   "Read them like a tired robot.",
   "Read them like a ghost.",
   "Read them like a proud grandparent.",
+  "Read them like a weather report.",
+  "Read them like a nature documentary.",
+  "Read them like a flight attendant.",
+  "Read them like a cooking show.",
+  "Read them like a very old wizard.",
+  "Read them like an award speech.",
+  "Read them like directions from a GPS.",
+  "Read them like a cowboy.",
+  "Read them like the fine print. Fast.",
+  "Read them like a soap opera.",
 ];
 /** The boldest of all: it's whoever has the phone who lies then, not Oo. (It doesn't say which number: it's on the screen while they read.) */
 export const OWN_LIE = "Don’t read the lie. Make up your own!";

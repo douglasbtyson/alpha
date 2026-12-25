@@ -56,16 +56,22 @@ export interface Claim extends Told {
   flip?: { say: string; punch?: string; trick?: Trick; sounds?: number };
   /** This is that telling, of this story. */
   flipped?: Claim;
-  /** The same story as a Fix the Fib (`asFib`, fib.ts): one sentence, its bits in brackets, and in the bent one what's said and what's so: "In 1987, [sea lions|killer whales] near [Seattle]…"; and a punch line of its own where the story's wouldn't follow. */
-  fib?: { say: string; punch?: string };
+  /** The same story as a Fix the Fib (`asFib`, fib.ts): one sentence, its bits in brackets, and in the bent one what's said and what's so: "In 1987, [sea lions|killer whales] near [Seattle]…"; and a punch line of its own where the story's wouldn't follow. `bend`: the same sentence for Your Turn to Lie (`asBend`, bend.ts), all of it true, with a lie for each of three bits and what Oo says to it: "…near [San Diego|Seattle|map: I was there.] took up wearing dead salmon as [pants|hats|And the legs go where?]." */
+  fib?: { say: string; punch?: string; bend?: string };
 }
 
-/** A piece of a Fix the Fib's sentence: plain words, or one of its bits, which can be tapped. */
+/** What nobody checks when a lie gets by Oo: where, when, how many, how much, who, or some other small thing. */
+export type Slip = "map" | "date" | "number" | "price" | "name" | "detail";
+
+/** A piece of a Fix the Fib's sentence, or of a Your Turn to Lie's: plain words, or one of its bits, which can be tapped. */
 export interface Part {
   text: string;
   bit?: boolean;
-  /** Only on the bent bit: what's said in place of `text`. */
+  /** What's said in place of `text`: only on the bent bit of a Fix the Fib, and on every bit of a Your Turn to Lie, where any of them can be bent. */
   fib?: string;
+  /** Your Turn to Lie: what Oo says when it's told that; and only on the one that gets by, what nobody checks. */
+  oo?: string;
+  slip?: Slip;
 }
 
 /** Fix the Fib: a true sentence with one bit of it bent. It's a Troo or Lie's story told another way, and one star with it. */
@@ -76,6 +82,16 @@ export interface Fib extends Told {
   parts: readonly Part[];
   level: 1 | 2 | 3;
   /** The Troo or Lie whose story it is. */
+  of: Claim;
+}
+
+/** Your Turn to Lie: a true sentence with three bits that can each be bent, and one lie to slip past Oo. Another telling of a Troo or Lie's story, like Fix the Fib. */
+export interface Bend extends Told {
+  kind: "bend";
+  /** The whole sentence, which is true, and the same in its pieces. */
+  say: string;
+  parts: readonly Part[];
+  level: 1 | 2 | 3;
   of: Claim;
 }
 
@@ -172,7 +188,7 @@ export interface Boss extends Told {
   first?: Boss;
 }
 
-export type Story = Claim | Fib | Trio | Warp | Guess | Eggs | Boss;
+export type Story = Claim | Fib | Bend | Trio | Warp | Guess | Eggs | Boss;
 export type StopKind = Story["kind"];
 
 export interface Deck {

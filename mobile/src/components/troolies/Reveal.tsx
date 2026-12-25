@@ -10,6 +10,7 @@ import { commas } from "../../lib/troolies/share";
 import { TRICKS } from "../../lib/troolies/tricks";
 import type { Part, Story, Trick } from "../../lib/troolies/types";
 import { useSciFi } from "../../lib/fonts";
+import { DEAF_MS, useListening } from "./Act";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
@@ -136,6 +137,8 @@ export function Reveal({
   const flip = useArrive(still, 0, 380);
   const rest = useArrive(still, still ? 0 : 620, 520);
   const ready = useArrive(still, still ? 0 : BEAT.button, 360);
+  // (With Reduce Motion the way on is there at once, right where a tap may still be landing that was meant for what was there before.)
+  const listening = useListening(BEAT.button - DEAF_MS);
   useEffect(() => {
     if (still) {
       drop.setValue(1);
@@ -424,7 +427,7 @@ export function Reveal({
       {put && plate ? <NewLookPlate key={on} id={on!} l={l} top={paneTop} still={still} /> : null}
 
       <Animated.View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y, opacity: ready, transform: [{ translateY: from01(ready, 26, 0) }] }}>
-        <GlassButton title={next} onPress={() => fly.current()} />
+        <GlassButton title={next} onPress={() => (listening ? fly.current() : undefined)} />
       </Animated.View>
       {big && photo ? <PrintBig l={l} still={still} photo={photo} story={story} at={{ x: l.cx, y: paneTop + RIM + shot / 2, scale: w / printSize(l, photo.ratio).w, tilt: 0 }} onClose={() => setBig(false)} /> : null}
     </View>

@@ -75,10 +75,10 @@ const PACKAGES = {
     const room = (side) => (asked.has(side) ? Number(asked.get(side)) || 0 : 8);
     const insets = { top: room("top"), bottom: room("bottom"), left: 0, right: 0 };
     export const useSafeAreaInsets = () => insets;`,
-  // Kept in the browser where it can be, else only while the page is open.
+  // Kept in the browser where it can be, else only while the page is open. (Not while you're looking ahead: peek.js.)
   "@react-native-async-storage/async-storage": `
     const here = new Map();
-    const keep = (f) => { try { return f(window.localStorage); } catch { return undefined; } };
+    const keep = (f) => { if (window.troolies.peeking) return undefined; try { return f(window.localStorage); } catch { return undefined; } };
     export default {
       getItem: async (k) => keep((s) => s.getItem(k)) ?? here.get(k) ?? null,
       setItem: async (k, v) => { here.set(k, v); keep((s) => s.setItem(k, v)); },
@@ -102,6 +102,8 @@ const PACKAGES = {
     }`,
 };
 if (debug) PACKAGES["react-native"] += IPHONE_RULES;
+/** The clock, which can be set to another day to look ahead (peek.js): there before anything reads the time. */
+const CLOCK = `window.troolies = { peeking: false }; (() => { const Real = Date; let ahead = 0; window.Date = class extends Real { constructor(...at) { super(...(at.length ? at : [Real.now() + ahead])); } static now() { return Real.now() + ahead; } }; window.troolies.clock = (to) => { ahead = to === null ? 0 : to - Real.now(); }; })();`;
 /** The app's own files that reach the server or the rest of the app. */
 const FILES = {
   // (No server, so no weekly stories and no real pictures; a script may put a pretend one on `window.trooliesServer` in the debug build.)
@@ -134,6 +136,7 @@ const { metafile } = await esbuild.build({
   // The hum and the pulse (.m4a) belong to the app around the game: they're left out.
   loader: { ".js": "jsx", ".ttf": "dataurl", ".wav": "dataurl", ".m4a": "empty" },
   define: { "process.env.NODE_ENV": debug ? '"development"' : '"production"', "process.env.EXPO_OS": '"web"', __DEV__: "false", global: "window" },
+  banner: { js: CLOCK },
   plugins: debug ? [reactNativeForIos(app), standIns] : [standIns],
   logLevel: "warning",
   metafile: true,

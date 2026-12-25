@@ -4,12 +4,12 @@
  * takes a picture of each kind of screen on the way.
  *
  *   node scripts/troolies/preview.mjs <folder> --debug
- *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--table=4] [--text=1.25] [--still]
+ *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--table=4] [--faceoff] [--text=1.25] [--still]
  *
  * `--right` is the share of stops it gets right. `--day` plays as if it were that day, by someone who
  * has flown a week before, so the day's planet has its own rule and route, Oo has tips to give, and
- * there's a Chicken or Egg and mostly a Fix the Fib (without it, it's someone's very first flight).
- * `--flights` more than one goes on with Free Flights, and `--table` plays Lie to the Table after them, with that many people. `--text` grows its text, as an
+ * there's a Chicken or Egg and mostly a Fix the Fib, or on a Friday a Your Turn to Lie (without it, it's someone's very first flight).
+ * `--flights` more than one goes on with Free Flights, `--table` plays Lie to the Table after them, with that many people, and `--faceoff` a Face-Off, with two hands. `--text` grows its text, as an
  * iPhone set to larger text does (the game lets it grow by a quarter at most). `--still` turns Reduce Motion on,
  * and the pictures go in <folder>/shots. It needs Playwright and its browser (Claude Code's cloud sessions have both;
  * elsewhere: npm install --no-save playwright, then npx playwright install chromium). It ends with
@@ -36,6 +36,13 @@ const fibs = deck.claims
     const bits = s.fib.say.match(/\[[^\]]*\]/g).map((x) => x.slice(1, -1));
     return { ...s, bits: bits.map((x) => x.split("|")[0]), bent: bits.findIndex((x) => x.includes("|")) };
   });
+// The bits of each Your Turn to Lie, and which one gets by.
+const bends = deck.claims
+  .filter((s) => s.fib?.bend)
+  .map((s) => {
+    const bits = s.fib.bend.match(/\[[^\]]*\]/g).map((x) => x.slice(1, -1).split("|"));
+    return { ...s, bits: bits.map(([_lie, so]) => so), by: bits.findIndex(([_lie, _so, said]) => /^[a-z]+: /.test(said)) };
+  });
 // A Chicken or Egg's names, as they stand on their plates.
 const plate = (name) => name.replace(/^([“‘]?)([a-z])/, (_m, q, c) => q + c.toUpperCase());
 const text = option("text", "");
@@ -57,7 +64,7 @@ if (day)
       }
     };
     const before = new Real(Real.parse(`${today}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
-    localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, days: { [before]: { score: 2100, lit: 2, grid: "🟢⚫" } }, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 0, rushRight: 0 }, flights: 7, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
+    localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, days: { [before]: { score: 2100, lit: 2, grid: "🟢⚫" } }, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 0, rushRight: 0 }, flights: 8, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
   }, day);
 const page = await context.newPage();
 const fingers = await context.newCDPSession(page);
@@ -146,6 +153,7 @@ function onScreen(text) {
     ["warp", find(deck.warps, (s) => [s.say, "LOCK IN"])],
     ["guess", find(deck.guesses, (s) => [s.say, "LOCK IN"])],
     ["fib", find(fibs, (s) => ["FIX THE FIB", ...s.bits])],
+    ["bend", find(bends, (s) => ["YOUR TURN TO LIE", ...s.bits])],
     ["eggs", find(deck.eggs, (s) => ["WHICH CAME FIRST?", plate(s.first.name), plate(s.then.name)])],
     ["claim", find(claims, (s) => [s.say])],
     ["boss", find(deck.bosses, (s) => [s.title, s.intro, "TAKE IT ON"])],
@@ -173,6 +181,16 @@ const play = {
     else await tap(says ? "Troo" : "Lie");
     await wait(450);
     await shot("claim-hit");
+    // Oo may stop it to ask if it's sure: then the same again, or the other one.
+    if (await until((t) => /Same answer, or switch\?/.test(t), 900)) {
+      await shot("claim-sure");
+      await wait(900);
+      const then = chance(0.5) ? says : !says;
+      if (stop % 2) await flick(s.emoji, then ? 1 : -1);
+      else await tap(then ? "Troo" : "Lie");
+      await wait(450);
+      await shot("claim-sure-hit");
+    }
   },
   async trio(s) {
     const lie = s.says.findIndex((x) => x.lie);
@@ -194,6 +212,29 @@ const play = {
     await hit(wins ? s.bent : others[1]);
     await wait(750);
     await shot(wins ? "fib-fixed" : "fib-missed");
+  },
+  async bend(s) {
+    // Sometimes at once; or one that Oo catches first, and then the one that gets by, or the other odd one.
+    const tell = async (bit) => {
+      await page.getByRole("button", { name: s.bits[bit], exact: true }).last().tap({ force: true, timeout: 3000 });
+      await wait(420);
+      await shot("bend-bent");
+      await tap("Tell Oo");
+      await wait(900);
+      await shot("bend-listening");
+    };
+    const others = s.bits.map((_x, i) => i).filter((i) => i !== s.by);
+    const wins = right();
+    if (!wins || chance(0.4)) {
+      await tell(others[0]);
+      if (!(await until((t) => /ONE MORE TRY/.test(t)))) throw new Error("it never gave another try");
+      await wait(500);
+      await shot("bend-caught");
+    }
+    await tell(wins ? s.by : others[1]);
+    if (!wins && !(await until((t) => /THE ONE THAT WORKS/.test(t)))) throw new Error("it never showed the one that works");
+    await wait(wins ? 2100 : 700);
+    await shot(wins ? "bend-bought" : "bend-busted");
   },
   async eggs(s) {
     const pick = right() ? s.first : s.then;
@@ -283,6 +324,10 @@ const play = {
  * dare is done every other time, and in the last lap they make something up about themselves.
  */
 async function table(people) {
+  await tap(/^Play together/);
+  await until((t) => /One phone is enough/.test(t));
+  await wait(900);
+  await shot("together");
   await tap(/^Lie to the Table/);
   await until((t) => /PICK A HAT/.test(t));
   await wait(900);
@@ -351,6 +396,61 @@ async function table(people) {
   console.log(`a table of ${people}:`, (await words()).match(/THE CROWN GOES TO.*?(\d+ POINTS?( EACH)?)/)?.[1]);
 }
 
+/**
+ * A Face-Off: two hands on the phone, one at each end. Either one slaps first, right or wrong, sometimes
+ * both at the very same moment, once too soon and once not at all, until somebody has five lights.
+ */
+async function faceoff() {
+  await tap(/^Play together/);
+  await until((t) => /One phone is enough/.test(t));
+  await wait(900);
+  await tap(/^Face-Off/);
+  await until((t) => /READY\?/.test(t));
+  await wait(1200);
+  await shot("faceoff-ready");
+  const at = async (label) => {
+    const b = await page.getByLabel(label).last().boundingBox({ timeout: 3000 });
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  const hands = async (...spots) => {
+    await fingers.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: spots.map((s, i) => ({ ...s, id: i + 1 })) });
+    await fingers.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  await hands(await at("Ready, near side"), await at("Ready, far side"));
+  let last = null;
+  for (let n = 0; n < 14; n++) {
+    const now = await until((t) => (/DONE/.test(t) ? "over" : claims.find((s) => s.id !== last && t.includes(s.say))), 12000);
+    if (!now) throw new Error("the next one never came");
+    if (now === "over") break;
+    last = now.id;
+    const slap = (side, right) => at(`${right === now.troo ? "Troo" : "Lie"}, ${side} side`);
+    const [mine, theirs] = Math.random() < 0.5 ? ["near", "far"] : ["far", "near"];
+    if (n === 1) {
+      await hands(await slap(mine, true));
+      await wait(250);
+      await shot("faceoff-too-soon");
+    }
+    await wait(800 + 25 * now.say.length + (n === 1 ? 1200 : 0));
+    await shot("faceoff-up");
+    if (n === 2) await until((t) => /ANYBODY|NO TAKERS|CHICKENS/.test(t), 16000);
+    else if (n % 3) await hands(await slap(mine, Math.random() < share));
+    else await hands(await slap(mine, Math.random() < share), await slap(theirs, true));
+    await wait(1100);
+    await shot(n === 2 ? "faceoff-nobody" : "faceoff-told");
+    await hands({ x: width / 2, y: height * 0.86 }, { x: width / 2, y: height * 0.14 });
+    await wait(500);
+  }
+  if (!(await until((t) => /YOU WIN/.test(t) && /DONE/.test(t)))) throw new Error("nobody won");
+  await wait(1500);
+  await shot("faceoff-over");
+  const [, theirs, mine] = (await page.evaluate(() => [...document.querySelectorAll("[aria-label]")].map((e) => e.getAttribute("aria-label")).join(" "))).match(/Far side: (\d) of.*Near side: (\d) of/) ?? [];
+  console.log(`a Face-Off: ${mine} to ${theirs}`);
+  await hands(await at(/^Done, near side/));
+  if (!(await until((t) => /FLY HOME/.test(t)))) throw new Error("its stories never came");
+  await wait(1500);
+  await shot("faceoff-stories");
+}
+
 await page.goto(String(pathToFileURL(join(folder, "index.html"))) + room);
 await wait(1000);
 await shot("settings");
@@ -405,12 +505,16 @@ for (let flight = 1; flight <= Number(option("flights", "1")); flight++) {
   console.log(`flight ${flight}: ${flown.join(", ")}: ${score.replace(/O/g, "0")} points, ${hit} of ${of} right`);
 }
 const people = Number(option("table", "0"));
-if (people) {
+for (const [on, what, go] of [
+  [people, "the table", () => table(people)],
+  [process.argv.includes("--faceoff"), "the Face-Off", faceoff],
+]) {
+  if (!on) continue;
   await tap(/^(FLY HOME|Back to the start)$/);
   await until((t) => /FREE FLIGHT/.test(t));
   await wait(1200);
-  await table(people).catch(async (e) => {
-    problem("stuck at the table:", String(e).slice(0, 200));
+  await go().catch(async (e) => {
+    problem(`stuck at ${what}:`, String(e).slice(0, 200));
     await shot("stuck");
   });
 }

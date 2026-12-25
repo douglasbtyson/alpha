@@ -6,23 +6,24 @@
  */
 import { commas, counted, inWords } from "./ballpark";
 import { capital, sidesOf } from "./eggs";
-import { bent, fibIn } from "./fib";
+import { asFib, bent, fibIn } from "./fib";
 import { dayInText } from "./flight";
 import type { Run } from "./game";
-import type { Claim, Story } from "./types";
+import { quoted } from "./quotes";
+import type { Bend, Claim, Story } from "./types";
 
 export { commas };
 
 const NO_PEEKING = "Take a guess. No looking it up!";
 
-/** In quotes: with single ones inside, where it has quotes of its own; and at the end of a sentence. */
-const quoted = (text: string) => `“${text.replace(/“/g, "‘").replace(/”/g, "’")}”`;
+/** In quotes at the end of a sentence. */
 const ending = (text: string) => quoted(/[.”]$/.test(text) ? text : `${text}.`);
 /** A sentence, with a period where it hasn't an ending. (What a round is about, from the weekly look-up, may come without one.) */
 const stopped = (text: string) => (/[.!?”]$/.test(text) ? text : `${text}.`);
 
 /** A story as a question, its answer nowhere in it. */
-function question(s: Story): string {
+function question(story: Story): string {
+  const s = asFirst(story);
   switch (s.kind) {
     case "claim":
       return `Troo or lie?\n${quoted(s.say)}`;
@@ -44,8 +45,9 @@ function question(s: Story): string {
   }
 }
 
-/** A Big One goes to a friend with its best question, which its first round has, whichever you had. */
-const asFirst = (s: Story): Story => (s.kind === "boss" && s.first ? s.first : s);
+/** A Big One goes to a friend with its best question, which its first round has, whichever you had. And a Your Turn to Lie tells what's so: it goes as the Fix the Fib it also is, or as a Troo or Lie. */
+type Asked = Exclude<Story, Bend>;
+const asFirst = (s: Story): Asked => (s.kind === "boss" && s.first ? s.first : s.kind === "bend" ? (asFib(s.of) ?? s.of) : s);
 
 /** One story to stump a friend with. */
 export function askText(story: Story): string {
@@ -61,7 +63,7 @@ export function answerText(story: Story): string {
   return `${s.emoji} ${answerOf(s)} ${s.punch} ${s.story}\n\n${s.source.name}: ${s.source.url}`.replace(/\n\n /, "\n\n");
 }
 
-function answerOf(s: Story): string {
+function answerOf(s: Asked): string {
   switch (s.kind) {
     case "claim":
       return s.troo ? "It’s TROO." : "It’s a LIE.";
@@ -88,9 +90,9 @@ function answerOf(s: Story): string {
 export function dareOf(run: Pick<Run, "stops" | "marks">): { story: Story; got: boolean } | null {
   const short = run.marks.flatMap((m, i) => {
     const story = run.stops[i];
-    return story && story.kind !== "trio" && story.kind !== "boss" ? [{ story, got: !m.ok }] : [];
+    return story && story.kind !== "trio" && story.kind !== "boss" ? [{ story, got: !m.ok && story.kind !== "bend" }] : [];
   });
-  const hard = (s: Story) => (s.kind === "claim" || s.kind === "fib" ? s.level : 1);
+  const hard = (s: Story) => (s.kind === "claim" || s.kind === "fib" || s.kind === "bend" ? s.level : 1);
   return short.find((x) => x.got) ?? short.sort((a, b) => hard(b.story) - hard(a.story))[0] ?? null;
 }
 

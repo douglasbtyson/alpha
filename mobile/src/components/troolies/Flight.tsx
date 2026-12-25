@@ -4,7 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { ruleAt } from "../../lib/troolies/days";
 import { isRematch, lastTime } from "../../lib/troolies/flight";
-import { SCORE, afterAnswer, answer, ask, blown, boom, canAsk, canStar, darkness, homeUnused, isDark, isStarred, landed, lastStar, lockIn, multiplier, spheresLit, starWas, starWorth, tipOn, warpAlmost, withStar, type Outcome, type Run } from "../../lib/troolies/game";
+import { SCORE, SPHERES, afterAnswer, answer, ask, blown, boom, canAsk, canStar, darkness, homeUnused, isDark, isStarred, landed, lastStar, lockIn, multiplier, relightAfter, spheresLit, starWas, starWorth, tipOn, warpAlmost, willAsk, withStar, type Outcome, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { nextOf, voiceOf } from "../../lib/troolies/lines";
 import { newLooks } from "../../lib/troolies/looks";
@@ -15,6 +15,7 @@ import { TOPICS } from "../../lib/troolies/tricks";
 import type { StopKind, Story, Trick } from "../../lib/troolies/types";
 import { ACT, Act } from "./Act";
 import { BallparkRound } from "./BallparkRound";
+import { BendRound } from "./BendRound";
 import { BossRound } from "./BossRound";
 import { ClaimRound } from "./ClaimRound";
 import { feel } from "./feel";
@@ -52,17 +53,18 @@ function noteOn(o: Outcome, early: boolean): Omit<Note, "n"> | null {
   const boss = o.run.part;
   const settled = boss?.asked === SCORE.bossAsks;
   const end = o.run.at === o.run.stops.length - 1;
-  // (On the Moon one right answer is enough.)
   const moon = o.run.planet === "moon";
+  // What it takes to get a light back: on the Moon it's fewer while there are fewer on.
+  const need = ["One right", "Two in a row", "Three in a row"][relightAfter(o.run.planet, lit) - 1]!;
   if (o.lost !== null && lit === 0) {
     if (settled && end) return { text: "LIGHTS OUT! Brace yourself.", good: false };
     if (boss && !settled) return { text: end ? "LIGHTS OUT! Crack it, or you crash." : "LIGHTS OUT! Crack it to get one back.", good: false };
-    return { text: moon ? "LIGHTS OUT! Get one right, get a light." : "LIGHTS OUT! Three in a row, or you crash.", good: false };
+    return { text: `LIGHTS OUT! ${moon ? `${need} and one’s back.` : `${need}, or you crash.`}`, good: false };
   }
   if (o.relit !== null && lit === 1) return { text: moon && o.run.marks.every((m) => !m.ok) ? "Let there be light!" : "Lights back on. Nice flying.", good: true };
   if (!early || (settled && end)) return null;
-  if (o.lost !== null) return { text: boss && !settled ? "A light went out. Crack it and it’s back." : moon ? "A light went out. One right and it’s back." : "A light went out. Three in a row relights it.", good: false };
-  return o.relit !== null ? { text: moon ? "Another light on!" : "Three in a row! A light’s back on.", good: true } : null;
+  if (o.lost !== null) return { text: boss && !settled ? "A light went out. Crack it and it’s back." : `A light went out. ${need} and it’s back.`, good: false };
+  return o.relit !== null ? { text: moon ? (lit === SPHERES ? "All three on. Hello, everything!" : "Another light on!") : "Three in a row! A light’s back on.", good: true } : null;
 }
 
 /**
@@ -171,7 +173,7 @@ export function Flight({
   if (story) nowAt(`${story.kind} ${story.id}`);
   // The real pictures of this story and the next, looked up while the question is on.
   useWantPhotos(run.stops.slice(run.at, run.at + 2));
-  // Whether it's a rematch, and when it got you ("on Dec 28"): settled as you get here, before your answer changes what's kept.
+  // Whether it's a rematch, and when it got you ("on Dec 28"): settled as you get here, before your answer changes what's kept. Nothing says so until you've answered.
   const again = useMemo(() => {
     const met = story && currentProgress().met[story.id];
     return met && isRematch(met, run.day) ? lastTime(met.last, run.day) : null;
@@ -183,8 +185,7 @@ export function Flight({
       l,
       still,
       last: run.at === run.stops.length - 1,
-      // (Neither the star nor Oo's help goes on a rematch: you've seen its answer.)
-      star: starred ? ("on" as const) : canStar(live.current) && !again && !(newStar && claims === 0) ? ("hand" as const) : null,
+      star: starred ? ("on" as const) : canStar(live.current) && !(newStar && claims === 0) ? ("hand" as const) : null,
       newStar: newStar && claims === 1,
       lastStar: lastStar(live.current),
       onStar: (on: boolean) => {
@@ -196,7 +197,7 @@ export function Flight({
       heat: multiplier(live.current.streak + 1),
       planet: live.current.planet,
       gloom: darkness(live.current),
-      ask: canAsk(live.current) && !again,
+      ask: canAsk(live.current),
       newAsk,
       onAsk: () => {
         if (past.current || !canAsk(live.current)) return;
@@ -209,7 +210,9 @@ export function Flight({
         keep(lockIn(live.current, n));
         onKeep(live.current, null, null);
       },
+      gone: () => left.current !== null,
       tip: whispered(live.current),
+      sure: willAsk(live.current) && !again,
       early,
       rematch: again,
       had: Boolean(story && currentProgress().met[story.id]),
@@ -221,12 +224,14 @@ export function Flight({
         keep(out.run);
         if (out.held !== null) setHeld({ n: ++flown.current, i: out.held });
         const star = starWorth(live.current);
-        flyPoints(at, { points: out.points, times: out.times, also: out.gold ? [`GOLD STAR +${commas(star)}`] : [] });
+        flyPoints(at, { points: out.points, times: out.times, also: out.gold ? [`GOLD STAR +${commas(star)}`] : out.called ? ["BLUFF CALLED"] : [] });
         settle(afterAnswer(out.run, ok, out.points, off), out.called);
         const says = noteOn(out, early);
         const unused = homeUnused(out.run);
         if (says) say(says);
         else if (unused) say({ text: unused, good: true });
+        // (Whatever was still up there makes room for the points on their way to the score.)
+        else setNote(null);
         return out;
       },
       onBoom: (at: Spot) => {
@@ -293,7 +298,7 @@ export function Flight({
         />
       </Animated.View>
       {fly.map((f) => (
-        <Points key={f.n} {...f} x={Math.max(l.left + 98, Math.min(l.left + l.cw - 98, f.x))} to={{ x: l.left + l.cw - 42, y: l.hud.y + 20 }} still={still} />
+        <Points key={f.n} {...f} x={Math.max(CHIP_HALF, Math.min(l.w - CHIP_HALF, f.x))} to={{ x: l.left + l.cw - 42, y: l.hud.y + 20 }} still={still} />
       ))}
     </View>
   );
@@ -312,6 +317,7 @@ type RoundCommon = Omit<Parameters<typeof ClaimRound>[0], "story">;
 function Round({ story, ...rest }: RoundCommon & { story: Story }) {
   if (story.kind === "claim") return <ClaimRound story={story} {...rest} />;
   if (story.kind === "fib") return <FibRound story={story} {...rest} />;
+  if (story.kind === "bend") return <BendRound story={story} {...rest} />;
   if (story.kind === "trio") return <TrioRound story={story} {...rest} />;
   if (story.kind === "warp") return <WarpRound story={story} {...rest} />;
   if (story.kind === "guess") return <BallparkRound story={story} {...rest} />;
@@ -331,6 +337,9 @@ interface Won {
 }
 
 const chip = { alignItems: "center", borderRadius: 20, borderWidth: 1.4, borderColor: withAlpha(GOLD, 0.75), backgroundColor: withAlpha("#0b1220", 0.92), paddingHorizontal: 15, paddingTop: 2, paddingBottom: 4, boxShadow: `0px 0px 16px ${withAlpha(GOLD, 0.35)}` } as const;
+
+/** Half of the widest chip at its biggest, and a little air: no nearer than this to the screen's edge. */
+const CHIP_HALF = 122;
 
 /** Points just earned: they swell up where they were won and fly to the score. */
 export function Points({ points, times, also = [], x, y, to, still }: { points: number; times: number; also?: readonly string[]; x: number; y: number; to: { x: number; y: number }; still: boolean }) {
@@ -355,7 +364,7 @@ export function Points({ points, times, also = [], x, y, to, still }: { points: 
           : [
               { translateX: t.interpolate({ inputRange: [0, 0.42, 1], outputRange: [0, 0, to.x - x] }) },
               { translateY: t.interpolate({ inputRange: [0, 0.42, 1], outputRange: [6, -26, to.y - y] }) },
-              { scale: t.interpolate({ inputRange: [0, 0.16, 0.42, 1], outputRange: [0.3, big ? 1.45 : 1.2, 1, 0.42] }) },
+              { scale: t.interpolate({ inputRange: [0, 0.16, 0.42, 1], outputRange: [0.3, also.length ? 1.25 : big ? 1.45 : 1.2, 1, 0.42] }) },
             ],
       }}
     >

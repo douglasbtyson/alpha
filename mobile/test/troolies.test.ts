@@ -232,7 +232,7 @@ describe("picking a Troolies flight", () => {
     expect([met.c7, met.c9, met.c11, undefined].map((m) => isRematch(m, "2027-01-05"))).toEqual([true, false, false, false]);
     expect(["2026-12-31", "2027-02-28", "2028-02-28"].map(dayAfter)).toEqual(["2027-01-01", "2027-03-01", "2028-02-29"]);
   });
-  it("brings back a story that fooled you, one a day: the longest ago, some days later, in the seat of one with the same answer", () => {
+  it("brings back a story that fooled you, one a day: the longest ago, some days later, and told whichever way keeps the day's answers as they were", () => {
     const day = "2027-01-20";
     const stops = dailyFlight(deck, day);
     const claimsOf = (list: readonly Story[]) => list.filter((s): s is Claim => s.kind === "claim");
@@ -246,9 +246,8 @@ describe("picking a Troolies flight", () => {
     const came = got.flatMap((s, i) => (s !== stops[i] ? [{ s, i }] : []));
     expect(came.map(({ s }) => s.id)).toEqual([b.id]);
     expect(kindsOf(got)).toEqual(kindsOf(stops));
-    // In place of a lie, where there's one that isn't the last Troo or Lie: a gold star still in hand has to go there.
+    // Never in place of the last Troo or Lie: a gold star still in hand has to go there.
     expect(came[0]!.i).toBeLessThan(stops.indexOf(aboard.at(-1)!));
-    if (aboard.slice(0, -1).some((s) => !s.troo)) expect((stops[came[0]!.i] as Claim).troo).toBe(false);
     expect(new Set(claimsOf(got).map((s) => s.troo)).size).toBe(2);
     expect(on({ [d.id]: met[d.id]!, [c.id]: met[c.id]! })).toEqual(stops);
     // Not yet in your first flights; and not one that's aboard already, or told by a Ballpark that is.
@@ -303,25 +302,26 @@ describe("picking a Troolies flight", () => {
     }
     expect(asked).toBeGreaterThan(20);
   });
-  it("tells a rematch the way its story goes, wherever it comes up", () => {
-    const day = "2027-03-10";
-    const met: Record<string, Met> = Object.fromEntries(BUILT_IN.claims.map((s) => [s.id, { n: 1, ok: 0, last: "2027-02-20" }]));
-    for (let n = 1; n < 30; n++) {
-      const free = freeFlight(BUILT_IN, { met, month: 3, today: day, day, rand: seeded(n) });
-      expect(free.filter((s) => s.kind === "claim" && s.flipped), String(n)).toEqual([]);
-    }
-    // One that a day has flipped for everybody is set straight for whoever it fooled, as long as there's still a troo and a lie.
-    let straightened = 0;
-    for (let i = 0, on = "2027-03-01"; i < 60; i++, on = dayAfter(on)) {
+  it("tells about half of the rematches turned around, in any seat but the last, so neither gives the answer away", () => {
+    const turned = [0, 0];
+    const seats = new Set<number>();
+    const answers = (list: readonly Story[]) => list.flatMap((s) => (s.kind === "claim" ? [s.troo] : []));
+    for (let i = 0, on = "2027-03-01"; i < 80; i++, on = dayAfter(on)) {
       const stops = dailyFlight(BUILT_IN, on);
-      const fooled = stops.find((s): s is Claim => s.kind === "claim" && Boolean(s.flipped));
-      if (!fooled) continue;
+      const fooled = BUILT_IN.claims.filter((s) => !s.months && !stops.some((x) => x.id === s.id))[(i * 7) % 100]!;
       const mine = withRematch(stops, BUILT_IN, { met: { [fooled.id]: { n: 1, ok: 0, last: "2027-02-20" } }, day: on, flights: 20 });
-      const claims = mine.filter((s): s is Claim => s.kind === "claim");
-      expect(new Set(claims.map((s) => s.troo)).size, on).toBe(2);
-      if (!claims.find((s) => s.id === fooled.id)!.flipped) straightened++;
+      const at = mine.findIndex((s) => s.id === fooled.id);
+      if (at < 0) continue;
+      // (Its answer is that of the one whose seat it has.)
+      expect(answers(mine), on).toEqual(answers(stops));
+      const nth = answers(stops.slice(0, at)).length;
+      expect(nth, on).toBeLessThan(answers(stops).length - 1);
+      seats.add(nth);
+      turned[(mine[at] as Claim).flipped ? 1 : 0]!++;
     }
-    expect(straightened).toBeGreaterThan(5);
+    expect(turned[0]).toBeGreaterThan(20);
+    expect(turned[1]).toBeGreaterThan(20);
+    expect(seats.size).toBeGreaterThan(1);
   });
   it("takes you to a hidden star's story: on this week's flights if it's there, else on a free one with it on board", () => {
     const today = "2027-01-05";
@@ -533,18 +533,22 @@ describe("picking a Troolies flight", () => {
     expect(seen[0]).toBeGreaterThan(40);
     expect(seen[1]).toBeGreaterThan(40);
   });
-  it("tells some of a free flight's stories you've met the other way around, but a rematch and one you're after as they were", () => {
+  it("tells some of a free flight's stories you've met the other way around, a rematch too, but one you're after as it was", () => {
     const met: Record<string, Met> = Object.fromEntries(BUILT_IN.claims.map((s, i) => [s.id, { n: 1, ok: i === 7 ? 0 : 1, last: "2027-01-10" }]));
     const hidden = BUILT_IN.claims[30]!;
     let turned = 0;
+    let rematches = 0;
     for (let i = 0; i < 40; i++) {
       const claims = freeFlight(BUILT_IN, { met, month: 4, rand: seeded(i + 1), day: "2027-04-02", hidden }).filter((s): s is Claim => s.kind === "claim");
-      expect(claims[0]).toBe(BUILT_IN.claims[7]);
+      expect(claims[0]!.id).toBe(BUILT_IN.claims[7]!.id);
+      if (claims[0]!.flipped) rematches++;
       expect(claims).toContain(hidden);
       expect(new Set(claims.map((s) => s.id)).size).toBe(claims.length);
       turned += claims.filter((s) => s.flipped).length;
     }
     expect(turned).toBeGreaterThan(4);
+    expect(rematches).toBeGreaterThan(8);
+    expect(rematches).toBeLessThan(32);
   });
   it("lines up a Rush with never more than three of the same answer in a row", () => {
     const list = rushClaims(deck, { met: {}, month: 1, rand: seeded(9) });
@@ -1028,21 +1032,23 @@ describe("each day's own planet", () => {
     expect([say("moon", true, true), say("moon", false, true, false), say(null, true, true, false)]).toEqual(["light", "dark", "dark"]);
     for (const planet of ["sun", "moon", "mercury", "jupiter", "saturn", null] as const) expect([say(planet, true), say(planet, false)]).toEqual([null, null]);
   });
-  it("starts the Moon in the dark, where one right answer is a light, and a miss puts one out", () => {
+  it("starts the Moon in the dark, where the first right answer is a light, the next takes two more and the last three, and a miss puts one out", () => {
     expect([on("moon"), on("sun"), on(null), { ...on(null), lit: [false, false, false] as Run["lit"] }].map(isDark)).toEqual([true, false, false, true]);
     const one = answer(on("moon"), true, 100);
     expect(one).toMatchObject({ relit: 0, points: 100, times: 1 });
     expect(isDark(one.run)).toBe(false);
     // Each light makes the Moon a little brighter; anywhere else it's dark only when they're all out.
     expect([[false, false, false], [true, false, false], [true, true, false], [true, true, true]].map((lit) => [on("moon"), on("sun")].map((r) => Number(darkness({ ...r, lit: lit as Run["lit"] }).toFixed(2))))).toEqual([[1, 1], [0.67, 0], [0.33, 0], [0, 0]]);
-    const two = answer(one.run, true, 100);
-    expect(two).toMatchObject({ relit: 1, times: 2 });
-    const three = answer(two.run, true, 100).run;
-    expect(three.lit).toEqual([true, true, true]);
-    expect(answer(three, true, 100).relit).toBeNull();
-    const miss = answer(three, false, 0);
-    expect(miss.run.lit).toEqual([true, true, false]);
-    expect(answer(miss.run, true, 100)).toMatchObject({ relit: 2, run: { lit: [true, true, true] } });
+    const rights = (run: Run, n: number): (number | null)[] => (n ? [answer(run, true, 100).relit, ...rights(answer(run, true, 100).run, n - 1)] : []);
+    expect(rights(on("moon"), 7)).toEqual([0, null, 1, null, null, 2, null]);
+    const all: Run = { ...on("moon"), lit: [true, true, true] };
+    const miss = answer(all, false, 0).run;
+    expect(miss.lit).toEqual([true, true, false]);
+    expect(rights(miss, 3)).toEqual([null, null, 2]);
+    // Back in the dark, one is enough again.
+    const none = answer(answer(miss, false, 0).run, false, 0).run;
+    expect(isDark(none)).toBe(true);
+    expect(rights(none, 1)).toEqual([0]);
     // Anywhere else that takes three in a row.
     const out: Run = { ...on(null), lit: [true, true, false] };
     expect(answer(out, true, 100).relit).toBeNull();

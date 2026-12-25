@@ -35,7 +35,7 @@ a lie got it right, so nothing about winning may be drawn in the lie's color (`W
 ## A flight
 
 About three minutes and seven or eight stops, dealt by the day (stories you've already had are swapped for
-new ones). Seven kinds of stop:
+new ones). Eight kinds of stop, one of them only on Lie-day:
 
 **The very first flight is picked by hand, and the same for everyone** (`FIRST_FLIGHT` in `flight.ts`): the
 Louvre's password, Glasgow's Wonka event, the eagle in Montreal, the first "OMG", the officer who turned into a
@@ -44,13 +44,14 @@ and would retell the most, and someone's first minute shouldn't hang on what the
 its plainest: seven stops, with no star, no Ballpark, no Fix the Fib, no planet's rule and one Big One (`gently`
 sees to that for any other flight someone starts with). The star comes with the second flight, Fix the Fib and
 the way to a look you still need with the third, and Chicken or Egg with the eighth: something new for the second
-week.
+week. Your Turn to Lie waits for the first Lie-day after that.
 
 | Round | What you do |
 | --- | --- |
 | **Troo or Lie** | A claim floats on glass with its picture in a bubble. Flick the bubble into the LIE portal (left) or the TROO portal (right), or tap a portal. |
 | **Pop the Lie** | Three statements about one story, two of them true. Tap or flick the lie and Oo's beams burst it. A story you may never have heard of says what it is under its title, in one short line (`setup`). |
 | **Fix the Fib** | A sentence in big letters, all of it true but for one bit, which is a lie. Three or four of its bits are glass tiles; tap the one that's bent. A first tap on a true bit only turns it green, and there's one more. |
+| **Your Turn to Lie** | Lie-day only, in Fix the Fib's place. A sentence that's all true, with three tiles; tap one and it turns over to a lie, then TELL OO. The odd bit Oo never forgets, and it has something to say about it; the dull one it doesn't notice. Two tries. |
 | **Time Warp** | "When did this really happen?" Spin through the years and lock one in. The closer, the more points; the dial then runs from your year to the real one. A year or two too far makes a light flicker, and it holds (`warpAlmost`). |
 | **Ballpark** | "How many KitKats got stolen?" A number on a dial of tens, hundreds, thousands and millions, with that many of the thing piling up in the sky as you turn it. Half to double counts, and there are two shots: after the first, it's HIGHER! or LOWER!. |
 | **Chicken or Egg** | Two glass eggs, each with a thing in it: the Oreo and sliced bread. Tap the one that came first. Both shake, the older one hatches with its year, then the other. |
@@ -91,13 +92,34 @@ right. The answer card has the whole sentence across its picture, the fib struck
   [hamsters|goldfish] to [drive] in about [ten lessons] each."`): the bits in brackets, and the bent one with
   what's so after the bar. Its story, its star in My Sky and what's kept about it are the claim's own; a flight
   keeps it as `goldfish-drivers*`. 43 stories have one, and those have their day as a Fix the Fib, never as a
-  Troo or Lie; Rush, the table and a rematch still tell them the plain way. One a day, but on Thor's Day and, once
+  Troo or Lie; Rush, the table, a Face-Off and a rematch still do that. One a day, but on Thor's Day and, once
   there are Chicken or Eggs (`EGG_FOR`), on Whensday.
 - **What makes a good one** (a test player tried 72 of them): three or four suspects, one of them the lie, and a truth
   stranger than the lie. A fib that only changes a number falls flat, unless the number is the joke. The lie is in
   each of the four places about equally often, never in the same one two days in a row, and nothing about how long or
   how odd a bit is says which it is, nor whether it's a number (for a while a number was never the lie, and a player
   who noticed had one suspect fewer every day); the tests hold the deck to that.
+
+**Your Turn to Lie is Fix the Fib turned around** (`bend.ts`, `BendRound.tsx`). Oo has lied all flight; now you get to.
+"In **Gainesville**, Georgia, it's illegal to eat **fried chicken** with **a fork**": one lie has to get past Oo, who
+half remembers the story. It looks the other way while you're at it (and peeks), then reads along the tiles and stops
+at yours. Bend the odd part and it says the lie back: "YOUR MOUTH? Good thing I don't have one." Bend the dull part
+and it swears it was there: "SAVANNAH. I'm still paying the fine." That's the joke, and it's the lesson: a real fake is
+a true story with one dull bit changed, and nobody checks the map. (Games where people make up a fake themselves are
+the ones that studies found to help them spot one.) The answer card strikes your lie out, and one fold says how it got by.
+- **The sentences are Fix the Fib's own**, with the truth in and other bits on tiles (`bend` beside the `fib` in
+  `deck.json`: `[your mouth|a fork|Good thing I don't have one.]`, a lie, what's so and what Oo says to it; the one that gets by
+  has what nobody checks first: `[Savannah|Gainesville|map: I'm still paying the fine.]`, one of `SLIPS`). A flight
+  keeps it as `chicken-fork-law^`. A new `fib` needs its `bend` too.
+- **Three tiles, one that gets by**: a place, a date, a number, a name. Its lie has to be plainly false and easy to
+  believe; the other two should be a sentence somebody would laugh at before Oo opens its mouth ("Pictures of cats
+  with tiny mortgages"). A lie that's true of somebody, or that steps on the punch line, is no good.
+- **Nothing moves when a tile turns over**: it's as wide as the longer of its two sides (`widest`).
+- Telling can't be taken back: leave while Oo listens, and it's told again when you're back (`toldSoFar`; a lie that was
+  caught is kept twice, as it's told and once Oo has had its say, so its comeback is never missed). Caught both
+  times, it costs a light like any miss, but the story never counts as one that fooled you: you were told what's so. A
+  friend gets it as the Fix the Fib.
+- It comes to someone who has landed eight flights (`BEND_FROM`); until then Lie-day has the Fix the Fib (`known`).
 
 **Chicken or Egg is two surprises and the gap between them** (`eggs.ts`, `EggRound.tsx`, `Egg.tsx`): "Which came
 first?" The fax machine or the telephone? The fax, by 33 years. It's the quickest stop there is, and the wait while
@@ -148,9 +170,24 @@ it on before you answer. Right pays 1,000 more, and a little on top for every on
 belongs on the claim you're surest of, wherever that comes.) The last claim of the flight
 says it's the last chance to use it (`star` in `SCORE`, `canStar`, `lastStar`).
 
+**"You sure?"** On about one flight in three, from your seventh on, Oo stops your answer just short of the
+portal, throws it back to you, and asks (`sureAt`, `willAsk` and `SURE` in `game.ts`, `Sure` in `Whisper.tsx`). Same answer, or
+switch? **It asks whether you're right or not**, looking you straight in the eye, so being asked tells you nothing: all
+it can do is make you doubt what you know. That's the oldest trick there is, and here you feel it work. Four ways it can
+go, each with its own stamp and its own word from Oo (`swayed` in `lines.ts`): stuck to it and right (DIDN'T BLINK:
+"Fine. You knew."), stuck to it and wrong ("You said TROO. Twice."), switched and saved (NICE SAVE), or talked out of a
+right answer (YOU FOLDED: "You had it the first time." "I'd have asked either way."). It pays the same as any other answer.
+The day decides where: at a Troo or Lie it picks, never the first, or wherever your gold star goes ("Star and all?"; the
+star stays on, whichever you say). Not on Lie-day, nor on a rematch, nor where Oo has just told you the answer. The star
+can go on after it has asked, too. Leaving doesn't get you out of it: the first answer is kept (`locked`, `SAID`), and it's
+still asking when you're back. A second week-long critic had got 70 of 70 right and asked for "a flight that can beat me";
+this is for them. (It came on three flights out of five at first, always to the star, always in the same words, and it
+said the very first time that it would have asked either way. A test player felt "real doubt, half a second" that once, and
+never again. So it's rare now, it has five ways to say it, and only somebody it has talked out of a right answer is told.)
+
 **Ask Oo.** Once a flight, on a Troo or Lie, you can ask: "Hmm… Let me think." Then: "Psst. It's troo. Would I
 lie to you?" Now and then it would, and then its eyes dart to the portal that's right. An answer that Oo
-gave you pays half; a bluff you saw through pays in full (`tipsFor`, `SCORE.asked`, `Whisper.tsx`). It's never
+gave you pays half; a bluff you saw through pays in full (`tipsFor`, `SCORE.asked`, `Whisper.tsx`), but not on Lie-day, when it only bluffs, and says so. It's never
 said unasked: when Oo still whispered by itself, watching its eyes answered 6 of one test player's 14 Troo or
 Lies for them. A claim you've asked about can't carry the star. On the very first flight, Oo only answers from the
 third claim on, and it's always a bluff: that's how you get to know Oo. What it swears by ("Cross my goggles.",
@@ -174,9 +211,12 @@ Take a guess. No looking it up!
 A Big One goes out as its best question, with what there is to choose from (`dare` on it in the deck).
 
 **Rematches.** A Troo or Lie that has fooled you every time so far comes back: on a day's flight, from your fifth on
-and at least three days later, in the place of one with the same answer (`withRematch`, one a flight), and as the first
-Troo or Lie of a Free Flight. It's marked REMATCH ("This one got you on Dec 28."), told the way its story goes, with no star and no
-asking Oo, and beating it is stamped REVENGE (`isRematch`). Someone who gets most of them right hardly ever sees one;
+and at least three days later, in the place of any but the last (`withRematch`, one a flight), and as the first Troo or
+Lie of a Free Flight. **Nothing says so until you've answered**, and about half of them are told the other way around, so
+it's the story you have to remember, not which button it was. Beating it is stamped REVENGE ("It got you on Dec 28."), and
+losing again AGAIN?! (`isRematch`). It used to be marked REMATCH from the start, "This one got you on Dec 28.", with no
+star and no asking Oo: four free wins, a test player said, since there were only two answers to begin with. Now your star
+can go on it, too: that's what having learned it is worth. Someone who gets most of them right hardly ever sees one;
 someone who's fooled a lot has one on most days, and gets to settle it.
 
 **The landing.** Oo lands with you (`Pilot.tsx`): two bows for a perfect flight, crooked and smoking after a
@@ -203,11 +243,11 @@ takes that planet's route.)
 | Day | Its name here | What's different |
 | --- | --- | --- |
 | Sunday | SUN DAY | Ask Oo on every Troo or Lie; of every two answers one is a bluff. Watch its eyes. |
-| Monday | MOON DAY | It starts in the dark. Every right answer lights a sphere, and the sky brightens a step with it. |
+| Monday | MOON DAY | It starts in the dark. The first right answer lights a sphere, the next light takes two in a row and the last one three, and the sky brightens a step with each. |
 | Tuesday (Mars) | TROOSDAY | Oo can't tell a lie: ask it once, and it's true. |
 | Wednesday (Mercury) | WHENSDAY | Two Time Warps. |
 | Thursday (Jupiter) | THOR'S DAY | Lightning strikes twice: two Big Ones. |
-| Friday (Venus) | LIE-DAY | Oo only lies today, so asking it is a trick question. |
+| Friday (Venus) | LIE-DAY | Oo only lies today, so asking it is a trick question. Before The Big One, it's your turn to. |
 | Saturday (Saturn) | SATURN DAY | Two gold stars. |
 
 The title screen floats at the day's planet, which has a moon for each of its stops. As you fly, each moon
@@ -219,7 +259,8 @@ becomes the picture of the story you found there, glowing gold or violet by how 
 Troosday something true ("I'm mostly two circles."), and in the dark on Moon Day something nervous ("Is that your
 elbow?"). And Moon Day's dark is one lamp for
 every kind of stop (`Lamp` in `Night.tsx`, `gloom` in `round.ts`): with no sphere lit there's only the glow of Oo's
-headlights, with one the stop is dim, with two nearly day.
+headlights, with one the stop is dim, with two nearly day. (Every right answer used to light one, and for anybody good the
+dark was over after three stops: `relightAfter` in `game.ts`.)
 
 It's said under FLY and as the flight starts. A Free Flight goes back to a planet you've flown on its day,
 or out into open space (`freePlanet`). The names, routes and what's said of each day are in `days.ts`; what a day
@@ -293,8 +334,8 @@ A new kind of flier is one line in `FLIERS`: what it's called, what Oo wears, wh
 
 ## Lie to the Table
 
-For a room full of people and one phone (`table.ts`, `Table.tsx`): two to eight of you, from the
-wide button at the foot of the title screen, there once you've flown a flight.
+For a room full of people and one phone (`table.ts`, `Table.tsx`): two to eight of you, from **Play Together**, the
+wide button at the foot of the title screen (`Together.tsx`), there once you've flown a flight.
 
 1. **Everybody picks a hat**, one of Oo's looks: you're the Pirate, the Clown, or on Christmas Eve, the Elf.
    No names to type. Then DEAL, or the link over it, **Or only lies about ourselves**: the whole game
@@ -338,9 +379,35 @@ your streak. A table left with the ✕ goes on where it was (until the app is cl
 burned, it goes on with the count, so nobody gets three things everybody knows. The iPhone's screen stays on
 while it's open.
 
+## Face-Off
+
+For exactly two people (`faceoff.ts`, `FaceOff.tsx`), also from Play Together: the phone lies flat between you, each of
+you has half of it the right way up, and both halves have the same claim. **The first hand down says it for both of you.**
+Right, and the light is yours; wrong, and it goes across the net. First to five.
+
+- **There's time to read before anybody can slap**: LIE and TROO are asleep at first, for as long as the claim takes to
+  read (`readingTime`), and fill up as they wake. Too soon, and that side's stay asleep a second longer ("TOO SOON").
+- **Oo is the referee**, lying on its side in the middle, and spins around to whoever slapped, a little longer when it
+  could settle the game. If nobody dares, it says "Well?" after 8 seconds, and gives the answer after 15, for nobody's
+  light (`TIMES`).
+- Each side is told in its own words (`saysTo`): "GOT IT!" here and "TOO SLOW" there, "OOPS" here and "HOW KIND" there, and,
+  when the other hand came down a moment later, by how much: "0.19 seconds late".
+- Then what it was, with the story's punch line, on both halves. It goes on by itself after long enough to read it out
+  loud, or once both of you have touched it.
+- Before a light that could settle it there's a breath: "ONE MORE LIGHT" on one half, "STOP THEM" on the other, or
+  "NEXT ONE WINS" on both. Whoever loses starts the next one a light up, which is what REVENGE is for.
+- DONE leads to the score and the stories you slapped at, to be read together. They're in My Sky afterward, like the
+  table's, and it changes nobody's points or streak.
+
+It deals the deck's own Troo or Lies, those short enough to be read upside down across a table and fun enough to laugh at
+(`dealFaceOff`), never one that's waiting on a flight; those you've met are told the other way around every other time, or
+whoever owns the phone would always win. Left with the ✕, it goes on where it was, until the app is closed. Two hands can
+come down at once, which iOS only tells apart by touches, not by taps: so the pads listen for the touch itself (`onHand`),
+and it's the one thing here most worth trying on a real iPhone.
+
 ## Scoring
 
-- Troo or Lie: 100. Chicken or Egg: 100. Pop the Lie: 200. Fix the Fib: 200, or 100 on the second tap. Time Warp: up to
+- Troo or Lie: 100. Chicken or Egg: 100. Pop the Lie: 200. Fix the Fib and Your Turn to Lie: 200, or 100 on the second try. Time Warp: up to
   300 by closeness, 500 for the exact year. Ballpark: up to 300 by closeness and 500 on the nose (within a tenth), half
   on the second shot. The Big One: 150 a question, plus the bomb: 900 for all three, 600 thrown before the last one, or
   300 on the last chance.
@@ -373,7 +440,7 @@ those days.
 ## The stories
 
 420 come with the app, in `mobile/src/lib/troolies/deck.json`, so the game works offline, at once, and
-at no cost: 201 claims (106 troo, 95 lies; 43 of them also a Fix the Fib), 52 trios, 40 warps, 48 guesses (Ballpark),
+at no cost: 201 claims (106 troo, 95 lies; 43 of them also a Fix the Fib and a Your Turn to Lie), 52 trios, 40 warps, 48 guesses (Ballpark),
 31 big ones, and 48 pairs (Chicken or Egg) made of years the others tell. About a third of them are about things that
 went around in 2024, 2025 and 2026.
 
@@ -387,7 +454,7 @@ use them up sooner. More big ones are what would make it last longest.
 had lately somewhere else (a Rush, a free flight, the table) gives its place to a new one, or, once there are none,
 to the one you haven't had for longest (`RESTED`). In months of pretend play nothing returned within three weeks;
 before this, it could be the very next day. On Free Flights a story that got you is left alone for a week before it
-comes for you again (`SORE`), but for the day's rematch, which is announced as one. Two friends still get mostly the same flight: four stops in five
+comes for you again (`SORE`), but for the day's rematch. Two friends still get mostly the same flight: four stops in five
 after three months of each missing a day now and then.
 
 **Every Troo or Lie can be told the other way around** (`flip` in `deck.json`: the same story, the opposite
@@ -395,7 +462,7 @@ answer, in 82 letters at most). "Australia once sent soldiers to fight emus, and
 "Australia sent soldiers to fight emus, and the emus won". Without it, a story you've met is only a button
 you remember; with it, you have to know the story. Stories that come back are told flipped about half of the
 time in Rush and on Free Flights (`retold`), and the days' own on every other time through the deck, the same
-for everyone. Never a new one, a rematch, or one at the table, and nothing says so until it's answered: then
+for everyone. Never a new one, or one at the table, and nothing says so until it's answered: then
 it says Oo flipped it, and that's the joke. The answer card has what was asked across the top of its picture, with
 a ✓ or a ✕, over the flip's own punch line (`punch`, where the story's wouldn't follow) and the one story, so the
 story has to read well after either telling. The flips were checked twice: with the true story beside them, and blind. Of 201, the blind check agreed
@@ -614,14 +681,16 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `types.ts`, `deck.json`, `deck.ts`, `tricks.ts` | The stories, their form, and the tricks and topics |
 | `flight.ts` | Which stories a flight stops at: the day's, a free one, one to a constellation, a Rush |
 | `hunt.ts` | A hunt's line-up: one lie of the kind a look needs, and two true ones beside it |
-| `game.ts` | The rules: points, the streak, the spheres, the star, asking Oo, how far a flight has got. All the numbers are at the top, in `SCORE` and `RUSH` |
+| `game.ts` | The rules: points, the streak, the spheres, the star, asking Oo, where Oo asks if you're sure, how far a flight has got. All the numbers are at the top, in `SCORE` and `RUSH` |
 | `figures.ts` | The ten pictures My Sky's stars draw, and how much of each is there |
 | `eggs.ts` | Chicken or Egg: which came first, by how much, and what's said about it |
 | `fib.ts` | Fix the Fib: how a sentence is written with its fib in it, and laid out in lines so a tile is never cut by the screen's edge |
+| `bend.ts` | Your Turn to Lie: the same sentences with lies to pick from, what Oo says to each, and what nobody checks |
 | `ballpark.ts` | Ballpark: the dial of powers of ten, what counts as close, the swarm, and how a big number is written |
 | `table.ts` | Lie to the Table: the hats, the dares, dealing the turns, the last lap, and everybody's points |
+| `faceoff.ts` | Face-Off: whose light it is, how long there is to read, which claims are dealt, where everything goes on half a phone, and what each side is told |
 | `days.ts` | Each day's planet: its name, its route, and what's said of it (what it changes is in `game.ts`) |
-| `week.ts` | Your week: what's kept of it, the 21 kinds of flier and when each is so, and what there is to beat on each planet |
+| `week.ts` | Your week: what's kept of it, the 23 kinds of flier and when each is so, and what there is to beat on each planet |
 | `progress.ts`, `store.ts` | What's kept on the iPhone, and keeping it |
 | `fresh.ts`, `useFresh.ts` | This week's stories from the server |
 | `useToday.ts` | What day it is, also in a game left open past midnight |
@@ -644,16 +713,17 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `Game.tsx` | The game: one sky and the places in it |
 | `Home.tsx`, `Planet.tsx`, `Title.tsx`, `RankBar.tsx`, `Coming.tsx` | The title screen, and tomorrow's flight on it |
 | `Flight.tsx`, `Hud.tsx`, `Act.tsx` | A flight, the row at its top, and how a place arrives and passes |
-| `ClaimRound.tsx`, `TrioRound.tsx`, `FibRound.tsx`, `EggRound.tsx`, `WarpRound.tsx`, `BallparkRound.tsx`, `BossRound.tsx`, `Head.tsx`, `round.ts` | The seven kinds of stop, and the heading most of them share |
+| `ClaimRound.tsx`, `TrioRound.tsx`, `FibRound.tsx`, `BendRound.tsx`, `EggRound.tsx`, `WarpRound.tsx`, `BallparkRound.tsx`, `BossRound.tsx`, `Head.tsx`, `round.ts` | The eight kinds of stop, and the heading most of them share |
 | `Egg.tsx` | A glass egg, and how it shakes and hatches |
 | `Dial.tsx`, `Swarm.tsx` | The dial Time Warp and Ballpark turn, and Ballpark's pile of whatever is being counted |
-| `flick.ts`, `Heat.tsx`, `GoldStar.tsx`, `StarBadge.tsx`, `Whisper.tsx`, `Poke.tsx` | Throwing the bubble, how it burns on a streak, the star, asking Oo, and poking Oo |
+| `flick.ts`, `Heat.tsx`, `GoldStar.tsx`, `StarBadge.tsx`, `Whisper.tsx`, `Poke.tsx` | Throwing the bubble, how it burns on a streak, the star, asking Oo (and Oo asking you), and poking Oo |
 | `Reveal.tsx`, `Scene.tsx`, `RealPicture.tsx`, `photos.ts` | The answer card: the picture it opens on, the punch line and the true story; and its photo up close |
 | `Landing.tsx`, `Pilot.tsx`, `HuntPill.tsx`, `StoryRow.tsx`, `Stump.tsx` | The landing, Oo on it, "hunt one", a story in a list, and "Stump a friend" |
 | `Week.tsx` | Your week, as it's told |
 | `Where.tsx`, `Hunt.tsx` | Where a free flight goes, and a hunt |
 | `Rush.tsx`, `RushEnd.tsx`, `clock.ts`, `MySky.tsx`, `Drawing.tsx`, `Looks.tsx` | Rush, its end and its clock, My Sky and the pictures in it, and Oo's looks |
 | `Table.tsx`, `TableTurn.tsx`, `TableEnd.tsx`, `TableBits.tsx` | Lie to the Table: the hats and whose turn it is; a turn, from the card for one pair of eyes to who fell for it; the last lap and the crown; and what they share |
+| `Together.tsx`, `FaceOff.tsx`, `FaceOffEnd.tsx` | What there is to play with somebody else; a Face-Off, both halves of it; and its score, with the stories to read |
 | `Oo.tsx`, `Wear.tsx`, `NewLooks.tsx` | Oo, what it wears, and a new look being earned |
 | `Glass.tsx`, `Portal.tsx`, `Bubble.tsx`, `Beams.tsx`, `Burst.tsx`, `BigType.tsx`, `Night.tsx`, `TopFade.tsx`, `WarpSky.tsx` | What it's all made of |
 | `feel.ts`, `look.ts`, `motion.ts` | Touch and sound together; colors and lettering; movement |
@@ -670,7 +740,7 @@ node scripts/troolies/preview.mjs <folder>            # the game as a web page, 
 node scripts/troolies/preview.mjs <folder> --debug    # the same, held to what an iPhone accepts
 node scripts/troolies/robot.mjs <folder>              # plays a whole flight in it, with pictures of every screen
 node scripts/troolies/robot.mjs <folder> --day=2027-01-04 --size=375x667    # as if it were that day, on that size of phone
-node scripts/troolies/robot.mjs <folder> --table=4    # and then a round of Lie to the Table, with four people
+node scripts/troolies/robot.mjs <folder> --table=4 --faceoff    # and then a round of Lie to the Table, with four people, and a Face-Off
 node scripts/troolies/robot.mjs <folder> --text=1.25  # with text as large as an iPhone set to larger text would draw it
 ```
 
@@ -678,7 +748,9 @@ node scripts/troolies/robot.mjs <folder> --text=1.25  # with text as large as an
 
 The page is the app's own code, with small stand-ins for the iPhone's parts: no haptics, and Share
 copies the words, or shows them to copy. Everything else about it (the flick, the sounds, what's kept)
-is real, but for what needs a server: the week's stories and the real pictures. In the `--debug` page, a
+is real, but for what needs a server: the week's stories and the real pictures. The row of planets under the card
+looks ahead to any day of a third week, with the days before it flown by somebody made up (`peek.js`), so nobody has to
+wait for Friday to lie to Oo; your own game is put aside, and comes back untouched. In the `--debug` page, a
 script can put a pretend server on `window.trooliesServer` to see those too.
 
 With `--debug`, since a browser draws nearly anything, every style the game uses also goes through React
@@ -773,6 +845,11 @@ card and the landing lost everything that wasn't needed.
 plainest of the bits too often, sat at the end too often, and fell flat when it only changed a number, so 43 were
 kept, and many of those were bent somewhere else.
 
+**Your Turn to Lie was read twice before it was built in**: once by someone who wasn't told which lie gets by (they found
+it in 38 of 43, and called 23 of them hard), and once by a comedy writer, who rated all 86 of Oo's comebacks. Half
+of those are theirs now ("Grass. G-R-A-S-S. Grass."), and so are the warnings: no lie that's true of somebody, none that touches
+a live fight or a real person's looks, and not the same joke twice.
+
 **Two players looking only for bugs** played it as badly as they could: at random, tapping too soon and twice,
 leaving at the worst moment, with larger text, on screens the size of five iPhones. It never got stuck and never
 miscounted. What they did find is fixed: the day's flight was lost if you left within a second of its last
@@ -824,13 +901,24 @@ friends can compare. Not to be touched, they said: straight-faced punch lines, O
 flipped claims, Your Week, Whensday and Lie-day, one flight and then home until tomorrow, no tutorial, the band-aids, and
 misses that tease instead of scold.
 
+**Two who tried Lie-day's stop and Oo's "You sure?"** A 38-year-old new to the game lied to Oo twelve times: "9 when I go
+for the whopper, 5 when I play to win", because the lie that works is the dull one, and nobody hears what Oo would have
+said to the others. So the answer card tells it now, one tap away ("What about "pants"?"). A 29-year-old in their second
+week flew four days and called Friday the best of them, a 9, for one stop: "I tapped "Häagen-Dazs" and it turned into
+"Steve"." They got 31 of 32 right, and what they asked for is in here: a rematch that doesn't announce itself, "You
+sure?" less often and in new words, a dark that lasts on Moon Day, half points that are half on Lie-day too, and points
+that don't pop up over the sentence.
+
 **One more reviewer of the newest code** found nine things, all fixed: a hunt that called a right answer wrong, an egg
 that went on rocking after it had hatched, a pair dealt two days after its years were told, words over Oo's eyes in a
 Rush with large text on the smallest iPhone, and a globe that stopped turning, among others. **The one after that**
 flew 200 made-up days with ten kinds of players and found four, fixed too and each held by a test: a Rush that had
 stopped bringing back what fooled you that week, a hidden star promised for a day it didn't fly on, the same Ballpark back within days for
 someone taking three free flights a day, and two lines of an answer card trading places for a blink. So was a fifth thing:
-Oo's words after an answer covered the points beside them.
+Oo's words after an answer covered the points beside them. **The one who read Your Turn to Lie** found that leaving while Oo
+read a lie cost you its comeback, that leaving a moment before an answer counted it without your ever seeing it (so no kept
+answer counts anymore once the ✕ is tapped: `gone` in `round.ts`), and that with Reduce Motion a second tap meant for Oo's
+answer flew on past the story.
 
 What the designer said not to do, and it hasn't been done: no clock on a flight, no coins, shop or
 energy, no made-up percentages or pretend rivals, no longer flights, no quiz after the story, no scolding

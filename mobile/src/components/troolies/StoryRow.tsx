@@ -17,6 +17,7 @@ import { Truths } from "./TrioRound";
 export function verdictOf(s: Story): { text: string; color: string } {
   if (s.kind === "claim") return s.troo ? { text: "Troo", color: TROO } : { text: "Lie", color: LIE };
   if (s.kind === "fib") return { text: "Fix the Fib", color: KIND_COLOR.fib };
+  if (s.kind === "bend") return { text: "Your Turn to Lie", color: KIND_COLOR.bend };
   if (s.kind === "eggs") return { text: `${s.first.year} beat ${s.then.year}`, color: GOLD };
   if (s.kind === "warp") return { text: String(s.year), color: GOLD };
   if (s.kind === "guess") return { text: told(s), color: GOLD };

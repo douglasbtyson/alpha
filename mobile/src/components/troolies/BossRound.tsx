@@ -143,7 +143,7 @@ export function BossRound({ story, l, still, hint, last, part, heat: hot, planet
         setHeat(multiplier(o.run.streak + 1));
         go("told");
         glide(dock, 0, 220).start();
-        if (Platform.OS !== "web") AccessibilityInfo.announceForAccessibility(`${ok ? "Right." : "Not quite."} ${q.because}`);
+        if (Platform.OS !== "web") AccessibilityInfo.announceForAccessibility(`${ok ? "Right." : "Not quite."} ${unstranded(q.because)}`);
       }, still ? 250 : ok ? 800 : THROW.backMs + 380);
     }, ms);
   };
@@ -329,7 +329,7 @@ export function BossRound({ story, l, still, hint, last, part, heat: hot, planet
                   </Text>
                   {offered ? (
                     <Text maxFontSizeMultiplier={1.15} accessibilityLabel={`Right, and the bomb adds ${commas(SCORE.bombAll)} points. Wrong, and it adds nothing.`} style={[styles.stake, l.small ? { fontSize: 14.5, lineHeight: 19 } : null]}>
-                      +{commas(SCORE.bombAll)} or nothing.
+                      The bomb: +{commas(SCORE.bombAll)} or nothing.
                     </Text>
                   ) : null}
                 </View>
@@ -370,7 +370,7 @@ export function BossRound({ story, l, still, hint, last, part, heat: hot, planet
             <Because still={still}>
               <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.because, l.small ? { fontSize: 15.5, lineHeight: 21, marginTop: 15 } : null]}>
                 <Text style={{ fontWeight: "800", color: right ? WON : LOST }}>{right ? "Right. " : "Not quite. "}</Text>
-                {q.because}
+                {unstranded(q.because)}
               </Text>
             </Because>
           ) : null}

@@ -5,7 +5,7 @@ import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
 import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
 import { planetOf, type PlanetId } from "../../lib/troolies/days";
 import { EGGS_FROM, comingUp, dailyFlight, dayAfter, dayOf, fliesOn, firstFlight, freeFlight, freePlanet, gently, known, monthOf, nextFlight, rushClaims, seedOf, steered, untoldOf, whoseFlight, withRematch, type Untold } from "../../lib/troolies/flight";
-import { canRush, startRun, tipsFor, type Mode, type Run, type RushRun } from "../../lib/troolies/game";
+import { canRush, startRun, sureAt, tipsFor, type Mode, type Run, type RushRun } from "../../lib/troolies/game";
 import { afterHunt, lineUp, type LineUp } from "../../lib/troolies/hunt";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
 import { billing } from "../../lib/troolies/lines";
@@ -14,12 +14,14 @@ import { afterFlight, afterRush, afterStop, givenUp, landLeft, landedOn, resumed
 import { nowAt } from "../../lib/troolies/snag";
 import { currentProgress, keepProgress, loadProgress, useProgress } from "../../lib/troolies/store";
 import { useToday } from "../../lib/troolies/useToday";
+import { dealFaceOff } from "../../lib/troolies/faceoff";
 import { dealTable, heardAtATable, withHeard } from "../../lib/troolies/table";
 import type { Boss, Claim, Story, Topic, Trick } from "../../lib/troolies/types";
 import { dinnerStory, heard, weekToTell, type Told } from "../../lib/troolies/week";
 import { ACT, Act } from "./Act";
 import type { Next } from "./Coming";
 import { feel } from "./feel";
+import { FaceOff } from "./FaceOff";
 import { Flight } from "./Flight";
 import { Home } from "./Home";
 import { Hunt } from "./Hunt";
@@ -30,6 +32,7 @@ import { useLater } from "./motion";
 import { MySky } from "./MySky";
 import { Rush } from "./Rush";
 import { Table } from "./Table";
+import { Together } from "./Together";
 import { WarpSky, type SkyHandle } from "./WarpSky";
 import { Week } from "./Week";
 import { Where } from "./Where";
@@ -42,7 +45,9 @@ type Place =
   | { name: "rush"; claims: Claim[]; hint: boolean }
   /** `back`: where it was set off from. `even`: to get even, with how many got you and how many you've caught since. */
   | { name: "hunt"; trick: Trick; first: LineUp; back: Place; even?: { times: number; back: number } }
+  | { name: "together" }
   | { name: "table" }
+  | { name: "faceoff" }
   /** `news`: how many stories about each topic are new to you. */
   | { name: "where"; news: Untold }
   | { name: "sky"; /** The corner in front. */ to?: Topic }
@@ -94,7 +99,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   // (Told with it, if something here fails.)
   nowAt(place.name);
 
-  const moodOf = (p: Place): Mood => (p.name === "flight" ? (p.run.stops[p.run.at]?.kind ?? "landing") : p.name === "hunt" ? "trio" : p.name === "where" ? "sky" : p.name === "week" ? "looks" : p.name);
+  const moodOf = (p: Place): Mood => (p.name === "flight" ? (p.run.stops[p.run.at]?.kind ?? "landing") : p.name === "hunt" ? "trio" : p.name === "where" ? "sky" : p.name === "week" ? "looks" : p.name === "together" ? "table" : p.name);
   /** Flies on to another place: what's here rushes past, and the next comes out of the distance. */
   const busy = useRef(false);
   const go = (next: Place, hops = 1) => {
@@ -145,7 +150,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
     const { flights } = currentProgress();
     if (flights) {
       const told = known(stops, flights);
-      return startRun(mode, today, told, planet, tipsFor(told, planet, rand));
+      return startRun(mode, today, told, planet, tipsFor(told, planet, rand), undefined, sureAt(told, planet, rand, flights));
     }
     const plain = gently(stops);
     return startRun(mode, today, plain, null, tipsFor(plain, null, rand, true), 0);
@@ -235,7 +240,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
           onFree={where}
           onRush={rush}
           onSky={() => go({ name: "sky" })}
-          onTable={() => go({ name: "table" }, 1.6)}
+          onTogether={() => go({ name: "together" })}
           onLooks={looks}
           onWeek={toWeek}
           onClose={onClose}
@@ -308,6 +313,18 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
         />
       ) : place.name === "where" ? (
         <Where l={l} still={still} news={place.news} open={openFree} onTopic={flyThere} onAnywhere={flyFree} onHome={home} />
+      ) : place.name === "together" ? (
+        <Together l={l} still={still} onTable={() => go({ name: "table" }, 1.6)} onFaceOff={() => go({ name: "faceoff" }, 1.6)} onHome={home} />
+      ) : place.name === "faceoff" ? (
+        <FaceOff
+          l={l}
+          still={still}
+          deal={() => dealFaceOff(deck, how(), heardAtATable(currentProgress().met))}
+          onHeard={(claims) => keepProgress((p) => withHeard(p, claims, today))}
+          onHop={(times) => sky.current?.hop(times)}
+          onShake={jolt}
+          onHome={home}
+        />
       ) : place.name === "table" ? (
         <Table
           l={l}

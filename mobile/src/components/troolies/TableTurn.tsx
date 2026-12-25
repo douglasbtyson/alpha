@@ -4,6 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { lineWidth, linesAt, sizeIn, wordWidth, type Layout } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
+import { quoted } from "../../lib/troolies/quotes";
 import { seeded } from "../../lib/stars";
 import { Called, OWN_LIE, called, sweep, type Hat, type Item, type Turn } from "../../lib/troolies/table";
 import { BigType } from "./BigType";
@@ -131,7 +132,7 @@ export function Secret({ l, still, hat, turn, stands, others, onReady, onLeave }
               {lie ? `NUMBER ${turn.lie! + 1} IS THE LIE` : "THERE’S NO LIE"}
             </Text>
             <Text maxFontSizeMultiplier={1.15} style={{ color: N.text, fontSize: s ? 15.5 : 17, lineHeight: s ? 21 : 23.5, fontWeight: "600", marginTop: s ? 6 : 9 }}>
-              {lie ? `“${lie.text}”` : "This time all three are troo. Make them doubt one."}
+              {lie ? quoted(lie.text) : "This time all three are troo. Make them doubt one."}
             </Text>
             <View style={styles.rule} />
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>

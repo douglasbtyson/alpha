@@ -112,8 +112,8 @@ export function FibRound({ story, l, still, hint, last, locked, onLock, onAnswer
     later(() => settle(true, at), still ? 200 : SHOWN.caught);
   };
   const settle = (ok: boolean, at: Spot) => {
-    // (The points come up over the word, not on it.)
-    const out = onAnswer(ok, ok ? fibPoints(tap) : 0, { x: at.x, y: at.y - fits.size * 1.5 }, tap);
+    // (The points come up under the glass, not on the sentence as it's mended.)
+    const out = onAnswer(ok, ok ? fibPoints(tap) : 0, { x: still ? l.cx : at.x, y: paneTop + fits.h + (still ? 36 : 60) }, tap);
     hitAt.current = Date.now();
     onShake();
     if (ok) {
@@ -211,9 +211,9 @@ function Tile({ bite, whole, size, state, nth, still, dim, late, disabled, onPre
   const flat = useRef(new Animated.Value(state === "rest" ? 1 : 0)).current;
   const thick = Math.max(3, Math.round(size * 0.17));
   useEffect(() => {
-    if (state === "true" || state === "caught") {
+    if ((state === "true" || state === "caught") && !still) {
       jolt.setValue(1);
-      bounce(jolt, 0, 3, 260, state === "caught" && late && !still ? 380 : 0).start();
+      bounce(jolt, 0, 3, 260, state === "caught" && late ? 380 : 0).start();
     }
     // Once it's settled, the ones it wasn't about sink back into the page.
     if (state === "rest") glide(flat, 1, still ? 1 : 360).start();

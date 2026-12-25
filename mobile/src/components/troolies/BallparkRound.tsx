@@ -31,7 +31,7 @@ const CALL_MS = 1250;
  * way either way. Then there's one more. Once it's settled the number runs on to the real one, and the
  * swarm with it, however far that is.
  */
-export function BallparkRound({ story, l, still, hint, last, locked, onLock, onAnswer, onShake, onDone }: RoundProps<Guess>) {
+export function BallparkRound({ story, l, still, hint, last, locked, onLock, gone, onAnswer, onShake, onDone }: RoundProps<Guess>) {
   const loaded = useSciFi();
   const later = useLater();
   const { n: real, unit, from } = story;
@@ -159,6 +159,7 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, onA
     glide(v, goal, ms, Easing.inOut(Easing.cubic), still ? 0 : 240).start();
     later(
       () => {
+        if (gone()) return;
         const o = onAnswer(ok, parkPoints(g, real, shot), { x: l.cx, y: numberY - 6 }, nose ? 0 : shot);
         setOut(o);
         setPhase("there");

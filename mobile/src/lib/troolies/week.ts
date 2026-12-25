@@ -8,6 +8,7 @@ import { dayNamed, planetOf, stopsOf, weekday, type PlanetId } from "./days";
 import { daysBetween, inSeason, monthOf, seedOf, type Met } from "./flight";
 import { perfect, spheresLit, trickOf, type Run } from "./game";
 import type { LookId } from "./looks";
+import { quoted } from "./quotes";
 import { commas } from "./share";
 import { TRICKS, TRICK_IDS } from "./tricks";
 import type { Claim, StopKind, Story, Trick } from "./types";
@@ -35,6 +36,8 @@ export interface Tally {
   stars: Of;
   /** Oo's bluffs you saw through, of how many it told you. */
   bluffs: Of;
+  /** Answers you stuck to when Oo asked if you were sure, of how many times it asked. */
+  stuck: Of;
   /** The most right in a row on one flight. */
   longest: number;
   /** Stories that had fooled you every time, until now. (Wherever you met them: on a flight, a Rush or a hunt.) */
@@ -60,7 +63,7 @@ const shifted = (day: string, by: number): string => new Date(Date.parse(`${day}
 /** The Sunday a day's week began on. */
 export const weekOf = (day: string): string => shifted(day, -weekday(day));
 
-const blank = (of: string): Tally => ({ of, flights: 0, free: 0, dark: 0, perfect: 0, right: [0, 0], kinds: {}, troo: [0, 0], first: 0, stars: [0, 0], bluffs: [0, 0], longest: 0, even: 0, fell: {} });
+const blank = (of: string): Tally => ({ of, flights: 0, free: 0, dark: 0, perfect: 0, right: [0, 0], kinds: {}, troo: [0, 0], first: 0, stars: [0, 0], bluffs: [0, 0], stuck: [0, 0], longest: 0, even: 0, fell: {} });
 
 /** Something added to the week that `day` is in. The first thing in a new week puts the one before it aside, until you've been told about it. */
 function during(weeks: Weeks, day: string, add: (t: Tally) => Tally): Weeks {
@@ -98,6 +101,7 @@ export const withFlight = (weeks: Weeks, run: Run, day: string): Weeks =>
       if (s.kind === "claim") t.troo = plus(t.troo, s.troo === m.ok);
       if (m.kind === "fib" && m.ok && m.off === 1) t.first++;
       if (m.gold) t.stars = plus(t.stars, m.ok);
+      if (m.stuck !== undefined) t.stuck = plus(t.stuck, m.stuck);
       if (run.asked.includes(i) && run.tips.some((x) => x.at === i && x.bluff)) t.bluffs = plus(t.bluffs, m.ok);
       const trick = m.ok ? null : trickOf(s);
       if (trick) t.fell[trick] = (t.fell[trick] ?? 0) + 1;
@@ -121,6 +125,8 @@ const leaning = (said: Of) => (said[1] >= 10 && share(said) >= 0.6 ? above(said,
 const every = ([n, of]: Of) => n === of;
 const outOf = ([n, of]: Of) => `${n} of ${of}`;
 const times = (n: number) => (n === 2 ? "twice" : `${n} times`);
+/** How many stories got past you: not the lies of your own that Oo caught. */
+const past = (t: Tally) => t.right[1] - t.right[0] - (did(t, "bend")[1] - did(t, "bend")[0]);
 const gotAway = ([n, of]: Of) => (n === of ? "No truths were harmed." : of - n === 1 ? "One got away. It sends its regards." : "The others send their regards.");
 
 export interface Flier {
@@ -136,7 +142,7 @@ export interface Flier {
 
 export type FlierId =
   | "comeback" | "believer" | "doubter" | "unfoolable" | "showoff" | "traveler" | "calculator" | "egghead" | "cracker" | "popper" | "fixer"
-  | "surething" | "firework" | "whisperer" | "friend" | "nightpilot" | "hothand" | "explorer" | "sport" | "flipper" | "copilot";
+  | "surething" | "firework" | "whisperer" | "friend" | "stoneface" | "weathervane" | "nightpilot" | "hothand" | "explorer" | "sport" | "flipper" | "copilot";
 
 /** Every kind of flier there is. (When two stand out as much, it's the one that comes first here.) */
 export const FLIERS: Readonly<Record<FlierId, Flier>> = {
@@ -155,10 +161,12 @@ export const FLIERS: Readonly<Record<FlierId, Flier>> = {
   firework: { name: ["THE", "FIREWORK"], wears: "party", how: ({ stars: [n, of] }) => (of - n >= n ? often(of - n, 2, 0.9, 0.4) : 0), says: ({ stars: [n, of] }) => `You burned ${of - n} gold stars. They were very pretty.` },
   whisperer: { name: ["THE", "Oo", "WHISPERER"], wears: "third", how: ({ bluffs }) => (every(bluffs) ? often(bluffs[0], 2, 1, 0.35) : 0), says: ({ bluffs }) => `I bluffed ${times(bluffs[0])}. You didn’t even blink.` },
   friend: { name: ["Oo’S", "BEST", "FRIEND"], wears: "stache", how: ({ bluffs: [n, of] }) => (of - n > n ? often(of - n, 2, 1.05, 0.35) : 0), says: ({ bluffs: [n, of] }) => `I bluffed, and you believed me ${times(of - n)}. I feel awful. Mostly.` },
+  stoneface: { name: ["THE", "STONE", "FACE"], wears: "specs", how: ({ stuck }) => (every(stuck) ? often(stuck[0], 3, 0.9, 0.3) : 0), says: ({ stuck }) => `I asked if you were sure ${times(stuck[0])}. You never blinked.` },
+  weathervane: { name: ["THE", "WEATHER", "VANE"], wears: "beanie", how: ({ stuck: [n, of] }) => often(of - n, 2, 0.95, 0.35), says: ({ stuck: [n, of] }) => `I asked “You sure?” and you switched ${times(of - n)}. I can’t believe that works.` },
   nightpilot: { name: ["THE", "NIGHT", "PILOT"], wears: "specs", how: (t) => often(t.dark, 2, 0.8, 0.35), says: (t) => `You landed in the dark ${times(t.dark)}. I didn’t see a thing.` },
   hothand: { name: ["THE", "HOT", "HAND"], wears: "flames", how: (t) => often(t.longest, 8, 0.7, 0.15), says: (t) => `${t.longest} right in a row. Please don’t touch the furniture.` },
   explorer: { name: ["THE", "EXPLORER"], wears: "moon", how: (t) => often(t.free, 3, 0.75, 0.1), says: (t) => `${t.free} extra flights. Do you live up here now?` },
-  sport: { name: ["THE", "GOOD", "SPORT"], wears: "paper", how: (t) => (share(t.right) <= 0.55 ? 0.6 + (0.55 - share(t.right)) * 8 : 0), says: ({ right: [n, of] }) => `${of - n} got past you, and you kept flying. I like you best.` },
+  sport: { name: ["THE", "GOOD", "SPORT"], wears: "paper", how: (t) => (share(t.right) <= 0.55 ? 0.6 + (0.55 - share(t.right)) * 8 : 0), says: (t) => `${past(t)} got past you, and you kept flying. I like you best.` },
   flipper: { name: ["THE", "COIN", "FLIPPER"], wears: "rings", how: ({ troo: [n, of] }) => (of >= 12 && Math.abs(of - 2 * n) <= 1 ? 0.6 : 0), says: ({ troo: [n, of] }) => `You said troo ${n} times and lie ${of - n} times. Was that a coin?` },
   copilot: { name: ["THE", "CO-PILOT"], wears: "cap", how: () => 0.3, says: (t) => `${t.flights} flights, ${t.right[1]} stories. I saved you the window seat.` },
 };
@@ -258,7 +266,7 @@ export function dinnerStory(stories: readonly Story[], met: Record<string, Met |
 }
 
 /** What's sent to a friend: what you were, why, and a question. */
-export const weekText = ({ tally, id }: Pick<Told, "tally" | "id">): string => `This week in Troolies I was ${calledAs(id)}.\n“${FLIERS[id].says(tally)}”\n${outOf(tally.right)} right. What would you be?`;
+export const weekText = ({ tally, id }: Pick<Told, "tally" | "id">): string => `This week in Troolies I was ${calledAs(id)}.\n${quoted(FLIERS[id].says(tally))}\n${outOf(tally.right)} right. What would you be?`;
 
 type Flown = Record<string, { score: number; grid?: string }>;
 /** Whether nothing got past you on a day's flight, going by its marks (`gridOf`): not a stop, nor a question of a Big One. */
@@ -293,7 +301,7 @@ export function atStake(days: Flown, day: string): string | null {
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
 const some = (v: unknown): Of => (Array.isArray(v) ? [Math.min(num(v[0]), num(v[1])), num(v[1])] : [0, 0]);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const KINDS: readonly StopKind[] = ["claim", "trio", "fib", "warp", "guess", "eggs", "boss"];
+const KINDS: readonly StopKind[] = ["claim", "trio", "fib", "bend", "warp", "guess", "eggs", "boss"];
 
 function tallyFrom(v: unknown): Tally | null {
   const t = v as Partial<Tally> | null | undefined;
@@ -302,7 +310,7 @@ function tallyFrom(v: unknown): Tally | null {
   for (const k of KINDS) if (t.kinds?.[k]) kinds[k] = some(t.kinds[k]);
   const fell: Tally["fell"] = {};
   for (const k of TRICK_IDS) if (num(t.fell?.[k])) fell[k] = num(t.fell?.[k]);
-  return { of: weekOf(t.of!), flights: num(t.flights), free: num(t.free), dark: num(t.dark), perfect: num(t.perfect), right: some(t.right), kinds, troo: some(t.troo), first: num(t.first), stars: some(t.stars), bluffs: some(t.bluffs), longest: num(t.longest), even: num(t.even), fell };
+  return { of: weekOf(t.of!), flights: num(t.flights), free: num(t.free), dark: num(t.dark), perfect: num(t.perfect), right: some(t.right), kinds, troo: some(t.troo), first: num(t.first), stars: some(t.stars), bluffs: some(t.bluffs), stuck: some(t.stuck), longest: num(t.longest), even: num(t.even), fell };
 }
 
 /** What was kept about your weeks, read back carefully. */

@@ -47,11 +47,15 @@ export interface RoundProps<S extends Story> {
   newAsk: boolean;
   onAsk(): void;
   tip: Told | null;
+  /** Oo will stop your answer here and ask if you're sure. */
+  sure: boolean;
   /** The Big One, left partway and picked up again. */
   part: Part | null;
   /** A dial locked in and left while it was running on to its answer: what was locked in. And one being locked in, which is kept at once. */
   locked: readonly number[];
   onLock(n: number): void;
+  /** Whether the flight has just been left with the ✕: an answer that's kept (`onLock`) but still on its way to being told waits until you're back, or it would count without ever being seen. */
+  gone(): boolean;
   /**
    * An answer, and what it's worth before the streak: the score, the spheres and the streak follow,
    * and it's kept at once. `off`: for Time Warp, how many years off.

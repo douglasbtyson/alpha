@@ -22,7 +22,7 @@ export interface DayPlanet {
 /** Sunday first, the way a Date counts them. */
 export const DAY_PLANETS: readonly [DayPlanet, DayPlanet, DayPlanet, DayPlanet, DayPlanet, DayPlanet, DayPlanet] = [
   { id: "sun", name: "SUN DAY", place: "THE SUN", rule: "Ask Oo every time. Watch its eyes.", why: "The Sun’s own day. It earned it." },
-  { id: "moon", name: "MOON DAY", place: "THE MOON", rule: "It’s dark. Get one right, get a light.", why: "The Moon’s day. Explains a lot." },
+  { id: "moon", name: "MOON DAY", place: "THE MOON", rule: "It’s dark. Right answers light the way.", why: "The Moon’s day. Explains a lot." },
   { id: "mars", name: "TROOSDAY", place: "MARS", rule: "Oo can’t lie today. Ask it once.", why: "Mars’s day, at least in Spain." },
   { id: "mercury", name: "WHENSDAY", place: "MERCURY", rule: "Two Time Warps. Bring a watch.", why: "Mercury’s day. Just ask France." },
   { id: "jupiter", name: "THOR’S DAY", place: "JUPITER", rule: "Lightning strikes twice: two Big Ones.", why: "Thor’s day. Bring a hammer." },
@@ -67,7 +67,7 @@ export const dayNamed = ({ name }: Pick<DayPlanet, "name">): string => name.toLo
 /** The planet's rule, for the title: on Saturn it's about gold stars, which are new on your second flight (`flights`: how many you've landed). */
 export const ruleFor = ({ id, rule }: DayPlanet, flights: number): string => (id === "saturn" && flights < 2 ? "New today: gold stars. You get two." : rule);
 
-/** What's said as a stop begins: the planet's rule on the first (`free`: it isn't its day), and a word as the second Time Warp or the second Big One comes up. */
+/** What's said as a stop begins: the planet's rule on the first (`free`: it isn't its day), and a word as the second Time Warp, the second Big One or your turn to lie comes up. */
 export function ruleAt(planet: PlanetId | null, at: number, stops: readonly { kind: StopKind }[], free = false): string | null {
   if (!planet) return null;
   const { name, place, rule } = planetBy(planet);
@@ -75,6 +75,7 @@ export function ruleAt(planet: PlanetId | null, at: number, stops: readonly { ki
   const kind = stops[at]?.kind;
   const again = stops.slice(0, at).some((s) => s.kind === kind);
   if (planet === "mercury" && kind === "warp" && again) return "Here we go again.";
+  if (kind === "bend") return "Oo’s lied all day. Payback time.";
   return planet === "jupiter" && kind === "boss" && again ? "And the second strike." : null;
 }
 

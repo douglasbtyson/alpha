@@ -24,7 +24,7 @@ import { seedOfId, type RoundProps } from "./round";
  * it as the ship carries on to the true one, however far that is: still under the needle, it's a hit.
  * Closer is worth more; the exact year is worth the most.
  */
-export function WarpRound({ story, l, still, hint, last, locked, onLock, onAnswer, onShake, onDone }: RoundProps<Warp>) {
+export function WarpRound({ story, l, still, hint, last, locked, onLock, gone, onAnswer, onShake, onDone }: RoundProps<Warp>) {
   const loaded = useSciFi();
   const later = useLater();
   const { from, to } = story;
@@ -106,6 +106,7 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, onAnswe
     glide(v, story.year, ms, Easing.inOut(Easing.cubic), still ? 0 : 240).start();
     later(
       () => {
+        if (gone()) return;
         const close = warpClose(off, span);
         // (The points come up under the year, clear of it.)
         const o = onAnswer(close, warpPoints(off, span), { x: l.cx, y: rulerY - (l.small ? 34 : 46) }, off);

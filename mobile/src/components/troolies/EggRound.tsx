@@ -32,7 +32,7 @@ const LEAD = 1.27;
  * older one hatches first, whichever you picked; then the other, and the years on their shells say how
  * far apart they were.
  */
-export function EggRound({ story, l, still, hint, last, locked, onLock, onAnswer, onShake, onDone }: RoundProps<Eggs>) {
+export function EggRound({ story, l, still, hint, last, locked, onLock, gone, onAnswer, onShake, onDone }: RoundProps<Eggs>) {
   const later = useLater();
   const sides = useMemo(() => sidesOf(story), [story]);
   const older = sides[0] === story.first ? 0 : 1;
@@ -93,6 +93,7 @@ export function EggRound({ story, l, still, hint, last, locked, onLock, onAnswer
       });
     const first = still ? SHOWN.stillAt : SHAKE.at;
     later(() => {
+      if (gone()) return;
       const right = side === older;
       const o = onAnswer(right, right ? SCORE.eggs : 0, { x: fit.x[older]!, y: fit.eggTop - fit.h * 0.1 });
       setOut(o);

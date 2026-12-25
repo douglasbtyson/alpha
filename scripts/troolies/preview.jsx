@@ -3,12 +3,16 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { StarField } from "../../mobile/src/components/StarField";
+import { SmallPlanet } from "../../mobile/src/components/troolies/Planet";
 import { TrooliesCard } from "../../mobile/src/components/troolies/TrooliesCard";
 import { WithTroolies } from "../../mobile/src/components/troolies/WithTroolies";
 import { loadSoundSetting, setSoundActive, setSoundOn, useSoundOn } from "../../mobile/src/lib/sound";
 import { useSettings } from "../../mobile/src/lib/settings";
+import { dayNamed, planetOf } from "../../mobile/src/lib/troolies/days";
+import { WEEK, comeBack, peek } from "./peek";
 
-function Page() {
+/** `day`: the day that's being looked at, when it isn't today. */
+function Page({ day, onDay }) {
   const { reduceMotion } = useSettings();
   const sound = useSoundOn();
   // In the middle of the window to begin with; then its top stays where it is as the card grows with Oo's hats, as in the app.
@@ -22,14 +26,36 @@ function Page() {
       </View>
       <View style={styles.settings} onLayout={(e) => (top === null && e.nativeEvent.layout.height > 300 ? setTop(Math.max(18, e.nativeEvent.layout.y)) : undefined)}>
         <Text style={styles.title}>Settings</Text>
-        {/* Settings' own cards, only hinted at. */}
-        <View style={[styles.card, { height: 54 }]} />
-        <View style={[styles.card, { height: 96 }]} />
-        <TrooliesCard style={{ marginTop: 26 }} />
-        <Text style={styles.note}>Troolies lives at the bottom of Settings. Tap it to fly in.</Text>
+        {/* Settings' own cards, only hinted at, where there's room. */}
+        {height > 760 ? <View style={[styles.card, { height: 54 }]} /> : null}
+        {height > 860 ? <View style={[styles.card, { height: 96 }]} /> : null}
+        <TrooliesCard style={{ marginTop: height > 760 ? 26 : 8 }} />
+        <Text style={styles.note}>{"Troolies lives at the bottom of Settings.\nTap it to fly in."}</Text>
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: sound }} onPress={() => setSoundOn(!sound)} style={styles.sound}>
           <Text style={styles.soundText}>Sound: {sound ? "on" : "off"}</Text>
         </Pressable>
+        <View style={styles.ahead}>
+          <Text style={styles.aheadTitle}>{day ? `It’s ${dayNamed(planetOf(day))}, January ${Number(day.slice(8))}` : "Every day flies differently"}</Text>
+          <Text style={styles.aheadNote}>{day ? "Your third week, with the days before it flown for you. Your own game is safe." : "Look ahead to any day of your third week. (Only on this page.)"}</Text>
+          <View style={styles.week}>
+            {WEEK.map((d) => {
+              const planet = planetOf(d);
+              return (
+                <Pressable key={d} accessibilityRole="button" accessibilityLabel={`Look ahead to ${dayNamed(planet)}`} accessibilityState={{ selected: d === day }} onPress={() => onDay(d)} style={[styles.day, d === day && styles.chosen]}>
+                  <SmallPlanet id={planet.id} size={24} />
+                  <Text allowFontScaling={false} style={styles.dayName}>
+                    {dayNamed(planet).replace(/( Day|day|-day)$/, "")}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {day ? (
+            <Pressable accessibilityRole="button" onPress={() => onDay(null)} style={[styles.sound, { minHeight: 38 }]}>
+              <Text style={styles.soundText}>Back to your own game</Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
     </View>
   );
@@ -60,6 +86,12 @@ function Shared() {
 }
 
 function App() {
+  const [day, setDay] = useState(null);
+  const look = async (to) => {
+    if (to) await peek(to);
+    else comeBack();
+    setDay(to);
+  };
   useEffect(() => {
     void loadSoundSetting();
     const follow = () => setSoundActive(document.visibilityState === "visible");
@@ -69,8 +101,9 @@ function App() {
   }, []);
   return (
     <View style={{ flex: 1 }}>
-      <WithTroolies>
-        <Page />
+      {/* (Everything starts anew on another day: what's moving goes by the clock.) */}
+      <WithTroolies key={day}>
+        <Page day={day} onDay={look} />
       </WithTroolies>
       <Shared />
     </View>
@@ -85,6 +118,13 @@ const styles = StyleSheet.create({
   note: { color: "#a9b4c8", fontSize: 14.5, lineHeight: 20, textAlign: "center", marginTop: 18 },
   sound: { alignSelf: "center", minHeight: 44, justifyContent: "center", paddingHorizontal: 18 },
   soundText: { color: "#7dd3fc", fontSize: 14.5, fontWeight: "600" },
+  ahead: { borderTopWidth: 1, borderColor: "rgba(148, 163, 184, 0.2)", marginTop: 6, paddingTop: 12 },
+  aheadTitle: { color: "#e6ebf5", fontSize: 14.5, fontWeight: "700", textAlign: "center" },
+  aheadNote: { color: "#a9b4c8", fontSize: 13, lineHeight: 17, textAlign: "center", marginTop: 3 },
+  week: { flexDirection: "row", justifyContent: "space-between", marginTop: 10 },
+  day: { flex: 1, alignItems: "center", paddingTop: 9, paddingBottom: 6, borderRadius: 12, borderWidth: 1, borderColor: "transparent" },
+  chosen: { borderColor: "rgba(94, 234, 212, 0.7)", backgroundColor: "rgba(94, 234, 212, 0.1)" },
+  dayName: { color: "#cbd5e1", fontSize: 11, fontWeight: "600", marginTop: 7 },
   shared: { position: "absolute", bottom: 34, alignSelf: "center", width: "88%", maxWidth: 380, paddingHorizontal: 18, paddingVertical: 13, borderRadius: 18, backgroundColor: "rgba(15, 23, 42, 0.97)", borderWidth: 1, borderColor: "rgba(94, 234, 212, 0.6)" },
   sharedTitle: { color: "#5eead4", fontSize: 15, fontWeight: "700" },
   sharedWords: { color: "#e6ebf5", fontSize: 14.5, lineHeight: 20, marginTop: 6 },

@@ -8,6 +8,9 @@ export function curly(text: string): string {
     .replace(/'/g, "’");
 }
 
+/** In quotes, with single ones inside where it has quotes of its own. */
+export const quoted = (text: string): string => `“${text.replace(/“/g, "‘").replace(/”/g, "’")}”`;
+
 /**
  * The last word of a line of text kept beside the one before it, so it never ends up alone on a line of
  * its own: "Final score: birds 1, / army 0.", not "Final score: birds 1, army / 0." Two long words stay

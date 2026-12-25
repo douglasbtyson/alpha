@@ -6,7 +6,7 @@ import { AHEAD, comingUp, dailyFlight, dayOf, FIRST_DAY, freeFlight, steered, ty
 import { anyFresh, NO_FRESH, parseFresh, sameStory, untold, withFresh, wordsOf } from "../src/lib/troolies/fresh";
 import { startRun } from "../src/lib/troolies/game";
 import { EMPTY, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
-import { curly, unstranded } from "../src/lib/troolies/quotes";
+import { curly, quoted, unstranded } from "../src/lib/troolies/quotes";
 import { TOPIC_IDS, TRICK_IDS } from "../src/lib/troolies/tricks";
 import type { Claim, Deck, Trio } from "../src/lib/troolies/types";
 
@@ -95,6 +95,11 @@ describe("Troolies' stories from the server", () => {
     expect(props(["🍾", "🚽", "💤", "🎂"])).toEqual(["🍾", "🚽", "💤"]);
     expect(props(["🍾", 4, null, "🚽"])).toEqual(["🍾", "🚽"]);
     for (const none of [["🍾"], [], "🍾", undefined, { 0: "🍾" }]) expect(props(none)).toBeUndefined();
+  });
+
+  it("puts single quotes inside double ones", () => {
+    expect(quoted("“You can’t lick a badger twice” is an old English proverb.")).toBe("“‘You can’t lick a badger twice’ is an old English proverb.”");
+    expect(quoted("It’s a real place.")).toBe("“It’s a real place.”");
   });
 
   it("sets its lines with a typesetter's quotes", () => {

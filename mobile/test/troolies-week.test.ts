@@ -17,7 +17,7 @@ const day = (n: number) => Array.from({ length: n }).reduce<string>((d) => dayAf
 const claims = BUILT_IN.claims.filter((c) => !c.months);
 const troos = claims.filter((c) => c.troo);
 const lies = claims.filter((c) => !c.troo);
-const EMPTY_WEEK: Tally = { of: SUN, flights: 0, free: 0, dark: 0, perfect: 0, right: [0, 0], kinds: {}, troo: [0, 0], first: 0, stars: [0, 0], bluffs: [0, 0], longest: 0, even: 0, fell: {} };
+const EMPTY_WEEK: Tally = { of: SUN, flights: 0, free: 0, dark: 0, perfect: 0, right: [0, 0], kinds: {}, troo: [0, 0], first: 0, stars: [0, 0], bluffs: [0, 0], stuck: [0, 0], longest: 0, even: 0, fell: {} };
 
 /** A flight that has landed: these stories, and how each went. */
 function landed(when: string, went: { story: Story; ok: boolean; mark?: Partial<Mark> }[], over: Partial<Run> = {}): Run {
@@ -203,6 +203,8 @@ const WEEKS: Record<FlierId, Partial<Tally>> = {
   firework: { stars: [1, 5] },
   whisperer: { bluffs: [3, 3] },
   friend: { bluffs: [0, 3] },
+  stoneface: { stuck: [4, 4] },
+  weathervane: { stuck: [1, 4] },
   nightpilot: { dark: 3 },
   hothand: { longest: 10 },
   explorer: { free: 5 },
@@ -229,7 +231,7 @@ describe("what kind of flier you were", () => {
   });
 
   it("isn't handed out for next to nothing", () => {
-    const small: Tally = { ...EMPTY_WEEK, right: [9, 14], troo: [6, 9], kinds: { warp: [2, 2], guess: [2, 2], eggs: [3, 3], boss: [3, 3], trio: [2, 2], fib: [2, 2] }, first: 2, stars: [3, 3], bluffs: [1, 1], dark: 1, perfect: 1, longest: 7, free: 2, even: 2 };
+    const small: Tally = { ...EMPTY_WEEK, right: [9, 14], troo: [6, 9], kinds: { warp: [2, 2], guess: [2, 2], eggs: [3, 3], boss: [3, 3], trio: [2, 2], fib: [2, 2] }, first: 2, stars: [3, 3], bluffs: [1, 1], stuck: [2, 2], dark: 1, perfect: 1, longest: 7, free: 2, even: 2 };
     expect(flierFor(small, [])).toBe("copilot");
     // Three of three fibs, but none of them right away, is no Fixer.
     expect(FLIERS.fixer.how({ ...small, kinds: { fib: [4, 4] }, first: 1 })).toBe(0);
@@ -240,7 +242,7 @@ describe("what kind of flier you were", () => {
     // Every number in a line is one of that week's own.
     const numbers: Record<FlierId, number[]> = {
       comeback: [4], believer: [16, 20], doubter: [16, 20], unfoolable: [], showoff: [2], traveler: [6, 6], calculator: [5, 6], egghead: [5, 5], cracker: [7, 7], popper: [5, 6], fixer: [6, 6, 4],
-      surething: [7], firework: [4], whisperer: [3], friend: [3], nightpilot: [3], hothand: [10], explorer: [5], sport: [24], flipper: [8, 8], copilot: [5, 40],
+      surething: [7], firework: [4], whisperer: [3], friend: [3], stoneface: [4], weathervane: [3], nightpilot: [3], hothand: [10], explorer: [5], sport: [24], flipper: [8, 8], copilot: [5, 40],
     };
     for (const id of FLIER_IDS) expect((says(id).match(/\d+/g) ?? []).map(Number), id).toEqual(numbers[id]);
     expect(says("believer")).toBe("You said troo 16 times out of 20. Lies love you.");
@@ -253,6 +255,8 @@ describe("what kind of flier you were", () => {
     expect(says("surething", { stars: [6, 7] })).toContain("6 of 7 gold stars paid off.");
     expect(says("whisperer", { bluffs: [2, 2] })).toContain("I bluffed twice.");
     expect(says("friend")).toContain("you believed me 3 times.");
+    expect(says("stoneface")).toBe("I asked if you were sure 4 times. You never blinked.");
+    expect(says("weathervane", { stuck: [1, 3] })).toContain("you switched twice.");
     expect(says("sport")).toContain("24 got past you");
     expect(says("copilot")).toContain("5 flights, 40 stories.");
   });

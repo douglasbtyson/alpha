@@ -6,8 +6,11 @@ import { feel } from "./feel";
 import { useTail } from "./Heat";
 import { bounce, from01, glide, useFloat, useLater } from "./motion";
 
-/** How long the bubble flies to where it's thrown, and back when it's thrown back (ms). */
-export const THROW = { flyMs: 360, backMs: 430 };
+/** How long the bubble flies to where it's thrown, and back when it's thrown back (ms); how much of the way it gets when it's stopped short, and for how long it hangs there. */
+export const THROW = { flyMs: 360, backMs: 430, rim: 0.74, hangMs: 130 };
+
+/** How long it all takes to be thrown, stopped, and thrown back (ms), with a moment to land. */
+export const BUMP_MS = THROW.flyMs + THROW.hangMs + THROW.backMs + 160;
 
 interface Throwing {
   l: Layout;
@@ -29,7 +32,8 @@ interface Throwing {
 /**
  * The bubble in its dock, and the throwing of it: it follows your finger, and a flick sends it off
  * (docs/troolies.md). `handlers` go on the view it can be dragged from, `style` on the bubble. It can
- * be sent somewhere (`fly`), thrown back head over heels (`back`), and put in its dock anew (`fresh`).
+ * be sent somewhere (`fly`), stopped just before it gets there (`bump`), thrown back head over heels
+ * (`back`), and put in its dock anew (`fresh`).
  */
 export function useFlick(how: Throwing) {
   const now = useRef(how);
@@ -52,8 +56,35 @@ export function useFlick(how: Throwing) {
       Animated.parallel([bounce(x, 0, 6, 80), bounce(y, 0, 6, 80), bounce(lean, 0, 6, 80), glide(held, 0, 200)]).start();
       trail.current.home();
     };
+    /** Thrown back to its dock from wherever it is, where it lands with a bounce. */
+    const back = (side: number) => {
+      tumble.setValue(0);
+      Animated.parallel([
+        glide(gone, 0, 140),
+        glide(x, 0, THROW.backMs, Easing.linear),
+        glide(y, 0, THROW.backMs, Easing.in(Easing.quad)),
+        glide(tumble, side, THROW.backMs, Easing.linear),
+        glide(held, 0, 200),
+        bounce(lean, 0, 5, 60),
+      ]).start();
+      later(() => {
+        feel.grab();
+        y.setValue(9);
+        bounce(y, 0, 3, 130).start();
+      }, THROW.backMs);
+    };
     return {
       home,
+      back,
+      /** Off to (`to`), but stopped at its rim, where it hangs for a moment before it's thrown back. `then`: as it's stopped. It's in its dock again after `BUMP_MS`. */
+      bump(to: { x: number; y: number }, side: number, then: () => void) {
+        const { bubble } = now.current.l;
+        const [dx, dy] = [(to.x - bubble.x) * THROW.rim, (to.y - bubble.y) * THROW.rim];
+        Animated.parallel([glide(x, dx, THROW.flyMs, Easing.out(Easing.quad)), glide(y, dy, THROW.flyMs, Easing.inOut(Easing.quad)), glide(gone, 0.25, THROW.flyMs), glide(lean, side, THROW.flyMs * 0.6)]).start();
+        trail.current.send(dx, dy, THROW.flyMs);
+        later(then, THROW.flyMs);
+        later(() => back(side), THROW.flyMs + THROW.hangMs);
+      },
       /** Off to (`to`) on the screen, shrinking into it; `side`: which way everything leans. */
       fly(to: { x: number; y: number }, side: number, ms: number) {
         const { bubble } = now.current.l;
@@ -65,22 +96,6 @@ export function useFlick(how: Throwing) {
           glide(lean, side, ms * 0.6),
         ]).start();
         trail.current.send(dx, dy, ms);
-      },
-      /** Thrown back to its dock from wherever it is, where it lands with a bounce. */
-      back(side: number) {
-        Animated.parallel([
-          glide(gone, 0, 140),
-          glide(x, 0, THROW.backMs, Easing.linear),
-          glide(y, 0, THROW.backMs, Easing.in(Easing.quad)),
-          glide(tumble, side, THROW.backMs, Easing.linear),
-          glide(held, 0, 200),
-          bounce(lean, 0, 5, 60),
-        ]).start();
-        later(() => {
-          feel.grab();
-          y.setValue(9);
-          bounce(y, 0, 3, 130).start();
-        }, THROW.backMs);
       },
       /** In its dock, as if nothing had happened. */
       fresh() {
