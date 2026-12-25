@@ -5,7 +5,7 @@ import { LINES, nextOf, stampFor, type LineKind } from "../src/lib/troolies/line
 import { AHEAD, FIRST_DAY, KEEP, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, nextFlight, quarry, rushClaims, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, whoseFlight, type Met } from "../src/lib/troolies/flight";
 import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, boom, canAsk, canRush, finalScore, canStar, darkness, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, verdictOn, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { bossSpots, layoutFor, lineWidth, printSize, shotHeight, trioTops, claimSize, COLUMN, NOTE, noteSize, PRINT, SHOT, wordWidth } from "../src/lib/troolies/layout";
-import { appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
+import { FLY, appOpacity, appScale, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
 import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
 import { EMPTY, afterFlight, afterRush, afterStop, givenUp, gridOf, habits, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen, type Progress } from "../src/lib/troolies/progress";
 import { answerText, askText, commas, dareOf, flightText, rushText, spheresText } from "../src/lib/troolies/share";
@@ -1133,6 +1133,46 @@ describe("flying into Troolies and back out", () => {
     expect([closesOn("/troolies", "/"), closesOn("/", "/history"), closesOn("/history", "/history")]).toEqual([false, false, false]);
     // The link again, with the game open already.
     expect([closesOn("/history", "/troolies"), closesOn("/troolies", "/history")]).toEqual([false, false]);
+  });
+  it("goes back out into the card it came from, the name landing on the card's own", () => {
+    const screen = { w: 393, h: 852 };
+    const card = { x: 32, y: 640, w: 329, h: 158 };
+    const came = { card, name: { y: 662, size: 43.7 } };
+    const name = { y: 118, size: 52 };
+    const way = wayOut(screen, came, name);
+    // Where a point of the game's screen is drawn, `u` of the way.
+    const drawn = (px: number, py: number, u: number) => {
+      const o = outAt(way, u);
+      return { x: screen.w / 2 + (px - screen.w / 2) * o.scale + o.x, y: screen.h / 2 + (py - screen.h / 2) * o.scale + o.y };
+    };
+    expect(outAt(way, 0)).toMatchObject({ scale: 1, x: 0, y: 0, top: 0, bottom: 0, side: 0, opacity: 1 });
+    // In the end the name is on the card's name, and what's left of the screen is the card's own size.
+    expect(drawn(196.5, name.y, 1).y).toBeCloseTo(came.name.y, 6);
+    expect(way.k * name.size).toBeCloseTo(came.name.size, 6);
+    const end = outAt(way, 1);
+    expect(drawn(0, end.top, 1).y).toBeCloseTo(card.y, 6);
+    expect(drawn(0, screen.h - end.bottom, 1).y).toBeCloseTo(card.y + card.h, 6);
+    expect(end.opacity).toBe(0);
+    expect(end.behind).toBe(1);
+    // The card, drawn bigger on the way like everything around it, never shows around the screen that's landing on it.
+    for (let u = 0; u <= 1; u += 0.05) {
+      const o = outAt(way, u);
+      const mid = { x: way.at.x, y: way.at.y };
+      expect(drawn(o.side, 0, u).x).toBeLessThanOrEqual(mid.x - (card.w / 2) * o.behind + 1.5);
+      expect(drawn(0, o.top, u).y).toBeLessThanOrEqual(mid.y - (card.h / 2) * o.behind + 0.5);
+      expect(drawn(0, screen.h - o.bottom, u).y).toBeGreaterThanOrEqual(mid.y + (card.h / 2) * o.behind - 0.5);
+    }
+  });
+  it("goes off into the distance when there's no card to go back into, or you leave from a flight", () => {
+    const screen = { w: 375, h: 667 };
+    const came = { card: { x: 30, y: 500, w: 315, h: 150 }, name: { y: 520, size: 41 } };
+    for (const way of [wayOut(screen, null, { y: 90, size: 49 }), wayOut(screen, came, null)]) {
+      expect(way).toMatchObject({ k: FLY.away, x: 0, y: 0, card: null, at: { x: 187.5, y: 333.5 } });
+      expect(outAt(way, 1)).toMatchObject({ top: 0, bottom: 0, side: 0, opacity: 0 });
+    }
+    // A screen far wider than the card is cut on its sides too.
+    const wide = wayOut({ w: 1280, h: 800 }, { card: { x: 448, y: 300, w: 384, h: 158 }, name: { y: 320, size: 46 } }, { y: 90, size: 56 });
+    expect(outAt(wide, 1).side).toBeGreaterThan(300);
   });
   it("has the app rush past before the game shows", () => {
     expect([appOpacity(0), appOpacity(1)]).toEqual([1, 0]);

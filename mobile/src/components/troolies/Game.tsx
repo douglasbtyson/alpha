@@ -41,7 +41,7 @@ type Place =
  * streaking past, and nothing ever slides or cuts. Everything uncovered, scored or left partway is
  * kept as it happens (lib/troolies/store.ts), so leaving at any moment loses nothing.
  */
-export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; still: boolean; fresh: Fresh; onClose(): void }) {
+export function Game({ frame, still, fresh: found, leaving: left, onClose }: { frame: Frame; still: boolean; fresh: Fresh; /** You're backing out of it, into Settings. */ leaving: boolean; onClose(): void }) {
   const { w, h, top, bottom } = frame;
   const l = useMemo(() => layoutFor({ w, h, top, bottom }), [w, h, top, bottom]);
   const progress = useProgress();
@@ -175,6 +175,7 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
         <Home
           l={l}
           still={still}
+          leaving={left}
           progress={progress}
           today={today}
           daily={daily}
@@ -262,11 +263,11 @@ export function Game({ frame, still, fresh: found, onClose }: { frame: Frame; st
     void loadProgress().then(() => keepProgress((p) => landLeft(p, (id) => storyOf(withFresh(BUILT_IN, NO_FRESH, p.kept), id), dayOf(new Date()))));
   }, []);
 
-  // The first time in, the stars are already moving.
+  // The first time in, the stars are already moving. And backing out of the game, they fall back into the distance.
   useEffect(() => {
-    const t = setTimeout(() => sky.current?.hop(1.4), 60);
+    const t = setTimeout(() => sky.current?.hop(left ? -1.2 : 1.4), left ? 0 : 60);
     return () => clearTimeout(t);
-  }, []);
+  }, [left]);
 
   return (
     <View style={StyleSheet.absoluteFill}>

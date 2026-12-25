@@ -39,7 +39,7 @@ const CRATERS: readonly Mark[] = [
 ];
 
 /** Each day's planet (days.ts), and the plain blue one of a first flight. */
-const SKINS: Record<PlanetId | "first", Skin> = {
+const SKINS: Record<PlanetId | "first" | "big", Skin> = {
   first: { color: "#1c6fd6", ring: "#38bdf8", marks: STRIPES },
   sun: {
     color: "#e8850c",
@@ -90,8 +90,24 @@ const SKINS: Record<PlanetId | "first", Skin> = {
       [0, 0.7, 1, 0.1, -0.16],
     ],
   },
+  // The Big One: a crust of what everyone gets wrong, in plates.
+  big: {
+    color: "#9b2f80",
+    ring: "#ff9ccb",
+    band: 1.7,
+    marks: [
+      [0.02, 0.08, 0.34, 0.2, -0.3],
+      [0.44, 0.02, 0.4, 0.15, 0.1],
+      [0.62, 0.24, 0.33, 0.24, -0.34],
+      [0.2, 0.36, 0.36, 0.2, 0.1],
+      [-0.06, 0.58, 0.32, 0.22, -0.32],
+      [0.36, 0.62, 0.38, 0.24, -0.28],
+      [0.78, 0.62, 0.22, 0.17, 0.12],
+      [0.14, 0.86, 0.3, 0.14, 0.09],
+    ],
+  },
 };
-export const skinOf = (id: PlanetId | null): Skin => SKINS[id ?? "first"];
+export const skinOf = (id: PlanetId | "big" | null): Skin => SKINS[id ?? "first"];
 
 /** What lights a ball from the top left, its far side in the dark. */
 const shine = (color: string) => `radial-gradient(circle at 32% 26%, ${withAlpha("#ffffff", 0.55)} 0%, ${withAlpha("#ffffff", 0.06)} 30%, ${withAlpha(mix(color, "#000000", 0.82), 0.72)} 78%, ${withAlpha("#02040a", 0.92)} 100%)`;
@@ -139,6 +155,45 @@ export function SmallPlanet({ id, size, plain }: { id: PlanetId; size: number; p
   );
 }
 
+/** The ring around a planet `size` across, or only its near half, which goes across the planet. */
+export function Ring({ size, skin, near }: { size: number; skin: Skin; near?: boolean }) {
+  const { ring, band: wide = 1 } = skin;
+  const R = (size * RING.wide) / 2;
+  const band = (inset: number, width: number, alpha: number) => <View style={{ position: "absolute", left: inset, top: inset, right: inset, bottom: inset, borderRadius: R, borderWidth: width, borderColor: withAlpha(ring, alpha) }} />;
+  const bands = (
+    <>
+      {band(0, 2.4, 0.95)}
+      {band(R * 0.055, R * 0.05 * wide, wide > 1 ? 0.6 : 0.34)}
+      {band(R * (0.075 + 0.05 * wide), 1.4, 0.7)}
+    </>
+  );
+  return (
+    <View pointerEvents="none" style={{ position: "absolute", left: size / 2 - R, top: size / 2 - R, width: R * 2, height: R * 2, transform: [{ rotate: `${RING.lean}deg` }, { scaleY: RING.flat }] }}>
+      {near ? (
+        <View style={{ position: "absolute", left: -4, right: -4, top: R, height: R + 4, overflow: "hidden" }}>
+          <View style={{ position: "absolute", left: 4, top: -R, width: R * 2, height: R * 2 }}>{bands}</View>
+        </View>
+      ) : (
+        bands
+      )}
+    </View>
+  );
+}
+
+/** A planet's globe, turning in the light from the top left. `edge`: more of its shadow, for one lit from behind too. */
+export function Globe({ size, skin, still, edge = "" }: { size: number; skin: Skin; still: boolean; edge?: string }) {
+  const { color, marks, glow = 1 } = skin;
+  const spin = useTurn(still, 30_000);
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: size / 2, backgroundColor: color, boxShadow: `0px 0px ${Math.round(size * 0.34 * glow)}px ${withAlpha(color, 0.62)}${edge}`, overflow: "hidden" }]}>
+      <Animated.View style={{ position: "absolute", left: -size, top: 0, width: size * 2, height: size, transform: [{ translateX: spin.interpolate({ inputRange: [0, 1], outputRange: [0, size] }) }] }}>
+        <Marks size={size} marks={marks} times={2} />
+      </Animated.View>
+      <View style={[StyleSheet.absoluteFill, { backgroundImage: shine(color) }]} />
+    </View>
+  );
+}
+
 /**
  * A planet with a ring, turning slowly: today's flight, on the title screen. Its little moons ride the
  * ring, one for each stop, passing behind it and in front again; the ones your gold stars were right on
@@ -146,9 +201,7 @@ export function SmallPlanet({ id, size, plain }: { id: PlanetId; size: number; p
  * everything on the 3D tree.
  */
 export function Planet({ size, skin, moons = [], stars = [], still, children }: { size: number; skin: Skin; moons?: string[]; stars?: readonly number[]; still: boolean; children?: ReactNode }) {
-  const { color, ring, marks, glow = 1, band: wide = 1 } = skin;
   const turn = useTurn(still, 46_000);
-  const spin = useTurn(still, 30_000);
   const bob = useFloat(still, 4200);
   const R = (size * RING.wide) / 2;
   const orbits = useMemo(() => {
@@ -166,31 +219,11 @@ export function Planet({ size, skin, moons = [], stars = [], still, children }: 
       return { x: along((p) => p.x), y: along((p) => p.y), scale: along((p) => p.scale), opacity: along((p) => p.opacity) };
     });
   }, [moons, R, size, turn]);
-  const ringBox = { position: "absolute" as const, left: size / 2 - R, top: size / 2 - R, width: R * 2, height: R * 2 };
-  const flat = [{ rotate: `${RING.lean}deg` }, { scaleY: RING.flat }];
-  const band = (inset: number, width: number, alpha: number) => <View style={{ position: "absolute", left: inset, top: inset, right: inset, bottom: inset, borderRadius: R, borderWidth: width, borderColor: withAlpha(ring, alpha) }} />;
-  const rings = (
-    <>
-      {band(0, 2.4, 0.95)}
-      {band(R * 0.055, R * 0.05 * wide, wide > 1 ? 0.6 : 0.34)}
-      {band(R * (0.075 + 0.05 * wide), 1.4, 0.7)}
-    </>
-  );
   return (
     <Animated.View style={{ width: size, height: size, transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [-4, 4] }) }] }}>
-      <View pointerEvents="none" style={[ringBox, { transform: flat }]}>{rings}</View>
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: size / 2, backgroundColor: color, boxShadow: `0px 0px ${Math.round(size * 0.34 * glow)}px ${withAlpha(color, 0.62)}`, overflow: "hidden" }]}>
-        <Animated.View style={{ position: "absolute", left: -size, top: 0, width: size * 2, height: size, transform: [{ translateX: spin.interpolate({ inputRange: [0, 1], outputRange: [0, size] }) }] }}>
-          <Marks size={size} marks={marks} times={2} />
-        </Animated.View>
-        <View style={[StyleSheet.absoluteFill, { backgroundImage: shine(color) }]} />
-      </View>
-      {/* The near half of the ring, across the planet. */}
-      <View pointerEvents="none" style={[ringBox, { transform: flat }]}>
-        <View style={{ position: "absolute", left: -4, right: -4, top: R, height: R + 4, overflow: "hidden" }}>
-          <View style={{ position: "absolute", left: 4, top: -R, width: R * 2, height: R * 2 }}>{rings}</View>
-        </View>
-      </View>
+      <Ring size={size} skin={skin} />
+      <Globe size={size} skin={skin} still={still} />
+      <Ring size={size} skin={skin} near />
       <View pointerEvents="none" style={{ position: "absolute", left: size / 2, top: size / 2, width: 0, height: 0, transform: [{ rotate: `${RING.lean}deg` }] }}>
         {orbits.map((o, i) => {
           const place = { opacity: o.opacity, transform: [{ translateX: o.x }, { translateY: o.y }, { scale: o.scale }] };

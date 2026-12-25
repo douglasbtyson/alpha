@@ -55,24 +55,31 @@ function Sparks({ R, n }: { R: number; n: number }) {
   );
 }
 
-/** Flames all around the ball's top half, each a drop with its tip up, flickering in its own time; longest at the top. */
+/**
+ * Fire all around the ball's top half: soft tongues of light, each flickering in its own time, longest at
+ * the top, with brighter, shorter ones in front. No edges anywhere: flames with an outline look like petals.
+ */
 function Fire({ R, gold }: { R: number; gold: boolean }) {
   const t = useTurn(false, FLICKER_MS);
   const all = useMemo(() => {
+    const soft = (core: string, mid: string, far: string) => `radial-gradient(circle at 50% 50%, ${withAlpha(core, 0.95)} 0%, ${withAlpha(mid, 0.8)} 30%, ${withAlpha(far, 0.34)} 54%, ${withAlpha(far, 0)} 70%)`;
     const make = (n: number, reach: number, wide: number, tint: string) =>
       Array.from({ length: n }, (_, i) => {
         // From one side of the ball, over its top, to the other.
         const u = n > 1 ? i / (n - 1) : 0.5;
         const a = Math.PI * (1 + u) + (u - 0.5) * 0.25;
         const top = Math.sin(Math.PI * u);
-        const long = R * reach * (0.5 + 0.62 * top) * (i % 2 ? 0.8 : 1.08);
+        const long = R * reach * (0.45 + 0.75 * top) * (i % 2 ? 0.74 : 1.12);
         // They lean out a little, but mostly they rise.
-        const lean = (u - 0.5) * 74;
+        const lean = (u - 0.5) * 52;
         const phase = ((i * 5) % n) / n;
         const move = (values: number[]) => t.interpolate(outOfStep(phase, [0, 0.3, 0.62, 1], values));
-        return { x: Math.cos(a) * R * 0.86, y: Math.sin(a) * R * 0.86, w: R * wide * (0.72 + 0.28 * top), long, lean, tint, tall: move([0.78, 1.16, 0.92, 0.78]), sway: move([-4, 3, -2, -4]) };
+        return { x: Math.cos(a) * R * 0.84, y: Math.sin(a) * R * 0.84, w: R * wide * (0.8 + 0.2 * top), long, lean, tint, tall: move([0.72, 1.2, 0.9, 0.72]), sway: move([-5, 4, -3, -5]) };
       });
-    return [...make(gold ? 9 : 8, gold ? 1.12 : 0.95, 0.62, gold ? "linear-gradient(45deg, #ffe9a3 12%, #ffc247 48%, #ff7a2f 92%)" : "linear-gradient(45deg, #ffb347 12%, #ff7a2f 48%, #f0402f 92%)"), ...make(5, gold ? 0.66 : 0.56, 0.46, gold ? "linear-gradient(45deg, #ffffff 15%, #fff1b8 55%, #ffd166 95%)" : "linear-gradient(45deg, #fff1b8 15%, #ffd166 55%, #ff9a3c 95%)")];
+    return [
+      ...make(9, gold ? 1.46 : 1.3, 1.16, gold ? soft("#ffbe55", "#ff9a30", "#ff5f28") : soft("#ff9340", "#ff6a2a", "#ef2f2c")),
+      ...make(7, gold ? 0.94 : 0.84, 0.86, gold ? soft("#fff6d0", "#ffdc80", "#ffb238") : soft("#ffe6a0", "#ffc14f", "#ff7f34")),
+    ];
   }, [R, gold, t]);
   return (
     <>
@@ -80,9 +87,7 @@ function Fire({ R, gold }: { R: number; gold: boolean }) {
       {all.map(({ x, y, w, long, lean, tint, tall, sway }, i) => (
         // Twice as tall as its flame, which is its top half: so it grows from its foot, not its middle.
         <Animated.View key={i} style={{ position: "absolute", left: x - w / 2, top: y - long, width: w, height: long * 2, transform: [{ rotate: `${lean}deg` }, { rotate: sway.interpolate({ inputRange: [-10, 10], outputRange: ["-10deg", "10deg"] }) }, { scaleY: tall }] }}>
-          <View style={{ position: "absolute", left: 0, top: (long - w) / 2, width: w, height: w, transform: [{ scaleY: long / (w * 1.2) }] }}>
-            <View style={{ width: w, height: w, borderRadius: w / 2, borderTopRightRadius: 1, backgroundImage: tint, transform: [{ rotate: "-45deg" }] }} />
-          </View>
+          <View style={{ position: "absolute", left: 0, top: (long - w) / 2, width: w, height: w, borderRadius: w / 2, backgroundImage: tint, transform: [{ scaleY: (long * 1.3) / w }] }} />
         </Animated.View>
       ))}
     </>

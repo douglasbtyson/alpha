@@ -7,6 +7,7 @@ import { flightNumber, shortDay } from "../../lib/troolies/flight";
 import type { Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { LOOKS } from "../../lib/troolies/looks";
+import { titleAt } from "../../lib/troolies/panel";
 import { streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas, spheresText } from "../../lib/troolies/share";
 import { tagline } from "../../lib/troolies/taglines";
@@ -43,6 +44,7 @@ export function untilTomorrow(now: Date): string {
 export function Home({
   l,
   still,
+  leaving,
   progress,
   today,
   daily,
@@ -62,6 +64,8 @@ export function Home({
 }: {
   l: Layout;
   still: boolean;
+  /** You're backing out of the game: all but its name and the planet makes way. */
+  leaving: boolean;
   progress: Progress;
   today: string;
   /** Today's stops, for the planet's moons. */
@@ -130,6 +134,11 @@ export function Home({
     tag: y0 + title * 1.34 + Math.max(0, hang - 4),
     planet: y0 + title * 1.34 + 26 + gap * 1.2,
   };
+  // Leaving the game lands its name on the card's in Settings.
+  useEffect(() => {
+    titleAt({ y: y.title, size: title });
+    return () => titleAt(null);
+  }, [y.title, title]);
   const yButton = y.planet + planet + planet * 0.12 + gap * 1.1;
   const yUnder = yButton + 60;
   const yMenu = yUnder + 26 + (both ? UNDER_H : 0) + gap * 1.1;
@@ -150,9 +159,9 @@ export function Home({
   };
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <Close l={l} label="Leave Troolies" onPress={onClose} />
+      {leaving ? null : <Close l={l} label="Leave Troolies" onPress={onClose} />}
       {/* (Not before there's one: "looks" means nothing until Oo has worn something you earned.) */}
-      {progress.looks.length ? (
+      {progress.looks.length && !leaving ? (
         <Animated.View style={{ position: "absolute", right: l.w - l.left - l.cw + 16, top: l.hud.y + 7, opacity: low }}>
           <Pressable
             onPress={looks}

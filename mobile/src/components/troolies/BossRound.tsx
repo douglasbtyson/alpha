@@ -28,7 +28,7 @@ import { GOLD, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, girth, sciFi } from "
 import { bounce, from01, glide, useArrive, useFloat, useLater, useTurn } from "./motion";
 import { Lamp } from "./Night";
 import { OO_SHAPE, Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
-import { SmallPlanet } from "./Planet";
+import { Globe, Ring, SmallPlanet, skinOf } from "./Planet";
 import { Reveal } from "./Reveal";
 import type { RoundProps } from "./round";
 
@@ -272,6 +272,7 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
         word={howItWent({ hits, early, cracked, dud })}
         points={earned}
         extra={cracked && firstOne ? (size) => <NowAPlanet size={size} /> : undefined}
+        more={early ? { title: "The one you skipped", body: (size) => <Skipped q={story.steps[LAST]!} size={size} /> } : undefined}
         next={last ? "LAND" : "FLY ON"}
         onNext={onDone}
       />
@@ -290,12 +291,13 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
         <View {...ball.handlers} style={{ position: "absolute", left: 0, right: 0, top: top + row.y + row.h, bottom: 0 }} />
       )}
       {sky.dark && words ? <Lamp l={l} y={top} h={Math.max(120, tall)} /> : null}
-      <View pointerEvents="none" style={{ position: "absolute", left: oo.x, top: oo.y, width: ooWidth(eye) }}>
-        <Oo size={eye} still={still} mood={mood} look={parts.look} />
-      </View>
       <Animated.View pointerEvents="none" style={[{ position: "absolute", left: orb.x - at.size / 2, top: orb.y - at.size / 2 }, parts.planet]}>
         <Whopper size={at.size} story={story} hits={hits} flash={flash} burst={phase === "boom" ? leave : null} shaking={bomb} still={still} seed={story.id.length * 7 + story.title.length} />
       </Animated.View>
+      {/* (In front of the planet's ring.) */}
+      <View pointerEvents="none" style={{ position: "absolute", left: oo.x, top: oo.y, width: ooWidth(eye) }}>
+        <Oo size={eye} still={still} mood={mood} look={parts.look} />
+      </View>
 
       {words ? (
         <View key={`page${step}`} onLayout={(e: LayoutChangeEvent) => setTall(e.nativeEvent.layout.height)} style={{ position: "absolute", left: l.left + 18, width: l.cw - 36, top }} pointerEvents="box-none">
@@ -307,6 +309,11 @@ export function BossRound({ story, l, still, hint, last, part, heat, planet, dar
                   <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityRole="header" style={[styles.ask, l.small ? { fontSize: 18.5, lineHeight: 24 } : null]}>
                     {q.ask}
                   </Text>
+                  {offered ? (
+                    <Text maxFontSizeMultiplier={1.15} accessibilityLabel={`Right, and the bomb adds ${commas(SCORE.bombAll)} points. Wrong, and it adds nothing.`} style={[styles.stake, l.small ? { fontSize: 14.5, lineHeight: 19 } : null]}>
+                      Right: +{commas(SCORE.bombAll)}. Wrong: it’s a dud.
+                    </Text>
+                  ) : null}
                 </View>
               ) : (
                 <ScrollView
@@ -424,6 +431,23 @@ function howItWent({ hits, early, cracked, dud }: { hits: number; early: boolean
   if (hits === SCORE.bossAsks) return "All three. It never had a chance.";
   return hits === 1 ? "Down to your last throw. What a save." : "Cracked it at the last second.";
 }
+
+/** What the last question was, and its answer, for whoever threw the bomb instead: the true story leaves none of it out. */
+function Skipped({ q, size }: { q: Boss["steps"][number]; size: number }) {
+  const line = { fontSize: size, lineHeight: Math.round(size * 1.38) };
+  return (
+    <View style={{ gap: 4 }}>
+      <Text maxFontSizeMultiplier={MAX_TEXT} style={[line, { color: "#ffffff", fontWeight: "700" }]}>
+        {q.ask}
+      </Text>
+      <Text maxFontSizeMultiplier={MAX_TEXT} style={[line, { color: N.text }]}>
+        <Text style={{ color: WON, fontWeight: "800" }}>{q.options[q.right]}. </Text>
+        {q.because}
+      </Text>
+    </View>
+  );
+}
+
 /** Under the first Big One ever cracked: what became of it (MySky.tsx). */
 function NowAPlanet({ size }: { size: number }) {
   return (
@@ -470,12 +494,11 @@ function Because({ still, children }: { still: boolean; children: ReactNode }) {
 }
 
 /** How big the bomb is in its own dock, how far that is to the bubble's right, and how long it takes to fizzle out (points, ms). */
-const ARMED = { size: 64, apart: 122, up: 38, small: { size: 54, apart: 110, up: 36 }, dudMs: 900 };
+const ARMED = { size: 64, apart: 122, up: 30, small: { size: 54, apart: 110, up: 30 }, dudMs: 900 };
 
 /**
  * The truth bomb, armed, in a dock of its own beside the bubble: tap it (or flick it) and it's yours to
- * throw now. On the bubble's other side, what one more question is worth. Get that one wrong, and the
- * bomb goes out with a puff (`dud`).
+ * throw now, instead of answering. Get that last question wrong, and the bomb goes out with a puff (`dud`).
  */
 function Armed({ l, loaded, still, dud, onTake }: { l: RoundProps<Boss>["l"]; loaded: boolean; still: boolean; dud: boolean; onTake(): void }) {
   const { size, apart, up } = l.small ? ARMED.small : ARMED;
@@ -488,24 +511,13 @@ function Armed({ l, loaded, still, dud, onTake }: { l: RoundProps<Boss>["l"]; lo
   const fade = out.interpolate({ inputRange: [0, 0.18, 0.5], outputRange: [1, 1, 0], extrapolate: "clamp" });
   return (
     <>
-      <Animated.View accessible accessibilityLabel={`Or answer one more question. Right, and the bomb adds ${commas(SCORE.bombAll)} points. Wrong, and it adds nothing.`} pointerEvents="none" style={[styles.bet, { left: l.bubble.x - apart - 56, top: l.bubble.y - 34, opacity: fade }]}>
-        <Text allowFontScaling={false} style={[sciFi(loaded, 0.8), { color: "#ffffff", fontSize: 11.5 }]}>
-          ONE MORE
-        </Text>
-        <Text allowFontScaling={false} style={styles.betPays}>
-          +{commas(SCORE.bombAll)}
-        </Text>
-        <Text allowFontScaling={false} style={styles.betRisk}>
-          or nothing
-        </Text>
-      </Animated.View>
       <Pressable
         onPress={onTake}
         // A flick at the planet does as well as a tap: wherever the finger's lifted, it counts.
         pressRetentionOffset={{ top: 500, left: 260, right: 160, bottom: 60 }}
         hitSlop={{ top: 12, bottom: 30, left: 14, right: 20 }}
         accessibilityRole="button"
-        accessibilityLabel={`Throw the truth bomb now, for ${SCORE.bomb} points`}
+        accessibilityLabel={`Throw the truth bomb now instead, for ${SCORE.bomb} points`}
         style={({ pressed }) => ({ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size, transform: [{ scale: pressed ? 1.12 : 1 }] })}
       >
         <Animated.View style={{ opacity: fade, transform: [{ rotate: out.interpolate({ inputRange: [0, 0.18, 0.5], outputRange: ["0deg", "-14deg", "60deg"], extrapolate: "clamp" }) }, { translateY: out.interpolate({ inputRange: [0, 0.18, 0.5], outputRange: [0, -8, 46], extrapolate: "clamp" }) }, { scale: from01(beat, 1, 1.07) }] }}>
@@ -515,12 +527,12 @@ function Armed({ l, loaded, still, dud, onTake }: { l: RoundProps<Boss>["l"]; lo
       </Pressable>
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: x - 60, width: 120, top: y + size / 2 + 11, alignItems: "center", opacity: fade }}>
         <Text allowFontScaling={false} style={[sciFi(loaded, 0.8), { color: "#ffffff", fontSize: 11.5 }]}>
-          THROW IT
+          OR THROW IT
         </Text>
-        <Text allowFontScaling={false} style={styles.betPays}>
+        <Text allowFontScaling={false} style={styles.pays}>
           +{SCORE.bomb}
         </Text>
-        <Text allowFontScaling={false} style={styles.betRisk}>
+        <Text allowFontScaling={false} style={styles.sure}>
           for sure
         </Text>
       </Animated.View>
@@ -616,34 +628,28 @@ function Hit({ x, y, reach, still }: { x: number; y: number; reach: number; stil
 }
 
 /**
- * The huge dark planet: a shell of what everyone gets wrong, lit from one side, with the truth shut up
- * inside, showing more through each crack. `burst` (0 to 1): the shell flying off, and what was in it
- * hanging there in its own light.
+ * The huge planet: a crust of what everyone gets wrong, ringed, and lit from behind like an eclipse, with
+ * the truth shut up inside: a golden light, brighter with each crack. `burst` (0 to 1): the crust flying
+ * off, and what was in it hanging there in its own light.
  */
 function Whopper({ size, story, hits, flash, burst, shaking, still, seed }: { size: number; story: Boss; hits: number; flash: Animated.Value; burst: Animated.Value | null; shaking: boolean; still: boolean; seed: number }) {
-  const turn = useTurn(still, 14_000);
   const cracks = useMemo(() => makeCracks(size, seed), [size, seed]);
   const shiver = useShiver(still || burst ? 0 : shaking ? 3.4 : hits * 0.9, shaking ? 40 : 900 - hits * 200);
-  const ring = (tilt: string, squeeze: number, color: string, back: boolean) => (
-    <View pointerEvents="none" style={{ position: "absolute", left: -size * 0.24, top: -size * 0.24, width: size * 1.48, height: size * 1.48, transform: [{ rotate: tilt }, { scaleY: squeeze }] }}>
-      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: back ? ["0deg", "360deg"] : ["360deg", "0deg"] }) }] }]}>
-        <View style={[StyleSheet.absoluteFill, { borderRadius: size, borderWidth: 2, borderColor: "transparent", borderTopColor: withAlpha(color, 0.9), borderLeftColor: withAlpha(color, 0.35) }]} />
-      </Animated.View>
-    </View>
-  );
+  const skin = skinOf("big");
   const shell = burst ? { opacity: from01(burst, 1, 0), transform: [{ scale: from01(burst, 1, 1.5) }] } : null;
   const heart = Math.min(78, size * 0.4);
   return (
     <Animated.View style={{ width: size, height: size, transform: [{ translateX: shiver }] }}>
       <Animated.View style={[StyleSheet.absoluteFill, shell]}>
-        {ring("-24deg", 0.34, N.hue.rose, true)}
-        <View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, backgroundColor: "#140a1d", backgroundImage: "radial-gradient(circle at 30% 24%, #7c4a86 0%, #3b1d4a 34%, #170b22 68%, #0a0511 100%)", boxShadow: `0px 0px ${Math.round(size * 0.3)}px ${withAlpha(LIE, 0.5)}, inset 0px 0px ${Math.round(size * 0.16)}px ${withAlpha("#000000", 0.7)}` }]} />
+        <Corona size={size} still={still} />
+        <Ring size={size} skin={skin} />
+        <Globe size={size} skin={skin} still={still} edge={`, 0px 0px 0px 1.5px ${withAlpha("#ffd3e6", 0.85)}, 0px 0px ${Math.round(size * 0.14)}px ${withAlpha(N.hue.rose, 0.9)}`} />
         {/* Light from inside, brighter with each crack. */}
-        <View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, opacity: hits * 0.3, backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha(GOLD, 0.9)} 0%, ${withAlpha(GOLD, 0)} 62%)` }]} />
+        <View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, opacity: Math.min(1, 0.6 + hits * 0.2), backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha("#fff1b8", 0.95)} 0%, ${withAlpha("#ffc27a", 0.62)} 20%, ${withAlpha("#ff8f6b", 0)} ${46 + hits * 9}%)` }]} />
       </Animated.View>
       {burst ? <Glory v={burst} size={size} still={still} /> : null}
       <View style={{ ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" }}>
-        <Animated.View style={burst ? { transform: [{ scale: from01(burst, 1, 1.24) }] } : { opacity: 0.5 + hits * 0.16 }}>
+        <Animated.View style={burst ? { transform: [{ scale: from01(burst, 1, 1.24) }] } : { opacity: Math.min(1, 0.82 + hits * 0.09) }}>
           <Text allowFontScaling={false} style={[{ fontSize: heart, lineHeight: heart * 1.3 }, girth(story)]}>
             {story.emoji}
           </Text>
@@ -653,9 +659,27 @@ function Whopper({ size, story, hits, flash, burst, shaking, still, seed }: { si
         {cracks.slice(0, hits).map((lines, i) => (
           <Crack key={i} lines={lines} still={still} />
         ))}
-        {ring("18deg", 0.3, N.hue.violet, false)}
+        <Ring size={size} skin={skin} near />
       </Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, opacity: flash, backgroundColor: "#ffffff", boxShadow: "0px 0px 40px #ffffff" }]} />
+    </Animated.View>
+  );
+}
+
+/** The light it hides, spilling out from behind it all around, with rays slowly turning. */
+function Corona({ size, still }: { size: number; still: boolean }) {
+  const turn = useTurn(still, 38_000);
+  const breath = useFloat(still, 3100);
+  const r = size * 0.98;
+  const ray = `linear-gradient(180deg, ${withAlpha("#ffb3d1", 0)} 2%, ${withAlpha("#ffb3d1", 0.3)} 26%, ${withAlpha("#ffb3d1", 0.3)} 74%, ${withAlpha("#ffb3d1", 0)} 98%)`;
+  return (
+    <Animated.View pointerEvents="none" style={{ position: "absolute", left: size / 2 - r, top: size / 2 - r, width: r * 2, height: r * 2, opacity: from01(breath, 0.72, 1) }}>
+      <View style={[StyleSheet.absoluteFill, { borderRadius: r, backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha(N.hue.rose, 0.85)} 0%, ${withAlpha(N.hue.rose, 0.7)} 36%, ${withAlpha("#c026d3", 0.26)} 52%, ${withAlpha("#c026d3", 0)} 70%)` }]} />
+      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }]}>
+        {[13, 7, 11, 6, 12, 8, 10].map((wide, i) => (
+          <View key={i} style={{ position: "absolute", left: r - wide / 2, top: 0, width: wide, height: r * 2, transform: [{ rotate: `${(i * 180) / 7}deg` }], backgroundImage: ray }} />
+        ))}
+      </Animated.View>
     </Animated.View>
   );
 }
@@ -752,7 +776,7 @@ const styles = StyleSheet.create({
   because: { color: N.text, fontSize: 17, lineHeight: 24, marginTop: 21, textAlign: "center" },
   hint: { position: "absolute", textAlign: "center", color: N.text2, fontSize: 15, fontWeight: "600" },
   go: { color: N.text2, fontSize: 12, textAlign: "center" },
-  bet: { position: "absolute", width: 112, alignItems: "center" },
-  betPays: { color: GOLD, fontSize: 23, lineHeight: 28, fontWeight: "800" },
-  betRisk: { color: N.text2, fontSize: 13.5, lineHeight: 17, fontWeight: "600" },
+  stake: { color: GOLD, fontSize: 16, lineHeight: 21, fontWeight: "800", marginTop: 7 },
+  pays: { color: GOLD, fontSize: 23, lineHeight: 28, fontWeight: "800" },
+  sure: { color: N.text2, fontSize: 13.5, lineHeight: 17, fontWeight: "600" },
 });

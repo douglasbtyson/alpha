@@ -13,7 +13,8 @@ The truth is usually weirder than the lie, and that's the fun.
 You're flying. Tapping the Troolies card at the bottom of Settings carries you forward through it
 into deep space: the same starry sky, glass screens and three glowing spheres as the rest of
 troonooz, always at night. Every question is a stop on a flight; between stops the stars streak past.
-Leaving runs the same move backward, onto Settings again.
+Leaving, the screen shrinks away behind you into the very card you tapped, its name landing on the card's
+own name, as Settings comes back around it (`FLY`, `wayOut`, `outAt` in `lib/troolies/panel.ts`).
 
 **Oo**, the two overlapping rings of the troonooz logo, is alive here: a pair of goggles that looks at
 whatever you're doing, blinks, widens at a surprise, shoots lies down with its eye beams, and winks when
@@ -53,10 +54,12 @@ need with the third.
 | **The Big One** | Always last: a fight with a planet that's hiding a famous misunderstood story, over up to three questions. Throw the bubble at one of two glass targets; every right answer cracks the planet. |
 
 **The Big One is a dare** (`bossAsks`, `bomb`, `bombAll` in `game.ts`). The first two right, and you hold the
-**truth bomb**: throw it now for 300 more and the planet bursts open on the true story, or take one more
-question for 900, where a miss makes it a dud. Miss along the way, and the last question is the last
-chance: right, and the bomb goes off after all; wrong, and the planet gets away. Its name is on the title
-screen, under FLY, from the second flight on: it's what you're flying toward.
+**truth bomb**, beside the last question: answer it for 900 more, where a miss makes the bomb a dud, or throw
+the bomb now for a sure 300. Either way the planet bursts open on the true story, and whoever threw the bomb can
+still read the question they skipped. Miss along the way, and the last question is the last chance: right, and
+the bomb goes off after all; wrong, and the planet gets away. Its name is on the title screen, under FLY, from
+the second flight on: it's what you're flying toward. The planet is ringed and lit from behind like an eclipse,
+with the truth glowing through its crust, brighter with each crack (`Whopper` in `BossRound.tsx`).
 
 **Ballpark's numbers are the punch line** (`ballpark.ts`, `Dial.tsx`, `Swarm.tsx`, `BallparkRound.tsx`): 413,793
 KitKat bars, $12.1 million for a gold toilet, 20,000 emus. The dial runs on powers of ten, so a flick goes

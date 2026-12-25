@@ -6,7 +6,7 @@ import { MOODS, type Mood } from "./look";
 import { glide } from "./motion";
 
 export interface SkyHandle {
-  /** Flies on to the next stop: the stars streak past for a moment. */
+  /** Flies on to the next stop: the stars streak past for a moment. Less than nothing (-1) backs away: they fall back into the distance. */
   hop(times?: number): void;
 }
 
@@ -44,7 +44,7 @@ export const WarpSky = forwardRef<SkyHandle, { w: number; h: number; far: { x: n
       hop(times = 1) {
         if (still) return;
         flown.current += WARP.hop * times;
-        const ms = WARP.hopMs * Math.max(1, Math.sqrt(times));
+        const ms = WARP.hopMs * Math.max(1, Math.sqrt(Math.abs(times)));
         Animated.timing(boost, { toValue: flown.current, duration: ms, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start();
         Animated.sequence([
           Animated.timing(streak, { toValue: 1, duration: ms * 0.36, easing: Easing.in(Easing.quad), useNativeDriver: true }),

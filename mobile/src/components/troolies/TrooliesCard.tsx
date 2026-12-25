@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { useMemo, useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, View, type HostInstance, type StyleProp, type ViewStyle } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { useSettings } from "../../lib/settings";
 import { seeded } from "../../lib/stars";
 import { dayOf } from "../../lib/troolies/flight";
-import { openTroolies } from "../../lib/troolies/panel";
+import { cameFrom, openTroolies } from "../../lib/troolies/panel";
 import { streakNow } from "../../lib/troolies/progress";
 import { useProgress } from "../../lib/troolies/store";
 import { commas } from "../../lib/troolies/share";
@@ -13,6 +13,10 @@ import { feel } from "./feel";
 import { MAX_TEXT, N, SPHERE_COLORS, ball, sciFi } from "./look";
 import { upOf, useWorn } from "./Oo";
 import { Title, ooDown, titleWidth } from "./Title";
+
+/** How thick the card is, and the line around it. */
+const THICK = 7;
+const EDGE = 1.5;
 
 const STARS = (() => {
   const rand = seeded(23);
@@ -29,6 +33,7 @@ export function TrooliesCard({ style }: { style?: StyleProp<ViewStyle> }) {
   const { reduceMotion } = useSettings();
   const progress = useProgress();
   const [w, setW] = useState(0);
+  const card = useRef<HostInstance>(null);
   const today = dayOf(new Date());
   const done = progress.days[today];
   const streak = streakNow(progress, today);
@@ -42,6 +47,8 @@ export function TrooliesCard({ style }: { style?: StyleProp<ViewStyle> }) {
       onPress={() => {
         feel.hop();
         openTroolies();
+        // Where it is, for the way back into it.
+        card.current?.measureInWindow((x, y, cw, ch) => cameFrom({ card: { x, y, w: cw, h: ch - THICK }, name: { y: y + EDGE + over, size } }));
       }}
       accessibilityRole="button"
       accessibilityLabel={`Play Troolies, a game about what's true. ${line}`}
@@ -49,9 +56,9 @@ export function TrooliesCard({ style }: { style?: StyleProp<ViewStyle> }) {
       style={style}
     >
       {({ pressed }) => (
-        <View style={styles.wrap}>
+        <View ref={card} collapsable={false} style={styles.wrap}>
           {/* Its thickness, showing under it. */}
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.face, { top: 7, backgroundColor: mix(N.accent, "#000000", 0.66), borderWidth: 1, borderColor: withAlpha(mix(N.accent, "#000000", 0.3), 0.9) }]} />
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.face, { top: THICK, backgroundColor: mix(N.accent, "#000000", 0.66), borderWidth: 1, borderColor: withAlpha(mix(N.accent, "#000000", 0.3), 0.9) }]} />
           <View style={[styles.face, styles.sky, { paddingTop: over, transform: [{ translateY: pressed ? 5 : 0 }] }]}>
             {stars}
             {size ? <Title size={size} still={reduceMotion} arrive={false} /> : <View style={{ height: 60 }} />}
@@ -74,13 +81,13 @@ export function TrooliesCard({ style }: { style?: StyleProp<ViewStyle> }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingBottom: 7 },
+  wrap: { paddingBottom: THICK },
   face: { borderRadius: 18 },
   sky: {
     overflow: "hidden",
     alignItems: "center",
     paddingBottom: 16,
-    borderWidth: 1.5,
+    borderWidth: EDGE,
     borderColor: withAlpha(N.accent, 0.9),
     backgroundColor: "#060a15",
     backgroundImage: `radial-gradient(circle at 12% 0%, ${withAlpha("#1d4ed8", 0.65)} 0%, ${withAlpha("#1d4ed8", 0)} 62%), radial-gradient(circle at 96% 100%, ${withAlpha("#7c3aed", 0.55)} 0%, ${withAlpha("#7c3aed", 0)} 60%)`,
