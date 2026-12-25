@@ -576,7 +576,15 @@ export function steered(stops: readonly Story[], deck: Deck, topic: Topic, how: 
     if (at) put(at.i, x, at.next);
   }
   turn((s) => s.topic === topic, false);
-  return out.map((s) => (s.kind === "boss" ? roundOf(s, how.met[s.id]?.n ?? 0) : s));
+  return evened(out, how.rand).map((s) => (s.kind === "boss" ? roundOf(s, how.met[s.id]?.n ?? 0) : s));
+}
+
+/** A corner of the sky can have little but lies left (Pictures has ten, and three that are true): of three Troo or Lies or more with the same answer, and none with the other, about half are told the other way round. */
+function evened(stops: readonly Story[], rand: () => number): Story[] {
+  const claims = stops.filter((s): s is Claim => s.kind === "claim");
+  if (claims.length < 3 || claims.some((s) => s.troo !== claims[0]!.troo)) return [...stops];
+  const turned = new Set(shuffled(claims, rand).slice(0, Math.floor(claims.length / 2)));
+  return stops.map((s) => (s.kind === "claim" && turned.has(s) ? flipped(s) : s));
 }
 
 /** For each topic, how many stories are still new to you: `now`, those a free flight there could have, and `later`, those that wait for one of the next week's flights or for their season. */

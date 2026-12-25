@@ -63,8 +63,10 @@ export function StarBadge({ on, burnt, won, last, pays, was, shut, out, still, o
           transform: [
             { translateY: fall.interpolate({ inputRange: [-1, 0, 0.12, 1], outputRange: [-60, 0, -16, 420] }) },
             { translateX: fall.interpolate({ inputRange: [0, 1], outputRange: [0, 26], extrapolate: "clamp" }) },
+            // (It's at the edge of the screen: as it swells, it goes to the left, to stay on it.)
+            { translateX: from01(pop, 0, -18, true) },
             { rotate: fall.interpolate({ inputRange: [0, 1], outputRange: [on ? "6deg" : "0deg", "190deg"], extrapolate: "clamp" }) },
-            { scale: Animated.multiply(Animated.multiply(from01(come, 0.3, 1, true), from01(pop, 1, 1.5, true)), on ? 1.06 : beat.interpolate({ inputRange: [0, 1], outputRange: last ? [0.98, 1.09] : [0.99, 1.03] })) },
+            { scale: Animated.multiply(Animated.multiply(from01(come, 0.3, 1, true), from01(pop, 1, 1.4, true)), on ? 1.06 : beat.interpolate({ inputRange: [0, 1], outputRange: last ? [0.98, 1.09] : [0.99, 1.03] })) },
           ],
         },
       ]}

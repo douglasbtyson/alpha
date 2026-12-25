@@ -9,7 +9,7 @@ import { lookOf } from "../src/lib/troolies/looks";
 import { EMPTY, afterFlight, afterStop, readProgress, type Progress } from "../src/lib/troolies/progress";
 import { DAY_LINES, tagline } from "../src/lib/troolies/taglines";
 import type { Claim, Story } from "../src/lib/troolies/types";
-import { ENOUGH, FLIERS, FLIER_IDS, NO_WEEKS, bestOn, calledAs, dinnerStory, evened, flierFor, heard, toBeat, weekOf, weekText, weekToTell, weeksFrom, withFlight, type FlierId, type Tally, type Weeks } from "../src/lib/troolies/week";
+import { ENOUGH, FLIERS, FLIER_IDS, NO_WEEKS, bestOn, calledAs, dinnerStory, evened, flierFor, heard, atStake, perfectRun, toBeat, weekOf, weekText, weekToTell, weeksFrom, withFlight, type FlierId, type Tally, type Weeks } from "../src/lib/troolies/week";
 
 /** Sun Day, December 27, 2026, and the days after it. */
 const SUN = "2026-12-27";
@@ -308,6 +308,30 @@ describe("what there is to beat", () => {
     expect(bestOn(days, day(2))).toBe(0);
     expect(toBeat(days, day(16))).toBe("Troosday best: 4,450. Beat it.");
     expect(toBeat(days, day(4))).toBeNull();
+    // A perfect flight can hardly be beaten, so it isn't asked for.
+    const best = (grid: string) => toBeat({ [day(2)]: { score: 3000, grid: "🟢🟢🌟" }, [day(9)]: { score: 9350, grid } }, day(16));
+    expect(best("🟢🎯🟡🌟")).toBe("Troosday best: 9,350. Again?");
+    expect(best("🟢🎯⚫🌟")).toBe("Troosday best: 9,350. Beat it.");
+    expect(best("🟢🎯🟡🟢")).toBe("Troosday best: 9,350. Beat it.");
+  });
+
+  it("is a run of perfect flights for somebody who never misses, however many days went by between them", () => {
+    const flights = (...grids: string[]) => Object.fromEntries(grids.map((grid, i) => [day(1 + 2 * i), { score: 9000, grid }]));
+    const won = "🟢🎯🟡🌟";
+    const run = flights(won, won, won, won);
+    expect(perfectRun(run, day(20))).toBe(4);
+    expect(atStake(run, day(20))).toBe("4 perfect in a row. No pressure.");
+    // Only those before the day it is count, and one miss ends it, a question of The Big One too.
+    expect(perfectRun(run, day(5))).toBe(2);
+    expect(atStake(run, day(5))).toBeNull();
+    expect(perfectRun(flights(won, "🟢⚫🟡🌟", won, won), day(20))).toBe(2);
+    expect(perfectRun(flights(won, won, won, "🟢🎯🟡🟢"), day(20))).toBe(0);
+    expect(perfectRun({}, day(20))).toBe(0);
+    // Thor's Day has two Big Ones.
+    const thor = Array.from({ length: 7 }, (_, n) => day(n)).find((d) => planetOf(d).id === "jupiter")!;
+    expect(perfectRun({ [thor]: { score: 9000, grid: "🟢💥🟢🟢🎯🟡🌟" } }, day(20))).toBe(0);
+    expect(perfectRun({ [thor]: { score: 9000, grid: "🟢💥🟢🌟🎯🟡🌟" } }, day(20))).toBe(1);
+    expect(atStake(Object.fromEntries(Array.from({ length: 99 }, (_, n) => [`2026-0${1 + Math.floor(n / 28)}-${String(1 + (n % 28)).padStart(2, "0")}`, { score: 1, grid: won }]).filter(([d]) => planetOf(String(d)).id !== "jupiter")), day(1))!.length).toBeLessThanOrEqual(33);
   });
 
   it("is the first line under the title that day, in place of how the day got its name", () => {

@@ -4,7 +4,7 @@
  * whatever stood out the most in what you really did, with the numbers it goes by. No React Native
  * imports, so it is unit-tested.
  */
-import { dayNamed, planetOf, weekday, type PlanetId } from "./days";
+import { dayNamed, planetOf, stopsOf, weekday, type PlanetId } from "./days";
 import { daysBetween, inSeason, monthOf, seedOf, type Met } from "./flight";
 import { perfect, spheresLit, trickOf, type Run } from "./game";
 import type { LookId } from "./looks";
@@ -249,15 +249,34 @@ export function dinnerStory(stories: readonly Story[], met: Record<string, Met |
 /** What's sent to a friend: what you were, why, and a question. */
 export const weekText = ({ tally, id }: Pick<Told, "tally" | "id">): string => `This week in Troolies I was ${calledAs(id)}.\n“${FLIERS[id].says(tally)}”\n${outOf(tally.right)} right. What would you be?`;
 
+type Flown = Record<string, { score: number; grid?: string }>;
+/** Whether nothing got past you on a day's flight, going by its marks (`gridOf`): not a stop, nor a question of a Big One. */
+const flawless = (grid: string | undefined, day: string): boolean => Boolean(grid) && !grid!.includes("⚫") && grid!.split("🌟").length - 1 === stopsOf(planetOf(day).id, "boss");
+const bestDay = (days: Flown, day: string) => Object.entries(days).reduce<{ score: number; grid?: string }>((best, [d, flown]) => (d < day && weekday(d) === weekday(day) && flown.score > best.score ? flown : best), { score: 0 });
+
 /** Your best flight on a day's own planet, before that day; 0 when there's none. */
-export function bestOn(days: Record<string, { score: number }>, day: string): number {
-  return Object.entries(days).reduce((best, [d, { score }]) => (d < day && weekday(d) === weekday(day) ? Math.max(best, score) : best), 0);
+export const bestOn = (days: Flown, day: string): number => bestDay(days, day).score;
+
+/** What there is to beat today, once you've flown to the day's planet before. There's next to nothing left to beat when it was perfect (`gridOf`): then the thing is to do it again. */
+export function toBeat(days: Flown, day: string): string | null {
+  const { score, grid } = bestDay(days, day);
+  return score ? `${dayNamed(planetOf(day))} best: ${commas(score)}. ${flawless(grid, day) ? "Again?" : "Beat it."}` : null;
 }
 
-/** What there is to beat today, once you've flown to the day's planet before. */
-export function toBeat(days: Record<string, { score: number }>, day: string): string | null {
-  const best = bestOn(days, day);
-  return best ? `${dayNamed(planetOf(day))} best: ${commas(best)}. Beat it.` : null;
+/** How many of the days' flights before `day`, one after another, were perfect. (A day you didn't fly breaks nothing.) */
+export function perfectRun(days: Flown, day: string): number {
+  const flown = Object.keys(days).filter((d) => d < day).sort().reverse();
+  const end = flown.findIndex((d) => !flawless(days[d]!.grid, d));
+  return end < 0 ? flown.length : end;
+}
+
+/** From how many perfect flights in a row on they're counted out loud. */
+export const IN_A_ROW = 3;
+
+/** What's at stake today for somebody who never misses. Nothing is said once it's over. */
+export function atStake(days: Flown, day: string): string | null {
+  const n = perfectRun(days, day);
+  return n >= IN_A_ROW ? `${n} perfect in a row. No pressure.` : null;
 }
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);

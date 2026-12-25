@@ -5,14 +5,15 @@ import { mix, withAlpha } from "../../lib/glass";
 import { planetOf, ruleFor } from "../../lib/troolies/days";
 import { flightNumber, shortDay } from "../../lib/troolies/flight";
 import type { Run } from "../../lib/troolies/game";
-import type { Layout } from "../../lib/troolies/layout";
+import { lineSize, type Layout } from "../../lib/troolies/layout";
+import { billing } from "../../lib/troolies/lines";
 import { LOOKS } from "../../lib/troolies/looks";
 import { titleAt } from "../../lib/troolies/panel";
 import { streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas } from "../../lib/troolies/share";
 import { tagline } from "../../lib/troolies/taglines";
 import type { Story } from "../../lib/troolies/types";
-import { toBeat } from "../../lib/troolies/week";
+import { atStake, toBeat } from "../../lib/troolies/week";
 import { Coming, type Next } from "./Coming";
 import { feel } from "./feel";
 import { GlassButton, buttonHeight } from "./Glass";
@@ -103,7 +104,7 @@ export function Home({
     const t = setInterval(() => setLeft(untilTomorrow(new Date())), 20_000);
     return () => clearInterval(t);
   }, []);
-  const [line] = useState(() => tagline(today, visit(today), !progress.flights, done ? null : toBeat(progress.days, today)));
+  const [line] = useState(() => tagline(today, visit(today), !progress.flights, done ? null : (atStake(progress.days, today) ?? toBeat(progress.days, today))));
   const rise = useArrive(still, 620, 900);
   const low = useArrive(still, 1000, 700);
 
@@ -250,7 +251,7 @@ export function Home({
 
       <Animated.View style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: next ? yButton + HINT_H : yButton, opacity: low, transform: [{ translateY: from01(low, 26, 0) }] }}>
         {next ? (
-          <Coming {...next} streak={streak} small left={l.cw < 340 ? left.split(" ")[0]! : left} />
+          <Coming {...next} streak={streak} small left={l.cw < 340 ? left.split(" ")[0]! : left} width={l.cw - 48} />
         ) : (
           <GlassButton
             main
@@ -265,8 +266,8 @@ export function Home({
       {/* (Once it's flown, right under the planet it's about, not under the little one of the day to come.) */}
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: next ? yButton - 6 : yUnder, alignItems: "center", opacity: low }}>
         {boss ? (
-          <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.under, { color: "#ffffff", fontWeight: "700", lineHeight: UNDER_H }]}>
-            <Text style={{ color: KIND_COLOR.boss }}>{boss.first ? "Round two: " : boss.fresh ? "Big news: " : "The Big One: "}</Text>
+          <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.under, { color: "#ffffff", fontWeight: "700", lineHeight: UNDER_H, fontSize: lineSize(billing(boss) + boss.title, l.cw - 40, styles.under.fontSize, 12) }]}>
+            <Text style={{ color: KIND_COLOR.boss }}>{billing(boss)}</Text>
             {boss.title}
           </Text>
         ) : null}

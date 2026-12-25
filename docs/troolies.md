@@ -63,7 +63,7 @@ the planet bursts open on the true story, and whoever threw the bomb can still r
 Miss along the way, and the last question is the last chance: right, and the bomb goes off after all, for 300;
 wrong, and the planet gets away. Its name is on the title screen, under FLY, from the second flight on: it's what
 you're flying toward. The planet is ringed and lit from behind like an eclipse, with the truth glowing through its
-crust, brighter with each crack (`Whopper` in `BossRound.tsx`). All three right is answered with a line of that
+crust, brighter with each crack (`Whopper` in `BossRound.tsx`). One you've met is promised as "It's back: …" (`billing`). All three right is answered with a line of that
 story's own (`won`): "All three. Click your heels."
 
 **A Big One you've met comes back for ROUND TWO** (`again` on each in the deck; `secondRound` in `deck.ts`): the same
@@ -182,7 +182,9 @@ lie you bought, or how many lights were left (`landings.ts`: more than sixty, ta
 days). Then your score, and that it's your best yet, or how close it came, but only when it was close: nobody
 wants to hear by how much they missed. A day's flight is measured against your best on the same planet (`bestOn` in
 `week.ts`), and from your second week on the title screen says what there is to beat ("Troosday best: 4,450. Beat
-it."). Then what fooled you, and tomorrow's planet, with its Big One by name
+it."). A perfect flight can hardly be beaten, so then it says "Again?", and from three perfect flights in a row on it counts
+them, there and on the landing: "4 perfect in a row. No pressure." (`atStake`). It's what somebody who never misses has to
+lose; once it's over, nothing is said. Then what fooled you, and tomorrow's planet, with its Big One by name
 and how long until it's there (`Coming.tsx`). After the day's flight the way on is home: the title
 screen then shows tomorrow in FLY's place, so the day's flight is something to come back for, and Free
 Flight and Rush are beside it for anyone who wants more now.
@@ -266,7 +268,8 @@ A new kind of flier is one line in `FLIERS`: what it's called, what Oo wears, wh
   you knew
   is a gold star and one that got you a violet one, as everywhere in the game; it opens on the last one you
   found, which sparkles. Tap a star to read it again or share it. **Tap a constellation's name to fly there**: a
-  flight all about that subject, as far as there are stories (`steered`). A star still hidden says which
+  flight all about that subject, as far as there are stories (`steered`), and never only lies: Pictures has little
+  else, so there about half are told the other way round (`evened`). A star still hidden says which
   of this week's flights it's on, or **Fly to find it** takes you to its corner (`fliesOn`, `aboard`). A
   free flight left partway is given up for it, and what it had earned counts. **A Big One you cracked is a planet
   there**, the planet of the day you cracked it on (its card says which), and one still hidden has a faint
@@ -403,8 +406,17 @@ wasn't told picked the same lie in every one) and the 93 questions of The Big On
 check of its own. No check contradicted an answer; a few, mostly odd news from late 2026, came back as "can't tell". **The checks went by what the searches showed
 of each page, and by what the checkers knew: the pages themselves couldn't be opened from the session
 that wrote them.** The 48 pairs of Chicken or Egg use only years from those stories, and three judges who weren't told
-put every pair in the same order; 13 names were then made clearer, with no check of their own. Ballpark's 48 numbers come from the same checked stories and the notes made then; they
-didn't have a blind check of their own. If someone reports a story as wrong, open its page first.
+put every pair in the same order; 13 names were then made clearer, with no check of their own. Ballpark's 48 numbers come from the same checked stories and the notes made then.
+If someone reports a story as wrong, open its page first.
+
+**Everything was checked once more as it read on December 25, 2026**, by checkers who weren't told the answers and went by
+what they knew, without looking anything up. Not one answer came back the other way. Of the 201 claims, told both ways,
+389 of 402 came back the same and 13 as "can't tell"; of Pop the Lie's 156 statements, 145 and 11 (nearly all of those are
+stories from 2026, which rest on the searches alone). All 43 fibs, 48 pairs, 186 questions of The Big One and 40 years came
+back the same, and so did 44 of Ballpark's 48 numbers, with the other four within a tenth. Then three readers went through
+what's told after each answer. They had 28 notes, none about an answer: 23 lines were made truer or clearer ("The glow was
+free" about a uranium kit, when uranium ore doesn't glow), and five were left as they are. Those 23 have had no
+check of their own.
 
 **The Big Ones' second round was made without a search**: only from what the checked story texts already say, and a few
 things anybody can look up (NASA was founded in 1958). Someone who had those texts went through all 372 of its lines three
@@ -758,9 +770,23 @@ the last claim, the same bomb, and "All three. It never had a chance." after eve
 with three new questions and a closing line of its own; a story that fooled you comes back for a rematch, one a day; the
 star and the bomb became real bets; the stops come in another order each day; what makes a day different reaches every
 stop; each subject in My Sky is a picture to finish; and a week ends with what kind of flier you were, and
-each planet has a best to beat. (That critic hasn't played the game with those in it.) Not to be
+each planet has a best to beat. Not to be
 touched, they said: a story one second after FLY, the punch lines, the two-sentence answer card, Oo's bluffing eyes,
 gentle misses, going home with tomorrow's Big One, Rush's flips, and Lie to the Table.
+
+**A fourth critic** played the game with all of that in it: nine days between December 28 and January 30, two Rushes and
+three free flights. "Yes, still worth opening in week five, about four days out of seven, and the writing is why. The jokes
+haven't aged. The frame around them has." Day one 9 out of 10, week two 9, week four 8, week five 7.5 (it was 5). Best of
+all was the one time they had to ask Oo and saw its eyes slide away: "My only real sweat in nine days." They got 70 of
+70 right on the days' flights, and "two things would make it daily: a Big One from this month, and a flight that can
+beat me." So a Big One can come from the week's news now; second-round questions nobody would lose a bet on were replaced;
+perfect flights in a row are counted, so there's something to lose; and what the frame says (the landing, the stamps, the
+rematches, the closing lines) has far more ways to say it. Smaller things they saw are fixed too: a flight to Pictures that was
+five lies in a row, tomorrow's Big One with its name cut off, the star growing past the edge of the screen, "last chance"
+said too early with two stars, and a lost bet that sounded won. The day's flight still doesn't get harder for someone who never misses: it's the same for everybody, so
+friends can compare. Not to be touched, they said: straight-faced punch lines, Oo's guilty eyes, Rush's stopped clock and
+flipped claims, Your Week, Whensday and Lie-day, one flight and then home until tomorrow, no tutorial, the band-aids, and
+misses that tease instead of scold.
 
 **One more reviewer of the newest code** found nine things, all fixed: a hunt that called a right answer wrong, an egg
 that went on rocking after it had hatched, a pair dealt two days after its years were told, words over Oo's eyes in a
@@ -781,7 +807,7 @@ Questions for the owner, each with what it does until they say otherwise:
 3. **Should people who share a troonooz see each other's scores?** Not built. The same goes for how many
    people each story fools, which needs a count shared between players: nothing in the game is made up.
 4. **How close to politics may a story get?** For now, not at all.
-5. **Are up to about 12 cents a day all right for the week's stories**, on days someone plays? On.
+5. **Are up to about 13 cents a day all right for the week's stories**, on days someone plays? On.
 6. **Always night, also in light mode?** Yes for now, unlike the rest of the app.
 7. **A quiet reminder when the day's flight is ready?** Not built: the app's notifications are for reviews.
 
@@ -791,5 +817,7 @@ Ideas, the ones likely to add the most fun first:
 - **Play while a review runs**: from HQ's in-progress block into a one-minute round, and back when it's done.
 - **From your reviews**: rounds made from the claims your own reviews settled (`GET /api/claims` has them).
 - **Dare a friend**: a link that opens the same flight, with your score to beat.
+- **Harder for someone who never misses**: only on free flights and in Rush, or the day's flight wouldn't be the same for
+  everybody. Not by picking what sounds least like its answer: then the opposite of how it sounds is always right.
 - **You've been**: everything Oo has called you, week by week, as a collection to fill (it's kept: `weeks.been`).
 - **Your sky in the app's sky**: the stories you've uncovered shining among the stars behind HQ and the reviews.

@@ -363,6 +363,22 @@ describe("picking a Troolies flight", () => {
     for (const s of stops) if (s.kind === "claim" || s.kind === "fib") expect(left.map((x) => x.id)).toContain(s.id);
     expect(steered(stops, BUILT_IN, "space", how)).toEqual(stops);
   });
+  it("doesn't let you win with one button where a corner has nothing but lies left", () => {
+    for (const topic of TOPIC_IDS) {
+      for (const troo of [true, false]) {
+        // Every story there with the other answer has been met only just now.
+        const met = Object.fromEntries(BUILT_IN.claims.filter((s) => s.topic === topic && s.troo !== troo).map((s) => [s.id, { n: 1, ok: 1, last: "2027-02-01" }]));
+        for (let n = 1; n < 8; n++) {
+          const how = { met, month: 2, rand: seeded(n), today: "2027-02-01" };
+          const stops = steered(freeFlight(BUILT_IN, how), BUILT_IN, topic, how);
+          const claims = stops.filter((s): s is Claim => s.kind === "claim");
+          if (claims.length >= 3) expect(new Set(claims.map((s) => s.troo)).size, `${topic} ${troo} ${n}`).toBe(2);
+          expect(new Set(stops.map((s) => s.id)).size).toBe(stops.length);
+          expect(steered(stops, BUILT_IN, topic, how)).toEqual(stops);
+        }
+      }
+    }
+  });
   it("brings what a corner says is new there, whatever kind it is", () => {
     const month = 4;
     for (const topic of TOPIC_IDS) {

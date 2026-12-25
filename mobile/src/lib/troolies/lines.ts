@@ -82,13 +82,16 @@ export const LINES = {
   twice: ["All three. Both rounds are yours.", "All three. Same planet, same winner.", "All three. You were listening!", "All three. It came back for nothing."],
   wonBack: ["All three. It doesn’t get away twice.", "All three. Now that’s a comeback.", "All three. It never saw you coming."],
   sure: ["Took the sure thing. Boom.", "No need to be greedy. Boom.", "A bomb in the hand. Boom."],
-  dud: ["One too many: the bomb was a dud. You keep", "So close. The bomb fizzled out. You keep", "Pfft went the bomb. You keep"],
+  dud: ["The bomb was a dud. Two right still pay", "The bomb fizzled out. Two right still pay", "Pfft went the bomb. Two right still pay"],
   loose: ["It got away. Its true story didn’t.", "It’s out there. But now you know its story.", "Gone. It left its true story behind."],
   saved: ["Down to your last throw. What a save.", "One chance left, and you took it."],
   late: ["Cracked it at the last second.", "Made it wait. Cracked it anyway."],
 } as const satisfies Record<string, readonly string[]>;
 
 export type LineKind = keyof typeof LINES;
+
+/** What goes before a Big One's name where it's promised: one you've met is back for its second round, and one can be from this week's news. */
+export const billing = (b: { first?: unknown; fresh?: boolean }): string => (b.first ? "It’s back: " : b.fresh ? "Big news: " : "The Big One: ");
 
 const turns = new Map<LineKind, number>();
 

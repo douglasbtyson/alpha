@@ -12,7 +12,7 @@ import { rankOf, streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas, flightText } from "../../lib/troolies/share";
 import { TOPICS } from "../../lib/troolies/tricks";
 import { asSentence, headlineOf, type Story, type Topic, type Trick } from "../../lib/troolies/types";
-import { bestOn } from "../../lib/troolies/week";
+import { IN_A_ROW, bestOn, perfectRun } from "../../lib/troolies/week";
 import { ACT } from "./Act";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
@@ -102,6 +102,7 @@ export function Landing({
   // Your best, of all your flights, and on this day's planet: there's more to win on some than on others.
   const best = total > before.best.flight && before.flights > 0;
   const there = run.mode === "daily" ? bestOn(before.days, run.day) : 0;
+  const unbroken = run.mode === "daily" && flawless ? perfectRun(before.days, run.day) + 1 : 0;
   const day = dayNamed(planetOf(run.day));
   const record = best || (there > 0 && total > there);
   const was = rankOf(before.points);
@@ -164,15 +165,17 @@ export function Landing({
     ? { text: `New rank: ${now.name}!`, gold: true }
     : before.flights === 0
       ? { text: "That’s the score to beat.", gold: false }
-      : record
-        ? { text: best ? "Your best flight yet!" : `Your best ${day} yet!`, gold: true }
-        : flawless && !again
-          ? { text: before.perfects ? `Your ${nthOf(before.perfects + 1)} perfect flight.` : "Your first perfect flight!", gold: true }
-          : short === 0
-            ? { text: `Level with ${yours}.`, gold: false }
-            : short <= mark * CLOSE
-              ? { text: `So close: ${commas(short)} short of ${yours}.`, gold: false }
-              : null;
+      : unbroken >= IN_A_ROW
+        ? { text: `${unbroken} perfect flights in a row!`, gold: true }
+        : record
+          ? { text: best ? "Your best flight yet!" : `Your best ${day} yet!`, gold: true }
+          : flawless && !again
+            ? { text: before.perfects ? `Your ${nthOf(before.perfects + 1)} perfect flight.` : "Your first perfect flight!", gold: true }
+            : short === 0
+              ? { text: `Level with ${yours}.`, gold: false }
+              : short <= mark * CLOSE
+                ? { text: `So close: ${commas(short)} short of ${yours}.`, gold: false }
+                : null;
   const more3 = nth >= MORE_FROM;
   const plate = coming ? (l.small ? COMING_H.small : COMING_H.tall) + 16 : 0;
   const frame = useRef<HostInstance>(null);
@@ -263,7 +266,7 @@ export function Landing({
       </Animated.View>
       {coming ? (
         <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 24, width: wide, top: l.next.y - plate, opacity: more, transform: [{ translateY: from01(more, 30, 0) }] }}>
-          <Coming {...coming} streak={streak} small={l.small} />
+          <Coming {...coming} streak={streak} small={l.small} width={wide} />
         </Animated.View>
       ) : null}
       <View style={{ position: "absolute", left: l.left + 24, width: wide, top: l.next.y, flexDirection: "row", gap: 12 }}>

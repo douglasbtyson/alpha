@@ -8,6 +8,7 @@ import { EGGS_FROM, comingUp, dailyFlight, dayAfter, dayOf, fliesOn, firstFlight
 import { canRush, startRun, tipsFor, type Mode, type Run, type RushRun } from "../../lib/troolies/game";
 import { afterHunt, lineUp, type LineUp } from "../../lib/troolies/hunt";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
+import { billing } from "../../lib/troolies/lines";
 import { dressed, type LookId } from "../../lib/troolies/looks";
 import { afterFlight, afterRush, afterStop, givenUp, landLeft, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
 import { currentProgress, keepProgress, loadProgress, useProgress } from "../../lib/troolies/store";
@@ -161,7 +162,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   const coming = (flown: string): Next => {
     const day = nextFlight(flown, today);
     const end = endOf(day);
-    return { planet: planetOf(day), boss: end && `${end.first ? "Round two: " : end.fresh ? "Big news: " : ""}${end.title}`, today: day === today };
+    return { planet: planetOf(day), boss: end && `${end.first || end.fresh ? billing(end) : ""}${end.title}`, today: day === today };
   };
   /** What picks the stories, wherever you go between the days' flights. */
   const how = () => ({ met: currentProgress().met, month, rand: Math.random, soon: soon(), today });
