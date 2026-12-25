@@ -52,6 +52,11 @@ describe("Troolies' stories from the server", () => {
     expect(read.trios[0]!.setup).toHaveLength(TROOLIES_LIMITS.setup);
   });
 
+  it("hears when a lie was the writer's own, and never says so of a true one", () => {
+    const got = parseFresh({ claims: [bare("a", { troo: false, trick: "madeup", ours: true }), bare("b", { ours: true }), bare("c", { troo: false, trick: "old" })], trios: [trio("d", { ours: true }), trio("e")] });
+    expect([...got.claims, ...got.trios].map((s) => s.ours)).toEqual([true, undefined, undefined, true, undefined]);
+  });
+
   it("sets its lines with a typesetter's quotes", () => {
     expect(curly(`"Wait," she said, "that's the '80s one."`)).toBe("“Wait,” she said, “that’s the ’80s one.”");
     expect(curly(`He called it "the 'good' one" (it's "fine").`)).toBe("He called it “the ‘good’ one” (it’s “fine”).");

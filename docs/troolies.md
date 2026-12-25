@@ -371,6 +371,8 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
   punch line, that a lie gets the same odd details as a true one, that the emoji never shows the ending, and
   to give each of a trio's true statements its own `note`, and a trio about something people may have missed a
   line that says what it is (checked like the rest; one that doesn't hold up is left out, and the round stays).
+  It's also told that a gut feeling shouldn't win, so some lies are as wild as the wildest true ones; a lie it
+  wrote itself comes marked (`ours`), and the game owns up to it on the card.
 - **What it costs**: up to about 12 cents a look-up, nearly all of it searches (a cent each, at most 5
   and then 7), at most once every `TROONOOZ_TROOLIES_HOURS` (20; `0` turns it off), and only while
   someone plays: when the game is opened, and when HQ is opened within three days of a game. One

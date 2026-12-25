@@ -47,7 +47,7 @@ export function parseFresh(data: unknown): Fresh {
       const say = line(r.say, 110);
       if (!base || !say || typeof r.troo !== "boolean") return null;
       const trick = one<Trick>(r.trick, TRICK_IDS);
-      return { ...base, kind: "claim", say, troo: r.troo, level: level(r.level), ...(trick && !r.troo ? { trick } : {}) };
+      return { ...base, kind: "claim", say, troo: r.troo, level: level(r.level), ...(trick && !r.troo ? { trick } : {}), ...(r.ours === true && !r.troo ? { ours: true } : {}) };
     }),
     trios: each<Trio>(d.trios, (r) => {
       const base = told(r);
@@ -56,7 +56,7 @@ export function parseFresh(data: unknown): Fresh {
       const says = said.map((s) => ({ text: line(s?.text, 90), lie: s?.lie === true, note: s?.lie === true ? null : line(s?.note, 72) }));
       if (!base || !title || says.length !== 3 || says.some((s) => !s.text) || says.filter((s) => s.lie).length !== 1) return null;
       const setup = line(r.setup, 56);
-      return { ...base, kind: "trio", title, ...(setup ? { setup } : {}), says: says.map((s) => ({ text: s.text!, ...(s.lie ? { lie: true } : {}), ...(s.note ? { note: s.note } : {}) })), trick: one<Trick>(r.trick, TRICK_IDS) ?? "madeup", level: level(r.level) };
+      return { ...base, kind: "trio", title, ...(setup ? { setup } : {}), says: says.map((s) => ({ text: s.text!, ...(s.lie ? { lie: true } : {}), ...(s.note ? { note: s.note } : {}) })), trick: one<Trick>(r.trick, TRICK_IDS) ?? "madeup", ...(r.ours === true ? { ours: true } : {}), level: level(r.level) };
     }),
   };
 }

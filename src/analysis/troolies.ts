@@ -69,6 +69,8 @@ export interface WeekClaim extends WeekStory {
   say: string;
   troo: boolean;
   trick?: (typeof TRICKS)[number];
+  /** A lie written for the round, not something people say: the game owns up to it. */
+  ours?: true;
 }
 
 /** Pop the Lie: two true statements and one lie about the same story. */
@@ -79,6 +81,8 @@ export interface WeekTrio extends WeekStory {
   /** `note`: what's behind a true one, in a few words. */
   says: { text: string; lie?: true; note?: string }[];
   trick: (typeof TRICKS)[number];
+  /** Its lie was written for the round, not something people say. */
+  ours?: true;
 }
 
 export interface Week {
@@ -106,10 +110,13 @@ const trick = z
     "How the lie fools people. old: real, but from another time. swapped: a real picture with the wrong story. ai: made with AI. joke: a joke or satire taken for news. half: true, minus the part that changes everything. numbers: bent numbers. quote: they never said it. madeup: invented. stretched: a grain of truth that grew. scam: bait for your money or data.",
   );
 
+const invented = z.boolean().nullish().describe("Only for a lie: true when you wrote it for the round, false when people really said or shared it. The game owns up to the ones it made up.");
+
 const ClaimInput = z.object({
   say: z.string().describe('The statement, true or false exactly as worded: one plain full sentence under 90 characters, said the way people say it, with no hint of the answer (no "supposedly", "claims", "myth", "fake").'),
   troo: z.boolean().describe("true when the statement is true as worded, false when it's false."),
   trick: trick.nullable().describe("Only for a false statement: how it fools people. null for a true one."),
+  invented,
   punch,
   story,
   emoji,
@@ -132,6 +139,7 @@ const TrioInput = z.object({
     )
     .describe("Exactly three: two true, one a lie, all sounding equally wild. The lie in a different place each time."),
   trick,
+  invented,
   punch,
   story,
   emoji,
@@ -161,7 +169,7 @@ Two finished rounds, to show the voice:
 Rules:
 - Clean answers. Every statement is plainly true or plainly false as worded. If a fair-minded fact-checker would say "partly", reword it or drop it. No trick wording: nobody should lose because of one sneaky word.
 - Each statement makes sense to someone who hasn't read the news: say who or what, and where, in it.
-- The best true ones sound made up. The best lies are ones most people would believe. About half and half.
+- About half true, half lies, and never the way a gut feeling would have it. If everything that sounds nuts is true and everything people have heard is a lie, players stop thinking. So some lies are as wild as the wildest true ones (take true odd news and get the best part wrong: "The raccoon was charged with burglary"), and some true ones are the plain truth behind something most people get wrong. A lie you wrote yourself is fine, as long as you say so (invented) and it could never be taken for an accusation.
 - Leave out ${KEEP_OUT}. Public figures only for light things.
 - The words don't give the answer away: a lie gets the same odd, exact details as a true one, and "first", "only" and "officially" don't turn up only in lies.
 - Kind: never make fun of people who believed it. Most of us did.
@@ -277,7 +285,7 @@ export function cleanWeek(input: unknown, ledger: Pick<UrlLedger, "has">, day: s
   for (const r of each(lists.claims, ClaimInput)) {
     const say = fit(r.say, TROOLIES_LIMITS.say);
     const base = say ? told(r, say) : null;
-    if (base && say) claims.push({ ...base, say, troo: r.troo, ...(r.troo ? {} : { trick: r.trick ?? "madeup" }) });
+    if (base && say) claims.push({ ...base, say, troo: r.troo, ...(r.troo ? {} : { trick: r.trick ?? "madeup", ...(r.invented ? { ours: true as const } : {}) }) });
   }
   const trios: WeekTrio[] = [];
   for (const r of each(lists.trios, TrioInput)) {
@@ -286,7 +294,7 @@ export function cleanWeek(input: unknown, ledger: Pick<UrlLedger, "has">, day: s
     if (!title || says.length !== 3 || says.some((s) => !s.text) || says.filter((s) => s.lie).length !== 1) continue;
     const base = told(r, title);
     const setup = fit(r.setup ?? "", TROOLIES_LIMITS.setup);
-    if (base) trios.push({ ...base, title, ...(setup ? { setup } : {}), says: says.map((s) => ({ text: s.text!, ...(s.lie ? { lie: true as const } : {}), ...(s.note ? { note: s.note } : {}) })), trick: r.trick });
+    if (base) trios.push({ ...base, title, ...(setup ? { setup } : {}), says: says.map((s) => ({ text: s.text!, ...(s.lie ? { lie: true as const } : {}), ...(s.note ? { note: s.note } : {}) })), trick: r.trick, ...(r.invented ? { ours: true as const } : {}) });
   }
   return { claims, trios };
 }

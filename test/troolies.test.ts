@@ -119,6 +119,14 @@ describe("Troolies' stories of the week", () => {
     expect(week.trios[0]).toMatchObject({ title: "The runaway kangaroo", trick: "stretched", says: [{ text: "It got out of its pen on a farm in Ohio." }, { text: "It boarded a city bus by itself.", lie: true }, { text: "Police caught it with a bag of apples." }] });
   });
 
+  it("owns up to a lie it wrote itself, and to nothing else", () => {
+    const week = cleanWeek({ claims: [claim({ invented: true }), lie({ invented: true })], trios: [trio({ invented: true })] }, ledger, "2026-12-24");
+    expect(week.claims.map((c) => c.ours)).toEqual([undefined, true]);
+    expect(week.trios[0]!.ours).toBe(true);
+    const said = cleanWeek({ claims: [lie({ invented: false }), lie({ say: "Fish can tell when the ground will shake.", invented: null })], trios: [trio()] }, ledger, "2026-12-24");
+    expect([...said.claims, ...said.trios].map((s) => "ours" in s)).toEqual([false, false, false]);
+  });
+
   it("keeps what's behind the two true ones, never a note on the lie, and drops one too long without its round", () => {
     const noted = (notes: (string | null | undefined)[]) => ({ statements: trio().statements.map((s, i) => ({ ...s, ...(notes[i] === undefined ? {} : { note: notes[i] }) })) });
     const says = (notes: (string | null | undefined)[]) => cleanWeek({ trios: [trio(noted(notes))] }, ledger, "2026-12-24").trios[0]!.says.map((s) => s.note);
