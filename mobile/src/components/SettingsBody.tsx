@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View, type ScrollViewInstance } from "react-native";
 import { DoubleTapCard } from "./DoubleTapCard";
 import { PeopleCard } from "./PeopleCard";
+import { Fence } from "./troolies/Fence";
 import { TrooliesCard } from "./troolies/TrooliesCard";
 import { UpdatesCard } from "./UpdatesCard";
 import { Body, Button, Card, LinkLine, SectionLabel } from "./ui";
@@ -137,7 +138,9 @@ export function SettingsBody() {
         {server ? serverCard : null}
 
         {/* The game, at the very bottom (the owner asked in December 2026 for it to be reached from here for now). */}
-        <TrooliesCard style={styles.game} />
+        <Fence>
+          <TrooliesCard style={styles.game} />
+        </Fence>
 
         <View style={styles.footer}>
           <Text style={{ color: c.text3, fontSize: 13 }}>troonooz {Constants.expoConfig?.version ?? ""}. AI can be wrong: check the cited sources.</Text>

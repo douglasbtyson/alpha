@@ -143,7 +143,7 @@ export function anyRoute(rand: () => number): readonly StopKind[] {
   const [first, ...rest] = ROUTE;
   for (let i = 0; i < 9; i++) {
     const middle = shuffled(rest.slice(0, -1), rand);
-    if (middle[0] !== first || middle[1] !== first) return [first!, ...middle, ROUTE.at(-1)!];
+    if (middle[0] !== first || middle[1] !== first) return [first!, ...middle, ROUTE[ROUTE.length - 1]!];
   }
   return ROUTE;
 }
@@ -312,7 +312,7 @@ export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims"
   const warps = turn(deck.warps, "warp");
   const bosses = turn(deck.bosses, "boss").map((s) => roundOf(s, times(s)));
   const bigNews = fresh?.bosses.find((s) => isNew(s, met, day) && (!s.found || s.found < day));
-  if (bigNews && bosses.length && !bosses.at(-1)!.months) bosses[bosses.length - 1] = bigNews;
+  if (bigNews && bosses.length && !bosses[bosses.length - 1]!.months) bosses[bosses.length - 1] = bigNews;
   const others = [...claims, ...fibs, ...trios, ...warps, ...bosses];
   const guesses = turn(deck.guesses, "guess", undefined, apartFrom(others));
   return routed(

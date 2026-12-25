@@ -132,7 +132,7 @@ export function Home({
   // (The round for a room full of people comes once you've flown: the first time there's enough here.)
   const company = progress.flights > 0;
   // What today ends on is why to fly it: from the second flight on, by when "The Big One" means something.
-  const end = daily.at(-1);
+  const end = daily[daily.length - 1];
   const boss = progress.flights && !done && !open && end?.kind === "boss" ? end : null;
   // (A small screen has room for it, or for what's different about the planet, and that's told on the way there too.)
   const both = boss !== null && l.h > 740;

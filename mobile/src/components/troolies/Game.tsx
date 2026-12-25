@@ -11,6 +11,7 @@ import { layoutFor, type Frame } from "../../lib/troolies/layout";
 import { billing } from "../../lib/troolies/lines";
 import { dressed, type LookId } from "../../lib/troolies/looks";
 import { afterFlight, afterRush, afterStop, givenUp, landLeft, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
+import { nowAt } from "../../lib/troolies/snag";
 import { currentProgress, keepProgress, loadProgress, useProgress } from "../../lib/troolies/store";
 import { useToday } from "../../lib/troolies/useToday";
 import { dealTable, heardAtATable, withHeard } from "../../lib/troolies/table";
@@ -90,6 +91,9 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
     Animated.spring(shake, { toValue: 0, friction: 3.2, tension: 260, useNativeDriver: true }).start();
   };
 
+  // (Told with it, if something here fails.)
+  nowAt(place.name);
+
   const moodOf = (p: Place): Mood => (p.name === "flight" ? (p.run.stops[p.run.at]?.kind ?? "landing") : p.name === "hunt" ? "trio" : p.name === "where" ? "sky" : p.name === "week" ? "looks" : p.name);
   /** Flies on to another place: what's here rushes past, and the next comes out of the distance. */
   const busy = useRef(false);
@@ -153,7 +157,8 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
     // (Dealing a flight is some work, and this is asked each time the screen is drawn.)
     const key = [day, ...bosses.map((s) => s.id)].join();
     if (!ends.has(key)) {
-      const end = dailyFlight(BUILT_IN, day, { claims: [], trios: [], bosses }, currentProgress().met).at(-1);
+      const flight = dailyFlight(BUILT_IN, day, { claims: [], trios: [], bosses }, currentProgress().met);
+      const end = flight[flight.length - 1];
       ends.set(key, end?.kind === "boss" ? end : null);
     }
     return ends.get(key)!;

@@ -9,6 +9,7 @@ import type { Layout } from "../../lib/troolies/layout";
 import { nextOf, voiceOf } from "../../lib/troolies/lines";
 import { newLooks } from "../../lib/troolies/looks";
 import { commas } from "../../lib/troolies/share";
+import { nowAt } from "../../lib/troolies/snag";
 import { currentProgress } from "../../lib/troolies/store";
 import { TOPICS } from "../../lib/troolies/tricks";
 import type { StopKind, Story, Trick } from "../../lib/troolies/types";
@@ -167,6 +168,7 @@ export function Flight({
   }, [run.at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const story = run.stops[run.at];
+  if (story) nowAt(`${story.kind} ${story.id}`);
   // The real pictures of this story and the next, looked up while the question is on.
   useWantPhotos(run.stops.slice(run.at, run.at + 2));
   // Whether it's a rematch, and when it got you ("on Dec 28"): settled as you get here, before your answer changes what's kept.

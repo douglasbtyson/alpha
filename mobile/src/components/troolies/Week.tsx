@@ -182,7 +182,7 @@ export function Week({ l, still, told, story, met, onTold, onHome }: { l: Layout
           YOUR WEEK
         </Text>
         <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: 13.5, marginTop: 2 }}>
-          {`${dayInText(days[0]!.day)} to ${dayInText(days.at(-1)!.day)}`}
+          {`${dayInText(days[0]!.day)} to ${dayInText(days[days.length - 1]!.day)}`}
         </Text>
       </View>
       {step > 2 ? (

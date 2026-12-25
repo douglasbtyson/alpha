@@ -582,6 +582,12 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 - **The day's flight is never spoiled**: Free Flight and Rush stay away from the stories in the next
   seven days' flights (`comingUp`). It's the same for everyone with the same stories, and it flies once: after
   that, a tap on its planet shows the landing again.
+- **A failure stays inside it.** Whatever goes wrong in the game closes the game, never the app: `Fence.tsx`
+  leaves out what can't be drawn, and `guard` (`snag.ts`) takes the errors nobody caught (in a tap, a
+  timer, at the end of an animation) while the game is on screen; on an iPhone those close the whole app.
+  Its card in Settings then says "Something broke. Your stars didn't." with a line to send Claude: where in
+  the game it was, the story's id included, and the error. Opened again, it starts afresh. An iPhone's own
+  crash (a native one, a style iOS refuses) can't be caught this way.
 - **The app around it is untouched.** While the game is closed nothing is drawn or running, and the 3D
   tree, HQ and the sky are exactly as they were. The game never uses native 3D transforms (they stop
   nearby text being drawn on iOS): everything is placed with the math in `space.ts` and drawn flat, on
@@ -617,6 +623,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `space.ts` | The 3D math: the stars, the flick, the tunnel of years, the globe, things bursting |
 | `layout.ts` | Where everything goes on a screen: the whole of an iPhone's, and on an iPad a page as wide as a phone and as tall as the largest one (`PAGE`), in the middle of the sky |
 | `panel.ts`, `useOpen.ts` | Whether the game is open, from anywhere in the app: `openTroolies()`, `closeTroolies()`, `trooliesOpen()` |
+| `snag.ts` | What happens when something in the game fails |
 | `looks.ts` | What Oo can wear, and what earns it |
 | `lines.ts`, `landings.ts`, `taglines.ts` | What's stamped and said after an answer; what's said as you land; the small joke under the title, a new one each visit (a day's first says how the day got its name) |
 | `share.ts`, `quotes.ts` | What's shared; typeset quotes |
@@ -627,6 +634,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | --- | --- |
 | `TrooliesCard.tsx` | The way in, at the bottom of Settings (`SettingsBody.tsx`). `troonooz://troolies` opens it too |
 | `WithTroolies.tsx` | Flying in through the app and back out of it, around everything (`_layout.tsx`) |
+| `Fence.tsx` | Keeps a failure of the game's inside the game |
 | `Game.tsx` | The game: one sky and the places in it |
 | `Home.tsx`, `Planet.tsx`, `Title.tsx`, `RankBar.tsx`, `Coming.tsx` | The title screen, and tomorrow's flight on it |
 | `Flight.tsx`, `Hud.tsx`, `Act.tsx` | A flight, the row at its top, and how a place arrives and passes |

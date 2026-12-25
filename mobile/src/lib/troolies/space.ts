@@ -264,12 +264,12 @@ export function outOfStep(phase: number, at: readonly number[], values: readonly
   }
   // From its end straight to its start again.
   if (p > 2 * eps) {
-    points.push([seam - eps, values.at(-1)!], [seam, values[0]!]);
+    points.push([seam - eps, values[values.length - 1]!], [seam, values[0]!]);
     for (const [i, u] of at.entries()) {
       const t = u + seam;
       if (t > seam + eps && t < 1 - eps) points.push([t, values[i]!]);
     }
     points.push([1, along(p)]);
-  } else points.push([1, values.at(-1)!]);
+  } else points.push([1, values[values.length - 1]!]);
   return { inputRange: points.map(([t]) => t), outputRange: points.map(([, v]) => v) };
 }

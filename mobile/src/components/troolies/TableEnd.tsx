@@ -117,7 +117,7 @@ export function Crowned({ l, still, hats, all, onAgain, onHome }: { l: Layout; s
   const ooY = top + 26 + eye * up + (s ? 26 : 36);
   const apart = Math.min((l.cw - 30) / many, ooWidth(eye) * 1.45);
   const own = kings.map((i) => hats[i]!.name.toUpperCase());
-  const names = many === 1 ? `THE ${own[0]}` : many === hats.length && many > 2 ? "ALL OF YOU" : many > 3 ? `A ${["FOUR", "FIVE", "SIX", "SEVEN"][many - 4]}-WAY TIE` : `${own.slice(0, -1).join(", ")} & ${own.at(-1)}`;
+  const names = many === 1 ? `THE ${own[0]}` : many === hats.length && many > 2 ? "ALL OF YOU" : many > 3 ? `A ${["FOUR", "FIVE", "SIX", "SEVEN"][many - 4]}-WAY TIE` : `${own.slice(0, -1).join(", ")} & ${own[own.length - 1]}`;
   const nameY = ooY + eye * 1.34;
   const nameSize = Math.min(s ? 34 : 44, (l.cw - 40) / wordWidth(names));
   const best = all[kings[0]!]!;

@@ -8,9 +8,11 @@ import { useSettings } from "../../lib/settings";
 import { setGameSounds } from "../../lib/sound";
 import { sampled } from "../../lib/travel";
 import { FLY, appOpacity, appScale, closeTroolies, closesOn, gameOpacity, outAt, wayOut } from "../../lib/troolies/panel";
+import { fell, guard } from "../../lib/troolies/snag";
 import { useFresh } from "../../lib/troolies/useFresh";
 import { useTrooliesOpen } from "../../lib/troolies/useOpen";
 import { feel } from "./feel";
+import { Fence } from "./Fence";
 import { Game } from "./Game";
 
 /**
@@ -72,6 +74,9 @@ export function WithTroolies({ children }: { children: ReactNode }) {
     };
   }, [open, reduceMotion, t]);
 
+  // While any of it is on screen, what goes wrong in it closes the game, never the app. (Not while it's being worked on: the errors are for reading then.)
+  useEffect(() => (shown && !__DEV__ ? guard() : undefined), [shown]);
+
   const openedOn = useRef(path);
   useEffect(() => {
     if (open && closesOn(openedOn.current, path)) closeTroolies(false);
@@ -118,16 +123,18 @@ export function WithTroolies({ children }: { children: ReactNode }) {
               <Animated.View collapsable={false} style={[StyleSheet.absoluteFill, out?.inside]}>
                 {/* Always night in the game, whatever the app's colors. */}
                 {open ? <StatusBar style="light" /> : null}
-                <Game
-                  frame={frame}
-                  still={reduceMotion}
-                  fresh={fresh}
-                  leaving={!open}
-                  onClose={() => {
-                    feel.hop();
-                    closeTroolies();
-                  }}
-                />
+                <Fence open={open} onFall={fell}>
+                  <Game
+                    frame={frame}
+                    still={reduceMotion}
+                    fresh={fresh}
+                    leaving={!open}
+                    onClose={() => {
+                      feel.hop();
+                      closeTroolies();
+                    }}
+                  />
+                </Fence>
                 {/* A review that finishes while you play: its notice, over the game. A tap leaves for it. */}
                 <NewReviewNotice />
               </Animated.View>
