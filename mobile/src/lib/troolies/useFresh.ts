@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { useSettings } from "../settings";
-import { FRESH, NO_FRESH, parseFresh, sameFresh, type Fresh } from "./fresh";
+import { FRESH, NO_FRESH, anyFresh, parseFresh, sameFresh, type Fresh } from "./fresh";
 
 /** This week's stories as last fetched, kept on the iPhone so the game opens with them at once. */
 const KEY = "troonooz.troolies.fresh";
@@ -44,7 +44,7 @@ export function useFresh(open: boolean): Fresh {
         const a = await client.troolies();
         if (mine !== latest) return;
         const got = parseFresh(a.stories);
-        if (got.claims.length + got.trios.length > 0) {
+        if (anyFresh(got)) {
           // While new ones are still being found this isn't the answer yet: closed now, the game asks again when it's next opened.
           const asked = a.finding ? (kept?.asked ?? 0) : Date.now();
           kept = { at: Date.parse(a.found_at ?? "") || Date.now(), asked, fresh: got };

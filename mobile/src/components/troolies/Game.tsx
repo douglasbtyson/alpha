@@ -4,7 +4,7 @@ import { seeded } from "../../lib/stars";
 import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
 import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
 import { planetOf, type PlanetId } from "../../lib/troolies/days";
-import { EGGS_FROM, comingUp, dailyFlight, dayOf, fliesOn, firstFlight, freeFlight, freePlanet, gently, known, monthOf, nextFlight, rushClaims, seedOf, steered, untoldOf, whoseFlight, withRematch, type Untold } from "../../lib/troolies/flight";
+import { EGGS_FROM, comingUp, dailyFlight, dayAfter, dayOf, fliesOn, firstFlight, freeFlight, freePlanet, gently, known, monthOf, nextFlight, rushClaims, seedOf, steered, untoldOf, whoseFlight, withRematch, type Untold } from "../../lib/troolies/flight";
 import { canRush, startRun, tipsFor, type Mode, type Run, type RushRun } from "../../lib/troolies/game";
 import { afterHunt, lineUp, type LineUp } from "../../lib/troolies/hunt";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
@@ -13,7 +13,7 @@ import { afterFlight, afterRush, afterStop, givenUp, landLeft, landedOn, resumed
 import { currentProgress, keepProgress, loadProgress, useProgress } from "../../lib/troolies/store";
 import { useToday } from "../../lib/troolies/useToday";
 import { dealTable, heardAtATable, withHeard } from "../../lib/troolies/table";
-import type { Claim, Story, Topic, Trick } from "../../lib/troolies/types";
+import type { Boss, Claim, Story, Topic, Trick } from "../../lib/troolies/types";
 import { dinnerStory, heard, weekToTell, type Told } from "../../lib/troolies/week";
 import { ACT, Act } from "./Act";
 import type { Next } from "./Coming";
@@ -76,8 +76,10 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   // Today's flight: as it was flown, once it has been. The very first is picked by hand, until any of it has been answered: left partway, it isn't told from its start again another day.
   const begun = progress.flights > 0 || open !== null || openFree !== null || firstFlight(BUILT_IN).some((s) => progress.met[s.id]);
   const daily = useMemo(() => open?.stops ?? landedOn(progress, today, find)?.stops ?? (begun ? withRematch(known(dealtToday, progress.flights), deck, { met: progress.met, day: today, flights: progress.flights }) : firstFlight(BUILT_IN)), [open, begun, progress, today, dealtToday]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** The week's Big Ones still to be flown on a day's flight, today's aside. */
+  const newsAhead = () => fresh.bosses.filter((s) => !currentProgress().met[s.id] && !daily.some((x) => x.id === s.id));
   /** The stories on today's flight, those still ahead on a free one left partway, and the ones coming up, and how soon: a Rush, a free flight or the table doesn't spoil them. */
-  const soon = () => new Map([...comingUp(BUILT_IN, today, currentProgress().met), ...[...daily, ...(openFree?.stops.slice(openFree.at) ?? [])].map((s) => [s.id, 0] as const)]);
+  const soon = () => new Map([...comingUp(BUILT_IN, today, currentProgress().met), ...newsAhead().map((s) => [s.id, 1] as const), ...[...daily, ...(openFree?.stops.slice(openFree.at) ?? [])].map((s) => [s.id, 0] as const)]);
 
   // Everything but the sky shakes when a lie gets through.
   const shake = useRef(new Animated.Value(0)).current;
@@ -143,16 +145,23 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
     const plain = gently(stops);
     return startRun(mode, today, plain, null, tipsFor(plain, null, rand, true), 0);
   };
+  /** The Big One that ends a day's flight still to come: one from the week's news, if there's one left by then. */
+  const ends = useRef(new Map<string, Boss | null>()).current;
+  const endOf = (day: string): Boss | null => {
+    const bosses = newsAhead();
+    // (Dealing a flight is some work, and this is asked each time the screen is drawn.)
+    const key = [day, ...bosses.map((s) => s.id)].join();
+    if (!ends.has(key)) {
+      const end = dailyFlight(BUILT_IN, day, { claims: [], trios: [], bosses }, currentProgress().met).at(-1);
+      ends.set(key, end?.kind === "boss" ? end : null);
+    }
+    return ends.get(key)!;
+  };
   /** The next flight, after the one of `flown`: tomorrow's, or today's when that one landed past midnight. */
-  const ahead = useRef(new Map<string, string | null>()).current;
   const coming = (flown: string): Next => {
     const day = nextFlight(flown, today);
-    // (Dealing a flight is some work, and this is asked each time the screen is drawn.)
-    if (!ahead.has(day)) {
-      const end = dailyFlight(BUILT_IN, day, null, currentProgress().met).at(-1);
-      ahead.set(day, end?.kind === "boss" ? (end.first ? `Round two: ${end.title}` : end.title) : null);
-    }
-    return { planet: planetOf(day), boss: ahead.get(day)!, today: day === today };
+    const end = endOf(day);
+    return { planet: planetOf(day), boss: end && `${end.first ? "Round two: " : end.fresh ? "Big news: " : ""}${end.title}`, today: day === today };
   };
   /** What picks the stories, wherever you go between the days' flights. */
   const how = () => ({ met: currentProgress().met, month, rand: Math.random, soon: soon(), today });
@@ -174,7 +183,9 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   const whose = (story: Story): string | null => {
     // (Too new for a Chicken or Egg, you won't find one on a day's flight yet.)
     const flies = story.kind !== "eggs" || progress.flights >= EGGS_FROM ? fliesOn(BUILT_IN, story.id, today, currentProgress().met) : null;
-    const day = !flown && daily.some((s) => s.id === story.id) ? today : flies;
+    // (Tomorrow's Big One is told on the title screen, so it's told here too.)
+    const next = story.kind === "boss" && endOf(dayAfter(today))?.id === story.id ? dayAfter(today) : null;
+    const day = !flown && daily.some((s) => s.id === story.id) ? today : (next ?? flies);
     return day && whoseFlight(day, today);
   };
   const flyTo = (story: Story) => {

@@ -5,12 +5,15 @@
  * with its own. No React Native imports, so it is unit-tested.
  */
 import { storiesOf } from "./deck";
+import { dayOf } from "./flight";
 import { curly } from "./quotes";
 import { TOPIC_IDS, TRICK_IDS } from "./tricks";
-import type { Claim, Deck, Story, Topic, Trick, Trio } from "./types";
+import type { Boss, BossStep, Claim, Deck, Story, Topic, Trick, Trio } from "./types";
 
-export type Fresh = Pick<Deck, "claims" | "trios">;
-export const NO_FRESH: Fresh = { claims: [], trios: [] };
+/** This week's stories: statements, trios, and Big Ones, the newest of each first. */
+export type Fresh = Pick<Deck, "claims" | "trios" | "bosses">;
+export const NO_FRESH: Fresh = { claims: [], trios: [], bosses: [] };
+export const anyFresh = (f: Fresh): boolean => f.claims.length + f.trios.length + f.bosses.length > 0;
 
 /** How long the week's stories are played for (days), and how often the app asks for new ones (ms). */
 export const FRESH = { days: 9, askMs: 3 * 3600_000, pollMs: 8000, polls: 40 } as const;
@@ -24,13 +27,13 @@ const line = (v: unknown, most: number): string | null => {
 const one = <T extends string>(v: unknown, of: readonly T[]): T | null => (of.includes(v as T) ? (v as T) : null);
 const level = (v: unknown): 1 | 2 | 3 => (v === 1 || v === 3 ? v : 2);
 
-/** What every story needs to be told: missing any of it, the story is left out. */
-function told(d: Record<string, unknown>) {
+/** What every story needs to be told: missing any of it, the story is left out. `most`: how long it may be. */
+function told(d: Record<string, unknown>, most = 220) {
   const src = d.source as Record<string, unknown> | undefined;
   const id = text(d.id, 60);
   const topic = one<Topic>(d.topic, TOPIC_IDS);
   const punch = line(d.punch, 60);
-  const story = line(d.story, 220);
+  const story = line(d.story, most);
   const name = line(src?.name, 40);
   const url = text(src?.url, 600);
   if (!id || !topic || !punch || !story || !name || !url || !/^https:\/\//.test(url)) return null;
@@ -38,9 +41,25 @@ function told(d: Record<string, unknown>) {
   return { id, topic, punch, story, emoji: text(d.emoji, 12) ?? "🛰️", ...(props.length >= 2 ? { props: props.slice(0, 3) } : {}), source: { name, url }, fresh: true as const };
 }
 
+/** A Big One's question, with two answers that fit their buttons, or null. */
+function step(d: Record<string, unknown> | null): BossStep | null {
+  const ask = line(d?.ask, 100);
+  const because = line(d?.because, 140);
+  const [a, b, ...more] = (Array.isArray(d?.options) ? d.options : []).map((o) => line(o, 36));
+  const right = d?.right;
+  return ask && because && a && b && !more.length && (right === 0 || right === 1) ? { ask, options: [a, b], right, because } : null;
+}
+
+/** The day a story was found, on this iPhone's calendar: as it was kept, or from when the server says it was. */
+function foundOn(d: Record<string, unknown>): string | undefined {
+  const day = text(d.found, 10);
+  const at = Date.parse(String(d.added_at));
+  return day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : Number.isNaN(at) ? undefined : dayOf(new Date(at));
+}
+
 /** The week's stories as the server sent them, or as they were kept. Anything that isn't a whole story is left out. */
 export function parseFresh(data: unknown): Fresh {
-  const d = (data && typeof data === "object" ? data : {}) as { claims?: unknown; trios?: unknown };
+  const d = (data && typeof data === "object" ? data : {}) as { claims?: unknown; trios?: unknown; bosses?: unknown };
   const each = <T>(list: unknown, read: (r: Record<string, unknown>) => T | null): T[] => (Array.isArray(list) ? list.map((r) => (r && typeof r === "object" ? read(r as Record<string, unknown>) : null)).filter((s): s is Awaited<T> & T => s !== null) : []);
   return {
     claims: each<Claim>(d.claims, (r) => {
@@ -58,6 +77,15 @@ export function parseFresh(data: unknown): Fresh {
       if (!base || !title || says.length !== 3 || says.some((s) => !s.text) || says.filter((s) => s.lie).length !== 1) return null;
       const setup = line(r.setup, 56);
       return { ...base, kind: "trio", title, ...(setup ? { setup } : {}), says: says.map((s) => ({ text: s.text!, ...(s.lie ? { lie: true } : {}), ...(s.note ? { note: s.note } : {}) })), trick: one<Trick>(r.trick, TRICK_IDS) ?? "madeup", ...(r.ours === true ? { ours: true } : {}), level: level(r.level) };
+    }),
+    bosses: each<Boss>(d.bosses, (r) => {
+      const base = told(r, 280);
+      const title = line(r.title, 40);
+      const intro = line(r.intro, 145);
+      const [one, two, three, ...more] = ((Array.isArray(r.steps) ? r.steps : []) as (Record<string, unknown> | null)[]).map(step);
+      if (!base || !title || !intro || !one || !two || !three || more.length) return null;
+      const found = foundOn(r);
+      return { ...base, kind: "boss", title, intro, steps: [one, two, three], dare: { at: 0, ask: `${intro} ${one.ask}` }, ...(found ? { found } : {}) };
     }),
   };
 }
@@ -95,11 +123,13 @@ export function sameStory(a: Story, b: Story): boolean {
   return shared >= 3 && shared >= mine.size * 0.6;
 }
 
-/** The week's stories without any that the game already tells. */
+/** The week's stories without any that the game already tells, or that one of the week's Big Ones does. */
 export function untold(deck: Deck, fresh: Fresh): Fresh {
   const told = storiesOf(deck);
   const isNew = (s: Story) => !told.some((t) => t.id === s.id || sameStory(s, t));
-  return { claims: fresh.claims.filter(isNew), trios: fresh.trios.filter(isNew) };
+  const bosses = fresh.bosses.filter(isNew);
+  const alone = (s: Story) => isNew(s) && !bosses.some((b) => sameStory(s, b));
+  return { claims: fresh.claims.filter(alone), trios: fresh.trios.filter(alone), bosses };
 }
 
 /** Whether two lots of the week's stories are the same ones, so nothing is worked out again for them. */
@@ -109,14 +139,16 @@ export function sameFresh(a: Fresh, b: Fresh): boolean {
 
 /** The built-in stories with the week's, and the ones from earlier weeks you uncovered (`kept`), which stay in your sky; they aren't this week's anymore, and nothing says they are. */
 export function withFresh(deck: Deck, fresh: Fresh, kept: readonly Story[] = []): Deck {
-  const have = new Set([...deck.claims, ...deck.trios].map((s) => s.id));
+  const have = new Set([...deck.claims, ...deck.trios, ...deck.bosses].map((s) => s.id));
   const add = <T extends Story>(list: readonly T[]): T[] => list.filter((s) => !have.has(s.id) && (have.add(s.id), true));
   const claims = add(fresh.claims);
   const trios = add(fresh.trios);
+  const bosses = add(fresh.bosses);
   const old = add(kept).map(({ fresh: _was, ...s }) => s as Story);
   return {
     ...deck,
     claims: [...deck.claims, ...claims, ...old.filter((s): s is Claim => s.kind === "claim")],
     trios: [...deck.trios, ...trios, ...old.filter((s): s is Trio => s.kind === "trio")],
+    bosses: [...deck.bosses, ...bosses, ...old.filter((s): s is Boss => s.kind === "boss")],
   };
 }

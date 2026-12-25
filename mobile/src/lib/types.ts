@@ -555,7 +555,7 @@ export interface StoryAnswer {
 
 /** This week's stories for Troolies, as the server sends them (read carefully by lib/troolies/fresh.ts). */
 export interface TrooliesAnswer {
-  stories: { claims: unknown[]; trios: unknown[] };
+  stories: { claims: unknown[]; trios: unknown[]; bosses?: unknown[] };
   /** When they were found; null before the first time. */
   found_at: string | null;
   finding: boolean;

@@ -22,13 +22,14 @@ const told = (id: string) => ({ id, emoji: "🦈", topic: "nature" as const, pun
 const claim = (i: number, over: Partial<Claim> = {}): Omit<Claim, "kind"> => ({ ...told(`c${i}`), say: `Claim ${i}.`, troo: i % 2 === 0, level: ((i % 3) + 1) as 1 | 2 | 3, ...(i % 2 ? { trick: "madeup" as const } : {}), ...over });
 const trio = (i: number): Omit<Trio, "kind"> => ({ ...told(`t${i}`), title: `Trio ${i}`, says: [{ text: "a" }, { text: "b", lie: true }, { text: "c" }], trick: "old", level: 2 });
 const many = <T>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
+const boss = (i: number): Omit<Boss, "kind"> => ({ ...told(`b${i}`), title: `Boss ${i}`, intro: "I.", dare: { at: 1, ask: "Which?" }, steps: asks("?"), won: "W.", again: { intro: "Again.", steps: asks("Again?"), punch: "P2.", story: "The rest of it." } });
 const asks = (ask: string) => many(3, () => ({ ask, options: ["x", "y"], right: 1, because: "z" })) as unknown as Boss["steps"];
 const deck: Deck = withKinds({
   claims: [...many(26, (i) => claim(i)), ...many(12, (i) => claim(60 + i, { fib: { say: "One [a] and [b|c] and [d]." } })), claim(90, { months: [12] }), claim(91, { months: [12] }), claim(92, { months: [10] })],
   trios: many(20, trio),
   warps: many(12, (i) => ({ ...told(`w${i}`), say: "When?", year: 1990, from: 1950, to: 2026 })),
   guesses: many(12, (i) => ({ ...told(`g${i}`), say: "How many?", n: 300, unit: "things", from: 1, to: 10_000 })),
-  bosses: many(12, (i) => ({ ...told(`b${i}`), title: `Boss ${i}`, intro: "I.", dare: { at: 1, ask: "Which?" }, steps: asks("?"), won: "W.", again: { intro: "Again.", steps: asks("Again?"), punch: "P2.", story: "The rest of it." } })),
+  bosses: many(12, boss),
 });
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const kindsOf = (stops: readonly { kind: string }[]) => stops.map((s) => s.kind);
@@ -137,8 +138,9 @@ describe("picking a Troolies flight", () => {
     expect(["2026-11-30", "2026-12-01", "2026-12-25", "2026-12-26", "2026-12-31", "2027-01-01"].map(monthOf)).toEqual([11, 12, 12, 1, 1, 1]);
   });
   it("opens with this week's news when there is some, and at most two of its claims", () => {
-    const fresh = withKinds({ claims: many(5, (i) => claim(i, { id: `n${i}`, fresh: true })), trios: [{ ...trio(0), id: "nt", fresh: true }], warps: [], bosses: [] });
+    const fresh = withKinds({ claims: many(5, (i) => claim(i, { id: `n${i}`, fresh: true })), trios: [{ ...trio(0), id: "nt", fresh: true }], warps: [], bosses: [{ ...boss(0), id: "nb", fresh: true }] });
     const f = dailyFlight(deck, "2027-02-01", fresh);
+    expect(f.at(-1)!.id).toBe("nb");
     expect(f.flatMap((s) => (s.kind === "claim" ? [Boolean(s.fresh)] : []))).toEqual([true, true, false]);
     expect(f.find((s) => s.kind === "trio")!.id).toBe("nt");
     expect(kindsOf(f)).toEqual([...ROUTES.moon]);
@@ -283,14 +285,16 @@ describe("picking a Troolies flight", () => {
   });
   it("takes you to a hidden star's story: on this week's flights if it's there, else on a free one with it on board", () => {
     const today = "2027-01-05";
-    const soon = dailyFlight(deck, "2027-01-07").at(-1)!;
+    // (Thor's Day has two Big Ones, and the news only ever takes the last one's place.)
+    const soon = dailyFlight(deck, "2027-01-07").find((s) => s.kind === "boss")!;
     expect(fliesOn(deck, soon.id, today)).toBe("2027-01-07");
+    expect(fliesOn(deck, dailyFlight(deck, "2027-01-07").at(-1)!.id, today)).toBeNull();
     expect(fliesOn(deck, "nope", today)).toBeNull();
     // Not promised: what this week's news may push off a day's flight. Whatever is promised flies, with news or without.
     const later = dailyFlight(deck, "2027-01-07");
     expect(kindsOf(later.slice(0, 3))).toEqual(["claim", "trio", "claim"]);
     expect(later.slice(0, 3).map((x) => fliesOn(deck, x.id, today))).toEqual([null, null, null]);
-    const news = (troo: boolean) => withKinds({ claims: [1, 2].map((i) => claim(900 + i, { troo, fresh: true })), trios: [{ ...trio(900), fresh: true }], warps: [], bosses: [] });
+    const news = (troo: boolean) => withKinds({ claims: [1, 2].map((i) => claim(900 + i, { troo, fresh: true })), trios: [{ ...trio(900), fresh: true }], warps: [], bosses: [{ ...boss(900), fresh: true }] });
     for (const x of storiesOf(deck)) {
       const day = fliesOn(deck, x.id, today);
       if (day) for (const n of [null, news(true), news(false)]) expect(dailyFlight(deck, day, n).map((s) => s.id)).toContain(x.id);

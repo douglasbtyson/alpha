@@ -17,7 +17,7 @@ function lines(s: Story): [string, string, number][] {
   if (s.kind === "trio" && s.setup !== undefined) all.push(["setup", s.setup, 44]);
   if (s.kind === "trio") s.says.forEach((x) => all.push(["statement", x.text, 72], ...(x.note === undefined ? [] : [["note", x.note, 60] as [string, string, number]])));
   if (s.kind === "boss") {
-    all.push(["intro", s.intro, 130], ["question for a friend", s.dare.ask, 150], ["all three", s.won, 42]);
+    all.push(["intro", s.intro, 130], ["question for a friend", s.dare.ask, 150], ["all three", s.won!, 42]);
     for (const x of s.steps) all.push(["question", x.ask, 90], ["option", x.options[0], 34], ["option", x.options[1], 34], ["answer", x.because, 130]);
     if (!s.first) all.push(...lines(secondRound(s)).map(([what, t, most]): [string, string, number] => [`second round's ${what}`, t, most]));
   }
@@ -146,6 +146,7 @@ describe("Troolies' built-in stories", () => {
   it("has nothing in a Big One's second round word for word as it was in the first, nor its answers where they were", () => {
     for (const s of BUILT_IN.bosses) {
       const again = secondRound(s);
+      expect(again.first, s.id).toBe(s);
       const said = (b: typeof s) => [b.intro, b.punch, b.story, ...b.steps.flatMap((x) => [x.ask, x.because])];
       expect(said(again).filter((t) => said(s).includes(t)), s.id).toEqual([]);
       expect(again.steps.map((x) => x.right).join(""), s.id).not.toBe(s.steps.map((x) => x.right).join(""));

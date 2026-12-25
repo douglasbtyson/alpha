@@ -4,13 +4,16 @@
  * that are misunderstood or untrue"; docs/troolies.md). The game comes with stories of its own;
  * these are the ones from the news.
  *
- * It takes two looks, because in a game about truth a wrong answer is the worst thing that could
+ * It takes three looks, because in a game about truth a wrong answer is the worst thing that could
  * happen. First Claude searches the web for what has been going around lately that people get wrong,
  * and for real news that sounds made up, and writes it as rounds: statements that are true or false
- * (Troo or Lie), and stories told in two true statements and a lie (Pop the Lie). A round is kept
- * only when the page that settles it really came up in the searches. Then a second Claude is given
- * nothing but the statements, without the answers, and looks each one up for itself. Only a round
- * both agree on, and that the second finds fit for a light game for all ages, gets into the game.
+ * (Troo or Lie), stories told in two true statements and a lie (Pop the Lie), and every other day one
+ * story told in three questions, for the end of a flight (a Big One). A round is kept only when the
+ * page that settles it really came up in the searches. Then a second Claude is given nothing but the
+ * statements and the questions, without the answers, and looks each one up for itself: only a round
+ * both agree on, and that the second finds fit for a light game for all ages, goes on. A third reads
+ * what the game tells once a round is answered against the page it rests on, and a round with a line
+ * that page doesn't bear out is left out too.
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
@@ -28,12 +31,17 @@ export const TROOLIES_LIMITS = {
   /** How many of each one look-up asks for: some won't get past the second look. */
   claims: 7,
   trios: 2,
-  /** Web searches each look may make (about a cent each), and pages it may open (a fraction of a cent). */
+  /** And how many beside a Big One, which takes as much looking up as three of them. */
+  withBoss: { claims: 5, trios: 1 },
+  /** Web searches each of the first two looks may make (about a cent each), and pages it may open (a fraction of a cent). */
   searches: 5,
   checkSearches: 7,
   fetches: 5,
-  /** The most of a page either look reads. */
+  /** The most of a page either of them reads. */
   pageTokens: 8000,
+  /** The third look only opens pages, and reads less of each. */
+  proofFetches: 7,
+  proofTokens: 5000,
   maxTokens: 16000,
   /** The longest each line may be for the game's screens. A longer one leaves the round out: cut short, it could say something else. */
   say: 100,
@@ -44,6 +52,13 @@ export const TROOLIES_LIMITS = {
   text: 82,
   note: 64,
   sourceName: 36,
+  /** A Big One's own lines: what sets it up, a question, an answer (which goes on a small button) and its longest word, what's said after, and how it all turned out. */
+  intro: 130,
+  ask: 90,
+  option: 33,
+  word: 13,
+  because: 130,
+  bossStory: 230,
 } as const;
 
 /** How a story that isn't true fools people, as the game names it (mobile/src/lib/troolies/tricks.ts). */
@@ -87,13 +102,26 @@ export interface WeekTrio extends WeekStory {
   ours?: true;
 }
 
+/** A Big One: one story in three questions, each with two answers. */
+export interface WeekBoss extends Omit<WeekStory, "level"> {
+  title: string;
+  /** What sets it up, all of it true. */
+  intro: string;
+  /** `because`: what's said once it's answered. */
+  steps: { ask: string; options: [string, string]; right: 0 | 1; because: string }[];
+}
+
 export interface Week {
   claims: WeekClaim[];
   trios: WeekTrio[];
+  bosses: WeekBoss[];
 }
+
+export const NO_WEEK: Week = { claims: [], trios: [], bosses: [] };
 
 export const TROOLIES_TOOL = "list_rounds";
 export const CHECK_TOOL = "give_verdicts";
+export const PROOF_TOOL = "give_readings";
 
 const emoji = z.string().describe('One emoji that pictures what it\'s about, never how it ends (no 🚫, and no 🤖 on a video that turns out to be AI\'s): "🦝", "🚀". Just the emoji.');
 const props = z
@@ -157,12 +185,35 @@ const TrioInput = z.object({
   source_url: sourceUrl,
 });
 
+const BigOneInput = z.object({
+  title: z.string().describe('What it\'s about, under 30 characters, like the title of a chapter, with no hint of how it ends: "The great wolf hunt".'),
+  intro: z.string().describe("What sets it up for someone who hasn't heard of it, under 125 characters: who or what, where and when, in plain facts that are all true."),
+  questions: z
+    .array(
+      z.object({
+        ask: z.string().describe("The question, under 85 characters."),
+        right: z.string().describe("The right answer, under 32 characters, with no word over 12 letters: it goes on a small button."),
+        wrong: z.string().describe("The wrong answer, about as long, and just as easy to believe."),
+        because: z.string().describe("What's said once it's answered, under 125 characters: why that's so, with one detail worth telling."),
+      }),
+    )
+    .describe("Exactly three, in the order they're asked."),
+  punch,
+  story: z.string().describe("How it all turned out, in one or two short sentences under 220 characters, with something the three answers haven't said yet."),
+  emoji,
+  props,
+  topic,
+  source_name: sourceName,
+  source_url: sourceUrl,
+});
+
 const WeekInput = z.object({
   claims: z.array(ClaimInput).describe("Troo or Lie rounds: about half true, half lies."),
   trios: z.array(TrioInput).describe("Pop the Lie rounds."),
 });
+const WeekWithBossInput = WeekInput.extend({ big_one: BigOneInput.nullish().describe("The Big One, or null when no story this week is worth it.") });
 
-/** What the game stays away from (the owner can widen it: docs/troolies.md). Both looks are told. */
+/** What the game stays away from (the owner can widen it: docs/troolies.md). The first two looks are told. */
 const KEEP_OUT =
   "party politics, elections, wars, immigration, religion, abortion, guns, anyone's death or injury, victims of crimes or disasters, sex, drugs, medical advice, private people's names, and anything that mocks a group or a place";
 
@@ -189,29 +240,65 @@ export const CHECK_SYSTEM = `You are a careful fact-checker. You're given short 
 
 Rules:
 - "true" or "false" only when it is plainly so, exactly as worded, and a trustworthy page settles it.
+- Some are questions with two answers instead. Say "first" or "second" only when that answer is plainly right and the other one plainly wrong. Questions about one story come in order, after the line that sets it up.
 - "unclear" whenever a fair-minded fact-checker would say "partly", when it depends on how you read it, when trustworthy sources disagree, or when you can't find what settles it. An "unclear" costs nothing. A wrong verdict is the worst thing that can happen, so never guess, and never go by how likely it sounds.
 - Pay attention to every detail in the statement: the place, the number, the name, the year. One wrong detail makes it false.
 - Several statements can be about one story: judge each by itself.
 - Also say whether each fits the game: it doesn't if it's about ${KEEP_OUT}.
-- Search for several statements at once where you can, starting with the ones that are easiest to get wrong. Then call the tool once, with a verdict for every statement. Don't write anything else.`;
+- Search for several statements at once where you can, starting with the ones that are easiest to get wrong. Then call the tool once, with a verdict for every one. Don't write anything else.`;
 
-/** What to look for: this week's rounds, none of them about something the game has had lately (`have`). */
-export function trooliesInstruction(today: string, have: readonly string[] = []): string {
+export const PROOF_SYSTEM = `You are the last reader of lines that go into a light-hearted game about what's true and what isn't. Each line is told to the players as the truth once a round is over, so each has to be. You're given the lines and the page each rests on. Open the pages, and read whether they bear the lines out.
+
+Rules:
+- "yes": the page says so, or it plainly follows from what it says. A joke or a turn of phrase is fine, as long as nothing the line says about the story is wrong.
+- "no": the page says otherwise, or the line adds something the page doesn't have: a name, a number, a place, a reason, a quote. One wrong or added detail makes it a "no".
+- "unread": the page won't open, or what opens isn't about this. Never go by what you remember.
+- Open each page once: several lines can rest on the same one. Then call the tool once, with a reading for every line. Don't write anything else.`;
+
+/** What a Big One takes, told to a look-up that writes one too. What it says comes from what test players found in the built-in ones (docs/troolies.md). */
+const BIG_ONE = `Write one Big One too. It ends a flight: one story, told in three questions. Pick what people have been talking about the most lately and getting wrong, or a true story with a twist nobody sees coming, and nothing the other rounds are about. One finished, to show how it goes:
+
+<example>
+Title: The great wolf hunt
+Intro: In April 2026, a young wolf slipped out of a zoo in South Korea, and a whole city went looking for him.
+1. How did Neukgu the wolf get out? Right: He dug a hole under the fence. Wrong: He learned to open the gate. Because: The two-year-old dug his way out of his enclosure in the city of Daejeon on April 8.
+2. Then a photo showed him trotting through a city intersection. What did the city do? Right: Texted a warning to residents. Wrong: Closed downtown for a day. Because: An emergency text went out saying he was nearby. The photo was even shown at a press briefing.
+3. And where did that photo come from? Right: A man playing around with AI. Wrong: A taxi's dashboard camera. Because: A man told police he made it "just for fun." They said it slowed the search down.
+Punch: The wolf was real. The photo wasn't.
+Story: More than 300 people joined the hunt. After nine days on the run, the real Neukgu was caught and went home to the zoo.
+</example>
+
+- The three questions go deeper into the story one after another, and the best one comes last. Nothing said before a question gives its answer away: not the title, not the intro, not what's said after an earlier one.
+- Someone who hasn't read about it can't tell the two answers apart: about the same length, in the same voice, and the wrong one as good a story as the right one. Someone who looks it up can: one is plainly right, and the other plainly wrong.
+- Ask how, why, who, where it came from or what happened next, not for a bare number, date or name.
+- If no story this week is worth three questions, or you can't settle all three with pages you found, leave it out (null).`;
+
+/** What to look for: this week's rounds, none of them about something the game has had lately (`have`), and, if it's time for one, a Big One (`boss`). */
+export function trooliesInstruction(today: string, have: readonly string[] = [], boss = false): string {
   const already = have.length ? `\n\nThe game has had these lately, so nothing about the same stories again:\n\n<already>\n${have.map((s) => `- ${s}`).join("\n")}\n</already>` : "";
+  const { claims, trios } = boss ? TROOLIES_LIMITS.withBoss : TROOLIES_LIMITS;
   return (
-    `Today is ${today}. Find this week's rounds: ${TROOLIES_LIMITS.claims} statements (about half of them true) and ${TROOLIES_LIMITS.trios} trios, each about a different story, and not all from one kind of place: a mix of topics is more fun.${already}\n\n` +
+    `Today is ${today}. Find this week's rounds: ${claims} statements (about half of them true) and ${trios === 1 ? "1 trio" : `${trios} trios`}, each about a different story, and not all from one kind of place: a mix of topics is more fun.${already}\n\n` +
+    (boss ? `${BIG_ONE}\n\n` : "") +
     `Make up to ${TROOLIES_LIMITS.searches} searches, then call ${TROOLIES_TOOL}.`
   );
 }
 
+/** What a look may do on the web: search up to `searches` times, if at all, and open a few pages. */
 const tools = (searches: number, tool: Anthropic.Beta.BetaTool): MessageParams["tools"] =>
   [
-    { type: "web_search_20260209", name: "web_search", max_uses: searches, allowed_callers: ["direct"] },
-    { type: "web_fetch_20260209", name: "web_fetch", max_uses: TROOLIES_LIMITS.fetches, max_content_tokens: TROOLIES_LIMITS.pageTokens, allowed_callers: ["direct"] },
+    ...(searches ? [{ type: "web_search_20260209", name: "web_search", max_uses: searches, allowed_callers: ["direct"] }] : []),
+    {
+      type: "web_fetch_20260209",
+      name: "web_fetch",
+      max_uses: searches ? TROOLIES_LIMITS.fetches : TROOLIES_LIMITS.proofFetches,
+      max_content_tokens: searches ? TROOLIES_LIMITS.pageTokens : TROOLIES_LIMITS.proofTokens,
+      allowed_callers: ["direct"],
+    },
     tool,
   ] as MessageParams["tools"];
 
-/** A request of either look: the same model and settings, at high effort (on Haiku that costs a fraction of a cent, and it's what accuracy takes). */
+/** A request of any of the looks: the same model and settings, at high effort (on Haiku that costs a fraction of a cent, and it's what accuracy takes). */
 function params(config: Config, system: string, content: string, searches: number, tool: Anthropic.Beta.BetaTool): MessageParams {
   const model = config.trooliesModel;
   return {
@@ -227,12 +314,12 @@ function params(config: Config, system: string, content: string, searches: numbe
   } as MessageParams;
 }
 
-/** The first look's request: find this week's rounds and write them. */
-export function weekParams(config: Config, now = new Date(), have: readonly string[] = []): MessageParams {
-  return params(config, TROOLIES_SYSTEM, trooliesInstruction(now.toISOString().slice(0, 10), have), TROOLIES_LIMITS.searches, {
+/** The first look's request: find this week's rounds and write them, a Big One among them if it's time for one. */
+export function weekParams(config: Config, now = new Date(), have: readonly string[] = [], boss = false): MessageParams {
+  return params(config, TROOLIES_SYSTEM, trooliesInstruction(now.toISOString().slice(0, 10), have, boss), TROOLIES_LIMITS.searches, {
     name: TROOLIES_TOOL,
     description: "List this week's rounds. Call once, at the end.",
-    input_schema: betaZodOutputFormat(WeekInput).schema as Anthropic.Beta.BetaTool.InputSchema,
+    input_schema: betaZodOutputFormat(boss ? WeekWithBossInput : WeekInput).schema as Anthropic.Beta.BetaTool.InputSchema,
   });
 }
 
@@ -282,17 +369,43 @@ export function weekId(text: string, day: string): string {
 const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 const levelOf = (n: number): 1 | 2 | 3 => (n <= 1 ? 1 : n >= 3 ? 3 : 2);
 
-/** The rounds Claude wrote, checked: each whole, each line fitting its place, settled by a page the searches surfaced, and none the game has had lately. */
+/** An answer as it goes on its button: short, no word too long for it, and no period. */
+function answer(raw: string): string | null {
+  const s = fit(raw.trim().replace(/(?<!\.)\.$/, ""), TROOLIES_LIMITS.option);
+  return s && s.split(/\s+/).every((w) => [...w].length <= TROOLIES_LIMITS.word) ? s : null;
+}
+
+/** Where a Big One's three right answers fall, left (0) and right (1): never all on one side. */
+const SIDES = ["001", "010", "011", "100", "101", "110"].map((s) => [...s].map(Number) as (0 | 1)[]);
+/** Which of those a story has: always the same for the same one. */
+const sidesFor = (id: string) => SIDES[[...id].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7) % SIDES.length]!;
+
+/** Longer words that say nothing by themselves. */
+const SMALL_WORDS = new Set("about after another around back been before down from have into just more most only onto other over some than that their them then there they this under very were what when where which while with".split(" "));
+
+/** The words that say something: the longer ones, numbers, and capitals like AI. */
+const tellingWords = (s: string) =>
+  new Set((s.replace(/['’]s\b/g, "").match(/[\p{L}\d]+/gu) ?? []).filter((w) => /\d/.test(w) || /^[A-Z]{2,}$/.test(w) || (w.length > 3 && !SMALL_WORDS.has(w.toLowerCase()))).map((w) => w.toLowerCase()));
+
+/** Whether a question's answer has been given away before it's asked: every word that sets the right answer apart from the wrong one was in what was said by then (`before`). */
+export function givenAway({ ask, right, wrong }: { ask: string; right: string; wrong: string }, before: string): boolean {
+  const said = tellingWords(before);
+  const same = tellingWords(`${ask} ${wrong}`);
+  const own = [...tellingWords(right)].filter((w) => !same.has(w));
+  return own.length > 0 && own.every((w) => said.has(w));
+}
+
+/** The rounds Claude wrote, checked: each whole, each line fitting its place, settled by a page the searches surfaced, none the game has had lately, and no Big One that gives an answer away before it's asked. */
 export function cleanWeek(input: unknown, ledger: Pick<UrlLedger, "has">, day: string, have: readonly string[] = []): Week {
-  const lists = (input && typeof input === "object" ? input : {}) as { claims?: unknown; trios?: unknown };
+  const lists = (input && typeof input === "object" ? input : {}) as { claims?: unknown; trios?: unknown; big_one?: unknown };
   const taken = new Set(have.map(key));
   const ids = new Set<string>();
   // One at a time: a round that isn't as asked for leaves only itself out.
   const each = <T>(list: unknown, schema: z.ZodType<T>): T[] => (Array.isArray(list) ? list.flatMap((r) => (schema.safeParse(r).success ? [schema.parse(r)] : [])) : []);
-  const told = (r: z.infer<typeof ClaimInput> | z.infer<typeof TrioInput>, by: string) => {
+  const told = (r: z.infer<typeof ClaimInput> | z.infer<typeof TrioInput> | z.infer<typeof BigOneInput>, by: string, longest: number = TROOLIES_LIMITS.story) => {
     const url = r.source_url.trim();
     const punchLine = fit(r.punch, TROOLIES_LIMITS.punch);
-    const storyLine = fit(r.story, TROOLIES_LIMITS.story);
+    const storyLine = fit(r.story, longest);
     const name = fit(r.source_name, TROOLIES_LIMITS.sourceName);
     const id = weekId(by, day);
     if (!punchLine || !storyLine || !name || !/^https:\/\//i.test(url) || !ledger.has(url) || taken.has(key(by)) || ids.has(id)) return null;
@@ -300,13 +413,13 @@ export function cleanWeek(input: unknown, ledger: Pick<UrlLedger, "has">, day: s
     taken.add(key(by));
     const own = oneEmoji(r.emoji);
     const around = propsOf(r.props, own);
-    return { id, emoji: own, ...(around ? { props: around } : {}), topic: r.topic, level: levelOf(r.level), punch: punchLine, story: storyLine, source: { name, url } };
+    return { id, emoji: own, ...(around ? { props: around } : {}), topic: r.topic, punch: punchLine, story: storyLine, source: { name, url } };
   };
   const claims: WeekClaim[] = [];
   for (const r of each(lists.claims, ClaimInput)) {
     const say = fit(r.say, TROOLIES_LIMITS.say);
     const base = say ? told(r, say) : null;
-    if (base && say) claims.push({ ...base, say, troo: r.troo, ...(r.troo ? {} : { trick: r.trick ?? "madeup", ...(r.invented ? { ours: true as const } : {}) }) });
+    if (base && say) claims.push({ ...base, level: levelOf(r.level), say, troo: r.troo, ...(r.troo ? {} : { trick: r.trick ?? "madeup", ...(r.invented ? { ours: true as const } : {}) }) });
   }
   const trios: WeekTrio[] = [];
   for (const r of each(lists.trios, TrioInput)) {
@@ -315,34 +428,55 @@ export function cleanWeek(input: unknown, ledger: Pick<UrlLedger, "has">, day: s
     if (!title || says.length !== 3 || says.some((s) => !s.text) || says.filter((s) => s.lie).length !== 1) continue;
     const base = told(r, title);
     const setup = fit(r.setup ?? "", TROOLIES_LIMITS.setup);
-    if (base) trios.push({ ...base, title, ...(setup ? { setup } : {}), says: says.map((s) => ({ text: s.text!, ...(s.lie ? { lie: true as const } : {}), ...(s.note ? { note: s.note } : {}) })), trick: r.trick, ...(r.invented ? { ours: true as const } : {}) });
+    if (base) trios.push({ ...base, level: levelOf(r.level), title, ...(setup ? { setup } : {}), says: says.map((s) => ({ text: s.text!, ...(s.lie ? { lie: true as const } : {}), ...(s.note ? { note: s.note } : {}) })), trick: r.trick, ...(r.invented ? { ours: true as const } : {}) });
   }
-  return { claims, trios };
+  const bosses: WeekBoss[] = [];
+  for (const r of each(lists.big_one ? [lists.big_one] : [], BigOneInput)) {
+    const title = fit(r.title, TROOLIES_LIMITS.title);
+    const intro = fit(r.intro, TROOLIES_LIMITS.intro);
+    let before = `${title} ${intro}`;
+    const asked = r.questions.flatMap((q) => {
+      const [ask, right, wrong, because] = [fit(q.ask, TROOLIES_LIMITS.ask), answer(q.right), answer(q.wrong), fit(q.because, TROOLIES_LIMITS.because)];
+      if (!ask || !right || !wrong || !because || key(right) === key(wrong) || givenAway({ ask, right, wrong }, before)) return [];
+      before += ` ${ask} ${right} ${because}`;
+      return [{ ask, right, wrong, because }];
+    });
+    if (!title || !intro || r.questions.length !== 3 || asked.length !== 3) continue;
+    const base = told(r, title, TROOLIES_LIMITS.bossStory);
+    if (!base) continue;
+    const sides = sidesFor(base.id);
+    bosses.push({ ...base, title, intro, steps: asked.map(({ ask, right, wrong, because }, i) => ({ ask, options: sides[i] ? [wrong, right] : [right, wrong], right: sides[i]!, because })) });
+  }
+  return { claims, trios, bosses };
 }
 
-/** One statement for the second look: which round it belongs to, and what the first look says it is. */
+/** One thing for the second look to look up, a statement or a question: which round it belongs to, and what the first look says of it. */
 export interface Statement {
   id: string;
-  /** What it's about, for a trio's statement. */
+  /** What it's about, for a trio's statement or a Big One's question. */
   about: string | null;
   text: string;
-  /** Whether the first look has it as true. Never shown to the second. */
-  troo: boolean;
+  /** A question's two answers, as they stand. */
+  options?: readonly [string, string];
+  /** What the second look has to find, for the round to stay. Never shown to it. */
+  want: "true" | "false" | "first" | "second";
   /** It's the line that sets a trio up: one that doesn't hold up goes, and the round stays. */
   setup?: true;
 }
 
-/** Every statement in the week's rounds, what sets a trio up included. */
+/** Everything the week's rounds ask about, and what sets a trio or a Big One up. */
 export function statementsOf(week: Week): Statement[] {
+  const said = (troo: boolean) => (troo ? ("true" as const) : ("false" as const));
   return [
-    ...week.claims.map((c) => ({ id: c.id, about: null, text: c.say, troo: c.troo })),
-    ...week.trios.flatMap((t) => [...(t.setup ? [{ id: t.id, about: t.title, text: t.setup, troo: true, setup: true as const }] : []), ...t.says.map((s) => ({ id: t.id, about: t.title, text: s.text, troo: !s.lie }))]),
+    ...week.claims.map((c) => ({ id: c.id, about: null, text: c.say, want: said(c.troo) })),
+    ...week.trios.flatMap((t) => [...(t.setup ? [{ id: t.id, about: t.title, text: t.setup, want: said(true), setup: true as const }] : []), ...t.says.map((s) => ({ id: t.id, about: t.title, text: s.text, want: said(!s.lie) }))]),
+    ...week.bosses.flatMap((b) => [{ id: b.id, about: b.title, text: b.intro, want: said(true) }, ...b.steps.map((q) => ({ id: b.id, about: b.title, text: q.ask, options: q.options, want: q.right ? ("second" as const) : ("first" as const) }))]),
   ];
 }
 
 const VerdictInput = z.object({
-  n: z.number().describe("The statement's number."),
-  verdict: z.enum(["true", "false", "unclear"]),
+  n: z.number().describe("Its number."),
+  verdict: z.enum(["true", "false", "first", "second", "unclear"]),
   because: z.string().describe("What settled it, in one short sentence."),
   fits: z.boolean().describe("Whether it fits a light-hearted game for all ages."),
 });
@@ -350,15 +484,15 @@ const VerdictsInput = z.object({ verdicts: z.array(VerdictInput).describe("One f
 
 /** The second look's question: the statements, numbered, and nothing about their answers. */
 export function checkInstruction(statements: readonly Statement[], today: string): string {
-  const listed = statements.map((s, i) => `${i + 1}. ${s.text}${s.about ? ` (About: ${s.about})` : ""}`).join("\n");
-  return `Today is ${today}. Here are the statements:\n\n<statements>\n${listed}\n</statements>\n\nMake up to ${TROOLIES_LIMITS.checkSearches} searches, then call ${CHECK_TOOL} with a verdict for each of the ${statements.length} statements.`;
+  const listed = statements.map((s, i) => `${i + 1}. ${s.text}${s.options ? ` First: ${s.options[0]}. Second: ${s.options[1]}.` : ""}${s.about ? ` (About: ${s.about})` : ""}`).join("\n");
+  return `Today is ${today}. Here are the statements${statements.some((s) => s.options) ? " and questions" : ""}:\n\n<statements>\n${listed}\n</statements>\n\nMake up to ${TROOLIES_LIMITS.checkSearches} searches, then call ${CHECK_TOOL} with a verdict for each of the ${statements.length}.`;
 }
 
 /** The second look's request. */
 export function checkParams(config: Config, statements: readonly Statement[], now = new Date()): MessageParams {
   return params(config, CHECK_SYSTEM, checkInstruction(statements, now.toISOString().slice(0, 10)), TROOLIES_LIMITS.checkSearches, {
     name: CHECK_TOOL,
-    description: "Give your verdict on every statement. Call once, at the end.",
+    description: "Give your verdict on every one. Call once, at the end.",
     input_schema: betaZodOutputFormat(VerdictsInput).schema as Anthropic.Beta.BetaTool.InputSchema,
   });
 }
@@ -381,37 +515,124 @@ export function agreedWeek(week: Week, statements: readonly Statement[], input: 
   const against = new Set<string>();
   statements.forEach((s, i) => {
     const v = verdicts.get(i + 1);
-    const agrees = v?.verdict === (s.troo ? "true" : "false");
+    const agrees = v?.verdict === s.want;
     if (agrees && v?.fits) return;
     (s.setup ? unset : out).add(s.id);
     if (v && !s.setup) against.add(s.id);
-    dropped.push(`"${s.text}" (${!v ? "no verdict" : !agrees ? `written as ${s.troo}, found ${v.verdict}: ${v.because}` : "doesn't fit the game"})`);
+    dropped.push(`"${s.text}" (${!v ? "no verdict" : !agrees ? `written as ${s.want}, found ${v.verdict}: ${v.because}` : "doesn't fit the game"})`);
   });
+  const kept = weekWithout(week, out);
+  return { week: { ...kept, trios: kept.trios.map(({ setup, ...t }) => (setup && !unset.has(t.id) ? { ...t, setup } : t)) }, dropped, rejected: namesOf(week, against) };
+}
+
+/** The week without some of its rounds. */
+function weekWithout(week: Week, out: ReadonlySet<string>): Week {
+  const left = <T extends { id: string }>(list: T[]) => list.filter((s) => !out.has(s.id));
+  return { claims: left(week.claims), trios: left(week.trios), bosses: left(week.bosses) };
+}
+
+/** What the next look-ups are told not to write again: a claim's statement, or a title. */
+export function namesOf(week: Week, of?: ReadonlySet<string>): string[] {
+  return [...week.claims.map((s) => ({ id: s.id, name: s.say })), ...[...week.trios, ...week.bosses].map((s) => ({ id: s.id, name: s.title }))].filter((s) => !of || of.has(s.id)).map((s) => s.name);
+}
+
+/** A line told as the truth once a round is over, with the page it rests on. */
+export interface ToldLine {
+  id: string;
+  text: string;
+  url: string;
+  /** It's what's behind a trio's statement (which one): one that isn't borne out goes, and the round stays. */
+  note?: number;
+}
+
+/** Everything the week's rounds tell once they're answered: the Big One first, which tells the most, so its page is the first to be opened. */
+export function toldLines(week: Week): ToldLine[] {
+  const end = (s: WeekClaim | WeekTrio | WeekBoss): ToldLine => ({ id: s.id, text: `${s.punch} ${s.story}`, url: s.source.url });
+  return [
+    ...week.bosses.flatMap((b) => [...b.steps.map((q) => ({ id: b.id, text: `${q.ask} ${q.options[q.right]}. ${q.because}`, url: b.source.url })), end(b)]),
+    ...week.trios.flatMap((t) => [...t.says.flatMap((s, i) => (s.note ? [{ id: t.id, text: `${s.text} ${s.note}`, url: t.source.url, note: i }] : [])), end(t)]),
+    ...week.claims.map(end),
+  ];
+}
+
+const ReadingInput = z.object({
+  n: z.number().describe("The line's number."),
+  reading: z.enum(["yes", "no", "unread"]),
+  because: z.string().describe('For a "no": what the page says instead, or what it doesn\'t have, in one short sentence.'),
+});
+const ReadingsInput = z.object({ readings: z.array(ReadingInput).describe("One for every line.") });
+
+/** The third look's question: the lines, numbered, under the page they rest on. */
+export function proofInstruction(lines: readonly ToldLine[], today: string): string {
+  const pages = [...new Set(lines.map((x) => x.url))];
+  const listed = pages.map((url) => `Page: ${url}\n${lines.map((x, i) => (x.url === url ? `${i + 1}. ${x.text}\n` : "")).join("")}`).join("\n");
+  return `Today is ${today}. Here are the lines, under the page each rests on:\n\n<lines>\n${listed}</lines>\n\nOpen the pages, then call ${PROOF_TOOL} with a reading for each of the ${lines.length} lines.`;
+}
+
+/** The third look's request. */
+export function proofParams(config: Config, lines: readonly ToldLine[], now = new Date()): MessageParams {
+  return params(config, PROOF_SYSTEM, proofInstruction(lines, now.toISOString().slice(0, 10)), 0, {
+    name: PROOF_TOOL,
+    description: "Say whether each line is borne out by its page. Call once, at the end.",
+    input_schema: betaZodOutputFormat(ReadingsInput).schema as Anthropic.Beta.BetaTool.InputSchema,
+  });
+}
+
+/**
+ * The rounds whose every line is borne out, as far as its page could be read: one that couldn't be
+ * stands as the first two looks left it. A trio only loses the note that isn't.
+ */
+export function borneOut(week: Week, lines: readonly ToldLine[], input: unknown): { week: Week; dropped: string[]; rejected: string[] } {
+  const list = (input && typeof input === "object" ? (input as { readings?: unknown }).readings : null) as unknown;
+  const dropped: string[] = [];
+  const out = new Set<string>();
+  const unnoted = new Set<string>();
+  for (const r of Array.isArray(list) ? list : []) {
+    const read = ReadingInput.safeParse(r);
+    const line = read.success && read.data.reading === "no" ? lines[read.data.n - 1] : undefined;
+    if (!read.success || !line) continue;
+    if (line.note === undefined) out.add(line.id);
+    else unnoted.add(`${line.id}:${line.note}`);
+    dropped.push(`"${line.text}" (its page doesn't bear it out: ${read.data.because})`);
+  }
+  const kept = weekWithout(week, out);
   return {
-    week: { claims: week.claims.filter((c) => !out.has(c.id)), trios: week.trios.filter((t) => !out.has(t.id)).map(({ setup, ...t }) => (setup && !unset.has(t.id) ? { ...t, setup } : t)) },
+    week: { ...kept, trios: kept.trios.map((t) => ({ ...t, says: t.says.map(({ note, ...s }, i) => (note && !unnoted.has(`${t.id}:${i}`) ? { ...s, note } : s)) })) },
     dropped,
-    rejected: [...week.claims.filter((c) => against.has(c.id)).map((c) => c.say), ...week.trios.filter((t) => against.has(t.id)).map((t) => t.title)],
+    rejected: namesOf(week, out),
   };
 }
 
 export interface FoundWeek {
   week: Week;
-  /** The rounds the second look kept out, in words, for the server's log. */
+  /** What the second and third looks kept out, in words, for the server's log. */
   dropped: string[];
-  /** What it spoke against, as the next look-up is told not to write it again: a statement, or a trio's title. */
+  /** What they spoke against, as the next look-up is told not to write it again: a statement, or a title. */
   rejected: string[];
   searches: number;
+  /** Why what's told wasn't read against its pages, when that failed: the rounds stand as the first two looks left them. */
+  unread: string | null;
 }
 
-/** Finds this week's rounds, then has them checked by a second Claude that isn't told the answers. */
-export async function findWeek(config: Config, streamer: Streamer, have: readonly string[] = [], now = new Date(), signal?: AbortSignal): Promise<FoundWeek> {
-  const first = await runFind(weekParams(config, now, have), TROOLIES_TOOL, streamer, signal);
+/** Finds this week's rounds, has them checked by a second Claude that isn't told the answers, and has what they tell read against its pages by a third. `boss`: a Big One is wanted too. */
+export async function findWeek(config: Config, streamer: Streamer, have: readonly string[] = [], now = new Date(), { boss = false, signal }: { boss?: boolean; signal?: AbortSignal } = {}): Promise<FoundWeek> {
+  const first = await runFind(weekParams(config, now, have, boss), TROOLIES_TOOL, streamer, signal);
   const written = cleanWeek(first.input, first.ledger, now.toISOString().slice(0, 10), have);
   const statements = statementsOf(written);
-  if (!statements.length) return { week: written, dropped: [], rejected: [], searches: first.ledger.queries.length };
+  if (!statements.length) return { week: written, dropped: [], rejected: [], searches: first.ledger.queries.length, unread: null };
   const second = await runFind(checkParams(config, statements, now), CHECK_TOOL, streamer, signal);
-  const { week, dropped, rejected } = agreedWeek(written, statements, second.input);
-  return { week, dropped, rejected, searches: first.ledger.queries.length + second.ledger.queries.length };
+  const agreed = agreedWeek(written, statements, second.input);
+  const found = { ...agreed, searches: first.ledger.queries.length + second.ledger.queries.length, unread: null };
+  const lines = toldLines(agreed.week);
+  if (!lines.length) return found;
+  try {
+    const third = await runFind(proofParams(config, lines, now), PROOF_TOOL, streamer, signal);
+    const { week, dropped, rejected } = borneOut(agreed.week, lines, third.input);
+    return { ...found, week, dropped: [...agreed.dropped, ...dropped], rejected: [...agreed.rejected, ...rejected] };
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    return { ...found, unread: (err as Error).message };
+  }
 }
 
 /** Sample rounds for demo mode: always true, whatever the week. */
@@ -439,6 +660,24 @@ export function demoWeek(day: string): Week {
         punch: "No moons at all.",
         story: "Venus and Mercury are the only planets without a moon. (Sample story: demo mode.)",
         source: nasa,
+      },
+    ],
+    bosses: [
+      {
+        id: weekId("sample mail aliens", day),
+        title: "Mail for the aliens",
+        intro: "In 1977, NASA launched two spacecraft called Voyager, each with a message on board for whoever finds it.",
+        steps: [
+          { ask: "What did they put the message on?", options: ["A gold-plated globe", "A gold-plated record"], right: 1, because: "It's a real phonograph record. There's a needle packed with it, and drawings of how to play it." },
+          { ask: "Which song did NASA send along?", options: ["\"Johnny B. Goode\"", "\"Rocket Man\""], right: 0, because: "Chuck Berry is out there with Bach, Beethoven and Mozart." },
+          { ask: "So where is Voyager 1 now?", options: ["Circling Neptune", "Out between the stars"], right: 1, because: "It left the Sun's bubble behind in 2012. Nothing people made had ever done that before." },
+        ],
+        emoji: "🛰️",
+        props: ["📀", "👽", "✉️"],
+        topic: "space",
+        punch: "Return address: Earth.",
+        story: "The record says hello in 55 languages and plays 90 minutes of music. (Sample story: demo mode.)",
+        source: { name: "NASA", url: "https://science.nasa.gov/mission/voyager/" },
       },
     ],
   };

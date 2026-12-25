@@ -54,7 +54,7 @@ export function flipped(s: Claim): Claim {
 export const shownAs = (s: Claim): Claim => (s.flipped && !s.flipped.ours ? s.flipped : s);
 
 /** The Big One's second round: the same story, with three other questions. Cracked once, it isn't won by remembering which side the answers were on. */
-export const secondRound = (s: Boss): Boss => (s.first ? s : { ...s, ...s.again, first: s });
+export const secondRound = (s: Boss): Boss => (s.first || !s.again ? s : { ...s, ...s.again, first: s });
 
 /** What a telling of a story is kept as: the story's id, with a "~" after it when it was flipped, a "*" when it was a Fix the Fib, and a "+" for a Big One's second round; and the story's id, from that. */
 export const tellingOf = (s: { id: string; kind?: string; flipped?: unknown; first?: unknown }): string => (s.kind === "fib" ? `${s.id}*` : s.flipped ? `${s.id}~` : s.kind === "boss" && s.first ? `${s.id}+` : s.id);

@@ -6,13 +6,13 @@
  * game is. At most one look-up every TROONOOZ_TROOLIES_HOURS (20 by default, so playing at about the
  * same time each day always finds new ones; 0 turns it off), whether or not it finds anything that
  * holds up; one that fails is tried again sooner, each time after a longer wait. A look-up costs up to
- * about 12 cents, nearly all of it web searches. The stories stay in the game for nine days, the
- * newest first.
+ * about 13 cents, nearly all of it web searches. About every other day it writes a Big One too, the
+ * three-question story a flight ends on. The stories stay in the game for nine days, the newest first.
  */
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Streamer } from "../analysis/analyzer.js";
-import { demoWeek, findWeek, type Week, type WeekClaim, type WeekTrio } from "../analysis/troolies.js";
+import { demoWeek, findWeek, namesOf, type Week, type WeekBoss, type WeekClaim, type WeekTrio } from "../analysis/troolies.js";
 import type { Config } from "../config.js";
 
 const DAY_MS = 86_400_000;
@@ -27,6 +27,9 @@ export const TROOLIES_KEPT = {
   /** The most stories of each kind at once (the newest). */
   claims: 40,
   trios: 12,
+  bosses: 6,
+  /** A Big One is written when the newest is older than this: every other day, for somebody who plays at about the same time each day. */
+  bossMs: 40 * 3_600_000,
   /** How many past stories Claude is told not to repeat, the ones that didn't hold up included. */
   past: 90,
 } as const;
@@ -36,6 +39,7 @@ type Added = { added_at: string };
 interface Kept {
   claims: (WeekClaim & Added)[];
   trios: (WeekTrio & Added)[];
+  bosses: (WeekBoss & Added)[];
   /** When the last look-up that added something finished. */
   found_at: string | null;
   /** When the last look-up started, whatever came of it, and how many in a row have failed: kept, so a restart doesn't pay for another. */
@@ -47,7 +51,7 @@ interface Kept {
   past: string[];
 }
 
-const NONE: Kept = { claims: [], trios: [], found_at: null, looked_at: null, failures: 0, played_at: null, past: [] };
+const NONE: Kept = { claims: [], trios: [], bosses: [], found_at: null, looked_at: null, failures: 0, played_at: null, past: [] };
 
 /** What the app gets. */
 export interface TrooliesView {
@@ -84,7 +88,7 @@ export class TrooliesKeeper {
       try {
         const d = JSON.parse(await readFile(this.file, "utf8")) as Partial<Kept> | null;
         const list = <T>(l: unknown) => (Array.isArray(l) ? (l as T[]) : []);
-        if (d && typeof d === "object") this.kept = { claims: list(d.claims), trios: list(d.trios), found_at: d.found_at ?? null, looked_at: d.looked_at ?? null, failures: Number(d.failures) || 0, played_at: d.played_at ?? null, past: list(d.past) };
+        if (d && typeof d === "object") this.kept = { claims: list(d.claims), trios: list(d.trios), bosses: list(d.bosses), found_at: d.found_at ?? null, looked_at: d.looked_at ?? null, failures: Number(d.failures) || 0, played_at: d.played_at ?? null, past: list(d.past) };
       } catch {
         // Nothing kept yet.
       }
@@ -128,7 +132,7 @@ export class TrooliesKeeper {
 
   private view(): TrooliesView {
     const recent = <T extends Added>(list: T[]) => list.filter((s) => this.now() - Date.parse(s.added_at) < TROOLIES_KEPT.storyMs);
-    return { stories: { claims: recent(this.kept.claims), trios: recent(this.kept.trios) }, found_at: this.kept.found_at, finding: this.finding !== null };
+    return { stories: { claims: recent(this.kept.claims), trios: recent(this.kept.trios), bosses: recent(this.kept.bosses) }, found_at: this.kept.found_at, finding: this.finding !== null };
   }
 
   private lookIfDue(): void {
@@ -150,12 +154,15 @@ export class TrooliesKeeper {
       let rejected: string[] = [];
       if (this.deps.config.demo || !this.deps.streamer) week = demoWeek(new Date(started).toISOString().slice(0, 10));
       else {
-        const found = await findWeek(this.deps.config, this.deps.streamer, this.kept.past, new Date(started));
+        const newest = this.kept.bosses[0];
+        const boss = !newest || started - Date.parse(newest.added_at) >= TROOLIES_KEPT.bossMs;
+        const found = await findWeek(this.deps.config, this.deps.streamer, this.kept.past, new Date(started), { boss });
         week = found.week;
         rejected = found.rejected;
         this.deps.log(
-          `[troonooz] Troolies: ${week.claims.length} new statements and ${week.trios.length} trios in ${((this.now() - started) / 1000).toFixed(1)}s (${found.searches} searches)` +
-            (found.dropped.length ? `; the second look kept out: ${found.dropped.join("; ")}` : ""),
+          `[troonooz] Troolies: ${week.claims.length} new statements and ${week.trios.length} trios${boss ? `, and ${week.bosses.length ? `a Big One ("${week.bosses[0]!.title}")` : "no Big One"},` : ""} in ${((this.now() - started) / 1000).toFixed(1)}s (${found.searches} searches)` +
+            (found.dropped.length ? `; left out: ${found.dropped.join("; ")}` : "") +
+            (found.unread ? `; what they tell couldn't be read against its pages: ${found.unread}` : ""),
         );
       }
       const added_at = new Date(this.now()).toISOString();
@@ -164,10 +171,11 @@ export class TrooliesKeeper {
         ...this.kept,
         claims: join(week.claims.map((s) => ({ ...s, added_at })), this.kept.claims, TROOLIES_KEPT.claims),
         trios: join(week.trios.map((s) => ({ ...s, added_at })), this.kept.trios, TROOLIES_KEPT.trios),
-        found_at: week.claims.length + week.trios.length ? added_at : this.kept.found_at,
+        bosses: join(week.bosses.map((s) => ({ ...s, added_at })), this.kept.bosses, TROOLIES_KEPT.bosses),
+        found_at: week.claims.length + week.trios.length + week.bosses.length ? added_at : this.kept.found_at,
         failures: 0,
         // What didn't hold up isn't tried again either.
-        past: [...week.claims.map((s) => s.say), ...week.trios.map((s) => s.title), ...rejected, ...this.kept.past].slice(0, TROOLIES_KEPT.past),
+        past: [...namesOf(week), ...rejected, ...this.kept.past].slice(0, TROOLIES_KEPT.past),
       };
       await this.write();
     } catch (err) {

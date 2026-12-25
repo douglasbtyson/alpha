@@ -496,13 +496,27 @@ which is why this one is made to be played again.
 ## This week's stories
 
 Your troonooz server adds stories from the news, marked THIS WEEK in the game, up to three in a day's
-flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GET /api/troolies`).
+flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GET /api/troolies`), and
+**about every other day a Big One**, for the flight to end on.
 
-- **Two looks, because a wrong answer in a game about truth is the worst thing that could happen.** One
-  Claude searches for what people have been getting wrong lately and writes up to 7 claims and 2 trios;
-  a second is given only the statements, without the answers, and looks each one up for itself. Only
-  what both agree on, and what the second finds fit for all ages, gets in; a story's page has to have
-  come up in the searches.
+- **Three looks, because a wrong answer in a game about truth is the worst thing that could happen.** One
+  Claude searches for what people have been getting wrong lately and writes up to 7 claims and 2 trios (5
+  and 1 when it writes a Big One too); a second is given only the statements and a Big One's questions,
+  without the answers, and looks each one up for itself. Only what both agree on, and what the second
+  finds fit for all ages, goes on; a story's page has to have come up in the searches. A third then opens
+  those pages and reads whether they bear out everything the game tells once a round is answered: the
+  punch line, the story, a trio's notes, what's said after each of a Big One's questions. A round with a
+  line its page doesn't bear out is left out (a trio only loses the note). When the third look fails, the
+  first two stand, and the log says so.
+- **BIG NEWS** is what a Big One from the news is called, and "Big news: …" on the title screen and on the
+  plate that tells what tomorrow brings. It flies from the day after it was found (`found`), so the day before
+  can promise it, and takes the place of the day's last Big One, which keeps for another time; never on a
+  Christmas flight. It's flown once: there's no second round, and no free flight takes it. The server asks for
+  one when the newest it has is 40 hours old, so with somebody playing daily it's three or four a week, and
+  the built-in ones last about twice as long before their second rounds. It has to be whole: three questions,
+  each answer short enough for its button, the right ones never all on one side, and none given away before
+  it's asked (`givenAway`), or it's left out. The critic who played into week five asked for this first: "Put
+  new Big Ones in weeks four and five, some of them from this month."
 - **They're written by the same rules as the built-in ones**: the first Claude is told what readers liked in a
   punch line, that a lie gets the same odd details as a true one, that the emoji never shows the ending, and
   to give each of a trio's true statements its own `note`, and a trio about something people may have missed a
@@ -510,8 +524,8 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
   It's also told that a gut feeling shouldn't win, so some lies are as wild as the wildest true ones; a lie it
   wrote itself comes marked (`ours`), and the game owns up to it on the card. It picks each story's `props` too;
   without at least two good ones, the scene has only the story's emoji.
-- **What it costs**: up to about 12 cents a look-up, nearly all of it searches (a cent each, at most 5
-  and then 7), at most once every `TROONOOZ_TROOLIES_HOURS` (20; `0` turns it off), and only while
+- **What it costs**: up to about 13 cents a look-up, nearly all of it searches (a cent each, at most 5
+  and then 7; the third look only opens pages), at most once every `TROONOOZ_TROOLIES_HOURS` (20; `0` turns it off), and only while
   someone plays: when the game is opened, and when HQ is opened within three days of a game. One
   look-up serves everyone on the same troonooz. A look-up that fails is tried again after 30 minutes,
   then an hour, and so on. The model is `TROONOOZ_TROOLIES_MODEL` (the find model, unless set).

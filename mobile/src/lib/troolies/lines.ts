@@ -74,10 +74,11 @@ export const LINES = {
   away: ["GOT AWAY", "IT ESCAPED", "FLEW OFF", "SLIPPERY ONE", "NEXT TIME"],
   /**
    * How it went, with what it paid right after it. All three in its first round has a line of each story's
-   * own (`won`); in its second, these: cracked both times, or only now. The bomb thrown without the last
-   * question; the last question wrong, with the bomb in hand; got away; and saved by the last throw, with
-   * one hit, or two.
+   * own (`won`), but for one from the week's news, which has one of these; in its second, these: cracked
+   * both times, or only now. The bomb thrown without the last question; the last question wrong, with the
+   * bomb in hand; got away; and saved by the last throw, with one hit, or two.
    */
+  news: ["All three. Stop the presses.", "All three. You read past the headline.", "All three. The news should call you.", "All three. That’s front-page work."],
   twice: ["All three. Both rounds are yours.", "All three. Same planet, same winner.", "All three. You were listening!", "All three. It came back for nothing."],
   wonBack: ["All three. It doesn’t get away twice.", "All three. Now that’s a comeback.", "All three. It never saw you coming."],
   sure: ["Took the sure thing. Boom.", "No need to be greedy. Boom.", "A bomb in the hand. Boom."],

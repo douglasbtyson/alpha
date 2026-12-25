@@ -8,7 +8,7 @@ import { SmallPlanet, skinOf } from "./Planet";
 /** The next day's flight: its planet, the Big One at its end, and whether its day has begun (the last one landed past midnight). */
 export interface Next {
   planet: DayPlanet;
-  /** Its name; "Round two: …" for one you've met. */
+  /** Its name; "Round two: …" for one you've met, "Big news: …" for one from this week's. */
   boss: string | null;
   today: boolean;
 }

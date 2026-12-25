@@ -149,9 +149,10 @@ export function readProgress(text: string | null | undefined): Progress {
 /** The server's stories you uncovered, checked like new ones. */
 function keptFrom(list: unknown): Story[] {
   if (!Array.isArray(list)) return [];
-  const got = parseFresh({ claims: list.filter((s) => s?.kind === "claim"), trios: list.filter((s) => s?.kind === "trio") });
+  const of = (kind: string) => list.filter((s) => s?.kind === kind);
+  const got = parseFresh({ claims: of("claim"), trios: of("trio"), bosses: of("boss") });
   const at = new Map(list.map((s, i) => [String(s?.id), i]));
-  return [...got.claims, ...got.trios].sort((a, b) => (at.get(a.id) ?? 0) - (at.get(b.id) ?? 0)).slice(-MAX_KEPT);
+  return [...got.claims, ...got.trios, ...got.bosses].sort((a, b) => (at.get(a.id) ?? 0) - (at.get(b.id) ?? 0)).slice(-MAX_KEPT);
 }
 
 /** A flight as it was kept, if what was kept of it makes sense. */

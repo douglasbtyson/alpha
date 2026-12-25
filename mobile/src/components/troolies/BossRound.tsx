@@ -12,6 +12,7 @@ import { nextOf } from "../../lib/troolies/lines";
 import { fitted } from "../../lib/troolies/looks";
 import { commas } from "../../lib/troolies/share";
 import { flickSide, flickUp } from "../../lib/troolies/space";
+import { unstranded } from "../../lib/troolies/quotes";
 import { currentProgress } from "../../lib/troolies/store";
 import type { Boss } from "../../lib/troolies/types";
 import { useListening } from "./Act";
@@ -54,7 +55,7 @@ const LAST = SCORE.bossAsks - 1;
  * still told.
  *
  * One you've met before is back for its second round, with three other questions about the same story;
- * and if you cracked it then, with bandages on.
+ * and if you cracked it then, with bandages on. One from the week's news is BIG NEWS, and comes once.
  */
 export function BossRound({ story, l, still, hint, last, part, heat: hot, planet, onAnswer, onBoom, onShake, onDone }: RoundProps<Boss>) {
   const loaded = useSciFi();
@@ -71,7 +72,10 @@ export function BossRound({ story, l, still, hint, last, part, heat: hot, planet
   const [picked, setPicked] = useState<0 | 1 | null>(null);
   const [earned, setEarned] = useState(part?.points ?? 0);
   // Whether none was ever cracked before this one: only then is it told what becomes of it.
-  const [firstOne] = useState(() => !BUILT_IN.bosses.some((b) => currentProgress().met[b.id]?.ok));
+  const [firstOne] = useState(() => {
+    const { met, kept } = currentProgress();
+    return ![...BUILT_IN.bosses, ...kept.filter((s) => s.kind === "boss")].some((b) => met[b.id]?.ok);
+  });
   const [shots, setShots] = useState(0);
   // How hot the streak is: it changes from one question to the next.
   const [heat, setHeat] = useState(hot);
@@ -83,7 +87,7 @@ export function BossRound({ story, l, still, hint, last, part, heat: hot, planet
     const met = story.first && currentProgress().met[story.id];
     return met ? { cracked: met.ok > 0 && !met.won, when: lastTime(met.last, dayOf(new Date())) } : null;
   });
-  const name = story.first ? "ROUND TWO" : "THE BIG ONE";
+  const name = story.first ? "ROUND TWO" : story.fresh ? "BIG NEWS" : "THE BIG ONE";
   const hits = marks.filter(Boolean).length;
   const cracked = early || marks[LAST] === true;
   /** The first two were both right: the bomb's there for the taking while the last question is asked. */
@@ -340,7 +344,7 @@ export function BossRound({ story, l, still, hint, last, part, heat: hot, planet
                     {story.title}
                   </Text>
                   <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.intro, l.small ? { fontSize: 16, lineHeight: 22 } : null]}>
-                    {story.intro}
+                    {unstranded(story.intro)}
                   </Text>
                   <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.rule}>
                     {before ? `${before.cracked ? "You cracked it" : "It got away"} ${before.when}. Three new questions.` : "Three questions to crack it open."}
@@ -439,7 +443,7 @@ function howItWent({ story, hits, early, cracked, dud, lost }: { story: Boss; hi
   if (early) return nextOf("sure");
   if (dud) return nextOf("dud");
   if (!cracked) return nextOf("loose");
-  if (hits === SCORE.bossAsks) return story.first ? nextOf(lost ? "wonBack" : "twice") : story.won;
+  if (hits === SCORE.bossAsks) return story.first ? nextOf(lost ? "wonBack" : "twice") : (story.won ?? nextOf("news"));
   return nextOf(hits === 1 ? "saved" : "late");
 }
 
@@ -568,7 +572,7 @@ function Armed({ l, loaded, still, dud, onTake }: { l: RoundProps<Boss>["l"]; lo
 /** What's at stake with this question, and which one it is: a light for each, gold where you hit it and violet where it threw you off. */
 function Head({ marks, step, title, gold, loaded }: { marks: readonly boolean[]; step: number; title: string; gold: boolean; loaded: boolean }) {
   return (
-    <View accessible accessibilityLabel={`${title === "THE BIG ONE" ? "The Big One" : title === "ROUND TWO" ? "Round two" : title === "TRUTH BOMB ARMED" ? "The truth bomb is armed" : "This one decides"}. Question ${step + 1} of ${SCORE.bossAsks}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+    <View accessible accessibilityLabel={`${title === "THE BIG ONE" ? "The Big One" : title === "ROUND TWO" ? "Round two" : title === "BIG NEWS" ? "Big news" : title === "TRUTH BOMB ARMED" ? "The truth bomb is armed" : "This one decides"}. Question ${step + 1} of ${SCORE.bossAsks}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
       <Text maxFontSizeMultiplier={1.1} style={[styles.kicker, sciFi(loaded, 1.4), { marginBottom: 0 }, gold ? { color: GOLD } : null]}>
         {title}
       </Text>

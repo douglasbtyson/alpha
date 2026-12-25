@@ -266,7 +266,7 @@ export function Home({
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: next ? yButton - 6 : yUnder, alignItems: "center", opacity: low }}>
         {boss ? (
           <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.under, { color: "#ffffff", fontWeight: "700", lineHeight: UNDER_H }]}>
-            <Text style={{ color: KIND_COLOR.boss }}>{boss.first ? "Round two: " : "The Big One: "}</Text>
+            <Text style={{ color: KIND_COLOR.boss }}>{boss.first ? "Round two: " : boss.fresh ? "Big news: " : "The Big One: "}</Text>
             {boss.title}
           </Text>
         ) : null}

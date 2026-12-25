@@ -48,7 +48,7 @@ export interface Config {
   feedHours: number;
   /**
    * How many hours pass between look-ups of this week's stories for Troolies, the game in the
-   * iPhone app, and only on days when someone plays (each costs up to about 12 cents, nearly all
+   * iPhone app, and only on days when someone plays (each costs up to about 13 cents, nearly all
    * web searches). 0: the game plays with the stories it comes with.
    */
   trooliesHours: number;
