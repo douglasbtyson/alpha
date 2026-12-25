@@ -41,9 +41,9 @@ export function useBringUp({ frame, page, at, top, bottom, calm }: { frame: RefO
   );
 }
 
-/** The dark a page scrolls up into, behind the ✕ at the top, so nothing on it is ever under the ✕. Not there until it has been scrolled. */
-export function TopFade({ l, y }: { l: Layout; y: Animated.Value }) {
-  const solid = l.hud.y + l.hud.h * 0.8;
+/** The dark a page scrolls up into, behind the ✕ at the top (and `more` below it, for a heading that reaches lower), so nothing on it is ever under them. Not there until it has been scrolled. */
+export function TopFade({ l, y, more = 0 }: { l: Layout; y: Animated.Value; more?: number }) {
+  const solid = l.hud.y + l.hud.h * 0.8 + more;
   const h = solid + (l.page.y > 0 ? 90 : 24);
   const dark = "#070b16";
   return (
@@ -62,9 +62,12 @@ export function TopFade({ l, y }: { l: Layout; y: Animated.Value }) {
   );
 }
 
-/** The dark a page scrolls down into, behind the buttons that stay put along the bottom, and `over` them. On an iPad, where the sky's glow goes on beside the page, it comes on slower, so there's no edge to see in it. */
+/** How much slower the dark along a page's foot comes on where the sky's glow goes on beside the page (an iPad), so there's no edge to see in it. What's to be read stays that much further off the foot. */
+export const slowly = (l: Layout): number => (l.page.y > 0 ? 96 : 0);
+
+/** The dark a page scrolls down into, behind the buttons that stay put along the bottom, and `over` them. */
 export function BottomFade({ l, over = 0 }: { l: Layout; over?: number }) {
-  const soft = l.page.y > 0 ? 130 : 34;
+  const soft = 34 + slowly(l);
   const h = l.h - l.next.y + 6 + soft + over;
   const dark = "#0a0a1c";
   const at = (points: number) => `${Math.round((points / h) * 100)}%`;

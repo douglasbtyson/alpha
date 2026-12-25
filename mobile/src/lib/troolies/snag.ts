@@ -31,7 +31,9 @@ export function onSnag(listener: () => void): () => void {
 }
 
 onTroolies(() => {
-  if (!trooliesOpen() || snag === null) return;
+  if (!trooliesOpen()) return;
+  at = "opening";
+  if (snag === null) return;
   snag = null;
   tell();
 });

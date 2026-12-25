@@ -205,11 +205,14 @@ export interface Told {
 }
 
 /** The kind of lie that got you the most, and how far you've got with getting even: how many of its kind you've caught since you were told. */
-export function evenText({ id, times }: NonNullable<Told["trick"]>, back: number): string {
+export const evenText = (trick: NonNullable<Told["trick"]>, back: number): string => evenParts(trick, back).join(" ");
+
+/** The same, in the parts it may break between: "7 times." never ends up on a line of its own. */
+export function evenParts({ id, times }: NonNullable<Told["trick"]>, back: number): string[] {
   const { many } = TRICKS[id];
-  if (back >= times) return `You and ${many} are even.`;
-  if (back) return `${back} back. ${times - back} to go!`;
-  return `${many[0]!.toUpperCase()}${many.slice(1)} got you ${times === 2 ? "twice" : `${times} times`}.`;
+  if (back >= times) return [`You and ${many} are even.`];
+  if (back) return [`${back} back.`, `${times - back} to go!`];
+  return [`${many[0]!.toUpperCase()}${many.slice(1)}`, `got you ${times === 2 ? "twice" : `${times} times`}.`];
 }
 
 /** The week you haven't been told about yet, if there is one: last week, or this one once Saturday's flight has landed. Not one with next to nothing in it. */

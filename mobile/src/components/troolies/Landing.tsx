@@ -29,7 +29,7 @@ import { Oo, ooWidth, upOf } from "./Oo";
 import { Pilot } from "./Pilot";
 import { RankBar } from "./RankBar";
 import { GotYou, StoryRow } from "./StoryRow";
-import { BottomFade, TopFade, useBringUp, useScrolled } from "./TopFade";
+import { BottomFade, TopFade, slowly, useBringUp, useScrolled } from "./TopFade";
 
 /** When each sphere still lit pays out, and how far apart (ms). */
 const PAY = { first: 900, apart: 330 };
@@ -180,7 +180,7 @@ export function Landing({
   const more3 = nth >= MORE_FROM;
   const plate = coming ? (l.small ? COMING_H.small : COMING_H.tall) + 16 : 0;
   const frame = useRef<HostInstance>(null);
-  const bringUp = useBringUp({ frame, page, at: scrolled.at, top: l.hud.y + l.hud.h + 8, bottom: l.next.y - plate - 14, calm });
+  const bringUp = useBringUp({ frame, page, at: scrolled.at, top: l.hud.y + l.hud.h + 8, bottom: l.next.y - plate - 14 - slowly(l), calm });
   return (
     <View ref={frame} collapsable={false} style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Animated.ScrollView
@@ -188,7 +188,7 @@ export function Landing({
         style={StyleSheet.absoluteFill}
         onScroll={scrolled.onScroll}
         scrollEventThrottle={scrolled.scrollEventThrottle}
-        contentContainerStyle={{ paddingTop: headY, paddingBottom: l.h - l.next.y + 26 + plate, paddingLeft: l.left + 24, width: l.left + 24 + wide }}
+        contentContainerStyle={{ paddingTop: headY, paddingBottom: l.h - l.next.y + 26 + plate + slowly(l), paddingLeft: l.left + 24, width: l.left + 24 + wide }}
         showsVerticalScrollIndicator={false}
       >
         <View style={{ alignItems: "center" }}>
@@ -228,7 +228,8 @@ export function Landing({
         </View>
 
         <Animated.View style={{ opacity: more, transform: [{ translateY: from01(more, 30, 0) }] }} onLayout={(e) => (at.current.list = e.nativeEvent.layout.y)}>
-          <View style={{ flexDirection: "row", justifyContent: "center", gap: PAST.gap, marginTop: 13 }}>
+          {/* (VoiceOver has them once, in the rows below, where their stories are.) */}
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: "row", justifyContent: "center", gap: PAST.gap, marginTop: 13 }}>
             {run.marks.map((m, i) => (run.stops[i] ? <Past key={m.id} story={run.stops[i]!} ok={m.ok} size={Math.min(PAST.size, (wide - PAST.gap * (run.marks.length - 1)) / run.marks.length)} onPress={() => reread(i)} /> : null))}
           </View>
           <View style={{ marginTop: 18, gap: 18 }}>
@@ -307,7 +308,7 @@ const PAST = { size: 37, gap: 7 };
 function Past({ story, ok, size, onPress }: { story: Story; ok: boolean; size: number; onPress(): void }) {
   const color = ok ? WON : LOST;
   return (
-    <Pressable onPress={onPress} hitSlop={{ top: 8, bottom: 8, left: PAST.gap / 2, right: PAST.gap / 2 }} accessibilityRole="button" accessibilityLabel={`${asSentence(headlineOf(story))} ${ok ? "You got it." : "It fooled you."}`} accessibilityHint="Shows its story again" style={({ pressed }) => [{ width: size, height: size, borderRadius: size / 2, alignItems: "center", justifyContent: "center", borderWidth: ok ? 1.2 : 1.8, borderColor: withAlpha(color, ok ? 0.7 : 1), backgroundColor: mix("#0b1220", color, ok ? 0.1 : 0.32), transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
+    <Pressable onPress={onPress} hitSlop={{ top: 8, bottom: 8, left: PAST.gap / 2, right: PAST.gap / 2 }} style={({ pressed }) => [{ width: size, height: size, borderRadius: size / 2, alignItems: "center", justifyContent: "center", borderWidth: ok ? 1.2 : 1.8, borderColor: withAlpha(color, ok ? 0.7 : 1), backgroundColor: mix("#0b1220", color, ok ? 0.1 : 0.32), transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
       <Text allowFontScaling={false} style={[{ fontSize: size * 0.5, lineHeight: size * 0.66, textAlign: "center" }, girth(story)]}>
         {story.emoji}
       </Text>

@@ -225,7 +225,7 @@ export function Home({
             onDaily();
           }}
           accessibilityRole="button"
-          accessibilityLabel={done ? `Today's flight, flown: ${done.score} points, ${done.lit} of 3 lights on. See how it went.` : open ? "Go on with today's flight" : `Today's flight, number ${n}. ${planetToday ? `${planetToday.name}: ${ruleFor(planetToday, progress.flights)}` : ""}`}
+          accessibilityLabel={done ? `Today's flight, flown: ${commas(done.score)} points, ${done.lit} of 3 lights on. See how it went.` : open ? "Go on with today's flight" : `Today's flight, number ${n}. ${planetToday ? `${planetToday.name}: ${ruleFor(planetToday, progress.flights)}` : ""}`}
           style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}
         >
           <Planet size={planet} skin={skin} moons={moons} faces={faces} stars={stars} still={still}>

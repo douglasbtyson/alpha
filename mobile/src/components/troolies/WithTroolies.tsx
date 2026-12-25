@@ -1,6 +1,6 @@
 import { usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NewReviewNotice } from "../NewReviewNotice";
@@ -8,7 +8,7 @@ import { useSettings } from "../../lib/settings";
 import { setGameSounds } from "../../lib/sound";
 import { sampled } from "../../lib/travel";
 import { FLY, appOpacity, appScale, closeTroolies, closesOn, gameOpacity, outAt, wayOut } from "../../lib/troolies/panel";
-import { fell, guard } from "../../lib/troolies/snag";
+import { fell, guard, lastSnag, onSnag } from "../../lib/troolies/snag";
 import { useFresh } from "../../lib/troolies/useFresh";
 import { useTrooliesOpen } from "../../lib/troolies/useOpen";
 import { feel } from "./feel";
@@ -76,6 +76,7 @@ export function WithTroolies({ children }: { children: ReactNode }) {
 
   // While any of it is on screen, what goes wrong in it closes the game, never the app. (Not while it's being worked on: the errors are for reading then.)
   useEffect(() => (shown && !__DEV__ ? guard() : undefined), [shown]);
+  const broken = useSyncExternalStore(onSnag, lastSnag, lastSnag) !== null;
 
   const openedOn = useRef(path);
   useEffect(() => {
@@ -116,14 +117,15 @@ export function WithTroolies({ children }: { children: ReactNode }) {
       >
         {children}
       </Animated.View>
-      {shown ? (
-        <Animated.View pointerEvents={open ? "auto" : "none"} accessibilityViewIsModal={open} style={[StyleSheet.absoluteFill, out ? out.game : { opacity: curves.game }]}>
-          <Animated.View collapsable={false} style={[StyleSheet.absoluteFill, out?.over]}>
-            <Animated.View collapsable={false} style={[StyleSheet.absoluteFill, out?.under]}>
-              <Animated.View collapsable={false} style={[StyleSheet.absoluteFill, out?.inside]}>
-                {/* Always night in the game, whatever the app's colors. */}
-                {open ? <StatusBar style="light" /> : null}
-                <Fence open={open} onFall={fell}>
+      {/* (Around all of it, and still there once it's gone: an error as the game is taken down has to end up here too. After one, none of it is drawn, only Settings coming back.) */}
+      <Fence open={open} onFall={fell}>
+        {shown && !broken ? (
+          <Animated.View pointerEvents={open ? "auto" : "none"} accessibilityViewIsModal={open} style={[StyleSheet.absoluteFill, out ? out.game : { opacity: curves.game }]}>
+            <Animated.View collapsable={false} style={[StyleSheet.absoluteFill, out?.over]}>
+              <Animated.View collapsable={false} style={[StyleSheet.absoluteFill, out?.under]}>
+                <Animated.View collapsable={false} style={[StyleSheet.absoluteFill, out?.inside]}>
+                  {/* Always night in the game, whatever the app's colors. */}
+                  {open ? <StatusBar style="light" /> : null}
                   <Game
                     frame={frame}
                     still={reduceMotion}
@@ -134,14 +136,14 @@ export function WithTroolies({ children }: { children: ReactNode }) {
                       closeTroolies();
                     }}
                   />
-                </Fence>
-                {/* A review that finishes while you play: its notice, over the game. A tap leaves for it. */}
-                <NewReviewNotice />
+                  {/* A review that finishes while you play: its notice, over the game. A tap leaves for it. */}
+                  <NewReviewNotice />
+                </Animated.View>
               </Animated.View>
             </Animated.View>
           </Animated.View>
-        </Animated.View>
-      ) : null}
+        ) : null}
+      </Fence>
     </View>
   );
 }

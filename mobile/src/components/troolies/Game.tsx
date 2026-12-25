@@ -40,8 +40,8 @@ type Place =
   | { name: "flight"; run: Run }
   | { name: "landing"; run: Run; before: Progress; again?: boolean }
   | { name: "rush"; claims: Claim[]; hint: boolean }
-  /** `back`: where it was set off from. */
-  | { name: "hunt"; trick: Trick; first: LineUp; back: Place }
+  /** `back`: where it was set off from. `even`: to get even, with how many got you and how many you've caught since. */
+  | { name: "hunt"; trick: Trick; first: LineUp; back: Place; even?: { times: number; back: number } }
   | { name: "table" }
   /** `news`: how many stories about each topic are new to you. */
   | { name: "where"; news: Untold }
@@ -208,16 +208,9 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   const hunt = (trick: Trick): (() => void) | null => {
     const first = lineUp(deck, trick, how());
     const back: Place = place.name === "landing" ? { ...place, again: true } : place.name === "week" ? place : { name: "looks" };
-    return (
-      first &&
-      (() => {
-        caught.current = 0;
-        go({ name: "hunt", trick, first, back });
-      })
-    );
+    const even = place.name === "week" && place.told.trick ? { times: place.told.trick.times, back: place.back ?? 0 } : undefined;
+    return first && (() => go({ name: "hunt", trick, first, back, even }));
   };
-  /** How many the hunt has caught so far. */
-  const caught = useRef(0);
   const rush = () => go({ name: "rush", hint: !currentProgress().hints.rush, claims: rushClaims(deck, { ...how(), day: dayOf(new Date()) }) }, 1.6);
 
   const at = (
@@ -305,15 +298,13 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
           still={still}
           trick={place.trick}
           first={place.first}
+          even={place.even}
           progress={progress}
           deal={() => lineUp(deck, place.trick, how())}
-          onTold={(line, ok) => {
-            if (ok) caught.current++;
-            keepProgress((p) => afterHunt(p, line, ok, today));
-          }}
+          onTold={(line, ok) => keepProgress((p) => afterHunt(p, line, ok, today))}
           onHop={() => sky.current?.hop()}
           onShake={jolt}
-          onDone={() => go(place.back.name === "week" ? { ...place.back, back: (place.back.back ?? 0) + caught.current } : place.back)}
+          onDone={(caught) => go(place.back.name === "week" ? { ...place.back, back: (place.back.back ?? 0) + caught } : place.back)}
         />
       ) : place.name === "where" ? (
         <Where l={l} still={still} news={place.news} open={openFree} onTopic={flyThere} onAnywhere={flyFree} onHome={home} />

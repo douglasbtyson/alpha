@@ -91,7 +91,7 @@ export function TrooliesCard({ style }: { style?: StyleProp<ViewStyle> }) {
       </Pressable>
       {snag ? (
         <Text selectable style={[styles.snag, { color: c.text2 }]}>
-          To get it fixed, send Claude this: “{snag}”
+          To get it fixed, pass this on: “{snag}”
         </Text>
       ) : null}
     </View>

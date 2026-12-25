@@ -246,9 +246,10 @@ Under it: how many you got right, the kind of lie that got you most, and one sto
 - **It comes once.** On Saturday, when the day's flight has landed, the way on is YOUR WEEK in place of FLY HOME; in the
   week after, it's a gold pill under the title, and the card in Settings says it's in. A tap tells all of it at once. At its foot, from the second time on: how
   many of the 21 kinds you've been.
-- **What got you most, you can get even with**: "Stretched stories got you twice.", and GET EVEN is a hunt for one
-  like it (below). Back from that, it has counted: "1 back. 1 to go!", and in the end "You and stretched stories are
-  even." (`evenText`). Nothing depends on it, and it isn't kept once you fly home.
+- **What got you most, you can get even with**: "Stretched stories got you twice.", and GET EVEN is a hunt (below)
+  that goes on until you've caught as many as got you: "1 back. 1 to go!", and in the end "You and stretched stories
+  are even." (`evenText`). Leave it when you like: what you caught has counted. A look earned on the way is a
+  surprise. Nothing depends on it, and it isn't kept once you fly home.
 - **Nobody is scolded.** A day you didn't fly is only a dark spot, "better than last week" is said and worse isn't, and a
   week with fewer than three days or twelve stops flown (`ENOUGH`) isn't told at all, or mentioned.
 
@@ -284,8 +285,7 @@ A new kind of flier is one line in `FLIERS`: what it's called, what Oo wears, wh
   ring. The first one ever cracked says so on its story. **See the list** has the same stories to read down, under
   ten headings; once there are more than a screenful, they start folded, and a tap opens one.
 - **Hunt one**: from Oo's Looks and the landing, for a look that takes one more of some kind of lie, and from Your
-  week. A line-up
-  (`hunt.ts`, `Hunt.tsx`): three things people say, one of them the kind you're after ("Find the AI fake."),
+  week, to get even. A line-up (`hunt.ts`, `Hunt.tsx`): three things people say, one of them the kind you're after ("Find the AI fake."),
   and the other two true. A true story that could be taken for that kind (one *about* an AI fake, say) is never one
   of the two (`tooClose`). One tap, its story, and HUNT AGAIN until the look is earned, how far you've got at
   the top the whole way. (It used to be a whole flight with one such lie hidden somewhere along it, and never
@@ -587,10 +587,12 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
   seven days' flights (`comingUp`). It's the same for everyone with the same stories, and it flies once: after
   that, a tap on its planet shows the landing again.
 - **A failure stays inside it.** Whatever goes wrong in the game closes the game, never the app: `Fence.tsx`
-  leaves out what can't be drawn, and `guard` (`snag.ts`) takes the errors nobody caught (in a tap, a
-  timer, at the end of an animation) while the game is on screen; on an iPhone those close the whole app.
-  Its card in Settings then says "Something broke. Your stars didn't." with a line to send Claude: where in
-  the game it was, the story's id included, and the error. Opened again, it starts afresh. An iPhone's own
+  leaves out what can't be drawn (it's around everything the game draws and stays when that goes, so an
+  error while the game is taken down ends up there too), and `guard` (`snag.ts`) takes the errors nobody
+  caught (in a tap, a timer, at the end of an animation) while the game is on screen; on an iPhone those
+  close the whole app. After either, nothing of the game is drawn until it's opened again.
+  Its card in Settings then says "Something broke. Your stars didn't." with a line to pass on: where in the
+  game it was, the story's id included, and the error. Opened again, it starts afresh. An iPhone's own
   crash (a native one, a style iOS refuses) can't be caught this way.
 - **The app around it is untouched.** While the game is closed nothing is drawn or running, and the 3D
   tree, HQ and the sky are exactly as they were. The game never uses native 3D transforms (they stop

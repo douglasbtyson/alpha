@@ -8,6 +8,7 @@ import { fitted, lookFor, lookProgress, newLooks, toEarn } from "../../lib/trool
 import type { Progress } from "../../lib/troolies/progress";
 import { currentProgress } from "../../lib/troolies/store";
 import type { Trick } from "../../lib/troolies/types";
+import { evenText } from "../../lib/troolies/week";
 import { ACT, Act } from "./Act";
 import { feel } from "./feel";
 import { Close } from "./Hud";
@@ -22,13 +23,15 @@ import { TrioRound } from "./TrioRound";
  * The hunt: off after one more lie of a kind, for the look it earns Oo. Three stories come up in a
  * line-up, two of them true, and a tap picks out the one you're after (TrioRound.tsx). One question, its
  * story, and you're one closer; then the next, as long as you like. What it's all for waits at the top, only
- * a shape until it's yours, with a dot for each one caught.
+ * a shape until it's yours, with a dot for each one caught. From "Your week" it's to get even (`even`): on
+ * until you've caught as many as got you, and a look earned on the way is a surprise.
  */
 export function Hunt({
   l,
   still,
   trick,
   first,
+  even,
   progress,
   deal,
   onTold,
@@ -40,6 +43,8 @@ export function Hunt({
   still: boolean;
   trick: Trick;
   first: LineUp;
+  /** How many of them got you, and how many you've caught since. */
+  even?: { times: number; back: number };
   progress: Progress;
   /** Another line-up; null when there's none to find. */
   deal(): LineUp | null;
@@ -47,10 +52,12 @@ export function Hunt({
   onTold(line: LineUp, ok: boolean): void;
   onHop(): void;
   onShake(): void;
-  onDone(): void;
+  /** Off it, with this many caught. */
+  onDone(caught: number): void;
 }) {
   const loaded = useSciFi();
   const later = useLater();
+  const [caught, setCaught] = useState(0);
   const [at, setAt] = useState({ n: 0, line: first });
   // What comes after this one, once it's answered: another, until the look is earned.
   const [then, setThen] = useState<LineUp | null>(null);
@@ -60,8 +67,11 @@ export function Hunt({
   useWantPhotos([at.line.trio]);
   const look = lookFor(trick);
   const { have, goal, earned } = lookProgress(look, progress);
+  // (Getting even, it may have been Oo's all along.)
+  const [had] = useState(earned);
   const fit = fitted(EYE, look.up, 14);
-  const says = earned ? `You got Oo ${look.prize}!` : toEarn(look, progress);
+  const says = earned && !had ? `You got Oo ${look.prize}!` : even ? evenText({ id: trick, times: even.times }, even.back + caught) : toEarn(look, progress);
+  const won = even ? even.back + caught >= even.times || (earned && !had) : earned;
 
   const answered = (ok: boolean) => {
     const before = currentProgress();
@@ -69,12 +79,13 @@ export function Hunt({
     const now = currentProgress();
     const won = newLooks(before, now);
     if (won.length) setDressing((d) => ({ ...d, won: [...d.won, ...won] }));
-    setThen(now.looks.includes(look.id) ? null : deal());
+    if (ok) setCaught(caught + 1);
+    setThen((even ? even.back + caught + (ok ? 1 : 0) >= even.times : now.looks.includes(look.id)) ? null : deal());
     return { points: ok ? SCORE.trio : 0, times: 1 };
   };
   const on = () => {
     if (!then) {
-      onDone();
+      onDone(caught);
       return;
     }
     setLeaving(true);
@@ -99,17 +110,17 @@ export function Hunt({
         </Act>
       </OoDressing.Provider>
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: top }]} pointerEvents="box-none">
-        <Close l={l} label="Stop hunting" onPress={onDone} />
-        <View pointerEvents="none" accessible accessibilityLiveRegion="polite" accessibilityLabel={`The hunt. ${says}`} style={{ position: "absolute", left: l.left + SIDE, width: l.cw - 2 * SIDE, top: l.hud.y, minHeight: l.hud.h, alignItems: "center", justifyContent: "center" }}>
+        <Close l={l} label="Stop hunting" onPress={() => onDone(caught)} />
+        <View pointerEvents="none" accessible accessibilityLiveRegion="polite" accessibilityLabel={`${even ? "Getting even" : "The hunt"}. ${says}`} style={{ position: "absolute", left: l.left + SIDE, width: l.cw - 2 * SIDE, top: l.hud.y, minHeight: l.hud.h, alignItems: "center", justifyContent: "center" }}>
           <Text allowFontScaling={false} style={[sciFi(loaded, 2), { color: "#ffffff", fontSize: 17 }]}>
-            THE HUNT
+            {even ? "GET EVEN" : "THE HUNT"}
           </Text>
-          <Text maxFontSizeMultiplier={l.small ? 1 : 1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: earned ? GOLD : N.text2, fontSize: l.w < 350 ? 12.5 : 13.5, lineHeight: 17, marginTop: 2, textAlign: "center" }}>
+          <Text maxFontSizeMultiplier={l.small ? 1 : 1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: won ? GOLD : N.text2, fontSize: l.w < 350 ? 12.5 : 13.5, lineHeight: 17, marginTop: 2, textAlign: "center" }}>
             {says}
           </Text>
         </View>
         {/* (Once it's earned, Oo has it on, right under here.) */}
-        {earned ? null : (
+        {earned || even ? null : (
           <View pointerEvents="none" style={{ position: "absolute", right: l.w - l.left - l.cw + 12, width: SIDE - 16, top: l.hud.y + 6, alignItems: "center" }}>
             <View style={{ height: EYE, paddingTop: fit.down }}>
               <View style={{ width: ooWidth(fit.eye) }}>

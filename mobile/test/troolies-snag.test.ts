@@ -34,8 +34,18 @@ describe("Troolies, when something in it fails", () => {
     fell("x".repeat(900));
     expect(lastSnag()!.length).toBeLessThanOrEqual(160);
     openTroolies();
+    nowAt("");
     fell(undefined);
     expect(lastSnag()).toBe("undefined");
+  });
+
+  it("never tells the last visit's place for this one", () => {
+    openTroolies();
+    nowAt("claim louvre-password");
+    closeTroolies();
+    openTroolies();
+    fell(new Error("before anything was drawn"));
+    expect(lastSnag()).toBe("opening, Error: before anything was drawn");
   });
 
   it("takes the errors nobody caught while the game is on screen, which would close the app, and gives them back", () => {
@@ -51,7 +61,7 @@ describe("Troolies, when something in it fails", () => {
     handler(new Error("a tap went wrong"), true);
     expect(usual).toHaveBeenCalledTimes(1);
     expect(trooliesOpen()).toBe(false);
-    expect(lastSnag()).toBe("Error: a tap went wrong");
+    expect(lastSnag()).toBe("opening, Error: a tap went wrong");
     giveBack();
     expect(handler).toBe(usual);
   });

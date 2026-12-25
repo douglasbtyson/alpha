@@ -10,7 +10,7 @@ import { unstranded } from "../../lib/troolies/quotes";
 import { commas } from "../../lib/troolies/share";
 import { TRICKS } from "../../lib/troolies/tricks";
 import type { Claim, Trick } from "../../lib/troolies/types";
-import { FLIERS, FLIER_IDS, calledAs, evenText, weekText, type Told } from "../../lib/troolies/week";
+import { FLIERS, FLIER_IDS, calledAs, evenParts, weekText, type Told } from "../../lib/troolies/week";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
@@ -23,10 +23,12 @@ import { Oo, hangOf, upOf, useWorn, type OoMood } from "./Oo";
 import { SmallPlanet } from "./Planet";
 import { StoryRow } from "./StoryRow";
 import { Pop } from "./TableBits";
-import { BottomFade, TopFade, useBringUp, useScrolled } from "./TopFade";
+import { BottomFade, TopFade, slowly, useBringUp, useScrolled } from "./TopFade";
 
 /** How it's told (ms): when the first of the seven planets lights up, how long from one to the next, the breath held before you're told what you were, and when what Oo says and the rest come after that. */
 const TELL = { from: 700, each: 150, breath: 1000, says: 750, rest: 1500 };
+/** How far the heading's second line reaches below the ✕'s dark (points). */
+const HEAD_MORE = 12;
 
 /**
  * Your week, over (week.ts): its seven planets light up one by one, the ones you flew, each with its
@@ -118,7 +120,7 @@ export function Week({
 
   const frame = useRef<HostInstance>(null);
   const page = useRef<ScrollViewInstance>(null);
-  const bringUp = useBringUp({ frame, page, at: scrolled.at, top: l.hud.y + l.hud.h + 8, bottom: l.next.y - 14, calm: still });
+  const bringUp = useBringUp({ frame, page, at: scrolled.at, top: l.hud.y + l.hud.h + HEAD_MORE + 8, bottom: l.next.y - 14 - slowly(l), calm: still });
   const share = () => void Share.share({ message: weekText(told) }).catch(() => {});
   const right = tally.right.join(" of ");
   const bestDay = days.find((d) => d.score === best);
@@ -131,7 +133,7 @@ export function Week({
         scrollEnabled={step > 2}
         onScroll={scrolled.onScroll}
         scrollEventThrottle={scrolled.scrollEventThrottle}
-        contentContainerStyle={{ paddingTop: l.hud.y + l.hud.h + (s ? 10 : 20), paddingBottom: l.h - l.next.y + 26, paddingLeft: l.left + 24, width: l.left + 24 + wide }}
+        contentContainerStyle={{ paddingTop: l.hud.y + l.hud.h + (s ? 10 : 20), paddingBottom: l.h - l.next.y + 26 + slowly(l), paddingLeft: l.left + 24, width: l.left + 24 + wide }}
         showsVerticalScrollIndicator={false}
       >
         <View accessible accessibilityLabel={`You flew ${flew.length} of its 7 days.${bestDay ? ` Your best flight: ${commas(best)} points, on ${dayNamed(planetOf(bestDay.day))}.` : ""}`} style={{ flexDirection: "row", justifyContent: "space-between", marginHorizontal: -12 }}>
@@ -203,7 +205,7 @@ export function Week({
           </Rise>
         ) : null}
       </Animated.ScrollView>
-      <TopFade l={l} y={scrolled.y} />
+      <TopFade l={l} y={scrolled.y} more={HEAD_MORE} />
       <View pointerEvents="none" style={{ position: "absolute", left: l.left + 60, width: l.cw - 120, top: l.hud.y, height: l.hud.h, alignItems: "center", justifyContent: "center" }}>
         <Text accessibilityRole="header" allowFontScaling={false} style={[sciFi(loaded, 2), { color: "#ffffff", fontSize: 17 }]}>
           YOUR WEEK
@@ -263,9 +265,7 @@ function GotYou({ trick, back = 0, onHunt, style }: { trick: NonNullable<Told["t
         <Text allowFontScaling={false} accessible={false} style={styles.sign}>
           {TRICKS[id].sign}
         </Text>
-        <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.got}>
-          {unstranded(evenText(trick, back))}
-        </Text>
+        <Line parts={evenParts(trick, back).map(unstranded)} style={styles.got} row={styles.gotRow} />
         {go ? <HuntPill trick={id} color={GOLD} even onPress={go} /> : null}
       </View>
     </Pane>
@@ -286,9 +286,9 @@ function Drum({ on, text, still }: { on: boolean; text: string; still: boolean }
   );
 }
 
-/** A line in the middle that breaks between its parts, on a narrow screen, and not inside one. */
-const Line = ({ parts, style }: { parts: string[]; style: StyleProp<TextStyle> }) => (
-  <View accessible accessibilityLabel={parts.join(" ")} style={styles.line}>
+/** A line (in the middle, unless `row` says otherwise) that breaks between its parts, on a narrow screen, and not inside one. */
+const Line = ({ parts, style, row }: { parts: string[]; style: StyleProp<TextStyle>; row?: StyleProp<ViewStyle> }) => (
+  <View accessible accessibilityLabel={parts.join(" ")} style={[styles.line, row]}>
     {parts.map((x) => (
       <Text key={x} maxFontSizeMultiplier={MAX_TEXT} style={style}>
         {x}
@@ -316,6 +316,7 @@ const styles = StyleSheet.create({
   quiet: { color: N.text2, fontSize: 15.5, lineHeight: 22, fontWeight: "600", textAlign: "center" },
   gotYou: { flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 15, paddingRight: 13, paddingVertical: 11 },
   sign: { fontSize: 25, lineHeight: 32 },
-  got: { flex: 1, color: "#ffffff", fontSize: 16, lineHeight: 21, fontWeight: "700" },
+  gotRow: { flex: 1, justifyContent: "flex-start" },
+  got: { color: "#ffffff", fontSize: 16, lineHeight: 21, fontWeight: "700" },
   section: { color: N.text2, fontSize: 12.5, marginTop: 26, marginBottom: 2 },
 });
