@@ -6,7 +6,7 @@
 import { seeded } from "../stars";
 import { ahead, occasionOn, tagOn } from "./calendar";
 import { DAY_PLANETS, EGG_FOR, FISHY_FOR, ROUTE, TALE_ON, TWISTED_FOR, planetOf, planetsSeen, routeOf, stopsOf, weekday, type PlanetId } from "./days";
-import { flipped, secondRound, storiesOf, storyOf, toldAgain } from "./deck";
+import { asSaid, flipped, secondRound, storiesOf, storyOf, toldAgain } from "./deck";
 import { toldBy } from "./eggs";
 import { asBend, hasBend } from "./bend";
 import { asFib, fibsOf } from "./fib";
@@ -250,6 +250,8 @@ export interface Met {
   more?: number;
   /** The first time you were told it, it ended on its turned-around telling's own joke. */
   turned?: true;
+  /** A Pop the Lie: how many times one of its statements was a card of its own in a Rush, and the last day one was. (All that's kept of that, too: the stop itself comes around as it would have.) */
+  said?: { n: number; last: string };
 }
 
 /** The last day a story was told you as one of those; and whether that's less than so many days ago: you know how it goes. */
@@ -258,11 +260,8 @@ const backWithin = (m: Met | undefined, day: string, days: number): boolean => {
   const back = backOn(m);
   return Boolean(back) && daysBetween(back!, day) < days;
 };
-/** The last day you were told a story, by Oo at the fire and as a Twisted too. */
-export const heardOn = (m: Met): string => {
-  const back = backOn(m);
-  return back && back > m.last ? back : m.last;
-};
+/** The last day you were told a story, by Oo at the fire, as a Twisted and a bit at a time in a Rush too. */
+export const heardOn = (m: Met): string => [backOn(m), m.said?.last].reduce<string>((last, on) => (on && on > last ? on : last), m.last);
 
 /** The last day you answered a story yourself. */
 export const answeredOn = (m: Met): string => m.got ?? m.last;
@@ -904,9 +903,15 @@ const RUSH_RESTED = 3;
 const timesHeard = (m: Met) => m.n + (m.more ?? 0);
 /** Whether the way it's told the third time has a joke of its own, which its other telling can have. */
 const thirdJoke = (s: Claim, m: Met) => timesHeard(m) === 2 && Boolean(s.flip?.punch);
+/** The card a Pop the Lie you've had has for a Rush: its three statements take turns, from another one on for each. */
+const saidNext = (t: Trio, m: Met | undefined): Claim[] => {
+  const s = m?.n ? asSaid(t, (seedOf(t.id) + (m.said?.n ?? 0)) % t.says.length) : null;
+  return s ? [s] : [];
+};
 
 /**
- * The claims for a Rush: short ones, and as far as there are any, ones you've met. It's about how much
+ * The claims for a Rush: short ones, and as far as there are any, ones you've met, with one of the
+ * three statements of each Pop the Lie you've had among them, which has a joke you don't know. It's about how much
  * of them stuck, and so it doesn't use up the stories the flights live on: only one in four is new. Of
  * those you've met, the ones that fooled you come first, however lately, then the ones from longest ago, and about half
  * of them are told the other way around. With nothing met yet it starts with a few easy ones. Those of
@@ -916,17 +921,25 @@ const thirdJoke = (s: Claim, m: Met) => timesHeard(m) === 2 && Boolean(s.flip?.p
  * ones too: right after one Rush, another isn't the same one again.
  */
 export function rushClaims(deck: Deck, how: Picking & { day?: string }, longest = 82): Claim[] {
-  const ok = inPlayOrder(deck.claims.filter((s) => s.say.length <= longest && inSeason(s, how.month) && !spoils(s, how.soon)), { ...how, today: undefined });
+  const said = deck.trios.flatMap((t) => saidNext(t, how.met[t.id]));
+  // (A Pop the Lie that fooled you puts its first card near the front. From then on it's one you've met, like any other, whatever its stop says.)
+  const met = { ...how.met, ...Object.fromEntries(said.flatMap(({ id }) => (how.met[id]!.said ? [[id, { ...how.met[id]!, ok: how.met[id]!.n }]] : []))) };
+  const ok = inPlayOrder([...deck.claims, ...said].filter((s) => s.say.length <= longest && inSeason(s, how.month) && !spoils(s, how.soon)), { ...how, met, today: undefined });
   const today = (s: Claim) => how.day !== undefined && (heardOn(how.met[s.id]!) >= how.day || backWithin(how.met[s.id], how.day, TALE_APART));
-  const met = ok.filter((s) => how.met[s.id]);
+  const old = ok.filter((s) => met[s.id]);
   // (Any more of what you got right only yesterday is a memory test.)
-  const lately = (s: Claim) => how.day !== undefined && how.met[s.id]!.ok * 2 > how.met[s.id]!.n && daysBetween(heardOn(how.met[s.id]!), how.day) < RUSH_RESTED;
+  const lately = (s: Claim) => how.day !== undefined && met[s.id]!.ok * 2 > met[s.id]!.n && daysBetween(heardOn(met[s.id]!), how.day) < RUSH_RESTED;
   // (Another punch line than the last time, even if that was today.)
-  const back = (s: Claim) => (timesHeard(how.met[s.id]!) % 2 ? toldAgain(retold(s, how)) : thirdJoke(s, how.met[s.id]!) ? (how.met[s.id]!.turned ? s : flipped(s)) : retold(s, how));
-  const worn = (s: Claim) => how.day !== undefined && how.met[s.id]!.ok > 0 && timesHeard(how.met[s.id]!) > 1 && !thirdJoke(s, how.met[s.id]!) && daysBetween(heardOn(how.met[s.id]!), how.day) < LATELY;
-  const rested = met.filter((s) => !today(s) && !worn(s)).map(back);
-  const tired = met.filter((s) => !today(s) && worn(s)).map(back);
-  const again = met.filter(today).map(back);
+  const back = (s: Claim) => (s.said ? s : timesHeard(how.met[s.id]!) % 2 ? toldAgain(retold(s, how)) : thirdJoke(s, how.met[s.id]!) ? (how.met[s.id]!.turned ? s : flipped(s)) : retold(s, how));
+  const worn = (s: Claim) => {
+    const m = how.met[s.id]!;
+    // (A Pop the Lie has a joke for each of its three.)
+    const last = s.said ? ((m.said?.n ?? 0) >= s.said.of.says.length ? m.said!.last : null) : m.ok > 0 && timesHeard(m) > 1 && !thirdJoke(s, m) ? heardOn(m) : null;
+    return how.day !== undefined && last !== null && daysBetween(last, how.day) < LATELY;
+  };
+  const rested = old.filter((s) => !today(s) && !worn(s)).map(back);
+  const tired = old.filter((s) => !today(s) && worn(s)).map(back);
+  const again = old.filter(today).map(back);
   const easy = ok.filter((s) => !how.met[s.id] && s.level === 1).slice(0, 3);
   const fresh = [...easy, ...ok.filter((s) => !how.met[s.id] && !easy.includes(s))];
   const out: Claim[] = [];
@@ -935,7 +948,9 @@ export function rushClaims(deck: Deck, how: Picking & { day?: string }, longest 
     const from = (turn ? [fresh, rested, tired, again] : [rested, tired, fresh, again]).find((list) => list.length)!;
     out.push(from.shift()!);
   }
-  return unstreaked(out);
+  // (Of two about the same thing, the second waits: the first has told it.)
+  const late = out.filter((s, i) => ALIKE.some((all) => all.includes(s.id) && out.slice(0, i).some((x) => all.includes(x.id))));
+  return unstreaked([...out.filter((s) => !late.includes(s)), ...late]);
 }
 
 /** Never more than three of the same answer in a row, where the list allows it. */

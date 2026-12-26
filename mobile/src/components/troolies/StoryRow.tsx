@@ -33,11 +33,13 @@ export function verdictOf(s: Story): { text: string; color: string } {
   return s.kind === "trio" ? { text: "Pop the Lie", color: N.hue.violet } : { text: "The Big One", color: N.hue.rose };
 }
 
-/** The true story in full, with the picture from the page that settles it, that page, and a way to pass it on. `bare`: without its punch line, which is already there. (One told the other way around starts with how it goes.) */
-export function StoryBody({ story: s, bare }: { story: Story; bare?: boolean }) {
-  const story = s.kind === "claim" ? shownAs(s) : s;
+/** The true story in full, with the picture from the page that settles it, that page, and a way to pass it on. `bare`: without its punch line, which is already there. (One told the other way around starts with how it goes. And one of a Pop the Lie's statements has all of that story, whose page it is: the joke it had was its own.) */
+export function StoryBody({ story: s, bare: joked }: { story: Story; bare?: boolean }) {
+  const said = s.kind === "claim" ? s.said : undefined;
+  const bare = joked && !said;
+  const story = said ? said.of : s.kind === "claim" ? shownAs(s) : s;
   const first = story !== s && story.kind === "claim" ? story : undefined;
-  const lie = story.kind === "trio" ? story.says.find((x) => x.lie)?.text : null;
+  const lie = story.kind === "trio" && !story.says[said?.at ?? -1]?.lie ? story.says.find((x) => x.lie)?.text : null;
   const fib = story.kind === "fib" ? fibIn(story.parts).said : null;
   const tall = story.kind === "tale" ? story.bent.map((i) => bent(story.lines[i]!.parts)) : [];
   // (A Chicken or Egg has a page for each of its two years, unless one page tells both.)

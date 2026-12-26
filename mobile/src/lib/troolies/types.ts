@@ -56,6 +56,8 @@ export interface Claim extends Told {
   flip?: { say: string; punch?: string; trick?: Trick; sounds?: number };
   /** This is that telling, of this story. */
   flipped?: Claim;
+  /** This is one of a Pop the Lie's three statements, by itself (`asSaid`, deck.ts): of which, and which one. */
+  said?: { of: Trio; at: number };
   /** The same story as a Fix the Fib (`asFib`, fib.ts): one sentence, its bits in brackets, and in the bent one what's said and what's so: "In 1987, [sea lions|killer whales] near [Seattle]…"; and a punch line of its own where the story's wouldn't follow. `bend`: the same sentence for Your Turn to Lie (`asBend`, bend.ts), all of it true, with a lie for each of three bits, what Oo says to it, and one more lie: "…near [San Diego|Seattle|map: I was there.|Anchorage] took up wearing dead salmon as [pants|hats|And the legs go where?|capes]." */
   fib?: { say: string; punch?: string; bend?: string; same?: readonly (readonly string[])[] };
   /** One that isn't a Fix the Fib may have a sentence like that `bend` too, for Pass the Lie, which goes through seven a game, and for a Twisted: otherwise the day's flights have it as the Troo or Lie it is. */
@@ -169,14 +171,24 @@ export interface Fishy extends Told {
   instead?: Story;
 }
 
+/** One of a Pop the Lie's three. `note`: on a true one, the story behind it in a few words, when the trio's own doesn't tell it. The rest is for when it's a card of its own (`asSaid`, deck.ts): how it's said there, where it takes other words without its title, a joke and a picture. (One from the week's news has none of that.) */
+export interface Statement {
+  text: string;
+  lie?: boolean;
+  note?: string;
+  alone?: string;
+  quip?: string;
+  icon?: string;
+}
+
 /** Pop the Lie: one story, two true statements and one lie. */
 export interface Trio extends Told {
   kind: "trio";
   title: string;
   /** What that is, in a line, for someone who has never heard of it; it gives none of the three away. */
   setup?: string;
-  /** Three statements, one of them a lie. `note`: on a true one, the story behind it in a few words, when `story` doesn't tell it. */
-  says: { text: string; lie?: boolean; note?: string }[];
+  /** Three statements, one of them a lie. */
+  says: Statement[];
   trick: Trick;
   /** Its lie is the game's own invention, not something people say, and the game owns up to it. */
   ours?: boolean;

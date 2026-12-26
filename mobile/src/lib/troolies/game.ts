@@ -486,7 +486,7 @@ export interface RushRun {
 export const startRush = (): RushRun => ({ right: 0, wrong: 0, streak: 0, longest: 0, score: 0, missed: [], answered: [] });
 
 /** A Rush answer: 50 points times the streak's multiplier (one step for every three in a row, up to ×5). */
-export function rushAnswer(r: RushRun, claim: Pick<Claim, "id" | "troo" | "flipped">, said: boolean): { run: RushRun; ok: boolean; points: number; times: number } {
+export function rushAnswer(r: RushRun, claim: Pick<Claim, "id" | "troo" | "flipped" | "said">, said: boolean): { run: RushRun; ok: boolean; points: number; times: number } {
   const ok = said === claim.troo;
   const answered = [...r.answered, { id: tellingOf(claim), ok }];
   if (!ok) return { run: { ...r, wrong: r.wrong + 1, streak: 0, missed: [...r.missed, tellingOf(claim)], answered }, ok, points: 0, times: 1 };

@@ -66,12 +66,24 @@ export const straight = (s: Claim): Claim => (!s.flipped ? s : s.back && s.punch
 /** What people say, or how it really goes, for a claim that was told the other way around: as it was first written. As it was told, when that would be a lie of the game's own. */
 export const shownAs = (s: Claim): Claim => (s.flipped?.ours ? s : straight(s));
 
+/**
+ * One of a Pop the Lie's three statements by itself, as a Troo or Lie with a joke of its own: a Rush has
+ * them, of the ones you've popped. It goes by the Pop the Lie's name, and there's one star for all of it.
+ * None from the week's news, which has no such jokes.
+ */
+export function asSaid(t: Trio, at: number): Claim | null {
+  const s = t.says[at];
+  if (!s?.quip) return null;
+  const { kind: _kind, title: _title, setup: _setup, says: _says, trick, ours, sign: _sign, ...rest } = t;
+  return { ...rest, kind: "claim", say: s.alone ?? s.text, troo: !s.lie, ...(s.lie ? { trick, ...(ours ? { ours } : {}) } : {}), punch: s.quip, story: s.note ?? t.story, emoji: s.icon ?? t.emoji, said: { of: t, at } };
+}
+
 /** The Big One's second round: the same story, with three other questions. Cracked once, it isn't won by remembering which side the answers were on. */
 export const secondRound = (s: Boss): Boss => (s.first || !s.again ? s : { ...s, adds: undefined, ...s.again, first: s });
 
-/** What a telling of a story is kept as: the story's id, with a "~" after it when it was flipped, a "*" when it was a Fix the Fib, a "^" when it was a Your Turn to Lie, a "#" when it was a Smells Fishy, a "+" for a Big One's second round, an "@" for a Tall Tale, with which of its lines were bent (`Twist`), and a "%" for a Twisted, with how its wheels stood; and the story's id, from that. */
-export const tellingOf = (s: { id: string; kind?: string; flipped?: unknown; first?: unknown; twist?: number }): string => (s.kind === "tale" ? `${s.id}@${s.twist}` : s.kind === "twisted" ? `${s.id}%${s.twist}` : s.kind === "fib" ? `${s.id}*` : s.kind === "bend" ? `${s.id}^` : s.kind === "fishy" ? `${s.id}#` : s.flipped ? `${s.id}~` : s.kind === "boss" && s.first ? `${s.id}+` : s.id);
-export const idOf = (telling: string): string => telling.replace(/(?:[~*^#+]|[@%]\d)$/, "");
+/** What a telling of a story is kept as: the story's id, with a "~" after it when it was flipped, a "*" when it was a Fix the Fib, a "^" when it was a Your Turn to Lie, a "#" when it was a Smells Fishy, a "+" for a Big One's second round, an "@" for a Tall Tale, with which of its lines were bent (`Twist`), a "%" for a Twisted, with how its wheels stood, and a "=" for one of a Pop the Lie's statements, with which one; and the story's id, from that. */
+export const tellingOf = (s: { id: string; kind?: string; flipped?: unknown; first?: unknown; twist?: number; said?: { at: number } }): string => (s.said ? `${s.id}=${s.said.at}` : s.kind === "tale" ? `${s.id}@${s.twist}` : s.kind === "twisted" ? `${s.id}%${s.twist}` : s.kind === "fib" ? `${s.id}*` : s.kind === "bend" ? `${s.id}^` : s.kind === "fishy" ? `${s.id}#` : s.flipped ? `${s.id}~` : s.kind === "boss" && s.first ? `${s.id}+` : s.id);
+export const idOf = (telling: string): string => telling.replace(/(?:[~*^#+]|[@%=]\d)$/, "");
 
 /** The story as it was told (`tellingOf`), or null when it's no longer here. */
 export function toldAs(telling: string, find: (id: string) => Story | null): Story | null {
@@ -80,6 +92,7 @@ export function toldAs(telling: string, find: (id: string) => Story | null): Sto
     const twist = Number(/@(\d)$/.exec(telling)?.[1] ?? NaN);
     return isTwist(twist) ? asTale(s, twist) : telling.endsWith("+") ? secondRound(s) : s;
   }
+  if (s?.kind === "trio") return asSaid(s, Number(/=(\d)$/.exec(telling)?.[1] ?? NaN)) ?? s;
   if (s?.kind !== "claim") return s;
   const twist = Number(/%(\d)$/.exec(telling)?.[1] ?? NaN);
   if (isTwisted(twist)) return asTwisted(s, twist);

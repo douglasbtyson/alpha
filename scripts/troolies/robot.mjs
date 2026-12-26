@@ -43,6 +43,8 @@ const read = (file) => JSON.parse(readFileSync(existsSync(built) ? join(built, `
 const deck = read("deck");
 // (Told the other way around, as those that come back sometimes are, a Troo or Lie has the opposite answer.)
 const claims = deck.claims.flatMap((s) => [s, { ...s, say: s.flip.say, troo: !s.troo }]);
+// (And one of a Pop the Lie's statements may be a card of its own, in a Rush.)
+const cards = deck.trios.flatMap((s) => s.says.map((x) => ({ ...s, say: x.alone ?? x.text, troo: !x.lie, alone: true })));
 // (And a Big One they've met has three other questions.)
 const bosses = deck.bosses.flatMap((s) => (s.again ? [s, { ...s, ...s.again }] : [s]));
 // The bits of each Fix the Fib as they're said, and which one is bent.
@@ -87,7 +89,7 @@ mkdirSync(shots, { recursive: true });
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: process.argv.includes("--still") ? "reduce" : "no-preference" });
 if (day)
-  await context.addInitScript(([today, flown, heard, known, missed, weekEnds]) => {
+  await context.addInitScript(([today, flown, heard, known, popped, missed, weekEnds]) => {
     const Real = Date;
     const ahead = Real.parse(`${today}T12:00:00`) - Real.now();
     globalThis.Date = class extends Real {
@@ -100,7 +102,7 @@ if (day)
     };
     const ago = (days) => new Real(Real.parse(`${today}T12:00:00Z`) - days * 864e5).toISOString().slice(0, 10);
     const before = ago(1);
-    const met = Object.fromEntries([...(flown < 14 ? [] : heard.map((id) => [id, { n: 1, ok: 1, last: ago(12) }])), ...(flown < 21 ? [] : known.map((id) => [id, { n: 1, ok: 1, last: ago(16) }])), ...missed.map((id) => [id, { n: 1, ok: 0, last: ago(20) }])]);
+    const met = Object.fromEntries([...(flown < 14 ? [] : heard.map((id) => [id, { n: 1, ok: 1, last: ago(12) }])), ...(flown < 21 ? [] : known.map((id) => [id, { n: 1, ok: 1, last: ago(16) }])), ...popped.map((id, i) => [id, { n: 1, ok: i % 4 ? 1 : 0, last: ago(19) }]), ...missed.map((id) => [id, { n: 1, ok: 0, last: ago(20) }])]);
     // Last week, from its Sunday on: five days flown, in which Troo or Lies stood out, or Time Warps, by the week.
     const of = ago(7 + new Real(`${today}T12:00:00Z`).getUTCDay());
     const inWeek = [0, 1, 3, 4, 6].map((n) => new Real(Real.parse(`${of}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10));
@@ -109,7 +111,7 @@ if (day)
     const weeks = weekEnds ? { weeks: { now: null, past, told: null, been: ["sport", "traveler", "believer", "friend", "sport", "calculator", "egghead"] } } : {};
     const flownOn = Object.fromEntries([...(weekEnds ? inWeek.map((d, i) => [d, { score: 1200 + 650 * i, lit: 2, grid: "🟢⚫" }]) : []), [before, { score: 2100, lit: 2, grid: "🟢⚫" }]]);
     localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, met, ...weeks, days: flownOn, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 150, rushRight: 3 }, flights: flown, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
-  }, [day, before, tales.slice(0, 5).map((s) => s.id), locks.filter((s) => !s.months).slice(0, 40).map((s) => s.id), payback ? missed() : [], weekEnds]);
+  }, [day, before, tales.slice(0, 5).map((s) => s.id), locks.filter((s) => !s.months).slice(0, 40).map((s) => s.id), process.argv.includes("--rush") ? deck.trios.filter((s) => !s.months).slice(-Math.min(before, 24)).map((s) => s.id) : [], payback ? missed() : [], weekEnds]);
 const page = await context.newPage();
 const fingers = await context.newCDPSession(page);
 let problems = 0;
@@ -762,6 +764,7 @@ async function rush() {
     await tap("GO");
   }
   let answered = 0;
+  let popped = 0; // How many of them were a statement from a Pop the Lie.
   let past = false; // Whether it said, with the clock still running, that the best so far was passed.
   for (let i = 0; i < 900; i++) {
     const t = await words();
@@ -774,7 +777,8 @@ async function rush() {
       await wait(400);
       continue;
     }
-    const at = onScreen(t);
+    const card = cards.find((s) => t.includes(s.say));
+    const at = card ? { kind: "claim", story: card } : onScreen(t);
     if (at?.kind !== "claim" || answered >= 10) {
       await wait(120);
       continue;
@@ -782,6 +786,7 @@ async function rush() {
     await wait(480);
     await shot("rush");
     const says = chance(0.93) ? at.story.troo : !at.story.troo;
+    popped += card ? 1 : 0;
     if (answered++ % 2) await tap(says ? "Troo" : "Lie");
     else await dragBy(says ? 150 : -150);
     await wait(250);
@@ -798,7 +803,7 @@ async function rush() {
   await tap("Leave Rush");
   await until((t) => /FREE FLIGHT/.test(t));
   await wait(1200);
-  console.log(`a Rush: ${answered} answers${past ? ", past the best so far" : ""}`);
+  console.log(`a Rush: ${answered} answers${popped ? `, ${popped} of them from a Pop the Lie` : ""}${past ? ", past the best so far" : ""}`);
 }
 
 async function around() {

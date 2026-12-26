@@ -16,7 +16,7 @@ function lines(s: Story): [string, string, number][] {
   // (Told the other way around it's only ever in a Rush or on a later flight, and a Rush has room for 82.)
   if (s.kind === "claim" && s.flip) all.push(["flipped", s.flip.say, 82], ...(s.flip.punch === undefined ? [] : [["flipped punch", s.flip.punch, 48] as [string, string, number]]));
   if (s.kind === "trio" && s.setup !== undefined) all.push(["setup", s.setup, 44]);
-  if (s.kind === "trio") s.says.forEach((x) => all.push(["statement", x.text, 72], ...(x.note === undefined ? [] : [["note", x.note, 60] as [string, string, number]])));
+  if (s.kind === "trio") s.says.forEach((x) => all.push(["statement", x.text, 72], ...(x.note === undefined ? [] : [["note", x.note, 60] as [string, string, number]]), ["by itself", x.alone ?? x.text, 82], ["its own joke", x.quip!, 48]));
   if (s.kind === "boss") {
     all.push(["intro", s.intro, 130], ["question for a friend", s.dare.ask, 150], ["all three", s.won!, 42]);
     for (const x of s.steps) all.push(["question", x.ask, 90], ...x.options.map((o): [string, string, number] => ["option", o, 34]), ["answer", x.because, 130]);
