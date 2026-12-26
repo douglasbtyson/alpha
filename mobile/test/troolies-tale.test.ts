@@ -106,7 +106,11 @@ describe("the tales Oo tells", () => {
     const either = seeded(7);
     const ones = Array.from({ length: 1000 }, () => twistOf(1, either));
     expect(new Set(ones)).toEqual(new Set([1, 2]));
-    expect(Math.abs(ones.filter((t) => t === 1).length - 500)).toBeLessThan(60);
+    expect(ones.filter((t) => t === 1).length / ones.length).toBeCloseTo(0.65, 1);
+    // All in all, none of a tale's lines is a lie so much more often than the others that it's worth knowing which: about three in ten.
+    const share = [0, 1, 2, 3].map((line) => tellable.flatMap((s) => [1, 1, 1, 2, 2, 0].map((lies, i) => (i < 3 ? 0.65 * Number(asTale(s, 1)!.bent.includes(line)) + 0.35 * Number(asTale(s, 2)!.bent.includes(line)) : Number(asTale(s, twistOf(lies, either))!.bent.includes(line))))).reduce((a, b) => a + b, 0) / (6 * tellable.length));
+    for (const x of share) expect(x, share.join(" ")).toBeGreaterThan(0.2);
+    for (const x of share) expect(x, share.join(" ")).toBeLessThan(0.36);
     expect([0, 2].map((lies) => twistOf(lies, either))).toEqual([0, 3]);
     expect(TWISTS.every(isTwist)).toBe(true);
     expect([4, -1, 1.5, NaN].some(isTwist)).toBe(false);
@@ -184,7 +188,11 @@ describe("listening to one", () => {
         if (how.wolf.length >= WOLVES) {
           expect(how.wolf).toContain(line);
           expect(says === "There was no lie in it.").toBe(!t.bent.length);
-          expect(says === "The lie was still to come.").toBe(t.bent.some((i) => i >= how.answered));
+          const ahead = t.bent.filter((i) => i >= how.answered).length;
+          expect(/to come/.test(says)).toBe(ahead > 0);
+          expect(/got by/.test(says)).toBe(how.by.length > 0);
+          expect(/caught/.test(says)).toBe(how.caught.length > 0);
+          expect(/[Tt]wo lies|One lie .*, one /.test(says)).toBe(t.bent.length === 2);
         } else if (!how.ok) {
           expect(how.by).toContain(line);
           expect(says).toBe(t.bent.length === 1 ? "There was a lie in it." : how.by.length === 2 ? "Two lies. Both got by." : "Two lies. One got by.");
@@ -194,7 +202,7 @@ describe("listening to one", () => {
         }
       }
     // Every way it can go was gone through here.
-    expect(seen).toEqual(new Set(["There was no lie in it.", "The lie was still to come.", "And the lie got by.", "You’d caught the lie, too.", "There was a lie in it.", "Two lies. Both got by.", "Two lies. One got by.", "Not one lie in it.", "No lie in it. You found one.", "You caught the lie.", "You caught the lie. And a truth.", "Two lies, both caught.", "Caught both lies. And a truth."]));
+    expect(seen).toEqual(new Set(["There was no lie in it.", "The lie was still to come.", "And the lie got by.", "You’d caught the lie, too.", "Two lies were still to come.", "And two lies got by.", "One lie caught, one to come.", "One lie caught, one got by.", "One lie got by, one to come.", "There was a lie in it.", "Two lies. Both got by.", "Two lies. One got by.", "Not one lie in it.", "No lie in it. You found one.", "You caught the lie.", "You caught the lie. And a truth.", "Two lies, both caught.", "Caught both lies. And a truth."]));
   });
 
   it("has something to say about each way it can go, that fits", () => {

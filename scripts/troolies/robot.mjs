@@ -4,14 +4,14 @@
  * takes a picture of each kind of screen on the way.
  *
  *   node scripts/troolies/preview.mjs <folder> --debug
- *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--flown=12] [--payback] [--table=4] [--pass] [--faceoff] [--text=1.25] [--still]
+ *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--flown=12] [--payback] [--table=4] [--pass [--steal]] [--faceoff] [--text=1.25] [--still]
  *
  * `--right` is the share of stops it gets right. `--day` plays as if it were that day, by someone who
  * has flown for twelve days before (`--flown`: or for how many), so the day's planet has its own rule and route, Oo has tips to give, and
  * there's a Chicken or Egg and mostly a Fix the Fib, or on a Friday a Your Turn to Lie, and on Sunday, Tuesday and Thursday a
  * Smells Fishy (without it, it's someone's very first flight). From `--flown=14` on they've met a few Big Ones too, so on
  * Monday, Wednesday and Saturday there's a Tall Tale.
- * `--flights` more than one goes on with Free Flights, the first of them with `--payback` to what fooled someone who has missed a few (it needs a `--day`), `--table` plays Lie to the Table after them, with that many people, `--pass` Pass the Lie, for two, and `--faceoff` a Face-Off, with two hands. `--text` grows its text, as an
+ * `--flights` more than one goes on with Free Flights, the first of them with `--payback` to what fooled someone who has missed a few (it needs a `--day`), `--table` plays Lie to the Table after them, with that many people, `--pass` Pass the Lie, for two (with `--steal` the last lie gets by), and `--faceoff` a Face-Off, with two hands. `--text` grows its text, as an
  * iPhone set to larger text does (the game lets it grow by a quarter at most). `--still` turns Reduce Motion on,
  * and the pictures go in <folder>/shots. It needs Playwright and its browser (Claude Code's cloud sessions have both;
  * elsewhere: npm install --no-save playwright, then npx playwright install chromium). It ends with
@@ -30,6 +30,7 @@ const share = Number(option("right", "0.7"));
 const day = option("day", null);
 const before = Number(option("flown", "12"));
 const payback = process.argv.includes("--payback");
+const steal = process.argv.includes("--steal");
 /** What fooled whoever plays: a couple of each kind, and more than enough Troo or Lies. */
 const missed = () => [...deck.claims.filter((s) => !s.months).slice(40, 64), ...deck.trios.slice(20, 23), ...deck.warps.slice(20, 23), ...deck.guesses.slice(20, 23), ...deck.bosses.slice(-3)].map((s) => s.id);
 const read = (file) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../mobile/src/lib/troolies/${file}.json`, import.meta.url)), "utf8"));
@@ -420,8 +421,9 @@ async function table(people) {
     await go("THAT’S ME", 0);
     const own = /NO SCRIPT/.test(await until((t) => /FOR YOUR EYES ONLY|NO SCRIPT/.exec(t)?.[0]));
     const as = own ? "table-own" : "table";
+    await wait(600);
     if (own) await page.getByRole("radio").nth(turn % 4).tap({ force: true });
-    await wait(1000);
+    await wait(400);
     await shot(`${as}-secret`);
     await go(own ? "I’M READY" : "GOT IT", 0);
     await wait(900);
@@ -468,17 +470,17 @@ async function table(people) {
 }
 
 /**
- * Pass the Lie: every kind of lie there is, and every way to take it. After six turns they're dead even,
- * which is one last lie's to settle.
+ * Pass the Lie: every kind of lie there is, and every way to take it. After six turns one of them is one
+ * lie ahead, and has two tries at the last one: they need both, or, with `--steal`, that's not enough.
  */
 const PASSED = [
-  ["joke", "finds it", "THAT’S THE LIE"],
-  ["plain", "burns another bit", "THAT BIT WAS TRUE"],
-  ["own", "finds it", "THAT’S THE LIE"],
-  ["none", "burns a bit", "IT WAS ALL TRUE"],
-  ["own", "believes it", "THERE WAS A LIE"],
-  ["own", "finds it", "THAT’S THE LIE"],
-  ["none", "believes it", "ALL TRUE"],
+  ["joke", ["finds it"], "THAT’S THE LIE"],
+  ["plain", ["burns another bit"], "THIS WAS THE LIE"],
+  ["own", ["finds it"], "THAT’S THE LIE"],
+  ["none", ["burns another bit"], "THERE WAS NONE"],
+  ["own", ["believes it"], "THIS WAS THE LIE"],
+  ["own", ["finds it"], "THAT’S THE LIE"],
+  steal ? ["own", ["believes it", "burns another bit"], "THIS WAS THE LIE"] : ["none", ["burns another bit", "believes it"], "ALL TRUE"],
 ];
 async function passTheLie() {
   await tap(/^Play together/);
@@ -497,8 +499,9 @@ async function passTheLie() {
   // The three bits, by what they say.
   const bits = async (but) => (await page.getByRole("button").evaluateAll((all) => all.map((x) => x.getAttribute("aria-label")).filter(Boolean))).filter((x) => !but.test(x)).slice(-3);
   const OTHERS = /^(Leave|Write|Change|PASS IT ON|BURN IT|Play Troolies|Look ahead)/;
-  for (const [turn, [lie, guess, came]] of PASSED.entries()) {
-    if (turn === 6 && !(await until((t) => /NOBODY WON\. YET\./.test(t)))) throw new Error("nothing settles a tie");
+  for (const [turn, [lie, guesses, came]] of PASSED.entries()) {
+    if (turn === 6 && !(await until((t) => /ONE LAST LIE/.test(t) && /gets two tries/.test(t)))) throw new Error("there's no last lie");
+    if (turn === 6) await shot("pass-last");
     await go("NOBODY’S LOOKING");
     await until((t) => /IT’S ALL TRUE|YOUR OWN WORDS/.test(t));
     await wait(1200);
@@ -533,26 +536,34 @@ async function passTheLie() {
     }
     await shot("pass-bent");
     await go("PASS IT ON");
+    if (turn === 6) await shot("pass-tries");
     await go("THAT’S ME");
-    await until((t) => /ONE LIE, OR NONE/.test(t));
-    await wait(1200);
-    await shot("pass-find");
-    if (guess === "believes it") await press("It’s all true");
-    else await tap((await bits(OTHERS))[guess === "finds it" ? at : (at + 1) % 3]);
-    await go(guess === "believes it" ? "I BELIEVE YOU" : "BURN IT");
+    for (const [n, guess] of guesses.entries()) {
+      await until((t) => /ONE LIE, OR NONE|THERE IS A LIE/.test(t) && !/tr(y|ies) left\./.test(t));
+      await wait(1200);
+      if (!n) await shot("pass-find");
+      if (guess === "believes it") await press("It’s all true");
+      else await tap((await bits(OTHERS))[guess === "finds it" ? at : (at + 1) % 3]);
+      await wait(400);
+      await shot("pass-sure");
+      await go(guess === "believes it" ? "I BELIEVE YOU" : "BURN IT");
+      if (n + 1 < guesses.length && !(await until((t) => /One try left\./.test(t)))) throw new Error("there's no second try");
+      if (n + 1 < guesses.length) await shot("pass-again");
+    }
     if (!(await until((t) => t.includes(came)))) throw new Error(`${came} never came`);
     await wait(700);
     await shot("pass-burned");
-    await until((t) => /MY TURN TO LIE|AND THE WINNER IS…/.test(t));
+    const on = turn < 5 ? "MY TURN TO LIE" : turn < 6 ? "ONE LAST LIE" : "THE CROWN, PLEASE";
+    await until((t) => t.includes(on) && t.includes("unused lies"));
     await wait(2600);
     await shot("pass-told");
-    await press(turn < 5 ? "MY TURN TO LIE" : "AND THE WINNER IS…");
+    await press(on);
   }
-  if (!(await until((t) => /THE CROWN GOES TO/.test(t) && /PLAY AGAIN/.test(t) && /\d POINTS?/.test(t)))) throw new Error("nobody got the crown");
+  if (!(await until((t) => /THE CROWN GOES TO/.test(t) && /PLAY AGAIN/.test(t) && (steal ? /STOLEN WITH ONE LAST LIE/ : /\d POINTS?/).test(t)))) throw new Error("nobody got the crown");
   await wait(2600);
   await shot("pass-crown");
   if (height > 600) {
-    if (!/HALL OF SHAME|NICE TRY/.test(await words())) problem("no lie was framed");
+    if (!(steal ? /THE WINNING LIE/ : /HALL OF SHAME/).test(await words())) problem("no lie was framed");
     // The others hang behind it.
     const first = await words();
     await tap("Another one");
@@ -560,7 +571,7 @@ async function passTheLie() {
     if ((await words()) === first) problem("there's nothing behind the framed lie");
     await shot("pass-another");
   }
-  console.log("Pass the Lie:", (await words()).match(/THE CROWN GOES TO.*?(\d+ POINTS?( EACH)?)/)?.[1]);
+  console.log("Pass the Lie:", (await words()).match(/THE CROWN GOES TO.*?(\d+ POINTS?|STOLEN WITH ONE LAST LIE)/)?.[1]);
 }
 
 /**

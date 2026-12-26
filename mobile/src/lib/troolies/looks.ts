@@ -76,7 +76,7 @@ export const FEAT_LOOKS: readonly Look[] = [
   { id: "crown", name: "Nothing Gets By", line: "Royally hard to fool.", how: "Land a perfect flight.", goal: 1, have: (p) => p.perfects, up: 0.62 },
   { id: "moon", name: "In Orbit", line: "Always comes back around.", how: "Fly 3 days in a row.", best: true, goal: 3, have: (p) => p.streak.best, up: 0.16 },
   { id: "rings", name: "Grand Tour", line: "Seven days, seven planets.", how: "Fly on all seven days of the week.", goal: 7, have: (p) => planetsSeen(p.days).size, up: 0.02 },
-  { id: "helmet", name: "Deep Space", line: "There’s a lot of truth out there.", how: "Uncover 150 stories.", goal: 150, have: (p) => Object.keys(p.met).length, up: 0.76, show: 1.2 },
+  { id: "helmet", name: "Deep Space", line: "In space, nobody hears you fib.", how: "Uncover 150 stories.", goal: 150, have: (p) => Object.keys(p.met).length, up: 0.76, show: 1.2 },
   { id: "sleuth", name: "Case Closed", line: "Knows every trick in the book.", how: "Earn the look for all ten tricks.", goal: TRICK_LOOKS.length, have: (p) => TRICK_LOOKS.filter((k) => p.looks.includes(k.id)).length, up: 0.58, show: 1.1 },
   { id: "santa", name: "Checking It Twice", line: "Naughty, nice, or troo?", how: "Land a flight December 18 to 26.", goal: 1, have: (p) => (p.looks.includes("santa") ? 1 : 0), days: ["12-18", "12-26"], up: 0.56 },
   { id: "party", name: "3, 2, Troo!", line: "Same time next year?", how: "Land a flight December 30 to January 2.", goal: 1, have: (p) => (p.looks.includes("party") ? 1 : 0), days: ["12-30", "01-02"], up: 1.15 },

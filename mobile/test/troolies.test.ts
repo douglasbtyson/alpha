@@ -13,7 +13,7 @@ import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
 import { EMPTY, afterFlight, afterRush, afterStop, givenUp, gridOf, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen, type Progress } from "../src/lib/troolies/progress";
 import { answerText, askText, commas, dareOf, flightText, rushText } from "../src/lib/troolies/share";
 import { GLOBE, NEAR_AT, WARP, cornerOf, cornerPose, flickSide, flickUp, labeledYears, leanOf, makeShards, makeShells, nearness, outOfStep, overTurn, pointsPerYear, starAt, starNear, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
-import { DAY_LINES, TAGLINES, realLine, tagline } from "../src/lib/troolies/taglines";
+import { DAY_LINES, realLine, tagline } from "../src/lib/troolies/taglines";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
 import type { OverallRating } from "../src/lib/types";
 import { headlineOf, type Boss, type Claim, type Deck, type Story, type Trio } from "../src/lib/troolies/types";
@@ -1283,17 +1283,18 @@ describe("what's said as a stop is answered", () => {
 describe("the line under Troolies' title", () => {
   it("is what the game says of itself until a flight has landed, and then a different one each visit", () => {
     expect(tagline("2027-03-09", 4, true)).toBe("The truth is weirder.");
-    const seen = many(TAGLINES.length, (visit) => tagline("2027-03-09", visit, false));
-    expect(new Set(seen).size).toBe(TAGLINES.length);
+    // (Every one of them, before any comes back: over the days, too.)
+    const seen = many(LINES.title.length + 1, (visit) => tagline("2027-03-09", visit, false));
+    expect(new Set(seen).size).toBe(seen.length);
     // The first of a day says how that day got its name.
     expect(tagline("2027-03-09", 0, false)).toBe("Mars’s day, at least in Spain.");
     expect(tagline("2027-03-10", 1, false)).not.toBe(tagline("2027-03-09", 1, false));
     // Also with the iPhone's clock set to before the first flight.
-    expect(TAGLINES).toContain(tagline("2020-01-07", 1, false));
+    expect(LINES.title).toContain(tagline("2020-01-07", 1, false));
   });
   it("has a few days with a line of their own", () => {
     expect(tagline("2027-04-01", 0, false)).toBe("Trust nobody. Especially today.");
-    expect(TAGLINES).toContain(tagline("2027-04-01", 1, false));
+    expect(LINES.title).toContain(tagline("2027-04-01", 1, false));
     expect(tagline("2028-02-29", 0, false)).toBe("Yes, today is real.");
   });
   it("counts what you caught with troonooz itself this week, the second time you come by", () => {
@@ -1316,11 +1317,11 @@ describe("the line under Troolies' title", () => {
     expect(realLine(many(50, () => review("trustworthy", 1)), now)!.length).toBeLessThanOrEqual(33);
   });
   it("fits on one line of the smallest iPhone, in the app's own spelling", () => {
-    for (const line of [...TAGLINES, ...Object.values(DAY_LINES), ...DAY_PLANETS.map((p) => p.why)]) {
+    for (const line of [...LINES.title, ...Object.values(DAY_LINES), ...DAY_PLANETS.map((p) => p.why)]) {
       expect(line.length, line).toBeLessThanOrEqual(33);
       expect(line, line).not.toMatch(/['"]|viral|scoop/i);
     }
-    expect(new Set(TAGLINES).size).toBe(TAGLINES.length);
+    expect(new Set(LINES.title).size).toBe(LINES.title.length);
   });
 });
 

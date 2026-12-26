@@ -4,8 +4,8 @@
  * the post spreads; three of those, and it's everywhere. The posts are in posts.json, each by the Troo
  * or Lie whose story it tells. No React Native imports, so it is unit-tested.
  */
-import { commas } from "./ballpark";
 import raw from "./posts.json";
+import { commas } from "./quotes";
 import type { Bit, Claim, Deck, Drawn, Fishy, Post } from "./types";
 
 export const POSTS = raw as unknown as Readonly<Record<string, Post>>;

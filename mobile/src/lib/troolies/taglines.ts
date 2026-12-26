@@ -10,39 +10,12 @@ import { asBend, slipOf } from "./bend";
 import { occasionOn } from "./calendar";
 import { planetOf } from "./days";
 import { BUILT_IN } from "./deck";
-import { FIRST_DAY, daysBetween } from "./flight";
+import { daysBetween } from "./flight";
+import { nextOf } from "./lines";
 import type { Progress } from "./progress";
 
-export const TAGLINES: readonly string[] = [
-  "The truth is weirder.",
-  "Big if troo.",
-  "You won’t believe stop 5.",
-  "Question everything. Even this.",
-  "Trust me, I’m a logo.",
-  "Pics, and it still didn’t happen.",
-  "Lies hate this one weird game.",
-  "The truth has its shoes on now.",
-  "May contain traces of truth.",
-  "Shared by somebody’s uncle.",
-  "9 out of 10 goggles agree.",
-  "Rumor has it. Rumor’s wrong.",
-  "Too weird to be made up.",
-  "Look closer. No, closer.",
-  "84% of this line is made up.",
-  "Source: a friend of a friend.",
-  "Oh no, it’s a fact.",
-  "Your group chat could use this.",
-  "Citation needed.",
-  "Everyone’s cousin saw it happen.",
-  "Now with 100% more frogs.",
-  "Too good to be true? Let’s see.",
-  "Sounds legit.",
-  "Seen on the internet. So, maybe.",
-  "Put your thinking goggles on.",
-  "This line may be a lie.",
-  "Weird things happen. Check them.",
-  "Once more, with evidence.",
-];
+/** What the game says of itself, until a flight has landed. */
+const FIRST = "The truth is weirder.";
 
 /** A few days have one of their own (month and day), in place of how the day got its name; so do the ones in calendar.ts. */
 export const DAY_LINES: Readonly<Record<string, string>> = {
@@ -94,10 +67,9 @@ export function rumorLine(rumor: Progress["rumor"], today: string): string | nul
 
 /** The line for this visit to the title screen: `visit` counts the day's. `first`: no flight has landed yet. `beat`: your best on the day's planet (week.ts), if there's one to beat, or what became of a lie of yours (`rumorLine`). `real`: what `realLine` has to say, the second time in a day. */
 export function tagline(day: string, visit: number, first: boolean, beat: string | null = null, real: string | null = null): string {
-  if (first) return TAGLINES[0]!;
+  if (first) return FIRST;
   if (visit === 0) return DAY_LINES[day.slice(5)] ?? occasionOn(day)?.line ?? beat ?? planetOf(day).why;
   if (visit === 1 && real) return real;
-  const n = TAGLINES.length;
-  // A stride that shares nothing with their number, so every one comes up before any comes back.
-  return TAGLINES[(((daysBetween(FIRST_DAY, day) * 5 + visit) % n) + n) % n]!;
+  // (They take turns, and how far that's come is kept: every one of them comes up before any comes back.)
+  return nextOf("title");
 }

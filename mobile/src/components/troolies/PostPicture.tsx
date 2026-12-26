@@ -199,9 +199,10 @@ const MELT = [
   { y: 0.1, turn: -6, tall: 1.1, drip: 56, run: 0.3 },
 ] as const;
 
+/** (In a box wider than it is: an iPhone's emoji are a quarter wider than their size, and it draws nothing outside a text's own box.) */
 function Emoji({ text, size, style }: { text: string; size: number; style?: object }) {
   return (
-    <Text allowFontScaling={false} style={[{ width: size, height: size, fontSize: size * 0.84, lineHeight: size, textAlign: "center" }, style]}>
+    <Text allowFontScaling={false} style={[{ width: size * 1.3, height: size, marginHorizontal: size * -0.15, fontSize: size * 0.84, lineHeight: size, textAlign: "center" }, style]}>
       {text}
     </Text>
   );

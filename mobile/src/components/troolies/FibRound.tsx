@@ -209,6 +209,7 @@ export function FibTile({ bite, whole, size, state, nth, still, dim, late, disab
   const press = useRef(new Animated.Value(0)).current;
   const jolt = useRef(new Animated.Value(0)).current;
   const flat = useRef(new Animated.Value(state === "rest" ? 1 : 0)).current;
+  const up = useRef(new Animated.Value(0)).current;
   const thick = Math.max(3, Math.round(size * 0.17));
   useEffect(() => {
     if ((state === "true" || state === "caught" || state === "bent") && !still) {
@@ -217,7 +218,11 @@ export function FibTile({ bite, whole, size, state, nth, still, dim, late, disab
     }
     // Once it's settled, the ones it wasn't about sink back into the page.
     if (state === "rest") glide(flat, 1, still ? 1 : 360).start();
-  }, [state, whole, jolt, flat, still]); // eslint-disable-line react-hooks/exhaustive-deps
+    // The one that's suspected comes forward, or nobody could tell which it is.
+    if (still) up.setValue(state === "picked" ? 1 : 0);
+    else if (state === "picked") bounce(up, 1, 5, 200).start();
+    else glide(up, 0, 140).start();
+  }, [state, whole, jolt, flat, up, still]); // eslint-disable-line react-hooks/exhaustive-deps
   const color = state === "true" ? TROO : state === "caught" || state === "bent" ? LIE : state === "fixed" ? GOLD : COLOR;
   const gold = state === "fixed";
   const picked = state === "picked";
@@ -255,7 +260,7 @@ export function FibTile({ bite, whole, size, state, nth, still, dim, late, disab
       accessibilityState={{ disabled, selected: picked }}
       hitSlop={{ top: 3, bottom: 5, left: 4, right: 4 }}
     >
-      <Animated.View style={{ opacity: fade }}>
+      <Animated.View style={{ opacity: fade, transform: [{ scale: from01(up, 1, 1.07, true) }] }}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.slab, corners, { opacity: from01(flat, 1, 0), backgroundColor: gold ? GOLD_SIDE : mix(color, "#000000", 0.66), borderColor: withAlpha(mix(color, "#000000", 0.4), 0.9), transform: [{ translateY: thick }] }]} />
         <Animated.View style={style}>
           <Animated.View
@@ -266,9 +271,9 @@ export function FibTile({ bite, whole, size, state, nth, still, dim, late, disab
               {
                 // (Only its outline is left once it's settled: the room around its words needs a reason.)
                 opacity: from01(flat, 1, 0.3),
-                borderWidth: 1.4,
+                borderWidth: picked ? 2.4 : 1.4,
                 borderColor: gold ? mix(GOLD, "#ffffff", 0.4) : picked ? "#ffffff" : withAlpha(color, strong ? 1 : 0.85),
-                backgroundColor: gold ? GOLD : glassOf(color, strong ? 0.42 : 0.3),
+                backgroundColor: gold ? GOLD : glassOf(color, picked ? 0.62 : strong ? 0.42 : 0.3),
                 backgroundImage: `linear-gradient(174deg, rgba(255, 255, 255, ${gold ? 0.5 : 0.24}) 0px, rgba(255, 255, 255, 0.05) ${Math.round(size * 0.8)}px, rgba(255, 255, 255, 0) ${Math.round(size * 1.3)}px)`,
                 boxShadow: `0px 0px ${strong ? 18 : 9}px ${withAlpha(color, strong ? 0.7 : 0.32)}`,
               },
@@ -277,21 +282,22 @@ export function FibTile({ bite, whole, size, state, nth, still, dim, late, disab
           <Text accessible={false} allowFontScaling={false} numberOfLines={1} style={[styles.word, { fontSize: size, lineHeight: size * TILE.tall, paddingHorizontal: size * TILE.pad, color: gold ? INK : "#ffffff" }]}>
             {bite.text}
           </Text>
-          {(state === "true" || state === "caught") && bite.split !== "start" ? <Mark lie={state === "caught"} late={late} still={still} /> : null}
+          {(state === "true" || state === "caught" || picked) && bite.split !== "start" ? <Mark key={state} what={state === "caught" ? "lie" : picked ? "suspect" : "true"} late={late} still={still} /> : null}
         </Animated.View>
       </Animated.View>
     </Pressable>
   );
 }
 
-/** A tile's mark, on its corner: a green ✓ for a bit that's true, a rose ✕ for the fib. */
-function Mark({ lie, late, still }: { lie: boolean; late: boolean; still: boolean }) {
-  const v = useArrive(still, lie && late ? 380 : 0, 420, true);
-  const color = lie ? LIE : TROO;
+/** A tile's mark, on its corner: a green ✓ for a bit that's true, a rose ✕ for the fib, and a white ? on the one somebody suspects. */
+const MARKS = { true: { sign: "✓", color: TROO }, lie: { sign: "✕", color: LIE }, suspect: { sign: "?", color: "#ffffff" } } as const;
+function Mark({ what, late, still }: { what: keyof typeof MARKS; late: boolean; still: boolean }) {
+  const v = useArrive(still, what === "lie" && late ? 380 : 0, 420, true);
+  const { sign, color } = MARKS[what];
   return (
     <Animated.View pointerEvents="none" style={[styles.mark, { backgroundColor: color, boxShadow: `0px 0px 10px ${withAlpha(color, 0.8)}`, opacity: from01(v, 0, 1), transform: [{ scale: from01(v, 0.2, 1, true) }] }]}>
       <Text accessible={false} allowFontScaling={false} style={styles.sign}>
-        {lie ? "✕" : "✓"}
+        {sign}
       </Text>
     </Animated.View>
   );

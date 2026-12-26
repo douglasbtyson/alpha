@@ -4,7 +4,7 @@ import { seeded } from "../../lib/stars";
 import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
 import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
 import { planetOf, type PlanetId } from "../../lib/troolies/days";
-import { EGGS_FROM, comingUp, dailyFlight, dayAfter, dayOf, fliesOn, firstFlight, fooledYou, freeFlight, freePlanet, gently, known, monthOf, nextFlight, payback, rushClaims, seedOf, steered, untoldOf, waitsForItsDay, whoseFlight, withRematch, type Untold } from "../../lib/troolies/flight";
+import { EGGS_FROM, comingUp, dailyFlight, dayAfter, dayOf, fliesOn, firstFlight, fooledYou, freeFlight, freePlanet, gently, known, monthOf, nextFlight, payback, rushClaims, seedOf, steered, toldOn, untoldOf, waitsForItsDay, whoseFlight, withRematch, type Untold } from "../../lib/troolies/flight";
 import { canRush, startRun, sureAt, tipsFor, type Mode, type Run, type RushRun } from "../../lib/troolies/game";
 import { afterHunt, lineUp, type LineUp } from "../../lib/troolies/hunt";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
@@ -183,7 +183,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
     return { planet: planetOf(day), boss: end && `${end.first || end.fresh || (now && tagOn(now, end.id)) ? billing(end, now) : ""}${end.title}`, today: Boolean(now) };
   };
   /** What picks the stories, wherever you go between the days' flights. */
-  const how = () => ({ met: currentProgress().met, month, rand: Math.random, soon: soon(), today });
+  const how = () => ({ met: currentProgress().met, month, rand: Math.random, soon: soon(), today, had: toldOn(deck, currentProgress().met, today) });
   /** A free flight: back to a planet you've flown on its day, or into open space. */
   const free = () => {
     if (!begun) return depart("free", firstFlight(BUILT_IN), null, Math.random);

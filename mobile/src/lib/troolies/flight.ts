@@ -274,6 +274,24 @@ function tellersOf(deck: Deck): Map<string, Set<string>> {
 
 /** Whether a story's number or its years were told you by another fewer than `days` days before `day`. */
 export const justTold = (deck: Deck, met: Record<string, Met | undefined>, day: string, days: number) => (s: Story) => [...(tellersOf(deck).get(s.id) ?? [])].some((id) => met[id] && daysBetween(heardOn(met[id]!), day) < days);
+
+/** Stories about the very same thing, though neither tells the other's number. */
+const ALIKE: readonly (readonly string[])[] = [
+  ["ai-blue-blazer", "ai-vending-machine"],
+  ["ben-franklin-odd", "chess-robot", "chess-machine-year"],
+];
+
+/**
+ * The stories that were told you on `day` already, one way or another: on a flight, in a Rush, by the fire or at a
+ * table, by the one whose number it is, or by one about the same thing. Whatever else is played that day
+ * has others, for as long as there are any.
+ */
+export function toldOn(deck: Deck, met: Record<string, Met | undefined>, day: string): ReadonlySet<string> {
+  const told = new Set<string>();
+  for (const [id, m] of Object.entries(met)) if (m && heardOn(m) >= day) for (const x of [id, ...(tellersOf(deck).get(id) ?? []), ...ALIKE.filter((all) => all.includes(id)).flat()]) told.add(x);
+  return told;
+}
+
 /** On a day's flight that's fewer than this. (The first time through, nobody has one sooner, so those flights stay the same for everyone.) */
 const TOLD = 4;
 
@@ -516,6 +534,8 @@ export interface Picking {
   soon?: ReadonlyMap<string, number>;
   /** What day it is, so that what you've had lately is left alone for a while. */
   today?: string;
+  /** What you've been told today already (`toldOn`): the last to be picked. */
+  had?: ReadonlySet<string>;
 }
 
 /** A story, and the one its number comes from, if it's a Ballpark or a Time Warp, or the two that tell a Chicken or Egg's years: having one gives the other away. */
@@ -529,16 +549,17 @@ const SORE = 7;
 /**
  * `list` in the order to play it: stories you haven't met first (those still to come in the days'
  * flights after the others, the furthest off first), then ones you got wrong last time or more often
- * than not, unless that was only days ago (`today`), then the rest, the longest ago first. Shuffled
- * within each group.
+ * than not, unless that was only days ago (`today`), then the rest, the longest ago first; and what
+ * you've been told today already (`had`) after all of them. Shuffled within each group.
  */
-export function inPlayOrder<T extends { id: string }>(list: readonly T[], { met, rand, soon, today }: Pick<Picking, "met" | "rand" | "soon" | "today">): T[] {
+export function inPlayOrder<T extends { id: string }>(list: readonly T[], { met, rand, soon, today, had }: Pick<Picking, "met" | "rand" | "soon" | "today" | "had">): T[] {
   const group = (s: T) => {
+    if (had?.has(s.id)) return 4;
     const m = met[s.id];
     if (!m) return soon?.has(s.id) ? 1 : 0;
     return m.n && m.ok * 2 <= m.n && !(today && daysBetween(m.last, today) < SORE) ? 2 : 3;
   };
-  const within = [() => 0, (a: T, b: T) => soon!.get(b.id)! - soon!.get(a.id)!, () => 0, (a: T, b: T) => (met[a.id]!.last < met[b.id]!.last ? -1 : met[a.id]!.last > met[b.id]!.last ? 1 : 0)];
+  const within = [() => 0, (a: T, b: T) => soon!.get(b.id)! - soon!.get(a.id)!, () => 0, (a: T, b: T) => (met[a.id]!.last < met[b.id]!.last ? -1 : met[a.id]!.last > met[b.id]!.last ? 1 : 0), () => 0];
   return shuffled(list, rand).sort((a, b) => group(a) - group(b) || within[group(a)]!(a, b));
 }
 
@@ -587,6 +608,9 @@ export function withRematch(dealt: readonly Story[], deck: Deck, { met, day, fli
 /** Whether a story may be told again, or for the first time: a Big One from the week's news has no second round, so it's flown once. */
 const comesBack = (s: Story, met: Picking["met"]) => s.kind !== "boss" || Boolean(s.again) || !met[s.id];
 
+/** Whether it's a Big One that Oo told you by the fire only days ago: you know how it goes. */
+const byTheFire = (s: Story, { met, today }: Pick<Picking, "met" | "today">) => s.kind === "boss" && Boolean(today && met[s.id]?.tale) && daysBetween(met[s.id]!.tale!, today!) < AHEAD;
+
 /** Whether a story isn't one you've had in the last few weeks; a week will do for a Smells Fishy whose post you've never looked over. */
 const rested = (s: Story, { met, today }: Pick<Picking, "met" | "today">) => {
   const m = met[s.id];
@@ -613,7 +637,7 @@ export function freeFlight(deck: Deck, { planet = null, day, hidden, ...how }: P
   const aboard = new Set(hidden ? numberTold(hidden) : []);
   const told = today ? justTold(deck, met, today, AHEAD) : () => false;
   const since = (on: string | undefined) => (today && on ? daysBetween(on, today) : AHEAD);
-  const lately = (s: Story) => told(s) || (s.kind === "guess" && since(met[s.id]?.last) < AHEAD) || (s.kind === "boss" && since(met[s.id]?.tale) < AHEAD);
+  const lately = (s: Story) => told(s) || (s.kind === "guess" && since(met[s.id]?.last) < AHEAD) || byTheFire(s, how);
   const open = <T extends Story>(list: readonly T[]) => list.filter((s) => inSeason(s, month) && !spoils(s, soon) && (s === hidden || !numberTold(s).some((id) => aboard.has(id))));
   const free = <T extends Story>(list: readonly T[]) => open(list).filter((s) => s === hidden || !lately(s));
   const pick = <T extends Story>(list: readonly T[], kind: StopKind): T[] => {
@@ -664,7 +688,7 @@ export function steered(stops: readonly Story[], deck: Deck, topic: Topic, how: 
   const clash = (a: Story, b: Story) => numberTold(a).some((id) => numberTold(b).includes(id));
   // (What's new there has been promised, so it comes even when its number was told only days ago.)
   const told = how.today ? justTold(deck, how.met, how.today, AHEAD) : () => false;
-  const all = inPlayOrder([...storiesOf(deck), ...fibsOf(deck), ...postsOf(deck)].filter((s) => inSeason(s, how.month) && comesBack(s, how.met) && !spoils(s, how.soon) && (!how.met[s.id] || !told(s)) && ((s.kind !== "eggs" && s.kind !== "fishy") || rested(s, how))), how);
+  const all = inPlayOrder([...storiesOf(deck), ...fibsOf(deck), ...postsOf(deck)].filter((s) => inSeason(s, how.month) && comesBack(s, how.met) && !byTheFire(s, how) && !spoils(s, how.soon) && (!how.met[s.id] || !told(s)) && ((s.kind !== "eggs" && s.kind !== "fishy") || rested(s, how))), how);
   let left = all.filter((x) => x.topic === topic && !stops.some((s) => isFresh(s) && clash(s, x)));
   /** The stops with `x` at stop `i`. Any that would give it away, or that it would, makes way for another of its kind if it `may`; null where that can't be. */
   const withIt = (x: Story, i: number, may: boolean): Story[] | null => {
@@ -733,11 +757,11 @@ export const PAYBACK_FROM = 4;
 const PAYBACK: readonly StopKind[] = ["claim", "warp", "claim", "trio", "claim", "guess", "claim"];
 
 /** The stories that fooled you, every time so far, that long ago enough to have slept on it, the oldest first. (A story told as a Fix the Fib is a Troo or Lie here; none is one the next flights have.) */
-export function fooledYou(deck: Deck, { met, month, today, soon }: Picking): Story[] {
+export function fooledYou(deck: Deck, { met, month, today, soon, had }: Picking): Story[] {
   if (!today) return [];
   const since = (s: Story) => met[s.id]!.last;
   return storiesOf(deck)
-    .filter((s) => isRematch(met[s.id], today) && inSeason(s, month) && comesBack(s, met) && !spoils(s, soon))
+    .filter((s) => isRematch(met[s.id], today) && inSeason(s, month) && comesBack(s, met) && !byTheFire(s, { met, today }) && !spoils(s, soon) && !had?.has(s.id))
     .sort((a, b) => (since(a) < since(b) ? -1 : since(a) > since(b) ? 1 : 0));
 }
 
@@ -749,7 +773,7 @@ export function fooledYou(deck: Deck, { met, month, today, soon }: Picking): Sto
 export function payback(deck: Deck, how: Picking): Story[] | null {
   const due = fooledYou(deck, how);
   const [lost] = due.filter((s) => s.kind === "boss");
-  const bosses = deck.bosses.filter((s) => comesBack(s, how.met) && inSeason(s, how.month) && !spoils(s, how.soon));
+  const bosses = deck.bosses.filter((s) => comesBack(s, how.met) && inSeason(s, how.month) && !byTheFire(s, how) && !spoils(s, how.soon));
   const back = bosses.filter((s) => how.met[s.id] && rested(s, how));
   const boss = lost ?? inPlayOrder(back.length ? back : bosses, how)[0];
   const out: Story[] = [];

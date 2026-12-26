@@ -186,6 +186,12 @@ export function Week({
                   {`Last week you were ${calledAs(was.id)}.`}
                 </Text>
               ) : null}
+              {/* (Not the first time: "1 of 25" says nothing yet.) */}
+              {kinds > 1 ? (
+                <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.quiet}>
+                  {`That’s ${kinds} of the ${FLIER_IDS.length} kinds of flier.`}
+                </Text>
+              ) : null}
             </View>
             {trick ? <GotYou trick={trick} back={back} onHunt={onHunt} style={{ marginTop: s ? 14 : 18 }} /> : null}
             {story ? (
@@ -195,12 +201,6 @@ export function Week({
                 </Text>
                 <StoryRow story={story} ok={m?.n ? m.ok > 0 : null} joke onOpen={bringUp} />
               </>
-            ) : null}
-            {/* (Not the first time: "1 of 21" says nothing yet.) */}
-            {kinds > 1 ? (
-              <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.quiet, { marginTop: 18 }]}>
-                {`You’ve been ${kinds} of the ${FLIER_IDS.length} kinds of flier.`}
-              </Text>
             ) : null}
           </Rise>
         ) : null}

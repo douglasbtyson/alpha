@@ -161,11 +161,14 @@ what you've learned here: it's of a Big One you've met, and it's what a friend d
 him, gets a no, and makes a copy out of concrete." Plaster, wasn't it?
 - **It's told, not shown**: a line at a time comes up out of the flames, and the words come one after another, with a
   breath at each comma. A touch anywhere hurries it on. LIAR! and GO ON… sleep until the last word.
+- **What's at stake is said before it starts**, somebody's first three times (`Rules`): "Catch a lie, and it pays on the spot. Doubt the
+  truth twice, and I'm done talking."
 - **There may be no lie at all**, or two, so doubting costs something: 50 points for the first true line you call a lie, and the
   whole tale for the second, "NO MORE STORY". What Oo says to a call is a joke of its own for each line, one for when it's so and
   one for when it's caught. Somebody's very first tale has exactly one lie, because that's what the game is, and their second has none,
   or nobody believes the "or none". From then on, of every six tales one has none, three have one and two have two, never the same
-  three times running (`liesIn`).
+  three times running (`liesIn`). In 20 of the 30 tales the last line can be bent, so where there's one lie it's the earlier of the two
+  that's bent more often than not (`twistOf`), or doubting whatever comes last would pay.
 - **A lie pays as it burns** (100, times the streak: `earn` in `game.ts`), whatever gets by you later; the end pays another 100, or
   200 when there was nothing to catch. So what's at stake shows, and "That's one. There might be another" is a real question. With one
   of two caught and no true line doubted, the light only flickers (`almost`). Once both are out there's nothing left to ask, so the
@@ -403,6 +406,10 @@ A new kind of flier is one line in `FLIERS`: what it's called, what Oo wears, wh
 
 ## Beside the daily flight
 
+**No story comes back the day it was told**, in any of these: not the story, not the one a year or a number of it is from, and not another
+about the same thing (`toldOn`, `ALIKE` in `flight.ts`), whether it was told on a flight or by somebody at a table. Where there's nothing else
+left, those go last. And a flight to a subject leaves alone a Big One that Oo retold by the fire this week (`byTheFire`).
+
 - **Free Flight**: as many as you like, stories you haven't seen first, then ones you missed. It asks
   **Where to?** first (`Where.tsx`): ten bubbles, one for each subject, with how many of its stories are new
   to you (`untoldOf`), or ANYWHERE, or on with one left partway. "More to come" means the only new ones left are
@@ -421,7 +428,7 @@ A new kind of flier is one line in `FLIERS`: what it's called, what Oo wears, wh
   only what you got right these last two days, every other one is new: any more of that was a memory test.) A tap still
   meant for the countdown, or for the claim the time ran out on, isn't an answer, and the end screen's buttons wait a
   moment: they come up right under a swiping thumb. **About half of the ones you've met come back flipped** (see the stories,
-  below): "Oo flipped that one. You noticed." It starts again at once, and its end shows the best of what you
+  below), and there's a line for it, another each time (`flipRight`, `flipWrong` in `lines.ts`): "Upside down, and you knew it." It starts again at once, and its end shows the best of what you
   just learned.
 - **My Sky**: every true story you've uncovered is a star in a globe you can spin, each subject a
   constellation with a glowing cloud of its own color, brighter the more of it you've found. **Its stars draw a
@@ -457,7 +464,8 @@ wide button at the foot of the title screen (`Together.tsx`), there once you've 
 2. **The phone goes to the Pirate**, and a card for their eyes only says which of the three things is the
    lie, and what Oo dares them to do as they read: "Nod wisely after each one.", "Whisper one. Don't say
    why.", or, now and then, the best of them: "Don't read the lie. Make up your own!" Not that one? A tap
-   brings another.
+   brings another. (Between two of you it's never the best of them: the other one taps the three as they're
+   printed, and the one nobody read out would be the lie.)
 3. **All three are read out loud**, off three cards big enough to be seen across a table. Three, two, one,
    fingers up: everybody shows the number they don't believe. From the second turn on there may be no lie
    at all, and then it's a fist. (Two of you don't count: the other one taps the card.)
@@ -514,14 +522,19 @@ the person next to you.
 Everything the two of them are told to do is dealt with the sentences (`LINES`): never the same one twice in a game, and none of
 them in the next one while there are others left.
 
-Three laps, on which everybody lies once; all of it's there from the first turn, and the start page says that the last lap counts
-double, so there are no rules to come. On that lap Oo has no lies left: it's your own words or none. **Getting away with it is 2
-points, catching it is 1**, and twice that on the last lap. **It never ends in a tie**: level after three laps ("NOBODY WON. YET."),
-Oo tosses a coin for who tells one last lie, and whoever that goes to has won (`goesOn`, `even`). And when the last turn can't change
-who has won anymore (`crownedEarly`), it's told for something else: "The crown's gone. Make this one famous." Then the crown, and
-under it, in a frame, the best lie in anybody's own words: the **Hall of Shame** (or "NICE TRY", one that was caught, or "IT WAS TRUE!",
-a true story that got burned), with **Stump a friend** to send it to somebody who wasn't there, and **Another one** for the ones
-hanging behind it (`framed`).
+Three laps, on which everybody lies once; on the last of them Oo has no lies left: it's your own words or none. **Getting away with
+it is 2 points, catching it is 1**, with the running score at the top of each answer card, and the start page has all the rules there are.
+
+**Then there's always one last lie, and it can steal the crown** (`lastLiar`): "Get this one by, and the crown's yours." It goes to
+whoever is behind (dead even, to whoever Oo's coin comes up for), and it isn't for points: get it by the other one and you've won,
+don't, and they have. So there's something to win until the end, and it never ends in a tie. What's fair about it is that **the further
+ahead somebody is, the more tries they have to catch it**: two with one lie's lead, three with any more (`triesOf`). Of made-up games
+between two people as good as each other, about one in four is stolen. Then the crown, with how it was won ("STOLEN WITH ONE LAST LIE",
+"SAW THROUGH THE LAST LIE": `kingFor`).
+
+Under the crown, in frames, hangs **every lie that fooled somebody**, Oo's too, and every one in somebody's own words, caught or not
+(`framed`): THE WINNING LIE, if there's one, then the HALL OF SHAME, "IT WAS TRUE!" for a true story that got burned, and "NICE TRY".
+**Next: 2 of 5** has the ones behind it, and **Stump a friend** sends the one that's up to somebody who wasn't there.
 
 **Nothing but your face may give a lie away.** One you type is put the way the sentence needs it (`neat`: its capital, its quotes and
 period, "an" before "octopus" and before "FBI agent", and no second "a" in "his a hat"); it's no longer than fits the tile on the smallest
@@ -918,6 +931,7 @@ node scripts/troolies/preview.mjs <folder> --debug    # the same, held to what a
 node scripts/troolies/robot.mjs <folder>              # plays a whole flight in it, with pictures of every screen
 node scripts/troolies/robot.mjs <folder> --day=2027-01-04 --size=375x667    # as if it were that day, on that size of phone
 node scripts/troolies/robot.mjs <folder> --table=4 --pass --faceoff    # and then a round of Lie to the Table, with four people, a Pass the Lie, and a Face-Off
+node scripts/troolies/robot.mjs <folder> --pass --steal    # a Pass the Lie whose last lie gets by, and steals the crown
 node scripts/troolies/robot.mjs <folder> --text=1.25  # with text as large as an iPhone set to larger text would draw it
 ```
 
@@ -1186,6 +1200,10 @@ work". Their one wish was the same: only the liar ever sees Oo's jokes, "and the
 else they tripped on is gone too: a tile that ran from under the finger between two taps, a double that nobody had mentioned, the same orders in the same order,
 a last turn that couldn't change anything, and "WHO WON?" at 12 to 0.
 
+**A 16-year-old and a neighbor of 71** had two games of that one, and gave it 8 and 9, then 9 and 8: "roughly a hundred lines out loud per
+game, and no silent turn." The last turn was dead at 7 to 2, and at 9 to 2, and both had the same two wishes: that the last lie could always steal the
+crown, and that every lie that fooled somebody hung on the wall, not only the typed ones. That's how it ends now.
+
 **A bug hunter in Pass the Lie** found nothing that breaks the round and no point miscounted, but lies people type themselves could look typed: "had an a
 dinosaur", “sorry..”, "a FBI agent"; the truth in another spelling passed for a lie; and an empty line in the glass told that there was one. All fixed, with
 a test for each, along with a hidden star that offered to fly you to a special day's story before its day. **A checker read the 129 believable lies** without
@@ -1195,6 +1213,14 @@ knowing which was which, then with the stories beside them: 37 were changed, ele
 a test wherever one can hold it: a Free Flight or a Rush one to two weeks before a day could use up its story, and so could a rematch; a flight to a hidden Ballpark
 could carry the Time Warp that tells its number; the night before October 30 it already said "Tonight"; VoiceOver called the first two
 questions of those Big Ones the deciding ones; and "3 reviews, no lies" was said of three questionable ones too.
+
+**Three mornings of somebody's third week, and one of their fifth**, with every round the game has, came to 9, 9 and 8.5: the campfire 9 twice,
+a Payback flight 9, Pass the Lie 9.5 ("the funniest writing in the game"), Lie to the Table 8, My Sky 6. Would they still open it in week five? "Yes, most
+mornings. It remembers me, the campfire is worth coming in for, Payback is personal, and it never scolded me for a missed day." What could lose
+them: "the same story twice in a day, stock lines word for word, and running dry." The first two are gone: nothing told today comes back today, in any round;
+the lines that came around too often take turns with new ones, across days; a corrected line at the campfire has no ✕ on it anymore; between two at a table,
+nobody is dared to read out a lie that isn't on the screen; and a new look is marked where it hangs. The third is what the week's stories are for,
+and more of our own.
 
 ## Open questions and ideas
 

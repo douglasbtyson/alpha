@@ -40,8 +40,8 @@ export function liesIn(told: number, nth: number, rand: (fortnight: number) => n
   return Number(FORTNIGHTS[Math.floor(rand(two) * FORTNIGHTS.length)]![nth % 6]);
 }
 
-/** Which of its two lines that can be bent are, for so many lies: `rand` picks one. */
-export const twistOf = (lies: number, rand: () => number): Twist => (lies === 0 ? 0 : lies === LIES ? 3 : rand() < 0.5 ? 1 : 2);
+/** Which of its two lines that can be bent are, for so many lies: `rand` picks one. A bit more often the first of the two, as the last line of a tale is one that can be bent more often than the others are: picked evenly, doubting the last line would pay. */
+export const twistOf = (lies: number, rand: () => number): Twist => (lies === 0 ? 0 : lies === LIES ? 3 : rand() < 0.65 ? 1 : 2);
 
 /** A Big One's story as a Tall Tale, or null when it has none. */
 export function asTale(s: Boss, twist: Twist): Tale | null {
@@ -84,7 +84,15 @@ export const pointOf = ({ lines }: Pick<Tale, "lines">, { caught, wolf, by }: Pi
 
 /** How it went, in a few words. */
 export function wentHow({ bent }: Pick<Tale, "bent">, { answered, by, wolf, ok }: Pick<Listened, "answered" | "by" | "wolf" | "ok">): string {
-  if (wolf.length >= WOLVES) return !bent.length ? "There was no lie in it." : bent.some((i) => i >= answered) ? "The lie was still to come." : by.length ? "And the lie got by." : "You’d caught the lie, too.";
+  if (wolf.length >= WOLVES) {
+    const ahead = bent.filter((i) => i >= answered).length;
+    if (!bent.length) return "There was no lie in it.";
+    if (bent.length === 1) return ahead ? "The lie was still to come." : by.length ? "And the lie got by." : "You’d caught the lie, too.";
+    // (With two of them, and both caught, it would have been over before.)
+    if (ahead === 2) return "Two lies were still to come.";
+    if (by.length === 2) return "And two lies got by.";
+    return `One lie ${ahead && by.length ? "got by" : "caught"}, one ${ahead ? "to come" : "got by"}.`;
+  }
   if (!ok) return bent.length === 1 ? "There was a lie in it." : by.length === 2 ? "Two lies. Both got by." : "Two lies. One got by.";
   if (!bent.length) return wolf.length ? "No lie in it. You found one." : "Not one lie in it.";
   return `${bent.length === 1 ? "You caught the lie." : wolf.length ? "Caught both lies." : "Two lies, both caught."}${wolf.length ? " And a truth." : ""}`;

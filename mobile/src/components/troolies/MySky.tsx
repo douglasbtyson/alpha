@@ -21,7 +21,8 @@ import { SmallPlanet } from "./Planet";
 import { StoryBody, StoryRow, verdictOf } from "./StoryRow";
 
 /** What a star is: one you knew is gold, one that got past you violet until you catch it another time, and one only told at the table neither. */
-const starColor = (ok: boolean | null) => (ok === null ? "#e0f2fe" : ok ? WON : LOST);
+const HEARD = "#e0f2fe";
+const starColor = (ok: boolean | null) => (ok === null ? HEARD : ok ? WON : LOST);
 const TAU = Math.PI * 2;
 /** How long the globe holds still after it was last touched (ms). */
 const REST_MS = 4500;
@@ -68,6 +69,7 @@ export function MySky({ l, still, stories, progress, to, whose, onHome, onFly, o
   const corners = useMemo(() => cornersOf(stories, progress.met), [stories, progress.met]);
   const all = useMemo(() => corners.flatMap((c) => c.stars), [corners]);
   const lit = all.filter((s) => s.met).length;
+  const heard = all.some((s) => s.met && s.ok === null);
   const [picked, setPicked] = useState<Star | null>(null);
   const [named, setNamed] = useState<Topic | null>(null);
   const [list, setList] = useState(false);
@@ -235,6 +237,7 @@ export function MySky({ l, still, stories, progress, to, whose, onHome, onFly, o
               <>
                 <Key color={WON} text="You knew it" />
                 <Key color={LOST} text="It got you" />
+                {heard ? <Key color={HEARD} text="You heard it" /> : null}
                 <Text maxFontSizeMultiplier={1.15} style={[styles.key, { color: mix(GOLD, "#ffffff", 0.3) }]}>
                   Tap a name to fly
                 </Text>

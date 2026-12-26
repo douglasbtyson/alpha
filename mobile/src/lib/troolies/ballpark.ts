@@ -6,6 +6,7 @@
  */
 import { seeded } from "../stars";
 import { SCORE } from "./game";
+import { commas } from "./quotes";
 import type { Guess } from "./types";
 
 export const PARK = {
@@ -70,10 +71,7 @@ export function roundStep(n: number, by: 1 | -1): number {
   return Math.max(1, down === undefined ? p / 2 : down * p);
 }
 
-/** 4230 as "4,230": worked out here, since the iPhone's own way is too slow for a score counting up on every frame. */
-export function commas(n: number): string {
-  return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ",");
-}
+export { commas };
 
 const SIZES = [
   { from: 1e12, word: "trillion", letter: "T" },
@@ -127,7 +125,7 @@ export function farOff(said: number, n: number): string {
 export function beside(s: Pick<Guess, "n" | "unit">, said: number, cheer: string): string {
   const same = cheer && inWords(said, s.unit) === inWords(s.n, s.unit);
   const yours = same ? "" : `you said ${inWords(said, s.unit)}${cheer ? "" : `: ${farOff(said, s.n)}`}`;
-  const all = [counted(s, s.n), yours, cheer ? `${cheer[0]!.toLowerCase()}${cheer.slice(1)}` : ""].filter(Boolean).join(" · ");
+  const all = [counted(s, s.n), yours, cheer ? `${cheer[0]!.toLowerCase()}${cheer.slice(1)}` : ""].filter(Boolean).join("\u00a0· ");
   return s.unit === "$" ? `${all[0]!.toUpperCase()}${all.slice(1)}` : all;
 }
 

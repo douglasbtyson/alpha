@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
-import { lineWidth, wordWidth, type Layout } from "../../lib/troolies/layout";
+import { capsSize, lineWidth, wordWidth, type Layout } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
 import { Called, called, crowned, mentions, ranked, type Hat, type Score } from "../../lib/troolies/table";
 import { BigType } from "./BigType";
@@ -78,13 +78,13 @@ const REVEAL = { from: 650, few: 720, many: 430, breath: 900, dropMs: 460 };
  * stage; and then it comes down on whoever has the most, with a word on the biggest liar and on whoever
  * believes everything.
  */
-export function Crowned({ l, still, hats, all, two = false, foot, onAgain, onHome }: { l: Layout; still: boolean; hats: readonly Hat[]; all: readonly Score[]; /** It was only the two of them, who don't fool a whole table: their points say it all. */ two?: boolean; /** Something to remember it by, in the room that's left over the buttons (`top` and `height`, in points). */ foot?: (top: number, height: number) => ReactNode; onAgain(): void; onHome(): void }) {
+export function Crowned({ l, still, hats, all, two = false, won, foot, onAgain, onHome }: { l: Layout; still: boolean; hats: readonly Hat[]; all: readonly Score[]; /** It was only the two of them, who don't fool a whole table: their points say it all. */ two?: boolean; /** Who has the crown when it doesn't go by the points, and what it was for (`null`: the points, after all). */ won?: { king: number; by: string | null }; /** Something to remember it by, in the room that's left over the buttons (`top` and `height`, in points). */ foot?: (top: number, height: number) => ReactNode; onAgain(): void; onHome(): void }) {
   const loaded = useSciFi();
   const later = useLater();
   const s = l.small;
-  const kings = useMemo(() => crowned(all), [all]);
+  const kings = useMemo(() => (won ? [won.king] : crowned(all)), [all, won?.king]); // eslint-disable-line react-hooks/exhaustive-deps
   const { liar, trusting } = useMemo(() => mentions(all), [all]);
-  const order = useMemo(() => ranked(all), [all]);
+  const order = useMemo(() => [...kings, ...ranked(all).filter((i) => !kings.includes(i))], [all, kings]);
   const each = hats.length > 4 ? REVEAL.many : REVEAL.few;
   const below = hats.length - kings.length;
   const crownAt = still ? 0 : REVEAL.from + below * each + REVEAL.breath;
@@ -128,7 +128,8 @@ export function Crowned({ l, still, hats, all, two = false, foot, onAgain, onHom
   const nameSize = Math.min(s ? 34 : 44, (l.cw - 40) / wordWidth(names));
   const best = all[kings[0]!]!;
   // (Somebody else has as many points and no crown: that takes a word, or it looks rigged.)
-  const level = all.filter((x) => x.points === best.points).length > many ? LEVEL[many > 1 ? 1 : 0] : null;
+  const level = !won && all.filter((x) => x.points === best.points).length > many ? LEVEL[many > 1 ? 1 : 0] : null;
+  const what = won?.by ?? `${best.points} ${best.points === 1 ? "POINT" : "POINTS"}${many > 1 ? " EACH" : ""}`;
   // (For two of you, one's the better liar and the other isn't: that's the crown.)
   const words = [
     liar === null ? null : { what: "Biggest liar", who: called(hats[liar]!), how: `fooled ${all[liar]!.fooled}` },
@@ -180,8 +181,8 @@ export function Crowned({ l, still, hats, all, two = false, foot, onAgain, onHom
           <Pop still={still}>
             <BigType text={names} size={nameSize} color={GOLD} />
           </Pop>
-          <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), { color: "#ffffff", fontSize: 15, lineHeight: 21, marginTop: 6, marginBottom: 5 }]}>
-            {`${best.points} ${best.points === 1 ? "POINT" : "POINTS"}${many > 1 ? " EACH" : ""}`}
+          <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 0.6), { color: "#ffffff", fontSize: capsSize(what, l.cw - 40, 15, 0.6), lineHeight: 21, marginTop: 6, marginBottom: 5 }]}>
+            {what}
           </Text>
           {level ? (
             <Text allowFontScaling={false} numberOfLines={1} style={[styles.quiet, { color: "#ffffff", fontSize: Math.min(15.5, (l.cw - 30) / lineWidth(level)), lineHeight: 22 }]}>
@@ -216,7 +217,8 @@ export function Crowned({ l, still, hats, all, two = false, foot, onAgain, onHom
                 <Text allowFontScaling={false} numberOfLines={1} style={{ color: "#ffffff", fontSize: nameIn, lineHeight: 18, fontWeight: "800" }}>
                   {hat.name}
                 </Text>
-                {two ? null : (
+                {/* (On a card too low for two lines, the name has it to itself.) */}
+                {two || rowH < 35 ? null : (
                   <Text allowFontScaling={false} numberOfLines={1} style={{ color: N.text2, fontSize: 12, fontWeight: "600" }}>
                     {`fooled ${me.fooled}`}
                   </Text>

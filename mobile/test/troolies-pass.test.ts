@@ -3,10 +3,10 @@ import { asBend, bendsOf } from "../src/lib/troolies/bend";
 import { BUILT_IN } from "../src/lib/troolies/deck";
 import { TILE, bent, fibSize, heldStill, laidOut, mended } from "../src/lib/troolies/fib";
 import { lineWidth, wordWidth } from "../src/lib/troolies/layout";
-import { AWAY, COACH, GRILLS, GUILTY, HANDED, LINES, LONGEST, MORE, NICE, REMARKS, SURE, TURNS, asCaught, asTold, crownedEarly, dealPass, even, foundOut, framed, goesOn, grilled, howItWent, isTrue, neat, nextHat, other, remark, roomLeft, signed, trimmed, tryIt, twoHats, unsaid, wentAs, worthOf, type Lie, type PassTurn } from "../src/lib/troolies/pass";
+import { AWAY, COACH, GRILLS, GUILTY, HANDED, LINES, LONGEST, MORE, NICE, REMARKS, SURE, TURNS, asCaught, asTold, behind, dealPass, foundOut, framed, grilled, howItWent, isTrue, kingFor, kingOf, lastLiar, neat, nextHat, other, pointsOf, remark, roomLeft, signed, triesLeft, triesOf, trimmed, tryIt, twoHats, unsaid, wentAs, withTries, worthOf, type Framed, type Lie, type PassTurn } from "../src/lib/troolies/pass";
 import { EMPTY } from "../src/lib/troolies/progress";
 import { answerText, askText } from "../src/lib/troolies/share";
-import { crowned, hatsOn, heardAtATable, scores, withHeard } from "../src/lib/troolies/table";
+import { hatsOn, heardAtATable, withHeard } from "../src/lib/troolies/table";
 import { seeded } from "../src/lib/stars";
 
 const how = (seed: number, over: Partial<Parameters<typeof dealPass>[1]> = {}) => ({ met: {}, month: 6, rand: seeded(seed), ...over });
@@ -20,13 +20,11 @@ const said = Object.fromEntries(Object.entries(LINES).map(([key, all]) => [key, 
 describe("dealing", () => {
   const deals = Array.from({ length: 40 }, (_, i) => dealPass(BUILT_IN, how(i + 1)));
 
-  it("gives both of them a lie a lap, the last ones their own and for double, and one more to whoever the coin lands on", () => {
+  it("gives both of them a lie a lap, the last ones their own, and one more to whoever the coin lands on", () => {
     for (const turns of deals) {
       expect(turns).toHaveLength(TURNS + MORE);
       expect(turns.slice(0, TURNS).map((t) => t.liar)).toEqual([0, 1, 0, 1, 0, 1]);
       expect(turns.map((t) => t.own)).toEqual([false, false, false, false, true, true, true]);
-      expect(turns.map((t) => worthOf(t, true))).toEqual([1, 1, 1, 1, 2, 2, 2]);
-      expect(turns.map((t) => worthOf(t, false))).toEqual([2, 2, 2, 2, 4, 4, 4]);
     }
     const tossed = deals.filter((turns) => turns[TURNS]!.liar === 0).length / deals.length;
     expect(tossed).toBeGreaterThan(0.3);
@@ -133,6 +131,27 @@ describe("a lie in your own words", () => {
     expect(neat(c, bitAt(c, "2025"), "1999")).toBe("1999");
   });
 
+  it("is a price like the others, however it's typed", () => {
+    const kfc = bends.find((b) => b.id === "kfc-chicken-toothpaste")!.parts;
+    const price = bitAt(kfc, "$13");
+    for (const [typed, text] of Object.entries({ "5 dollars": "$5", "$5 dollars": "$5", "5 bucks": "$5", "50 cents": "50¢", "$50 cents": "50¢", "3 million dollars": "$3 million", "20k": "$20k", "4.50": "$4.50", "1000000": "$1,000,000", "thirty dollars": "thirty dollars", "100 bananas": "100 bananas" })) expect(neat(kfc, price, typed), typed).toBe(text);
+  });
+
+  it("has no exclamation point that nothing else has, and keeps a period that's part of the word", () => {
+    const orcas = bends.find((b) => b.id === "salmon-hats")!.parts;
+    const seattle = bitAt(orcas, "Seattle");
+    for (const [typed, text] of Object.entries({ "owls!": "owls", "owls?!": "owls", "owls...": "owls", "owls…": "owls", "Plan B.": "Plan B", "Washington, D.C.": "Washington, D.C.", "Sammy Davis Jr.": "Sammy Davis Jr.", "St. Louis": "St. Louis" })) expect(neat(orcas, seattle, typed), typed).toBe(text);
+    // (Where the sentence ends with it, there's one, not two.)
+    expect(bent(asTold(wiki, { bit: hawaii!, text: neat(wiki, hawaii!, "Washington, D.C.") }))).toContain("a shuttle bus in Washington, D.C. It means");
+    const h = bends.find((b) => b.id === "haagen-dazs-denmark")!.parts;
+    expect(neat(h, bitAt(h, "nothing at all."), "Washington, D.C.")).toBe("Washington, D.C.");
+    expect(neat(h, bitAt(h, "nothing at all."), "yum!!")).toBe("yum.");
+    for (const { id, parts } of bends)
+      parts.forEach((p, bit) => {
+        if (p.bit) for (const typed of ["owls!", "owls?", "owls.", "D.C.", "“owls!”"]) expect(bent(asTold(parts, { bit, text: neat(parts, bit, typed) })).replace("D.C.,", "D.C,"), `${id}: ${typed}`).not.toMatch(/[!?…]|\.\.|\.,/);
+      });
+  });
+
   it("is nothing at all when there's nothing in it, and may be a picture", () => {
     for (const typed of ["", "   ", "...", "”", " ?! "]) expect(neat(wiki, shuttle!, typed), typed).toBe("");
     expect(neat(wiki, shuttle!, "🍕")).toBe("🍕");
@@ -147,6 +166,30 @@ describe("a lie in your own words", () => {
       const { parts } = bends.find((b) => b.parts.some((p) => p.bit && p.text === truth))!;
       for (const typed of all) expect(isTrue(parts, bitAt(parts, truth), typed), typed).toBe(true);
       for (const typed of ["duck", "11", "19", "1970s", "McDuck"]) expect(isTrue(parts, bitAt(parts, truth), typed), `${typed} for ${truth}`).toBe(false);
+    }
+  });
+
+  it("isn't one when it's the same amount, however that's written, and is one when it's another", () => {
+    const typed = (id: string, truth: string, lie: string) => {
+      const { parts } = bends.find((b) => b.id === id)!;
+      return isTrue(parts, bitAt(parts, truth), lie);
+    };
+    for (const [id, truth, so, not] of [
+      ["kfc-chicken-toothpaste", "$13", ["thirteen dollars", "13 bucks", "$13.00", "13 dollars", "1300 cents"], ["13 cents", "13¢", "$1.30", "13 thousand", "$130"]],
+      ["silent-album-tour", "$20,000", ["20 thousand", "20k", "twenty thousand dollars", "20 grand", "$20,000.00"], ["$20", "20 million", "$200.00", "2,000"]],
+      ["taco-bell-18000-waters", "18,000", ["18 thousand", "18k", "eighteen thousand"], ["180.00", "18", "eighteen", "18 million"]],
+      ["blank-canvases", "$84,000", ["84 thousand", "eighty-four thousand", "84 grand"], ["$840.00", "$84", "eighty-four"]],
+      ["stapler-auction", "$250,000", ["a quarter million", "a quarter of a million", "two hundred fifty thousand", "$0.25 million"], ["$2,500.00", "a quarter", "half a million", "$2.5 million"]],
+      ["fortune-cookie-powerball", "110", ["one hundred ten", "a hundred and ten"], ["a hundred", "eleven"]],
+      ["organ-until-2640", "2640", ["2640 AD", "2640 A.D.", "the year 2640", "twenty-six forty"], ["2064", "264"]],
+      ["cheeto-charizard", "2025", ["twenty twenty-five", "two thousand twenty-five"], ["2026", "last Tuesday"]],
+      ["nine-day-hum", "nine days", ["9 days", "9", "nine whole days"], ["nine weeks", "ninety days", "days"]],
+      ["copper-complaint", "over 3,700", ["3700", "thirty-seven hundred", "about 3,700"], ["370", "over 37"]],
+      ["dog-half-marathon", "half marathon", ["half a marathon"], ["marathon", "quarter marathon"]],
+      ["salmon-hats", "Seattle", ["Seattle, WA", "seattle wa", "Seattle, Washington", "Seattle, USA"], ["Washington, D.C.", "Seattle’s evil twin", "Mars, PA"]],
+    ] as const) {
+      for (const x of so) expect(typed(id, truth, x), `${x} is ${truth}`).toBe(true);
+      for (const x of not) expect(typed(id, truth, x), `${x} isn't ${truth}`).toBe(false);
     }
   });
 
@@ -178,8 +221,8 @@ describe("the sentence as it's told", () => {
 
   it("says “an” where a word asks for it", () => {
     const say = (text: string) => bent(asTold(wiki, { bit: shuttle!, text }));
-    for (const word of ["octopus", "igloo", "honest mistake", "8-year-old", "11-foot dog", "uninvited guest", "X-ray", "80s movie", "unidentified fish", "Xbox", "FBI agent", "fbi agent", "MRI", "SUV", "NBA player", "NFL game", "RV", "herb garden", "herb", "1800s duck", "1870 duck", "18,000-foot duck", "umbrella", "ugly duck", "urge", "usher", "utter mess", "F", "M&M", "R2-D2", "NFT", "Uber", "upset owl"]) expect(say(word)).toContain(`from an ${word} in`);
-    for (const word of ["haunted sofa", "unicorn", "used car", "one-man band", "UFO", "1980s movie", "110-foot dog", "Ukrainian egg", "European nap", "ukulele", "urinal", "utensil", "USB stick", "UPS truck", "URL", "Ouija board", "ewe", "U-turn", "US senator", "utopia", "union", "one-eyed cat", "uranium mine", "LEGO castle", "NASA nap", "SMELLY SOCK", "McDonald’s", "Herbie", "T-shirt", "duck"]) expect(say(word)).toContain(`from a ${word} in`);
+    for (const word of ["octopus", "igloo", "honest mistake", "8-year-old", "11-foot dog", "uninvited guest", "X-ray", "80s movie", "unidentified fish", "Xbox", "FBI agent", "fbi agent", "MRI", "SUV", "NBA player", "NFL game", "RV", "herb garden", "herb", "1800s duck", "1870 duck", "18,000-foot duck", "umbrella", "ugly duck", "urge", "usher", "utter mess", "F", "M&M", "R2-D2", "NFT", "Uber", "upset owl", "MMA game", "mma game", "NCAA game"]) expect(say(word)).toContain(`from an ${word} in`);
+    for (const word of ["haunted sofa", "unicorn", "used car", "one-man band", "UFO", "1980s movie", "110-foot dog", "Ukrainian egg", "European nap", "ukulele", "urinal", "utensil", "USB stick", "UPS truck", "URL", "Ouija board", "ewe", "U-turn", "US senator", "utopia", "union", "one-eyed cat", "uranium mine", "LEGO castle", "NASA nap", "SMELLY SOCK", "McDonald’s", "Herbie", "T-shirt", "duck", "UFC game", "ufc game", "onesie"]) expect(say(word)).toContain(`from a ${word} in`);
     // An “an” that no longer fits goes, too.
     const parts = bendsOf("It’s an [egg|apple|no] in [a|b|c]. An [x|owl|y] knows.");
     expect(bent(asTold(parts, { bit: 1, text: "pear" }))).toBe("It’s a pear in b. An owl knows.");
@@ -244,42 +287,64 @@ describe("the sentence as it's told", () => {
 describe("how it goes", () => {
   const t = (own: boolean, liar: 0 | 1 = 0): PassTurn => ({ story: bends[0]!, liar, own, ...said });
 
-  it("is two points for whoever fooled the other, one for whoever saw through it, and twice that on the last lap", () => {
+  it("is two points for whoever fooled the other, and one for whoever saw through it", () => {
     const told = [wentAs(t(false, 0), false), wentAs(t(false, 1), true), wentAs(t(true, 0), true), wentAs(t(true, 1), false)];
-    const all = scores(2, told);
-    // One fooled the other, then caught them, then was caught, then was fooled: 2 + 1, and 2 + 4.
-    expect(all.map((s) => s.points)).toEqual([3, 6]);
+    const all = pointsOf(told);
+    // One fooled the other, then caught them, then was caught, then was fooled.
+    expect(all.map((s) => s.points)).toEqual([3, 3]);
     expect(all.map((s) => s.fooled)).toEqual([1, 1]);
-    expect(crowned(all)).toEqual([1]);
+    expect([worthOf(false), worthOf(true)]).toEqual([2, 1]);
     expect(other(0)).toBe(1);
   });
 
-  it("goes on for one more lie when they're dead even, and only then; and that settles it", () => {
+  it("ends on one last lie, for the crown, by whoever is behind: get it by, and it's theirs", () => {
     const turns = dealPass(BUILT_IN, how(9));
-    let ties = 0;
-    for (let mask = 0; mask < 2 ** turns.length; mask += 1) {
-      const told = turns.map((x, i) => wentAs(x, Boolean(mask & (1 << i))));
-      const six = told.slice(0, TURNS);
-      const all = scores(2, six);
-      for (let at = 0; at < TURNS - 1; at += 1) expect(goesOn(at, told.slice(0, at + 1))).toBe(true);
-      expect(goesOn(TURNS - 1, six)).toBe(all[0]!.points === all[1]!.points);
-      if (!even(six)) {
-        // (Whoever has the crown has more points, or it looks rigged.)
-        expect(crowned(all)).toHaveLength(1);
-        continue;
+    for (let mask = 0; mask < 2 ** TURNS; mask += 1) {
+      const six = turns.slice(0, TURNS).map((x, i) => wentAs(x, Boolean(mask & (1 << i))));
+      const [a, b] = pointsOf(six).map((s) => s.points) as [number, number];
+      const ahead = behind(six);
+      // Whoever has fewer points; and as many tries for the other one as it takes to be worth something, never enough to be sure.
+      expect(ahead?.seat ?? null).toBe(a === b ? null : a < b ? 0 : 1);
+      if (ahead) expect(Math.abs(a - b)).toBe(3 * ahead.by);
+      expect(lastLiar(turns, six)).toBe(ahead ? ahead.seat : turns[TURNS]!.liar);
+      expect(triesOf(six)).toBe(!ahead ? 1 : ahead.by === 1 ? 2 : 3);
+      const last = { ...turns[TURNS]!, liar: lastLiar(turns, six) };
+      for (const found of [true, false]) {
+        const told = [...six, wentAs(last, found)];
+        expect(kingOf(told)).toBe(found ? other(last.liar) : last.liar);
+        // It brings no points: what's told is what it was for.
+        expect(pointsOf(told)).toEqual(pointsOf(six));
+        expect(behind(told)).toEqual(ahead);
+        expect(kingFor(told)).toBe(!found ? (ahead ? "STOLEN WITH ONE LAST LIE" : "WON WITH ONE LAST LIE") : ahead ? null : "SAW THROUGH THE LAST LIE");
       }
-      ties += 1;
-      expect(goesOn(TURNS, told)).toBe(false);
-      expect(even(told)).toBe(false);
-      // It's whoever it goes to: caught, the other one has won, and otherwise they have.
-      const { liar } = turns[TURNS]!;
-      expect(crowned(scores(2, told))).toEqual([mask & (1 << TURNS) ? other(liar) : liar]);
     }
-    // With every way it can go as likely as any other, about one game in five needs it.
-    expect(ties / 2 ** turns.length).toBeGreaterThan(0.1);
-    expect(ties / 2 ** turns.length).toBeLessThan(0.26);
-    // Two who catch each other every time are dead even, and that's when it's called for most.
-    expect(even(turns.slice(0, TURNS).map((x) => wentAs(x, true)))).toBe(true);
+    expect([kingOf([]), kingFor([])]).toEqual([null, null]);
+  });
+
+  it("can be won by whoever is behind, but it's worth being ahead", () => {
+    // Two who catch each other's lies half of the time, and guess when they have another try.
+    const rand = seeded(5);
+    let [stolen, kept, level] = [0, 0, 0];
+    for (let i = 0; i < 4000; i += 1) {
+      const turns = dealPass({ ...BUILT_IN, claims: BUILT_IN.claims.filter((c) => c.fib?.bend).slice(0, 12) }, { met: {}, month: 6, rand });
+      const six = turns.slice(0, TURNS).map((x) => wentAs(x, rand() < 0.5));
+      const first = rand() < 0.5;
+      const found = first || (triesOf(six) > 1 && rand() < 1 / 3) || (triesOf(six) > 2 && rand() < 1 / 2);
+      if (!behind(six)) level += 1;
+      else if (found) kept += 1;
+      else stolen += 1;
+    }
+    expect(stolen / (stolen + kept)).toBeGreaterThan(0.2);
+    expect(stolen / (stolen + kept)).toBeLessThan(0.36);
+    expect(level / 4000).toBeGreaterThan(0.25);
+  });
+
+  it("says how many tries there are", () => {
+    expect([0, 1, 2, 3].map(triesLeft)).toEqual(["No tries", "One try", "Two tries", "Three tries"]);
+    for (const x of SURE) {
+      expect(withTries(x, 1)).toBe(x);
+      expect(withTries(x, 2)).toMatch(/^2 tries\. /);
+    }
   });
 
   it("has Oo say its piece: on an odd lie, on a plain one, on what nobody checks, and on your own words", () => {
@@ -297,9 +362,11 @@ describe("how it goes", () => {
     for (const s of [...REMARKS.sold, ...REMARKS.caught, ...REMARKS.plain, ...REMARKS.dull]) expect(s.length, s).toBeLessThanOrEqual(28);
     const pirate = hatsOn("2027-06-02").find((h) => h.name === "Pirate")!;
     const lie = { bit: slip, text: "x" };
-    expect(howItWent(turn, pirate, { ...lie, own: false }, false, 0)).toBe("That’s 2 points for the Pirate. Show them!");
-    expect(howItWent(t(true), pirate, { ...lie, own: true }, false, 4)).toBe("That’s 4 points for the Pirate’s very own lie.");
-    expect(howItWent(t(true), pirate, { ...lie, own: true }, true, 4)).toBe("You saw right through the Pirate.");
+    expect(howItWent(pirate, { ...lie, own: false }, false, 0)).toBe("That’s 2 points for the Pirate. Show them!");
+    expect(howItWent(pirate, { ...lie, own: true }, false, 4)).toBe("That’s 2 points for the Pirate’s very own lie.");
+    expect(howItWent(pirate, { ...lie, own: true }, true, 4)).toBe("You saw right through the Pirate.");
+    expect([true, false].map((found) => howItWent(pirate, { ...lie, own: true }, found, TURNS))).toEqual(["You caught the Pirate. The crown’s yours.", "The Pirate lied, and gets the crown."]);
+    expect([true, false].map((found) => howItWent(pirate, null, found, TURNS))).toEqual(["The Pirate didn’t lie. The crown’s yours.", "The Pirate told the truth, and gets the crown."]);
   });
 
   it("lets out Oo's odd lies that nobody told, with what Oo has to say to them, and never the one that would have worked", () => {
@@ -325,8 +392,8 @@ describe("how it goes", () => {
 
   it("finds you out by the bit you bent, or, with none bent, by being believed", () => {
     const lie = { bit: 3, text: "x", own: true };
-    expect([foundOut(lie, 3), foundOut(lie, 1), foundOut(lie, null)]).toEqual([true, false, false]);
-    expect([foundOut(null, 3), foundOut(null, null)]).toEqual([false, true]);
+    expect([foundOut(lie, 3), foundOut(lie, 1), foundOut(lie, "none")]).toEqual([true, false, false]);
+    expect([foundOut(null, 3), foundOut(null, "none")]).toEqual([false, true]);
   });
 
   it("has Oo say its piece about the plain truth, too", () => {
@@ -335,16 +402,18 @@ describe("how it goes", () => {
     expect(REMARKS.doubted).toContain(remark(turn, null, false, 8));
     for (const s of [...REMARKS.honest, ...REMARKS.doubted]) expect(s.length, s).toBeLessThanOrEqual(28);
     const pirate = hatsOn("2027-06-02").find((h) => h.name === "Pirate")!;
-    expect(howItWent(turn, pirate, null, true, 2)).toBe("The Pirate didn’t lie. You knew.");
-    expect(howItWent(turn, pirate, null, false, 3)).toBe("That’s 2 points for the Pirate, for doing nothing.");
+    expect(howItWent(pirate, null, true, 2)).toBe("The Pirate didn’t lie. You knew.");
+    expect(howItWent(pirate, null, false, 3)).toBe("That’s 2 points for the Pirate, for doing nothing.");
   });
 
   it("has something to try before you tap that fits on a line, whoever it's about, and something to do about your face", () => {
     const hats = hatsOn("2027-06-02");
-    const widest = Math.max(...[...COACH, ...GUILTY].map(lineWidth), ...[...GRILLS, ...SURE].flatMap((g) => hats.map((h) => lineWidth(grilled(g, h)))));
+    const widest = Math.max(...[...COACH, ...GUILTY].map(lineWidth), ...[...GRILLS, ...SURE, ...SURE.map((x) => withTries(x, 3))].flatMap((g) => hats.map((h) => lineWidth(grilled(g, h)))));
     for (const all of Object.values(LINES)) expect(new Set(all).size).toBe(all.length);
     // (Said to both of them, on a line of its own; and with a capital only where the sentence starts.)
     for (const h of hats) for (const x of HANDED) expect(lineWidth(grilled(x, h)) * 15.5, x).toBeLessThanOrEqual(353);
+    // (Nor does any of them say that it's true, or a lie: it's Oo's word, and there's a button that says the same.)
+    for (const x of HANDED) expect(x).not.toMatch(/true|believe/i);
     expect(grilled("{} looks very innocent.", hats[0]!)).toBe(`The ${hats[0]!.name} looks very innocent.`);
     expect(grilled("Trust {}. Or don’t.", hats[0]!)).toBe(`Trust the ${hats[0]!.name}. Or don’t.`);
     for (const x of NICE) expect(wordWidth(x) * 20, x).toBeLessThanOrEqual(300);
@@ -354,70 +423,48 @@ describe("how it goes", () => {
     expect(widest * 14.5).toBeLessThanOrEqual(343 * 1.06);
   });
 
-  it("knows when the crown can't change heads anymore, and then the last lie is told for the frame", () => {
-    const turns = dealPass(BUILT_IN, how(5));
-    // Every way the first five can go, against every way the last one can.
-    for (let mask = 0; mask < 2 ** (TURNS - 1); mask += 1) {
-      const told = turns.slice(0, TURNS - 1).map((x, i) => wentAs(x, Boolean(mask & (1 << i))));
-      const ends = [true, false].map((x) => {
-        const [a, b] = scores(2, [...told, wentAs(turns[TURNS - 1]!, x)]).map((s) => s.points) as [number, number];
-        return a === b ? null : a > b ? 0 : 1;
-      });
-      expect(crownedEarly(turns, told)).toBe(ends[0] === ends[1] ? ends[0] : null);
-    }
-    const kept = (found: string) => [...found].map((x, i) => wentAs(turns[i]!, x === "F"));
-    // Fooled every time, and never once fooling anybody: 8 to nothing before the last turn.
-    expect(crownedEarly(turns, kept("MFMFM"))).toBe(0);
-    expect(crownedEarly(turns, kept("FFFFF"))).toBeNull();
-    // (Not before that turn has come.)
-    expect(crownedEarly(turns, kept("MFMF"))).toBeNull();
-    const lies: Lie[] = turns.slice(0, TURNS).map((x, i) => ({ bit: x.story.parts.findIndex((p) => p.bit), text: `lie ${i}`, own: i > 3 }));
-    // It hangs in front even when it was caught, and the ones that got by are behind it.
-    expect(framed(turns, lies, kept("MFMFMF")).map((x) => x.lie?.text)).toEqual(["lie 5", "lie 4"]);
-    expect(framed(turns, lies, kept("FFFFMF")).map((x) => x.lie?.text)).toEqual(["lie 4", "lie 5"]);
-  });
-
-  it("frames the lies in their own words: first one that got by, and by whoever hasn't got the crown", () => {
+  it("frames whatever fooled one of them, whoever's idea it was, and their own lies that didn't: the one that got the crown first", () => {
     const turns = dealPass(BUILT_IN, how(11));
     const bit = (i: number) => turns[i]!.story.parts.findIndex((p) => p.bit);
-    const lies = (own: readonly number[]): Lie[] => turns.map((_, i) => ({ bit: bit(i), text: `lie ${i}`, own: own.includes(i) }));
-    const told = (found: string) => [...found].map((x, i) => wentAs(turns[i]!, x === "F"));
-    const best = (...of: Parameters<typeof framed>) => framed(...of)[0] ?? null;
-    // The last two are always their own. Seat 0 lies on turns 0, 2 and 4.
-    expect(best(turns, lies([4, 5]), told("FFFFMF"))).toMatchObject({ turn: turns[4], sold: true });
-    expect(best(turns, lies([4, 5]), told("FFFFFM"))).toMatchObject({ turn: turns[5], sold: true });
-    // Both got by: it's the other one's who lost. And level, the last one.
-    expect(best(turns, lies([4, 5]), told("FMFMMM"))).toMatchObject({ turn: turns[4], sold: true });
-    expect(best(turns, lies([4, 5]), told("MFMFMM"))).toMatchObject({ turn: turns[5], sold: true });
-    expect(best(turns, lies([4, 5]), told("FFMMMM"))).toMatchObject({ turn: turns[5], sold: true });
-    // One from the second lap that got by beats two from the last that didn't.
-    expect(best(turns, lies([2, 4, 5]), told("FFMFFF"))).toMatchObject({ turn: turns[2], sold: true });
-    expect(best(turns, lies([4, 5]), told("MMMMFF"))?.sold).toBe(false);
-    // (Oo's own lies don't hang there.)
-    expect(best(turns, lies([]), told("MMMMMM"))).toBeNull();
-    // A true story that got burned does, when no lie got by; one that was believed is nobody's shame.
-    const kept = (own: readonly number[], none: readonly number[]) => lies(own).map((x, i) => (none.includes(i) ? null : x));
-    expect(best(turns, kept([4], [5]), told("FFFFFM"))).toMatchObject({ turn: turns[5], lie: null, sold: true });
-    expect(best(turns, kept([4], [5]), told("FFFFMM"))).toMatchObject({ turn: turns[4], sold: true });
-    expect(best(turns, kept([4], [5]), told("FFFFFF"))).toMatchObject({ turn: turns[4], sold: false });
-    expect(best(turns, kept([], [2, 3, 4, 5]), told("FFFFFF"))).toBeNull();
+    /** Seat 0 lies on turns 0, 2 and 4; the last one goes to whoever is behind. */
+    const played = (found: string, own: readonly number[], none: readonly number[] = []) => {
+      const told = [...found].slice(0, TURNS).map((x, i) => wentAs(turns[i]!, x === "F"));
+      const all = [...turns.slice(0, TURNS), { ...turns[TURNS]!, liar: lastLiar(turns, told) }];
+      const lies: (Lie | null)[] = all.slice(0, found.length).map((_, i) => (none.includes(i) ? null : { bit: bit(i), text: `lie ${i}`, own: own.includes(i) }));
+      return framed(all, lies, [...told, ...(found.length > TURNS ? [wentAs(all[TURNS]!, found[TURNS] === "F")] : [])]).map((x) => `${all.indexOf(x.turn)}${x.lie ? "" : " true"}${x.sold ? "" : " caught"}${x.crown ? " crown" : ""}`);
+    };
+    // The last one got by: that's the one with the crown on it. Then their own that got by, then Oo's, then what was caught.
+    expect(played("FFMFMFM", [4, 5, 6])).toEqual(["6 crown", "4", "2", "5 caught"]);
+    // It was caught: it hangs behind the ones that weren't.
+    expect(played("FFMFMFF", [4, 5, 6])).toEqual(["4", "2", "6 caught", "5 caught"]);
+    // Of two of a kind, the one by whoever hasn't got the crown goes first (seat 0 is ahead here, and keeps it), and then the later one.
+    expect(played("MMMFFFF", [4, 5, 6])[0]).toBe("1");
+    // One of Oo's that was caught doesn't hang there, nor does a true story that was believed; one that was burned does.
+    expect(played("FFFFFFF", [6])).toEqual(["6 caught"]);
+    expect(played("FFFFFFF", [], [6])).toEqual([]);
+    expect(played("MFFFFFF", [6], [0])).toEqual(["0 true", "6 caught"]);
+    expect(played("FFFFFFM", [], [6])).toEqual(["6 true crown"]);
     const hats = hatsOn("2027-06-02");
     const two = [hats.find((h) => h.name === "Pirate")!, hats.find((h) => h.name === "Diva")!] as const;
-    expect(signed({ turn: turns[5]!, lie: lies([5])[5]!, sold: true }, two)).toBe("The Diva said it. The Pirate bought it.");
-    expect(signed({ turn: turns[4]!, lie: lies([4])[4]!, sold: false }, two)).toBe("The Pirate said it. The Diva didn’t buy it.");
-    expect(signed({ turn: turns[4]!, lie: null, sold: true }, two)).toBe("The Pirate told the truth. The Diva burned it.");
+    const lie = { bit: 1, text: "x", own: true };
+    const sign = (i: number, over: Partial<Framed>) => signed({ turn: turns[i]!, lie, sold: true, crown: false, ...over }, two);
+    expect(sign(5, {})).toBe("The Diva said it. The Pirate bought it.");
+    expect(sign(4, { sold: false })).toBe("The Pirate said it. The Diva didn’t buy it.");
+    expect(sign(4, { lie: null })).toBe("The Pirate told the truth. The Diva burned it.");
+    expect(sign(5, { crown: true })).toBe("The Diva said it, and got the crown.");
+    expect(sign(4, { crown: true, lie: null })).toBe("The Pirate told the truth, and got the crown.");
   });
 
   it("goes to a friend with the lie in it, and not a word on which bit that is", () => {
     const turn: PassTurn = { story: bends.find((b) => b.id === "wiki-shuttle")!, liar: 0, own: true, ...said };
-    const sent = tryIt({ turn, lie: { bit: shuttle, text: neat(wiki, shuttle, "sad octopus"), own: true }, sold: true });
+    const sent = tryIt({ turn, lie: { bit: shuttle, text: neat(wiki, shuttle, "sad octopus"), own: true }, sold: true, crown: false });
     expect(askText(sent)).toContain("I changed one bit of a true story. Which one?");
     expect(askText(sent)).toContain("sad octopus");
     expect(askText(sent)).not.toContain("shuttle bus");
     expect(answerText(sent)).toMatch(/The lie was “sad octopus.” It’s really “shuttle bus.”/);
     // Left all true, it goes as what it was: something they may not believe either.
     for (const b of bends) {
-      const plain = tryIt({ turn: { ...turn, story: b }, lie: null, sold: true });
+      const plain = tryIt({ turn: { ...turn, story: b }, lie: null, sold: true, crown: false });
       expect(askText(plain)).toContain("Troo or lie?");
       expect(askText(plain).replace(/[“”‘’]/g, "")).toContain(mended(b.parts).replace(/[“”‘’]/g, ""));
       // (With the sentence's own punch line: the claim's may answer something this one never said.)
@@ -457,6 +504,9 @@ describe("how it goes", () => {
         hats = [nextHat(all, hats, 0), hats[1]];
         expect(hats[0].id).not.toBe(hats[1].id);
         seen.add(hats[0].id);
+        // (And back to where they were.)
+        const there = [nextHat(all, hats, 0), hats[1]] as const;
+        expect(nextHat(all, there, 0, true).id).toBe(hats[0].id);
       }
       expect(seen.size).toBe(all.length - 1);
     }

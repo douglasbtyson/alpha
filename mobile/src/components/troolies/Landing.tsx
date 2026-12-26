@@ -6,7 +6,7 @@ import { dayNamed, planetOf } from "../../lib/troolies/days";
 import { FIGURES, drewOn, saidOf, starsIn, type Drew } from "../../lib/troolies/figures";
 import { SCORE, finalScore, inARow, perfect, spheresLit, type Run } from "../../lib/troolies/game";
 import { landingLine, nthOf } from "../../lib/troolies/landings";
-import { LIGHTER, inTwo, type Layout } from "../../lib/troolies/layout";
+import { LIGHTER, inTwo, wordWidth, type Layout } from "../../lib/troolies/layout";
 import { lookProgress, newLooks, nextLook, toEarn } from "../../lib/troolies/looks";
 import { rankOf, streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas, flightText } from "../../lib/troolies/share";
@@ -201,7 +201,7 @@ function Landed({
             <Pilot how={flawless ? "perfect" : crashed ? "crashed" : "landed"} {...pilot} cheer={cheer || Boolean(again)} still={still} />
           </View>
           <Down crashed={crashed} still={still}>
-            <BigType text={flawless ? "PERFECT" : crashed ? "CRASH-LANDED" : "LANDED"} size={crashed ? (l.small ? 27 : 30) : l.small ? 38 : 46} color={flawless ? GOLD : crashed ? LOST : N.accent} />
+            <BigType text={flawless ? "PERFECT" : crashed ? "CRASH-LANDED" : "LANDED"} size={crashed ? Math.min(l.small ? 27 : 30, wide / wordWidth("CRASH-LANDED")) : l.small ? 38 : 46} color={flawless ? GOLD : crashed ? LOST : N.accent} />
           </Down>
           {crashed && cheer && !still ? <Burst x={wide / 2} y={34} reach={150} color="#94a3b8" count={24} rings={1} still={still} seed={9} ms={1300} /> : null}
           <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.verdict, crashed ? { marginTop: 14 } : null]}>
@@ -222,7 +222,7 @@ function Landed({
             {numerals(score, loaded)}
           </Text>
           <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.right}>
-            {`${run.stops.length - missed} of ${run.stops.length} right${row > 2 ? ` · ${row} in a row` : ""}`}
+            {`${run.stops.length - missed} of ${run.stops.length} right${row > 2 ? `\u00a0· ${row} in a row` : ""}`}
           </Text>
           {said ? (
             <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.best, said.gold ? { color: GOLD } : null]}>

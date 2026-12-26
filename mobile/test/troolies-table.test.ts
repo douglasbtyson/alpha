@@ -146,6 +146,8 @@ describe("dealing", () => {
 
   it("dares them to make up a lie of their own whenever there's one to swap for, and never on the first turn", () => {
     for (const turns of deals) turns.forEach((t, i) => expect(t.dares.includes(OWN_LIE)).toBe(i > 0 && t.lie !== null));
+    // Nor between two of you: the other one votes on a screen with Oo's lie on it, and that's the one nobody read out.
+    for (let n = 1; n < 20; n++) for (const t of dealTable(BUILT_IN, 2, 3, how(n))) expect(t.dares).not.toContain(OWN_LIE);
     const could = deals.flatMap((turns) => turns.slice(1)).filter((t) => t.lie !== null);
     const first = could.filter((t) => t.dares[0] === OWN_LIE).length / could.length;
     expect(first).toBeGreaterThan(0.25);

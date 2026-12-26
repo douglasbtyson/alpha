@@ -31,7 +31,9 @@ export function Looks({ l, still, progress, today, onHunt, onWear, onSeen, onHom
   const loaded = useSciFi();
   const later = useLater();
   const worn = wornOn(progress, today);
-  const [at, setAt] = useState<LookId | null>(worn);
+  // What was earned since the last time here: marked, and the last of them is up on the stage.
+  const [news] = useState(() => progress.looks.slice(progress.seen));
+  const [at, setAt] = useState<LookId | null>(news[news.length - 1] ?? worn);
   const [mood, setMood] = useState<OoMood>("calm");
   const float = useFloat(still, 3200);
   // They've been looked at: the ones that come from now on are new.
@@ -135,7 +137,7 @@ export function Looks({ l, still, progress, today, onHunt, onWear, onSeen, onHom
             <Animated.View key={r} style={{ flexDirection: "row", gap: GAP, opacity }}>
               {tiles.slice(r * ACROSS, (r + 1) * ACROSS).map((k) => {
                 const q = k ? lookProgress(k, progress) : null;
-                return <Tile key={k?.id ?? "none"} look={k} size={tile} earned={!q || q.earned} here={!k || !q || q.earned || inItsDays(k, today)} have={q?.have ?? 0} goal={q?.goal ?? 0} on={(k?.id ?? null) === worn} picked={(k?.id ?? null) === at} onPick={pick} />;
+                return <Tile key={k?.id ?? "none"} look={k} size={tile} earned={!q || q.earned} here={!k || !q || q.earned || inItsDays(k, today)} have={q?.have ?? 0} goal={q?.goal ?? 0} on={(k?.id ?? null) === worn} picked={(k?.id ?? null) === at} fresh={Boolean(k && news.includes(k.id))} onPick={pick} />;
               })}
             </Animated.View>
           ))}
@@ -166,7 +168,8 @@ const TipOf = ({ trick }: { trick: Trick }) => (
 );
 
 /** One of them, small: worn (✓), there to wear, or only its shape with how far along it is. */
-const Tile = memo(function Tile({ look, size, earned, here, have, goal, on, picked, onPick }: { look: Look | null; size: number; earned: boolean; /** Earned, or this season's. */ here: boolean; have: number; goal: number; on: boolean; picked: boolean; onPick(id: LookId | null, earned: boolean, here: boolean): void }) {
+const Tile = memo(function Tile({ look, size, earned, here, have, goal, on, picked, fresh, onPick }: { look: Look | null; size: number; earned: boolean; /** Earned, or this season's. */ here: boolean; have: number; goal: number; on: boolean; picked: boolean; /** New since the last time here. */ fresh: boolean; onPick(id: LookId | null, earned: boolean, here: boolean): void }) {
+  const loaded = useSciFi();
   const eye = size * 0.36;
   const fit = fitted(eye, look?.up ?? 0, size * 0.27);
   const color = on ? GOLD : picked ? "#ffffff" : here ? N.hue.sky : LOCKED.oo;
@@ -176,7 +179,7 @@ const Tile = memo(function Tile({ look, size, earned, here, have, goal, on, pick
       onPress={() => onPick(look?.id ?? null, earned, here)}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
-      accessibilityLabel={here ? `${name}${on ? ", on Oo now" : ""}` : `${name}, not earned yet${look?.trick ? `, for ${trickInLine(look.trick)}` : ""}${goal > 1 ? `: ${have} of ${goal}` : ""}`}
+      accessibilityLabel={here ? `${name}${fresh ? ", new" : ""}${on ? ", on Oo now" : ""}` : `${name}, not earned yet${look?.trick ? `, for ${trickInLine(look.trick)}` : ""}${goal > 1 ? `: ${have} of ${goal}` : ""}`}
       style={({ pressed }) => [styles.tile, { width: size, height: size, borderColor: withAlpha(color, on || picked ? 1 : here ? 0.55 : 0.4), backgroundColor: withAlpha(glassOf(color, here ? 0.12 : 0.06), on ? 0.94 : 0.74), boxShadow: on || picked ? `0px 0px 12px ${withAlpha(color, 0.45)}` : undefined, transform: [{ scale: pressed ? 0.95 : 1 }] }]}
     >
       <View pointerEvents="none" style={{ position: "absolute", left: (size - ooWidth(fit.eye)) / 2 - 1.2, top: size * 0.33 + fit.down }}>
@@ -187,6 +190,13 @@ const Tile = memo(function Tile({ look, size, earned, here, have, goal, on, pick
           {goal > 1 ? <Dots have={have} goal={goal} size={goal > 5 ? 6 : 7} /> : null}
         </View>
       )}
+      {fresh ? (
+        <View pointerEvents="none" style={styles.fresh}>
+          <Text allowFontScaling={false} style={[sciFi(loaded, 0.4), { color: "#231a02", fontSize: 9.5 }]}>
+            NEW
+          </Text>
+        </View>
+      ) : null}
       {on ? (
         <Text allowFontScaling={false} style={styles.on}>
           ✓
@@ -200,5 +210,6 @@ const styles = StyleSheet.create({
   line: { fontSize: 16, lineHeight: 21, fontWeight: "700", textAlign: "center", marginTop: 7 },
   tip: { color: N.text2, fontSize: 14.5, lineHeight: 19.5, textAlign: "center", marginTop: 5 },
   tile: { borderWidth: 1.2, borderRadius: 16, overflow: "hidden" },
+  fresh: { position: "absolute", left: 6, top: 6, height: 16, paddingHorizontal: 5, borderRadius: 5, backgroundColor: GOLD, justifyContent: "center" },
   on: { position: "absolute", right: 7, top: 4, color: GOLD, fontSize: 13, fontWeight: "900" },
 });

@@ -146,7 +146,8 @@ function Pieces({ text }: { text: string }) {
     </Text>
   );
   return (
-    <View pointerEvents="none" style={{ position: "absolute", right: 0, bottom: 3, height: 14 }}>
+    // (Wider than any words here: the score over it may be narrower than they are, and an iPhone would cut them to that.)
+    <View pointerEvents="none" style={{ position: "absolute", right: 0, bottom: 3, width: 120, height: 14, alignItems: "flex-end" }}>
       <View style={{ opacity: 0 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
         {words}
       </View>
@@ -156,7 +157,7 @@ function Pieces({ text }: { text: string }) {
               key={from}
               style={{
                 position: "absolute",
-                left: from * w,
+                left: 120 - w + from * w,
                 top: 0,
                 width: share * w,
                 height: 14,

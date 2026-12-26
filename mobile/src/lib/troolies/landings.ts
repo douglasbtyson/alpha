@@ -22,7 +22,7 @@ export const LANDINGS = {
   honest: ["Perfect, if only you could lie.", "Everything right but the lying. We’ll take it.", "Honest to a fault. Just the one fault.", "You can spot any lie but can’t tell one. Good."],
   /** A gold star on a wrong answer; and on a right one. */
   burned: ["Your gold star burned up. It was a good star.", "We swept up what’s left of your gold star.", "A moment of silence for your gold star.", "You bet a star. The house says thank you."],
-  paid: ["That gold star knew exactly where to sit.", "You bet a star on yourself. Smart star.", "Your gold star made it home. Not all do."],
+  paid: ["That gold star knew exactly where to sit.", "That star never doubted you. Or so it says.", "Your gold star made it home. Not all do."],
   /** Oo asked, and it bluffed: believed, or not. */
   fooled: ["Oo lied, and you bought it. Oo feels great.", "Never take directions from a logo.", "You trusted Oo. Oo is sorry. Oo is also laughing."],
   onto: ["You caught Oo lying. Oo needed that.", "Oo lied to your face. Your face knew."],

@@ -5,6 +5,7 @@ import { mix, withAlpha } from "../../lib/glass";
 import { dayOf } from "../../lib/troolies/flight";
 import { RUSH, jokeMs, rushAnswer, rushOver, rushTimes, startRush, type RushRun } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
+import { nextOf } from "../../lib/troolies/lines";
 import { fitted, newLooks, wornOn } from "../../lib/troolies/looks";
 import { unstranded } from "../../lib/troolies/quotes";
 import { flickSide, leanOf } from "../../lib/troolies/space";
@@ -161,8 +162,7 @@ function Count({ n, still }: { n: number; still: boolean }) {
   );
 }
 
-/** What's said of one you'd met that came back told the other way around, under its joke; and how much longer that takes to read (ms). */
-const flippedWord = (ok: boolean | null) => (ok ? "Oo flipped that one. You noticed." : ok === null ? "Oo had flipped that one." : "You’ve met this one. Oo flipped it!");
+/** What's said of one you'd met that came back told the other way around takes this much longer to read (ms). */
 const FLIPPED_MS = 650;
 
 /** How long the one the time ran out on stays, whatever's tapped (ms). */
@@ -174,6 +174,8 @@ interface Joke {
   claim: Claim;
   ok: boolean | null;
   points: number;
+  /** Under its joke, when it's one you'd met, told the other way around. */
+  flip: string | null;
 }
 
 function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l: Layout; still: boolean; /** The first one: that a tap goes on is told with the first joke. */ hint: boolean; claims: Claim[]; onHop(times?: number): void; onShake(): void; onOver(r: RushRun): void; /** Left before it was over: what was answered still counts. */ onLeave(r: RushRun): void }) {
@@ -214,12 +216,13 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
   const touched = () => {
     if (Date.now() - lastUp.current >= LAST_MS) goOn();
   };
-  const tell = (j: Omit<Joke, "n">, then: () => void) => {
+  const tell = (j: Omit<Joke, "n" | "flip">, then: () => void) => {
     next.current = then;
     if (j.ok === null) lastUp.current = Date.now();
-    setJoke({ ...j, n: atRef.current });
     const { punch, troo, flipped } = j.claim;
-    if (slow.current) AccessibilityInfo.announceForAccessibility(`${j.ok === null ? "Time’s up." : j.ok ? "Right." : "Wrong."} It’s ${troo ? "troo" : "a lie"}. ${punch}${flipped ? ` ${flippedWord(j.ok)}` : ""}`);
+    const flip = flipped ? nextOf(j.ok ? "flipRight" : j.ok === null ? "flipLate" : "flipWrong") : null;
+    setJoke({ ...j, n: atRef.current, flip });
+    if (slow.current) AccessibilityInfo.announceForAccessibility(`${j.ok === null ? "Time’s up." : j.ok ? "Right." : "Wrong."} It’s ${troo ? "troo" : "a lie"}. ${punch}${flip ? ` ${flip}` : ""}`);
     // (There's no hurry with the last one: it waits for a touch.)
     if (j.ok === null && !slow.current) return;
     later(
@@ -461,7 +464,7 @@ function GoneCard({ claim, side, ok, x, top, height, l, still }: { claim: Claim;
 }
 
 /** What a claim was, and its joke, big, in the card's place, under what was said: the joke is on that. The clock stands still for it. */
-function Told({ claim, ok, points, top, height, l, still }: Joke & { top: number; height: number; l: Layout; still: boolean }) {
+function Told({ claim, ok, points, flip, top, height, l, still }: Joke & { top: number; height: number; l: Layout; still: boolean }) {
   const loaded = useSciFi();
   const word = useArrive(still, still ? 0 : 60, 300, true);
   const line = useArrive(still, still ? 0 : 200, 260);
@@ -494,9 +497,9 @@ function Told({ claim, ok, points, top, height, l, still }: Joke & { top: number
           <Text maxFontSizeMultiplier={1.15} style={[{ color: "#ffffff", fontSize: size, lineHeight: Math.round(size * 1.28), fontWeight: "800", textAlign: "center" }, glowText("#000000", 8, 0.7)]}>
             {unstranded(claim.punch)}
           </Text>
-          {claim.flipped ? (
+          {flip ? (
             <Text maxFontSizeMultiplier={1.15} style={{ color: ok ? GOLD : N.hue.sky, fontSize: l.small ? 14.5 : 16, lineHeight: l.small ? 20 : 22, fontWeight: "700", textAlign: "center", marginTop: l.small ? 10 : 16 }}>
-              {flippedWord(ok)}
+              {flip}
             </Text>
           ) : null}
         </Animated.View>

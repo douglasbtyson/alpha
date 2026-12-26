@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { withAlpha } from "../../lib/glass";
-import { lineWidth } from "../../lib/troolies/layout";
+import { lineWidth, type Layout } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
 import { Called, type Hat, type Score } from "../../lib/troolies/table";
-import { GOLD, N, glassOf } from "./look";
-import { from01, useArrive } from "./motion";
+import { feel } from "./feel";
+import { GOLD, INK, N, glassOf } from "./look";
+import { from01, useArrive, useLater } from "./motion";
 import { Oo, ooWidth, upOf, type OoMood } from "./Oo";
 
 /** Somebody at the table: Oo in their hat, and what they go by. */
@@ -64,6 +65,49 @@ export function Points({ hats, all, now, width, small }: { hats: readonly Hat[];
   );
 }
 
+/** The score of two people, at the top right of what a turn has told: whoever just got something has it dropped next to their face, and then it's counted. */
+export function Tally({ l, still, hats, all, to, by }: { l: Layout; still: boolean; hats: readonly Hat[]; /** With it. */ all: readonly Score[]; to: number; by: number }) {
+  const later = useLater();
+  const [counted, setCounted] = useState(still);
+  useEffect(() => {
+    if (!still)
+      later(() => {
+        setCounted(true);
+        feel.tick();
+      }, TALLY.countMs);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const v = useArrive(still, TALLY.dropMs, 420, true);
+  const eye = l.small ? 13 : 15;
+  return (
+    <View pointerEvents="none" style={[styles.tally, { top: l.hud.y, height: l.hud.h, right: l.w - l.left - l.cw + 18 }]}>
+      {hats.map((hat, i) => {
+        const fit = fitted(eye, upOf(hat.id), eye * 0.6);
+        const me = i === to;
+        const points = all[i]!.points;
+        return (
+          <View key={hat.id} accessible accessibilityLabel={`${Called(hat)}: ${points}${me ? `, plus ${by}` : ""}`} style={styles.one}>
+            <View style={{ width: ooWidth(eye), height: eye, alignItems: "center", paddingTop: fit.down, marginTop: eye * 0.4 }}>
+              <Oo size={fit.eye} still thick={false} wear={hat.id} />
+            </View>
+            <Text allowFontScaling={false} style={{ minWidth: 13, textAlign: "center", color: me && counted ? GOLD : "#ffffff", fontSize: 19, lineHeight: 25, fontWeight: "900" }}>
+              {me && !counted ? points - by : points}
+            </Text>
+            {me ? (
+              <Animated.View style={[styles.plus, { opacity: from01(v, 0, 1), transform: [{ scale: from01(v, 2.2, 1, true) }] }]}>
+                <Text allowFontScaling={false} style={styles.plusText}>
+                  +{by}
+                </Text>
+              </Animated.View>
+            ) : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+/** When what was won drops in, and when it's counted (ms). */
+const TALLY = { dropMs: 620, countMs: 1350 };
+
 /** Something that's suddenly there. */
 export function Pop({ still, children }: { still: boolean; children: ReactNode }) {
   const v = useArrive(still, 0, 300, true);
@@ -88,4 +132,8 @@ const styles = StyleSheet.create({
   who: { position: "absolute", left: 0, right: 0, fontWeight: "700", textAlign: "center" },
   badge: { position: "absolute", right: -5, top: -7, width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" },
   badgeText: { color: "#1a1405", fontSize: 13, fontWeight: "900" },
+  tally: { position: "absolute", flexDirection: "row", alignItems: "center", gap: 13 },
+  one: { flexDirection: "row", alignItems: "center", gap: 6 },
+  plus: { backgroundColor: GOLD, borderRadius: 9, paddingHorizontal: 6, height: 19, justifyContent: "center" },
+  plusText: { color: INK, fontSize: 13.5, lineHeight: 17, fontWeight: "900" },
 });

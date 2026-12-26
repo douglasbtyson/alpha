@@ -8,6 +8,11 @@ export function curly(text: string): string {
     .replace(/'/g, "’");
 }
 
+/** 4230 as "4,230": worked out here, since the iPhone's own way is too slow for a score counting up on every frame. */
+export function commas(n: number): string {
+  return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ",");
+}
+
 /** What stands in quotes itself: single ones, where it has any of its own. */
 export const within = (text: string): string => text.replace(/“/g, "‘").replace(/”/g, "’");
 /** In quotes, with single ones inside where it has quotes of its own. */

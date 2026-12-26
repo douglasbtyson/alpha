@@ -232,8 +232,8 @@ export const funOf = (c: Claim) => c.fun ?? 3;
 /** From the second turn on, how often there's no lie at all. */
 export const HONEST = 0.25;
 
-/** What a set of three is judged by, the less the better: see `weigh`. */
-const COST = { place: 420, met: 340, sameTopic: 160, fun: 34, silly: 220, luck: 90, doubt: 14 };
+/** What a set of three is judged by, the less the better: how far the lie is from the place it was dealt, what you have met or had today, and so on. */
+const COST = { place: 420, met: 340, had: 1500, sameTopic: 160, fun: 34, silly: 220, luck: 90, doubt: 14 };
 
 /**
  * Where the lie stands among the three by how likely it sounds: 0 when it's the likeliest, 2 when it's
@@ -250,7 +250,7 @@ export const placeOf = (lie: Claim, truths: readonly Claim[]) => truths.reduce((
  * `told`: what a table has already had. It never comes back while there's anything else.
  */
 export function dealTable(deck: Deck, people: number, laps: number, how: Picking, told: ReadonlySet<string> = new Set()): Turn[] {
-  const { met, month, rand, soon } = how;
+  const { met, month, rand, soon, had } = how;
   const need = people * laps * 6;
   const all = deck.claims.filter((s) => inSeason(s, month));
   const pools = [all.filter((s) => !told.has(s.id) && !spoils(s, soon)), all.filter((s) => !told.has(s.id)), all];
@@ -263,7 +263,7 @@ export function dealTable(deck: Deck, people: number, laps: number, how: Picking
   let last: string | null = null;
   for (let i = 0; i < people * laps; i++) {
     const honest = i > 0 && rand() < HONEST;
-    const each = (s: Claim) => (met[s.id] ? COST.met : 0) + (s.topic === last ? COST.sameTopic : 0) + luck.get(s.id)! - funOf(s) * COST.fun * (i ? 1 : 2.5);
+    const each = (s: Claim) => (met[s.id] ? COST.met : 0) + (had?.has(s.id) ? COST.had : 0) + (s.topic === last ? COST.sameTopic : 0) + luck.get(s.id)! - funOf(s) * COST.fun * (i ? 1 : 2.5);
     const truths = left.filter((s) => s.troo).map((s) => ({ s, cost: each(s) }));
     const lies = left.filter((s) => !s.troo).map((s) => ({ s, cost: each(s) + (soundsLike(s) < 15 ? COST.silly : 0) }));
     let best: { three: Claim[]; cost: number } | null = null;
@@ -296,7 +296,8 @@ export function dealTable(deck: Deck, people: number, laps: number, how: Picking
     const claims = shuffled(found.three, rand);
     left = left.filter((s) => !claims.includes(s));
     const [act, voice, other] = [acts[(i * 2) % acts.length]!, voices[i % voices.length]!, acts[(i * 2 + 1) % acts.length]!];
-    turns.push(turnOf(i % people, claims, honest || !i ? [act, voice, other] : rand() < BOLD ? [OWN_LIE, act, voice] : [act, OWN_LIE, voice]));
+    // (Between two of you, never a lie of your own: the other one taps the three as they're printed, and the one nobody read out would be it.)
+    turns.push(turnOf(i % people, claims, honest || !i || people === PEOPLE.least ? [act, voice, other] : rand() < BOLD ? [OWN_LIE, act, voice] : [act, OWN_LIE, voice]));
     last = claims[0]!.topic;
   }
   return turns;

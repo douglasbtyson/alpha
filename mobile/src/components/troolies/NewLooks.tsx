@@ -4,6 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { lookOf, type LookId } from "../../lib/troolies/looks";
 import type { Layout } from "../../lib/troolies/layout";
+import { useListening } from "./Act";
 import { feel } from "./feel";
 import { Pane } from "./Glass";
 import { GOLD, MAX_TEXT, N, NAVY, sciFi } from "./look";
@@ -47,6 +48,8 @@ export function NewLookPlate({ id, l, top, still }: { id: LookId; l: Layout; top
 export function NewLooks({ looks, first = false, worn = false, still, delay = 0, onAll }: { looks: readonly LookId[]; first?: boolean; /** Oo has it on right above this, so one by itself has no picture. */ worn?: boolean; still: boolean; delay?: number; onAll?(): void }) {
   const loaded = useSciFi();
   const v = useArrive(still, delay, 620, true);
+  // (It comes up right where the last tap of a Rush was.)
+  const listening = useListening(delay + 480);
   const several = looks.length > 1;
   const eye = several ? 32 : 38;
   // Room over them all for the tallest.
@@ -54,7 +57,7 @@ export function NewLooks({ looks, first = false, worn = false, still, delay = 0,
   return (
     <Animated.View style={{ opacity: from01(v, 0, 1), transform: still ? [] : [{ scale: from01(v, 0.86, 1, true) }] }}>
       <Pressable
-        disabled={!onAll}
+        disabled={!onAll || !listening}
         onPress={() => {
           feel.tap();
           onAll?.();

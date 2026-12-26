@@ -50,8 +50,8 @@ export function Coming({ planet, boss, today, streak, small, left, width }: Next
         </View>
       </Pane>
       <View style={[styles.day, { borderColor: color }]}>
-        <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), { color, fontSize: 10.5 }]}>
-          {zeros(`DAY ${streak + 1}`, loaded)}
+        <Text allowFontScaling={false} style={[sciFi(loaded, 0.5), { color, fontSize: 10 }]}>
+          {zeros(streak ? `MAKES ${streak + 1} IN A ROW` : "DAY 1", loaded)}
         </Text>
       </View>
     </View>
@@ -60,5 +60,5 @@ export function Coming({ planet, boss, today, streak, small, left, width }: Next
 
 const styles = StyleSheet.create({
   boss: { color: "#ffffff", lineHeight: 21, fontWeight: "800", marginTop: 2 },
-  day: { position: "absolute", right: 14, top: -10, paddingHorizontal: 9, height: 21, borderRadius: 10.5, borderWidth: 1.2, backgroundColor: "#12101f", justifyContent: "center" },
+  day: { position: "absolute", right: 14, top: -13, paddingHorizontal: 9, height: 20, borderRadius: 10, borderWidth: 1.2, backgroundColor: "#12101f", justifyContent: "center" },
 });

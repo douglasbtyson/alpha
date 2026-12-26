@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Fence } from "../src/components/troolies/Fence";
 import { closeTroolies, openTroolies, trooliesOpen } from "../src/lib/troolies/panel";
@@ -78,5 +80,23 @@ describe("Troolies, when something in it fails", () => {
 
   it("does nothing where there's no such place for errors", () => {
     expect(() => guard(undefined)()).not.toThrow();
+  });
+});
+
+describe("Troolies's files", () => {
+  it("never load each other around in a circle, which on an iPhone can leave one of them half made", () => {
+    const folder = fileURLToPath(new URL("../src/lib/troolies/", import.meta.url));
+    const files = readdirSync(folder).filter((f) => f.endsWith(".ts"));
+    const loads = new Map(files.map((f) => [f, [...readFileSync(folder + f, "utf8").matchAll(/^import (?!type )[^;]* from "\.\/([\w]+)";/gm)].map((m) => `${m[1]}.ts`)]));
+    expect(loads.get("deck.ts")).toContain("fishy.ts");
+    const around = (file: string, way: string[]): string[] | null => {
+      if (way.includes(file)) return [...way.slice(way.indexOf(file)), file];
+      for (const next of loads.get(file) ?? []) {
+        const found = around(next, [...way, file]);
+        if (found) return found;
+      }
+      return null;
+    };
+    for (const file of files) expect(around(file, [])).toBeNull();
   });
 });
