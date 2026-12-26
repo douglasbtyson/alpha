@@ -4,14 +4,14 @@
  * takes a picture of each kind of screen on the way.
  *
  *   node scripts/troolies/preview.mjs <folder> --debug
- *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--flown=12] [--table=4] [--pass] [--faceoff] [--text=1.25] [--still]
+ *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--flown=12] [--payback] [--table=4] [--pass] [--faceoff] [--text=1.25] [--still]
  *
  * `--right` is the share of stops it gets right. `--day` plays as if it were that day, by someone who
  * has flown for twelve days before (`--flown`: or for how many), so the day's planet has its own rule and route, Oo has tips to give, and
  * there's a Chicken or Egg and mostly a Fix the Fib, or on a Friday a Your Turn to Lie, and on Sunday, Tuesday and Thursday a
  * Smells Fishy (without it, it's someone's very first flight). From `--flown=14` on they've met a few Big Ones too, so on
  * Monday, Wednesday and Saturday there's a Tall Tale.
- * `--flights` more than one goes on with Free Flights, `--table` plays Lie to the Table after them, with that many people, `--pass` Pass the Lie, for two, and `--faceoff` a Face-Off, with two hands. `--text` grows its text, as an
+ * `--flights` more than one goes on with Free Flights, the first of them with `--payback` to what fooled someone who has missed a few (it needs a `--day`), `--table` plays Lie to the Table after them, with that many people, `--pass` Pass the Lie, for two, and `--faceoff` a Face-Off, with two hands. `--text` grows its text, as an
  * iPhone set to larger text does (the game lets it grow by a quarter at most). `--still` turns Reduce Motion on,
  * and the pictures go in <folder>/shots. It needs Playwright and its browser (Claude Code's cloud sessions have both;
  * elsewhere: npm install --no-save playwright, then npx playwright install chromium). It ends with
@@ -29,10 +29,15 @@ const [width, height] = option("size", "393x852").split("x").map(Number);
 const share = Number(option("right", "0.7"));
 const day = option("day", null);
 const before = Number(option("flown", "12"));
+const payback = process.argv.includes("--payback");
+/** What fooled whoever plays: a couple of each kind, and more than enough Troo or Lies. */
+const missed = () => [...deck.claims.filter((s) => !s.months).slice(40, 64), ...deck.trios.slice(20, 23), ...deck.warps.slice(20, 23), ...deck.guesses.slice(20, 23), ...deck.bosses.slice(-3)].map((s) => s.id);
 const read = (file) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../mobile/src/lib/troolies/${file}.json`, import.meta.url)), "utf8"));
 const deck = read("deck");
 // (Told the other way around, as those that come back sometimes are, a Troo or Lie has the opposite answer.)
 const claims = deck.claims.flatMap((s) => [s, { ...s, say: s.flip.say, troo: !s.troo }]);
+// (And a Big One they've met has three other questions.)
+const bosses = deck.bosses.flatMap((s) => (s.again ? [s, { ...s, ...s.again }] : [s]));
 // The bits of each Fix the Fib as they're said, and which one is bent.
 const fibs = deck.claims
   .filter((s) => s.fib)
@@ -71,7 +76,7 @@ mkdirSync(shots, { recursive: true });
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: process.argv.includes("--still") ? "reduce" : "no-preference" });
 if (day)
-  await context.addInitScript(([today, flown, heard]) => {
+  await context.addInitScript(([today, flown, heard, missed]) => {
     const Real = Date;
     const ahead = Real.parse(`${today}T12:00:00`) - Real.now();
     globalThis.Date = class extends Real {
@@ -84,9 +89,9 @@ if (day)
     };
     const ago = (days) => new Real(Real.parse(`${today}T12:00:00Z`) - days * 864e5).toISOString().slice(0, 10);
     const before = ago(1);
-    const met = Object.fromEntries(flown < 14 ? [] : heard.map((id) => [id, { n: 1, ok: 1, last: ago(12) }]));
+    const met = Object.fromEntries([...(flown < 14 ? [] : heard.map((id) => [id, { n: 1, ok: 1, last: ago(12) }])), ...missed.map((id) => [id, { n: 1, ok: 0, last: ago(20) }])]);
     localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, met, days: { [before]: { score: 2100, lit: 2, grid: "🟢⚫" } }, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 0, rushRight: 0 }, flights: flown, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
-  }, [day, before, tales.slice(0, 5).map((s) => s.id)]);
+  }, [day, before, tales.slice(0, 5).map((s) => s.id), payback ? missed() : []]);
 const page = await context.newPage();
 const fingers = await context.newCDPSession(page);
 let problems = 0;
@@ -179,7 +184,7 @@ function onScreen(text) {
     ["fishy", find(posts, (s) => ["SMELLS FISHY", s.rumor])],
     ["tale", find(tales, (s) => ["TALL TALE", s.tale.opens])],
     ["claim", find(claims, (s) => [s.say])],
-    ["boss", find(deck.bosses, (s) => [s.title, s.intro, "TAKE IT ON"])],
+    ["boss", find(bosses, (s) => [s.title, s.intro, "TAKE IT ON"])],
   ])
     if (story) return { kind, story };
   return null;
@@ -629,11 +634,11 @@ for (let flight = 1; flight <= Number(option("flights", "1")); flight++) {
     await wait(1200);
     await shot("home-flown");
     await tap(/^Free Flight/i);
-    // Where to? To a subject one time, anywhere the next.
+    // Where to? To a subject one time (or to get even), anywhere the next.
     if (!(await until((t) => /WHERE TO\?/.test(t)))) problem("it never asked where to");
     await wait(1200);
     await shot("where");
-    await tap(flight % 2 ? "ANYWHERE" : /^Space: /);
+    await tap(flight % 2 ? "ANYWHERE" : payback && flight === 2 ? /^Payback: / : /^Space: /);
   }
   const flown = [];
   while (flown.length < 12) {

@@ -4,7 +4,7 @@ import { seeded } from "../../lib/stars";
 import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
 import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
 import { planetOf, type PlanetId } from "../../lib/troolies/days";
-import { EGGS_FROM, comingUp, dailyFlight, dayAfter, dayOf, fliesOn, firstFlight, freeFlight, freePlanet, gently, known, monthOf, nextFlight, rushClaims, seedOf, steered, untoldOf, waitsForItsDay, whoseFlight, withRematch, type Untold } from "../../lib/troolies/flight";
+import { EGGS_FROM, comingUp, dailyFlight, dayAfter, dayOf, fliesOn, firstFlight, fooledYou, freeFlight, freePlanet, gently, known, monthOf, nextFlight, payback, rushClaims, seedOf, steered, untoldOf, waitsForItsDay, whoseFlight, withRematch, type Untold } from "../../lib/troolies/flight";
 import { canRush, startRun, sureAt, tipsFor, type Mode, type Run, type RushRun } from "../../lib/troolies/game";
 import { afterHunt, lineUp, type LineUp } from "../../lib/troolies/hunt";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
@@ -55,7 +55,8 @@ type Place =
   | { name: "faceoff" }
   | { name: "pass" }
   /** `news`: how many stories about each topic are new to you. */
-  | { name: "where"; news: Untold }
+  /** `due`: how many stories fooled you and want getting even with; 0 while there aren't enough for a flight. */
+  | { name: "where"; news: Untold; due: number }
   | { name: "sky"; /** The corner in front. */ to?: Topic }
   /** `story`: the one to tell at dinner. `back`: back from getting even, with this many caught. */
   | { name: "week"; told: Told; story: Claim | null; back?: number }
@@ -191,7 +192,12 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   };
   const flyFree = () => (openFree ? fly(openFree) : flyNew(free()));
   /** Where a free flight goes is yours to pick, once you know what a flight is. */
-  const where = () => (progress.flights ? go({ name: "where", news: untoldOf(progress.flights < EGGS_FROM ? { ...deck, eggs: [] } : deck, how()) }) : flyFree());
+  const where = () => {
+    if (!progress.flights) return flyFree();
+    // (Once for all three: it deals three weeks of flights.)
+    const by = how();
+    go({ name: "where", news: untoldOf(progress.flights < EGGS_FROM ? { ...deck, eggs: [] } : deck, by), due: payback(deck, by) ? fooledYou(deck, by).length : 0 });
+  };
   /** Off on a new free flight, always from its start: one left partway is given up for it, though what that had earned still counts. */
   const flyNew = (run: Run) => {
     keepProgress(givenUp);
@@ -216,6 +222,12 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
     const by = how();
     const stops = steered(known(freeFlight(deck, { ...by, hidden: story }), currentProgress().flights), deck, topic, by, currentProgress().flights);
     flyNew({ ...depart("free", stops, null, Math.random), topic });
+  };
+  /** Off to get even: a flight of what fooled you, and nothing else; or, with too little of that left, off to anywhere. */
+  const flyPayback = () => {
+    const stops = payback(deck, how());
+    if (stops) flyNew({ ...depart("free", stops, null, Math.random), payback: true });
+    else flyFree();
   };
   /** Off after one more lie of a kind, for the look it earns, and back to where you were. Null when there's none to find. */
   const hunt = (trick: Trick): (() => void) | null => {
@@ -287,7 +299,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
           }}
         />
       ) : place.name === "landing" ? (
-        <Landing l={l} still={still} run={place.run} before={place.before} progress={progress} again={place.again} coming={place.run.mode === "daily" ? coming(place.run.day) : null} onAgain={place.run.topic ? () => flyThere(place.run.topic!) : flyFree} stories={storiesOf(deck)} onHunt={hunt} onLooks={looks} onSky={(to) => go({ name: "sky", to })} onHome={home} onWeek={place.run.mode === "daily" ? toWeek : null} />
+        <Landing l={l} still={still} run={place.run} before={place.before} progress={progress} again={place.again} coming={place.run.mode === "daily" ? coming(place.run.day) : null} onAgain={place.run.payback ? flyPayback : place.run.topic ? () => flyThere(place.run.topic!) : flyFree} stories={storiesOf(deck)} onHunt={hunt} onLooks={looks} onSky={(to) => go({ name: "sky", to })} onHome={home} onWeek={place.run.mode === "daily" ? toWeek : null} />
       ) : place.name === "week" ? (
         <Week l={l} still={still} told={place.told} story={place.story} back={place.back} met={progress.met} onHunt={hunt} onTold={() => keepProgress((p) => ({ ...p, weeks: heard(p.weeks, place.told) }))} onHome={home} />
       ) : place.name === "rush" ? (
@@ -320,7 +332,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
           onDone={(caught) => go(place.back.name === "week" ? { ...place.back, back: (place.back.back ?? 0) + caught } : place.back)}
         />
       ) : place.name === "where" ? (
-        <Where l={l} still={still} news={place.news} open={openFree} onTopic={flyThere} onAnywhere={flyFree} onHome={home} />
+        <Where l={l} still={still} news={place.news} due={place.due} open={openFree} onTopic={flyThere} onPayback={flyPayback} onAnywhere={flyFree} onHome={home} />
       ) : place.name === "together" ? (
         <Together l={l} still={still} onTable={() => go({ name: "table" }, 1.6)} onPass={() => go({ name: "pass" }, 1.6)} onFaceOff={() => go({ name: "faceoff" }, 1.6)} onHome={home} />
       ) : place.name === "faceoff" ? (

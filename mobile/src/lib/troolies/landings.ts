@@ -31,6 +31,10 @@ export const LANDINGS = {
   unmoved: ["You sure? You sure were.", "Oo asked if you were sure. You were."],
   /** A Time Warp, to the very year. */
   year: ["You hit a year on the nose. Suspicious.", "The exact year. We’re checking your garage.", "You named the exact year. That’s unsettling."],
+  /** Out to get even with what fooled you (`payback`): with all of it, with most, or hardly. */
+  even: ["Every one paid back. Remind me not to cross you.", "All even now. The lies are sending flowers.", "Debts paid. The lies would like to be friends."],
+  settled: ["Mostly paid back. The rest are sweating.", "You remembered. They were hoping you wouldn’t.", "Most scores settled. A few lies moved away."],
+  owed: ["They got you twice. They’re printing T-shirts.", "Same lies, second win. They’re insufferable now.", "Revenge is a dish best served again."],
   /** How many lights were on. */
   three: ["All three lights on. Smooth landing.", "Three lights, no dents. Smooth landing.", "You lit up the whole runway.", "Every light on. Somebody pay the power bill."],
   two: ["Strong flight. The lies are nervous.", "Good flying. The lies may need better costumes.", "The lies are checking where the exits are.", "Solid. Somewhere, a rumor just sat down.", "Nicely flown. A few lies are rethinking their careers."],
@@ -53,6 +57,10 @@ type Way = keyof typeof LANDINGS;
 /** What's true of a flight that's worth a line: the most telling, or how many lights it landed with. */
 export function waysOf(run: Run): Way[] {
   const lit = spheresLit(run);
+  if (run.payback) {
+    const right = run.marks.filter((m) => m.ok).length;
+    return [right === run.marks.length ? "even" : right * 2 >= run.marks.length ? "settled" : "owed"];
+  }
   if (perfect(run)) return ["perfect"];
   if (lit === 0) return ["dark"];
   const ways: Way[] = [];

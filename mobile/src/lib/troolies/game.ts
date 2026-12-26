@@ -165,6 +165,8 @@ export interface Run {
   asked: number[];
   /** The corner of the sky it's off to. (Only said as it sets off, so it isn't kept.) */
   topic?: Topic;
+  /** It's out to get even: every story on it fooled you once. */
+  payback?: boolean;
 }
 
 export function startRun(mode: Mode, day: string, stops: Story[], planet: PlanetId | null = null, tips: Tip[] = [], stars = starsOn(planet), sure: number | null = null): Run {

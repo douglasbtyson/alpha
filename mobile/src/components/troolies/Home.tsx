@@ -12,7 +12,7 @@ import { LOOKS } from "../../lib/troolies/looks";
 import { titleAt } from "../../lib/troolies/panel";
 import { streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas } from "../../lib/troolies/share";
-import { realLine, tagline } from "../../lib/troolies/taglines";
+import { realLine, rumorLine, tagline } from "../../lib/troolies/taglines";
 import type { Story } from "../../lib/troolies/types";
 import { atStake, toBeat } from "../../lib/troolies/week";
 import { Coming, type Next } from "./Coming";
@@ -106,7 +106,11 @@ export function Home({
     const t = setInterval(() => setLeft(untilTomorrow(new Date())), 20_000);
     return () => clearInterval(t);
   }, []);
-  const [line] = useState(() => tagline(today, visit(today), !progress.flights, done ? null : (atStake(progress.days, today) ?? toBeat(progress.days, today)), realLine(hqLook().reports, new Date())));
+  const [line] = useState(() => {
+    // (What became of your last lie to Oo can wait until you know how the day got its name.)
+    const beat = toBeat(progress.days, today);
+    return tagline(today, visit(today), !progress.flights, done ? null : (atStake(progress.days, today) ?? (beat && (rumorLine(progress.rumor, today) ?? beat))), realLine(hqLook().reports, new Date()));
+  });
   const rise = useArrive(still, 620, 900);
   const low = useArrive(still, 1000, 700);
 
@@ -213,7 +217,7 @@ export function Home({
             </Text>
           </Pressable>
         ) : (
-          <Text maxFontSizeMultiplier={1.15} style={styles.tag}>
+          <Text maxFontSizeMultiplier={1.15} style={[styles.tag, { fontSize: lineSize(line, (l.cw - 24) / grown, styles.tag.fontSize, 13) }]}>
             {line}
           </Text>
         )}

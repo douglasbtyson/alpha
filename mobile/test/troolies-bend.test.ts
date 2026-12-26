@@ -6,12 +6,13 @@ import { TILE, asFib, bent, fibSize, fibsOf, laidOut, mended } from "../src/lib/
 import { BEND_FROM, FIB_FROM, FIRST_DAY, dailyFlight, dayAfter, freeFlight, gently, known, steered } from "../src/lib/troolies/flight";
 import { answer, canAsk, canStar, fibPoints, lockIn, startRun, stopDone } from "../src/lib/troolies/game";
 import { LANDINGS, landingLine } from "../src/lib/troolies/landings";
-import { LIGHTER, layoutFor, lineWidth, wordWidth } from "../src/lib/troolies/layout";
+import { LIGHTER, layoutFor, lineSize, lineWidth, wordWidth } from "../src/lib/troolies/layout";
 import { LINES } from "../src/lib/troolies/lines";
 import { asTold } from "../src/lib/troolies/pass";
 import { EMPTY, afterStop, gridOf, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
 import { quoted } from "../src/lib/troolies/quotes";
 import { answerText, askText, asYours, dareOf } from "../src/lib/troolies/share";
+import { rumorLine } from "../src/lib/troolies/taglines";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
 import type { Bend } from "../src/lib/troolies/types";
 import { seeded } from "../src/lib/stars";
@@ -107,6 +108,25 @@ describe("telling one", () => {
     }
     const fooled = { ...EMPTY, met: { "salmon-hats": { n: 1, ok: 0, last: FIRST_DAY } } };
     expect(afterStop(fooled, whales, true, "2027-01-08").weeks).toEqual(EMPTY.weeks);
+  });
+  it("a lie Oo bought makes the rounds for three days: it told everyone, everyone says so, and only then does it look it up", () => {
+    const told = afterStop(EMPTY, whales, true, "2027-01-08", { off: 1 });
+    const kept = readProgress(JSON.stringify(told)).rumor;
+    expect(kept).toEqual({ id: "salmon-hats", day: "2027-01-08" });
+    expect(["08", "09", "10", "11", "12"].map((d) => rumorLine(kept, `2027-01-${d}`))).toEqual([null, "I told everyone “San Diego.”", "Everyone says “San Diego.”", "Wait. It was “Seattle”?", null]);
+    // One it caught both times isn't passed on, and the last one that got by still is; nor does anything else you get right start one.
+    expect(afterStop(told, whales, false, "2027-01-15", { off: 2 }).rumor).toEqual(kept);
+    expect(afterStop(EMPTY, BUILT_IN.claims[0]!, true, "2027-01-08").rumor).toBeNull();
+    expect(rumorLine(null, "2027-01-09")).toBeNull();
+    expect(rumorLine({ id: "gone", day: "2027-01-08" }, "2027-01-09")).toBeNull();
+    for (const bad of [{ id: 3, day: "2027-01-08" }, { id: "salmon-hats", day: "Friday" }, "salmon-hats", 7]) expect(readProgress(JSON.stringify({ ...told, rumor: bad })).rumor).toBeNull();
+    // On one line of the smallest iPhone, whichever lie it was, with the text as large as it lets itself be, and still easy to read.
+    for (const { id } of fibsOf(BUILT_IN)) for (const today of ["2027-01-09", "2027-01-10", "2027-01-11"]) {
+      const line = rumorLine({ id, day: "2027-01-08" }, today)!;
+      const size = lineSize(line, (320 - 24) / 1.15, 16.5, 13);
+      expect(size, line).toBeGreaterThan(13);
+      expect(lineWidth(line) * size * 1.15 * LIGHTER, line).toBeLessThanOrEqual(320 - 16);
+    }
   });
   it("landed with only that one wrong, the landing knows what it was", () => {
     const [other] = BUILT_IN.trios;

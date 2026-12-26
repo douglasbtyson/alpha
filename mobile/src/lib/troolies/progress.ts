@@ -43,6 +43,8 @@ export interface Progress {
   exacts: number;
   /** How many of Oo's bluffs you've called. */
   called: number;
+  /** The last lie Oo bought from you, on a Your Turn to Lie: of which story, and the day you told it. It passes that on (`rumorLine` in taglines.ts). */
+  rumor: { id: string; day: string } | null;
   /** For each trick, how many times it was caught and how many times it got through. */
   tricks: Partial<Record<Trick, [caught: number, missed: number]>>;
   /** Which hints have been seen: a kind of stop shows how it's played the first time it's met. */
@@ -78,6 +80,7 @@ export const EMPTY: Progress = {
   perfects: 0,
   exacts: 0,
   called: 0,
+  rumor: null,
   tricks: {},
   hints: {},
   open: {},
@@ -130,6 +133,7 @@ export function readProgress(text: string | null | undefined): Progress {
     perfects: num(d.perfects),
     exacts: num(d.exacts),
     called: num(d.called),
+    rumor: typeof d.rumor?.id === "string" && DAY.test(String(d.rumor.day)) ? { id: d.rumor.id, day: d.rumor.day } : null,
     tricks,
     hints: d.hints && typeof d.hints === "object" ? d.hints : {},
     open: { ...openFrom("daily", d.open?.daily), ...openFrom("free", d.open?.free) },
@@ -165,7 +169,7 @@ function flightFrom(mode: Mode, o: OpenFlight | null | undefined): OpenFlight | 
   const tips = tipsFrom(o);
   const locked = Array.isArray(o.locked) ? o.locked.filter((n) => Number.isFinite(n) && n > 0).slice(0, 6) : [];
   if (!underWay({ at: o.at, locked, asked: tips.asked })) return null;
-  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part), earned: num(o.earned), locked, sure: Number.isInteger(o.sure) ? o.sure : null, ...starsFrom(o), planet: DAY_PLANETS.find((x) => x.id === o.planet)?.id ?? null, ...tips };
+  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part), earned: num(o.earned), locked, sure: Number.isInteger(o.sure) ? o.sure : null, ...starsFrom(o), planet: DAY_PLANETS.find((x) => x.id === o.planet)?.id ?? null, ...(o.payback === true ? { payback: true } : {}), ...tips };
 }
 
 /** What Oo would whisper on it, and where it was asked. (A flight left before Oo could be asked has none of it.) */
@@ -305,7 +309,7 @@ export function afterStop(p: Progress, story: Story, ok: boolean, day: string, {
   const told = story.kind === "bend" || story.kind === "fishy";
   const tale = story.kind === "tale";
   const weeks = ok && !told && !tale && isRematch(p.met[story.id], day) ? evened(p.weeks, day) : p.weeks;
-  return withLooks({ ...p, met: tale ? withTale(p, story.id, day) : told ? withTold(p, story.id, day, story.kind === "fishy") : withMet(p, story.id, ok, day), tricks: withTrick(p.tricks, story, ok), kept: withKept(p.kept, [story]), exacts, called: p.called + (called ? 1 : 0), weeks }, day);
+  return withLooks({ ...p, met: tale ? withTale(p, story.id, day) : told ? withTold(p, story.id, day, story.kind === "fishy") : withMet(p, story.id, ok, day), tricks: withTrick(p.tricks, story, ok), kept: withKept(p.kept, [story]), exacts, called: p.called + (called ? 1 : 0), rumor: ok && story.kind === "bend" ? { id: story.id, day } : p.rumor, weeks }, day);
 }
 
 /** The flight has landed, `today`. The day's flight counts for the streak, on its own day, and only its first landing is kept. */

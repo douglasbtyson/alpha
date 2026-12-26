@@ -723,7 +723,45 @@ function evened(stops: readonly Story[], { rand }: Picking): Story[] {
   const claims = stops.filter((s): s is Claim => s.kind === "claim");
   if (claims.length < 3 || claims.some((s) => s.troo !== claims[0]!.troo)) return [...stops];
   const turned = new Set(shuffled(claims, rand).slice(0, Math.floor(claims.length / 2)));
-  return stops.map((s) => (s.kind === "claim" && turned.has(s) ? flipped(s) : s));
+  // (One that was dealt the other way round already goes back to how it was first told.)
+  return stops.map((s) => (s.kind === "claim" && turned.has(s) ? (s.flipped ?? flipped(s)) : s));
+}
+
+/** This many stories that fooled you, and there's a flight made of them. */
+export const PAYBACK_FROM = 4;
+/** What a payback flight has, stop by stop: one of the kind if one of those fooled you, or else a Troo or Lie that did, or else anything that did, though never two of a kind but those in a row. (The Big One comes after.) */
+const PAYBACK: readonly StopKind[] = ["claim", "warp", "claim", "trio", "claim", "guess", "claim"];
+
+/** The stories that fooled you, every time so far, that long ago enough to have slept on it, the oldest first. (A story told as a Fix the Fib is a Troo or Lie here; none is one the next flights have.) */
+export function fooledYou(deck: Deck, { met, month, today, soon }: Picking): Story[] {
+  if (!today) return [];
+  const since = (s: Story) => met[s.id]!.last;
+  return storiesOf(deck)
+    .filter((s) => isRematch(met[s.id], today) && inSeason(s, month) && comesBack(s, met) && !spoils(s, soon))
+    .sort((a, b) => (since(a) < since(b) ? -1 : since(a) > since(b) ? 1 : 0));
+}
+
+/**
+ * A flight to get even on: up to seven of the stories that fooled you, and then a Big One that did, or
+ * if none has, one from weeks ago for its other round. A Troo or Lie is told either way round, so it's no use only knowing that it got you: you
+ * need to have kept the story. Null while there aren't enough of them (`PAYBACK_FROM`, not counting the Big One).
+ */
+export function payback(deck: Deck, how: Picking): Story[] | null {
+  const due = fooledYou(deck, how);
+  const [lost] = due.filter((s) => s.kind === "boss");
+  const bosses = deck.bosses.filter((s) => comesBack(s, how.met) && inSeason(s, how.month) && !spoils(s, how.soon));
+  const back = bosses.filter((s) => how.met[s.id] && rested(s, how));
+  const boss = lost ?? inPlayOrder(back.length ? back : bosses, how)[0];
+  const out: Story[] = [];
+  /** The next one there is, of those kinds; nothing that gives away one that's already on it, or that one of them would. */
+  const next = (some: (kind: StopKind) => boolean) => due.find((s) => some(s.kind) && apartFrom([...out, ...(boss ? [boss] : [])])(s));
+  for (const kind of PAYBACK) {
+    const last = out.at(-1)?.kind;
+    const s = next((k) => k === kind && (k === "claim" || k !== last)) ?? next((k) => k === "claim") ?? next((k) => k !== "boss" && k !== last);
+    if (s) out.push(s);
+  }
+  if (out.length < PAYBACK_FROM || !boss) return null;
+  return [...evened(out.map((s) => (s.kind === "claim" ? retold(s, how) : s)), how), roundOf(boss, how.met[boss.id]?.n ?? 0)] as Story[];
 }
 
 /** For each topic, how many stories are still new to you: `now`, those a free flight there could have, and `later`, those that wait for one of the next week's flights or for their season. */

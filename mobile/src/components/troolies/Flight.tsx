@@ -159,7 +159,7 @@ export function Flight({
     later(() => setNote((x) => (x?.n === n ? null : x)), ms);
   };
   // Where it's off to, or the planet's rule, as the flight starts, and that again at the one stop it's about.
-  const off = useRef(first.topic ? `OFF TO ${TOPICS[first.topic].sky.toUpperCase()}! Go light some stars.` : null);
+  const off = useRef(first.payback && first.at === 0 ? "PAYBACK TIME! These all fooled you once." : first.topic ? `OFF TO ${TOPICS[first.topic].sky.toUpperCase()}! Go light some stars.` : null);
   useEffect(() => {
     const kind = run.stops[run.at]?.kind;
     const after = off.current;

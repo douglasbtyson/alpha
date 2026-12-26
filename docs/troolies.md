@@ -133,6 +133,8 @@ then it says out loud whether it fell for it: "OO BOUGHT IT" in gold, or "OO'S N
   caught is kept twice, as it's told and once Oo has had its say, so its comeback is never missed). Caught both
   times, it costs a light like any miss, but the story never counts as one that fooled you: you were told what's so. A
   friend gets it as the Fix the Fib.
+- **A lie Oo bought makes the rounds**: for three days it's the line under the title. Saturday, "I told everyone “San Diego.”" Sunday,
+  "Everyone says “San Diego.”" And only on Monday, "Wait. It was “Seattle”?" (`rumorLine` in `taglines.ts`; `rumor` in `progress.ts`).
 - It comes from somebody's third flight on (`BEND_FROM`); until then Lie-day has the Fix the Fib (`known`).
 
 **Chicken or Egg is two surprises and the gap between them** (`eggs.ts`, `EggRound.tsx`, `Egg.tsx`): "Which came
@@ -406,6 +408,12 @@ A new kind of flier is one line in `FLIERS`: what it's called, what Oo wears, wh
   to you (`untoldOf`), or ANYWHERE, or on with one left partway. "More to come" means the only new ones left are
   waiting for a day's flight or their time of year; a bubble turns gold once it's all found. On a very first
   visit it just flies.
+- **Payback** (`payback` in `flight.ts`): once four stories have fooled you and never been put right, there's an eleventh bubble at
+  Where to?, a boxing glove: "6 got you" (never more than "20+": there'd be no end in sight). It flies back to
+  up to seven of them, the oldest first, a kind of stop that got you between every two Troo or Lies, and ends on a Big One that got away, or
+  on an old one's other round. The Troo or Lies are told either way round, so remembering the button is no use: it's the
+  story you have to have kept, and trying to remember is what makes it stick. "It got you on Jan 4", says each card, "WE'RE EVEN". It
+  leaves alone what the coming week's flights have, and it lands on lines of its own ("Debts paid. The lies would like to be friends.").
 - **Rush**: a minute on the clock, swipe left for a lie and right for troo; three misses end it. The clock
   stands still while a story's punch line shows, big. It deals mostly stories you've met, the ones that
   fooled you first, and one new one in four (`rushClaims`), so it's about how much of it stuck, and doesn't
