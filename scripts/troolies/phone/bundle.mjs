@@ -9,7 +9,7 @@
  * as the app from TestFlight does.
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, statSync } from "node:fs";
+import { cpSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -27,4 +27,6 @@ execFileSync(process.execPath, [join(app, "node_modules/expo/bin/cli"), "export:
   stdio: ["ignore", "ignore", "inherit"],
   env: { ...process.env, EXPO_OVERRIDE_METRO_CONFIG: join(here, "metro.config.js"), EXPO_NO_TELEMETRY: "1", EXPO_OFFLINE: "1" },
 });
+// (And the stories as they are now, for the robot to know the answers by.)
+for (const file of ["deck", "posts"]) cpSync(join(app, `src/lib/troolies/${file}.json`), join(resolve(folder), `stories/${file}.json`));
 console.log(`The iPhone's bundle is in ${out} (${(statSync(out).size / 1024 / 1024).toFixed(1)} MB).`);

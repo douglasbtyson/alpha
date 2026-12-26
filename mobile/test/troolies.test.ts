@@ -13,7 +13,7 @@ import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
 import { EMPTY, afterFlight, afterRush, afterStop, givenUp, gridOf, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen, type Progress } from "../src/lib/troolies/progress";
 import { unstranded } from "../src/lib/troolies/quotes";
 import { answerText, askText, commas, dareOf, flightText, rushText } from "../src/lib/troolies/share";
-import { GLOBE, NEAR_AT, WARP, cornerOf, cornerPose, flickSide, flickUp, labeledYears, leanOf, makeShards, makeShells, nearness, outOfStep, overTurn, pointsPerYear, starAt, starNear, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
+import { GLOBE, NEAR_AT, WARP, cornerOf, cornerPose, flickAhead, flickSide, flickUp, labeledYears, leanOf, makeShards, makeShells, nearness, outOfStep, overTurn, pointsPerYear, starAt, starNear, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
 import { DAY_LINES, realLine, tagline } from "../src/lib/troolies/taglines";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
 import type { OverallRating } from "../src/lib/types";
@@ -1037,7 +1037,7 @@ describe("what Troolies keeps", () => {
     // The Big One goes out as its best question, asked so that it stands on its own, and the answer says why.
     const real = BUILT_IN.bosses.find((s) => s.id === "eight-spiders-a-year")!;
     expect(askText(real)).toMatch(/Lisa Birgit Holst.*spell\?\n1\. .*\n2\. .*\n\nTake a guess/s);
-    expect(answerText(real)).toMatch(/^😴 It’s number 1\. It’s an anagram.*\n\nEven the fact check was a troll\./s);
+    expect(answerText(real)).toMatch(/^😴 It’s number 2\. It’s an anagram.*\n\nEven the fact check was a troll\./s);
     expect(answerText(boss)).toContain(`It’s number ${boss.steps[1].right + 1}. z\n\n${boss.punch}`);
   });
   it("dares a friend with a Rush, and one to warm up on", () => {
@@ -1447,6 +1447,9 @@ describe("Troolies' sky", () => {
     expect(flickSide(5, -160, 0, -1)).toBe(0);
     expect(flickSide(20, 5, 0, 0)).toBe(0);
     expect(flickSide(60, 160, 0, 0.2)).toBe(0);
+    // With three to throw at, the way to the middle one is up, a thumb's curve included, and the ones beside it are farther to a side than that.
+    for (const [dx, dy, vx, vy] of [[0, -120, 0, 0], [-35, -140, 0, 0], [35, -140, 0, 0], [20, -98, 0.35, -0.9], [2, -24, 0, -1]] as const) expect(flickAhead(dx, dy, vx, vy), `${dx}, ${dy}`).toBe(true);
+    for (const [dx, dy, vx, vy] of [[-92, -155, 0, 0], [92, -155, 0, 0], [-20, -34, -0.6, -1], [0, 80, 0, 0], [0, -30, 0, 0], [0, 0, 0, 0]] as const) expect(flickAhead(dx, dy, vx, vy), `${dx}, ${dy}`).toBe(false);
     // The last throw at The Big One goes up: flicked, dragged, or just tapped, but not pulled down or aside.
     expect(flickUp(6, -120, 0, 0)).toBe(true);
     expect(flickUp(3, -20, 0, -1.1)).toBe(true);

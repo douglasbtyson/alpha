@@ -104,13 +104,13 @@ export interface WeekTrio extends WeekStory {
   ours?: true;
 }
 
-/** A Big One: one story in three questions, each with two answers. (Until the last look has read it there may be a fourth, in case one doesn't hold up: `asPlayed`.) */
+/** A Big One: one story in three questions, each with three answers, or two when one of its wrong ones doesn't fit its button. (Until the last look has read it there may be a fourth question, in case one doesn't hold up: `asPlayed`.) */
 export interface WeekBoss extends Omit<WeekStory, "level"> {
   title: string;
   /** What sets it up, all of it true. */
   intro: string;
   /** `because`: what's said once it's answered. */
-  steps: { ask: string; options: [string, string]; right: 0 | 1; because: string }[];
+  steps: { ask: string; options: [string, string] | [string, string, string]; right: 0 | 1 | 2; because: string }[];
 }
 
 export interface Week {
@@ -195,7 +195,7 @@ const BigOneInput = z.object({
       z.object({
         ask: z.string().describe("The question, under 85 characters, that makes sense right after the intro even when the others are left out."),
         right: z.string().describe("The right answer, under 32 characters, in short words: it goes on a small button."),
-        wrong: z.string().describe("The wrong answer, about as long and just as easy to believe: something that could well have happened. A \"nobody,\" a \"nowhere\" or a \"no\" gives itself away."),
+        wrong: z.array(z.string()).describe("Exactly two wrong answers, each about as long as the right one and just as easy to believe: something that could well have happened, and not the same idea twice. A \"nobody,\" a \"nowhere\" or a \"no\" gives itself away."),
         because: z.string().describe("What's said once it's answered, under 125 characters: why that's so, with one detail worth telling."),
       }),
     )
@@ -255,7 +255,7 @@ export const CHECK_SYSTEM = `You are a careful fact-checker. You're given short 
 
 Rules:
 - "true" or "false" only when it is plainly so, exactly as worded, and a trustworthy page settles it.
-- Some are questions with two answers instead. Say "first" or "second" only when that answer is plainly right and the other one plainly wrong. Questions about one story come in order, after the line that sets it up.
+- Some are questions with a few answers instead. Say which one is right ("first", "second" or "third") only when that answer is plainly right and each of the others plainly wrong. Questions about one story come in order, after the line that sets it up.
 - "unclear" whenever a fair-minded fact-checker would say "partly", when it depends on how you read it, when trustworthy sources disagree, or when you can't find what settles it. An "unclear" costs nothing. A wrong verdict is the worst thing that can happen, so never guess, and never go by how likely it sounds.
 - Pay attention to every detail in the statement: the place, the number, the name, the year. One wrong detail makes it false.
 - Several statements can be about one story: judge each by itself.
@@ -276,17 +276,17 @@ const BIG_ONE = `Write one Big One too. It ends a flight: one story, told in que
 <example>
 Title: The great wolf hunt
 Intro: In April 2026, a young wolf slipped out of a zoo in South Korea, and a whole city went looking for him.
-1. How did Neukgu the wolf get out? Right: He dug a hole under the fence. Wrong: He learned to open the gate. Because: The two-year-old dug his way out of his enclosure in the city of Daejeon on April 8.
-2. A photo showed him trotting through a city intersection. What did the city do? Right: Texted a warning to residents. Wrong: Closed downtown for a day. Because: An emergency text went out saying he was nearby. The photo was even shown at a press briefing.
-3. How did the hunt end? Right: He was caught after nine days. Wrong: He walked back in by himself. Because: He'd gotten a little thinner. Nobody brings you dinner out there.
-4. Where did the photo of him in a city intersection come from? Right: A man playing around with AI. Wrong: A taxi's dashboard camera. Because: A man told police he made it "just for fun." They said it slowed the search down.
+1. How did Neukgu the wolf get out? Right: He dug a hole under the fence. Wrong: He learned to open the gate. He hid in the food truck. Because: The two-year-old dug his way out of his enclosure in the city of Daejeon on April 8.
+2. A photo showed him trotting through a city intersection. What did the city do? Right: Texted a warning to residents. Wrong: Closed downtown for a day. Called off school for a week. Because: An emergency text went out saying he was nearby. The photo was even shown at a press briefing.
+3. How did the hunt end? Right: He was caught after nine days. Wrong: He walked back in by himself. He moved in with a farm dog. Because: He'd gotten a little thinner. Nobody brings you dinner out there.
+4. Where did the photo of him in a city intersection come from? Right: A man playing around with AI. Wrong: A taxi's dashboard camera. A movie shot there in 2019. Because: A man told police he made it "just for fun." They said it slowed the search down.
 Punch: The wolf was real. The photo wasn't.
 Story: More than 300 people had joined the hunt. Neukgu went home to the zoo, and the man behind the picture was arrested.
 </example>
 
 - The questions go deeper into the story one after another, and the best one comes last. Any of the others may be left out, so each makes sense right after the intro ("that photo" won't do if nobody has heard of it yet).
 - Nothing said before a question gives its answer away: not the title, not the intro, not what's said after an earlier one. When the intro says visitors keep asking for the hot springs, "What did the website promise them?" is no question anymore.
-- Someone who hasn't read about it can't tell the two answers apart: about the same length, in the same voice, and the wrong one as good a story as the right one. Someone who looks it up can: one is plainly right, and the other plainly wrong.
+- Someone who hasn't read about it can't tell which of the three answers is right: all about the same length, in the same voice, and each wrong one as good a story as the right one, something a sensible person could guess, and never there only for a laugh. The two wrong ones are two different ideas, so that the right one isn't the odd one out. Someone who looks it up can tell: one is plainly right, and the others plainly wrong.
 - Ask how, why, who, where it came from or what happened next, not for a bare number, date or name, and never what can be answered with yes or no. Every answer is something you'd tell a friend, never a line from a press release.
 - No answer hedges ("Probably not", "There's no proof it did"): players know that the careful one is the right one. Ask about something that can be said flat out.
 - Read it all once more before you hand it in, from the title down, the way a player gets it: is there an answer you could give because you'd already been told?
@@ -409,10 +409,18 @@ function answer(raw: string): string | null {
   return s && s.split(/\s+/).every((w) => [...w].length <= TROOLIES_LIMITS.word) ? s : null;
 }
 
-/** Where the right answers of a Big One's four questions fall, left (0) and right (1): two on each side, so whichever three are played, they're never all on one. */
-const SIDES = ["0011", "0101", "0110", "1001", "1010", "1100"].map((s) => [...s].map(Number) as (0 | 1)[]);
+const PLACES = [0, 1, 2] as const;
+/** Where the right answers of a Big One's four questions can fall: straight ahead (0), to the left (1) or to the right (2), and at most two of the four in the same place, so whichever three are played, they're never all in one. */
+const PLACED = PLACES.flatMap((a) => PLACES.flatMap((b) => PLACES.flatMap((c) => PLACES.map((d) => [a, b, c, d] as const)))).filter((all) => PLACES.every((at) => all.filter((x) => x === at).length < 3));
 /** Which of those a story has: always the same for the same one. */
-const sidesFor = (id: string) => SIDES[[...id].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7) % SIDES.length]!;
+const placesFor = (id: string) => PLACED[[...id].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7) % PLACED.length]!;
+
+/** A question's answers in their places, the right one at `at`. The widest place is straight ahead, so if a wrong one goes there it's the longer of the two. (With only one wrong one there's just left and right.) */
+function inPlace(right: string, wrong: readonly string[], at: 0 | 1 | 2): Pick<WeekBoss["steps"][number], "options" | "right"> {
+  const [one, two] = [...wrong].sort((a, b) => b.length - a.length);
+  if (!two) return at ? { options: [one!, right], right: 1 } : { options: [right, one!], right: 0 };
+  return { options: at === 0 ? [right, one!, two] : at === 1 ? [one!, right, two] : [one!, two, right], right: at };
+}
 
 /** Longer words that say nothing by themselves. */
 const SMALL_WORDS = new Set("about after another around back been before down from have into just more most only onto other over some than that their them then there they this under very were what when where which while with".split(" "));
@@ -421,10 +429,10 @@ const SMALL_WORDS = new Set("about after another around back been before down fr
 const tellingWords = (s: string) =>
   new Set((s.replace(/['’]s\b/g, "").match(/[\p{L}\d]+/gu) ?? []).filter((w) => /\d/.test(w) || /^[A-Z]{2,}$/.test(w) || (w.length > 3 && !SMALL_WORDS.has(w.toLowerCase()))).map((w) => w.toLowerCase()));
 
-/** Whether a question's answer has been given away before it's asked: every word that sets the right answer apart from the wrong one was in what was said by then (`before`). */
-export function givenAway({ ask, right, wrong }: { ask: string; right: string; wrong: string }, before: string): boolean {
+/** Whether a question's answer has been given away before it's asked: every word that sets the right answer apart from the wrong ones was in what was said by then (`before`). */
+export function givenAway({ ask, right, wrong }: { ask: string; right: string; wrong: readonly string[] }, before: string): boolean {
   const said = tellingWords(before);
-  const same = tellingWords(`${ask} ${wrong}`);
+  const same = tellingWords([ask, ...wrong].join(" "));
   const own = [...tellingWords(right)].filter((w) => !same.has(w));
   return own.length > 0 && own.every((w) => said.has(w));
 }
@@ -470,19 +478,24 @@ export function cleanWeek(input: unknown, ledger: Pick<UrlLedger, "has">, day: s
     const intro = fit(r.intro, TROOLIES_LIMITS.intro);
     let before = `${title} ${intro}`;
     const asked = r.questions.slice(0, TROOLIES_LIMITS.questions).flatMap((q) => {
-      const [ask, right, wrong, because] = [fit(q.ask, TROOLIES_LIMITS.ask), answer(q.right), answer(q.wrong), fit(q.because, TROOLIES_LIMITS.because)];
-      if (!ask || !right || !wrong || !because || key(right) === key(wrong) || givenAway({ ask, right, wrong }, before)) return [];
+      const [ask, right, because] = [fit(q.ask, TROOLIES_LIMITS.ask), answer(q.right), fit(q.because, TROOLIES_LIMITS.because)];
+      // (Two wrong ones, and one will do when the other doesn't fit.)
+      const wrong = q.wrong.flatMap((w) => answer(w) ?? []).filter((w, i, all) => all.findIndex((x) => key(x) === key(w)) === i).slice(0, 2);
+      if (!ask || !right || !wrong.length || !because || wrong.some((w) => key(w) === key(right)) || givenAway({ ask, right, wrong }, before)) return [];
       before += ` ${ask} ${right} ${because}`;
       return [{ ask, right, wrong, because }];
     });
     if (!title || !intro || asked.length < TROOLIES_LIMITS.steps) continue;
     const base = told(r, title, TROOLIES_LIMITS.bossStory);
     if (!base) continue;
-    const sides = sidesFor(base.id);
-    bosses.push({ ...base, title, intro, steps: asked.map(({ ask, right, wrong, because }, i) => ({ ask, options: sides[i] ? [wrong, right] : [right, wrong], right: sides[i]!, because })) });
+    const places = placesFor(base.id);
+    bosses.push({ ...base, title, intro, steps: asked.map(({ ask, right, wrong, because }, i) => ({ ask, ...inPlace(right, wrong, places[i]!), because })) });
   }
   return { claims, trios, bosses };
 }
+
+/** What a question's answers are called when they're looked up. */
+const NTH = ["first", "second", "third"] as const;
 
 /** One thing for the second look to look up, a statement or a question: which round it belongs to, and what the first look says of it. */
 export interface Statement {
@@ -490,10 +503,10 @@ export interface Statement {
   /** What it's about, for a trio's statement or a Big One's question. */
   about: string | null;
   text: string;
-  /** A question's two answers, as they stand. */
-  options?: readonly [string, string];
+  /** A question's answers, as they stand. */
+  options?: readonly string[];
   /** What the second look has to find, for the round to stay. Never shown to it. */
-  want: "true" | "false" | "first" | "second";
+  want: "true" | "false" | (typeof NTH)[number];
   /** It's the line that sets a trio up: one that doesn't hold up goes, and the round stays. */
   setup?: true;
   /** It's one of a Big One's questions (which one): one that doesn't hold up goes, and the round stays while there are three left. */
@@ -506,13 +519,13 @@ export function statementsOf(week: Week): Statement[] {
   return [
     ...week.claims.map((c) => ({ id: c.id, about: null, text: c.say, want: said(c.troo) })),
     ...week.trios.flatMap((t) => [...(t.setup ? [{ id: t.id, about: t.title, text: t.setup, want: said(true), setup: true as const }] : []), ...t.says.map((s) => ({ id: t.id, about: t.title, text: s.text, want: said(!s.lie) }))]),
-    ...week.bosses.flatMap((b) => [{ id: b.id, about: b.title, text: b.intro, want: said(true) }, ...b.steps.map((q, step) => ({ id: b.id, about: b.title, text: q.ask, options: q.options, want: q.right ? ("second" as const) : ("first" as const), step }))]),
+    ...week.bosses.flatMap((b) => [{ id: b.id, about: b.title, text: b.intro, want: said(true) }, ...b.steps.map((q, step) => ({ id: b.id, about: b.title, text: q.ask, options: q.options, want: NTH[q.right], step }))]),
   ];
 }
 
 const VerdictInput = z.object({
   n: z.number().describe("Its number."),
-  verdict: z.enum(["true", "false", "first", "second", "unclear"]),
+  verdict: z.enum(["true", "false", ...NTH, "unclear"]),
   because: z.string().describe("What settled it, in one short sentence."),
   fits: z.boolean().describe("Whether it fits a light-hearted game for all ages."),
 });
@@ -520,7 +533,7 @@ const VerdictsInput = z.object({ verdicts: z.array(VerdictInput).describe("One f
 
 /** The second look's question: the statements, numbered, and nothing about their answers. */
 export function checkInstruction(statements: readonly Statement[], today: string): string {
-  const listed = statements.map((s, i) => `${i + 1}. ${s.text}${s.options ? ` First: ${s.options[0]}. Second: ${s.options[1]}.` : ""}${s.about ? ` (About: ${s.about})` : ""}`).join("\n");
+  const listed = statements.map((s, i) => `${i + 1}. ${s.text}${(s.options ?? []).map((o, k) => ` ${["First", "Second", "Third"][k]}: ${o}.`).join("")}${s.about ? ` (About: ${s.about})` : ""}`).join("\n");
   return `Today is ${today}. Here are the statements${statements.some((s) => s.options) ? " and questions" : ""}:\n\n<statements>\n${listed}\n</statements>\n\nMake up to ${TROOLIES_LIMITS.checkSearches} searches, then call ${CHECK_TOOL} with a verdict for each of the ${statements.length}.`;
 }
 
@@ -728,9 +741,9 @@ export function demoWeek(day: string): Week {
         title: "Mail for the aliens",
         intro: "In 1977, NASA launched two spacecraft called Voyager, each with a message on board for whoever finds it.",
         steps: [
-          { ask: "What did they put the message on?", options: ["A gold-plated globe", "A gold-plated record"], right: 1, because: "It's a real phonograph record. There's a needle packed with it, and drawings of how to play it." },
-          { ask: "Which song did NASA send along?", options: ["\"Johnny B. Goode\"", "\"Rocket Man\""], right: 0, because: "Chuck Berry is out there with Bach, Beethoven and Mozart." },
-          { ask: "So where is Voyager 1 now?", options: ["Circling Neptune", "Out between the stars"], right: 1, because: "It left the Sun's bubble behind in 2012. Nothing people made had ever done that before." },
+          { ask: "What did they put the message on?", options: ["A gold-plated film reel", "A gold-plated globe", "A gold-plated record"], right: 2, because: "It's a real phonograph record. There's a needle packed with it, and drawings of how to play it." },
+          { ask: "Which song did NASA send along?", options: ["\"Johnny B. Goode\"", "\"Here Comes the Sun\"", "\"Rocket Man\""], right: 0, because: "Chuck Berry is out there with Bach, Beethoven and Mozart." },
+          { ask: "So where is Voyager 1 now?", options: ["Parked beside Pluto", "Out between the stars", "Circling Neptune"], right: 1, because: "It left the Sun's bubble behind in 2012. Nothing people made had ever done that before." },
         ],
         emoji: "🛰️",
         props: ["📀", "👽", "✉️"],

@@ -41,13 +41,14 @@ function told(d: Record<string, unknown>, most = 220) {
   return { id, topic, punch, story, emoji: text(d.emoji, 12) ?? "🛰️", ...(props.length >= 2 ? { props: props.slice(0, 3) } : {}), source: { name, url }, fresh: true as const };
 }
 
-/** A Big One's question, with two answers that fit their buttons, or null. */
+/** A Big One's question, with three answers that fit their buttons, or two, or null. */
 function step(d: Record<string, unknown> | null): BossStep | null {
   const ask = line(d?.ask, 100);
   const because = line(d?.because, 140);
-  const [a, b, ...more] = (Array.isArray(d?.options) ? d.options : []).map((o) => line(o, 36));
+  const [a, b, c, ...more] = (Array.isArray(d?.options) ? d.options : []).map((o) => line(o, 36));
   const right = d?.right;
-  return ask && because && a && b && !more.length && (right === 0 || right === 1) ? { ask, options: [a, b], right, because } : null;
+  if (!ask || !because || !a || !b || c === null || more.length || !(right === 0 || right === 1 || (right === 2 && c))) return null;
+  return { ask, options: c ? [a, b, c] : [a, b], right, because };
 }
 
 /** The day a story was found, on this iPhone's calendar: as it was kept, or from when the server says it was. */

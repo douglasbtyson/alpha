@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react";
 import { Animated, Easing, PanResponder } from "react-native";
 import type { Layout } from "../../lib/troolies/layout";
-import { flickSide, leanOf } from "../../lib/troolies/space";
+import { flickAhead, flickSide, leanOf } from "../../lib/troolies/space";
 import { feel } from "./feel";
 import { useTail } from "./Heat";
 import { bounce, from01, glide, useFloat, useLater } from "./motion";
@@ -21,6 +21,8 @@ interface Throwing {
   ready(): boolean;
   /** Thrown: at the left (-1) or the right (1). */
   onThrow(side: -1 | 1): void;
+  /** Thrown straight ahead, where there's something to hit there too. */
+  onAhead?(): void;
   /** The words on either side of it can be tapped as well. */
   words?: boolean;
   /** Which way letting go throws it, 0 for not at all. */
@@ -31,8 +33,9 @@ interface Throwing {
 
 /**
  * The bubble in its dock, and the throwing of it: it follows your finger, and a flick sends it off
- * (docs/troolies.md). `handlers` go on the view it can be dragged from, `style` on the bubble. It can
- * be sent somewhere (`fly`), stopped just before it gets there (`bump`), thrown back head over heels
+ * (docs/troolies.md). `handlers` go on the view it can be dragged from, `style` on the bubble, and
+ * `aims` say what it would hit if it were let go now (0 to 1: the left, straight ahead, the right). It
+ * can be sent somewhere (`fly`), stopped just before it gets there (`bump`), thrown back head over heels
  * (`back`), and put in its dock anew (`fresh`).
  */
 export function useFlick(how: Throwing) {
@@ -46,18 +49,25 @@ export function useFlick(how: Throwing) {
   const held = useRef(new Animated.Value(0)).current;
   const gone = useRef(new Animated.Value(0)).current;
   const tumble = useRef(new Animated.Value(0)).current;
+  const aims = useRef({ [-1]: new Animated.Value(0), [0]: new Animated.Value(0), [1]: new Animated.Value(0) }).current;
   const tail = useTail(how.burning && !how.still);
   const bob = useFloat(how.still, 2400);
   const trail = useRef(tail);
   trail.current = tail;
 
   const moves = useMemo(() => {
+    /** What it's headed for lights up, and the others go dark (null: all of them). */
+    const aim = (at: number | null) => {
+      for (const side of [-1, 0, 1] as const) glide(aims[side], side === at ? 1 : 0, 150).start();
+    };
     const home = () => {
+      aim(null);
       Animated.parallel([bounce(x, 0, 6, 80), bounce(y, 0, 6, 80), bounce(lean, 0, 6, 80), glide(held, 0, 200)]).start();
       trail.current.home();
     };
     /** Thrown back to its dock from wherever it is, where it lands with a bounce. */
     const back = (side: number) => {
+      aim(null);
       trail.current.home();
       tumble.setValue(0);
       Animated.parallel([
@@ -75,6 +85,7 @@ export function useFlick(how: Throwing) {
       }, THROW.backMs);
     };
     return {
+      aim,
       home,
       back,
       /** Off to (`to`), but stopped at its rim, where it hangs for a moment before it's thrown back. `then`: as it's stopped. It's in its dock again after `BUMP_MS`. */
@@ -90,6 +101,7 @@ export function useFlick(how: Throwing) {
       fly(to: { x: number; y: number }, side: number, ms: number) {
         const { bubble } = now.current.l;
         const [dx, dy] = [to.x - bubble.x, to.y - bubble.y];
+        aim(side);
         Animated.parallel([
           glide(x, dx, ms, Easing.out(Easing.quad)),
           glide(y, dy, ms, Easing.inOut(Easing.quad)),
@@ -100,16 +112,17 @@ export function useFlick(how: Throwing) {
       },
       /** In its dock, as if nothing had happened. */
       fresh() {
-        for (const v of [x, y, lean, held, gone, tumble]) {
+        for (const v of [x, y, lean, held, gone, tumble, ...Object.values(aims)]) {
           v.stopAnimation();
           v.setValue(0);
         }
       },
     };
-  }, [x, y, lean, held, gone, tumble, later]);
+  }, [x, y, lean, held, gone, tumble, aims, later]);
 
   const handlers = useMemo(() => {
-    let side = 0;
+    /** What it would hit if it were let go now. */
+    let at: -1 | 0 | 1 | null = null;
     let quiet: ReturnType<typeof setTimeout> | null = null;
     let over = false;
     // Where the finger came down, against the bubble: its words beside it can be tapped too.
@@ -133,7 +146,7 @@ export function useFlick(how: Throwing) {
       onPanResponderGrant: (e) => {
         const { bubble } = now.current.l;
         over = false;
-        side = 0;
+        at = null;
         down = { x: e.nativeEvent.locationX - bubble.x, y: e.nativeEvent.locationY + now.current.zone - bubble.y };
         trail.current.grab();
         x.stopAnimation();
@@ -149,17 +162,21 @@ export function useFlick(how: Throwing) {
         y.setValue(g.dy);
         trail.current.move(g.dx, g.dy);
         lean.setValue(leanOf(g.dx));
-        const at = Math.abs(g.dx) >= 46 ? Math.sign(g.dx) : 0;
-        if (at !== side) {
-          side = at;
-          if (at) feel.tick();
+        const { pick = flickSide, onAhead } = now.current;
+        // (Hardly moved, it isn't headed anywhere yet, though letting go of it may count as a tap.)
+        const to = Math.abs(g.dx) + Math.abs(g.dy) < 12 ? null : onAhead && flickAhead(g.dx, g.dy, 0, 0) ? 0 : pick(g.dx, g.dy, 0, 0) || null;
+        if (to !== at) {
+          at = to;
+          moves.aim(at);
+          if (at !== null) feel.tick();
         }
         wait();
       },
       onPanResponderRelease: (_e, g) => {
         stop();
         if (over || !now.current.ready()) return;
-        const { l, words, pick = flickSide } = now.current;
+        const { l, words, pick = flickSide, onAhead } = now.current;
+        if (onAhead && flickAhead(g.dx, g.dy, g.vx, g.vy)) return onAhead();
         const beside = Math.abs(down.x) - l.bubble.size / 2;
         const word = words && Math.abs(g.dx) + Math.abs(g.dy) < 12 && Math.abs(down.y) < 32 && beside > 12 && beside < 96 ? (down.x < 0 ? -1 : 1) : 0;
         const to = word || pick(g.dx, g.dy, g.vx, g.vy);
@@ -187,5 +204,5 @@ export function useFlick(how: Throwing) {
     [x, y, gone, bob, held, tumble],
   );
 
-  return { x, y, lean, held, gone, tail, handlers, style, ...moves };
+  return { x, y, lean, held, gone, aims, tail, handlers, style, ...moves };
 }

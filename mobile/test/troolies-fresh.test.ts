@@ -50,7 +50,7 @@ describe("Troolies' stories from the server", () => {
         big_one: {
           title: long(TROOLIES_LIMITS.title - 1) + "b",
           intro: long(TROOLIES_LIMITS.intro),
-          questions: [0, 1, 2].map((i) => ({ ask: long(TROOLIES_LIMITS.ask), right: `${long(9)} ${long(9)} ${long(9)} 1${i}`, wrong: `${long(9)} ${long(9)} ${long(9)} ${"2".repeat(TROOLIES_LIMITS.option - 30)}`, because: long(TROOLIES_LIMITS.because) })),
+          questions: [0, 1, 2].map((i) => ({ ask: long(TROOLIES_LIMITS.ask), right: `${long(9)} ${long(9)} ${long(9)} 1${i}`, wrong: ["2", "3"].map((n) => `${long(9)} ${long(9)} ${long(9)} ${n.repeat(TROOLIES_LIMITS.option - 30)}`), because: long(TROOLIES_LIMITS.because) })),
           punch: long(TROOLIES_LIMITS.punch),
           story: long(TROOLIES_LIMITS.bossStory),
           emoji: "🛰️",
@@ -63,6 +63,7 @@ describe("Troolies' stories from the server", () => {
       "2026-12-24",
     );
     expect(longest.bosses).toHaveLength(1);
+    expect(longest.bosses[0]!.steps.map((q) => q.options.length)).toEqual([3, 3, 3]);
     const read = parseFresh(longest);
     expect(read.claims).toHaveLength(1);
     expect(read.trios).toHaveLength(1);
@@ -80,8 +81,11 @@ describe("Troolies' stories from the server", () => {
     expect(got({ added_at: "one day" })[0]).toBeDefined();
     expect(got({ added_at: "one day" })[0]!.found).toBeUndefined();
     const step = asks[0]!;
-    for (const steps of [asks.slice(1), [...asks, step], [step, step, { ...step, right: 2 }], [step, step, { ...step, options: ["One"] }], [step, step, { ...step, options: ["One", "Two", "Three"] }], [step, step, { ...step, because: "" }], [step, step, null], "three"]) expect(got({ steps }), JSON.stringify(steps)).toEqual([]);
+    for (const steps of [asks.slice(1), [...asks, step], [step, step, { ...step, right: 2 }], [step, step, { ...step, options: ["One"] }], [step, step, { ...step, options: ["One", "Two", "Three", "Four"] }], [step, step, { ...step, options: ["One", "Two", 3] }], [step, step, { ...step, because: "" }], [step, step, null], "three"]) expect(got({ steps }), JSON.stringify(steps)).toEqual([]);
     for (const over of [{ title: null }, { intro: "x".repeat(200) }, { source: null }]) expect(got(over)).toEqual([]);
+    // Three answers do as well as two, and then the right one can be the third.
+    const three = { ...step, options: ["One", "Two", "Three"], right: 2 };
+    expect(got({ steps: [three, step, three] })[0]!.steps).toEqual([three, step, three]);
   });
 
   it("hears when a lie was the writer's own, and never says so of a true one", () => {

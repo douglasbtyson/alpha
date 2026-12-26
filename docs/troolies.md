@@ -62,7 +62,7 @@ flight are one too many, though, so a third flight with a post aboard keeps its 
 | **Smells Fishy** | A social media post, made up by the game, that spreads a rumor people really shared. Three bits of it give it away: tap them, and out of each jumps a fish. A bit that's fine only says so, and the post gets shared some more; three of those, and it's everywhere. |
 | **Tall Tale** | A fire out in space, with Oo behind it, retelling a Big One you've met: four lines, one after another, with a lie in one of them, or in two, or in none. After each it's LIAR! or GO ON…, and there's no going back to a line. A lie pays the moment it's caught, and with both out the rest just comes. One that got by only comes out at the end; doubt two true ones, and Oo won't tell the rest. |
 | **Twisted** | A true story you haven't heard, with all three of its bits wrong, each on a wheel, like a combination lock. Turn them: on each is what's so, and a lie you might believe. LOCK IT IN, and Oo listens for the click, then says how many are right and not which. Three tries. |
-| **The Big One** | Always last: a fight with a planet that's hiding a famous misunderstood story, over up to three questions. Throw the bubble at one of two glass targets; every right answer cracks the planet. |
+| **The Big One** | Always last: a fight with a planet that's hiding a famous misunderstood story, over up to three questions. Throw the bubble at one of three glass answers, straight ahead or to either side; every right one cracks the planet. |
 
 **The Big One is a dare** (`bombPays` in `game.ts`). The first two right, and you hold the **truth bomb**, beside
 the last question: answer it for 900 more, where a miss makes the bomb a dud, or throw the bomb now for a sure
@@ -75,9 +75,18 @@ you're flying toward. The planet is ringed and lit from behind like an eclipse, 
 crust, brighter with each crack (`Whopper` in `BossRound.tsx`). One you've met is promised as "It's back: …" (`billing`). All three right is answered with a line of that
 story's own (`won`): "Three for three. Click your heels."
 
+**Each question has three answers** (since December 26, 2026). With two, a guess was a coin flip: three test players
+in a row won nearly every one by picking the better story, and then the bomb was no bet at all. The three stand the way
+the bubble can be thrown: one straight ahead, over the other two, which are on either side of the way to it. A throw
+goes to the one ahead when it's headed up and leans less than about 20 degrees (`flickAhead`, `FLICK.wide` in
+`space.ts`), and what's lit while the bubble is dragged is always what letting go would hit (`aims` in `flick.ts`); a tap
+on an answer does as well. The widest is the one ahead, so the longest answer of the three, or nearly, goes there. On
+an iPhone shorter than 600 points (`TIGHT`) three answers leave no room for the iPhone's larger letters. A Big One from
+the week's news can still have a question with two, side by side.
+
 **A Big One you've met comes back for ROUND TWO** (`again` on each in the deck; `secondRound` in `deck.ts`): the same
 story with three other questions, another punch line, and the rest of what's known about it, so nobody wins it by
-remembering which side the answers were on. The first time, you learned that Pixar really deleted most of "Toy Story
+remembering where the answers were. The first time, you learned that Pixar really deleted most of "Toy Story
 2"; the second, how the computer that saved it got back there (belted into a Volvo). If you cracked it then, it
 comes with bandages on, and it says when: "You cracked it on Jan 3. Three new questions." A third meeting has the
 first questions again, and so on, by how often *you* have met it, whatever the day dealt. A flight keeps it as
@@ -805,6 +814,13 @@ answers have been rewritten since. A small model that saw only the wording of al
 answers, then guessed 73% of the first round's right where it didn't know, and 65% of the second's, and could hardly
 ever say what gave one away: so the second round gives less away than the first.
 
+**The third answers were made without a search, too**: each is false by what the checked texts say, or beyond arguing. A
+reader with those texts went through all 186 questions, and again through the 60 that were changed after. It found
+about a dozen that somebody could have argued for (a spider may well take you for furniture; most people did take the
+Martians for a show; some pilots did hunt by moonlight), and they're gone, along with the ones nobody would pick. Two readers
+then saw the answers alone, without the questions: the first picked 153 of the 186 right ones, and after 59 questions had been
+changed a fresh one picked 132, so there's still something to go by, but less.
+
 **How the jokes were picked.** A comedy writer went through every punch line and story, and two readers (15
 and 68) through all of them again; the ones that fell flat were rewritten from the same facts. A judge who
 wasn't told which version was which then picked the new one 119 times out of 152; where the old one won, or the
@@ -825,7 +841,8 @@ from the words alone is barely better than a coin flip (59%; it was 65%). When a
 lies with the same care for detail as the true ones, and keep them certainly wrong. **The Big One's wrong
 answers have to be believable**: they were jokes for a while (a chess machine run by "magnets and a monkey"),
 and a joke is never the answer. Now they're things that could well have happened, though they didn't: always
-tapping the odd one is right a third of the time, and a gut feeling about two times out of three. The answer that
+tapping the odd one is right about a quarter of the time, and a gut feeling (a small Claude's, where it said it was
+guessing) 28 times out of 51 in the first round and 42 out of 58 in the second. The answer that
 makes the better story was right too often as well (14 times out of 15 for one player), so about 60 of the made-up
 ones were rewritten to be good stories themselves; and which side the true one is on, which is shorter, and yes or
 no say nothing (a test holds the deck to that, in both rounds). What gave the second round away, so watch for it: a
@@ -833,7 +850,12 @@ made-up answer with a "no" in it, a place or a name on the true one only, a made
 price that ends in .50, and a true answer that nobody would think of making up. A true answer mustn't hedge either
 ("There's no proof it did", "A live fish, likely a shark"): careful is how the truth talks, and a player picked it every
 time. No question that can be answered with yes or no, and no round that ends on a price or a bare year: the last one is
-what the truth bomb is bet on, so it has to be something you can turn over in your mind. **A dial can, too**: the answer used to be a little past
+what the truth bomb is bet on, so it has to be something you can turn over in your mind. **With three answers there's more
+to watch for**: the two wrong ones have to be two different ideas (two kinds of Martian, and the truth is the odd one
+out), and neither is there only for a laugh; the true one was the plainest of its three nearly half the time, so now
+and then a wrong one has to be plainer still; where they're numbers, the true one was the middle one 13 times in
+24, and answers in two sentences ("Nothing. It was only a rumor") were wrong eight times out of nine, which a test
+watches now. And a wrong answer to one question mustn't give away the next. **A dial can, too**: the answer used to be a little past
 the middle of nearly every Time Warp, so staying put was a good guess. Now it's in each fifth of the dials about
 equally often, and where a dial starts is drawn by lot (`startYear`). **So can its picture**: the emoji in the bubble shows what the
 story is about, never how it ends (no 🚫, and no 🤖 on a video that turns out to be AI's). How it ends is what its
@@ -880,7 +902,7 @@ two claims on one topic.
 | Time Warp (`warps`) | `say` (90), without the year; `year`; `from` and `to`, 15 to 130 years apart; `of` when another story tells it too |
 | Ballpark (`guesses`) | `say` (90); `n` and its `unit`; `from` and `to`; `pile`, what's being counted; `of` when another story tells it too |
 | Chicken or Egg (`eggs`) | `first` and `then`, each with an `emoji`, a `name` (42), the `year`, the story it's from (`of`), and its `source` |
-| The Big One (`bosses`) | `title` (30); `intro` (130); three `steps`, each an `ask` (90) that isn't yes or no, two `options` (34), which is `right`, and a `because` (130); `dare`, its best question for a friend (150); `won` (42); `story` (260); `again`, a second round of the same; and `tale`, for the campfire (see Tall Tale) |
+| The Big One (`bosses`) | `title` (30); `intro` (130); three `steps`, each an `ask` (90) that isn't yes or no, three `options` (34; the first has the most room, so the longest or nearly), which is `right` (0 to 2), and a `because` (130); `dare`, its best question for a friend (150); `won` (42); `story` (260); `again`, a second round of the same; and `tale`, for the campfire (see Tall Tale) |
 
 **The first weeks were put in order by a search**, before anyone had flown them: from December 26, 2026 on, three
 stories a day about something from 2024 on, the ones readers found the most fun first, a mix of answers every day
@@ -927,10 +949,10 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
   Christmas one's). It's flown once: there's no second round, and no free flight takes it. The server asks for
   one when the newest it has is 40 hours old, so with somebody playing daily it's three or four a week, and
   the built-in ones last about twice as long before their second rounds. It has to be whole: three questions,
-  each answer short enough for its button, the right ones never all on one side, and none given away before
-  it's asked (`givenAway`), or it's left out. **Four are written and three are played**: in a rehearsal one question that
+  each answer short enough for its button (a question goes with one wrong answer when the other doesn't fit), the
+  right ones never all in one place, and none given away before it's asked (`givenAway`), or it's left out. **Four are written and three are played**: in a rehearsal one question that
   slipped took the whole Big One with it, so now it's only dropped while three good ones are left (`asPlayed`; the
-  sides are laid out so that any three of them mix: `SIDES`). The critic who played into week five asked for this first: "Put
+  right answers' places are laid out so that any three of them mix: `PLACED`). The critic who played into week five asked for this first: "Put
   new Big Ones in weeks four and five, some of them from this month."
 - **They're written by the same rules as the built-in ones**: the first Claude is told what readers liked in a
   punch line, that a lie gets the same odd details as a true one, that the emoji never shows the ending, and
@@ -947,7 +969,8 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
   said of a field that may be missing, so nobody had ever told it what a note is for (`asked` in `troolies.ts` now shows
   every field with its description). From the third time on, everything written was fit for the game, the other two looks
   took out the few lines the pages didn't bear out, and the jokes were ones to keep ("Monet was unavailable for
-  comment."). To change a prompt, rehearse it again.
+  comment."). With three answers to a question it was rehearsed once more: two good wrong ones each time, and the second
+  look agreed on all four. To change a prompt, rehearse it again.
 - **What it costs**: up to about 13 cents a look-up, nearly all of it searches (a cent each, at most 5
   and then 7; the third look only opens pages), at most once every `TROONOOZ_TROOLIES_HOURS` (20; `0` turns it off), and only while
   someone plays: when the game is opened, and when HQ is opened within three days of a game. One

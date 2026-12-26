@@ -10,7 +10,7 @@
  * code. It takes a second or two, so it's also the quickest way to look at a change: robot.mjs,
  * beside this, flies whole flights in it.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -159,4 +159,6 @@ writeFileSync(
 </html>
 `,
 );
+// (And the stories as they are now, for the robot to know the answers by: the page has its own.)
+for (const file of ["deck", "posts"]) cpSync(join(app, `src/lib/troolies/${file}.json`), join(out, `stories/${file}.json`));
 console.log(`Troolies is in ${resolve(out)} (${(Object.values(metafile.outputs)[0].bytes / 1024 / 1024).toFixed(1)} MB). Open index.html in a browser.`);

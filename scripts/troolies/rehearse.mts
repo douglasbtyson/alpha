@@ -50,7 +50,7 @@ function show(title: string, week: Week, dropped: readonly string[] = []) {
 function told(week: Week) {
   for (const c of week.claims) console.log(`\n${c.emoji} ${c.props?.join("") ?? ""} ${c.troo ? "TROO" : "LIE "} ${c.say}\n   ${c.punch}\n   ${c.story}`);
   for (const t of week.trios) console.log(`\n${t.emoji} ${t.props?.join("") ?? ""} ${t.title}${t.setup ? ` (${t.setup})` : ""}\n${t.says.map((s) => `   ${s.lie ? "LIE " : "troo"} ${s.text}${s.note ? ` (${s.note})` : ""}`).join("\n")}\n   ${t.punch}\n   ${t.story}`);
-  for (const b of week.bosses) console.log(`\n${b.emoji} ${b.props?.join("") ?? ""} THE BIG ONE: ${b.title}\n   ${b.intro}\n${b.steps.map((q) => `   ${q.ask} ${q.options[q.right]} (Not: ${q.options[q.right === 0 ? 1 : 0]})\n      ${q.because}`).join("\n")}\n   ${b.punch}\n   ${b.story}`);
+  for (const b of week.bosses) console.log(`\n${b.emoji} ${b.props?.join("") ?? ""} THE BIG ONE: ${b.title}\n   ${b.intro}\n${b.steps.map((q) => `   ${q.ask} ${q.options[q.right]} (Not: ${q.options.filter((_, i) => i !== q.right).join(", or: ")})\n      ${q.because}`).join("\n")}\n   ${b.punch}\n   ${b.story}`);
 }
 
 const [first, second, third] = [answer(1), answer(2), answer(3)];

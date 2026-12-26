@@ -281,7 +281,8 @@ Rush; one comeback in twelve ended on the joke it had ended on last time; and My
 explained anything to me." Would they be back on Wednesday? "Yes. Five minutes, real laughs, no scolding when I'm wrong." What to change first: "Stop talking over
 the joke." A shout, a remark under it, a bubble beside it, a note over it, and only then the punch line: the remarks are gone. What else they said, and what was done:
 - "Same joke: no." On the third morning, 11 of the 21 stories in a Rush were ones they'd had. More are new now, and an old one comes with another joke.
-- "Too easy": 29 of 31 right, The Big One 12 times out of 12, "and I knew maybe three." (As an AI they know more than they think.) On four
+- "Too easy": 29 of 31 right, The Big One 12 times out of 12, "and I knew maybe three." (As an AI they know more than they think.) "Pick the better
+  story" was enough, as it had been for two players before, so each of its questions has a third answer now, as good a story as the others. On four
   dials their first guess was wrong, and each time the dial put itself where a second one would win. It stays where it was left now, and you
   move it yourself. Five claims whose wording gave them away are reworded.
 - "The sad horse's last card repeated what its three questions had just told me." It tells something else now, and "Why the long face?" is gone ("older than the horse").

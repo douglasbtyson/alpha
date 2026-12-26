@@ -82,9 +82,9 @@ const bigOne = (over: Record<string, unknown> = {}) => ({
   title: "The great wolf hunt",
   intro: "In April 2026, a young wolf slipped out of a zoo in South Korea, and a whole city went looking for him.",
   questions: [
-    { ask: "How did Neukgu the wolf get out?", right: "He dug a hole under the fence.", wrong: "He learned to open the gate.", because: "The two-year-old dug his way out of his enclosure on April 8." },
-    { ask: "A photo showed him at a city intersection. What did the city do?", right: "Texted a warning to residents", wrong: "Closed downtown for a day", because: "An emergency text went out saying he was nearby." },
-    { ask: "And where did that photo come from?", right: "A man playing around with AI", wrong: "A taxi's dashboard camera", because: "A man told police he made it \"just for fun.\"" },
+    { ask: "How did Neukgu the wolf get out?", right: "He dug a hole under the fence.", wrong: ["He learned to open the gate.", "He hid in the food truck."], because: "The two-year-old dug his way out of his enclosure on April 8." },
+    { ask: "A photo showed him at a city intersection. What did the city do?", right: "Texted a warning to residents", wrong: ["Closed downtown for a day", "Called off school for a week"], because: "An emergency text went out saying he was nearby." },
+    { ask: "And where did that photo come from?", right: "A man playing around with AI", wrong: ["A taxi's dashboard camera", "A movie shot there in 2019"], because: "A man told police he made it \"just for fun.\"" },
   ],
   punch: "The wolf was real. The photo wasn't.",
   story: "More than 300 people joined the hunt. After nine days on the run, the real Neukgu was caught and went home to the zoo.",
@@ -97,7 +97,7 @@ const bigOne = (over: Record<string, unknown> = {}) => ({
 });
 
 /** The same with all four of the questions that are asked for: this one third, before the best one. */
-const FOURTH = { ask: "How did the hunt end?", right: "He was caught after nine days", wrong: "He walked back in by himself", because: "He'd gotten a little thinner." };
+const FOURTH = { ask: "How did the hunt end?", right: "He was caught after nine days", wrong: ["He walked back in by himself", "He moved in with a farm dog"], because: "He'd gotten a little thinner." };
 const four = (over: Record<string, unknown> = {}, ...questions: Record<string, unknown>[]) => {
   const [one, two, three] = bigOne().questions;
   return bigOne({ questions: questions.length ? questions : [one, two, FOURTH, { ...three, ask: "Where did the photo of him in the city come from?" }], ...over });
@@ -217,15 +217,33 @@ describe("Troolies' stories of the week", () => {
     expect(without.dropped).toHaveLength(1);
     expect(without.rejected).toEqual([]);
   });
-  it("keeps a Big One whole, its answers on both sides, and always the same way", () => {
+  it("keeps a Big One whole, its right answers in different places, and always the same way", () => {
     const [big] = cleanWeek({ big_one: bigOne() }, ledger, "2026-12-24").bosses;
     expect(big).toMatchObject({ id: "w-20261224-great-wolf-hunt", title: "The great wolf hunt", topic: "ai", emoji: "🐺", source: { name: "PetaPixel" } });
     expect(big!.steps.map((q) => q.options[q.right])).toEqual(["He dug a hole under the fence", "Texted a warning to residents", "A man playing around with AI"]);
-    expect(big!.steps.map((q) => q.options[1 - q.right])).toEqual(["He learned to open the gate", "Closed downtown for a day", "A taxi's dashboard camera"]);
+    expect(big!.steps.map((q) => q.options.filter((_, i) => i !== q.right).sort())).toEqual([["He hid in the food truck", "He learned to open the gate"], ["Called off school for a week", "Closed downtown for a day"], ["A movie shot there in 2019", "A taxi's dashboard camera"]]);
     expect(cleanWeek({ big_one: bigOne() }, ledger, "2026-12-24").bosses[0]!.steps).toEqual(big!.steps);
-    // Whatever the story, the three right answers never all stand on one side.
-    const ways = new Set(Array.from({ length: 60 }, (_, i) => cleanWeek({ big_one: bigOne({ title: `Wolf number ${i}000` }) }, ledger, "2026-12-24").bosses[0]!.steps.map((q) => q.right).join("")));
-    expect([...ways].sort()).toEqual(["001", "010", "011", "100", "101", "110"]);
+    // Whatever the story, the three right answers are never all in one place, and each place has about as many as the others.
+    const ways = Array.from({ length: 600 }, (_, i) => cleanWeek({ big_one: bigOne({ title: `Wolf number ${i}000` }) }, ledger, "2026-12-24").bosses[0]!.steps);
+    const places = ways.map((steps) => steps.map((q) => q.right).join(""));
+    expect(new Set(places).size).toBe(24);
+    for (const one of ["000", "111", "222"]) expect(places).not.toContain(one);
+    for (const at of ["0", "1", "2"]) expect([...places.join("")].filter((x) => x === at).length / 1800).toBeCloseTo(1 / 3, 1);
+    // Straight ahead there's room for the longest: a wrong one there is the longer of the two.
+    for (const q of ways.flat()) if (q.right) expect(q.options[0].length).toBeGreaterThanOrEqual(q.options.find((_, i) => i && i !== q.right)!.length);
+  });
+
+  it("asks a Big One's question with two answers when only one of its wrong ones fits", () => {
+    const step = (wrong: string[]) => cleanWeek({ big_one: bigOne({ questions: [{ ...bigOne().questions[0], wrong }, ...bigOne().questions.slice(1)] }) }, ledger, "2026-12-24").bosses[0]?.steps[0];
+    const [dug, gate] = ["He dug a hole under the fence", "He learned to open the gate"];
+    for (const wrong of [[gate], [gate, "x".repeat(TROOLIES_LIMITS.option + 1)], [gate, "He learned to open the gate."], [gate, ""]]) {
+      const got = step(wrong)!;
+      expect([...got.options].sort()).toEqual([dug, gate].sort());
+      expect(got.options[got.right]).toBe(dug);
+    }
+    // (A third wrong one is one too many, and with none there's no question.)
+    expect(step([gate, "He hid in the food truck", "He swam"])!.options).toHaveLength(3);
+    expect(step([])).toBeUndefined();
   });
 
   it("writes a Big One with a question to spare, and plays the three that hold up", () => {
@@ -236,10 +254,10 @@ describe("Troolies' stories of the week", () => {
     // All four hold up: the first and the best one, which comes last, are always among the three.
     expect(answers(asPlayed(week))).toEqual([[dug, caught, man]]);
     expect(asPlayed(cleanWeek({ big_one: bigOne() }, ledger, "2026-12-24"))).toEqual(cleanWeek({ big_one: bigOne() }, ledger, "2026-12-24"));
-    // Whichever three are left, their right answers never all stand on one side.
+    // Whichever three are left, their right answers are never all in one place.
     for (let i = 0; i < 60; i++) {
       const { steps } = cleanWeek({ big_one: four({ title: `Wolf number ${i}000` }) }, ledger, "2026-12-24").bosses[0]!;
-      expect(steps.map((q) => q.right as number).reduce((a, b) => a + b, 0)).toBe(2);
+      for (const at of [0, 1, 2]) expect(steps.filter((q) => q.right === at).length).toBeLessThan(3);
     }
     // One that doesn't fit its button, or that the intro has given away, is left out; two of them take the story along.
     const long = { ...FOURTH, right: "He was caught after nine long days of hiding" };
@@ -285,17 +303,18 @@ describe("Troolies' stories of the week", () => {
     expect(kept(with3({ right: "A photographer with an extraordinarily long lens" }))).toBe(0);
     expect(kept(with3({ right: "Counterintelligence" }))).toBe(0);
     expect(kept(with3({ right: "Cryptocurrency fans" }))).toBe(1); // Long, but the game writes it smaller.
-    expect(kept(with3({ wrong: "a man, playing around with AI!" }))).toBe(0);
+    expect(kept(with3({ wrong: ["A taxi's dashboard camera", "a man, playing around with AI!"] }))).toBe(0);
+    expect(kept(with3({ wrong: "A taxi's dashboard camera" }))).toBe(0);
     expect(kept(with3({ because: "" }))).toBe(0);
     expect(cleanWeek({ big_one: null }, ledger, "2026-12-24").bosses).toEqual([]);
     expect(cleanWeek({ big_one: "a wolf" }, ledger, "2026-12-24").bosses).toEqual([]);
     expect(cleanWeek({ big_one: bigOne() }, ledger, "2026-12-24", ["The Great Wolf Hunt"]).bosses).toEqual([]);
     // The intro has it, or what's said after an earlier question does.
     expect(kept({ intro: "In 2026 a wolf got out of a zoo, and a man playing with AI made a photo of him." })).toBe(0);
-    expect(givenAway({ ask: "Who took it?", right: "A news photographer", wrong: "Nobody. It was AI" }, "An Associated Press photographer was there for the news.")).toBe(true);
-    expect(givenAway({ ask: "Who took it?", right: "A news photographer", wrong: "Nobody. It was AI" }, "A photographer was there.")).toBe(false);
-    // Only what sets the answer apart from the other one counts.
-    expect(givenAway({ ask: "Which way did it go?", right: "Out the front door", wrong: "Out the back door" }, "It went for the door.")).toBe(false);
+    expect(givenAway({ ask: "Who took it?", right: "A news photographer", wrong: ["Nobody. It was AI", "The wolf"] }, "An Associated Press photographer was there for the news.")).toBe(true);
+    expect(givenAway({ ask: "Who took it?", right: "A news photographer", wrong: ["Nobody. It was AI", "The wolf"] }, "A photographer was there.")).toBe(false);
+    // Only what sets the answer apart from the others counts.
+    expect(givenAway({ ask: "Which way did it go?", right: "Out the front door", wrong: ["Through a window", "Out the back door"] }, "It went for the door.")).toBe(false);
   });
 
   it("leaves out a round with a page nobody saw, a line too long for the screen, two lies, or one the game has had, and only that round", () => {
@@ -363,21 +382,21 @@ describe("Troolies' stories of the week", () => {
     expect((p.tools as { name: string }[]).map((t) => t.name)).toEqual(["web_search", "web_fetch", CHECK_TOOL]);
   });
 
-  it("has the second look answer a Big One's questions, with both answers in front of it and neither marked", () => {
+  it("has the second look answer a Big One's questions, with all the answers in front of it and none marked", () => {
     const week = cleanWeek({ big_one: bigOne() }, ledger, "2026-12-24");
     const [big] = week.bosses;
     const statements = statementsOf(week);
-    expect(statements.map((s) => s.want)).toEqual(["true", ...big!.steps.map((q) => (q.right ? "second" : "first"))]);
+    expect(statements.map((s) => s.want)).toEqual(["true", ...big!.steps.map((q) => ["first", "second", "third"][q.right])]);
     const asked = checkInstruction(statements, "2026-12-24");
     expect(asked).toContain("statements and questions");
     expect(asked).toContain("1. In April 2026, a young wolf slipped out");
-    expect(asked).toContain(`2. How did Neukgu the wolf get out? First: ${big!.steps[0]!.options[0]}. Second: ${big!.steps[0]!.options[1]}. (About: The great wolf hunt)`);
+    expect(asked).toContain(`2. How did Neukgu the wolf get out? First: ${big!.steps[0]!.options[0]}. Second: ${big!.steps[0]!.options[1]}. Third: ${big!.steps[0]!.options[2]}. (About: The great wolf hunt)`);
     expect(asked).not.toMatch(/just for fun|\bright\b|two-year-old|The photo wasn't/i);
     const say = (...list: string[]) => ({ verdicts: list.map((verdict, i) => ({ n: i + 1, verdict, because: "A page says so.", fits: true })) });
     const good = statements.map((s) => s.want);
     expect(agreedWeek(week, statements, say(...good)).week.bosses).toEqual([big]);
     // One answer it finds otherwise, can't settle, or sees both sides of: the whole story goes.
-    for (const [i, off] of [[0, "unclear"], [1, good[1] === "first" ? "second" : "first"], [3, "unclear"], [2, "true"]] as const) {
+    for (const [i, off] of [[0, "unclear"], [1, good[1] === "third" ? "second" : "third"], [3, "unclear"], [2, "true"]] as const) {
       const got = agreedWeek(week, statements, say(...good.map((v, j) => (j === i ? off : v))));
       expect(got.week.bosses).toEqual([]);
       expect(got.rejected).toEqual(["The great wolf hunt"]);
@@ -457,17 +476,16 @@ describe("Troolies' stories of the week", () => {
 
   it("finds a Big One when it's asked for one, and leaves out what its page doesn't bear out", async () => {
     const now = new Date("2026-12-24T12:00:00Z");
-    const sides = cleanWeek({ big_one: bigOne() }, ledger, "2026-12-24").bosses[0]!.steps.map((q): [string] => [q.right ? "second" : "first"]);
-    const look = (...read: string[]) => scripted([listed([claim()], [], bigOne()), verdicts(["true"], ["true"], ...sides), readings(...read)]);
+    const rights = (big: unknown) => statementsOf(cleanWeek({ big_one: big }, ledger, "2026-12-24")).map((s): [string] => [s.want]);
+    const look = (...read: string[]) => scripted([listed([claim()], [], bigOne()), verdicts(["true"], ...rights(bigOne())), readings(...read)]);
     const good = look();
     const found = await findWeek(testConfig(), good.streamer, [], now, { boss: true });
     expect(String(good.calls[0]!.messages[0]!.content)).toContain("Write one Big One too");
     expect(found.week.bosses.map((b) => b.title)).toEqual(["The great wolf hunt"]);
     expect(found.week.claims).toHaveLength(1);
     // Of four questions that all held up, the game gets three; and it gets three when the third look fails.
-    const sided = cleanWeek({ big_one: four() }, ledger, "2026-12-24").bosses[0]!.steps.map((q): [string] => [q.right ? "second" : "first"]);
     for (const last of [[readings()], []]) {
-      const { week, unread } = await findWeek(testConfig(), scripted([listed([claim()], [], four()), verdicts(["true"], ["true"], ...sided), ...last]).streamer, [], now, { boss: true });
+      const { week, unread } = await findWeek(testConfig(), scripted([listed([claim()], [], four()), verdicts(["true"], ...rights(four())), ...last]).streamer, [], now, { boss: true });
       expect(week.bosses[0]!.steps.map((q) => q.ask)).toEqual(["How did Neukgu the wolf get out?", "How did the hunt end?", "Where did the photo of him in the city come from?"]);
       expect(unread === null).toBe(last.length > 0);
     }
@@ -584,8 +602,8 @@ describe("keeping the stories of the week", () => {
     const wolf = (i: number, ...right: string[]) => {
       const written = bigOne({ title: `Wolf number ${i}000` });
       const day = new Date(now).toISOString().slice(0, 10);
-      const sides = cleanWeek({ big_one: written }, ledger, day).bosses[0]!.steps.map((q): [string] => [q.right ? "second" : "first"]);
-      return [listed([], [], written), right.length ? verdicts(...right.map((v): [string] => [v])) : verdicts(["true"], ...sides), readings()];
+      const good = statementsOf(cleanWeek({ big_one: written }, ledger, day)).map((s): [string] => [s.want]);
+      return [listed([], [], written), right.length ? verdicts(...right.map((v): [string] => [v])) : verdicts(...good), readings()];
     };
     /** Played at eight each morning: whether a Big One was asked for, and the ones the game has then. */
     const morning = async (script: ReturnType<typeof none>) => {

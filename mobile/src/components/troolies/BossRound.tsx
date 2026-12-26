@@ -49,8 +49,8 @@ const LAST = SCORE.bossAsks - 1;
 
 /**
  * The Big One: a famous story nearly everyone has wrong, as a huge dark planet with the truth shut up
- * inside. Three questions about it, two answers to each: throw the bubble at one. A right one has Oo's
- * eyes crack the planet open a little more; a wrong one has it lunge and throw the bubble back. The
+ * inside. Three questions about it, three answers to each (or two): throw the bubble at one, straight
+ * ahead or to either side. A right one has Oo's eyes crack the planet open a little more; a wrong one has it lunge and throw the bubble back. The
  * last one decides. With the first two both right the truth bomb is armed, and it's your call: throw it
  * now for a sure thing, or go for one more, worth half as much again, and a dud if it's wrong. With a miss behind you
  * it's your last chance: right, and you get the bomb after all. If it gets away, its true story is
@@ -72,7 +72,7 @@ export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, o
     setPhase(p);
   };
   const [marks, setMarks] = useState<boolean[]>(() => Array.from({ length: part?.asked ?? 0 }, (_, i) => i < (part?.hits ?? 0)));
-  const [picked, setPicked] = useState<0 | 1 | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
   const [earned, setEarned] = useState(part?.points ?? 0);
   // Whether none was ever cracked before this one: only then is it told what becomes of it.
   const [firstOne] = useState(() => {
@@ -117,21 +117,33 @@ export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, o
   // The question and its answers: as tall as their words need, and up over the planet's lower edge rather than down onto the bubble.
   const [tall, setTall] = useState(0);
   const [row, setRow] = useState({ y: 130, h: 86 });
+  // With three answers, the first has the row over the other two, and the way to it is between them.
+  const three = q?.options.length === 3;
+  const [over, setOver] = useState(60);
+  const sides: readonly Side[] = three ? [0, -1, 1] : [-1, 1];
   const asking = phase === "ask" || phase === "fly" || phase === "hit";
   const floor = asking ? l.bubble.y - l.bubble.size / 2 - (l.small ? 16 : 22) : l.h - Math.max(l.bottom, 12) - (l.small ? 24 : 34);
   const top = Math.min(at.below, floor - tall);
   const wide = (l.cw - 36 - GAP) / 2;
-  const spot = (i: 0 | 1) => ({ x: l.left + 18 + wide / 2 + i * (wide + GAP), y: top + row.y + row.h / 2 });
-  // Both answers in letters of one size, small enough that no word is cut in two.
-  const grown = useGrown();
-  const letters = q ? Math.min(...q.options.map((o) => wordsSize(o, (wide - 25) / grown, l.small ? 16 : 17.5, 11))) : 16;
+  const broad = Math.round((l.cw - 36) * BROAD);
+  const spot = (i: number) => {
+    const side = sides[i]!;
+    const above = three ? over + GAP : 0;
+    return side ? { x: l.left + 18 + wide / 2 + (side < 0 ? 0 : wide + GAP), y: top + row.y + above + (row.h - above) / 2 } : { x: l.cx, y: top + row.y + over / 2 };
+  };
+  // All the answers in letters of one size, small enough that no word is cut in two, and none has a last line of one short word if they needn't be much smaller for it.
+  const grows = three && l.h < TIGHT ? 1 : MAX_TEXT;
+  const grown = useGrown(grows);
+  const room = (i: number) => (sides[i] ? wide : broad) - 25;
+  const most = l.small ? 16 : 17.5;
+  const letters = q ? Math.min(...q.options.map((o, i) => Math.min(wordsSize(o, room(i) / grown, most, 11), wordsSize(unstranded(o), room(i) / grown, most, 14.5)))) : most;
 
-  const choose = (i: 0 | 1) => {
+  const choose = (i: number) => {
     if (phaseRef.current !== "ask" || !q) return;
     go("fly");
     const to = spot(i);
     const ms = still ? 1 : THROW.flyMs - 40;
-    ball.fly(to, i ? 1 : -1, ms);
+    ball.fly(to, sides[i]!, ms);
     later(() => {
       const ok = i === q.right;
       // Its points come up on the planet, as the beams hit it.
@@ -141,7 +153,7 @@ export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, o
       setMarks((m) => [...m, ok]);
       go("hit");
       if (ok) crack(o.times);
-      else swat(i ? 1 : -1);
+      else swat(sides[i] || 1);
       moveOn(() => {
         setHeat(multiplier(o.run.streak + 1));
         go("told");
@@ -243,7 +255,8 @@ export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, o
     still,
     zone: phase === "last" ? 0 : top + row.y + row.h,
     ready: () => phaseRef.current === "ask" || phaseRef.current === "last",
-    onThrow: (side) => (phaseRef.current === "last" ? strike() : choose(side < 0 ? 0 : 1)),
+    onThrow: (side) => (phaseRef.current === "last" ? strike() : choose(sides.indexOf(side))),
+    onAhead: three && phase !== "last" ? () => choose(0) : undefined,
     pick: (dx, dy, vx, vy) => (phaseRef.current === "last" ? (flickUp(dx, dy, vx, vy) ? 1 : 0) : flickSide(dx, dy, vx, vy)),
     burning: heat >= HEAT.tail,
   });
@@ -273,16 +286,15 @@ export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, o
       },
       // Oo has its eyes on the planet, until you pick up the bubble.
       look: { x: Animated.add(from01(held, 1, 0), Animated.multiply(held, lean)), y: from01(held, 0, 0.8) },
-      aim: [lean.interpolate({ inputRange: [-1, 0], outputRange: [1, 0], extrapolate: "clamp" as const }), from01(lean, 0, 1)] as const,
       dock: Animated.multiply(dock, from01(ball.gone, 1, 0)),
     };
   }, [phase, l, at.x, at.y, at.last.x, at.last.y, jolt, float, lunge, final, leave, fold, held, lean, dock, ball.gone]);
 
   // (Settled as it ends, not each time the screen is drawn: its lines take turns.)
-  const over = phase === "over";
-  const word = useMemo(() => (over ? howItWent({ story, hits, early, cracked, dud, lost: before?.cracked === false }) : ""), [over]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ended = phase === "over";
+  const word = useMemo(() => (ended ? howItWent({ story, hits, early, cracked, dud, lost: before?.cracked === false }) : ""), [ended]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (over)
+  if (ended)
     return (
       <Reveal
         l={l}
@@ -304,6 +316,9 @@ export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, o
   const bomb = phase === "last" || phase === "strike" || phase === "boom";
   const mood: OoMood = bomb ? "wow" : phase === "away" ? "oops" : right === false ? "dizzy" : right ? "wink" : "calm";
   const words = phase === "intro" || (q && !bomb && phase !== "away");
+  const target = (i: number) => (
+    <Target key={i} text={q!.options[i]!} room={room(i)} size={letters} grows={grows} side={sides[i]!} low={three} small={l.small} still={still} aim={ball.aims[sides[i]!]} state={picked === null ? "wait" : i === q!.right ? "right" : i === picked ? "wrong" : "off"} onPress={() => choose(i)} />
+  );
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       {/* From under the answers down, the bubble follows your finger; for the last throw, from anywhere. */}
@@ -327,11 +342,11 @@ export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, o
               {q ? (
                 <View style={{ padding: l.small ? 14 : 18 }}>
                   <Head marks={marks} step={step} title={step < LAST ? name : offered ? "TRUTH BOMB ARMED" : "THIS ONE DECIDES"} gold={offered} loaded={loaded} />
-                  <Even room={l.cw - 38 - 2 * (l.small ? 14 : 18)} size={l.small ? 18.5 : 21} lead={l.small ? 24 : 27} accessibilityRole="header">
+                  <Even room={l.cw - 38 - 2 * (l.small ? 14 : 18)} size={l.small ? 18.5 : 21} lead={l.small ? 24 : 27} grows={grows} accessibilityRole="header">
                     {q.ask}
                   </Even>
                   {offered ? (
-                    <Text maxFontSizeMultiplier={1.15} accessibilityLabel={`Right, and the bomb adds ${commas(SCORE.bombAll)} points. Wrong, and it adds nothing.`} style={[styles.stake, l.small ? { fontSize: 14.5, lineHeight: 19 } : null]}>
+                    <Text maxFontSizeMultiplier={Math.min(1.15, grows)} accessibilityLabel={`Right, and the bomb adds ${commas(SCORE.bombAll)} points. Wrong, and it adds nothing.`} style={[styles.stake, l.small ? { fontSize: 14.5, lineHeight: 19 } : null]}>
                       The bomb: +{commas(SCORE.bombAll)} or nothing.
                     </Text>
                   ) : null}
@@ -360,18 +375,18 @@ export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, o
             </Pane>
           </Turn>
           {q ? (
-            <View
-              style={{ flexDirection: "row", gap: GAP, marginTop: l.small ? 13 : 17 }}
-              onLayout={(e: LayoutChangeEvent) => setRow({ y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height })}
-            >
-              {q.options.map((o, i) => (
-                <Target key={i} text={o} size={letters} left={i === 0} small={l.small} still={still} aim={parts.aim[i]!} state={picked === null ? "wait" : i === q.right ? "right" : i === picked ? "wrong" : "off"} onPress={() => choose(i as 0 | 1)} />
-              ))}
+            <View style={{ gap: GAP, marginTop: l.small ? 13 : 17 }} onLayout={(e: LayoutChangeEvent) => setRow({ y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height })}>
+              {three ? (
+                <View style={{ alignSelf: "center", width: broad, flexDirection: "row" }} onLayout={(e: LayoutChangeEvent) => setOver(e.nativeEvent.layout.height)}>
+                  {target(0)}
+                </View>
+              ) : null}
+              <View style={{ flexDirection: "row", gap: GAP }}>{q.options.map((_, i) => (sides[i] ? target(i) : null))}</View>
             </View>
           ) : null}
           {q && phase === "told" ? (
             <Because still={still}>
-              <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.because, l.small ? { fontSize: 15.5, lineHeight: 21, marginTop: 15 } : null]}>
+              <Text maxFontSizeMultiplier={grows} style={[styles.because, l.small ? { fontSize: 15.5, lineHeight: 21, marginTop: 15 } : null]}>
                 <Text style={{ fontWeight: "800", color: right ? WON : LOST }}>{right ? "Right. " : "Not quite. "}</Text>
                 {unstranded(q.because)}
               </Text>
@@ -439,8 +454,14 @@ export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, o
   );
 }
 
-/** Between the two answers. */
+/** On a screen shorter than this (points) three answers leave no room for the iPhone's larger letters. */
+const TIGHT = 600;
+/** Where an answer is: straight ahead, or to the left or right. */
+type Side = -1 | 0 | 1;
+/** Between the answers. */
 const GAP = 12;
+/** How wide the one straight ahead is, as a share of the page: the longest of the three is there. */
+const BROAD = 0.66;
 /** How long Oo's beams burn before the planet gives (ms). */
 const BEAM_MS = 310;
 
@@ -594,15 +615,15 @@ function Head({ marks, step, title, gold, loaded }: { marks: readonly boolean[];
   );
 }
 
-/** An answer to throw at: glass, turned a little toward the middle, brighter as the bubble leans its way (`aim`). A tap on it does as well. */
-function Target({ text, size, left, state, aim, small, still, onPress }: { text: string; size: number; left: boolean; state: "wait" | "right" | "wrong" | "off"; aim: Animated.AnimatedInterpolation<number>; small: boolean; still: boolean; onPress(): void }) {
-  const v = useArrive(still, left ? 160 : 250, 520, true);
+/** An answer to throw at: glass, turned a little toward the middle, lit up while the bubble would hit it (`aim`). A tap on it does as well. `room`: how wide its words can be. `low`: with a row over it or under it, so no taller than it has to be. */
+function Target({ text, room, size, grows, side, low, state, aim, small, still, onPress }: { text: string; room: number; size: number; grows: number; side: Side; low: boolean; state: "wait" | "right" | "wrong" | "off"; aim: Animated.AnimatedInterpolation<number>; small: boolean; still: boolean; onPress(): void }) {
+  const v = useArrive(still, side > 0 ? 250 : side < 0 ? 160 : 90, 520, true);
   const color = state === "right" ? WON : state === "wrong" ? LOST : N.hue.sky;
   const lit = state === "right" || state === "wrong";
   // (One tap too many on the way here was not an answer: not before it has come all the way up, which with Reduce Motion is sooner.)
   const listening = useListening(still ? 0 : 280);
   return (
-    <Animated.View style={{ flex: 1, opacity: Animated.multiply(from01(v, 0, 1), state === "off" ? 0.32 : 1), transform: [{ translateY: from01(v, 46, 0, true) }, { skewY: left ? "2.4deg" : "-2.4deg" }, { scale: state === "wait" ? from01(aim, 1, 1.07) : 1 }] }}>
+    <Animated.View style={{ flex: 1, opacity: Animated.multiply(from01(v, 0, 1), state === "off" ? 0.32 : 1), transform: [{ translateY: from01(v, 46, 0, true) }, { skewY: `${side * -2.4}deg` }, { scale: state === "wait" ? from01(aim, 1, 1.07) : 1 }] }}>
       <Pressable onPress={onPress} disabled={state !== "wait" || !listening} accessibilityRole="button" accessibilityLabel={state === "right" ? `${text}, right` : state === "wrong" ? `${text}, not right` : text} style={{ flexGrow: 1 }}>
         {({ pressed }) => (
           <>
@@ -612,7 +633,7 @@ function Target({ text, size, left, state, aim, small, still, onPress }: { text:
                 styles.target,
                 styles.face,
                 {
-                  minHeight: small ? 68 : 84,
+                  minHeight: low ? (small ? 50 : 60) : small ? 68 : 84,
                   borderColor: withAlpha(color, lit ? 1 : 0.8),
                   backgroundColor: state === "right" ? WON : mix("#0b1220", color, lit ? 0.34 : 0.2),
                   boxShadow: `0px 0px ${lit ? 26 : 14}px ${withAlpha(color, lit ? 0.6 : 0.25)}`,
@@ -620,9 +641,9 @@ function Target({ text, size, left, state, aim, small, still, onPress }: { text:
                 },
               ]}
             >
-              <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.targetText, { fontSize: size, lineHeight: Math.round(size * 1.26) }, state === "right" ? { color: INK } : null]}>
+              <Even room={room} size={size} lead={Math.round(size * 1.26)} grows={grows} centered style={state === "right" ? { color: INK } : null}>
                 {text}
-              </Text>
+              </Even>
             </View>
             {state === "wait" ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.target, { opacity: aim, borderColor: "#ffffff", backgroundColor: withAlpha(color, 0.24), boxShadow: `0px 0px 24px ${withAlpha(color, 0.9)}` }]} /> : null}
           </>
@@ -807,7 +828,6 @@ const styles = StyleSheet.create({
   rule: { color: GOLD, fontSize: 15.5, lineHeight: 21, marginTop: 12, fontWeight: "700" },
   target: { borderRadius: 18, borderWidth: 1.5 },
   face: { flexGrow: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 11, paddingVertical: 9, backgroundImage: "linear-gradient(172deg, rgba(255, 255, 255, 0.24) 0px, rgba(255, 255, 255, 0.05) 30px, rgba(255, 255, 255, 0) 60px)" },
-  targetText: { color: "#ffffff", fontWeight: "800", textAlign: "center" },
   mark: { position: "absolute", right: -5, top: -9, width: 25, height: 25, borderRadius: 12.5, alignItems: "center", justifyContent: "center" },
   because: { color: N.text, fontSize: 17, lineHeight: 24, marginTop: 21, textAlign: "center" },
   hint: { position: "absolute", textAlign: "center", color: N.text2, fontSize: 15, fontWeight: "600" },

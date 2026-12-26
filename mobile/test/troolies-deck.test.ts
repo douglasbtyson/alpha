@@ -3,6 +3,7 @@ import { BUILT_IN, flipped, secondRound, storiesOf } from "../src/lib/troolies/d
 import { ROUTES, planetOf } from "../src/lib/troolies/days";
 import { EGGS_FROM, FIRST_DAY, FIRST_FLIGHT, dailyFlight, firstFlight, gently, known, type Met } from "../src/lib/troolies/flight";
 import { canRush } from "../src/lib/troolies/game";
+import { lineWidth } from "../src/lib/troolies/layout";
 import { TOPIC_IDS, TRICK_IDS } from "../src/lib/troolies/tricks";
 import type { Claim, Story } from "../src/lib/troolies/types";
 
@@ -18,7 +19,7 @@ function lines(s: Story): [string, string, number][] {
   if (s.kind === "trio") s.says.forEach((x) => all.push(["statement", x.text, 72], ...(x.note === undefined ? [] : [["note", x.note, 60] as [string, string, number]])));
   if (s.kind === "boss") {
     all.push(["intro", s.intro, 130], ["question for a friend", s.dare.ask, 150], ["all three", s.won!, 42]);
-    for (const x of s.steps) all.push(["question", x.ask, 90], ["option", x.options[0], 34], ["option", x.options[1], 34], ["answer", x.because, 130]);
+    for (const x of s.steps) all.push(["question", x.ask, 90], ...x.options.map((o): [string, string, number] => ["option", o, 34]), ["answer", x.because, 130]);
     if (!s.first) all.push(...lines(secondRound(s)).map(([what, t, most]): [string, string, number] => [`second round's ${what}`, t, most]));
   }
   return all;
@@ -72,9 +73,9 @@ describe("Troolies' built-in stories", () => {
       // What goes to a friend is one of its questions, and doesn't tell them the answer.
       const { options, right } = s.steps[s.dare.at];
       expect(s.dare.ask, s.id).toMatch(/\?$/);
-      expect(s.dare.ask.toLowerCase(), s.id).not.toContain(options[right].toLowerCase());
+      expect(s.dare.ask.toLowerCase(), s.id).not.toContain(options[right]!.toLowerCase());
     }
-    expect(ROUNDS.flat().filter((s) => s.steps.length !== 3 || s.steps.some((x) => x.options.length !== 2 || x.options[0] === x.options[1] || ![0, 1].includes(x.right))).map((s) => s.id)).toEqual([]);
+    expect(ROUNDS.flat().filter((s) => s.steps.length !== 3 || s.steps.some((x) => x.options.length !== 3 || new Set(x.options).size !== 3 || ![0, 1, 2].includes(x.right))).map((s) => s.id)).toEqual([]);
     expect(canRush(BUILT_IN)).toBe(true);
   });
 
@@ -121,24 +122,40 @@ describe("Troolies' built-in stories", () => {
     const share = (n: number, of: number) => n / of;
     expect(share(BUILT_IN.claims.filter((s) => s.troo).length, BUILT_IN.claims.length)).toBeGreaterThan(0.4);
     expect(share(BUILT_IN.claims.filter((s) => s.troo).length, BUILT_IN.claims.length)).toBeLessThan(0.6);
+    // Of The Big One's three: each as often as the others, and never all of a round's in one.
     for (const round of ROUNDS) {
       const right = round.flatMap((s) => s.steps.map((x) => x.right));
-      expect(share(right.filter(Boolean).length, right.length)).toBeGreaterThan(0.35);
-      expect(share(right.filter(Boolean).length, right.length)).toBeLessThan(0.65);
+      for (const at of [0, 1, 2]) {
+        expect(share(right.filter((x) => x === at).length, right.length), `answer ${at + 1}`).toBeGreaterThan(0.25);
+        expect(share(right.filter((x) => x === at).length, right.length), `answer ${at + 1}`).toBeLessThan(0.42);
+      }
+      expect(round.filter((s) => new Set(s.steps.map((x) => x.right)).size < 2).map((s) => s.id)).toEqual([]);
     }
   });
 
-  it.each(ROUNDS.map((bosses, i) => ({ round: i + 1, bosses })))("gives nothing away in how The Big One's answers look: their sides or their lengths (round $round)", ({ bosses }) => {
-    // Three answers can fall left and right in eight ways, and each comes up about as often as the others.
-    const ways = bosses.map((s) => s.steps.map((x) => x.right).join(""));
-    const each = Object.values(Object.groupBy(ways, (w) => w)).map((w) => w!.length);
-    expect(each).toHaveLength(8);
-    expect(Math.max(...each)).toBeLessThanOrEqual(BUILT_IN.bosses.length / 8 + 2);
-    const pairs = bosses.flatMap((s) => s.steps.map((x) => ({ yes: x.options[x.right], no: x.options[1 - x.right]! })));
-    const uneven = pairs.filter((p) => p.yes.length !== p.no.length);
-    const shorter = uneven.filter((p) => p.yes.length < p.no.length).length / uneven.length;
-    expect(shorter).toBeGreaterThan(0.4);
-    expect(shorter).toBeLessThan(0.6);
+  it.each(ROUNDS.map((bosses, i) => ({ round: i + 1, bosses })))("gives nothing away in how The Big One's answers look: their places or their lengths (round $round)", ({ bosses }) => {
+    // The places of its three right ones, one after another, are hardly ever the same as another's.
+    const ways = Object.values(Object.groupBy(bosses, (s) => s.steps.map((x) => x.right).join(""))).map((w) => w!.length);
+    expect(Math.max(...ways)).toBeLessThanOrEqual(4);
+    // The right one is the shortest, the longest, or in between, and none of them much more than its share.
+    const longer = bosses.flatMap((s) => s.steps.map((x) => x.options.filter((o, i) => i !== x.right && lineWidth(o) < lineWidth(x.options[x.right]!)).length));
+    for (const n of [0, 1, 2]) {
+      expect(longer.filter((k) => k === n).length / longer.length, `longer than ${n}`).toBeGreaterThan(0.2);
+      expect(longer.filter((k) => k === n).length / longer.length, `longer than ${n}`).toBeLessThan(0.45);
+    }
+    // And whatever is about as long as any of them has the widest place.
+    expect(bosses.flatMap((s) => s.steps.filter((x) => lineWidth(x.options[0]) < 0.8 * Math.max(...x.options.map(lineWidth))).map((x) => `${s.id}: ${x.ask}`))).toEqual([]);
+  });
+
+  it("doesn't always have the true number in the middle, nor its wrong answers in two sentences", () => {
+    const steps = ROUNDS.flat().flatMap((s) => s.steps);
+    const number = (o: string) => Number(/\d[\d,.]*/.exec(o)![0].replace(/,/g, "")) * (/million/.test(o) ? 1e6 : 1);
+    const numbers = steps.filter((x) => x.options.every((o) => /\d/.test(o)));
+    const above = numbers.map((x) => x.options.filter((o) => number(o) < number(x.options[x.right]!)).length);
+    for (const n of [0, 1, 2]) expect(above.filter((k) => k === n).length / above.length, `bigger than ${n}`).toBeLessThan(0.5);
+    // ("Nothing. It was only a rumor": eight of nine like that were wrong ones once.)
+    const two = steps.flatMap((x) => x.options.map((o, i) => ({ o, ok: i === x.right }))).filter(({ o }) => /[a-z’]\. [A-Z]/.test(o) && !o.startsWith("Mrs."));
+    expect(two.filter((a) => a.ok).length / two.length).toBeGreaterThan(0.2);
   });
 
   it("asks nothing of The Big One that's yes or no, has no true answer that hedges, and ends no round on a price or a year", () => {

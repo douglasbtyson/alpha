@@ -240,9 +240,10 @@ export interface Eggs extends Told {
 /** One question of The Big One. */
 export interface BossStep {
   ask: string;
-  options: [string, string];
-  /** Which option is right (0 or 1). */
-  right: 0 | 1;
+  /** Its answers: three, the first straight ahead and the other two left and right of it, or two, left and right. */
+  options: [string, string] | [string, string, string];
+  /** Which of them is right. */
+  right: 0 | 1 | 2;
   because: string;
 }
 

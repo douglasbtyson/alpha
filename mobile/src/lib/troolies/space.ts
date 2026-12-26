@@ -67,6 +67,8 @@ export const FLICK = {
   ahead: 170,
   /** It has to be headed at least this far to one side (points). */
   side: 46,
+  /** How far to a side something thrown straight ahead may lean, as a share of how far up it goes: about 20 degrees, for a thumb's way up is a curve. */
+  wide: 0.37,
   /** Dragged this far to one side, that side's portal is fully awake (points). */
   lean: 84,
 } as const;
@@ -79,6 +81,13 @@ export function flickSide(dx: number, dy: number, vx: number, vy: number): -1 | 
   if (y > 90 && y > Math.abs(x)) return 0;
   if (Math.abs(x) < FLICK.side) return 0;
   return x < 0 ? -1 : 1;
+}
+
+/** Whether letting go throws it straight ahead, between what's on either side: up, and no farther to a side than a thumb's flick leans. */
+export function flickAhead(dx: number, dy: number, vx: number, vy: number): boolean {
+  const x = dx + vx * FLICK.ahead;
+  const y = dy + vy * FLICK.ahead;
+  return y < -FLICK.side && Math.abs(x) < -y * FLICK.wide;
 }
 
 /** Whether letting go throws it up, at something overhead: a flick or a drag that way, or just a tap. */

@@ -20,7 +20,7 @@
  * elsewhere: npm install --no-save playwright, then npx playwright install chromium). It ends with
  * an error if a stop can't be played, or if the page reports a problem.
  */
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -37,7 +37,9 @@ const steal = process.argv.includes("--steal");
 const weekEnds = process.argv.includes("--week");
 /** What fooled whoever plays: a couple of each kind, and more than enough Troo or Lies. */
 const missed = () => [...deck.claims.filter((s) => !s.months).slice(40, 64), ...deck.trios.slice(20, 23), ...deck.warps.slice(20, 23), ...deck.guesses.slice(20, 23), ...deck.bosses.slice(-3)].map((s) => s.id);
-const read = (file) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../mobile/src/lib/troolies/${file}.json`, import.meta.url)), "utf8"));
+// (The stories it was built with: those in the project may have been edited since.)
+const built = join(folder, "stories");
+const read = (file) => JSON.parse(readFileSync(existsSync(built) ? join(built, `${file}.json`) : fileURLToPath(new URL(`../../mobile/src/lib/troolies/${file}.json`, import.meta.url)), "utf8"));
 const deck = read("deck");
 // (Told the other way around, as those that come back sometimes are, a Troo or Lie has the opposite answer.)
 const claims = deck.claims.flatMap((s) => [s, { ...s, say: s.flip.say, troo: !s.troo }]);
@@ -482,9 +484,12 @@ const play = {
           await tap(/^Throw the truth bomb now/);
           asked = 9;
         } else {
-          const says = right() ? step.right : 1 - step.right;
-          if (asked === 1) await tap(step.options[says]);
-          else await flick("🔍", says ? 1 : -1);
+          // (With three answers the first is straight ahead, and the other two on either side of the way to it.)
+          const { options } = step;
+          const wrong = options.map((_, i) => i).filter((i) => i !== step.right);
+          const says = right() ? step.right : wrong[chance(0.5) ? 0 : wrong.length - 1];
+          if (asked === 1) await tap(options[says]);
+          else await flick("🔍", options.length === 3 ? [0, -1, 1][says] : says ? 1 : -1);
           asked++;
         }
         await wait(900);
