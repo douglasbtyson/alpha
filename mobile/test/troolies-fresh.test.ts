@@ -181,7 +181,7 @@ describe("Troolies' stories from the server", () => {
   const news = (day: string, met = {}) => dailyFlight(deck, day, fresh, met).filter((s): s is Claim | Trio => (s as Claim).fresh === true).map((s) => s.id);
 
   it("opens a day's flight with the week's newest, at most two statements and one trio", () => {
-    expect(news(FIRST_DAY)).toEqual(["n0", "m0", "n1"]);
+    expect(news(FIRST_DAY)).toEqual(["n0", "n1", "m0"]);
   });
 
   it("never brings back news you've had, not even earlier the same day", () => {

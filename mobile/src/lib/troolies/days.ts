@@ -39,7 +39,8 @@ export const ROUTES: Readonly<Record<PlanetId, readonly StopKind[]>> = {
   moon: ["claim", "fib", "guess", "trio", "claim", "claim", "warp", "boss"],
   mars: ["trio", "claim", "fib", "warp", "claim", "guess", "claim", "boss"],
   mercury: ["claim", "warp", "claim", "trio", "fib", "warp", "claim", "boss"],
-  jupiter: ["claim", "trio", "claim", "boss", "guess", "claim", "boss"],
+  // (Something quick before each of its two Big Ones: with the long stops in a row, its second half dragged.)
+  jupiter: ["claim", "guess", "boss", "claim", "trio", "claim", "boss"],
   venus: ["trio", "claim", "claim", "warp", "guess", "claim", "fib", "boss"],
   saturn: ["guess", "claim", "trio", "claim", "fib", "warp", "claim", "boss"],
 };

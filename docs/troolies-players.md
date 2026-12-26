@@ -267,6 +267,9 @@ waiting for the third lamp, and "WE'RE EVEN. It got you on Jan 4."; and all thre
 and a Big One. Hence the days off for two of those, and the second word under each wheel of the lock.
 The one stop they lost was a Time Warp, "a cold guess": it has a second shot now, and years with things in them. "Make the wrong answers tempting, starting with The Big One": eighteen
 of them are new. Two small readers who didn't know the stories, going by the wording alone, are right about two times in three where they said they were guessing.
+(Of the second rounds' 93 questions, asked one by one, the smaller of two such readers got 57 right, and 44 of the 79 it didn't know: a coin flip.)
+"Two Big Ones made the second half long", said on a Thursday: both now have something quick before them. "A smile and ten seconds", said of the
+week's end: it starts with a guess now, which of three kinds of flier was you.
 "Hearing the same victory lines again": there are 80 more, so one comes back after a week or two, not after a few days. A joke's last sentence
 gets a line of its own, a story Oo made up says so in its tip, and nothing sits on the words anymore.
 

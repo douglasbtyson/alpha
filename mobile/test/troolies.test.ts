@@ -349,9 +349,9 @@ describe("picking a Troolies flight", () => {
     expect(fliesOn(deck, dailyFlight(deck, "2027-01-07").at(-1)!.id, today)).toBeNull();
     expect(fliesOn(deck, "nope", today)).toBeNull();
     // Not promised: what this week's news may push off a day's flight. Whatever is promised flies, with news or without.
-    const later = dailyFlight(deck, "2027-01-07");
-    expect(kindsOf(later.slice(0, 3))).toEqual(["claim", "trio", "claim"]);
-    expect(later.slice(0, 3).map((x) => fliesOn(deck, x.id, today))).toEqual([null, null, null]);
+    const later = [0, 3, 4].map((i) => dailyFlight(deck, "2027-01-07")[i]!);
+    expect(kindsOf(later)).toEqual(["claim", "claim", "trio"]);
+    expect(later.map((x) => fliesOn(deck, x.id, today))).toEqual([null, null, null]);
     const news = (troo: boolean) => withKinds({ claims: [1, 2].map((i) => claim(900 + i, { troo, fresh: true })), trios: [{ ...trio(900), fresh: true }], warps: [], bosses: [{ ...boss(900), fresh: true }] });
     for (const x of storiesOf(deck)) {
       const day = fliesOn(deck, x.id, today);

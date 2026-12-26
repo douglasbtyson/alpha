@@ -1085,7 +1085,10 @@ screens.** It's still no iPhone: its letters are about as wide as an iPhone's, n
 with less room to spare), its emoji have no shape of their own, and it says nothing of how smoothly it runs or how it feels.
 
 **What only an iPhone can say**, and hadn't been tried on one when this was written: how it feels in the
-hand (the flick, the haptics), how smoothly it runs, how loud the sounds are, and VoiceOver.
+hand (the flick, the haptics), how smoothly it runs, how loud the sounds are, and VoiceOver. One good sign
+for how smoothly: on an iPhone a glow (`boxShadow`) is a layer with a mask of its own, which its graphics chip
+draws again on every frame while the stars move behind it. The game's screens have 1 to 45 of those, over at most
+two and a half screens' worth of glass; the app's own HQ and reviews have 83 to 105, over five to eight.
 
 ## What test players said
 
