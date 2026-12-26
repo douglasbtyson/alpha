@@ -761,11 +761,11 @@ describe("Troolies' rules", () => {
     expect(warpPoints(40, 60)).toBe(0);
     expect(warpClose(2, 16)).toBe(true);
     expect(warpClose(3, 16)).toBe(false);
-    expect(warpClose(9, 90)).toBe(true);
+    expect(warpClose(6, 100)).toBe(true);
     expect(warpReach(16)).toBe(2);
-    expect(warpReach(90)).toBe(9);
+    expect(warpReach(100)).toBe(6);
     // Just outside is "so close"; a hit isn't, and neither is anything farther off.
-    expect([9, 10, 11, 12].map((off) => warpAlmost(off, 90))).toEqual([false, true, true, false]);
+    expect([6, 7, 8, 9].map((off) => warpAlmost(off, 100))).toEqual([false, true, true, false]);
     expect([2, 3, 4].map((off) => warpAlmost(-off, 16))).toEqual([false, true, false]);
   });
   it("ends a Rush after three misses, and keeps what was missed", () => {

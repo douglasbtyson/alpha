@@ -353,7 +353,36 @@ const play = {
     if (!(await until((t) => /YEARS? APART/.test(t) && t.includes(String(s.first.year).replace(/0/g, "O")) , 6000))) throw new Error("they never both hatched");
     await shot("eggs-hatched");
   },
-  async warp() {
+  async warp(s) {
+    // As on the Ballpark: now and then right at once, mostly with its second shot, once it's been told which way to go.
+    const reach = Math.max(2, Math.round((s.to - s.from) * 0.06));
+    const per = Math.max(4.2, Math.min(11, 330 / (s.to - s.from)));
+    const shown = async () => Number(((await words()).match(/LOCK IN ([\dO]{4})/)?.[1] ?? "").replace(/O/g, "0"));
+    const to = async (year) => {
+      for (let i = 0; i < 24; i++) {
+        const left = (year - (await shown())) * per;
+        if (Math.abs(left) < per / 2) return;
+        // (A finger that hardly moves doesn't turn the dial: the last year or two are the arrows'.)
+        if (Math.abs(left) < 12) await tap(left > 0 ? "One year later" : "One year earlier");
+        else await dragBy(-Math.max(80 - width, Math.min(width - 80, left)));
+        await wait(260);
+      }
+      throw new Error(`the dial never got to ${year}`);
+    };
+    const wins = right();
+    // The side with more room: the first shot is far enough out that a second one there can still be wrong.
+    const side = s.year - s.from > s.to - s.year ? -1 : 1;
+    if (!wins || chance(0.7)) {
+      await to(s.year + side * (reach * 2 + 4));
+      await shot("warp-dial");
+      await tap(/^LOCK IN/);
+      if (!(await until((t) => /One more shot/.test(t)))) throw new Error("it never said which way to go");
+      await wait(700);
+      await shot("warp-called");
+      // (LOCK IN is there again once LATER! or EARLIER! has gone.)
+      await wait(1500);
+    }
+    await to(wins ? s.year : s.year + side * (reach + 2));
     await tap(/^LOCK IN/);
     await wait(900);
     await shot("warp-flying");

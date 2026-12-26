@@ -126,6 +126,11 @@ export const LINES = {
   wayHigher: ["Not even close.", "Way, way up.", "Dream bigger.", "Add some zeros.", "Think ridiculous."],
   lower: ["Easy there.", "Back it up.", "Fewer than that.", "Trim it a bit.", "Cool your jets."],
   wayLower: ["Come back down.", "Let’s not get carried away.", "Whoa. Way down.", "Lose some zeros.", "Somebody got excited."],
+  /** Time Warp: the same, for a year. (Never about what the real year was like: they don't know it.) */
+  later: ["Newer than that.", "Not that old.", "Keep it moving.", "A bit less dust.", "Come toward me."],
+  wayLater: ["You overslept.", "That’s ancient. This isn’t.", "Wrong century of socks.", "Put the quill down.", "Wake up. It’s later."],
+  earlier: ["Older than that.", "Rewind a little.", "A bit more dust.", "Go back a ways.", "Before that."],
+  wayEarlier: ["Ask a grandparent.", "Rewind. Keep rewinding.", "Blow the dust off.", "Way back. Pack a lunch.", "Older than your excuses."],
   /** The Big One: about the planet, never its story, which may be true, or still a mystery. */
   solved: ["CRACKED IT", "KABOOM", "DIRECT HIT", "BIG ONE DOWN", "WHAT A SHOT", "SMITHEREENS", "STARDUST", "DOWN IT GOES", "WIDE OPEN", "OFF THE MAP", "NICE THROW", "TO PIECES", "CRUMBLED", "CLEAN HIT"],
   away: ["GOT AWAY", "IT ESCAPED", "FLEW OFF", "SLIPPERY ONE", "NEXT TIME", "BYE, PLANET", "IT’S LOOSE"],

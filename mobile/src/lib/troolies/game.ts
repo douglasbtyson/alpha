@@ -28,9 +28,10 @@ export const SCORE = {
   twistedOff: 100,
   /** Chicken or Egg: one of two, like a Troo or Lie. */
   eggs: 100,
-  /** Time Warp: the most for being close, and for the exact year. */
+  /** Time Warp: the most for being close, and for the exact year; half on the second shot. This share of the dial off, a year is worth nothing. */
   warp: 300,
   warpExact: 500,
+  warpFar: 0.4,
   /** Ballpark: the most for being close, and on the nose; half on the second shot. */
   park: 300,
   parkNose: 500,
@@ -70,16 +71,20 @@ export const relightAfter = (planet: PlanetId | null, lit: number): number => (p
 /** How many gold stars a flight has: one, and on Saturn two. (Your very first has none: it's started without.) */
 export const starsOn = (planet: PlanetId | null): number => (planet === "saturn" ? 2 : 1);
 
-/** Points for a Time Warp guess `off` years from the answer on a dial `span` years wide. */
-export function warpPoints(off: number, span: number): number {
+/** Points for a Time Warp guess `off` years from the answer on a dial `span` years wide: half of it on the second shot. */
+export function warpPoints(off: number, span: number, shot: 1 | 2 = 1): number {
   const d = Math.abs(off);
-  if (d === 0) return SCORE.warpExact;
-  return Math.round((SCORE.warp * Math.max(0, 1 - d / (span * 0.4))) / 10) * 10;
+  const full = d === 0 ? SCORE.warpExact : SCORE.warp * Math.max(0, 1 - d / (span * SCORE.warpFar));
+  return Math.round(full / shot / 10) * 10;
 }
 
-/** How many years off still counts as a hit, on a dial `span` years wide: a tenth of it, and never less than 2. */
+/**
+ * How many years off still counts as a hit, on a dial `span` years wide: 6 in 100, and never less than 2.
+ * (It was 10 when there was only one shot. With two that let somebody with no idea at all, who only ever
+ * goes for the middle, get two in three; like this it's fewer than half.)
+ */
 export function warpReach(span: number): number {
-  return Math.max(2, Math.round(span * 0.1));
+  return Math.max(2, Math.round(span * 0.06));
 }
 
 /** Near enough to keep the streak and the spheres. */
@@ -87,9 +92,9 @@ export function warpClose(off: number, span: number): boolean {
   return Math.abs(off) <= warpReach(span);
 }
 
-/** A miss by next to nothing: at most a quarter further out than what still counts. */
+/** A miss by next to nothing: about a third further out than what still counts. */
 export function warpAlmost(off: number, span: number): boolean {
-  return !warpClose(off, span) && Math.abs(off) <= warpReach(span) + Math.max(1, Math.floor(warpReach(span) / 4));
+  return !warpClose(off, span) && Math.abs(off) <= warpReach(span) + Math.ceil(warpReach(span) / 3);
 }
 
 /** What finding a fib pays, or slipping one of your own past Oo: half on the second try. */

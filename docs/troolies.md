@@ -56,7 +56,7 @@ flight are one too many, though, so a third flight with a post aboard keeps its 
 | **Pop the Lie** | Three statements about one story, two of them true. Tap or flick the lie and Oo's beams burst it. A story you may never have heard of says what it is under its title, in one short line (`setup`). |
 | **Fix the Fib** | A sentence in big letters, all of it true but for one bit, which is a lie. Three or four of its bits are glass tiles; tap the one that's bent. A first tap on a true bit only turns it green, and there's one more. |
 | **Your Turn to Lie** | Lie-day only, in Fix the Fib's place. A sentence that's all true, with three tiles; tap one and it turns over to a lie, then TELL OO. The odd bit Oo never forgets, and it has something to say about it; the dull one it doesn't notice. Two tries. |
-| **Time Warp** | "When did this really happen?" Spin through the years and lock one in. The closer, the more points; the dial then runs from your year to the real one. A year or two too far makes a light flicker, and it holds (`warpAlmost`). |
+| **Time Warp** | "When did this really happen?" Spin through the years, with what those years had flying past (the telephone, flying saucers, disco, pagers), and lock one in. There are two shots: after a first one that's out, it's LATER! or EARLIER!, and what it ruled out goes dark. The closer, the more points; the dial then runs from your year to the real one. A year or two too far makes a light flicker, and it holds (`warpAlmost`). |
 | **Ballpark** | "How many KitKats got stolen?" A number on a dial of tens, hundreds, thousands and millions, with that many of the thing piling up in the sky as you turn it. Half to double counts, and there are two shots: after the first, it's HIGHER! or LOWER!. |
 | **Chicken or Egg** | Two glass eggs, each with a thing in it: the Oreo and sliced bread. Tap the one that came first. Both shake, the older one hatches with its year, then the other. |
 | **Smells Fishy** | A social media post, made up by the game, that spreads a rumor people really shared. Three bits of it give it away: tap them, and out of each jumps a fish. A bit that's fine only says so, and the post gets shared some more; three of those, and it's everywhere. |
@@ -148,6 +148,15 @@ then it says out loud whether it fell for it: "OO BOUGHT IT" in gold, or "OO'S N
 - **A lie Oo bought makes the rounds**: for three days it's the line under the title. Saturday, "I told everyone “San Diego.”" Sunday,
   "Everyone says “San Diego.”" And only on Monday, "Wait. It was “Seattle”?" (`rumorLine` in `taglines.ts`; `rumor` in `progress.ts`).
 - It comes from somebody's third flight on (`BEND_FROM`); until then Lie-day has the Fix the Fib (`known`).
+
+**Time Warp gives you something to go by** (`warp.ts`, `WarpRound.tsx`, `Dial.tsx`). It was one shot in the dark once, and it was the weakest stop there
+was: "a cold guess… I had no way in" (somebody in their second week, 6 of 10, where the Ballpark had an 8).
+- **Two shots, like the Ballpark**, and the same calls: LATER!, EARLIER!, or WAY either way when the year was so far off that it's worth nothing.
+  With two of them, "near enough" is narrower than it was: 6 years on a dial of a hundred (it was 10). Somebody with no idea at all, who only ever goes
+  for the middle, gets just under half of the 80 like that; it would have been seven in ten.
+- **The years have things in them** (`ERAS`): a kite in 1752, railways in 1830, a flying saucer in 1947, a mirror ball in 1977, toilet paper in 2020. They ride the
+  tunnel's wall toward you as you turn, and past, and when the dial runs on to the real year they whoosh by. Only pictures, never a word, and never the
+  story's own emoji or one of its props, which would tell. Not with Reduce Motion.
 
 **Chicken or Egg is two surprises and the gap between them** (`eggs.ts`, `EggRound.tsx`, `Egg.tsx`): "Which came
 first?" The fax machine or the telephone? The fax, by 33 years. It's the quickest stop there is, and the wait while
@@ -646,7 +655,7 @@ and it's the one thing here most worth trying on a real iPhone.
 - Troo or Lie: 100. Chicken or Egg: 100. Pop the Lie: 200. Fix the Fib and Your Turn to Lie: 200, or 100 on the second try. Smells
   Fishy: 200, less 50 for each wrong tap. Tall Tale: 100 for each lie as it's caught, and
   100 more at the end, or 200 when there was none; 50 less with one true line called a lie. Time Warp: up to
-  300 by closeness, 500 for the exact year. Twisted: 300, 200, or 100, by the try. Ballpark: up to 300 by closeness and 500 on the nose (within a tenth), half
+  300 by closeness and 500 for the exact year, half on the second shot. Twisted: 300, 200, or 100, by the try. Ballpark: up to 300 by closeness and 500 on the nose (within a tenth), half
   on the second shot. The Big One: 150 a question, plus the bomb: 900 for all three, 600 thrown before the last one, or
   300 on the last chance.
 - An answer Oo gave you pays half. A streak multiplies: ×2 from two in a row, up to ×5; the star's points and the
@@ -953,6 +962,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `fishy.ts`, `posts.json`, `picture.ts` | Smells Fishy: the posts, what a tap on each bit of one comes to, and where things go in its picture |
 | `tale.ts` | Tall Tale: which lines are bent, how a telling stands after each call, how it went in words, and where the fire, Oo and the lines go |
 | `twisted.ts` | Twisted: what's on each wheel, how the lock stands after each try, which bit held you out, and where everything goes |
+| `warp.ts` | Time Warp: its two shots, and what flies past as the years go by |
 | `ballpark.ts` | Ballpark: the dial of powers of ten, what counts as close, the swarm, and how a big number is written |
 | `table.ts` | Lie to the Table: the hats, the dares, dealing the turns, the last lap, and everybody's points |
 | `pass.ts` | Pass the Lie: who lies when and with whose lies, what's typed made to fit its sentence, the points, what Oo has to say, and which lie ends up framed |
@@ -987,7 +997,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `Egg.tsx` | A glass egg, and how it shakes and hatches |
 | `PostPicture.tsx` | The picture on a Smells Fishy's post: a place, and what's in it |
 | `Campfire.tsx` | The fire a Tall Tale is told by: two logs, the flames, and the sparks that rise from it |
-| `Dial.tsx`, `Swarm.tsx` | The dial Time Warp and Ballpark turn, and Ballpark's pile of whatever is being counted |
+| `Dial.tsx`, `Swarm.tsx` | The dial Time Warp and Ballpark turn, with what's called out after a first shot; and Ballpark's pile of whatever is being counted |
 | `flick.ts`, `Heat.tsx`, `GoldStar.tsx`, `StarBadge.tsx`, `Whisper.tsx`, `Poke.tsx` | Throwing the bubble, how it burns on a streak, the star, asking Oo (and Oo asking you), and poking Oo |
 | `Reveal.tsx`, `Scene.tsx`, `RealPicture.tsx`, `photos.ts` | The answer card: the picture it opens on, the punch line and the true story; and its photo up close |
 | `Landing.tsx`, `Pilot.tsx`, `HuntPill.tsx`, `StoryRow.tsx`, `Stump.tsx` | The landing, Oo on it, "hunt one", a story in a list, and "Stump a friend" |
@@ -1330,6 +1340,10 @@ Oo's helmet, and five lines they called flat. They'd be back on Friday, to lie t
 **Three mornings of somebody's second week** came to 8, 6.5 and 7: "I was right 22 times in 23." (As an AI they know more of these stories than most people do.) They loved
 waiting for the third lamp, and "WE'RE EVEN. It got you on Jan 4."; and all three mornings had been put together alike: a Twisted, a Chicken or Egg, a Smells Fishy, two Troo or Lies
 and a Big One. Hence the days off for two of those, and the second word under each wheel of the lock.
+The one stop they lost was a Time Warp, "a cold guess": it has a second shot now, and years with things in them. "Make the wrong answers tempting, starting with The Big One": eighteen
+of them are new. Two small readers who didn't know the stories, going by the wording alone, are right about two times in three where they said they were guessing.
+"Hearing the same victory lines again": there are 80 more, so one comes back after a week or two, not after a few days. A joke's last sentence
+gets a line of its own, a story Oo made up says so in its tip, and nothing sits on the words anymore.
 
 **A bug hunter in Twisted and what keeps the stories apart** found six things, all fixed, with a test for each: after seven months or so, the same few stories could
 be twisted again and again; the lists after a flight and a Rush ended a story on another joke than its card had; yesterday's Twisted was often the first thing in today's

@@ -10,7 +10,7 @@ import { unstranded } from "../../lib/troolies/quotes";
 import type { Guess } from "../../lib/troolies/types";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
-import { Band, HINT_TEXT, Lit, NUDGE, Needle, Nudge, RULER, Verdict, askStyles, useDial } from "./Dial";
+import { Band, Called, Flag, HINT_TEXT, Lit, NUDGE, Needle, Nudge, RULER, Shut, Verdict, askStyles, callMs, useDial } from "./Dial";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
 import { GOLD, KIND_COLOR, LOST, MAX_TEXT, N, WON, sciFi, zeros } from "./look";
@@ -20,9 +20,6 @@ import { seedOfId, type RoundProps } from "./round";
 import { Swarm } from "./Swarm";
 
 const PARKED = KIND_COLOR.guess;
-
-/** How long HIGHER! or LOWER! stays over the swarm (ms). */
-const CALL_MS = 1250;
 
 /**
  * Ballpark: how many, or how much, really? You drag a dial of powers of ten, and a swarm of whatever
@@ -131,7 +128,7 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
             setCall(null);
             setMoved(true);
           },
-          CALL_MS + (still ? 500 : 0),
+          callMs(still),
         );
       },
       still ? 1 : 900,
@@ -235,7 +232,7 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
         </Animated.View>
       </View>
       {there && close ? <Burst x={l.cx} y={numberY + size * 0.6} reach={nose ? 240 : 150} color={GOLD} count={nose ? 34 : 14} rings={nose ? 3 : 1} still={still} seed={seedOfId(story.id)} ms={1100} /> : null}
-      {call ? <Called {...call} l={l} y={swarmY} still={still} /> : null}
+      {call ? <Called {...call} l={l} y={swarmY} color={PARKED} still={still} /> : null}
 
       <View pointerEvents="none" onLayout={(e) => setPaneH(e.nativeEvent.layout.height)} style={{ position: "absolute", left: l.left + 18, width: l.cw - 36, top: askTop }}>
         <Pane color={PARKED} pad={l.small ? 14 : 17} depth={22}>
@@ -290,26 +287,6 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
   );
 }
 
-/** HIGHER! or LOWER!, coming down over the swarm after a first shot that's out. */
-function Called({ word, line, l, y, still }: { word: string; line: string; l: RoundProps<Guess>["l"]; y: number; still: boolean }) {
-  const come = useArrive(still, 0, 0, true);
-  const go = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    glide(go, 0, 260, Easing.in(Easing.quad), CALL_MS + (still ? 500 : 0) - 260).start();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const size = Math.min(l.small ? 44 : 56, (l.cw - 30) / wordWidth(word));
-  return (
-    <Animated.View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: y - size * 0.95, alignItems: "center", opacity: Animated.multiply(come.interpolate({ inputRange: [0, 0.3], outputRange: [0, 1], extrapolate: "clamp" }), go), transform: [{ scale: from01(come, 2.2, 1, true) }, { rotate: "-4deg" }] }}>
-      <BigType text={word} size={size} color={PARKED} silent />
-      <View style={styles.line}>
-        <Text maxFontSizeMultiplier={1.15} style={styles.lineText}>
-          {line}
-        </Text>
-      </View>
-    </Animated.View>
-  );
-}
-
 /** The ruler of powers of ten, sliding under a needle: the stretch that counts as a hit lit around it, and what the first shot ruled out in the dark. Drawn once: the number going by doesn't redraw it. */
 const Tens = memo(function Tens({ v, story, width, said, missed, answer, close }: { v: Animated.Value; story: Guess; width: number; said: number | null; missed: number | null; answer: boolean; close: boolean }) {
   const loaded = useSciFi();
@@ -323,15 +300,6 @@ const Tens = memo(function Tens({ v, story, width, said, missed, answer, close }
   const clear = (width / 2 - NUDGE.edge - NUDGE.size - 26) / per;
   const tint = answer ? (close ? GOLD : LOST) : PARKED;
   const xOf = (n: number) => (Math.log10(n) - lo) * per;
-  const flag = (n: number, color: string, text: string) => (
-    <View style={{ position: "absolute", left: xOf(n) - 40, top: 0, width: 80, alignItems: "center" }}>
-      <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), { color, fontSize: 11 }]}>
-        {text}
-      </Text>
-      <View style={{ width: 2, height: 30, borderRadius: 1, backgroundColor: color, marginTop: 3 }} />
-    </View>
-  );
-  const shut = missed === null ? null : missed < story.n ? { left: -width, width: width + xOf(missed) + half } : { left: xOf(missed) - half, width: long - xOf(missed) + half + width };
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
       <Band />
@@ -349,7 +317,7 @@ const Tens = memo(function Tens({ v, story, width, said, missed, answer, close }
         {marks.map((m) => (
           <View key={m.at} style={{ position: "absolute", left: (m.at - lo) * per - 0.75, top: m.big ? 22 : 30, width: 1.5, height: m.big ? 22 : 12, borderRadius: 1, backgroundColor: withAlpha(m.big ? "#ffffff" : N.text2, m.big ? 0.85 : 0.4) }} />
         ))}
-        {shut ? <View style={[styles.shut, shut]} /> : null}
+        {missed === null ? null : <Shut x={xOf(missed) + (missed < story.n ? half : -half)} before={missed < story.n} long={long} width={width} />}
         {marks
           .filter((m) => m.big)
           .map((m) => (
@@ -357,8 +325,8 @@ const Tens = memo(function Tens({ v, story, width, said, missed, answer, close }
               {zeros(m.label, loaded)}
             </Animated.Text>
           ))}
-        {missed === null ? null : flag(missed, withAlpha(N.text2, 0.9), said === null || answer ? "1ST" : "")}
-        {said === null ? null : flag(said, answer ? tint : "#ffffff", "YOU")}
+        {missed === null ? null : <Flag x={xOf(missed)} color={withAlpha(N.text2, 0.9)} text={said === null || answer ? "1ST" : ""} />}
+        {said === null ? null : <Flag x={xOf(said)} color={answer ? tint : "#ffffff"} text="YOU" />}
       </Animated.View>
       <Needle width={width} />
     </View>
@@ -367,7 +335,4 @@ const Tens = memo(function Tens({ v, story, width, said, missed, answer, close }
 
 const styles = StyleSheet.create({
   unit: { color: N.text, fontSize: 17, lineHeight: 23, fontWeight: "700", textAlign: "center", marginTop: -1 },
-  line: { marginTop: 4, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 4, backgroundColor: withAlpha("#0b1220", 0.86), borderWidth: 1.2, borderColor: withAlpha(PARKED, 0.6) },
-  lineText: { color: "#ffffff", fontSize: 16, fontWeight: "800" },
-  shut: { position: "absolute", top: RULER.lit, height: 34, backgroundColor: withAlpha("#050914", 0.78), borderRadius: 6 },
 });
