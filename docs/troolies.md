@@ -487,24 +487,32 @@ the person next to you.
 2. **You get a true story in one sentence**, with three bits of it on tiles, while the other one looks away and hums something
    (`AWAY`: something else to do each turn). A tap turns a bit into a lie. The first is one of Oo's jokes ("BOLD MOVE": "Two
    tortoises flew around the *block* in 1968"), a second tap has one somebody might believe ("SNEAKY": "around the *Moon twice*"), and a
-   third puts the truth back; the bit nobody checks, a place or a date, has only the plain kind. Or you **write your own**, or
-   **leave it all true** and just look guilty. Under it stands what to do with your face: "Now look worried about another bit." (`COACH`)
+   third puts the truth back; the bit nobody checks, a place or a date, has only the plain kind. A tile stays where it is whatever's on
+   it (`heldStill`), or the second tap would miss. Or you **write your own**, or **leave it all true** and just look guilty: a pill for
+   each is right under the sentence, always. Over it stands what to do with your face: "Now look worried about another bit." (`COACH`)
 3. **The phone goes over.** The other one reads it, asks whatever they like, tries what Oo suggests ("Ask the Pirate to point at
    the lie.", `GRILLS`), taps the bit they don't believe, and burns it; or says "It's all true", and "I BELIEVE YOU". One try.
-4. The truth drops into its place, the answer card has the whole story, and whoever holds the phone is the next liar.
+4. The truth drops into its place, and the answer card has the whole story, and under it **the jokes that weren't told**, with what Oo
+   makes of them ("What the Elf could've said: SUSHI? After 3,700 years? I'll bet."; `unsaid`): only the liar ever saw them, and
+   they're too good for one person. (On a small iPhone they're folded away under "Lies not told".) Whoever holds the phone is the next liar.
 
-Three laps, on which everybody lies once; all of it's there from the first turn, so there are no rules to come. On the last lap Oo has
-no lies left: it's your own words or none, for double. **Getting away with it is 2 points, catching it is 1**, and twice that on the
-last lap. **It never ends in a tie**: level after three laps ("NOBODY WON. YET."), Oo tosses a coin for who tells one last lie, and
-whoever that goes to has won (`goesOn`, `even`). Then the crown, and under it, in a frame, the best lie in anybody's own words: the
-**Hall of Shame** (or "IT WAS TRUE!", a true story that got burned), with **Stump a friend** to send it to somebody who wasn't there.
+Everything the two of them are told to do is dealt with the sentences (`LINES`): never the same one twice in a game, and none of
+them in the next one while there are others left.
+
+Three laps, on which everybody lies once; all of it's there from the first turn, and the start page says that the last lap counts
+double, so there are no rules to come. On that lap Oo has no lies left: it's your own words or none. **Getting away with it is 2
+points, catching it is 1**, and twice that on the last lap. **It never ends in a tie**: level after three laps ("NOBODY WON. YET."),
+Oo tosses a coin for who tells one last lie, and whoever that goes to has won (`goesOn`, `even`). And when the last turn can't change
+who has won anymore (`crownedEarly`), it's told for something else: "The crown's gone. Make this one famous." Then the crown, and
+under it, in a frame, the best lie in anybody's own words: the **Hall of Shame** (or "NICE TRY", one that was caught, or "IT WAS TRUE!",
+a true story that got burned), with **Stump a friend** to send it to somebody who wasn't there, and **Another one** for the ones
+hanging behind it (`framed`).
 
 **Nothing but your face may give a lie away.** One you type is put the way the sentence needs it (`neat`: its capital, its quotes and
 period, "an" before "octopus" and before "FBI agent", and no second "a" in "his a hat"); it's no longer than fits the tile on the smallest
 iPhone (`LONGEST`, `WIDEST`); and the glass the finder looks at is as tall as what was told, not as what's so. What's true already isn't
 taken for a lie (`isTrue`), also when it's only spelled another way ("Haagen Dazs", "10" for "ten") or called something else ("bus" for "shuttle
-bus": the bend's `same`, a list for each of its bits). When one of yours gets caught, and always on the last lap, Oo says what it would have told: "I'd have
-said “hugs.”"
+bus": the bend's `same`, a list for each of its bits).
 
 The sentences are the 43 of Fix the Fib and Your Turn to Lie: none you've heard at a table lately, and none a flight has coming up
 (`dealPass`). What was told is in My Sky afterward, neither right nor wrong; your points and your streak stay as they are. Left with
@@ -1149,6 +1157,12 @@ level with two crowns, the other level with one, and nobody could say why. Hence
 turn on, a believable lie behind each joke, points said out loud whenever a lie gets by, and "That's still true!" for a bus in place of a shuttle bus.
 (As AIs they knew many of the stories, so how often they were fooled says nothing about people; with somebody who doesn't talk, they both said, it'd be a much
 worse game.)
+
+**And two more (33 and 35)**, on the version after that, gave it 8 each, and then 7 and 6 for a second game that one of them won 12 to 0. Seven of twelve
+lies got by, nothing on the screen gave one away, "I BELIEVE YOU" was again the best thing in it, and what Oo tells the guesser to try did "half the
+work". Their one wish was the same: only the liar ever sees Oo's jokes, "and then they're gone". Hence the ones that weren't told on the answer card. What
+else they tripped on is gone too: a tile that ran from under the finger between two taps, a double that nobody had mentioned, the same orders in the same order,
+a last turn that couldn't change anything, and "WHO WON?" at 12 to 0.
 
 **A bug hunter in Pass the Lie** found nothing that breaks the round and no point miscounted, but lies people type themselves could look typed: "had an a
 dinosaur", “sorry..”, "a FBI agent"; the truth in another spelling passed for a lie; and an empty line in the glass told that there was one. All fixed, with

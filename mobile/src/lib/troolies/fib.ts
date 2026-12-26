@@ -129,6 +129,22 @@ export function linesOf(chunks: readonly Chunk[], room: number): Chunk[][] {
 /** The sentence in its lines, bent or mended, at a size. */
 export const laidOut = (parts: readonly Part[], width: number, size: number, fixed: boolean): Chunk[][] => linesOf(chunksOf(parts, width / size, fixed), width / size);
 
+/**
+ * A sentence whose tiles are turned over while there's a finger on them (`now`: with what's on them at
+ * the moment). Which words share a line goes by the widest thing each tile may hold (`long`, the same
+ * sentence with those widths), so that never changes; and each tile is drawn only as wide as what's on it.
+ * Its line stays centered, so the tile stays right where the finger is. (A tile that has to be cut in two
+ * for the widest thing on it is laid out by what's on it now.)
+ */
+export function heldStill(now: readonly Part[], long: readonly Part[], width: number, size: number): Chunk[][] {
+  // (An "a" before a tile may turn into an "an".)
+  const lines = laidOut(long.map((p, i) => (!p.bit && long[i + 1]?.bit ? { ...p, text: p.text.replace(/\b(a)n? $/i, "$1n ") } : p)), width, size, true);
+  if (lines.flat(2).some((b) => b.split)) return laidOut(now, width, size, false);
+  const chunks = chunksOf(now, Infinity, false);
+  let at = 0;
+  return lines.map((line) => chunks.slice(at, (at += line.length)));
+}
+
 /** How wide a line of chunks is, in shares of the letters' size. */
 const lineOf = (line: readonly Chunk[]) => line.reduce((n, c) => n + wide(c), (line.length - 1) * TILE.space);
 

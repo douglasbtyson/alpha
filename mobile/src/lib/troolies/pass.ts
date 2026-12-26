@@ -7,7 +7,7 @@
  * double. Dead even after that, one last lie decides it. The sentences are the ones of Fix the Fib and
  * Your Turn to Lie. No React Native imports, so it is unit-tested.
  */
-import { SLIPS, asBend, slipOf } from "./bend";
+import { SLIPS, asBend } from "./bend";
 import { inPlayOrder, inSeason, shuffled, spoils, type Picking } from "./flight";
 import { mended } from "./fib";
 import { lineWidth } from "./layout";
@@ -23,15 +23,12 @@ export const other = (seat: Seat): Seat => (seat ? 0 : 1);
 export const TURNS = 6;
 export const MORE = 1;
 
-/** One turn: a true sentence, who bends it, what the other one does in the meantime, how to keep a straight face, and what the other one may try before they tap. */
-export interface PassTurn {
+/** One turn: a true sentence, who bends it, and what the two of them are told to do meanwhile (`LINES`). */
+export interface PassTurn extends Readonly<Record<keyof typeof LINES, string>> {
   story: Bend;
   liar: Seat;
   /** On the last lap: only a lie of their own will do, or none, and it counts double. */
   own: boolean;
-  away: string;
-  coach: string;
-  grill: string;
 }
 
 /** What was bent, and into what; `own`: in the liar's own words. Where there's `null` for one, they left it all true. */
@@ -57,6 +54,17 @@ export function even(told: readonly Told[]): boolean {
 }
 /** Whether there's another turn after this one (counted from 0): until the last lap is over, and then only the one that settles a tie. */
 export const goesOn = (at: number, told: readonly Told[]): boolean => at + 1 < TURNS || (at + 1 === TURNS && even(told));
+
+/** Who has the crown before the last turn of the last lap, whatever comes of that: they're further ahead than it pays. Null while there's something to play for. */
+export function crownedEarly(turns: readonly PassTurn[], told: readonly Told[]): Seat | null {
+  const last = turns[TURNS - 1];
+  if (!last || told.length < TURNS - 1) return null;
+  const [found, sold] = [true, false].map((x) => {
+    const [a, b] = scores(2, [...told.slice(0, TURNS - 1), wentAs(last, x)]);
+    return Math.sign(a!.points - b!.points);
+  });
+  return found === sold && found ? (found > 0 ? 0 : 1) : null;
+}
 
 /**
  * What there is to try before you tap: a lie is told by a person, and this one's sitting right there.
@@ -84,7 +92,7 @@ export const GRILLS: readonly string[] = [
   "Ask {} “Why?” Then ask it again.",
   "Ask {} what Mom would say.",
 ];
-export const grilled = (grill: string, liar: Hat): string => grill.replace("{}", called(liar));
+export const grilled = (line: string, liar: Hat): string => line.replace(/^\{\}/, Called(liar)).replace("{}", called(liar));
 
 /** And once they've picked a bit: there's no second try. */
 export const SURE: readonly string[] = [
@@ -95,6 +103,25 @@ export const SURE: readonly string[] = [
   "One try. Listen to {} breathe.",
   "One try. Is {} smiling?",
   "One try. Look at {} again.",
+  "One try. No pressure.",
+  "One try. Does {} look smug?",
+  "One try. Count to three first.",
+  "One try. Trust your nose.",
+  "One try. Is {} too calm?",
+  "One try. Watch {} swallow.",
+  "One try. Think of your dessert.",
+];
+
+/** What the two of them read as the phone goes across. */
+export const HANDED: readonly string[] = [
+  "{} may have lied. Or not.",
+  "{} would never lie. Right?",
+  "{} looks very innocent.",
+  "{} has a story for you.",
+  "{} swears it’s all true.",
+  "Trust {}. Or don’t.",
+  "{} is smiling. Why?",
+  "{} is taking questions.",
 ];
 
 /** And what whoever lied can do about that: how to look while the other one looks at you. */
@@ -117,6 +144,21 @@ export const COACH: readonly string[] = [
   "Hum. Innocent people hum.",
 ];
 
+/** What to do when there's no lie to hide: it takes far less time than a lie does, and the other one can hear that. */
+export const GUILTY: readonly string[] = [
+  "Now look guilty.",
+  "Pretend to type something.",
+  "Now sweat a little.",
+  "Take your time. They’re waiting.",
+  "Giggle once. Then stop.",
+  "Say “hmm.” Twice.",
+  "Sigh, as if it were hard.",
+  "Smirk. Then stop smirking.",
+];
+
+/** What Oo makes of a lie of your own, before the phone goes across. */
+export const NICE: readonly string[] = ["NICE ONE", "OH, GOOD", "WICKED", "THAT’S EVIL", "OOH, MEAN", "DEVIOUS", "I’D BUY IT", "NOT BAD"];
+
 /** What the other one does while you're at it: "{}" is who that is. */
 export const AWAY: readonly string[] = [
   "{}, look away and hum something.",
@@ -128,6 +170,9 @@ export const AWAY: readonly string[] = [
   "{}, count your fingers. Twice.",
   "{}, look away. Look busy.",
 ];
+
+/** Everything the two of them are told to do, by what it's for: every turn has one of each, and no game has any of them twice. */
+export const LINES = { away: AWAY, coach: COACH, grill: GRILLS, sure: SURE, handed: HANDED, guilty: GUILTY, nice: NICE } as const;
 
 /** Some of the lines there are, in any order, the ones that weren't in the game before this one first. */
 function lines(all: readonly string[], had: readonly string[], rand: () => number): string[] {
@@ -151,14 +196,14 @@ export function dealPass(deck: Deck, how: Picking, told: ReadonlySet<string> = n
   const all = deck.claims.filter((s) => s.fib?.bend && inSeason(s, how.month));
   const pools = [all.filter((s) => !told.has(s.id) && !how.met[s.id] && !spoils(s, how.soon)), all.filter((s) => !told.has(s.id) && !spoils(s, how.soon)), all.filter((s) => !told.has(s.id)), all];
   const left = inPlayOrder(pools.find((p) => p.length >= TURNS + MORE) ?? all, how);
-  const [away, coach, grill] = ([[AWAY, "away"], [COACH, "coach"], [GRILLS, "grill"]] as const).map(([all, key]) => lines(all, before.map((t) => t[key]), how.rand)) as [string[], string[], string[]];
+  const said = (Object.keys(LINES) as (keyof typeof LINES)[]).map((key) => [key, lines(LINES[key], before.map((t) => t[key]), how.rand)] as const);
   const turns: PassTurn[] = [];
   while (turns.length < TURNS + MORE && left.length) {
     const n = turns.length;
     const near = turns.slice(-APART).map((t) => t.story.topic);
     const next = left.findIndex((x) => !near.includes(x.topic) && !turns.some((t) => alike(t.story, x)));
     const [s] = left.splice(Math.max(0, next >= 0 ? next : left.findIndex((x) => x.topic !== near[near.length - 1])), 1);
-    turns.push({ story: asBend(s!)!, liar: n < TURNS ? ((n % 2) as Seat) : how.rand() < 0.5 ? 0 : 1, own: n >= TURNS - 2, away: away[n]!, coach: coach[n]!, grill: grill[n]! });
+    turns.push({ story: asBend(s!)!, liar: n < TURNS ? ((n % 2) as Seat) : how.rand() < 0.5 ? 0 : 1, own: n >= TURNS - 2, ...(Object.fromEntries(said.map(([key, all]) => [key, all[n]!])) as Record<keyof typeof LINES, string>) });
   }
   return turns;
 }
@@ -273,20 +318,14 @@ export const REMARKS = {
   doubted: ["The truth. Works every time.", "You burned a true story!", "Best lie there is: none.", "It was just that weird.", "I told you nothing."],
 } as const;
 
-/** One of Oo's own lies that only the liar ever saw, the odder kind: for the very bit they bent if there's one ("I’d have said “hugs.”"), or else for another ("“Moon”? I’d say “block.”"). */
-function instead(parts: readonly Part[], bit: number): string | null {
-  const bare = (x: string) => x.replace(/^“|[.,”]+$/g, "");
-  const odd = parts.flatMap((p, i) => (p.bit && i !== slipOf(parts) ? [{ here: i === bit, text: i === bit ? `I’d have said “${bare(p.fib!)}.”` : `“${bare(p.text)}”? I’d say “${bare(p.fib!)}.”` }] : [])).filter((x) => x.text.length <= OO_SAYS);
-  return (odd.find((x) => x.here) ?? odd.sort((a, b) => b.text.length - a.text.length)[0])?.text ?? null;
-}
-/** The most letters its bubble on the answer card has room for. */
-const OO_SAYS = 28;
+/** Oo's odd lies that weren't told, each with what Oo has to say to it: only the liar ever saw them, and on the last lap not even they did. They're too good to go to waste, so both of them get to read those with the true story. */
+export const unsaid = (t: PassTurn, lie: Lie | null): Part[] => t.story.parts.filter((p, i) => p.bit && !p.slip && !(lie?.bit === i && lie.text === p.fib));
 
-/** What Oo has to say about how a turn went: what it always says to its own odd lies; on a dull one, what nobody checks, or that somebody did; and on your own words, or none, what it makes of those, or what it would have told: on the last lap neither of them has seen that. */
+/** What Oo has to say about how a turn went: what it always says to its own odd lies; on a dull one, what nobody checks, or that somebody did; and on your own words, or none, what it makes of those. */
 export function remark(t: PassTurn, lie: Lie | null, found: boolean, nth: number): string {
   if (!lie) return REMARKS[found ? "honest" : "doubted"][nth % REMARKS.honest.length]!;
   const p = t.story.parts[lie.bit]!;
-  if (lie.own) return (found || t.own ? instead(t.story.parts, lie.bit) : null) ?? REMARKS[found ? "caught" : "sold"][nth % REMARKS.sold.length]!;
+  if (lie.own) return REMARKS[found ? "caught" : "sold"][nth % REMARKS.sold.length]!;
   if (lie.text === p.plain) return REMARKS[found ? "dull" : "plain"][nth % REMARKS.plain.length]!;
   if (!p.slip) return p.oo!;
   const { nobody } = SLIPS[p.slip];
@@ -314,22 +353,25 @@ export interface Framed {
 }
 
 /**
- * What the two of them will still laugh about tomorrow: a lie in somebody's own words, one that got by if
- * there is one; or else a true story that got burned. Of two, the one by whoever hasn't got the crown.
+ * What the two of them will still laugh about tomorrow, the best of it first: every lie in somebody's own
+ * words, and the true stories that got burned. One that got by goes before one that didn't, and of two,
+ * the one by whoever hasn't got the crown. But when that was settled before the last turn, the last one
+ * comes first of all: there was nothing else left to win with it, and that's what it was told for.
  */
-export function framed(turns: readonly PassTurn[], lies: readonly (Lie | null)[], told: readonly Told[]): Framed | null {
+export function framed(turns: readonly PassTurn[], lies: readonly (Lie | null)[], told: readonly Told[]): Framed[] {
   const [a, b] = scores(2, told).map((s) => s.points) as [number, number];
   const lost: Seat | null = a === b ? null : a < b ? 0 : 1;
-  let best: (Framed & { worth: number }) | null = null;
-  turns.forEach((turn, i) => {
-    const lie = lies[i];
-    if (lie === undefined || !told[i]) return;
-    const sold = told[i]!.fell.length > 0;
-    if (lie ? !lie.own : !sold) return;
-    const worth = (sold ? (lie ? 8 : 4) : 0) + (turn.liar === lost ? 2 : 0) + i / turns.length;
-    if (!best || worth > best.worth) best = { turn, lie, sold, worth };
-  });
-  return best;
+  const famous = crownedEarly(turns, told) === null ? null : TURNS - 1;
+  return turns
+    .flatMap((turn, i) => {
+      const lie = lies[i];
+      if (lie === undefined || !told[i]) return [];
+      const sold = told[i]!.fell.length > 0;
+      if (lie ? !lie.own : !sold) return [];
+      return [{ turn, lie, sold, worth: (i === famous ? 16 : 0) + (sold ? (lie ? 8 : 4) : 0) + (turn.liar === lost ? 2 : 0) + i / turns.length }];
+    })
+    .sort((x, y) => y.worth - x.worth)
+    .map(({ turn, lie, sold }) => ({ turn, lie, sold }));
 }
 
 /** Who told it, and what came of that. */

@@ -4,7 +4,7 @@ import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import { mended } from "../../lib/troolies/fib";
 import { SHOT, lineWidth, printSize, shotHeight, wordWidth, type Layout } from "../../lib/troolies/layout";
-import { fitted, type LookId } from "../../lib/troolies/looks";
+import { besideOf, fitted, type LookId } from "../../lib/troolies/looks";
 import { unstranded } from "../../lib/troolies/quotes";
 import { commas } from "../../lib/troolies/share";
 import { TRICKS } from "../../lib/troolies/tricks";
@@ -223,18 +223,20 @@ export function Reveal({
     );
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // (Words that need more lines than there's room for, with larger text say, push the glass down rather than run onto it.)
+  // (Words that need more lines than there's room for, with larger text say, push the glass down rather than run onto it, or under Oo's own on its edge.)
   const [headed, setHeaded] = useState(0);
-  const headH = Math.max(l.small ? 88 : 114, headed + 6);
+  const headH = Math.max(l.small ? 88 : 114, headed + (says && l.small ? 18 : 6));
   const top = l.route + (l.small ? 10 : 18);
   const color = ok ? WON : LOST;
   const glass = ok ? GLASS.won : GLASS.lost;
-  const size = Math.min(l.small ? 42 : 54, (l.cw - 146) / wordWidth(stamp));
   const eye = l.small ? 46 : 56;
   const fit = fitted(eye, Math.max(upOf(came), ...won.map(upOf)), l.small ? 24 : 42);
+  // (What sticks out beside Oo's eyes, a helmet or a planet's rings, needs room there, too.)
+  const beside = Math.max(besideOf(came), ...won.map(besideOf)) * fit.eye;
+  const size = Math.min(l.small ? 42 : 54, (l.cw - 146 - beside) / wordWidth(stamp));
   const paneTop = top + headH + (l.small ? 6 : 12);
-  // (Beside words that reach further down, on two lines say, Oo's own come up lower, or they'd be over the points at the end of them.)
-  const low = Math.max(0, (headH + headed) / 2 - ((headH - eye) / 2 + fit.down + fit.eye + 15));
+  // (Oo's own words sit on the glass's top edge, halfway in and halfway out, like the plate for a new look: clear of whatever's beside Oo, and of what hangs down under it.)
+  const low = paneTop - 13 - (top + (headH - eye) / 2 + fit.down + fit.eye + 15);
   const paneW = l.cw - 36;
   const w = paneW - 2 * RIM;
   const most = l.next.y - paneTop - (l.small ? 14 : 22) - 2 * RIM;
@@ -307,7 +309,7 @@ export function Reveal({
   return (
     <View style={StyleSheet.absoluteFill} {...flick.panHandlers}>
       <View pointerEvents="box-none" style={{ position: "absolute", zIndex: 1, left: l.left + 20, width: l.cw - 40, top, height: headH, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <View pointerEvents="none" onLayout={(e) => setHeaded(Math.round(e.nativeEvent.layout.height))} style={{ flexShrink: 1 }}>
+        <View pointerEvents="none" onLayout={(e) => setHeaded(Math.round(e.nativeEvent.layout.height))} style={{ flexShrink: 1, marginRight: 6 + beside }}>
           <Animated.View style={[{ alignSelf: "flex-start" }, shift.stamp]}>
             <BigType text={stamp} size={size} color={color} />
           </Animated.View>
@@ -363,7 +365,7 @@ export function Reveal({
               {about ? (
                 <View pointerEvents="none" onLayout={(e) => setAboutH(e.nativeEvent.layout.height)} style={styles.about}>
                   <View style={[StyleSheet.absoluteFill, styles.shade]} />
-                  <View style={[styles.aboutRow, { paddingHorizontal: pad, paddingTop: put ? 18 : 13 }]}>
+                  <View style={[styles.aboutRow, { paddingHorizontal: pad, paddingTop: put || says ? 19 : 13 }]}>
                     {about.troo === undefined ? null : <TruthMark troo={about.troo} size={19} />}
                     {/* (Read out, a word that's struck through would only be in the way.) */}
                     <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityLabel={about.parts && mended(about.parts)} style={[styles.aboutText, line(words.said, 1.3)]}>

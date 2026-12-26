@@ -67,8 +67,8 @@ export function LastLap({ l, still, hats, all, onLap, onCrown, onLeave }: { l: L
 /** Why it's not everybody with that many points who has the crown. */
 const LEVEL = ["Level on points. The better liar gets it.", "Level on points. The better liars get it."] as const;
 
-/** How far up a crown goes on somebody's hat (in shares of an eye): it hangs over a propeller, or that couldn't be seen. */
-const perch = (id: Hat["id"]) => upOf(id) + (id === "beanie" ? 0.17 : 0);
+/** How far up a crown goes on somebody's hat (in shares of an eye): it hangs over a propeller, or that couldn't be seen; and it sits on a helmet, not on its antenna. */
+const perch = (id: Hat["id"]) => (id === "helmet" ? 0.3 : upOf(id) + (id === "beanie" ? 0.17 : 0));
 
 /** How it's told who won (ms): when the first place is told, how long from one to the next (with few of you, and with many), and the breath held before the crown comes down. */
 const REVEAL = { from: 650, few: 720, many: 430, breath: 900, dropMs: 460 };
@@ -78,7 +78,7 @@ const REVEAL = { from: 650, few: 720, many: 430, breath: 900, dropMs: 460 };
  * stage; and then it comes down on whoever has the most, with a word on the biggest liar and on whoever
  * believes everything.
  */
-export function Crowned({ l, still, hats, all, foot, onAgain, onHome }: { l: Layout; still: boolean; hats: readonly Hat[]; all: readonly Score[]; /** Something to remember it by, in the room that's left over the buttons (`top` and `height`, in points). */ foot?: (top: number, height: number) => ReactNode; onAgain(): void; onHome(): void }) {
+export function Crowned({ l, still, hats, all, two = false, foot, onAgain, onHome }: { l: Layout; still: boolean; hats: readonly Hat[]; all: readonly Score[]; /** It was only the two of them, who don't fool a whole table: their points say it all. */ two?: boolean; /** Something to remember it by, in the room that's left over the buttons (`top` and `height`, in points). */ foot?: (top: number, height: number) => ReactNode; onAgain(): void; onHome(): void }) {
   const loaded = useSciFi();
   const later = useLater();
   const s = l.small;
@@ -206,7 +206,7 @@ export function Crowned({ l, still, hats, all, foot, onAgain, onHome }: { l: Lay
           // (Its place is kept, empty, until it's told: from the last one up.)
           if (place < hats.length - shown) return <View key={hat.id} style={[styles.card, { width: w, height: rowH, opacity: 0.45, borderColor: withAlpha(N.hue.sky, 0.3) }]} />;
           const card = (
-            <View accessible accessibilityLabel={`${Called(hat)}: ${me.points} points, fooled ${me.fooled}, fell for ${me.fell || "none"}`} style={[styles.card, { width: w, height: rowH, borderColor: withAlpha(top1 ? GOLD : N.hue.sky, top1 ? 0.9 : 0.35) }]}>
+            <View accessible accessibilityLabel={`${Called(hat)}: ${me.points} ${me.points === 1 ? "point" : "points"}${two ? "" : `, fooled ${me.fooled}, fell for ${me.fell || "none"}`}`} style={[styles.card, { width: w, height: rowH, borderColor: withAlpha(top1 ? GOLD : N.hue.sky, top1 ? 0.9 : 0.35) }]}>
               {oo ? (
                 <View style={{ width: ooWidth(oo), height: oo, alignItems: "center", paddingTop: fit.down }}>
                   <Oo size={fit.eye} still thick={false} wear={hat.id} />
@@ -216,9 +216,11 @@ export function Crowned({ l, still, hats, all, foot, onAgain, onHome }: { l: Lay
                 <Text allowFontScaling={false} numberOfLines={1} style={{ color: "#ffffff", fontSize: nameIn, lineHeight: 18, fontWeight: "800" }}>
                   {hat.name}
                 </Text>
-                <Text allowFontScaling={false} numberOfLines={1} style={{ color: N.text2, fontSize: 12, fontWeight: "600" }}>
-                  {`fooled ${me.fooled}`}
-                </Text>
+                {two ? null : (
+                  <Text allowFontScaling={false} numberOfLines={1} style={{ color: N.text2, fontSize: 12, fontWeight: "600" }}>
+                    {`fooled ${me.fooled}`}
+                  </Text>
+                )}
               </View>
               <Text allowFontScaling={false} style={{ color: top1 ? GOLD : "#ffffff", fontSize: 23, lineHeight: 28, fontWeight: "900" }}>
                 {me.points}

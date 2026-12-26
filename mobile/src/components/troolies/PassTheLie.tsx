@@ -1,23 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
-import { withAlpha } from "../../lib/glass";
+import { mix, withAlpha } from "../../lib/glass";
 import { useKeepAwake } from "../../lib/keepAwake";
 import { holdNotice } from "../../lib/newReviews";
+import { echoed } from "../../lib/troolies/bend";
 import { lineWidth, linesSize, wordWidth, type Layout } from "../../lib/troolies/layout";
-import { TURNS, asCaught, framed, goesOn, howItWent, nextHat, other, remark, twoHats, wentAs, worthOf, type Lie, type PassTurn, type Seat } from "../../lib/troolies/pass";
-import { Called, hatsOn, scores, type Hat, type Told } from "../../lib/troolies/table";
-import type { Claim } from "../../lib/troolies/types";
+import { TURNS, asCaught, crownedEarly, framed, goesOn, grilled, howItWent, nextHat, other, remark, twoHats, unsaid, wentAs, worthOf, type Lie, type PassTurn, type Seat } from "../../lib/troolies/pass";
+import { Called, called, hatsOn, scores, type Hat, type Told } from "../../lib/troolies/table";
+import type { Claim, Part } from "../../lib/troolies/types";
 import { BigType } from "./BigType";
 import { feel } from "./feel";
 import { GlassButton } from "./Glass";
 import { Close } from "./Hud";
-import { GOLD, KIND_COLOR, LIE, N, glassOf, sciFi, useGrown } from "./look";
+import { GOLD, KIND_COLOR, LIE, MAX_TEXT, N, glassOf, sciFi, useGrown } from "./look";
 import { Stage } from "./Looks";
 import { from01, useArrive, useFloat } from "./motion";
 import { Oo, OoDressing, hangOf, ooWidth, upOf } from "./Oo";
 import { Pass } from "./Pass";
-import { Frame } from "./PassFrame";
+import { Frames } from "./PassFrame";
 import { Bending, Finding } from "./PassTurn";
 import { useWantPhotos } from "./photos";
 import { Reveal } from "./Reveal";
@@ -88,13 +89,15 @@ export function PassTheLie({ l, still, today, deal, onHeard, onHop, onShake, onH
   const all = scores(2, told);
   const last = !goesOn(at, told);
   const count = at < TURNS ? `TURN ${at + 1} OF ${TURNS}` : "SUDDEN DEATH";
+  // (When the last turn can't change who has won, it's told for the frame: that's where it goes.)
+  const king = at === TURNS - 1 ? crownedEarly(turns, told) : null;
   const cover = { l, still, hats, all, first: !told.length, turn: count, onOver: again ? () => keep(null) : undefined, onLeave: onHome };
 
   switch (step) {
     case "cover": {
       // (The very first time, it's plain.)
       const away = at || before.length ? turn.away.replace("{}", them.name) : `${them.name}, look away.`;
-      const news = at === TURNS ? "Oo tossed a coin: the last lie is yours." : turn.own && !turns[at - 1]?.own ? LAST : null;
+      const news = at === TURNS ? "Oo tossed a coin: the last lie is yours." : king !== null ? `The crown’s ${king === turn.liar ? "yours" : "gone"}. Make this one famous.` : turn.own ? LAST : null;
       return (
         <Pass
           key={`cover${at}`}
@@ -133,8 +136,8 @@ export function PassTheLie({ l, still, today, deal, onHeard, onHop, onShake, onH
           key={`hand${at}`}
           {...cover}
           who={other(turn.liar)}
-          news={!at ? `${Called(liar)} bent one bit of a true story.\nOr didn’t. Your call.` : at === TURNS ? "This one decides it." : turn.own && !turns[at - 1]!.own ? "Last lap. This one counts double." : null}
-          says={{ over: "PASS THE PHONE TO", under: `${Called(liar)} may have lied. Or not.`, go: "THAT’S ME" }}
+          news={!at ? `${Called(liar)} bent one bit of a true story.\nOr didn’t. Your call.` : at === TURNS ? "This one decides it." : king !== null ? "The crown’s settled. This one’s for pride." : turn.own ? "Last lap. This one counts double." : null}
+          says={{ over: "PASS THE PHONE TO", under: grilled(turn.handed, liar), go: "THAT’S ME" }}
           onReady={() => {
             setAgain(false);
             keep({ ...sitting, step: "find" });
@@ -162,6 +165,7 @@ export function PassTheLie({ l, still, today, deal, onHeard, onHop, onShake, onH
       );
     case "story": {
       const found = !told[at]!.fell.length;
+      const more = { title: l.small ? "Lies not told" : `What ${called(liar)} could’ve said`, body: (size: number) => <Unsaid all={unsaid(turn, lie)} size={size} /> };
       return (
         <OoDressing.Provider value={{ on: them.id, won: [] }}>
           <Reveal
@@ -176,7 +180,21 @@ export function PassTheLie({ l, still, today, deal, onHeard, onHop, onShake, onH
             about={{ text: turn.story.say, parts: asCaught(turn.story.parts, lie) }}
             oo={remark(turn, lie, found, at)}
             party
-            next={last || at + 1 === TURNS ? "WHO WON?" : "MY TURN TO LIE"}
+            // (On a small iPhone it's folded away under its title: the picture is what they came for.)
+            more={l.small ? more : undefined}
+            extra={
+              l.small
+                ? undefined
+                : (size) => (
+                    <View style={{ marginTop: 9 }}>
+                      <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.could}>
+                        {more.title}
+                      </Text>
+                      {more.body(size)}
+                    </View>
+                  )
+            }
+            next={last || at + 1 === TURNS ? "AND THE WINNER IS…" : "MY TURN TO LIE"}
             // (Not at once: a tap for the sentence isn't one for this.)
             onNext={() => {
               if (Date.now() - opened.current < 900) return false;
@@ -190,16 +208,30 @@ export function PassTheLie({ l, still, today, deal, onHeard, onHop, onShake, onH
       );
     }
     case "end": {
-      const best = framed(turns, lies, told);
+      const frames = framed(turns, lies, told);
       // (The other one lies first next time, unless they'd rather not; and there are other hats.)
       const over = () => {
         seats = [hats[1], hats[0]];
         keep(null);
         onHop(1.2);
       };
-      return <Crowned l={l} still={still} hats={hats} all={all} foot={best ? (y, h) => <Frame l={l} still={still} y={y} h={h} what={best} hats={hats} /> : undefined} onAgain={over} onHome={onHome} />;
+      return <Crowned l={l} still={still} hats={hats} all={all} two foot={frames.length ? (y, h) => <Frames l={l} still={still} y={y} h={h} all={frames} hats={hats} /> : undefined} onAgain={over} onHome={onHome} />;
     }
   }
+}
+
+/** Oo's lies that weren't told, as Oo takes them: "NACHOS? Finally, an AI I understand." */
+function Unsaid({ all, size }: { all: readonly Part[]; size: number }) {
+  return (
+    <View style={{ gap: 3, marginTop: 3 }}>
+      {all.map((p) => (
+        <Text key={p.fib} maxFontSizeMultiplier={MAX_TEXT} style={{ color: "#ffffff", fontWeight: "600", fontSize: size, lineHeight: size * 1.36 }}>
+          <Text style={{ color: mix(LIE, "#ffffff", 0.3), fontWeight: "900" }}>{echoed(p.fib!, false)} </Text>
+          {p.oo}
+        </Text>
+      ))}
+    </View>
+  );
 }
 
 /** Who's playing: two hats, face to face. Tap one for the next, or have them trade places: the one on the left lies first. */
@@ -222,6 +254,8 @@ function Start({ l, still, all, onStart, onLeave }: { l: Layout; still: boolean;
   // Each has an eye on the other.
   const [looks] = useState(() => [new Animated.Value(0.75), new Animated.Value(-0.75)] as const);
   const title = `${hats[0].name.toUpperCase()} LIES FIRST`;
+  // (Their names are level, whatever hangs down under one of them.)
+  const hang = Math.max(...hats.map((h) => hangOf(h.id)));
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Close l={l} label="Back to the start" onPress={onLeave} />
@@ -257,7 +291,7 @@ function Start({ l, still, all, onStart, onLeave }: { l: Layout; still: boolean;
                   <Oo size={eye} still={still} wear={hat.id} mood={seat ? "calm" : "wink"} look={{ x: looks[seat], y: ZERO }} />
                 </Pop>
               </Animated.View>
-              <Text allowFontScaling={false} numberOfLines={1} style={{ color: "#ffffff", fontSize: Math.min(s ? 17 : 19, (w - 4) / lineWidth(Called(hat))), fontWeight: "800", marginTop: eye * (0.42 + hangOf(hat.id)) + 6 }}>
+              <Text allowFontScaling={false} numberOfLines={1} style={{ color: "#ffffff", fontSize: Math.min(s ? 17 : 19, (w - 4) / lineWidth(Called(hat))), fontWeight: "800", marginTop: eye * (0.42 + hang) + 6 }}>
                 {Called(hat)}
               </Text>
             </Pressable>
@@ -292,8 +326,8 @@ function Start({ l, still, all, onStart, onLeave }: { l: Layout; still: boolean;
     </View>
   );
 }
-/** The whole game, in two lines; and what's new on the last lap. */
-const RULES = "Bend one bit of a true story. Or don’t.\nSold: 2 points. Busted: 1 for them.";
+/** The whole game, in three lines; and what's new on the last lap. */
+const RULES = "Bend one bit of a true story. Or don’t.\nSold: 2 points. Busted: 1 for them.\nThe last lap counts double.";
 const LAST = "Last lap: your own lie or none, for double.";
 const ZERO = new Animated.Value(0.1);
 /** The button between them (points). */
@@ -301,6 +335,7 @@ const SWAP = 38;
 
 const styles = StyleSheet.create({
   quiet: { color: N.text2, fontSize: 15.5, lineHeight: 21, fontWeight: "600", textAlign: "center" },
+  could: { color: mix(N.hue.violet, "#ffffff", 0.45), fontSize: 15, fontWeight: "700" },
   swap: { width: SWAP, height: SWAP, borderRadius: SWAP / 2, borderWidth: 1.3, borderColor: withAlpha(N.accent, 0.7), backgroundColor: glassOf(N.accent, 0.16), alignItems: "center", justifyContent: "center" },
   arrows: { color: "#ffffff", fontSize: 19, lineHeight: 24, fontWeight: "800", textAlign: "center" },
 });

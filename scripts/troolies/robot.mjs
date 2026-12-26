@@ -491,7 +491,7 @@ async function passTheLie() {
   };
   // The three bits, by what they say.
   const bits = async (but) => (await page.getByRole("button").evaluateAll((all) => all.map((x) => x.getAttribute("aria-label")).filter(Boolean))).filter((x) => !but.test(x)).slice(-3);
-  const OTHERS = /^(Leave|PASS IT ON|BURN IT|Play Troolies|Look ahead)/;
+  const OTHERS = /^(Leave|Write|Change|PASS IT ON|BURN IT|Play Troolies|Look ahead)/;
   for (const [turn, [lie, guess, came]] of PASSED.entries()) {
     if (turn === 6 && !(await until((t) => /NOBODY WON\. YET\./.test(t)))) throw new Error("nothing settles a tie");
     await go("NOBODY’S LOOKING");
@@ -500,7 +500,12 @@ async function passTheLie() {
     await shot("pass-bend");
     const at = turn % 3;
     const so = (await bits(OTHERS))[at];
-    await (lie === "none" ? press("Leave it all true") : tap(so));
+    // (In their own words, before the last lap: the pen comes out first, and then the bit to write over.)
+    if (lie === "own" && turn < 4) {
+      await tap("Write my own lie");
+      await wait(500);
+    }
+    await (lie === "none" ? tap("Leave it all true") : tap(so));
     await wait(600);
     // (A second tap, for the plainer lie behind the joke; where there's none, it's the truth again.)
     if (lie === "plain") {
@@ -510,7 +515,6 @@ async function passTheLie() {
       await wait(600);
     }
     if (lie === "own") {
-      if (turn < 4) await press("Write my own lie");
       const field = page.getByPlaceholder("Your very own lie");
       // (What's so is no lie, and it says so.)
       await field.fill(so);
@@ -534,15 +538,23 @@ async function passTheLie() {
     if (!(await until((t) => t.includes(came)))) throw new Error(`${came} never came`);
     await wait(700);
     await shot("pass-burned");
-    await until((t) => /MY TURN TO LIE|WHO WON\?/.test(t));
+    await until((t) => /MY TURN TO LIE|AND THE WINNER IS…/.test(t));
     await wait(2600);
     await shot("pass-told");
-    await press(turn < 5 ? "MY TURN TO LIE" : "WHO WON?");
+    await press(turn < 5 ? "MY TURN TO LIE" : "AND THE WINNER IS…");
   }
   if (!(await until((t) => /THE CROWN GOES TO/.test(t) && /PLAY AGAIN/.test(t) && /\d POINTS?/.test(t)))) throw new Error("nobody got the crown");
   await wait(2600);
   await shot("pass-crown");
-  if (!/HALL OF SHAME|NICE TRY/.test(await words()) && height > 600) problem("no lie was framed");
+  if (height > 600) {
+    if (!/HALL OF SHAME|NICE TRY/.test(await words())) problem("no lie was framed");
+    // The others hang behind it.
+    const first = await words();
+    await tap("Another one");
+    await wait(900);
+    if ((await words()) === first) problem("there's nothing behind the framed lie");
+    await shot("pass-another");
+  }
   console.log("Pass the Lie:", (await words()).match(/THE CROWN GOES TO.*?(\d+ POINTS?( EACH)?)/)?.[1]);
 }
 

@@ -40,6 +40,10 @@ export interface Look {
   show?: number;
 }
 
+/** How far the wide ones reach out to Oo's left, in shares of an eye's height: whatever stands next to it keeps that far away. */
+const BESIDE: Partial<Record<LookId, number>> = { rings: 0.53, moon: 0.39, helmet: 0.24, lashes: 0.15, specs: 0.1, stache: 0.07, flames: 0.06 };
+export const besideOf = (id: LookId | null): number => (id && BESIDE[id]) || 0;
+
 /** How much of Oo shows as it peeks over something, unless what it wears needs more. */
 export const PEEK = 0.84;
 

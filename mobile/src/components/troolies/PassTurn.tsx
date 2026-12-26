@@ -2,10 +2,10 @@ import { useMemo, useRef, useState, type ComponentRef, type ReactNode, type RefO
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
-import { TILE, bent, fibSize, laidOut, mended, type Bite, type Chunk } from "../../lib/troolies/fib";
+import { TILE, bent, fibSize, heldStill, laidOut, mended, type Bite, type Chunk } from "../../lib/troolies/fib";
 import { lineSize, lineWidth, type Layout } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
-import { LONGEST, SURE, TURNS, asTold, foundOut, grilled, isTrue, neat, roomLeft, trimmed, type Lie, type PassTurn } from "../../lib/troolies/pass";
+import { LONGEST, TURNS, asTold, foundOut, grilled, isTrue, neat, roomLeft, trimmed, type Lie, type PassTurn } from "../../lib/troolies/pass";
 import { called, type Hat } from "../../lib/troolies/table";
 import type { Part } from "../../lib/troolies/types";
 import { Beams } from "./Beams";
@@ -29,9 +29,6 @@ const SIZES = { small: down(25), large: down(31), writing: down(24) };
 const SHOWN = { caught: 300, believed: 620, found: 1900, missed: 2600, touch: 450 };
 /** One bit of the sentence, by its place in it; or none of them: it's all true. */
 type Pick = number | "none";
-/** What to do when there's no lie to hide: it takes far less time than a lie does, and the other one can hear that. And what Oo thinks of a lie of your own. One for each lap. */
-const GUILTY = ["Now look guilty.", "Pretend to type something.", "Now sweat a little.", "Take your time. They’re waiting."] as const;
-const NICE = ["NICE ONE", "OH, GOOD", "WICKED", "THAT’S EVIL"] as const;
 /** The part of the screen a keyboard leaves in sight, on a small iPhone and on the others. */
 const OVER_KEYS = { small: 0.55, large: 0.6 };
 
@@ -93,7 +90,8 @@ function placesFor(l: Layout, hat: Hat, bottom: number) {
  * Whoever's turn it is to lie: a sentence, every word of it true, with three bits on raised tiles. Tap
  * one and there's a lie on it, one of Oo's jokes; tap it again and it's one somebody might believe. Or
  * they write their own (on the last lap there's no other), or leave it all true, and only look as if
- * they'd lied. Then the phone goes to the other one.
+ * they'd lied: both of those are there from the start, and take back whatever was bent. Then the phone
+ * goes to the other one.
  */
 export function Bending({ l, still, hat, them, turn, nth, count, onTold, onLeave }: { l: Layout; still: boolean; hat: Hat; /** Who it's for. */ them: Hat; turn: PassTurn; /** Which turn it is, from 0, and as it's said. */ nth: number; count: string; onTold(lie: Lie | null): void; onLeave(): void }) {
   const [choice, setChoice] = useState<Pick | null>(null);
@@ -103,6 +101,8 @@ export function Bending({ l, still, hat, them, turn, nth, count, onTold, onLeave
   /** Their own lies so far, by the bit, as they typed them. */
   const [own, setOwn] = useState<Readonly<Record<number, string>>>({});
   const [writing, setWriting] = useState<number | null>(null);
+  /** The pen is out, with nothing bent yet: the bit they tap next is one to write over. */
+  const [pen, setPen] = useState(false);
   const armed = useArmed("bend", 700);
   const lookX = useRef(new Animated.Value(0)).current;
   const lookY = useRef(new Animated.Value(0.8)).current;
@@ -113,11 +113,12 @@ export function Bending({ l, still, hat, them, turn, nth, count, onTold, onLeave
   const { eye, ooY, headTop, headH, pad, paneW, roomTop, room } = placesFor(l, hat, l.next.y - (l.small ? 12 : 22) - PILL.h - PILL.gap);
   const fits = useMemo(() => {
     const width = paneW - 2 * pad;
-    // In letters that would do for the longest lie on every tile, so they stay as large whichever is bent; but each tile
-    // only as wide as what's on it: one much too wide for its word looks as if it could give you away.
+    // Laid out, and in letters, that would do for the longest lie on every tile, so nothing runs from under a finger, and
+    // they stay as large, whichever is bent; but each tile is only as wide as what's on it: one much too wide for its word
+    // looks as if it could give you away.
     const long = both.map((p, i): Part => (p.bit ? { text: p.text, bit: true, em: Math.max(...[p.text, p.fib!, ...(only ? [] : [parts[i]!.fib!, p.plain ?? ""])].map(lineWidth)) } : p));
     const size = fibSize(long, width, room - 2 * pad, l.small ? SIZES.small : SIZES.large);
-    const rows = laidOut(asTold(both, bit === null ? null : { bit, text: both[bit]!.fib! }), width, size, false);
+    const rows = heldStill(asTold(both, bit === null ? null : { bit, text: both[bit]!.fib! }), long, width, size);
     return { size, rows, h: Math.max(rows.length, laidOut(long, width, size, true).length) * TILE.lead * size + 2 * pad };
   }, [both, bit, parts, only, paneW, pad, room, l.small]);
   const paneTop = roomTop + Math.max(0, (room - fits.h) * 0.4);
@@ -134,6 +135,7 @@ export function Bending({ l, still, hat, them, turn, nth, count, onTold, onLeave
           setOwn((o) => ({ ...o, [writing]: typed }));
           setChoice(writing);
           setWriting(null);
+          setPen(false);
           feel.stamp();
         }}
         onBack={() => setWriting(null)}
@@ -142,7 +144,7 @@ export function Bending({ l, still, hat, them, turn, nth, count, onTold, onLeave
 
   const tap = (i: number) => {
     feel.tap();
-    if (only && bit !== i) return setWriting(i);
+    if ((only || pen) && bit !== i) return setWriting(i);
     const again = bit === i && !plain && own[i] === undefined && parts[i]!.plain !== undefined;
     const back = bit === i && !again;
     setPlain(again);
@@ -156,15 +158,16 @@ export function Bending({ l, still, hat, them, turn, nth, count, onTold, onLeave
   const written = bit !== null && own[bit] !== undefined;
   /** It's one of Oo's jokes, and there's a better lie behind it. */
   const joke = bit !== null && !written && !plain && parts[bit]!.plain !== undefined;
-  const lap = Math.floor(nth / 2);
   const head =
     choice === "none"
-      ? { text: "NOT ONE LIE", under: GUILTY[lap % GUILTY.length]!, color: TROO }
+      ? { text: "NOT ONE LIE", under: turn.guilty, color: TROO }
       : bit !== null
-        ? { text: written ? NICE[lap % NICE.length]! : joke ? "BOLD MOVE" : "SNEAKY", under: joke ? "Tap it again for a sneakier one." : turn.coach, color: LIE }
+        ? { text: written ? turn.nice : joke ? "BOLD MOVE" : "SNEAKY", under: joke ? "Tap it again for a sneakier one." : turn.coach, color: LIE }
         : only
           ? { text: "YOUR OWN WORDS", under: "Tap a bit and write a lie. Or don’t.", color: COLOR }
-          : { text: "IT’S ALL TRUE", under: "Bend one bit. Or don’t.", color: COLOR };
+          : pen
+            ? { text: "YOUR OWN WORDS", under: "Tap the bit you’d like to write over.", color: COLOR }
+            : { text: "IT’S ALL TRUE", under: "Bend one bit. Or don’t.", color: COLOR };
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Close l={l} label="Leave the round" onPress={onLeave} />
@@ -183,49 +186,87 @@ export function Bending({ l, still, hat, them, turn, nth, count, onTold, onLeave
           dim={words}
           tile={(b) => {
             const [is, { text, fib }] = [b.bit === bit, both[b.bit]!];
-            return <FibTile key={`bit${b.bit}${b.split ?? ""}`} bite={b} whole={is ? fib! : text} size={fits.size} state={is ? "bent" : "wait"} nth={parts.slice(0, b.bit).filter((p) => p.bit).length} still={still} dim={words} late={false} disabled={false} hint={is ? (joke ? `Bends it into ${parts[b.bit]!.plain} instead` : `Puts back ${text}`) : only ? "Writes a lie in its place" : `Bends it into ${fib}`} onPress={() => tap(b.bit)} onTouch={(x) => (still ? undefined : glide(lookX, x, 160).start())} l={{ cx: l.cx, cw: l.cw }} />;
+            return <FibTile key={`bit${b.bit}${b.split ?? ""}`} bite={b} whole={is ? fib! : text} size={fits.size} state={is ? "bent" : "wait"} nth={parts.slice(0, b.bit).filter((p) => p.bit).length} still={still} dim={words} late={false} disabled={false} hint={is ? (joke ? `Bends it into ${parts[b.bit]!.plain} instead` : `Puts back ${text}`) : only || pen ? "Writes a lie in its place" : `Bends it into ${fib}`} onPress={() => tap(b.bit)} onTouch={(x) => (still ? undefined : glide(lookX, x, 160).start())} l={{ cx: l.cx, cw: l.cw }} />;
           }}
         />
       </View>
-      {bit !== null ? (
-        <Pill key="write" l={l} still={still} emoji="✏️" title={written ? "Change my lie" : "Write my own lie"} color={COLOR} top={paneTop + fits.h + PILL.gap} onPress={() => setWriting(bit)} />
-      ) : (
-        <Pill key="stay" l={l} still={still} delay={choice === null ? 620 : 0} emoji="😇" title="Leave it all true" color={TROO} on={choice === "none"} hint="And see whether they look for a lie" top={paneTop + fits.h + PILL.gap} onPress={() => setChoice(choice === "none" ? null : "none")} />
-      )}
+      <Pills
+        l={l}
+        still={still}
+        top={paneTop + fits.h + PILL.gap}
+        all={[
+          {
+            emoji: "😇",
+            title: "Leave it true",
+            label: "Leave it all true",
+            color: TROO,
+            on: choice === "none",
+            hint: "And see whether they look for a lie",
+            onPress: () => {
+              setPen(false);
+              setChoice(choice === "none" ? null : "none");
+            },
+          },
+          // (On the last lap a tap on a bit is all it takes.)
+          ...(only && !written ? [] : [{ emoji: "✏️", title: written ? "Edit my lie" : "My own lie", label: written ? "Change my lie" : "Write my own lie", color: LIE, on: pen, hint: bit === null ? "For the bit you tap next" : undefined, onPress: () => (bit !== null ? setWriting(bit) : (setChoice(null), setPen(!pen))) }]),
+        ]}
+      />
       <Button l={l} still={still} title="PASS IT ON" hint={choice === null ? "Bend a bit of the sentence first" : `Goes to ${called(them)}`} disabled={choice === null || !armed} onPress={() => (choice === "none" ? onTold(null) : bit === null ? undefined : onTold({ bit, text: both[bit]!.fib!, own: written }))} />
     </View>
   );
 }
 
-const PILL = { h: 44, gap: 18 };
-/** A quieter thing to do with the sentence, right under it: to leave it all true, or to say that it is; and once a bit is bent, to tell a better lie than Oo's. */
-function Pill({ l, still, delay = 0, emoji, title, color, on, hint, disabled, top, onPress }: { l: Layout; still: boolean; delay?: number; emoji: string; title: string; color: string; /** It's what they've settled on. */ on?: boolean; hint?: string; disabled?: boolean; top: number; onPress(): void }) {
+const PILL = { h: 44, gap: 18, apart: 10 };
+/** A quieter thing to do with the sentence. */
+interface Quiet {
+  emoji: string;
+  title: string;
+  /** In more words, for VoiceOver. */
+  label?: string;
+  color: string;
+  /** It's what they've settled on. */
+  on?: boolean;
+  hint?: string;
+  disabled?: boolean;
+  onPress(): void;
+}
+/** One or two of them side by side, right under the sentence: to leave it all true, or to say that it is; and to tell a better lie than Oo's. */
+function Pills({ l, still, top, all }: { l: Layout; still: boolean; top: number; all: readonly Quiet[] }) {
+  const grown = useGrown(1.15);
+  const two = all.length > 1;
+  const [side, between, emoji] = two ? [l.small ? 12 : 15, 7, 18] : [20, 9, 19];
+  const words = all.reduce((n, x) => n + lineWidth(x.title), 0);
+  const size = Math.min(two ? 16 : 16.5, (l.cw - 24 - (all.length - 1) * PILL.apart - all.length * (2 * side + between + emoji * 1.25)) / words / grown);
   return (
-    <Up still={still} delay={delay} style={{ left: l.left, width: l.cw, top, alignItems: "center" }}>
-      <Pressable
-        onPress={() => {
-          feel.tap();
-          onPress();
-        }}
-        disabled={disabled}
-        accessibilityRole="button"
-        accessibilityHint={hint}
-        accessibilityState={{ disabled, selected: on }}
-        style={({ pressed }) => [styles.pill, { height: PILL.h, borderColor: on ? "#ffffff" : withAlpha(color, 0.85), backgroundColor: withAlpha(glassOf(color, on ? 0.44 : 0.2), 0.94), boxShadow: `0px 0px ${on ? 18 : 0}px ${withAlpha(color, on ? 0.6 : 0)}`, transform: [{ scale: pressed ? 0.96 : 1 }] }]}
-      >
-        <Text accessible={false} allowFontScaling={false} style={{ fontSize: 19 }}>
-          {emoji}
-        </Text>
-        <Text maxFontSizeMultiplier={1.15} style={styles.pillWord}>
-          {title}
-        </Text>
-      </Pressable>
+    <Up still={still} delay={620} style={{ left: l.left, width: l.cw, top, flexDirection: "row", justifyContent: "center", gap: PILL.apart }}>
+      {all.map(({ emoji: picture, title, label, color, on, hint, disabled, onPress }, i) => (
+        <Pressable
+          key={i}
+          onPress={() => {
+            feel.tap();
+            onPress();
+          }}
+          disabled={disabled}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityHint={hint}
+          accessibilityState={{ disabled, selected: on }}
+          style={({ pressed }) => [styles.pill, { height: PILL.h, paddingHorizontal: side, gap: between, borderColor: on ? "#ffffff" : withAlpha(color, 0.85), backgroundColor: withAlpha(glassOf(color, on ? 0.44 : 0.2), 0.94), boxShadow: `0px 0px ${on ? 18 : 0}px ${withAlpha(color, on ? 0.6 : 0)}`, transform: [{ scale: pressed ? 0.96 : 1 }] }]}
+        >
+          <Text accessible={false} allowFontScaling={false} style={{ fontSize: emoji }}>
+            {picture}
+          </Text>
+          <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[styles.pillWord, { fontSize: size }]}>
+            {title}
+          </Text>
+        </Pressable>
+      ))}
     </Up>
   );
 }
 
 /** Something that comes up into its place. */
-function Up({ still, delay = 0, style, children }: { still: boolean; delay?: number; style: { left: number; width: number; top: number; alignItems?: "center" }; children: ReactNode }) {
+function Up({ still, delay = 0, style, children }: { still: boolean; delay?: number; style: { left: number; width: number; top: number; flexDirection?: "row"; justifyContent?: "center"; gap?: number }; children: ReactNode }) {
   const v = useArrive(still, delay, 420);
   return <Animated.View style={[{ position: "absolute", opacity: v, transform: [{ translateY: from01(v, 18, 0) }] }, style]}>{children}</Animated.View>;
 }
@@ -438,7 +479,7 @@ export function Finding({ l, still, hat, liar, turn, nth, lie, count, onBurned, 
     found === null
       ? picked === null
         ? { text: "ONE LIE, OR NONE", under: grilled(turn.grill, liar), color: COLOR }
-        : { text: "YOU SURE?", under: grilled(SURE[nth % SURE.length]!, liar), color: picked === "none" ? TROO : LIE }
+        : { text: "YOU SURE?", under: grilled(turn.sure, liar), color: picked === "none" ? TROO : LIE }
       : !lie
         ? { text: found ? "ALL TRUE" : "IT WAS ALL TRUE", under: found ? "Every word of it." : "Not one lie in there.", color: found ? GOLD : TROO }
         : found
@@ -477,7 +518,7 @@ export function Finding({ l, still, hat, liar, turn, nth, lie, count, onBurned, 
           }}
         />
       </View>
-      {found === null ? <Pill l={l} still={still} delay={620} emoji="😇" title="It’s all true" color={TROO} on={picked === "none"} hint="Says there’s no lie in it" disabled={beat !== "look"} top={paneTop + fits.h + PILL.gap} onPress={() => setPicked(picked === "none" ? null : "none")} /> : null}
+      {found === null ? <Pills l={l} still={still} top={paneTop + fits.h + PILL.gap} all={[{ emoji: "😇", title: "It’s all true", color: TROO, on: picked === "none", hint: "Says there’s no lie in it", disabled: beat !== "look", onPress: () => setPicked(picked === "none" ? null : "none") }]} /> : null}
       {found === null ? <Button key={picked === "none" ? "believe" : "burn"} l={l} still={still || picked !== null} title={picked === "none" ? "I BELIEVE YOU" : "BURN IT"} color={picked === "none" ? TROO : LIE} hint={picked === null ? "Pick the bit you don’t believe first" : picked === "none" ? "Says there’s no lie in it" : "Says that bit is the lie"} disabled={picked === null || !armed || beat !== "look"} onPress={burn} /> : null}
       {spot && beat !== "look" && picked !== "none" ? <Beams from={eyes} to={spot} color={found === false ? TROO : N.accent} still={still} /> : null}
       {found !== null ? <Pressable accessible={false} onPress={() => (Date.now() - hitAt.current > SHOWN.touch ? go() : undefined)} style={StyleSheet.absoluteFill} /> : null}
@@ -493,8 +534,8 @@ const styles = StyleSheet.create({
   chunk: { flexDirection: "row", alignItems: "center" },
   word: { color: "#ffffff", fontWeight: "800" },
   count: { position: "absolute", color: N.text2, fontSize: 12, lineHeight: 16, textAlign: "right" },
-  pill: { flexDirection: "row", alignItems: "center", gap: 9, borderRadius: 22, borderWidth: 1.4, paddingHorizontal: 20 },
-  pillWord: { color: "#ffffff", fontSize: 16.5, fontWeight: "800" },
+  pill: { flexDirection: "row", alignItems: "center", borderRadius: 22, borderWidth: 1.4 },
+  pillWord: { color: "#ffffff", fontWeight: "800" },
   title: { color: mix(COLOR, "#ffffff", 0.35), fontWeight: "800", textAlign: "center" },
   gap: { alignItems: "center", justifyContent: "center", borderWidth: 1.6 },
   // (In a browser a field has a width of its own that it won't go below, unless it's told.)
