@@ -18,6 +18,9 @@ export const SCORE = {
   /** Smells Fishy: this much less for each wrong tap. */
   fishy: 200,
   fishyOff: 50,
+  /** Tall Tale: every lie in it caught, or nothing doubted that had none; this much less for a true line called a lie. */
+  tale: 200,
+  taleOff: 50,
   /** Chicken or Egg: one of two, like a Troo or Lie. */
   eggs: 100,
   /** Time Warp: the most for being close, and for the exact year. */
@@ -89,6 +92,8 @@ export const fibPoints = (tap: 1 | 2): number => SCORE.fib / tap;
 
 /** What a post's three fishy bits pay, with so many wrong taps on the way. */
 export const fishyPoints = (wrong: number): number => SCORE.fishy - SCORE.fishyOff * wrong;
+/** What a Tall Tale pays, with so many of its true lines called a lie on the way. */
+export const talePoints = (wolf: number): number => SCORE.tale - SCORE.taleOff * wolf;
 
 /** One answer on a flight. */
 export interface Mark {
@@ -99,7 +104,7 @@ export interface Mark {
   points: number;
   /** For The Big One, how many of its three questions were right. */
   hits?: number;
-  /** For Time Warp, how many years off. For Ballpark, 0 on the nose, or else which shot it was (1 or 2). For Fix the Fib, which tap it was. For Smells Fishy, how many wrong ones there were. */
+  /** For Time Warp, how many years off. For Ballpark, 0 on the nose, or else which shot it was (1 or 2). For Fix the Fib, which tap it was. For Smells Fishy, how many wrong ones there were. For Tall Tale, how many of its lines you took for what they weren't. */
   off?: number;
   /** A gold star was on it. */
   gold?: boolean;

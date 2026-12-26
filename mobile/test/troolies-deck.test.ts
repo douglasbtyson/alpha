@@ -211,9 +211,9 @@ describe("the flights the built-in stories make", () => {
     expect(a!.sounds!).toBeGreaterThan(50);
     expect(b!.sounds!).toBeLessThan(50);
     expect(c!.sounds!).toBeLessThan(20);
-    // The day's own flight never brings one of them back the same week.
+    // The day's own flight never brings one of them back the same week. (Oo may tell its own tale of the Big One, weeks later.)
     const met = Object.fromEntries(f.map((s) => [s.id, { n: 1, ok: 1, last: FIRST_DAY }]));
-    for (let n = 1; n < 28; n++) expect(dailyFlight(BUILT_IN, addDays(FIRST_DAY, n), null, met).filter((s) => met[s.id])).toEqual([]);
+    for (let n = 1; n < 28; n++) expect(dailyFlight(BUILT_IN, addDays(FIRST_DAY, n), null, met).filter((s) => met[s.id] && s.kind !== "tale")).toEqual([]);
   });
   it("is all about the season on Christmas Eve", () => {
     const eve = days[0]!;

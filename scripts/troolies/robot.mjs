@@ -9,7 +9,8 @@
  * `--right` is the share of stops it gets right. `--day` plays as if it were that day, by someone who
  * has flown for twelve days before (`--flown`: or for how many), so the day's planet has its own rule and route, Oo has tips to give, and
  * there's a Chicken or Egg and mostly a Fix the Fib, or on a Friday a Your Turn to Lie, and on Sunday, Tuesday and Thursday a
- * Smells Fishy (without it, it's someone's very first flight).
+ * Smells Fishy (without it, it's someone's very first flight). From `--flown=14` on they've met a few Big Ones too, so on
+ * Monday, Wednesday and Saturday there's a Tall Tale.
  * `--flights` more than one goes on with Free Flights, `--table` plays Lie to the Table after them, with that many people, `--pass` Pass the Lie, for two, and `--faceoff` a Face-Off, with two hands. `--text` grows its text, as an
  * iPhone set to larger text does (the game lets it grow by a quarter at most). `--still` turns Reduce Motion on,
  * and the pictures go in <folder>/shots. It needs Playwright and its browser (Claude Code's cloud sessions have both;
@@ -46,6 +47,10 @@ const bends = deck.claims
     const bits = s.fib.bend.match(/\[[^\]]*\]/g).map((x) => x.slice(1, -1).split("|"));
     return { ...s, bits: bits.map(([_lie, so]) => so), by: bits.findIndex(([_lie, _so, said]) => /^[a-z]+: /.test(said)) };
   });
+// Each Tall Tale's lines, as they're told when they're so and when they're not.
+const tales = deck.bosses
+  .filter((s) => s.tale)
+  .map((s) => ({ ...s, lines: s.tale.lines.map(({ say }) => ({ so: say.replace(/\[([^|\]]*)\|([^\]]*)\]/, "$2"), lie: say.includes("|") ? say.replace(/\[([^|\]]*)\|([^\]]*)\]/, "$1") : null })) }));
 // The bits of each Smells Fishy's post, by what VoiceOver calls them, and which ones give it away.
 const posts = Object.entries(read("posts")).map(([id, p]) => ({
   ...deck.claims.find((s) => s.id === id),
@@ -66,7 +71,7 @@ mkdirSync(shots, { recursive: true });
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: process.argv.includes("--still") ? "reduce" : "no-preference" });
 if (day)
-  await context.addInitScript(([today, flown]) => {
+  await context.addInitScript(([today, flown, heard]) => {
     const Real = Date;
     const ahead = Real.parse(`${today}T12:00:00`) - Real.now();
     globalThis.Date = class extends Real {
@@ -77,9 +82,11 @@ if (day)
         return Real.now() + ahead;
       }
     };
-    const before = new Real(Real.parse(`${today}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
-    localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, days: { [before]: { score: 2100, lit: 2, grid: "🟢⚫" } }, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 0, rushRight: 0 }, flights: flown, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
-  }, [day, before]);
+    const ago = (days) => new Real(Real.parse(`${today}T12:00:00Z`) - days * 864e5).toISOString().slice(0, 10);
+    const before = ago(1);
+    const met = Object.fromEntries(flown < 14 ? [] : heard.map((id) => [id, { n: 1, ok: 1, last: ago(12) }]));
+    localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, met, days: { [before]: { score: 2100, lit: 2, grid: "🟢⚫" } }, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 0, rushRight: 0 }, flights: flown, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
+  }, [day, before, tales.slice(0, 5).map((s) => s.id)]);
 const page = await context.newPage();
 const fingers = await context.newCDPSession(page);
 let problems = 0;
@@ -170,6 +177,7 @@ function onScreen(text) {
     ["bend", find(bends, (s) => ["YOUR TURN TO LIE", ...s.bits])],
     ["eggs", find(deck.eggs, (s) => ["WHICH CAME FIRST?", plate(s.first.name), plate(s.then.name)])],
     ["fishy", find(posts, (s) => ["SMELLS FISHY", s.rumor])],
+    ["tale", find(tales, (s) => ["TALL TALE", s.tale.opens])],
     ["claim", find(claims, (s) => [s.say])],
     ["boss", find(deck.bosses, (s) => [s.title, s.intro, "TAKE IT ON"])],
   ])
@@ -267,6 +275,32 @@ const play = {
     }
     if (!(await until((t) => (wins ? /ALL THREE!/ : /IT’S EVERYWHERE/).test(t), 2000))) throw new Error("it never ended");
     await shot(wins ? "fishy-school" : "fishy-everywhere");
+  },
+  async tale(s) {
+    // Every lie called, and now and then a true line too; or it's all believed; or what's true is called a lie, until Oo has had enough.
+    const button = (name) => page.getByRole("button", { name, exact: true, disabled: false }).last().tap({ force: true, timeout: 9000 });
+    const wins = right();
+    const heckles = !wins && chance(0.5);
+    let doubts = wins ? Number(chance(0.3)) : 0;
+    let wrong = 0;
+    await shot("tale-fire");
+    await button("I’M LISTENING");
+    for (const [i, line] of s.lines.entries()) {
+      const told = await until((t) => (line.lie && t.includes(line.lie) ? "lie" : t.includes(line.so) ? "so" : null));
+      if (!told) throw new Error("the next line never came");
+      const doubt = told === "so" && doubts-- > 0;
+      const call = wins ? told === "lie" || doubt : heckles && told === "so";
+      await wait(300);
+      await shot(i ? "tale-told" : "tale-telling");
+      await button(call ? "LIAR!" : i === s.lines.length - 1 ? "I buy it" : "Go on");
+      if (!call) continue;
+      await wait(500);
+      await shot(told === "lie" ? "tale-caught" : "tale-doubted");
+      // (Twice, and it won't tell the rest.)
+      if (told === "so" && ++wrong === 2) break;
+    }
+    if (!(await until((t) => /GOT BY YOU|EVERY WORD WAS TRUE|NO MORE STORY/.test(t) || DONE.test(t), 9000))) throw new Error("it never ended");
+    await shot(wins ? "tale-won" : heckles ? "tale-quit" : "tale-got-by");
   },
   async eggs(s) {
     const pick = right() ? s.first : s.then;

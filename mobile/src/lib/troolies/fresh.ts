@@ -109,7 +109,7 @@ function sayings(s: Story): { asks: Set<string>; whole: Set<string> } {
   return w;
 }
 
-const asked = (s: Story) => (s.kind === "trio" ? [s.title, ...s.says.map((x) => x.text)].join(" ") : s.kind === "boss" ? `${s.title} ${s.intro}` : s.say);
+const asked = (s: Story) => (s.kind === "trio" ? [s.title, ...s.says.map((x) => x.text)].join(" ") : s.kind === "boss" ? `${s.title} ${s.intro}` : s.kind === "tale" ? `${s.title} ${s.opens}` : s.say);
 
 /**
  * Whether two stories are one: most of what the first asks about is in the second. The server's

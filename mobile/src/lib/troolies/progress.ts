@@ -106,7 +106,7 @@ export function readProgress(text: string | null | undefined): Progress {
   if (!d || typeof d !== "object") return EMPTY;
   const met: Progress["met"] = {};
   for (const [id, m] of Object.entries(d.met ?? {})) {
-    if (m && typeof m === "object") met[id] = { n: num(m.n), ok: Math.min(num(m.ok), num(m.n)), last: DAY.test(String(m.last)) ? m.last : "2026-12-24", ...(DAY.test(String(m.got)) ? { got: m.got } : {}), ...(DAY.test(String(m.won)) ? { won: m.won } : {}), ...(DAY.test(String(m.post)) ? { post: m.post } : {}) };
+    if (m && typeof m === "object") met[id] = { n: num(m.n), ok: Math.min(num(m.ok), num(m.n)), last: DAY.test(String(m.last)) ? m.last : "2026-12-24", ...(DAY.test(String(m.got)) ? { got: m.got } : {}), ...(DAY.test(String(m.won)) ? { won: m.won } : {}), ...(DAY.test(String(m.post)) ? { post: m.post } : {}), ...(DAY.test(String(m.tale)) ? { tale: m.tale } : {}) };
   }
   const days: Progress["days"] = {};
   for (const [day, r] of Object.entries(d.days ?? {})) {
@@ -279,7 +279,7 @@ function withMet(p: Progress, id: string, ok: boolean, day: string, asPost = fal
   const m = p.met[id];
   const won = ok ? undefined : (m?.won ?? (m?.ok ? answeredOn(m) : undefined));
   const post = asPost ? day : m?.post;
-  return { ...p.met, [id]: { n: (m?.n ?? 0) + 1, ok: (m?.ok ?? 0) + (ok ? 1 : 0), last: day, ...(won ? { won } : {}), ...(post ? { post } : {}) } };
+  return { ...p.met, [id]: { n: (m?.n ?? 0) + 1, ok: (m?.ok ?? 0) + (ok ? 1 : 0), last: day, ...(won ? { won } : {}), ...(post ? { post } : {}), ...(m?.tale ? { tale: m.tale } : {}) } };
 }
 
 /** The same for a story you were told without being asked whether it's so. One that had fooled you still has, and still has its rematch coming. */
@@ -288,6 +288,9 @@ function withTold(p: Progress, id: string, day: string, asPost: boolean): Progre
   if (!m?.n || m.ok) return withMet(p, id, true, day, asPost);
   return { ...p.met, [id]: { ...m, got: answeredOn(m), last: day, ...(asPost ? { post: day } : {}) } };
 }
+
+/** Oo has told its tale of a Big One you'd met. That's all that's kept of it: how you did there says nothing about the Big One itself, which comes around as it would have. */
+const withTale = (p: Progress, id: string, day: string): Progress["met"] => ({ ...p.met, [id]: { ...(p.met[id] ?? { n: 0, ok: 0, last: day }), tale: day } });
 
 function withTrick(tricks: Progress["tricks"], story: Story | undefined, ok: boolean): Progress["tricks"] {
   const t = story ? trickOf(story) : null;
@@ -300,8 +303,9 @@ function withTrick(tricks: Progress["tricks"], story: Story | undefined, ok: boo
 export function afterStop(p: Progress, story: Story, ok: boolean, day: string, { off, called }: { off?: number; called?: boolean } = {}): Progress {
   const exacts = p.exacts + (story.kind === "warp" && off === 0 ? 1 : 0);
   const told = story.kind === "bend" || story.kind === "fishy";
-  const weeks = ok && !told && isRematch(p.met[story.id], day) ? evened(p.weeks, day) : p.weeks;
-  return withLooks({ ...p, met: told ? withTold(p, story.id, day, story.kind === "fishy") : withMet(p, story.id, ok, day), tricks: withTrick(p.tricks, story, ok), kept: withKept(p.kept, [story]), exacts, called: p.called + (called ? 1 : 0), weeks }, day);
+  const tale = story.kind === "tale";
+  const weeks = ok && !told && !tale && isRematch(p.met[story.id], day) ? evened(p.weeks, day) : p.weeks;
+  return withLooks({ ...p, met: tale ? withTale(p, story.id, day) : told ? withTold(p, story.id, day, story.kind === "fishy") : withMet(p, story.id, ok, day), tricks: withTrick(p.tricks, story, ok), kept: withKept(p.kept, [story]), exacts, called: p.called + (called ? 1 : 0), weeks }, day);
 }
 
 /** The flight has landed, `today`. The day's flight counts for the streak, on its own day, and only its first landing is kept. */
@@ -381,6 +385,7 @@ export function gridOf(marks: readonly Mark[]): string {
       if (m.kind === "bend") return m.ok ? "🤥" : "⚫";
       if (m.kind === "eggs") return m.ok ? "🐣" : "⚫";
       if (m.kind === "fishy") return m.ok ? "🐟" : "⚫";
+      if (m.kind === "tale") return m.ok ? "🔥" : "⚫";
       if (m.kind === "boss") return m.hits === 3 ? "🌟" : m.ok ? "🟢" : "⚫";
       return m.ok ? (m.gold ? "🟡" : "🟢") : "⚫";
     })

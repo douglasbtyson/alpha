@@ -461,7 +461,7 @@ function Unfold({ still, children }: { still: boolean; children: ReactNode }) {
 }
 
 /** A Fix the Fib's sentence, mended: the fib struck out, and in its place, brighter than the rest, how it really goes. */
-function Mended({ parts, color }: { parts: readonly Part[]; color: string }) {
+export function Mended({ parts, color }: { parts: readonly Part[]; color: string }) {
   return (
     <>
       {parts.map((p, i) =>

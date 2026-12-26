@@ -4,7 +4,7 @@ import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import { told } from "../../lib/troolies/ballpark";
 import { shownAs } from "../../lib/troolies/deck";
-import { fibIn } from "../../lib/troolies/fib";
+import { bent, fibIn } from "../../lib/troolies/fib";
 import { COLUMN } from "../../lib/troolies/layout";
 import { unstranded } from "../../lib/troolies/quotes";
 import { asSentence, headlineOf, type Story } from "../../lib/troolies/types";
@@ -20,6 +20,7 @@ export function verdictOf(s: Story): { text: string; color: string } {
   if (s.kind === "fib") return { text: "Fix the Fib", color: KIND_COLOR.fib };
   if (s.kind === "bend") return { text: "Your Turn to Lie", color: KIND_COLOR.bend };
   if (s.kind === "fishy") return { text: "Smells Fishy", color: KIND_COLOR.fishy };
+  if (s.kind === "tale") return { text: "Tall Tale", color: KIND_COLOR.tale };
   if (s.kind === "eggs") return { text: `${s.first.year} beat ${s.then.year}`, color: GOLD };
   if (s.kind === "warp") return { text: String(s.year), color: GOLD };
   if (s.kind === "guess") return { text: told(s), color: GOLD };
@@ -32,9 +33,10 @@ export function StoryBody({ story: s, bare }: { story: Story; bare?: boolean }) 
   const first = story !== s && story.kind === "claim" ? story : undefined;
   const lie = story.kind === "trio" ? story.says.find((x) => x.lie)?.text : null;
   const fib = story.kind === "fib" ? fibIn(story.parts).said : null;
+  const tall = story.kind === "tale" ? story.bent.map((i) => bent(story.lines[i]!.parts)) : [];
   // (A Chicken or Egg has a page for each of its two years, unless one page tells both.)
   const pages = story.kind === "eggs" && story.first.source.url !== story.then.source.url ? [story.first, story.then].map((t) => ({ ...t.source, name: `${t.year}: ${t.source.name}` })) : [story.source];
-  const over = first ? { color: first.troo ? TROO : LIE, is: first.troo ? "Troo: " : "Lie: ", text: first.say } : lie ? { color: LIE, is: "The lie: ", text: lie } : fib ? { color: LIE, is: "The fib: ", text: fib } : null;
+  const over = first ? { color: first.troo ? TROO : LIE, is: first.troo ? "Troo: " : "Lie: ", text: first.say } : lie ? { color: LIE, is: "The lie: ", text: lie } : fib ? { color: LIE, is: "The fib: ", text: fib } : tall.length ? { color: LIE, is: tall.length > 1 ? "The lies: " : "The lie: ", text: tall.join(" ") } : null;
   return (
     <View>
       {over ? (

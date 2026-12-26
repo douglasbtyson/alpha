@@ -142,7 +142,7 @@ export interface Flier {
 
 export type FlierId =
   | "comeback" | "believer" | "doubter" | "unfoolable" | "showoff" | "traveler" | "calculator" | "egghead" | "cracker" | "popper" | "fixer"
-  | "bloodhound" | "surething" | "firework" | "whisperer" | "friend" | "stoneface" | "weathervane" | "nightpilot" | "hothand" | "explorer" | "sport" | "flipper" | "copilot";
+  | "bloodhound" | "heckler" | "surething" | "firework" | "whisperer" | "friend" | "stoneface" | "weathervane" | "nightpilot" | "hothand" | "explorer" | "sport" | "flipper" | "copilot";
 
 /** Every kind of flier there is. (When two stand out as much, it's the one that comes first here.) */
 export const FLIERS: Readonly<Record<FlierId, Flier>> = {
@@ -158,6 +158,7 @@ export const FLIERS: Readonly<Record<FlierId, Flier>> = {
   popper: { name: ["THE", "BUBBLE", "POPPER"], wears: "nose", how: goodAt("trio", 3, 0.66), says: (t) => `${outOf(did(t, "trio"))} lies popped. ${gotAway(did(t, "trio"))}` },
   fixer: { name: ["THE", "FIXER"], wears: "bait", how: (t) => (t.first >= 2 ? goodAt("fib", 3, 0.72)(t) : 0), says: (t) => `${outOf(did(t, "fib"))} fibs fixed, ${t.first} on the first tap. Now, about my sink.` },
   bloodhound: { name: ["THE", "BLOODHOUND"], wears: "nose", how: goodAt("fishy", 3, 0.7), says: (t) => `${outOf(did(t, "fishy"))} fishy posts sniffed out. Who’s a good flier?` },
+  heckler: { name: ["THE", "HECKLER"], wears: "third", how: goodAt("tale", 2, 0.68), says: (t) => `${outOf(did(t, "tale"))} tall tales seen through. Tough crowd.` },
   surething: { name: ["THE", "SURE", "THING"], wears: "flames", how: ({ stars }) => (stars[0] >= 4 && share(stars) >= 0.8 ? 0.35 + above(stars, 0.78) : 0), says: ({ stars }) => `${every(stars) ? `${stars[0]} gold stars, and not one burned` : `${outOf(stars)} gold stars paid off`}. You know what you know.` },
   firework: { name: ["THE", "FIREWORK"], wears: "party", how: ({ stars: [n, of] }) => (of - n >= n ? often(of - n, 2, 0.9, 0.4) : 0), says: ({ stars: [n, of] }) => `You burned ${of - n} gold stars. They were very pretty.` },
   whisperer: { name: ["THE", "Oo", "WHISPERER"], wears: "third", how: ({ bluffs }) => (every(bluffs) ? often(bluffs[0], 2, 1, 0.35) : 0), says: ({ bluffs }) => `I bluffed ${times(bluffs[0])}. You didn’t even blink.` },
@@ -302,7 +303,7 @@ export function atStake(days: Flown, day: string): string | null {
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
 const some = (v: unknown): Of => (Array.isArray(v) ? [Math.min(num(v[0]), num(v[1])), num(v[1])] : [0, 0]);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const KINDS: readonly StopKind[] = ["claim", "trio", "fib", "bend", "warp", "guess", "eggs", "fishy", "boss"];
+const KINDS: readonly StopKind[] = ["claim", "trio", "fib", "bend", "warp", "guess", "eggs", "fishy", "tale", "boss"];
 
 function tallyFrom(v: unknown): Tally | null {
   const t = v as Partial<Tally> | null | undefined;

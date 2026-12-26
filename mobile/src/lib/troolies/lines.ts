@@ -25,6 +25,15 @@ export const LINES = {
   /** A fishy post, seen through, or not. */
   hooked: ["NICE CATCH", "REELED IN", "GOOD NOSE", "SNIFFED OUT", "IN THE NET"],
   escaped: ["IT GOT AWAY", "OFF IT SWIMS", "SWALLOWED IT", "HOOK AND ALL", "TOOK THE BAIT"],
+  /** Tall Tale: every lie in it caught; all of it so, and believed; a lie that got by; and too many of its true lines called one. Then what Oo has to say about each. */
+  heckled: ["LIAR, LIAR", "BUSTED, OO", "PANTS ON FIRE", "SHARP EARS", "NICE TRY, OO"],
+  trueStory: ["ALL TRUE", "EVERY WORD", "TRUE STORY", "GOOD FAITH"],
+  spun: ["YOU BOUGHT IT", "SPELLBOUND", "NICE STORY", "SMOOTH TALK", "TALL, HUH?"],
+  wolf: ["CRIED WOLF", "TOUGH CROWD", "SO SUSPICIOUS", "HECKLER!"],
+  heckledOo: ["Everybody’s a critic.", "I was doing so well.", "It sounded better my way.", "You were supposed to nod.", "Next time, bring snacks."],
+  trueStoryOo: ["See? I’m an open book.", "I can do that, you know.", "Every word. Tell a friend.", "I ran out of lies."],
+  spunOo: ["I’m a natural.", "You leaned right in.", "It’s the fire. It’s cozy.", "And you looked so sure."],
+  wolfOo: ["I was telling the TRUTH.", "My feelings. Ow.", "I had one honest night.", "I swear on this log."],
   /** Your gold star was on it; and a word on one that burned. */
   golden: ["PURE GOLD", "SOLID GOLD", "STRUCK GOLD", "STAR POWER", "JACKPOT", "WORTH IT", "SHINY"],
   toasted: ["Bye, star.", "So long, star.", "One star, well done.", "Twinkle no more.", "That star had dreams."],

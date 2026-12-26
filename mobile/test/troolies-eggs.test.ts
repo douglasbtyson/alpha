@@ -105,7 +105,8 @@ describe("where Chicken or Egg flies", () => {
     const rand = seeded(12);
     const flown = (f: readonly Story[], day: string) => {
       const ok = () => rand() < 0.7;
-      for (const s of f) met[s.id] = { n: (met[s.id]?.n ?? 0) + 1, ok: (met[s.id]?.ok ?? 0) + Number(ok()), last: day };
+      // (A Tall Tale is only noted: it's another telling of a Big One.)
+      for (const s of f) met[s.id] = s.kind === "tale" ? { ...met[s.id]!, tale: day } : { ...met[s.id], n: (met[s.id]?.n ?? 0) + 1, ok: (met[s.id]?.ok ?? 0) + Number(ok()), last: day };
     };
     let pairs = 0;
     for (const day of days.slice(0, 90)) {

@@ -88,8 +88,13 @@ describe("picking a Troolies flight", () => {
     for (let i = 0; i < 150; i++, day = dayAfter(day))
       for (const s of dailyFlight(BUILT_IN, day, null, met)) {
         const m = met[s.id];
+        // (Oo's tale of a Big One you've met has its own test.)
+        if (s.kind === "tale") {
+          met[s.id] = { ...m!, tale: day };
+          continue;
+        }
         if (m) soonest = Math.min(soonest, daysBetween(m.last, day));
-        met[s.id] = { n: (m?.n ?? 0) + 1, ok: 1, last: day };
+        met[s.id] = { ...m, n: (m?.n ?? 0) + 1, ok: 1, last: day };
       }
     expect(soonest).toBeGreaterThan(21);
   });

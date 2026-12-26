@@ -5,12 +5,13 @@
  */
 import { seeded } from "../stars";
 import { ahead, occasionOn, tagOn } from "./calendar";
-import { DAY_PLANETS, EGG_FOR, FISHY_FOR, ROUTE, planetOf, planetsSeen, routeOf, stopsOf, weekday, type PlanetId } from "./days";
+import { DAY_PLANETS, EGG_FOR, FISHY_FOR, ROUTE, TALE_ON, planetOf, planetsSeen, routeOf, stopsOf, weekday, type PlanetId } from "./days";
 import { flipped, secondRound, storiesOf, storyOf } from "./deck";
 import { toldBy } from "./eggs";
 import { asBend } from "./bend";
 import { asFib, fibsOf } from "./fib";
 import { postsOf } from "./fishy";
+import { asTale, twistOf } from "./tale";
 import { TOPIC_IDS } from "./tricks";
 import type { Boss, BossStep, Claim, Deck, StopKind, Story, Topic, Trick, Trio } from "./types";
 
@@ -151,9 +152,9 @@ export function anyRoute(rand: () => number): readonly StopKind[] {
   return ROUTE;
 }
 
-/** The stories put into a route's stops, in order. A kind with too few stories leaves its stop out. A Chicken or Egg takes the place of one of them, which it keeps with it (`instead`), and so does a Smells Fishy: of a Troo or Lie, though never of the week's news or of a story for the time of year. On Venus, where Oo only lies, a Fix the Fib is your turn to. */
-export function routed(picks: Record<Exclude<StopKind, "bend">, Story[]>, planet: PlanetId | null, route: readonly StopKind[] = routeOf(planet)): Story[] {
-  const left: Record<StopKind, Story[]> = { claim: [...picks.claim], fib: [...picks.fib], trio: [...picks.trio], warp: [...picks.warp], guess: [...picks.guess], eggs: [...picks.eggs], boss: [...picks.boss], fishy: [...picks.fishy], bend: [] };
+/** The stories put into a route's stops, in order. A kind with too few stories leaves its stop out. A Chicken or Egg takes the place of one of them, which it keeps with it (`instead`), so does a Smells Fishy, of a Troo or Lie, and so does a Tall Tale, of the Pop the Lie, or else of a Troo or Lie: never of the week's news or of a story for the time of year. On Venus, where Oo only lies, a Fix the Fib is your turn to. */
+export function routed(picks: Record<Exclude<StopKind, "bend" | "tale">, Story[]> & { tale?: Story[] }, planet: PlanetId | null, route: readonly StopKind[] = routeOf(planet)): Story[] {
+  const left: Record<StopKind, Story[]> = { claim: [...picks.claim], fib: [...picks.fib], trio: [...picks.trio], warp: [...picks.warp], guess: [...picks.guess], eggs: [...picks.eggs], boss: [...picks.boss], fishy: [...picks.fishy], bend: [], tale: [] };
   const stops = route
     .map((kind) => left[kind].shift())
     .filter((s): s is Story => Boolean(s))
@@ -161,13 +162,20 @@ export function routed(picks: Record<Exclude<StopKind, "bend">, Story[]>, planet
   const [egg] = left.eggs;
   const at = stops.findIndex((s) => s.kind === EGG_FOR[planet ?? "open"]);
   const [post] = left.fishy;
+  const [tale] = picks.tale ?? [];
   // (Never what a flight opens with: that's a Troo or Lie.)
   const claims = stops.flatMap((s, i) => (s.kind === "claim" ? [{ i, troo: s.troo, may: i > 0 && !s.fresh && !s.months }] : []));
-  const seats = [claims[FISHY_FOR[planet ?? "open"] ?? -1], ...[...claims].reverse()].filter((c) => c?.may);
-  // (One that leaves a troo and a lie among the others, for half of the posts, and two alike for the rest, if there is one: were it always the first, the last Troo or Lie would be whatever the one before it wasn't.)
-  const alike = post !== undefined && seedOf(post.id) % 2 === 1;
-  const seat = (seats.find((c) => new Set(claims.filter((x) => x !== c).map((x) => x.troo)).size > 1 !== alike) ?? seats[0])?.i;
-  return stops.map((s, i) => (egg?.kind === "eggs" && i === at ? { ...egg, instead: s } : post?.kind === "fishy" && i === seat ? { ...post, instead: s } : s));
+  /** The Troo or Lie that `s` takes the place of: the `nth` of them, if it may, or else the last that may. */
+  const seatFor = (s: Story, nth = -1) => {
+    const seats = [claims[nth], ...[...claims].reverse()].filter((c) => c?.may);
+    // (One that leaves a troo and a lie among the others, for half of the stories, and two alike for the rest, if there is one: were it always the first, the last Troo or Lie would be whatever the one before it wasn't.)
+    const alike = seedOf(s.id) % 2 === 1;
+    return (seats.find((c) => new Set(claims.filter((x) => x !== c).map((x) => x.troo)).size > 1 !== alike) ?? seats[0])?.i;
+  };
+  const seat = post && seatFor(post, FISHY_FOR[planet ?? "open"]);
+  const trio = stops.findIndex((s) => s.kind === "trio" && !s.fresh && !s.months);
+  const fire = tale && (trio < 0 ? seatFor(tale, 1) : trio);
+  return stops.map((s, i) => (egg?.kind === "eggs" && i === at ? { ...egg, instead: s } : post?.kind === "fishy" && i === seat ? { ...post, instead: s } : tale?.kind === "tale" && i === fire ? { ...tale, instead: s } : s));
 }
 
 /**
@@ -184,16 +192,18 @@ export const firstFlight = (deck: Deck): Story[] => FIRST_FLIGHT.map((id) => sto
  * Your Turn to Lie. (Your second flight has a gold star and a Ballpark that are new already.) These are
  * what players liked best, so nobody waits longer than that for them: whichever the day has comes on
  * your third flight, and the others in the days after it. A Chicken or Egg is something new for the
- * second week.
+ * second week, and a Tall Tale for the third: it's about what you've heard by then.
  */
 export const FIB_FROM = 2;
 export const FISHY_FROM = 2;
 export const BEND_FROM = 2;
 export const EGGS_FROM = 7;
+export const TALE_FROM = 14;
 
 /** A flight's stops for somebody who has landed `flights`: a kind they're too new for is what it was in place of, or the Troo or Lie its story also is. */
 export function known(all: readonly Story[], flights: number): Story[] {
-  const stops = flights < BEND_FROM ? all.map((s) => (s.kind === "bend" ? (asFib(s.of) ?? s.of) : s)) : all;
+  const taleless = flights < TALE_FROM ? all.map((s) => (s.kind === "tale" ? (s.instead ?? s.of) : s)) : all;
+  const stops = flights < BEND_FROM ? taleless.map((s) => (s.kind === "bend" ? (asFib(s.of) ?? s.of) : s)) : taleless;
   const fishless = flights < FISHY_FROM ? stops.map((s) => (s.kind === "fishy" ? (s.instead ?? s.of) : s)) : stops;
   const eggless = flights < EGGS_FROM ? fishless.map((s) => (s.kind === "eggs" && s.instead ? s.instead : s)) : [...fishless];
   return fibless(eggless, flights) ? eggless.map((s) => (s.kind === "fib" ? s.of : s)) : eggless;
@@ -222,7 +232,12 @@ export interface Met {
   won?: string;
   /** The last day it was a Smells Fishy: its post has been looked over, then, and not only its story told. */
   post?: string;
+  /** The last day Oo told it as a Tall Tale. (Which is all that's kept of that: The Big One it is comes around as it would have.) */
+  tale?: string;
 }
+
+/** The last day you were told a story, by Oo at the fire too. */
+const heardOn = (m: Met): string => (m.tale && m.tale > m.last ? m.tale : m.last);
 
 /** The last day you answered a story yourself. */
 export const answeredOn = (m: Met): string => m.got ?? m.last;
@@ -258,7 +273,7 @@ function tellersOf(deck: Deck): Map<string, Set<string>> {
 }
 
 /** Whether a story's number or its years were told you by another fewer than `days` days before `day`. */
-export const justTold = (deck: Deck, met: Record<string, Met | undefined>, day: string, days: number) => (s: Story) => [...(tellersOf(deck).get(s.id) ?? [])].some((id) => met[id] && daysBetween(met[id]!.last, day) < days);
+export const justTold = (deck: Deck, met: Record<string, Met | undefined>, day: string, days: number) => (s: Story) => [...(tellersOf(deck).get(s.id) ?? [])].some((id) => met[id] && daysBetween(heardOn(met[id]!), day) < days);
 /** On a day's flight that's fewer than this. (The first time through, nobody has one sooner, so those flights stay the same for everyone.) */
 const TOLD = 4;
 
@@ -271,14 +286,19 @@ const SEASON: Record<StopKind, (n: number) => boolean> = {
   fib: (n) => n % 3 === 0,
   // (Never dealt by itself: `routed`.)
   bend: () => false,
-  // (The posts are of no season.)
+  // (The posts are of no season, nor are Oo's tales.)
   fishy: () => false,
+  tale: () => false,
   trio: (n) => n % 3 === 0,
   warp: (n) => n % 3 === 1,
   guess: (n) => n % 3 === 1,
   eggs: (n) => n % 3 === 0,
   boss: (n) => n % 3 === 2,
 };
+
+/** How many days Oo leaves between a Big One and its tale of it, either way: what one tells, the other asks. And how long until it tells the same one again, for somebody who hasn't met many. */
+export const TALE_APART = 10;
+const TALE_AGAIN = 45;
 
 /** Christmas Eve and Christmas Day, when every kind of stop has one for the season. */
 const isChristmas = (day: string) => day.endsWith("-12-24") || day.endsWith("-12-25");
@@ -298,6 +318,8 @@ const isChristmas = (day: string) => day.endsWith("-12-24") || day.endsWith("-12
  * every other time; and a Big One you've met comes around with its second round. A few days of the year
  * have a story of their own (calendar.ts): it opens the day's Troo or Lies, or is its Pop the Lie or its last
  * Big One, unless you had it in the two weeks before; it waits for its day, so the day's flights don't use it up.
+ * And on three planets Oo tells a Tall Tale (`TALE_ON`): of a Big One you've met, though not in the last days,
+ * nor one that's coming up again in the next; the ones it hasn't told you yet first.
  */
 export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims" | "trios" | "bosses"> | null, met: Record<string, Met | undefined> = {}): Story[] {
   const n = flightNumber(day) - 1;
@@ -321,8 +343,10 @@ export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims"
   const coming = ahead(day, RESTED);
   /** Whether a story waits for its own day: it isn't told in the weeks before, nor anything that gives it away in the last few days. (On the day, it's told as the day's own or not at all.) */
   const waits = (s: Story) => forToday.includes(s.id) || coming.some(({ ids, inDays }) => ids.includes(s.id) || (inDays <= TOLD && numberTold(s).some((id) => ids.includes(id))));
+  /** Whether Oo told you its tale of a Big One only days ago. */
+  const justRetold = (s: Story) => Boolean(met[s.id]?.tale && daysBetween(met[s.id]!.tale!, day) < TALE_APART);
   const turn = <T extends Story>(list: readonly T[], kind: StopKind, alike: (a: T, b: T) => boolean = () => true, apart: (s: T) => boolean = () => true, again: (s: T) => T = (s) => s): T[] => {
-    const fits = (s: T) => apart(s) && byIts(s) && !told(s) && !waits(s);
+    const fits = (s: T) => apart(s) && byIts(s) && !told(s) && !waits(s) && !(s.kind === "boss" && justRetold(s));
     const always = list.filter((s) => !s.months);
     const from = stopsBefore(n, kind);
     const own = dealt(always, from, stopsOf(planet, kind), kind);
@@ -376,6 +400,23 @@ export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims"
   const stories = [...claims, ...fibs, ...trios, ...warps, ...bosses];
   const others = [...stories, ...turn(postsOf(deck), "fishy", undefined, apartFrom(stories))];
   const guesses = turn(deck.guesses, "guess", undefined, apartFrom(others));
+  // (Nothing stands in for the day's own story.)
+  const eggs = its && its.kind === EGG_FOR[planet] ? [] : turn(deck.eggs, "eggs", undefined, apartFrom([...others, ...guesses]));
+  /** What Oo tells by the fire. */
+  const tales = (): Story[] => {
+    const at = dealer(deck.bosses.filter((s) => !s.months), "boss");
+    const [from, to] = [n, n + TALE_APART].map((k) => stopsBefore(k, "boss"));
+    const coming = new Set(Array.from({ length: to! - from! }, (_, i) => at(from! + i).id));
+    const apart = apartFrom([...others, ...guesses, ...eggs]);
+    const long = (on: string | undefined, days: number) => !on || daysBetween(on, day) >= days;
+    const [best] = deck.bosses
+      .filter((s) => s.tale && met[s.id] && long(met[s.id]!.last, TALE_APART) && long(met[s.id]!.tale, TALE_AGAIN) && !coming.has(s.id) && !waits(s) && !told(s) && apart(s))
+      .map((s) => ({ s, last: `${met[s.id]!.tale ?? ""} ${met[s.id]!.last}` }))
+      .sort((a, b) => (a.last < b.last ? -1 : a.last > b.last ? 1 : 0));
+    const first = !Object.values(met).some((m) => m?.tale);
+    const tale = best && asTale(best.s, twistOf(seeded(seedOf(`${day}:${best.s.id}`)), first));
+    return tale ? [tale] : [];
+  };
   return routed(
     {
       // The day's own story opens the flight, and then the week's news; the rest get harder.
@@ -384,10 +425,10 @@ export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims"
       trio: trios,
       warp: warps,
       guess: guesses,
-      // (Nothing stands in for the day's own story.)
-      eggs: its && its.kind === EGG_FOR[planet] ? [] : turn(deck.eggs, "eggs", undefined, apartFrom([...others, ...guesses])),
+      eggs,
       boss: bosses,
       fishy: others.filter((s) => s.kind === "fishy"),
+      tale: TALE_ON.has(planet) ? tales() : [],
     },
     planet,
   );
@@ -420,7 +461,7 @@ const NEWS_BY_THEN = [null, true, false].map((troo) => {
 /**
  * Which of the next days' flights is sure to have a story, after today's; null when none is. The first
  * claims, the first trio and the last Big One of a day may yet give way to the week's news, so those
- * aren't promised; and neither is a Smells Fishy, which isn't one for everybody.
+ * aren't promised; and neither is a Smells Fishy or a Tall Tale, which isn't one for everybody.
  */
 export function fliesOn(deck: Deck, id: string, today: string, met: Record<string, Met | undefined> = {}): string | null {
   let day = today;
@@ -431,7 +472,7 @@ export function fliesOn(deck: Deck, id: string, today: string, met: Record<strin
     day = dayAfter(day);
     const on = day;
     // (By then you may have had some of the others on it, or none, or all that the days until then have.)
-    if ([met, {}, flown].every((known) => NEWS_BY_THEN.every((news) => dailyFlight(deck, on, news, known).some((s) => s.id === id && s.kind !== "fishy")))) return day;
+    if ([met, {}, flown].every((known) => NEWS_BY_THEN.every((news) => dailyFlight(deck, on, news, known).some((s) => s.id === id && s.kind !== "fishy" && s.kind !== "tale")))) return day;
   }
   return null;
 }
@@ -442,13 +483,13 @@ export const waitsForItsDay = (id: string, today: string, soon: ReadonlyMap<stri
 /** The day whose flight comes after the one of `flown`: the next, or today's when that one was landed later. */
 export const nextFlight = (flown: string, today: string) => (dayAfter(flown) < today ? today : dayAfter(flown));
 
-/** The stories of today's flight and the ones coming up, each with how many days until it flies; for a Ballpark or a Time Warp, the story that tells its number too, for a Chicken or Egg the one it's in place of and, for the next week, the two that tell its years, and for a Smells Fishy the one it's in place of too. A story whose own day it is (calendar.ts) is needed unheard for two weeks by then, so all that time it counts as one of the next week's. */
+/** The stories of today's flight and the ones coming up, each with how many days until it flies; for a Ballpark or a Time Warp, the story that tells its number too, for a Chicken or Egg the one it's in place of and, for the next week, the two that tell its years, and for a Smells Fishy or a Tall Tale the one it's in place of too. A story whose own day it is (calendar.ts) is needed unheard for two weeks by then, so all that time it counts as one of the next week's. */
 export function comingUp(deck: Deck, day: string, met: Record<string, Met | undefined> = {}, days: number = KEEP): Map<string, number> {
   const soon = new Map<string, number>();
   let on = day;
   for (let i = 0; i < days; i++, on = dayAfter(on)) {
     for (const s of dailyFlight(deck, on, null, met)) {
-      const ids = s.kind === "eggs" ? [...(i < AHEAD ? numberTold(s) : [s.id]), ...(s.instead ? numberTold(s.instead) : [])] : s.kind === "fishy" ? [s.id, ...(s.instead ? [s.instead.id] : [])] : numberTold(s);
+      const ids = s.kind === "eggs" ? [...(i < AHEAD ? numberTold(s) : [s.id]), ...(s.instead ? numberTold(s.instead) : [])] : s.kind === "fishy" || s.kind === "tale" ? [s.id, ...(s.instead ? [s.instead.id] : [])] : numberTold(s);
       for (const id of ids) if (!soon.has(id)) soon.set(id, i < LATELY && tagOn(on, id) ? Math.min(i, AHEAD - 1) : i);
     }
   }
@@ -552,14 +593,16 @@ export function freePlanet(days: Record<string, unknown>, rand: () => number, la
  * with a rematch: the claim that fooled you longest ago and hasn't been won back. `hidden`: a story
  * you're after, which is on it whatever else is, somewhere along the way: never the first of its kind
  * if there's another. A story told as a Fix the Fib is only a Troo or Lie here once you've met it. A
- * Ballpark isn't back within a week. And it has a Chicken or Egg, and a Smells Fishy, only when there's
- * one that's new to you, or that you haven't had for weeks.
+ * Ballpark isn't back within a week, nor does a Big One come within one of Oo's tale of it. And it has a
+ * Chicken or Egg, and a Smells Fishy, only when there's one that's new to you, or that you haven't had for
+ * weeks. A Tall Tale is for the days' own flights.
  */
 export function freeFlight(deck: Deck, { planet = null, day, hidden, ...how }: Picking & { planet?: PlanetId | null; day?: string; hidden?: Story }): Story[] {
   const { met, month, rand, soon, today } = how;
   const aboard = new Set(hidden ? numberTold(hidden) : []);
   const told = today ? justTold(deck, met, today, AHEAD) : () => false;
-  const lately = (s: Story) => told(s) || (s.kind === "guess" && Boolean(today && met[s.id] && daysBetween(met[s.id]!.last, today) < AHEAD));
+  const since = (on: string | undefined) => (today && on ? daysBetween(on, today) : AHEAD);
+  const lately = (s: Story) => told(s) || (s.kind === "guess" && since(met[s.id]?.last) < AHEAD) || (s.kind === "boss" && since(met[s.id]?.tale) < AHEAD);
   const open = <T extends Story>(list: readonly T[]) => list.filter((s) => inSeason(s, month) && !spoils(s, soon) && (s === hidden || !numberTold(s).some((id) => aboard.has(id))));
   const free = <T extends Story>(list: readonly T[]) => open(list).filter((s) => s === hidden || !lately(s));
   const pick = <T extends Story>(list: readonly T[], kind: StopKind): T[] => {

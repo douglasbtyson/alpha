@@ -255,9 +255,41 @@ export interface Boss extends Told {
   found?: string;
   /** In its second round (`secondRound`), as it was the first time. */
   first?: Boss;
+  /** The same story as Oo tells it by the fire (`asTale`, tale.ts), for whoever knows it. */
+  tale?: Yarn;
 }
 
-export type Story = Claim | Fib | Bend | Fishy | Trio | Warp | Guess | Eggs | Boss;
+/** One line of a Tall Tale, as it's written: what Oo says, with the lie and what's so in brackets on the ones that can be bent ("…makes a copy out of [wax|plaster]."); what it says when you doubt it and it's so; and what it owns up to when it wasn't. */
+export interface YarnLine {
+  say: string;
+  so: string;
+  caught?: string;
+}
+
+/** A Tall Tale as it's written: how it opens, which is always so, its lines, and a punch line and a true story of its own. */
+export interface Yarn {
+  opens: string;
+  lines: readonly YarnLine[];
+  punch: string;
+  story: string;
+}
+
+/** Tall Tale: a Big One you've met, told by Oo, with one or two of its lines bent, or none. Another telling of the Big One's story, like its second round. */
+export interface Tale extends Told {
+  kind: "tale";
+  title: string;
+  opens: string;
+  /** Each in its pieces, with the fib in it where it's bent, and what Oo says once you've called it a lie. */
+  lines: readonly { parts: readonly Part[]; says: string }[];
+  /** Which of them are bent, and the same as a number (`Twist`, tale.ts). */
+  bent: readonly number[];
+  twist: number;
+  of: Boss;
+  /** The stop it takes the place of, for someone who hasn't been flying long enough to meet this kind (`known`, flight.ts). */
+  instead?: Story;
+}
+
+export type Story = Claim | Fib | Bend | Fishy | Trio | Warp | Guess | Eggs | Boss | Tale;
 export type StopKind = Story["kind"];
 
 export interface Deck {
@@ -271,7 +303,7 @@ export interface Deck {
 
 /** What a story says in one line, for lists, the sky and sharing. */
 export function headlineOf(s: Story): string {
-  return s.kind === "trio" || s.kind === "boss" ? s.title : s.say;
+  return s.kind === "trio" || s.kind === "boss" || s.kind === "tale" ? s.title : s.say;
 }
 
 /** A title with a period of its own, for VoiceOver to stop at when more is read after it. */

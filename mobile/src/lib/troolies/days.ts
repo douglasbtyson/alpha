@@ -58,10 +58,17 @@ export const EGG_FOR: Readonly<Record<PlanetId, StopKind>> & { open: StopKind } 
  */
 export const FISHY_FOR: Readonly<Partial<Record<PlanetId | "open", number>>> = { sun: 1, mars: 2, jupiter: 2, open: 2 };
 
+/**
+ * The planets where Oo tells a Tall Tale, once you've flown long enough for it to know what you've heard
+ * (`TALE_FROM`, flight.ts): the three with no Smells Fishy and no lie of your own to tell, the dark one
+ * first of all. It's in the place of the day's Pop the Lie, which it's the grown-up version of.
+ */
+export const TALE_ON: ReadonlySet<PlanetId> = new Set<PlanetId>(["moon", "mercury", "saturn"]);
+
 export const routeOf = (planet: PlanetId | null): readonly StopKind[] => (planet ? ROUTES[planet] : ROUTE);
 
-/** How many of a kind of stop a route has; one of them is a Chicken or Egg, and on some a Troo or Lie is a Smells Fishy. */
-export const stopsOf = (planet: PlanetId | null, kind: StopKind): number => (kind === "eggs" ? 1 : kind === "fishy" ? Number(FISHY_FOR[planet ?? "open"] !== undefined) : routeOf(planet).filter((k) => k === kind).length);
+/** How many of a kind of stop a route has; one of them is a Chicken or Egg, on some a Troo or Lie is a Smells Fishy, and on the others there's a Tall Tale. */
+export const stopsOf = (planet: PlanetId | null, kind: StopKind): number => (kind === "eggs" ? 1 : kind === "fishy" ? Number(FISHY_FOR[planet ?? "open"] !== undefined) : kind === "tale" ? Number(planet !== null && TALE_ON.has(planet)) : routeOf(planet).filter((k) => k === kind).length);
 
 /** Which day of the week it is, Sunday 0. */
 export const weekday = (day: string): number => new Date(`${day}T12:00:00Z`).getUTCDay();

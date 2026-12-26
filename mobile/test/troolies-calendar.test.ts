@@ -87,8 +87,8 @@ describe("a flight on a day with a story of its own", () => {
       }
       // Nothing beside it gives it away, there's one of each answer, and it's a whole flight.
       for (const s of own) expect(flight.filter((x) => x !== s && numberTold(x).some((id) => numberTold(s).includes(id))).map((x) => x.id)).toEqual([]);
-      // (Counting the one a Smells Fishy stands in for.)
-      const claims = flight.map((s) => (s.kind === "fishy" ? s.instead : s)).flatMap((s) => (s?.kind === "claim" ? [s.troo] : []));
+      // (Counting the one a Smells Fishy or a Tall Tale stands in for.)
+      const claims = flight.map((s) => (s.kind === "fishy" || s.kind === "tale" ? s.instead : s)).flatMap((s) => (s?.kind === "claim" ? [s.troo] : []));
       expect(new Set(claims).size, `${day}: ${claims}`).toBe(2);
       expect(flight.length, day).toBeGreaterThanOrEqual(7);
       expect(new Set(flight.map((s) => s.id)).size, day).toBe(flight.length);
