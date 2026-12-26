@@ -13,6 +13,7 @@ import { Body, Button, Card } from "./ui";
 import { useActiveChecks } from "../lib/activeChecks";
 import { barWordFor, useBarWord, type BarWord } from "../lib/barWord";
 import { markViewed } from "../lib/marksStore";
+import { noticeSeen } from "../lib/newReviews";
 import type { Client } from "../lib/api";
 import { prefetchFinds } from "../lib/finds";
 import { keepHead } from "../lib/scoopCache";
@@ -81,6 +82,7 @@ export function CheckView({
       if (openedId) {
         markViewed(openedId);
         markViewed(id);
+        noticeSeen(openedId);
       }
     }, [ended, id, dismiss, openedId]),
   );

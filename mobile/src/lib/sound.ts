@@ -5,10 +5,20 @@ import { Platform } from "react-native";
 import boopFile from "../../assets/sounds/boop.wav";
 import humFile from "../../assets/sounds/hum.m4a";
 import pulseFile from "../../assets/sounds/pulse.m4a";
+import beamFile from "../../assets/sounds/troolies/beam.wav";
+import burstFile from "../../assets/sounds/troolies/burst.wav";
+import goldFile from "../../assets/sounds/troolies/gold.wav";
+import right1File from "../../assets/sounds/troolies/right1.wav";
+import right2File from "../../assets/sounds/troolies/right2.wav";
+import right3File from "../../assets/sounds/troolies/right3.wav";
+import right4File from "../../assets/sounds/troolies/right4.wav";
+import right5File from "../../assets/sounds/troolies/right5.wav";
+import winFile from "../../assets/sounds/troolies/win.wav";
+import wrongFile from "../../assets/sounds/troolies/wrong.wav";
 import warpFile from "../../assets/sounds/warp.wav";
 import whooshFile from "../../assets/sounds/whoosh.wav";
 import zapFile from "../../assets/sounds/zap.wav";
-import { SOUND, fadeSteps, loopsFor, warpsOnArrival, type Loop, type Short } from "./soundPlan";
+import { SOUND, fadeSteps, gameClip, levelOf, loopsFor, warpsOnArrival, type GameClip, type GameSound, type Loop, type Short } from "./soundPlan";
 
 /**
  * Plays troonooz's sounds (the owner asked for them in December 2026; what plays when is in
@@ -34,7 +44,9 @@ type AudioLib = typeof import("expo-audio");
 type Player = import("expo-audio").AudioPlayer;
 type Name = Loop | Short;
 
-const FILES: Record<Name, number> = { hum: humFile, pulse: pulseFile, boop: boopFile, zap: zapFile, warp: warpFile, whoosh: whooshFile };
+/** Troolies' sounds, loaded only while the game is open (docs/troolies.md). */
+const GAME_FILES: Record<GameClip, number> = { right1: right1File, right2: right2File, right3: right3File, right4: right4File, right5: right5File, wrong: wrongFile, beam: beamFile, burst: burstFile, win: winFile, gold: goldFile };
+const FILES: Record<Name, number> = { hum: humFile, pulse: pulseFile, boop: boopFile, zap: zapFile, warp: warpFile, whoosh: whooshFile, ...GAME_FILES };
 const KEY = "troonooz.sounds";
 
 let lib: AudioLib | null | undefined;
@@ -94,7 +106,7 @@ function player(name: Name): Player | null {
     const made = a.createAudioPlayer(FILES[name]);
     const loops = name === "hum" || name === "pulse";
     made.loop = loops;
-    made.volume = loops ? 0 : SOUND[name];
+    made.volume = loops ? 0 : levelOf(name);
     players[name] = made;
     return made;
   } catch {
@@ -205,7 +217,7 @@ function once(name: Short): void {
   const p = player(name);
   if (!p) return;
   try {
-    p.volume = SOUND[name];
+    p.volume = levelOf(name);
     if (!used[name]) {
       used[name] = true;
       p.play();
@@ -263,6 +275,29 @@ export function whoosh(): void {
 /** The warp, a futuristic zap: you've gone to a new screen (the owner asked for it in December 2026). Not right after a whoosh, which covers it. */
 export function warp(): void {
   if (warpsOnArrival(whooshedAt, Date.now())) once("warp");
+}
+
+/** One of Troolies' sounds, or the zap or the warp in the game; `times`: what the streak multiplies by, for a right answer's step up. */
+export function gameSound(name: GameSound | "zap" | "warp", times = 1): void {
+  once(name === "zap" || name === "warp" ? name : gameClip(name, times));
+}
+
+/** Troolies has opened, or closed: its sounds are loaded ahead, so the first isn't late, and let go again. */
+export function setGameSounds(open: boolean): void {
+  for (const name of Object.keys(GAME_FILES) as GameClip[]) {
+    if (open) {
+      if (state.on) player(name);
+      continue;
+    }
+    const p = players[name];
+    delete players[name];
+    delete used[name];
+    try {
+      p?.remove();
+    } catch {
+      // It had gone already.
+    }
+  }
 }
 
 /** Reads whether Sounds was turned off in Settings (kept on the iPhone). */

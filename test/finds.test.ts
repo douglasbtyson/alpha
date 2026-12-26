@@ -403,6 +403,8 @@ describe("product pictures", () => {
   it("reads the preview picture a page names for itself", () => {
     const base = "https://www.acme.com/p/sweater";
     expect(imageFromHtml('<head><meta property="og:image" content="https://cdn.acme.com/s.jpg?w=600&amp;h=600"></head>', base)).toBe("https://cdn.acme.com/s.jpg?w=600&h=600");
+    // As WordPress writes it.
+    expect(imageFromHtml('<meta property="og:image" content="https://i0.wp.com/acme.com/s.jpg?fit=1200%2C800&#038;ssl=1&#x26;v=2" />', base)).toBe("https://i0.wp.com/acme.com/s.jpg?fit=1200%2C800&ssl=1&v=2");
     expect(imageFromHtml("<meta content='/img/s.png' name='twitter:image'>", base)).toBe("https://www.acme.com/img/s.png");
     expect(imageFromHtml('<meta property="og:image" content="http://cdn.acme.com/s.jpg">', base)).toBe("https://cdn.acme.com/s.jpg");
     expect(imageFromHtml('<script type="application/ld+json">{"@type":"Product","image":["https:\/\/cdn.acme.com\/ld.jpg"]}</script>', base)).toBe("https://cdn.acme.com/ld.jpg");

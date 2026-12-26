@@ -87,7 +87,8 @@ const server = app.listen(config.port, config.host, async (err?: Error) => {
         `Similar Products and Trending Posts: ${config.findModel}${config.fastMode && supportsFast(config.findModel) ? " in fast mode" : ""} (Similar Products at effort ${config.productsEffort}, ${config.findEarly ? "the first five found when a review is done and five more ahead of each Show More" : "found when tapped"}; Trending Posts at effort ${config.findEffort}, ${config.findEarly ? "found when a review is opened" : "found when tapped"}). Web search ${config.webSearchMaxUses > 0 ? "on" : "off"}.`,
       );
       console.log(
-        `HQ's Trending feed: ${config.feedHours > 0 ? `${config.findModel} at effort ${config.findEffort}, found again when HQ is opened and it is more than ${config.feedHours} hours old (TROONOOZ_FEED_HOURS)` : "off (TROONOOZ_FEED_HOURS=0)"}.`,
+        `HQ's Trending feed: ${config.feedHours > 0 ? `${config.findModel} at effort ${config.findEffort}, found again when HQ is opened and it is more than ${config.feedHours} hours old (TROONOOZ_FEED_HOURS)` : "off (TROONOOZ_FEED_HOURS=0)"}. ` +
+          `Troolies' stories of the week: ${config.trooliesHours > 0 ? `${config.trooliesModel}, found for people who play, at most every ${config.trooliesHours} hours (TROONOOZ_TROOLIES_HOURS)` : "off (TROONOOZ_TROOLIES_HOURS=0)"}.`,
     );
   }
   if (!config.people) console.log("People: off (TROONOOZ_PEOPLE=off), so everyone who reaches troonooz shares one list of reviews (HQ in the app).");

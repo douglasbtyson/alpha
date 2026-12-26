@@ -24,6 +24,8 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     productsEffort: "high",
     findEarly: true,
     feedHours: 8,
+    trooliesHours: 20,
+    trooliesModel: "claude-haiku-5-5",
     fastMode: true,
     fallbacks: true,
     webSearchMaxUses: 8,

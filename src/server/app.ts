@@ -36,6 +36,8 @@ import { pickRecent, pickSimilar, RECENT, relatedAudit } from "./related.js";
 import { ID_RE, ReportStore, SetupStore, shortcutLink, type AnalysisRecord, type SetupInfo } from "./store.js";
 import { Finder, findKindOf } from "./finds.js";
 import { FeedKeeper } from "./feed.js";
+import { TrooliesKeeper } from "./troolies.js";
+import { TrooliesPictures } from "./troolies-pictures.js";
 import { Portraits, type PagePictures } from "./portraits.js";
 import { boxFrom, screenshotPortrait } from "../analysis/portrait.js";
 import { cleanFocus, refocusInput } from "./refocus.js";
@@ -196,6 +198,8 @@ export function createApp(deps: AppDeps): express.Express {
   const finder = new Finder({ config, store, streamer: deps.streamer, log });
   const portraits = new Portraits(store, deps.pictures ?? null, log);
   const feed = new FeedKeeper({ config, store, streamer: deps.streamer, log, pageImage: deps.pictures?.pageImage ?? null });
+  const troolies = new TrooliesKeeper({ config, streamer: deps.streamer, log });
+  const trooliesPictures = new TrooliesPictures({ dataDir: config.dataDir, pageImage: config.demo ? null : (deps.pictures?.pageImage ?? null), log });
   /** Where the app loads a review's portrait from: its version is in the address, so a better one is loaded when it arrives. */
   const portraitUrl = (id: string, v: number | null | undefined) => `/api/reports/${id}/portrait?v=${v ?? 0}`;
   const app = express();
@@ -1497,7 +1501,25 @@ export function createApp(deps: AppDeps): express.Express {
    * found (the app asks again while they are); ?refresh=1 asks for a fresh look-up.
    */
   app.get("/api/feed", requireAuth, async (req, res) => {
+    // HQ was opened: if someone here plays Troolies, its new stories are found now, so they're ready before the game is opened.
+    void troolies.wake();
     res.json(await feed.get(who(res).id, req.query.refresh === "1"));
+  });
+
+  /**
+   * This week's stories for Troolies, the game at the bottom of the app's Settings (the owner asked
+   * for it in December 2026): things going around lately that people get wrong, and real news that
+   * sounds made up, each one checked twice. Answers at once with the ones kept and whether more are
+   * being found (the app asks again while they are). The same for everyone on this troonooz.
+   */
+  app.get("/api/troolies", requireAuth, async (_req, res) => {
+    res.json(await troolies.get());
+  });
+
+  /** The photo on the page that settles one of Troolies' stories, for its answer card: only its address, which the iPhone loads itself; null when the page names none. */
+  app.get("/api/troolies/picture", requireAuth, async (req, res) => {
+    const page = typeof req.query.url === "string" ? req.query.url : "";
+    res.json({ image: page.length <= 2000 ? await trooliesPictures.get(page) : null });
   });
 
   /** Adds five more stories to the end of the asker's feed (scrolling past its bottom); the app asks GET /api/feed again while `adding`. */

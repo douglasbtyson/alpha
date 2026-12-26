@@ -1,7 +1,7 @@
 import { File } from "expo-file-system";
 import { Platform } from "react-native";
 import { isRecord } from "./scoopCache";
-import type { ActiveJob, AskAnswer, AskTurn, FeedAnswer, FindsAnswer, StoryAnswer, Health, JobLinks, JobState, PeopleInfo, RecordSummary, SetupInfo } from "./types";
+import type { ActiveJob, AskAnswer, AskTurn, FeedAnswer, FindsAnswer, StoryAnswer, Health, JobLinks, JobState, PeopleInfo, RecordSummary, SetupInfo, TrooliesAnswer } from "./types";
 import { filePart } from "./upload";
 
 export class ApiError extends Error {
@@ -148,6 +148,10 @@ export function makeClient(server: string, token: string | null) {
     moreFeed: () => request<FeedAnswer>("/api/feed/more", { method: "POST" }),
     /** A story on the Trending feed, opened: a few bullets on what it says, and the headlines other sources used. Asked again while `finding`. */
     story: (url: string) => request<StoryAnswer>(`/api/feed/story?url=${encodeURIComponent(url)}`),
+    /** This week's misunderstood stories for Troolies, the game in Settings; `finding` while they're looked up. Servers from before it answer 404. */
+    troolies: () => request<TrooliesAnswer>("/api/troolies"),
+    /** The photo on the page that settles one of Troolies' stories: only where it is; null when the page names none. Servers from before it answer 404. */
+    trooliesPicture: (page: string) => request<{ image: string | null }>(`/api/troolies/picture?url=${encodeURIComponent(page)}`),
     /** Start a check of screenshots or photos (and any link or text that came with them). */
     async check(input: { images: PickedImage[]; urls?: string[]; text?: string }, mode: CheckMode, source: "app" | "shortcut" = "app"): Promise<JobLinks> {
       const form = new FormData();

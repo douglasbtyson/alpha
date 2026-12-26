@@ -27,7 +27,8 @@ afterEach(async () => {
   jobs.close();
   kb?.close();
   kb = null;
-  await rm(dir, { recursive: true, force: true });
+  // (Again, if something was still being written into it: Troolies keeps a page's picture after it has answered.)
+  await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 40 });
 });
 
 async function makeApp(overrides: Parameters<typeof testConfig>[0] = {}, withStreamer = true, withKnowledge = false) {
@@ -295,6 +296,26 @@ describe("HTTP API", () => {
       expect(opened.brief.bullets.length).toBeGreaterThanOrEqual(2);
       expect(opened.brief.headlines[0]).toMatchObject({ source: expect.any(String), url: expect.stringMatching(/^https:/) });
       await request(app).get(`/api/feed/story?url=${encodeURIComponent("https://elsewhere.example/x")}`).expect(404);
+    });
+
+    it("gives Troolies, the game, this week's stories", async () => {
+      const { app } = await makeApp();
+      // Asked once to find them, and again a moment later, when the samples are there.
+      await request(app).get("/api/troolies").expect(200);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const found = (await request(app).get("/api/troolies").expect(200)).body;
+      expect(found).toMatchObject({ finding: false, found_at: expect.any(String) });
+      expect(found.stories.claims.length).toBeGreaterThan(0);
+      expect(found.stories.trios[0].says).toHaveLength(3);
+    });
+
+    it("gives Troolies the photo on a story's page, and none in demo mode", async () => {
+      const { app, store } = await makeApp();
+      const page = `/api/troolies/picture?url=${encodeURIComponent("https://www.example.com/raccoon")}`;
+      expect((await request(app).get(page).expect(200)).body).toEqual({ image: null });
+      const real = createApp({ config: testConfig({ dataDir: dir, demo: false, findEarly: false }), streamer: null, store, jobs, knowledge: null, log: () => {}, pictures: { pageImage: async () => "https://cdn.example.com/raccoon.jpg", fetchPicture: async () => null } });
+      expect((await request(real).get(page).expect(200)).body).toEqual({ image: "https://cdn.example.com/raccoon.jpg" });
+      expect((await request(real).get("/api/troolies/picture").expect(200)).body).toEqual({ image: null });
     });
 
     it("keeps the original screenshot of each audit and serves it full size", async () => {

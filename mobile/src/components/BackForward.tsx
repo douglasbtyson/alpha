@@ -2,7 +2,7 @@ import { useRootNavigationState } from "expo-router";
 import { placeParams, setOpenStack, type Place } from "../lib/backForward";
 
 /** The app's screens (as in _layout.tsx), to find its stack in the navigation state. */
-const SCREENS = new Set(["index", "report/[id]", "history", "settings", "backtap", "connect", "scan", "share"]);
+const SCREENS = new Set(["index", "report/[id]", "history", "settings", "backtap", "connect", "scan", "share", "troolies"]);
 
 interface NavState {
   index?: number;

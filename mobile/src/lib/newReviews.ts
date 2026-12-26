@@ -86,6 +86,9 @@ export function irrelevantSince(
 
 let shown: NewReview[] = [];
 let note: string | null = null;
+/** How many screens are keeping the notice back (`holdNotice`), and what's on it then. */
+let holds = 0;
+const NONE: NewReview[] = [];
 const listeners = new Set<() => void>();
 const tell = () => {
   for (const l of [...listeners]) l();
@@ -93,7 +96,22 @@ const tell = () => {
 
 /** The reviews on the notice now (none: no notice). */
 export function newReviews(): NewReview[] {
-  return shown;
+  return holds ? NONE : shown;
+}
+
+/**
+ * Keeps the notice back, and gives back what lets it go again: what finishes in the meantime is on it
+ * then. For when the phone isn't in its owner's hands alone: in Troolies' Lie to the Table it goes from
+ * one person to the next, and in a Face-Off the notice would lie right under somebody's hand.
+ */
+export function holdNotice(): () => void {
+  let mine = true;
+  if (++holds === 1) tell();
+  return () => {
+    if (!mine) return;
+    mine = false;
+    if (--holds === 0) tell();
+  };
 }
 
 /** Puts a review that has just finished on the notice. */
@@ -104,12 +122,20 @@ export function announce(next: NewReview): void {
 
 /** The plain line the notice says now ("Review irrelevant"), if any. */
 export function plainNote(): string | null {
-  return note;
+  return holds ? null : note;
 }
 
 /** Has the notice say a plain line, with nothing to open. */
 export function say(text: string): void {
   note = text;
+  tell();
+}
+
+/** A review that has been opened needs no announcing anymore: from the iPhone's notification, say, while the notice was kept back. */
+export function noticeSeen(id: string): void {
+  const left = shown.filter((r) => r.id !== id);
+  if (left.length === shown.length) return;
+  shown = left;
   tell();
 }
 
