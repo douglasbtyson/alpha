@@ -541,8 +541,8 @@ left, those go last. And a flight to a subject leaves alone a Big One that Oo re
   fooled you first, and one new one in four (`rushClaims`), so it's about how much of it stuck, and doesn't
   use up the flights' stories. (Nothing you had today is in a second one the same day while there's anything else, new or old; and while what there is to bring back is
   only what you got right these last three days, two in three are new: any more of that was a memory test.) **An old story comes with
-  another joke**: one you've heard twice comes turned around where that telling has a punch line of its own, and one whose jokes you've all heard waits until
-  two weeks after the last of them, unless it's one that fooled you. ("Old story, new joke: great. Same joke: no.") **And a Pop the
+  another joke**: the one you haven't heard for longest (it comes turned around where that telling has a punch line of its own), and one that has only what you've
+  heard in the last two weeks waits behind the rest, unless it's one that fooled you. ("Old story, new joke: great. Same joke: no.") **And a Pop the
   Lie you've popped has three cards in it**, one for each thing it says, each with a picture and a joke of its own (`icon` and `quip` in
   `deck.json`, `asSaid` in `deck.ts`): "Some Navy submarines aim their periscopes with Xbox controllers." TROO: "Mom was wrong. It was job
   training." That's 156 more, in stories you know already. A Rush has one of each, the three taking turns (`saidNext` in `flight.ts`), and how the
@@ -760,11 +760,12 @@ fourteen or more. For somebody who flies every day, one stop in five has been to
 in four in week ten. Free Flights and Rush use them up sooner. More big ones are what would make it last longest.
 
 **A story that comes back has another punch line** (`back` on every Troo or Lie; `toldAgain` in `deck.ts`, `punched` in `flight.ts`): "SPF Hippo. No bottle
-needed." the first time, "Don't lend a hippo your towel." the second, then the first again. Whichever way it's told, on a day's flight, in a Rush, or as a
+needed." the first time, "Don't lend a hippo your towel." the second. Whichever way it's told, on a day's flight, in a Rush, or as a
 Fix the Fib, a post, or a Twisted. So a rematch is one more joke, and not the one you know. Each is made only of what its story says, 48 letters
-at most, and different from every other in the deck; it has to follow the story told either way around. (Which of the two you heard last is counted
-in tellings: `n`, and `more` on `Met` for those that aren't an answer of yours, such as a story told at the table, beside a lie in the hunt, or as a Twisted
-you knew. It used to go by the answers alone, and one comeback in twelve ended on the joke it had ended on last time.)
+at most, and different from every other in the deck; it has to follow the story told either way around. **From then on it's always the joke you haven't
+heard for longest**: the day you last heard each is kept (`jokes` on `Met`, `jokeOf` in `deck.ts`), wherever that was, at the table or beside a lie in the hunt too, and
+118 of the 201 have a third, for when they're told the other way around. A Pop the Lie comes back with the joke its lie has as a card in a Rush. So somebody who flies and plays a Rush of 25 every single day hears
+one again within two weeks about once a month. (It used to count tellings, and by the fourth week that was eleven a day.)
 
 **Nothing comes back too soon.** From the second time through on, each eighth of a list is shuffled on its own
 (`PARTS` in `flight.ts`), so a story waits until seven eighths of the others have had their turn; and a story you
@@ -914,7 +915,7 @@ two claims on one topic.
 | …that's a Fix the Fib too | `fib.say` (120): one sentence with 3 or 4 bits in brackets, one of them bent, `[the lie\|what's so]`; and `fib.bend`, the same sentence for the next row. From then on it's never a Troo or Lie on a day's flight |
 | …with a sentence to bend | `bend.say`, or `fib.bend`: exactly three bits in brackets. Two odd ones, `[a joke\|what's so\|Oo's comeback\|a lie somebody might believe]`, and a dull one, `[a lie\|what's so\|map: Oo's line\|a third choice]` (or `date`, `number`, `price`, `name`, `detail`). Every lie false beyond arguing (18), Oo's lines (36); a fifth part is what it says on the lock where its comeback would give another bit away |
 | …that's a Smells Fishy too | a post in `posts.json`, by the claim's `id`: three bits that give it away, a "~" in every account's name, a hyphen in every link's ending |
-| Pop the Lie (`trios`) | `title` (30); three `says` (72), one of them the `lie`, the other two with a `note` (60); on each of the three its Rush card: an `icon`, one emoji of what it says, and a `quip` (48), its joke, for somebody who sees nothing but that sentence and its answer; and `alone` (82), the sentence by itself, where it leans on the title ("It's the only planet with rings"); `trick`; `setup` (44) unless everybody knows what it's about |
+| Pop the Lie (`trios`) | `title` (30); three `says` (72), one of them the `lie`, the other two with a `note` (60); on each of the three its Rush card: an `icon`, one emoji of what it says, and a `quip` (48), its joke, for somebody who sees nothing but that sentence and its answer (the lie's is also what the Pop the Lie ends on when it comes back); and `alone` (82), the sentence by itself, where it leans on the title ("It's the only planet with rings"); `trick`; `setup` (44) unless everybody knows what it's about |
 | Time Warp (`warps`) | `say` (90), without the year; `year`; `from` and `to`, 15 to 130 years apart; `of` when another story tells it too |
 | Ballpark (`guesses`) | `say` (90); `n` and its `unit`; `from` and `to`; `pile`, what's being counted; `of` when another story tells it too |
 | Chicken or Egg (`eggs`) | `first` and `then`, each with an `emoji`, a `name` (42), the `year`, the story it's from (`of`), and its `source` |

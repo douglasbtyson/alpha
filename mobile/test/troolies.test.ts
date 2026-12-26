@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILT_IN, flipped, secondRound, storiesOf, storyOf, tellingOf, toldAgain, toldAs, withKinds } from "../src/lib/troolies/deck";
+import { BUILT_IN, flipped, jokeOf, secondRound, storiesOf, storyOf, tellingOf, toldAgain, toldAs, withKinds } from "../src/lib/troolies/deck";
 import { fibsOf } from "../src/lib/troolies/fib";
 import { DAY_PLANETS, ROUTE, ROUTES, dayNamed, planetBy, planetOf, planetsSeen, ruleAt, ruleFor, stopsOf, type PlanetId } from "../src/lib/troolies/days";
 import { LINES, nextOf, stampFor, takeTurnsFrom, turnsSoFar, voiceOf, type LineKind } from "../src/lib/troolies/lines";
@@ -565,17 +565,18 @@ describe("picking a Troolies flight", () => {
   it("tells no joke in a Rush that you've heard in the last two weeks, while there are others", () => {
     const short = storiesOf(BUILT_IN).filter((s): s is Claim => s.kind === "claim" && s.say.length <= 82 && inSeason(s, 4));
     const day = "2027-04-10";
-    // Told once, twice, or three times, all a week ago; and the last of them long ago.
-    const met: Record<string, Met> = Object.fromEntries(short.slice(0, 60).map((s, i) => [s.id, { n: 1 + (i % 3), ok: 1, last: i < 45 ? "2027-04-02" : "2027-02-01" }]));
+    // One, two or all three of its jokes heard, and a week ago; and the last of them long ago.
+    const [ago, before] = ["2027-04-02", "2027-02-01"];
+    const met: Record<string, Met> = Object.fromEntries(short.slice(0, 60).map((s, i) => [s.id, { n: 1 + (i % 3), ok: 1, last: i < 45 ? ago : before, jokes: { own: i < 45 ? ago : before, ...(i % 3 ? { back: i < 45 ? ago : before } : {}), ...(i % 3 === 2 && s.flip!.punch ? { turned: ago } : {}) } }]));
     const list = rushClaims(BUILT_IN, { met, month: 4, day, rand: seeded(7) }).slice(0, 24);
     for (const s of list) {
       const m = met[s.id];
-      if (!m || m.last < "2027-03-01") continue;
+      if (!m) continue;
       // The second time it's the other punch line, and the third its other telling's, where it has one.
-      const own = storyOf(BUILT_IN, s.id) as Claim;
-      expect(m.n, s.id).toBeLessThan(3);
-      if (m.n === 2) expect([Boolean(s.flipped), s.punch], s.id).toEqual([true, own.flip!.punch]);
-      else expect(s.punch, s.id).toBe(own.back);
+      const joke = jokeOf(s)!;
+      expect(m.jokes![joke] ?? "", s.id).not.toBe(ago);
+      if (!m.jokes!.back) expect(joke, s.id).toBe("back");
+      if (joke === "turned") expect(Boolean(s.flipped), s.id).toBe(true);
     }
     // (Give or take the few that are moved so there's no long run of one answer.)
     expect(list.filter((s) => met[s.id]).length).toBeGreaterThan(16);
@@ -906,7 +907,7 @@ describe("what Troolies keeps", () => {
     let p = afterStop(EMPTY, lie, false, "2027-01-05");
     p = afterStop(p, lie, false, "2027-01-06");
     p = afterStop(p, lie, true, "2027-01-07");
-    expect(p.met[lie.id]).toEqual({ n: 3, ok: 1, last: "2027-01-07" });
+    expect(p.met[lie.id]).toMatchObject({ n: 3, ok: 1, last: "2027-01-07" });
     expect(p.tricks.madeup).toEqual([1, 2]);
     const troo = deck.claims.find((s) => s.troo)!;
     expect(afterStop(EMPTY, troo, true, "2027-01-05").tricks).toEqual({});

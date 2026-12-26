@@ -4,7 +4,7 @@
  * one closer, or off after the next. How a line-up is put together, and what comes of it. No React
  * Native imports, so it is unit-tested.
  */
-import { inSeason, quarry, shuffled, spoils, type Picking } from "./flight";
+import { inSeason, punched, quarry, shuffled, spoils, type Picking } from "./flight";
 import { SCORE } from "./game";
 import { withLooks } from "./looks";
 import { afterStop, type Progress } from "./progress";
@@ -53,10 +53,13 @@ export const tooClose = (s: Claim, trick: Trick) =>
  * different things. Null when there's none to find.
  */
 export function lineUp(deck: Deck, trick: Trick, how: Picking): LineUp | null {
-  const after = quarry(deck, trick, how);
-  if (!after) return null;
+  const { met, month, rand, soon, today } = how;
+  // (With the joke you haven't heard for longest, if you've met it.)
+  const told = <T extends Claim | Trio>(s: T): T => (today ? punched(s, met, today) : s);
+  const lie = quarry(deck, trick, how);
+  if (!lie) return null;
+  const after = told(lie);
   if (after.kind === "trio") return { trio: after, after, beside: [] };
-  const { met, month, rand, soon } = how;
   const passes = PASSES[trick] ?? (() => true);
   const cost = (s: Claim) => Math.abs(soundsLike(s) - soundsLike(after)) + (passes(s) ? 0 : COST.odd) + (met[s.id] ? COST.met : soon?.has(s.id) ? COST.soon : 0) + rand() * COST.luck;
   const near = deck.claims
@@ -68,18 +71,19 @@ export function lineUp(deck: Deck, trick: Trick, how: Picking): LineUp | null {
   const [one] = near;
   const two = near.find((s) => s.topic !== one!.topic) ?? near[1];
   if (!one || !two) return null;
-  const { say, troo: _troo, kind: _kind, year: _year, flip: _flip, flipped: _flipped, sounds: _sounds, fun: _fun, fresh: _fresh, fib: _fib, trick: _trick, ...told } = after;
+  const { say, troo: _troo, kind: _kind, year: _year, flip: _flip, flipped: _flipped, sounds: _sounds, fun: _fun, fresh: _fresh, fib: _fib, trick: _trick, ...rest } = after;
+  const beside = [told(one), told(two)];
   return {
     after,
-    beside: [one, two],
+    beside,
     trio: {
-      ...told,
+      ...rest,
       kind: "trio",
       sign: TRICKS[trick].sign,
       trick,
       title: `Find the ${trick === "old" ? "old news" : TRICKS[trick].one}.`,
       // (What's told behind the true ones is their own punch line.)
-      says: shuffled([{ text: say, lie: true }, ...[one, two].map((s) => ({ text: s.say, note: s.punch }))], rand),
+      says: shuffled([{ text: say, lie: true }, ...beside.map((s) => ({ text: s.say, note: s.punch }))], rand),
     },
   };
 }

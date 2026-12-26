@@ -114,7 +114,7 @@ describe("a Rush with them in it", () => {
     // It's kept, and the stop keeps it when it comes around.
     expect(readProgress(JSON.stringify(p)).met).toEqual(p.met);
     const t = trios[0]!;
-    expect(afterStop(p, t, true, "2027-04-20").met[t.id]).toEqual({ n: 2, ok: 2, last: "2027-04-20", said: { n: 3, last: "2027-04-12" } });
+    expect(afterStop(p, t, true, "2027-04-20").met[t.id]).toMatchObject({ n: 2, ok: 2, last: "2027-04-20", said: { n: 3, last: "2027-04-12" } });
   });
 
   it("rests one whose three jokes you've had for two weeks, and has none twice on one day", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILT_IN, storiesOf } from "../src/lib/troolies/deck";
+import { BUILT_IN, jokeOf, storiesOf } from "../src/lib/troolies/deck";
 import { seeded } from "../src/lib/stars";
 import { SCORE } from "../src/lib/troolies/game";
 import { afterHunt, lineUp, tooClose, type LineUp } from "../src/lib/troolies/hunt";
@@ -56,7 +56,7 @@ describe("the hunt", () => {
     const line = lineUp(BUILT_IN, "half", how({ ...EMPTY, met: { ...met, ...others } }))!;
     expect([line.after.id, line.trio.says.find((s) => s.lie)!.text]).toEqual([myth.id, myth.flip!.say]);
     const p = afterHunt(EMPTY, line, true, DAY);
-    expect([p.tricks.half, p.met[myth.id]]).toEqual([[1, 0], { n: 1, ok: 1, last: DAY }]);
+    expect([p.tricks.half, p.met[myth.id]]).toEqual([[1, 0], { n: 1, ok: 1, last: DAY, jokes: { [jokeOf(line.after)!]: DAY } }]);
   });
   it("never stands a true story about a fake next to the fake you're after", () => {
     for (const trick of ["ai", "swapped", "madeup"] as const) for (const { beside } of many(trick)) for (const s of beside) expect(s.say).not.toMatch(/\bfake|made with AI|exist/i);
@@ -98,9 +98,10 @@ describe("the hunt", () => {
       const next = afterHunt(p, line, true, DAY);
       expect(next.tricks.ai).toEqual([i + 1, 0]);
       expect(next.points).toBe(p.points + SCORE.trio);
-      expect(next.met[line.after.id]).toEqual({ n: 1, ok: 1, last: DAY });
+      const joke = jokeOf(line.after);
+      expect(next.met[line.after.id]).toEqual({ n: 1, ok: 1, last: DAY, ...(joke ? { jokes: { [joke]: DAY } } : {}) });
       // The two beside it have been told, which was never yours to answer: a table doesn't deal them again.
-      for (const s of line.beside) expect(next.met[s.id]).toEqual({ n: 0, ok: 0, last: DAY, more: 1 });
+      for (const s of line.beside) expect(next.met[s.id]).toEqual({ n: 0, ok: 0, last: DAY, jokes: { own: DAY } });
       for (const s of line.beside) expect(heardAtATable(next.met).has(s.id)).toBe(true);
       expect(newLooks(p, next)).toEqual(i + 1 === goal ? [id] : []);
       // It isn't a flight: nothing else moves.

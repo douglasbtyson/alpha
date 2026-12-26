@@ -6,7 +6,7 @@
 import { seeded } from "../stars";
 import { ahead, occasionOn, tagOn } from "./calendar";
 import { DAY_PLANETS, EGG_FOR, FISHY_FOR, ROUTE, TALE_ON, TWISTED_FOR, planetOf, planetsSeen, routeOf, stopsOf, weekday, type PlanetId } from "./days";
-import { asSaid, flipped, secondRound, storiesOf, storyOf, toldAgain } from "./deck";
+import { JOKES, asSaid, flipped, jokeOf, secondRound, storiesOf, storyOf, toldAgain, type Joke } from "./deck";
 import { toldBy } from "./eggs";
 import { asBend, hasBend } from "./bend";
 import { asFib, fibsOf } from "./fib";
@@ -246,10 +246,8 @@ export interface Met {
   /** The last day Oo told it as a Tall Tale, or it was a Twisted. (For one you'd met, that's all that's kept of it: The Big One, or the Troo or Lie, it is comes around as it would have.) */
   tale?: string;
   twisted?: string;
-  /** How many times you were told how it ends beyond the `n` it was asked: as a Twisted, by a post, at a table. Only its next punch line goes by them. */
-  more?: number;
-  /** The first time you were told it, it ended on its turned-around telling's own joke. */
-  turned?: true;
+  /** A Troo or Lie, or a Pop the Lie: the last day you heard each of its punch lines, whichever way it was told, at a table or in a Rush too. The next time it's the one you haven't heard for longest. */
+  jokes?: Partial<Record<Joke, string>>;
   /** A Pop the Lie: how many times one of its statements was a card of its own in a Rush, and the last day one was. (All that's kept of that, too: the stop itself comes around as it would have.) */
   said?: { n: number; last: string };
 }
@@ -285,17 +283,21 @@ export function isNew(s: { id: string }, met: Record<string, Met | undefined>, d
 /** How many times you'd been told a story before `day`. */
 const timesTold = (m: Met | undefined, day: string): number => (m?.n ?? 0) - (m && m.last >= day ? 1 : 0);
 
-/** How many times you'd been told how a story ends before `day`, whichever way it was told. */
-const endingsBefore = (m: Met | undefined, day: string): number => (m ? m.n + (m.more ?? 0) - (heardOn(m) >= day ? 1 : 0) : 0);
+/** When you last heard each of its punch lines. (Where that wasn't kept: its own the first time it was told, and then its other one, turn about.) */
+export const jokesOf = (m: Met | undefined): NonNullable<Met["jokes"]> => m?.jokes ?? (!m?.n ? {} : { ...(m.n > 1 ? { own: FIRST_DAY, back: FIRST_DAY } : {}), [m.n % 2 ? "own" : "back"]: m.last });
 
-/** A story as it's told on `day`, to somebody who has met what's in `met`: with another punch line every other time, if it has one. */
-export const punched = <T extends Story>(s: T, met: Record<string, Met | undefined>, day: string): T => (endingsBefore(met[s.id], day) % 2 === 1 ? toldAgain(s) : s);
+/** A story as it's told on `day`, to somebody who has met what's in `met`: one that has two jokes ends on its telling's own, or on the one for when it comes back if they've gone longer without that. (Told that day already, it's told as it was.) */
+export function punched<T extends Story>(s: T, met: Record<string, Met | undefined>, day: string): T {
+  const own = jokeOf(s);
+  if (!own || own === "back") return s;
+  const heard = jokesOf(met[s.id]);
+  const { [own]: one = "", back: other = "" } = heard;
+  // (Where you've had neither, but have heard its first one, it's the one for when it comes back.)
+  return (one >= day || other >= day ? other > one : other <= one && Object.keys(heard).length > 0) ? toldAgain(s) : s;
+}
 
 /** A story you've met, as it ended the last time you were told it. */
-export const asHeard = <T extends Story>(s: T, m: Met): T => {
-  const times = m.n + (m.more ?? 0);
-  return times > 0 && times % 2 === 0 ? toldAgain(s) : s;
-};
+export const asHeard = <T extends Story>(s: T, m: Met): T => (jokeOf(s) && (jokesOf(m).back ?? "") > (jokesOf(m).own ?? "") ? toldAgain(s) : s);
 
 /** Which stories give each other away: a Ballpark and the one its number comes from, a Chicken or Egg and the two that tell its years, and two Chicken or Eggs with one of those in common. (Worked out once for a deck.) */
 const tellers = new WeakMap<Deck, Map<string, Set<string>>>();
@@ -899,10 +901,11 @@ export function quarry(deck: Deck, trick: Trick, how: Picking): Claim | Trio | n
 /** In a Rush, one claim in this many is new to you, as long as there are enough you've met; and two in three, while those are ones you had fewer than this many days ago, and right. */
 export const RUSH_NEW = 4;
 const RUSH_RESTED = 3;
-/** How often a story has been told, however it was. */
-const timesHeard = (m: Met) => m.n + (m.more ?? 0);
-/** Whether the way it's told the third time has a joke of its own, which its other telling can have. */
-const thirdJoke = (s: Claim, m: Met) => timesHeard(m) === 2 && Boolean(s.flip?.punch);
+/** The joke of a Troo or Lie you haven't heard for longest, and when that was ("" for never). */
+const nextJoke = (s: Claim, m: Met): [Joke, string] => {
+  const heard = jokesOf(m);
+  return JOKES.filter((j) => (j === "back" ? s.back : j === "turned" ? s.flip?.punch : true)).map((j): [Joke, string] => [j, heard[j] ?? ""]).sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0))[0]!;
+};
 /** The card a Pop the Lie you've had has for a Rush: its three statements take turns, from another one on for each. */
 const saidNext = (t: Trio, m: Met | undefined): Claim[] => {
   const s = m?.n ? asSaid(t, (seedOf(t.id) + (m.said?.n ?? 0)) % t.says.length) : null;
@@ -914,9 +917,9 @@ const saidNext = (t: Trio, m: Met | undefined): Claim[] => {
  * three statements of each Pop the Lie you've had among them, which has a joke you don't know. It's about how much
  * of them stuck, and so it doesn't use up the stories the flights live on: only one in four is new. Of
  * those you've met, the ones that fooled you come first, however lately, then the ones from longest ago, and about half
- * of them are told the other way around. With nothing met yet it starts with a few easy ones. Those of
- * the last two weeks that have no joke left you haven't heard wait behind the rest, and two of every three
- * beside them are new: an old story is fine with a new joke, and tiresome with the same one. Those you've
+ * of them are told the other way around. With nothing met yet it starts with a few easy ones. Each has the
+ * joke of its own you haven't heard for longest, and those that have none but what you've heard in
+ * the last two weeks wait behind the rest: an old story is fine with a new joke, and tiresome with the same one. Those you've
  * had on `day` already, or as a Twisted in the last days (`TALE_APART`), wait behind everything, the new
  * ones too: right after one Rush, another isn't the same one again.
  */
@@ -929,16 +932,20 @@ export function rushClaims(deck: Deck, how: Picking & { day?: string }, longest 
   const old = ok.filter((s) => met[s.id]);
   // (Any more of what you got right only yesterday is a memory test.)
   const lately = (s: Claim) => how.day !== undefined && met[s.id]!.ok * 2 > met[s.id]!.n && daysBetween(heardOn(met[s.id]!), how.day) < RUSH_RESTED;
-  // (Another punch line than the last time, even if that was today.)
-  const back = (s: Claim) => (s.said ? s : timesHeard(how.met[s.id]!) % 2 ? toldAgain(retold(s, how)) : thirdJoke(s, how.met[s.id]!) ? (how.met[s.id]!.turned ? s : flipped(s)) : retold(s, how));
-  const worn = (s: Claim) => {
-    const m = how.met[s.id]!;
-    // (A Pop the Lie has a joke for each of its three.)
-    const last = s.said ? ((m.said?.n ?? 0) >= s.said.of.says.length ? m.said!.last : null) : m.ok > 0 && timesHeard(m) > 1 && !thirdJoke(s, m) ? heardOn(m) : null;
-    return how.day !== undefined && last !== null && daysBetween(last, how.day) < LATELY;
+  // (Its other telling, where that has a joke of its own, is told when that joke's turn comes; with the others it's either one.)
+  const back = (s: Claim): Claim => {
+    if (s.said) return s;
+    const [joke] = nextJoke(s, how.met[s.id]!);
+    return joke === "back" ? toldAgain(retold(s, how)) : joke === "turned" ? flipped(s) : s.flip?.punch ? s : retold(s, how);
   };
+  /** When you last heard the joke it would have. (A Pop the Lie has one for each of its three.) */
+  const had = (s: Claim): string => {
+    const { said: of } = how.met[s.id]!;
+    return !s.said ? nextJoke(s, how.met[s.id]!)[1] : of && of.n >= s.said.of.says.length ? of.last : "";
+  };
+  const worn = (s: Claim) => how.day !== undefined && met[s.id]!.ok > 0 && had(s) !== "" && daysBetween(had(s), how.day) < LATELY;
   const rested = old.filter((s) => !today(s) && !worn(s)).map(back);
-  const tired = old.filter((s) => !today(s) && worn(s)).map(back);
+  const tired = old.filter((s) => !today(s) && worn(s)).sort((a, b) => (had(a) < had(b) ? -1 : had(a) > had(b) ? 1 : 0)).map(back);
   const again = old.filter(today).map(back);
   const easy = ok.filter((s) => !how.met[s.id] && s.level === 1).slice(0, 3);
   const fresh = [...easy, ...ok.filter((s) => !how.met[s.id] && !easy.includes(s))];

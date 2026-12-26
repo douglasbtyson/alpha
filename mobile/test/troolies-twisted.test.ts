@@ -135,9 +135,9 @@ describe("a twisted story", () => {
     const m = { n: 1, ok: 1, last: "2027-01-03" };
     const s = claim("salmon-hats");
     expect(isNew(s, { [s.id]: m }, "2027-08-10")).toBe(true);
-    expect(isNew(s, { [s.id]: { ...m, twisted: "2027-08-03", more: 1 } }, "2027-08-10")).toBe(false);
+    expect(isNew(s, { [s.id]: { ...m, twisted: "2027-08-03" } }, "2027-08-10")).toBe(false);
     expect(isNew(s, { [s.id]: { ...m, tale: "2027-08-03" } }, "2027-08-10")).toBe(false);
-    expect(isNew(s, { [s.id]: { ...m, twisted: "2027-08-03", more: 1 } }, "2028-03-10")).toBe(true);
+    expect(isNew(s, { [s.id]: { ...m, twisted: "2027-08-03" } }, "2028-03-10")).toBe(true);
   });
 
   it("isn't told twice in a row with the same punch line, whichever way it comes back", () => {
@@ -151,13 +151,11 @@ describe("a twisted story", () => {
       ways.forEach((as, i) => {
         const day = `2027-${String(2 + i).padStart(2, "0")}-10`;
         const told = punched(as, p.met, day);
-        // (Told the other way around, it has a line of its own in place of the first one.)
-        const line = told.punch === s.back ? "back" : "own";
-        expect(line, `${s.id} ${i}`).not.toBe(last);
+        expect(told.punch, `${s.id} ${i}`).not.toBe(last);
         // Once more on its own day (looked at again, or on the landing) it's the one it was.
         p = afterStop(p, told, i % 2 === 0, day);
         expect(punched(as, p.met, day).punch, `${s.id} ${i} again`).toBe(told.punch);
-        last = line;
+        last = told.punch;
       });
     }
   });
@@ -170,7 +168,7 @@ describe("a twisted story", () => {
     expect([1, 2, 3].map((n) => at(n, "2027-01-02"))).toEqual([s.back, own, s.back]);
     // Once it has been answered it's still told as it was.
     expect([1, 2, 3].map((n) => at(n, "2027-01-20"))).toEqual([own, s.back, own]);
-    for (const x of [...BUILT_IN.bosses, ...BUILT_IN.trios, ...BUILT_IN.warps, ...BUILT_IN.guesses, ...BUILT_IN.eggs]) expect(toldAgain(x)).toBe(x);
+    for (const x of [...BUILT_IN.bosses, ...BUILT_IN.warps, ...BUILT_IN.guesses, ...BUILT_IN.eggs]) expect(toldAgain(x)).toBe(x);
   });
 
   it("goes by a name of its own, with how its wheels stood", () => {
@@ -485,7 +483,7 @@ describe("when there is one", () => {
   it("has a Rush keep off its story for as long as a day's flight does", () => {
     const met: Progress["met"] = Object.fromEntries(claims.slice(0, 60).map((s, i) => [s.id, { n: 1, ok: 1, last: `2027-01-${String(1 + (i % 28)).padStart(2, "0")}` }]));
     // (The one you'd met the longest ago, so it would have come first.)
-    met[claims[0]!.id] = { n: 1, ok: 1, last: "2026-12-24", twisted: "2027-02-20", more: 1 };
+    met[claims[0]!.id] = { n: 1, ok: 1, last: "2026-12-24", twisted: "2027-02-20", jokes: { own: "2026-12-24", back: "2027-02-20" } };
     const rushOn = (day: string) => rushClaims(BUILT_IN, { met, month: monthOf(day), rand: seeded(4), soon: new Map(), today: day, day }).filter((s) => met[s.id]);
     const at = (day: string) => rushOn(day).findIndex((s) => s.id === claims[0]!.id);
     const all = rushOn("2027-02-28").length;
@@ -540,7 +538,7 @@ describe("what's kept of it", () => {
     const newTo = { ...rest, met: {} };
     for (const ok of [true, false]) {
       const p = afterStop(newTo, whales, ok, day);
-      expect(p.met["salmon-hats"]).toEqual({ n: 1, ok: Number(ok), last: day, twisted: day });
+      expect(p.met["salmon-hats"]).toEqual({ n: 1, ok: Number(ok), last: day, twisted: day, jokes: { own: day } });
       expect(isNew(whales, p.met, dayAfter(day))).toBe(false);
       expect(isRematch(p.met["salmon-hats"], "2027-01-28")).toBe(!ok);
       expect(readProgress(JSON.stringify(p)).met["salmon-hats"]).toEqual(p.met["salmon-hats"]);
@@ -552,7 +550,7 @@ describe("what's kept of it", () => {
   it("says nothing about a story you had met, which comes around as it would have", () => {
     for (const ok of [true, false]) {
       const p = afterStop(before, whales, ok, day);
-      expect(p.met["salmon-hats"]).toEqual({ ...before.met["salmon-hats"], twisted: day, more: 1 });
+      expect(p.met["salmon-hats"]).toEqual({ ...before.met["salmon-hats"], twisted: day, jokes: { own: before.met["salmon-hats"]!.last, back: day } });
       expect(p.weeks).toEqual(before.weeks);
       expect(isNew(whales, p.met, dayAfter(day))).toBe(false);
       expect(isRematch(p.met["salmon-hats"], "2027-01-28")).toBe(true);

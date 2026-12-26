@@ -7,7 +7,8 @@
  * about themselves, for double, with the points out of sight until the crown. A table that only wants
  * those can have just those. No React Native imports, so it is unit-tested.
  */
-import { answeredOn, inPlayOrder, inSeason, shuffled, spoils, type Picking } from "./flight";
+import { jokeOf } from "./deck";
+import { answeredOn, inPlayOrder, inSeason, jokesOf, shuffled, spoils, type Picking } from "./flight";
 import { inItsDays, lookOf, withLooks, type LookId } from "./looks";
 import { withKept, type Progress } from "./progress";
 import type { Claim, Deck } from "./types";
@@ -443,9 +444,9 @@ export function withHeard(p: Progress, claims: readonly Claim[], day: string): P
   const met = { ...p.met };
   for (const c of claims) {
     const m = met[c.id];
-    // (It's told with its first punch line here, whichever it had the last time, so its next one is the other.)
-    const more = (m?.more ?? 0) + (((m?.n ?? 0) + (m?.more ?? 0)) % 2 ? 0 : 1);
-    met[c.id] = { ...(m?.n ? { ...m, got: answeredOn(m) } : { n: 0, ok: 0 }), last: day, ...(more ? { more } : {}) };
+    // (It's told as it is here, with its own punch line, whichever it had the last time.)
+    const joke = jokeOf(c);
+    met[c.id] = { ...(m?.n ? { ...m, got: answeredOn(m) } : { n: 0, ok: 0 }), last: day, ...(joke ? { jokes: { ...jokesOf(m), [joke]: day } } : {}) };
   }
   return withLooks({ ...p, met, kept: withKept(p.kept, claims) }, day);
 }

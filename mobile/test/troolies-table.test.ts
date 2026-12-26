@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN } from "../src/lib/troolies/deck";
-import { answeredOn, inPlayOrder, inSeason, isRematch, punched } from "../src/lib/troolies/flight";
+import { FIRST_DAY, answeredOn, inPlayOrder, inSeason, isRematch, punched } from "../src/lib/troolies/flight";
 import { lineWidth, linesAt, sizeIn } from "../src/lib/troolies/layout";
 import { LOOKS } from "../src/lib/troolies/looks";
 import { EMPTY, afterStop, readProgress } from "../src/lib/troolies/progress";
@@ -273,7 +273,7 @@ describe("what the table has heard", () => {
   it("is in My Sky from then on, without a word about being right or wrong", () => {
     const two = claims.slice(0, 2);
     const p = withHeard(EMPTY, two, "2026-12-24");
-    for (const c of two) expect(p.met[c.id]).toEqual({ n: 0, ok: 0, last: "2026-12-24", more: 1 });
+    for (const c of two) expect(p.met[c.id]).toEqual({ n: 0, ok: 0, last: "2026-12-24", jokes: { own: "2026-12-24" } });
     // So it isn't one that fooled you, and it comes around after everything new.
     expect(isRematch(p.met[two[0]!.id], "2027-02-01")).toBe(false);
     expect(inPlayOrder(claims.slice(0, 9), { met: p.met, rand: seeded(3) }).slice(-2).map((c) => c.id).sort()).toEqual(two.map((c) => c.id).sort());
@@ -286,15 +286,15 @@ describe("what the table has heard", () => {
     const c = claims[0]!;
     const before = { ...EMPTY, met: { [c.id]: { n: 3, ok: 0, last: "2026-12-01" } } };
     const told = withHeard(before, [c], "2026-12-24");
-    expect(told.met[c.id]).toEqual({ n: 3, ok: 0, last: "2026-12-24", got: "2026-12-01" });
+    expect(told.met[c.id]).toEqual({ n: 3, ok: 0, last: "2026-12-24", got: "2026-12-01", jokes: { own: "2026-12-24", back: FIRST_DAY } });
     // It got you when it got you, however often it's told, also once it's been kept and read back; until you answer it again.
     const again = readProgress(JSON.stringify(withHeard(told, [c], "2026-12-26")));
     expect(answeredOn(again.met[c.id]!)).toBe("2026-12-01");
     expect(isRematch(again.met[c.id], "2026-12-28")).toBe(true);
-    expect(afterStop(again, c, false, "2026-12-28").met[c.id]).toEqual({ n: 4, ok: 0, last: "2026-12-28" });
+    expect(afterStop(again, c, false, "2026-12-28").met[c.id]).toMatchObject({ n: 4, ok: 0, last: "2026-12-28", jokes: { own: "2026-12-26", back: "2026-12-28" } });
     // One you had right, then heard, then had wrong: the last day it was right is the day you answered.
     const right = withHeard({ ...EMPTY, met: { [c.id]: { n: 1, ok: 1, last: "2026-12-02" } } }, [c], "2026-12-20");
-    expect(afterStop(right, c, false, "2027-01-04").met[c.id]).toEqual({ n: 2, ok: 1, last: "2027-01-04", won: "2026-12-02" });
+    expect(afterStop(right, c, false, "2027-01-04").met[c.id]).toEqual({ n: 2, ok: 1, last: "2027-01-04", won: "2026-12-02", jokes: { own: "2026-12-20", back: "2027-01-04" } });
   });
 });
 

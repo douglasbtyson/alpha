@@ -62,7 +62,7 @@ export interface Claim extends Told {
   fib?: { say: string; punch?: string; bend?: string; same?: readonly (readonly string[])[] };
   /** One that isn't a Fix the Fib may have a sentence like that `bend` too, for Pass the Lie, which goes through seven a game, and for a Twisted: otherwise the day's flights have it as the Troo or Lie it is. */
   bend?: { say: string; punch?: string; same?: readonly (readonly string[])[] };
-  /** Its punch line every other time it's told, so a story that comes back doesn't end on the joke you know (`toldAgain`, deck.ts). */
+  /** Another punch line, for when it comes back: a story never ends on a joke you've just heard (`toldAgain`, deck.ts; `punched`, flight.ts). */
   back?: string;
 }
 

@@ -74,7 +74,7 @@ describe("a first tap", () => {
     const out = answer(run, true, fibPoints(2));
     expect(out).toMatchObject({ points: SCORE.fib / 2, times: 1 });
     const p = afterStop(EMPTY, fish, true, FIRST_DAY, { off: 2 });
-    expect(p.met).toEqual({ "goldfish-drivers": { n: 1, ok: 1, last: FIRST_DAY } });
+    expect(p.met).toEqual({ "goldfish-drivers": { n: 1, ok: 1, last: FIRST_DAY, jokes: { own: FIRST_DAY } } });
     // No trick to have seen through, and no exact year.
     expect([p.tricks, p.exacts]).toEqual([{}, 0]);
   });

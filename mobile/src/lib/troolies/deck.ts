@@ -54,10 +54,26 @@ export function flipped(s: Claim): Claim {
   return { ...rest, say, punch, troo: !s.troo, ...(sounds === undefined ? {} : { sounds }), ...(!s.troo ? {} : trick ? { trick } : { ours: true }), flipped: s };
 }
 
-/** A Troo or Lie's story, told any way at all, for somebody who has heard it before: with another punch line. (Only a story from this week's news has none.) */
+/** The other punch line of a Troo or Lie's story, told any way at all; and of a Pop the Lie, the joke its lie has as a card in a Rush. (A story from this week's news has none, nor has any other kind.) */
+const backOf = (s: Story): string | undefined => (s.kind === "claim" ? s.back : s.kind === "trio" ? s.says.find((x) => x.lie)?.quip : s.kind === "fib" || s.kind === "bend" || s.kind === "fishy" || s.kind === "twisted" ? s.of.back : undefined);
+
+/** A story for somebody who has heard it before: with another punch line, if it has one. */
 export function toldAgain<T extends Story>(s: T): T {
-  const back = s.kind === "claim" ? s.back : s.kind === "fib" || s.kind === "bend" || s.kind === "fishy" || s.kind === "twisted" ? s.of.back : undefined;
+  const back = backOf(s);
   return back ? { ...s, punch: back } : s;
+}
+
+/** A story's punch lines: its own, the one a Troo or Lie's turned-around telling has where its own wouldn't follow, and the one for when it comes back. */
+export const JOKES = ["back", "turned", "own"] as const;
+export type Joke = (typeof JOKES)[number];
+
+/** Which of them a telling of it ends on; null for a story that has only one. (Of a Pop the Lie's cards only its lie's has one of the Pop the Lie's own.) */
+export function jokeOf(s: Story): Joke | null {
+  if (s.kind === "claim" && s.said) return s.troo ? null : "back";
+  const back = backOf(s);
+  const of = s.kind === "claim" ? (s.flipped ?? s) : s.kind === "fib" || s.kind === "bend" || s.kind === "fishy" || s.kind === "twisted" ? s.of : null;
+  if (!of && !back) return null;
+  return s.punch === back ? "back" : of?.flip?.punch !== undefined && s.punch === of.flip.punch ? "turned" : "own";
 }
 
 /** A claim the way it was first written, whichever way it was told, with the punch line it was told with if that was its other one. */

@@ -403,13 +403,13 @@ describe("where a Smells Fishy flies", () => {
     // A post that got away never asked whether it was so: its story isn't one that fooled you, and no rematch comes of it.
     const day = "2027-02-02";
     const away = afterStop(EMPTY, moon, false, day);
-    expect(away.met[moon.id]).toEqual({ n: 1, ok: 1, last: day, post: day });
+    expect(away.met[moon.id]).toEqual({ n: 1, ok: 1, last: day, post: day, jokes: { own: day } });
     expect(isRematch(away.met[moon.id], dayAfter(day))).toBe(false);
     // One that did fool you, as a Troo or Lie, isn't won back by finding what gives a post away: it still has its rematch, and says when it got you.
     const got = afterStop(EMPTY, moon.of, false, "2027-01-20");
     for (const ok of [true, false]) {
       const then = afterStop(got, moon, ok, day);
-      expect(then.met[moon.id]).toEqual({ n: 1, ok: 0, last: day, got: "2027-01-20", post: day, more: 1 });
+      expect(then.met[moon.id]).toEqual({ n: 1, ok: 0, last: day, got: "2027-01-20", post: day, jokes: { own: "2027-01-20", back: day } });
       expect(isRematch(then.met[moon.id], dayAfter(day))).toBe(true);
       expect(answeredOn(then.met[moon.id]!)).toBe("2027-01-20");
       expect(then.weeks).toEqual(got.weeks);

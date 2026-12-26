@@ -103,7 +103,7 @@ describe("telling one", () => {
     expect(answer(run, true, fibPoints(1))).toMatchObject({ points: 200, times: 1 });
     for (const ok of [true, false]) {
       const p = afterStop(EMPTY, whales, ok, FIRST_DAY, { off: 2 });
-      expect(p.met).toEqual({ "salmon-hats": { n: 1, ok: 1, last: FIRST_DAY } });
+      expect(p.met).toEqual({ "salmon-hats": { n: 1, ok: 1, last: FIRST_DAY, jokes: { own: FIRST_DAY } } });
       expect([p.tricks, p.exacts, p.weeks]).toEqual([{}, 0, EMPTY.weeks]);
     }
     const fooled = { ...EMPTY, met: { "salmon-hats": { n: 1, ok: 0, last: FIRST_DAY } } };
