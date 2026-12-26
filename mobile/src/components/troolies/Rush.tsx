@@ -10,7 +10,7 @@ import { fitted, newLooks, wornOn } from "../../lib/troolies/looks";
 import { unstranded } from "../../lib/troolies/quotes";
 import { flickSide, leanOf } from "../../lib/troolies/space";
 import { currentProgress } from "../../lib/troolies/store";
-import type { Claim, Story } from "../../lib/troolies/types";
+import type { Claim } from "../../lib/troolies/types";
 import { DEAF_MS } from "./Act";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
@@ -31,7 +31,7 @@ import { RushEnd } from "./RushEnd";
  * in a row is worth double, and so on up; a right one buys a moment, a wrong one costs two seconds and
  * a sphere, and the third ends it. Most are stories you've met, and Oo has flipped about half of those. When the time runs out, the one you were on is told too, for as long as you like.
  */
-export function Rush({ l, still, hint, claims, best, onHop, onShake, onOver, onAgain, onLooks, onHome, find }: { l: Layout; still: boolean; /** The first one: how it's played is told before it starts. */ hint: boolean; claims: Claim[]; best: number; onHop(times?: number): void; onShake(): void; onOver(r: RushRun): void; onAgain(): void; onLooks(): void; onHome(): void; find(id: string): Story | null }) {
+export function Rush({ l, still, hint, claims, best, onHop, onShake, onOver, onAgain, onLooks, onHome }: { l: Layout; still: boolean; /** The first one: how it's played is told before it starts. */ hint: boolean; claims: Claim[]; best: number; onHop(times?: number): void; onShake(): void; onOver(r: RushRun): void; onAgain(): void; onLooks(): void; onHome(): void }) {
   const [stage, setStage] = useState<"ready" | "go" | "over">("ready");
   const [end, setEnd] = useState<RushRun | null>(null);
   // The best so far, and what was kept, before this one counted.
@@ -44,7 +44,7 @@ export function Rush({ l, still, hint, claims, best, onHop, onShake, onOver, onA
     counted.current = true;
     onOver(r);
   };
-  if (stage === "over" && end) return <RushEnd l={l} still={still} run={end} best={was} came={wornOn(before, dayOf(new Date()))} won={newLooks(before, currentProgress())} onAgain={onAgain} onLooks={onLooks} onHome={onHome} find={find} />;
+  if (stage === "over" && end) return <RushEnd l={l} still={still} run={end} claims={claims} best={was} came={wornOn(before, dayOf(new Date()))} won={newLooks(before, currentProgress())} onAgain={onAgain} onLooks={onLooks} onHome={onHome} />;
   if (stage === "ready")
     return (
       <Ready

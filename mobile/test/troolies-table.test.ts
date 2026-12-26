@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN } from "../src/lib/troolies/deck";
-import { answeredOn, inPlayOrder, inSeason, isRematch } from "../src/lib/troolies/flight";
+import { answeredOn, inPlayOrder, inSeason, isRematch, punched } from "../src/lib/troolies/flight";
 import { lineWidth, linesAt, sizeIn } from "../src/lib/troolies/layout";
 import { LOOKS } from "../src/lib/troolies/looks";
 import { EMPTY, afterStop, readProgress } from "../src/lib/troolies/progress";
@@ -273,7 +273,7 @@ describe("what the table has heard", () => {
   it("is in My Sky from then on, without a word about being right or wrong", () => {
     const two = claims.slice(0, 2);
     const p = withHeard(EMPTY, two, "2026-12-24");
-    for (const c of two) expect(p.met[c.id]).toEqual({ n: 0, ok: 0, last: "2026-12-24" });
+    for (const c of two) expect(p.met[c.id]).toEqual({ n: 0, ok: 0, last: "2026-12-24", more: 1 });
     // So it isn't one that fooled you, and it comes around after everything new.
     expect(isRematch(p.met[two[0]!.id], "2027-02-01")).toBe(false);
     expect(inPlayOrder(claims.slice(0, 9), { met: p.met, rand: seeded(3) }).slice(-2).map((c) => c.id).sort()).toEqual(two.map((c) => c.id).sort());
@@ -295,6 +295,20 @@ describe("what the table has heard", () => {
     // One you had right, then heard, then had wrong: the last day it was right is the day you answered.
     const right = withHeard({ ...EMPTY, met: { [c.id]: { n: 1, ok: 1, last: "2026-12-02" } } }, [c], "2026-12-20");
     expect(afterStop(right, c, false, "2027-01-04").met[c.id]).toEqual({ n: 2, ok: 1, last: "2027-01-04", won: "2026-12-02" });
+  });
+});
+
+describe("a story a table has told", () => {
+  it("has its other punch line the next time it's told on a flight, whichever that one had before", () => {
+    const c = claims[0]!;
+    for (const n of [0, 1, 2, 3]) {
+      const before = { ...EMPTY, met: n ? { [c.id]: { n, ok: n, last: "2026-12-01" } } : {} };
+      const told = withHeard(before, [c], "2026-12-24");
+      // That day, wherever it's shown, it has the one the table heard.
+      expect(punched(c, told.met, "2026-12-24").punch, `${n}`).toBe(c.punch);
+      expect(punched(c, told.met, "2027-01-20").punch, `${n}`).toBe(c.back);
+      expect(readProgress(JSON.stringify(told)).met[c.id], `${n}`).toEqual(told.met[c.id]);
+    }
   });
 });
 

@@ -102,7 +102,7 @@ right. The answer card has the whole sentence across its picture, the fib struck
   what's so after the bar. Its story, its star in My Sky and what's kept about it are the claim's own; a flight
   keeps it as `goldfish-drivers*`. 43 stories have one, and those have their day as a Fix the Fib, never as a
   Troo or Lie; Rush, the table, a Face-Off and a rematch still do that. One a day, but on Thor's Day and, once
-  there are Chicken or Eggs (`EGG_FOR`), on Whensday.
+  there are Chicken or Eggs (`EGG_FOR`), on Whensday; and later on, a Twisted has its seat on two more.
 - **What makes a good one** (a test player tried 72 of them): three or four suspects, one of them the lie, and a truth
   stranger than the lie. A fib that only changes a number falls flat, unless the number is the joke. The lie is in
   each of the four places about equally often, never in the same one two days in a row, and nothing about how long or
@@ -151,9 +151,12 @@ then it says out loud whether it fell for it: "OO BOUGHT IT" in gold, or "OO'S N
 
 **Chicken or Egg is two surprises and the gap between them** (`eggs.ts`, `EggRound.tsx`, `Egg.tsx`): "Which came
 first?" The fax machine or the telephone? The fax, by 33 years. It's the quickest stop there is, and the wait while
-both eggs shake is the fun of it. One a day, in place of another kind of stop (`EGG_FOR` in `days.ts`; what it stands
+both eggs shake is the fun of it. Five days a week, in place of another kind of stop (`EGG_FOR` in `days.ts`; what it stands
 in for is kept as `instead`, for someone too new to have met it: `EGGS_FROM`, `known`). It pays like a Troo or Lie; the
 star and Oo's help aren't for it.
+- **It was there every day once, and that was too much.** Somebody in their second week met it, a Twisted and a Smells Fishy on all three
+  mornings they flew: "it came all three mornings". So Sun Day and Thor's Day go without, and have their Pop the Lie back; Sun Day has
+  its third Troo or Lie back, too, in place of a post, since that's the day Oo will help you with every one of them.
 - **It's made only of years the game's stories already tell**, 48 pairs of them (`eggs` in `deck.json`; `of` says which
   story each year is from, and the opened story links to the page behind each one). So a pair stays four
   days clear of a story that gives one of its years away, before it or after it, and a week on a Free Flight
@@ -213,6 +216,12 @@ right, and then by what the lock tells you.
 - **It starts as nonsense, and you know it**: all three wheels are wrong, and rose, the color of a lie. The first turn of each has what Oo
   says to that lie ("TRAINED DOGS? And not one of them barked."), and from then on the wheel goes back and forth between two
   things, both of them believable. The button counts down ("2 TO TURN") and becomes `LOCK IT IN` once all three are turned.
+- **Both things can be read at once**: under a turned wheel is the other one it has, small ("or **Siri**"), and a tap on that turns the wheel
+  too. Before, you had to turn a wheel to compare them, and the player who asked for this had turned some of them four times. It goes
+  up into the wheel as the wheel turns, dims while Oo listens, and leaves once it's settled (`underOf`, `lineOf`, `thickOf`; `fibSize` counts
+  the room it takes).
+- **The rule is told before the first try, not after it**: "Every bit is wrong. Turn them all.", then, once one is turned, "ONE OR THE OTHER: One of
+  the two is true. Tap to switch.", and once all are, that Oo will say how many are right.
 - **Nothing Oo says gives another wheel away.** On Lie-day the rest of the sentence is there to be read, and its comebacks play with
   it ("FRIDA KAHLO. I was looking for Narnia." in front of a closet full of fur coats). On a lock the fur coats are what's to be
   found, so about a third of the bits have another line for it, the fifth thing in their brackets (`mum` on a `Part`; "I was hiding in there, too.").
@@ -221,6 +230,11 @@ right, and then by what the lock tells you.
   twice ("TRIED THAT"). Somebody who knows nothing can still open six
   of eight by thinking, and with one bit known it always can be opened.
 - **It pays by the try**: 300, 200, 100 (`twistedPoints`). Out of tries, the wrong wheels turn violet and then round to what's so.
+  **With all but one of them right on any of the three, the light flickers and holds** (`nearly`, `almost`): on any of them, since whoever works it
+  out like a puzzle often gives up a right wheel to learn something, and ends on a worse one than they had. No points for it, and
+  what's said is "SO CLOSE: You had two of them." The dull bit's "Nobody checks the map" is only for a lock that stayed shut.
+- **On Troosday Oo can't swear to the dull lie**, as it does on the other days ("I'm still paying the fine."): it never lies there. "I'd swear to
+  it. Not today, though." (`unsworn` in `lines.ts`).
 - **It's another telling of a Troo or Lie**, kept as `emu-war%5`: the number says which of the two things each wheel shows first
   (`TWISTS`), so nothing gives it away. The sentence and two of the three lies are the ones of Your Turn to Lie and Pass the Lie
   (`bend`); on a dull bit, where there was only one lie, the third is there for this. A new story counts as met from then on: it's a star
@@ -248,7 +262,7 @@ screen, which is what makes it a change from the rest. It's also what troonooz d
   +00, and no real news outlet, company or person is ever the one posting.
 - **It's another telling of a Troo or Lie**, one that's a lie and has no Fix the Fib (its key in `posts.json` is the claim's
   id). The story, its star in My Sky and what's kept about it are the claim's own; a flight keeps it as `second-moon#`, and a
-  friend gets it as the Troo or Lie. It has the seat of a Troo or Lie on Sun Day, Troosday and Thor's Day
+  friend gets it as the Troo or Lie. It has the seat of a Troo or Lie on Troosday and Thor's Day
   (`FISHY_FOR` in `days.ts`), never the first stop's or that of a story of the week, and keeps what was there as `instead`, for
   somebody who hasn't landed two flights yet (`FISHY_FROM`, `known`). Posts you haven't had come first, and of
   stories you've never met, or not for weeks (`gives` in `flight.ts`). A post that gets away isn't a story that fooled
@@ -672,23 +686,27 @@ at no cost: 201 claims (106 troo, 95 lies; 43 of them also a Fix the Fib and a Y
 31 big ones (30 of them also a Tall Tale), and 48 pairs (Chicken or Egg) made of years the others tell too. About a third of them are about things that
 went around in 2024, 2025 and 2026.
 
-**How long they last.** From the third week on, a week of daily flights uses 18 claims, 3 posts, 3 fibs (one of them yours to bend), 3 Twisteds, 2 trios, 5
-warps, 3 guesses, 7 pairs, 3 tales and 8 big ones, so the first big ones come around again after not quite four weeks (for their second
-round, so their questions last twice as long), posts after five, claims, pairs and trios after seven, fibs after nine, and warps and guesses after
-fourteen. Free Flights and Rush use them up sooner. More big ones are what would make it last longest.
+**How long they last.** From the third week on, a week of daily flights uses 19 claims, 2 posts, 3 fibs (one of them yours to bend), 3 Twisteds, 4 trios, 5
+warps, 3 guesses, 5 pairs, 3 tales and 8 big ones, so the first big ones come around again after not quite four weeks (for their second
+round, so their questions last twice as long), claims and trios after seven, pairs and fibs after ten, and warps, guesses and posts after
+fourteen or more. For somebody who flies every day, one stop in five has been told before in week five, half of them in week eight, and three
+in four in week ten. Free Flights and Rush use them up sooner. More big ones are what would make it last longest.
 
 **A story that comes back has another punch line** (`back` on every Troo or Lie; `toldAgain` in `deck.ts`, `punched` in `flight.ts`): "SPF Hippo. No bottle
 needed." the first time, "Don't lend a hippo your towel." the second, then the first again. Whichever way it's told, on a day's flight, in a Rush, or as a
 Fix the Fib, a post, or a Twisted. So a rematch is one more joke, and not the one you know. Each is made only of what its story says, 48 letters
-at most, and different from every other in the deck; it has to follow the story told either way around.
+at most, and different from every other in the deck; it has to follow the story told either way around. (Which of the two you heard last is counted
+in tellings: `n`, and `more` on `Met` for those that aren't an answer of yours, such as a story told at the table, beside a lie in the hunt, or as a Twisted
+you knew. It used to go by the answers alone, and one comeback in twelve ended on the joke it had ended on last time.)
 
 **Nothing comes back too soon.** From the second time through on, each eighth of a list is shuffled on its own
 (`PARTS` in `flight.ts`), so a story waits until seven eighths of the others have had their turn; and a story you
 had lately somewhere else (a Rush, a free flight, the table) gives its place to a new one, or, once there are none,
 to the one you haven't had for longest (`RESTED`). In months of pretend play nothing returned within three weeks;
 before this, it could be the very next day. On Free Flights a story that got you is left alone for a week before it
-comes for you again (`SORE`), but for the day's rematch. Two friends still get mostly the same flight: four stops in five
-after three months of each missing a day now and then.
+comes for you again (`SORE`), but for the day's rematch. Two friends begin on the same flights, and share most of them for the first
+month (six stops in seven, when each misses a day in ten); by the third it's about half, since what each has had, and got wrong, moves the rest
+around. Two who never miss a day share two in three then. Twisteds and posts are shared the least.
 
 **Every Troo or Lie can be told the other way around** (`flip` in `deck.json`: the same story, the opposite
 answer, in 82 letters at most). "Australia once sent soldiers to fight emus, and the soldiers won" is also
@@ -1308,6 +1326,14 @@ told. Hence a story nobody has heard. They thought other rounds had tells, too, 
 don't: the lie is the plainest in 13 of 52, and the oddest in 14. It was memory, so now stories come back with another punch line, too. What else they tripped on is
 gone: small lamps in the list that gave the count away before the click did, waits a tap couldn't hurry, two words that ran into each other on the title screen, a word in front of
 Oo's helmet, and five lines they called flat. They'd be back on Friday, to lie to Oo.
+
+**Three mornings of somebody's second week** came to 8, 6.5 and 7: "I was right 22 times in 23." (As an AI they know more of these stories than most people do.) They loved
+waiting for the third lamp, and "WE'RE EVEN. It got you on Jan 4."; and all three mornings had been put together alike: a Twisted, a Chicken or Egg, a Smells Fishy, two Troo or Lies
+and a Big One. Hence the days off for two of those, and the second word under each wheel of the lock.
+
+**A bug hunter in Twisted and what keeps the stories apart** found six things, all fixed, with a test for each: after seven months or so, the same few stories could
+be twisted again and again; the lists after a flight and a Rush ended a story on another joke than its card had; yesterday's Twisted was often the first thing in today's
+Rush; one comeback in twelve ended on the joke it had ended on last time; and My Sky's card on the landing counted an old star as new.
 
 **Three mornings of somebody's third week, and one of their fifth**, with every round the game has, came to 9, 9 and 8.5: the campfire 9 twice,
 a Payback flight 9, Pass the Lie 9.5 ("the funniest writing in the game"), Lie to the Table 8, My Sky 6. Would they still open it in week five? "Yes, most

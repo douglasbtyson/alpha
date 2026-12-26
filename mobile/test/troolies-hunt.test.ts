@@ -100,7 +100,7 @@ describe("the hunt", () => {
       expect(next.points).toBe(p.points + SCORE.trio);
       expect(next.met[line.after.id]).toEqual({ n: 1, ok: 1, last: DAY });
       // The two beside it have been told, which was never yours to answer: a table doesn't deal them again.
-      for (const s of line.beside) expect(next.met[s.id]).toEqual({ n: 0, ok: 0, last: DAY });
+      for (const s of line.beside) expect(next.met[s.id]).toEqual({ n: 0, ok: 0, last: DAY, more: 1 });
       for (const s of line.beside) expect(heardAtATable(next.met).has(s.id)).toBe(true);
       expect(newLooks(p, next)).toEqual(i + 1 === goal ? [id] : []);
       // It isn't a flight: nothing else moves.

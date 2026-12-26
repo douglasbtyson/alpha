@@ -45,23 +45,25 @@ export const ROUTES: Readonly<Record<PlanetId, readonly StopKind[]>> = {
 };
 
 /**
- * The kind of stop that's a Chicken or Egg instead, on each planet, once you've flown enough to meet them
- * (`EGGS_FROM`, flight.ts): never a Troo or Lie, which the gold star and Oo's help go on, nor what the
- * day is about.
+ * The kind of stop that's a Chicken or Egg instead, on five of the planets, once you've flown enough to
+ * meet them (`EGGS_FROM`, flight.ts): never a Troo or Lie, which the gold star and Oo's help go on, nor
+ * what the day is about. The other two go without, so it isn't there every morning: on the Sun there's
+ * more to ask Oo about, and Jupiter has two Big Ones.
  */
-export const EGG_FOR: Readonly<Record<PlanetId, StopKind>> & { open: StopKind } = { sun: "trio", moon: "guess", mars: "warp", mercury: "fib", jupiter: "trio", venus: "warp", saturn: "guess", open: "guess" };
+export const EGG_FOR: Readonly<Partial<Record<PlanetId | "open", StopKind>>> = { moon: "guess", mars: "warp", mercury: "fib", venus: "warp", saturn: "guess", open: "guess" };
 
 /**
  * Which of a planet's Troo or Lies is a Smells Fishy instead (0 the first), once you've flown enough to
  * meet them (`FISHY_FROM`, flight.ts): far from its Fix the Fib, which is about finding a bit too. The
- * other days go without: they have a second Time Warp, a lie of your own to tell, or the dark.
+ * other days go without: they have a second Time Warp, a lie of your own to tell, or the dark; and the Sun
+ * keeps all three of its Troo or Lies, since you can ask Oo about each of them there.
  */
-export const FISHY_FOR: Readonly<Partial<Record<PlanetId | "open", number>>> = { sun: 1, mars: 2, jupiter: 2, open: 2 };
+export const FISHY_FOR: Readonly<Partial<Record<PlanetId | "open", number>>> = { mars: 2, jupiter: 2, open: 2 };
 
 /**
  * The planets where Oo tells a Tall Tale, once you've flown long enough for it to know what you've heard
- * (`TALE_FROM`, flight.ts): the three with no Smells Fishy and no lie of your own to tell, the dark one
- * first of all. It's in the place of the day's Pop the Lie, which it's the grown-up version of.
+ * (`TALE_FROM`, flight.ts): the three that have neither a Twisted nor a lie of your own to tell, the dark
+ * one first of all. It's in the place of the day's Pop the Lie, which it's the grown-up version of.
  */
 export const TALE_ON: ReadonlySet<PlanetId> = new Set<PlanetId>(["moon", "mercury", "saturn"]);
 
@@ -74,8 +76,8 @@ export const TWISTED_FOR: Readonly<Partial<Record<PlanetId, StopKind>>> = { sun:
 
 export const routeOf = (planet: PlanetId | null): readonly StopKind[] => (planet ? ROUTES[planet] : ROUTE);
 
-/** How many of a kind of stop a route has; one of them is a Chicken or Egg, on some a Troo or Lie is a Smells Fishy, on some another is a Twisted, and on the others there's a Tall Tale. */
-export const stopsOf = (planet: PlanetId | null, kind: StopKind): number => (kind === "eggs" ? 1 : kind === "fishy" ? Number(FISHY_FOR[planet ?? "open"] !== undefined) : kind === "tale" ? Number(planet !== null && TALE_ON.has(planet)) : kind === "twisted" ? Number(planet !== null && TWISTED_FOR[planet] !== undefined) : routeOf(planet).filter((k) => k === kind).length);
+/** How many of a kind of stop a route has; on some one of them is a Chicken or Egg, on some a Troo or Lie is a Smells Fishy, on some another is a Twisted, and on the others there's a Tall Tale. */
+export const stopsOf = (planet: PlanetId | null, kind: StopKind): number => (kind === "eggs" ? Number(EGG_FOR[planet ?? "open"] !== undefined) : kind === "fishy" ? Number(FISHY_FOR[planet ?? "open"] !== undefined) : kind === "tale" ? Number(planet !== null && TALE_ON.has(planet)) : kind === "twisted" ? Number(planet !== null && TWISTED_FOR[planet] !== undefined) : routeOf(planet).filter((k) => k === kind).length);
 
 /** Which day of the week it is, Sunday 0. */
 export const weekday = (day: string): number => new Date(`${day}T12:00:00Z`).getUTCDay();

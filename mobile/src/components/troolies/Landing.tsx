@@ -125,7 +125,7 @@ function Landed({
   const here = useArrive(still, ACT.inMs, 300);
   const streak = streakNow(progress, run.day);
   const looks = useMemo(() => newLooks(before, progress), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const drew = useMemo(() => (looks.length ? null : drewOn(stories, progress.met, run.marks)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const drew = useMemo(() => (looks.length ? null : drewOn(stories, progress.met, run.marks, run.day)), []); // eslint-disable-line react-hooks/exhaustive-deps
   const seen = useRef(false);
   // A picture tapped goes down to its story, open.
   const page = useRef<ScrollViewInstance>(null);

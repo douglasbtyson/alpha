@@ -269,6 +269,8 @@ export function MySky({ l, still, stories, progress, to, whose, onHome, onFly, o
               feel.tap();
               setPicked(null);
               setNamed(null);
+              // (Back from the list, the globe is drawn anew: the picture that came alive last doesn't do it again by itself.)
+              setAlive({ ...alive, n: 0 });
               setList(!list);
               // (Out of sight, the globe stops turning, and it takes this to set it off again.)
               if (list) rest(REST_MS);

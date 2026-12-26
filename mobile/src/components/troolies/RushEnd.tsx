@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Share, StyleSheet, Text, View, type HostInstance, type ScrollViewInstance } from "react-native";
 import { useSciFi } from "../../lib/fonts";
-import { idOf, toldAs } from "../../lib/troolies/deck";
+import { straight, tellingOf } from "../../lib/troolies/deck";
 import { wildest, type RushRun } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { fitted, type LookId } from "../../lib/troolies/looks";
 import { commas, rushText } from "../../lib/troolies/share";
-import type { Claim, Story } from "../../lib/troolies/types";
+import type { Claim } from "../../lib/troolies/types";
 import { useListening } from "./Act";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
@@ -19,13 +19,11 @@ import { Oo, upOf } from "./Oo";
 import { StoryRow } from "./StoryRow";
 import { TopFade, useBringUp, useScrolled } from "./TopFade";
 
-const isClaim = (s: Story | null): s is Claim => s?.kind === "claim";
-
 /**
  * Once a Rush is over: the score, what it earned Oo, a dare to send, and its jokes, big: the ones that
  * got past you, and the wildest of those that didn't.
  */
-export function RushEnd({ l, still, run, best, came, won, onAgain, onLooks, onHome, find }: { l: Layout; still: boolean; run: RushRun; best: number; /** What Oo had on for it, and the looks it earned. */ came: LookId | null; won: LookId[]; onAgain(): void; onLooks(): void; onHome(): void; find(id: string): Story | null }) {
+export function RushEnd({ l, still, run, claims, best, came, won, onAgain, onLooks, onHome }: { l: Layout; still: boolean; run: RushRun; /** As they were dealt. */ claims: readonly Claim[]; best: number; /** What Oo had on for it, and the looks it earned. */ came: LookId | null; won: LookId[]; onAgain(): void; onLooks(): void; onHome(): void }) {
   const loaded = useSciFi();
   const later = useLater();
   const scrolled = useScrolled();
@@ -49,9 +47,10 @@ export function RushEnd({ l, still, run, best, came, won, onAgain, onLooks, onHo
   const wide = l.cw - 48;
   // (One tap too many, in the rush of it, isn't for these buttons: they come up right under a swiping thumb.)
   const listening = useListening(680);
-  // (Missed ones are shown as they were told; the ones to tell people, the way the story goes.)
-  const missed = run.missed.map((id) => toldAs(id, find)).filter(isClaim);
-  const caught = run.answered.filter((a) => a.ok).map((a) => find(idOf(a.id))).filter(isClaim);
+  // (Missed ones are shown as they were told; the ones to tell people, the way the story goes. Both with the punch line they had a moment ago.)
+  const told = useMemo(() => new Map(claims.map((c) => [tellingOf(c), c])), [claims]);
+  const missed = run.missed.flatMap((id) => told.get(id) ?? []);
+  const caught = run.answered.flatMap((a) => (a.ok ? (told.get(a.id) ?? []) : [])).map(straight);
   const tell = useMemo(() => wildest(caught), [run]); // eslint-disable-line react-hooks/exhaustive-deps
   const dare = () => {
     feel.tap();

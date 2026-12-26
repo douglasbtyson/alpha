@@ -6,13 +6,13 @@ import { BUILT_IN, flipped, idOf, storyOf, tellingOf, toldAgain, toldAs } from "
 import { asPost } from "../src/lib/troolies/fishy";
 import { TILE, asFib, bent } from "../src/lib/troolies/fib";
 import { AHEAD, FIRST_DAY, TALE_APART, TWISTED_FROM, comingUp, dailyFlight, dayAfter, daysBetween, firstFlight, fliesOn, freeFlight, gently, isNew, isRematch, known, monthOf, numberTold, payback, punched, rushClaims, steered, withRematch, type Met } from "../src/lib/troolies/flight";
-import { SCORE, afterAnswer, answer, canAsk, canStar, lockIn, startRun, trickOf, twistedPoints } from "../src/lib/troolies/game";
+import { SCORE, afterAnswer, almost, answer, canAsk, canStar, lockIn, startRun, trickOf, twistedPoints } from "../src/lib/troolies/game";
 import { layoutFor, lineSize, lineWidth } from "../src/lib/troolies/layout";
 import { LINES } from "../src/lib/troolies/lines";
 import { isTrue } from "../src/lib/troolies/pass";
 import { EMPTY, afterStop, gridOf, readProgress, resumed, withOpen, type Progress } from "../src/lib/troolies/progress";
 import { answerText, askText, dareOf } from "../src/lib/troolies/share";
-import { TRIES, TWISTS, WHEELS, asTwisted, countText, heldOut, heldText, isTwisted, keptAs, leftText, lockSize, lockSpots, reads, rightIn, shownOn, standing, triedSize, triedText, tryFrom, turnedBy, twistFrom, windows, type Try } from "../src/lib/troolies/twisted";
+import { TRIES, TWISTS, WHEELS, asTwisted, countText, heldOut, heldText, isTwisted, keptAs, leftText, lineOf, lockSize, lockSpots, nearly, reads, rightIn, shownOn, standing, triedSize, triedText, tryFrom, turnedBy, twistFrom, underOf, windows, type Try } from "../src/lib/troolies/twisted";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
 import type { Claim, Story, Twisted } from "../src/lib/troolies/types";
 
@@ -131,6 +131,37 @@ describe("a twisted story", () => {
     for (const line of lines) expect(had.has(line) || others.has(line), line).toBe(false);
   });
 
+  it("isn't new again because it's long since you were asked about it: it has come back since", () => {
+    const m = { n: 1, ok: 1, last: "2027-01-03" };
+    const s = claim("salmon-hats");
+    expect(isNew(s, { [s.id]: m }, "2027-08-10")).toBe(true);
+    expect(isNew(s, { [s.id]: { ...m, twisted: "2027-08-03", more: 1 } }, "2027-08-10")).toBe(false);
+    expect(isNew(s, { [s.id]: { ...m, tale: "2027-08-03" } }, "2027-08-10")).toBe(false);
+    expect(isNew(s, { [s.id]: { ...m, twisted: "2027-08-03", more: 1 } }, "2028-03-10")).toBe(true);
+  });
+
+  it("isn't told twice in a row with the same punch line, whichever way it comes back", () => {
+    // The ways one can come back, each some weeks after the last.
+    // (A true one can be a Twisted, a lie a post; no story is both.)
+    for (const s of [claim("salmon-hats"), BUILT_IN.claims.find((c) => asPost(c))!]) {
+      const other = asTwisted(s, 3) ?? asPost(s)!;
+      const ways: Story[] = [s, other, s, other, flipped(s), other, other, s];
+      let p: Progress = EMPTY;
+      let last: string | null = null;
+      ways.forEach((as, i) => {
+        const day = `2027-${String(2 + i).padStart(2, "0")}-10`;
+        const told = punched(as, p.met, day);
+        // (Told the other way around, it has a line of its own in place of the first one.)
+        const line = told.punch === s.back ? "back" : "own";
+        expect(line, `${s.id} ${i}`).not.toBe(last);
+        // Once more on its own day (looked at again, or on the landing) it's the one it was.
+        p = afterStop(p, told, i % 2 === 0, day);
+        expect(punched(as, p.met, day).punch, `${s.id} ${i} again`).toBe(told.punch);
+        last = line;
+      });
+    }
+  });
+
   it("isn't told twice in a row with the same punch line", () => {
     const s = claim("salmon-hats");
     const at = (n: number, last: string) => punched(asTwisted(s, 3)!, { "salmon-hats": { n, ok: n, last } }, "2027-01-20").punch;
@@ -213,7 +244,60 @@ describe("turning its wheels", () => {
   });
 });
 
+describe("a lock that had all of it right but one", () => {
+  const { wheels } = asTwisted(claim("salmon-hats"), 3)!;
+  const right = wheels.map((w) => w.so) as Try;
+  const but = (...which: number[]) => keptAs(right.map((a, i) => (which.includes(i) ? 1 - a : a)) as unknown as Try);
+
+  it("is a near miss, whichever of its tries that was, and only once there are no more of them", () => {
+    expect(nearly(wheels, [but(0), but(0, 1), but(0, 2)])).toBe(true);
+    expect(nearly(wheels, [but(0, 1, 2), but(0, 1), but(2)])).toBe(true);
+    // Never more than one of them; there's a try left; or it opened.
+    expect(nearly(wheels, [but(0, 1, 2), but(0, 1), but(1, 2)])).toBe(false);
+    expect(nearly(wheels, [but(0), but(0, 1)])).toBe(false);
+    expect(nearly(wheels, [but(0), but(0, 1), but()])).toBe(false);
+    expect(nearly(wheels, [])).toBe(false);
+  });
+
+  it("keeps its light, and nothing else", () => {
+    const run = startRun("daily", "2027-01-19", [asTwisted(claim("salmon-hats"), 3)!], "mars", [], 1);
+    const lost = (...kept: number[]) => {
+      const tried = kept.reduce(lockIn, run);
+      return answer(tried, false, 0, almost(tried, TRIES));
+    };
+    const near = lost(but(0), but(0, 1), but(0, 2));
+    expect([near.lost, near.points, near.run.streak, near.run.lit]).toEqual([null, 0, 0, [true, true, true]]);
+    expect(near.held).not.toBeNull();
+    const far = lost(but(0, 1, 2), but(0, 1), but(1, 2));
+    expect([far.held, far.run.lit.filter(Boolean).length]).toEqual([null, 2]);
+  });
+});
+
 describe("the lock on the screen", () => {
+  it("has the other thing on a wheel under it, clear of the next line's wheel and of its neighbor's, on every iPhone", () => {
+    for (const phone of phones) {
+      const l = layoutFor(phone);
+      const spots = lockSpots(l);
+      for (const s of claims.map((c) => asTwisted(c, 5)!)) {
+        const { size, rows } = lockSize(windows(s.parts, s.wheels), spots, l.small);
+        const { letters, h: high, top } = underOf(size);
+        expect(letters, s.id).toBeGreaterThanOrEqual(11.5);
+        // From the top of a line to the top of its wheels.
+        const above = ((TILE.lead - TILE.tall) / 2) * size;
+        rows.forEach((row, i) => {
+          const { h, under } = lineOf(row, size);
+          const has = row.flat().some((b) => b.bit !== undefined);
+          expect(under > 0, s.id).toBe(has);
+          if (has) expect(h + (i < rows.length - 1 ? above : spots.pad) - (above + top + high), `${s.id} at ${phone.w}`).toBeGreaterThanOrEqual(3);
+        });
+        for (const w of s.wheels) {
+          const wide = (windows(s.parts, s.wheels)[w.bit]!.em! + 2 * TILE.pad) * size;
+          for (const x of w.on) expect(lineWidth(`or ${x}`) * letters, `${s.id}: ${x} at ${phone.w}`).toBeLessThanOrEqual(wide + 6);
+        }
+      }
+    }
+  });
+
   it("has room for every sentence on every iPhone, with whatever is on its wheels, and no wheel in two", () => {
     for (const phone of phones) {
       const l = layoutFor(phone);
@@ -264,6 +348,7 @@ describe("the lock on the screen", () => {
     for (const s of LINES.unheard) expect(lineSize(s, 292, 14.5, 11), s).toBeGreaterThanOrEqual(14);
     for (const s of LINES.since) expect(lineSize(s.replace("{day}", "Dec 28"), 292, 14.5, 11), s).toBeGreaterThanOrEqual(13);
     for (const s of LINES.since) expect(s).toContain("{day}");
+    for (const s of LINES.unsworn) expect(lineSize(s, 292, 14.5, 11), s).toBeGreaterThanOrEqual(13);
     for (const s of all) for (const w of s.wheels) expect(echoed(w.wrong, Boolean(w.slip)).length).toBeLessThanOrEqual(19);
   });
 });
@@ -396,6 +481,19 @@ describe("when there is one", () => {
     expect(AHEAD).toBeGreaterThan(5);
   });
 
+  it("has a Rush keep off its story for as long as a day's flight does", () => {
+    const met: Progress["met"] = Object.fromEntries(claims.slice(0, 60).map((s, i) => [s.id, { n: 1, ok: 1, last: `2027-01-${String(1 + (i % 28)).padStart(2, "0")}` }]));
+    // (The one you'd met the longest ago, so it would have come first.)
+    met[claims[0]!.id] = { n: 1, ok: 1, last: "2026-12-24", twisted: "2027-02-20", more: 1 };
+    const rushOn = (day: string) => rushClaims(BUILT_IN, { met, month: monthOf(day), rand: seeded(4), soon: new Map(), today: day, day }).filter((s) => met[s.id]);
+    const at = (day: string) => rushOn(day).findIndex((s) => s.id === claims[0]!.id);
+    const all = rushOn("2027-02-28").length;
+    expect(all).toBeGreaterThan(45);
+    for (const day of ["2027-02-21", "2027-02-23", "2027-02-28"]) expect(at(day), day).toBeGreaterThan(all - 8);
+    // Heard only last week, it isn't the one from longest ago after that, either; but it's in its place again.
+    expect(at("2027-03-08")).toBeGreaterThan(4);
+  });
+
   it("has a Rush tell what you've met with another punch line than the last time", () => {
     const met = Object.fromEntries(claims.slice(0, 40).map((s, i) => [s.id, { n: 1 + (i % 2), ok: 1, last: "2027-01-02" }]));
     const rush = rushClaims(BUILT_IN, { met, month: 1, rand: seeded(5), soon: new Map(), today: "2027-01-20", day: "2027-01-20" });
@@ -453,7 +551,7 @@ describe("what's kept of it", () => {
   it("says nothing about a story you had met, which comes around as it would have", () => {
     for (const ok of [true, false]) {
       const p = afterStop(before, whales, ok, day);
-      expect(p.met["salmon-hats"]).toEqual({ ...before.met["salmon-hats"], twisted: day });
+      expect(p.met["salmon-hats"]).toEqual({ ...before.met["salmon-hats"], twisted: day, more: 1 });
       expect(p.weeks).toEqual(before.weeks);
       expect(isNew(whales, p.met, dayAfter(day))).toBe(false);
       expect(isRematch(p.met["salmon-hats"], "2027-01-28")).toBe(true);

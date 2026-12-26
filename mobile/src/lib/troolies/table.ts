@@ -422,7 +422,9 @@ export function withHeard(p: Progress, claims: readonly Claim[], day: string): P
   const met = { ...p.met };
   for (const c of claims) {
     const m = met[c.id];
-    met[c.id] = m?.n ? { ...m, got: answeredOn(m), last: day } : { n: 0, ok: 0, last: day };
+    // (It's told with its first punch line here, whichever it had the last time, so its next one is the other.)
+    const more = (m?.more ?? 0) + (((m?.n ?? 0) + (m?.more ?? 0)) % 2 ? 0 : 1);
+    met[c.id] = { ...(m?.n ? { ...m, got: answeredOn(m) } : { n: 0, ok: 0 }), last: day, ...(more ? { more } : {}) };
   }
   return withLooks({ ...p, met, kept: withKept(p.kept, claims) }, day);
 }

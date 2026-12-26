@@ -48,18 +48,31 @@ describe("My Sky's pictures", () => {
   });
   it("has the landing tell of the picture a flight took somewhere, and only then", () => {
     const all = storiesOf(BUILT_IN);
+    const day = "2027-02-03";
     const [sharks, rockets] = [all.filter((s) => s.topic === "nature"), all.filter((s) => s.topic === "space")];
-    const met = (n: number, ...lists: { id: string }[][]) => Object.fromEntries(lists.flat().map((s) => [s.id, { n }]));
+    const met = (n: number, last: string, ...lists: { id: string }[][]) => Object.fromEntries(lists.flat().map((s) => [s.id, { n, last }]));
+    const [now, before] = [(...lists: { id: string }[][]) => met(1, day, ...lists), (...lists: { id: string }[][]) => met(2, "2027-01-20", ...lists)];
     // The first of a corner's stories begins its picture; the second is no news.
-    expect(drewOn(all, met(1, sharks.slice(0, 1)), sharks.slice(0, 1))).toEqual({ topic: "nature", was: 0, now: 1, all: sharks.length });
-    expect(drewOn(all, { ...met(3, sharks.slice(0, 1)), ...met(1, sharks.slice(1, 2)) }, sharks.slice(1, 2))).toBeNull();
+    expect(drewOn(all, now(sharks.slice(0, 1)), sharks.slice(0, 1), day)).toEqual({ topic: "nature", was: 0, now: 1, all: sharks.length });
+    expect(drewOn(all, { ...before(sharks.slice(0, 1)), ...now(sharks.slice(1, 2)) }, sharks.slice(1, 2), day)).toBeNull();
     // Past half, or whole, is; and of two that got somewhere, the one that's further along.
     const half = Math.ceil(sharks.length / 2);
-    const most = { ...met(2, sharks.slice(0, half - 1)), ...met(1, sharks.slice(half - 1, half), rockets.slice(0, 1)) };
-    expect(drewOn(all, most, [...rockets.slice(0, 1), ...sharks.slice(half - 1, half)])).toEqual({ topic: "nature", was: half - 1, now: half, all: sharks.length });
-    expect(drewOn(all, { ...met(2, rockets.slice(1)), ...met(1, rockets.slice(0, 1)) }, rockets.slice(0, 1))).toEqual({ topic: "space", was: rockets.length - 1, now: rockets.length, all: rockets.length });
+    const most = { ...before(sharks.slice(0, half - 1)), ...now(sharks.slice(half - 1, half), rockets.slice(0, 1)) };
+    expect(drewOn(all, most, [...rockets.slice(0, 1), ...sharks.slice(half - 1, half)], day)).toEqual({ topic: "nature", was: half - 1, now: half, all: sharks.length });
+    expect(drewOn(all, { ...before(rockets.slice(1)), ...now(rockets.slice(0, 1)) }, rockets.slice(0, 1), day)).toEqual({ topic: "space", was: rockets.length - 1, now: rockets.length, all: rockets.length });
     // Nothing new on the flight, nothing to tell.
-    expect(drewOn(all, met(2, rockets), rockets.slice(0, 4))).toBeNull();
+    expect(drewOn(all, met(2, day, rockets), rockets.slice(0, 4), day)).toBeNull();
+  });
+  it("doesn't count a star it had before, back as a tale, a Twisted or a post", () => {
+    const all = storiesOf(BUILT_IN);
+    const day = "2027-02-03";
+    const nature = all.filter((s) => s.topic === "nature").slice(0, 1);
+    const one = (m: { n: number; last: string; more?: number }) => drewOn(all, { [nature[0]!.id]: m }, nature, day);
+    expect(one({ n: 1, last: day })).not.toBeNull();
+    // Asked once, on another day, and only told again on this flight.
+    expect(one({ n: 1, last: "2027-01-05" })).toBeNull();
+    // Told at a table or by a post before, and asked for the first time now.
+    expect(one({ n: 1, last: day, more: 1 })).toBeNull();
   });
   it("says how a picture is coming along, on two lines at most", () => {
     expect([1, 12, 13, 26, 39, 51, 52].map((lit) => saidOf(FIGURES.nature, lit, 52))).toEqual([0, 0, 1, 2, 3, 3, 4].map((i) => FIGURES.nature.says[i]));

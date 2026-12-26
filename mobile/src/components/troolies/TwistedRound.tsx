@@ -6,7 +6,7 @@ import { TILE } from "../../lib/troolies/fib";
 import { twistedPoints, type Outcome } from "../../lib/troolies/game";
 import { nextOf } from "../../lib/troolies/lines";
 import { fitted } from "../../lib/troolies/looks";
-import { TRIES, WHEELS, countText, heldOut, heldText, keptAs, leftText, lockSize, lockSpots, reads, rightIn, standing, triedSize, triedText, turnedBy, windows, type Standing, type Try, type Turned } from "../../lib/troolies/twisted";
+import { TRIES, WHEELS, countText, heldOut, heldText, keptAs, leftText, lineOf, lockSize, lockSpots, nearly, reads, rightIn, standing, thickOf, triedSize, triedText, turnedBy, underOf, windows, type Standing, type Try, type Turned } from "../../lib/troolies/twisted";
 import type { Twisted, Wheel } from "../../lib/troolies/types";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
@@ -48,11 +48,11 @@ function countSaid(right: number, nth: number): Said {
 
 /**
  * Twisted: a true story on a glass lock, with all three of its bits wrong. Each is a wheel: a tap turns
- * it, what it came with is gone for good, and two things are left on it, one of which is so. Lock them
- * in, and Oo listens along the wheels: the lamps on the lock say how many are right, not which. What you
- * tried stays under it. Three tries.
+ * it, what it came with is gone for good, and two things are left on it, one of which is so: one in its
+ * window, and the other one small, under it. Lock them in, and Oo listens along the wheels: the lamps on
+ * the lock say how many are right, not which. What you tried stays under it. Three tries.
  */
-export function TwistedRound({ story, l, still, hint, last, heard, locked, onLock, gone, onAnswer, onShake, onDone }: RoundProps<Twisted>) {
+export function TwistedRound({ story, l, still, hint, last, planet, heard, locked, onLock, gone, onAnswer, onShake, onDone }: RoundProps<Twisted>) {
   const later = useLater();
   const { after, touched } = useGoOn();
   const { parts, wheels } = story;
@@ -94,8 +94,12 @@ export function TwistedRound({ story, l, still, hint, last, heard, locked, onLoc
   };
   const measure = () => dials.forEach((dial, i) => root.current && dial.measureLayout(root.current, (x, _y, w) => void xs.set(i, x + w / 2), () => {}));
 
-  /** What Oo said about the last wrong bit goes, once there's something else to look at. */
+  /** What Oo said about the last wrong bit goes, once there's something else to say. */
   const quip = useRef(0);
+  const afterQuip = (now: Said) => {
+    const mine = ++quip.current;
+    later(() => (quip.current === mine ? say(now) : undefined), QUIP_MS);
+  };
   const turn = (i: number) => {
     if (busy.current) return;
     feel.tap();
@@ -105,12 +109,15 @@ export function TwistedRound({ story, l, still, hint, last, heard, locked, onLoc
     setTurns(next);
     setLit(0);
     if (turns[i]) return;
-    const { wrong, oo, slip } = wheels[i]!;
-    say({ text: echoed(wrong, Boolean(slip)), under: oo, color: slip ? COLOR : LIE });
-    announce(`Oo says: ${echoed(wrong, Boolean(slip))} ${oo}`);
-    if (next.includes(0)) return;
-    const mine = ++quip.current;
-    later(() => (quip.current === mine ? say({ text: "SO, HOW DID IT GO?", under: hint ? "Tap again: one of the two is true." : "Lock it in once it sounds right.", color: COLOR }) : undefined), QUIP_MS);
+    const { wrong, oo: was, slip } = wheels[i]!;
+    // (It swears to the dull one, but on the day it can't lie.)
+    const mum = Boolean(slip) && planet === "mars";
+    const [text, oo] = [echoed(wrong, Boolean(slip) && !mum), mum ? nextOf("unsworn") : was];
+    say({ text, under: oo, color: slip ? COLOR : LIE });
+    announce(`Oo says: ${text} ${oo}`);
+    if (!next.includes(0)) afterQuip({ text: "SO, HOW DID IT GO?", under: hint ? "Lock it in. I’ll say how many are right." : "Lock it in once it sounds right.", color: COLOR });
+    else if (hint) afterQuip({ text: "ONE OR THE OTHER", under: "One of the two is true. Tap to switch.", color: COLOR });
+    else quip.current++;
   };
   const lock = () => {
     if (busy.current || at.includes(null)) return;
@@ -157,6 +164,12 @@ export function TwistedRound({ story, l, still, hint, last, heard, locked, onLoc
     setBeat("turn");
     busy.current = false;
   };
+  /** Its answer card is up: nothing more happens to the lock. */
+  const card = useRef(false);
+  const toCard = () => {
+    card.current = true;
+    setTold(true);
+  };
   const settle = (now: Try, ok: boolean, nth: number) => {
     if (gone()) return;
     const out = onAnswer(ok, ok ? twistedPoints(nth) : 0, { x: l.cx, y: Math.min(boardTop + TRIES * spots.row + 26, l.next.y + 20) }, nth);
@@ -168,16 +181,17 @@ export function TwistedRound({ story, l, still, hint, last, heard, locked, onLoc
       say({ text: "CLICK!", under: "That’s how it really goes.", color: WON });
       feel.burst();
       later(() => feel.right(out.times), 200);
-      return after(SHOWN.won, () => setTold(true));
+      return after(SHOWN.won, toCard);
     }
-    say({ text: "STILL TWISTED", under: "Here’s how it really goes.", color: LOST });
+    say(nearly(wheels, [...tries.map((t) => keptAs(t.at)), keptAs(now)]) ? { text: "SO CLOSE", under: "You had two of them. It went like this.", color: LOST } : { text: "STILL TWISTED", under: "Here’s how it really goes.", color: LOST });
     feel.wrong();
     // The wrong ones show themselves first, and then turn to what's so.
     later(() => {
-      setTurns(wheels.map((w, i) => now[i]! + 1 + (now[i] === w.so ? 0 : 1)));
+      if (card.current) return;
+      setTurns((was) => was.map((n, i) => n + (now[i] === wheels[i]!.so ? 0 : 1)));
       feel.tap();
     }, still ? 700 : SHOWN.turn);
-    after(SHOWN.lost, () => setTold(true));
+    after(SHOWN.lost, toCard);
   };
   useEffect(() => {
     const settled = start.over ? start.tries.at(-1)! : null;
@@ -187,7 +201,7 @@ export function TwistedRound({ story, l, still, hint, last, heard, locked, onLoc
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (told && done) {
-    const slip = heldOut(wheels, { tries });
+    const slip = done.ok ? null : heldOut(wheels, { tries });
     return (
       <Reveal
         l={l}
@@ -224,7 +238,7 @@ export function TwistedRound({ story, l, still, hint, last, heard, locked, onLoc
         <View accessible accessibilityLabel={reads(parts, wheels, at)} pointerEvents="none" style={StyleSheet.absoluteFill} />
         <View style={[StyleSheet.absoluteFill, { justifyContent: "center", paddingTop: spots.over }]} pointerEvents="box-none">
           {fits.rows.map((row, i) => (
-            <View key={i} pointerEvents="box-none" style={[styles.line, { height: TILE.lead * fits.size, columnGap: TILE.space * fits.size }]}>
+            <View key={i} pointerEvents="box-none" style={[styles.line, { height: lineOf(row, fits.size).h, paddingBottom: lineOf(row, fits.size).under, columnGap: TILE.space * fits.size }]}>
               {row.map((chunk, k) => (
                 <View key={k} pointerEvents="box-none" style={styles.chunk}>
                   {chunk.map((b, j) => {
@@ -243,6 +257,7 @@ export function TwistedRound({ story, l, still, hint, last, heard, locked, onLoc
                         shown={at[nth]!}
                         side={!over ? "loose" : tries.at(-1)!.at[nth] === wheels[nth]!.so ? "right" : "wrong"}
                         ear={ear === nth}
+                        under={over ? "gone" : beat === "listen" ? "dim" : "there"}
                         nth={nth}
                         still={still}
                         disabled={beat !== "turn"}
@@ -267,7 +282,7 @@ export function TwistedRound({ story, l, still, hint, last, heard, locked, onLoc
         <Tried key={i} nth={i} text={tries[i] ? triedText(wheels, tries[i].at) : null} right={tries[i]?.right ?? 0} small={l.small} still={still} place={{ left: l.left + (l.small ? 14 : 24), width: l.cw - (l.small ? 28 : 48), top: boardTop + i * spots.row, height: spots.row }} />
       ))}
 
-      <LockIt l={l} still={still} up={beat === "turn"} title={button} ready={!at.includes(null) && !tried} onPress={lock} />
+      <LockIt l={l} still={still} up={beat === "turn"} title={button} why={tried ? "You’ve tried that already. Turn one of them." : "Turn every wheel first."} ready={!at.includes(null) && !tried} onPress={lock} />
       {over ? <Pressable accessible={false} onPress={touched} style={StyleSheet.absoluteFill} /> : null}
       {done?.ok ? <Burst x={l.cx} y={lockTop + fits.h / 2} reach={220} color={GOLD} count={30} rings={3} still={still} seed={seedOfId(story.id)} ms={1100} /> : null}
     </View>
@@ -275,14 +290,14 @@ export function TwistedRound({ story, l, still, hint, last, heard, locked, onLoc
 }
 
 /** LOCK IT IN: there from the start, and lit once every wheel has been turned to something that hasn't been tried. It goes while Oo listens. */
-function LockIt({ l, still, up, title, ready, onPress }: { l: RoundProps<Twisted>["l"]; still: boolean; up: boolean; title: string; ready: boolean; onPress(): void }) {
+function LockIt({ l, still, up, title, why, ready, onPress }: { l: RoundProps<Twisted>["l"]; still: boolean; up: boolean; title: string; /** Why it can't be tapped yet, for VoiceOver. */ why: string; ready: boolean; onPress(): void }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     glide(v, up ? 1 : 0, still ? 1 : up ? 420 : 180, Easing.out(Easing.quad), up && !still ? 300 : 0).start();
   }, [up, still, v]);
   return (
     <Animated.View pointerEvents={up ? "auto" : "none"} style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y, opacity: v, transform: [{ translateY: from01(v, 20, 0) }] }}>
-      <GlassButton title={title} label="Lock it in" hint={ready ? "Tells how many of the three are right" : `${title}, first`} disabled={!ready || !up} onPress={onPress} />
+      <GlassButton title={title} label="Lock it in" hint={ready ? "Tells how many of the three are right" : why} disabled={!ready || !up} onPress={onPress} />
     </Animated.View>
   );
 }
@@ -336,8 +351,8 @@ function Tried({ nth, text, right, small, still, place }: { nth: number; text: s
   );
 }
 
-/** One wheel of the lock, in its place in the sentence: a window as wide as the widest thing on it. What it came with is on it until the first turn; after that it goes round between the other two. At the end it's gold if it was right, violet if it wasn't. */
-function Dial({ wheel, size, width, n, shown, side, ear, nth, still, disabled, onPress, hold }: { wheel: Wheel; size: number; width: number; /** How often it's been turned. */ n: number; shown: Turned; side: "loose" | "right" | "wrong"; /** Oo listens at it. */ ear: boolean; nth: number; still: boolean; disabled: boolean; onPress(): void; hold(dial: ComponentRef<typeof View> | null): void }) {
+/** One wheel of the lock, in its place in the sentence: a window as wide as the widest thing on it. What it came with is on it until the first turn; after that it goes round between the other two, and the one that isn't in the window is under it. At the end it's gold if it was right, violet if it wasn't. */
+function Dial({ wheel, size, width, n, shown, side, ear, under, nth, still, disabled, onPress, hold }: { wheel: Wheel; size: number; width: number; /** How often it's been turned. */ n: number; shown: Turned; side: "loose" | "right" | "wrong"; /** Oo listens at it. */ ear: boolean; /** The other thing on it, under it. */ under: "there" | "dim" | "gone"; nth: number; still: boolean; disabled: boolean; onPress(): void; hold(dial: ComponentRef<typeof View> | null): void }) {
   const rise = useArrive(still, 420 + nth * 130, 460, true);
   const bob = useFloat(still, 2600 + nth * 340, nth * 400);
   const press = useRef(new Animated.Value(0)).current;
@@ -346,14 +361,19 @@ function Dial({ wheel, size, width, n, shown, side, ear, nth, still, disabled, o
   const won = useRef(new Animated.Value(0)).current;
   const lost = useRef(new Animated.Value(0)).current;
   const roll = useRef(new Animated.Value(n)).current;
-  const thick = Math.max(3, Math.round(size * 0.17));
+  const other = useRef(new Animated.Value(1)).current;
+  const thick = thickOf(size);
   const h = size * TILE.tall;
+  const small = underOf(size);
   useEffect(() => {
     glide(roll, n, still ? 1 : TURN_MS, Easing.out(Easing.back(1.4))).start();
   }, [n, still, roll]);
   useEffect(() => {
     glide(glow, ear ? 1 : 0, still ? 1 : ear ? 110 : 300).start();
   }, [ear, glow, still]);
+  useEffect(() => {
+    glide(other, under === "gone" ? 0 : under === "dim" ? 0.4 : 1, still ? 1 : 260).start();
+  }, [under, still, other]);
   useEffect(() => {
     if (side === "right") glide(won, 1, still ? 1 : 240, undefined, still ? 0 : nth * 110).start();
     if (side !== "wrong") return;
@@ -382,12 +402,18 @@ function Dial({ wheel, size, width, n, shown, side, ear, nth, still, disabled, o
       then: { opacity: roll.interpolate({ inputRange: [0, 0.99, 1], outputRange: [0, 0, 1], extrapolate: "clamp" }), transform: [{ translateY: round.interpolate({ inputRange: [0, 2], outputRange: [h, -h] }) }, { scaleY: round.interpolate({ inputRange: [0, 1, 2], outputRange: [bent, flat, bent] }) }] },
       rose: roll.interpolate({ inputRange: [0, 1], outputRange: [1, 0], extrapolate: "clamp" }),
       ridges: Animated.multiply(Animated.modulo(roll, 1), (-2 * h) / RIDGES),
+      // Under it: the one that's coming into the window goes up into it, and the one that has left it comes out below. (Nothing there before the first turn.)
+      under: [
+        { opacity: Animated.multiply(other, Animated.multiply(roll.interpolate({ inputRange: [0, 1, 1.01], outputRange: [0, 0, 1], extrapolate: "clamp" }), round.interpolate({ inputRange: [0, 0.6, 1, 1.4, 2], outputRange: [0, 0, 1, 0, 0] }))), transform: [{ translateY: round.interpolate({ inputRange: [0, 1, 2], outputRange: [small.h * 0.7, 0, -small.h * 0.7] }) }] },
+        { opacity: Animated.multiply(other, round.interpolate({ inputRange: [0, 0.4, 1, 1.6, 2], outputRange: [1, 0, 0, 0, 1] })), transform: [{ translateY: round.interpolate({ inputRange: [0, 1, 1.0001, 2], outputRange: [0, -small.h * 0.7, small.h * 0.7, 0] }) }] },
+      ],
     };
-  }, [roll, h]);
+  }, [roll, other, h, small.h]);
   const corner = { borderRadius: size * 0.34 };
   const letters = [styles.word, { fontSize: size, lineHeight: h }];
   const face = (color: string, full: number, edge: number) => [StyleSheet.absoluteFill, corner, { borderWidth: 1.5, borderColor: withAlpha(color, edge), backgroundColor: glassOf(color, full), boxShadow: `0px 0px 12px ${withAlpha(color, 0.45)}` }];
   const now = shown === null ? wheel.wrong : wheel.on[shown];
+  const hint = shown === null ? "Turns it" : `Turns it to ${wheel.on[shown ? 0 : 1]}`;
   return (
     <Pressable
       ref={hold}
@@ -397,10 +423,17 @@ function Dial({ wheel, size, width, n, shown, side, ear, nth, still, disabled, o
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={shown === null ? `${now}, wrong` : now}
-      accessibilityHint={disabled ? undefined : "Turns it"}
+      accessibilityHint={disabled ? undefined : hint}
       accessibilityState={{ disabled }}
-      hitSlop={{ top: 3, bottom: 5, left: 4, right: 4 }}
+      hitSlop={{ top: 3, bottom: small.top + small.h - h, left: 4, right: 4 }}
     >
+      {wheel.on.map((text, i) => (
+        <Animated.View key={i} pointerEvents="none" style={[styles.under, { top: small.top }, faces.under[i]]}>
+          <Text accessible={false} allowFontScaling={false} numberOfLines={1} style={[styles.or, { fontSize: small.letters, lineHeight: small.h }]}>
+            or <Text style={styles.other}>{text}</Text>
+          </Text>
+        </Animated.View>
+      ))}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, corner, { backgroundColor: side === "right" ? GOLD_SIDE : mix(side === "wrong" ? LOST : COLOR, "#000000", 0.62), transform: [{ translateY: thick }] }]} />
       <Animated.View style={[{ width, height: h }, move]}>
         <View pointerEvents="none" style={face(COLOR, 0.2, 0.75)} />
@@ -457,6 +490,10 @@ const styles = StyleSheet.create({
   chunk: { flexDirection: "row", alignItems: "center" },
   word: { color: "#ffffff", fontWeight: "800" },
   face: { position: "absolute", left: 0, right: 0, top: 0, alignItems: "center" },
+  // (Wider than its wheel, so an iPhone never finds it a hair too long.)
+  under: { position: "absolute", left: -16, right: -16, alignItems: "center" },
+  or: { color: N.text2, fontWeight: "600" },
+  other: { color: withAlpha("#ffffff", 0.86), fontWeight: "700" },
   round: { backgroundImage: "linear-gradient(180deg, rgba(4, 8, 20, 0.62) 0%, rgba(4, 8, 20, 0) 28%, rgba(255, 255, 255, 0.12) 46%, rgba(4, 8, 20, 0) 70%, rgba(4, 8, 20, 0.66) 100%)" },
   ridges: { position: "absolute", top: 1, width: 4 },
   left: { left: 1.5 },

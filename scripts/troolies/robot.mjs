@@ -282,10 +282,11 @@ const play = {
       await shot("twisted-turning");
       await wait(400);
     }
+    // (One more of them right each time, so no try is made twice; or the last time only another one, and it was never close.)
+    const close = chance(0.6);
     for (let n = 1; n <= Math.min(nth, 3); n++) {
-      // (One more of them right each time, so no try is made twice.)
       for (const [i, w] of s.wheels.entries()) {
-        const [want, not] = n === nth || i < n - 1 ? [w.so, w.other] : [w.other, w.so];
+        const [want, not] = n === nth || (n === 3 && !close ? i === 1 : i < n - 1) ? [w.so, w.other] : [w.other, w.so];
         if (await dial(want).count()) continue;
         await dial(not).tap({ force: true, timeout: 3000 });
         await wait(400);
@@ -294,7 +295,7 @@ const play = {
       await tap("Lock it in");
       await wait(560);
       await shot("twisted-listening");
-      const says = n === nth ? "CLICK!" : n === 3 ? "STILL TWISTED" : ["NONE RIGHT", "1 OF 3"][n - 1];
+      const says = n === nth ? "CLICK!" : n === 3 ? (close ? "SO CLOSE" : "STILL TWISTED") : ["NONE RIGHT", "1 OF 3"][n - 1];
       if (!(await until((t) => t.includes(says), 6000))) throw new Error(`it never said ${says}`);
       await wait(500);
       await shot(n === nth ? "twisted-open" : n === 3 ? "twisted-jammed" : "twisted-counted");

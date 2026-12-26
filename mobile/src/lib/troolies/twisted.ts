@@ -1,7 +1,8 @@
 /**
  * Twisted (docs/troolies.md): a true story with all three of its bits wrong: "A snail from China needed a
  * taxi to finish one marathon." Each of them is a wheel, as on a combination lock: a tap turns it, and
- * what it came with is gone for good. What's left on it is what's so, and one more lie, a believable one.
+ * what it came with is gone for good. What's left on it is what's so, and one more lie, a believable one;
+ * the one that isn't in its window is under it, small ("or Siri"), so both can be read without a tap.
  * Lock the three of them in, and you're told how many are right, not which. Three tries, and the story is
  * one you haven't heard, so it takes more than one: what a try tells you is the game. (Once there are
  * none of those left, it's one you were told the longest ago. The odd bits come back to you at once then;
@@ -9,7 +10,7 @@
  * to Lie and Pass the Lie. No React Native imports, so it is unit-tested.
  */
 import { SLIPS, asBend, bare, bentAt } from "./bend";
-import { TILE, fibSize, laidOut } from "./fib";
+import { TILE, fibSize, laidOut, type Chunk } from "./fib";
 import { lineSize, lineWidth, type Layout } from "./layout";
 import type { Claim, Part, Slip, Twisted, Wheel } from "./types";
 
@@ -78,6 +79,12 @@ export function standing(wheels: readonly Wheel[], kept: readonly number[]): Sta
   return { tries, ok, over: ok || tries.length === TRIES };
 }
 
+/** A miss by next to nothing: out of tries, with one of them all but it. */
+export const nearly = (wheels: readonly Wheel[], kept: readonly number[]): boolean => {
+  const { ok, over, tries } = standing(wheels, kept);
+  return over && !ok && tries.some((t) => t.right === WHEELS - 1);
+};
+
 /** What's on the button until it can be locked: how many wheels are still as they came. */
 export const leftText = (at: readonly Turned[]): string => `${at.filter((x) => x === null).length} TO TURN`;
 
@@ -91,7 +98,7 @@ export function heldOut(wheels: readonly Wheel[], { tries }: Pick<Standing, "tri
   return wrong.length === 1 ? (wrong[0]!.slip ?? null) : null;
 }
 
-/** What its answer card says of that. */
+/** What its answer card says of that, when it held out to the end. */
 export const heldText = (slip: Slip): string => SLIPS[slip].nobody;
 
 /** The ridges at a wheel's ends keep this clear of its words (in letters' heights). */
@@ -122,12 +129,26 @@ export function lockSpots(l: Pick<Layout, "small" | "route" | "cw" | "next">) {
 
 /** The sentence's letters, the largest that fit (points). */
 const SIZES = { small: [24, 23, 22, 21, 20, 19, 18, 17, 16, 15], large: [30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16] };
+/** How thick a wheel is: how far its darker underside shows (points). */
+export const thickOf = (size: number): number => Math.max(3, Math.round(size * 0.17));
+/** The other thing on a wheel, under it: how big its letters are, how high its line is, and where that starts, under the wheel's top (points). */
+export function underOf(size: number) {
+  const letters = Math.max(11.5, size * 0.58);
+  return { letters, h: letters * 1.26, top: TILE.tall * size + thickOf(size) + 1 };
+}
+/** How high one of the lock's lines is, and how much of that is for what's under its wheels, if it has any: enough to be clear of the wheel on the next line (points). */
+export function lineOf(line: readonly Chunk[], size: number) {
+  const { top, h } = underOf(size);
+  const under = line.some((c) => c.some((b) => b.bit !== undefined)) ? Math.ceil(top + h + 3 - TILE.lead * size) : 0;
+  return { h: TILE.lead * size + under, under };
+}
 /** The lock: how big its letters are, its lines, and how high it is with them. */
 export function lockSize(sides: readonly Part[], { width, room, pad, over }: ReturnType<typeof lockSpots>, small: boolean) {
   const inside = width - 2 * pad;
-  const size = fibSize(sides, inside, room - 2 * pad - over, small ? SIZES.small : SIZES.large);
+  const tall = (lines: readonly Chunk[][], size: number) => lines.reduce((n, line) => n + lineOf(line, size).h, 0);
+  const size = fibSize(sides, inside, room - 2 * pad - over, small ? SIZES.small : SIZES.large, tall);
   const rows = laidOut(sides, inside, size, true);
-  return { size, rows, h: rows.length * TILE.lead * size + 2 * pad + over };
+  return { size, rows, h: tall(rows, size) + 2 * pad + over };
 }
 
 /** What a try had on its wheels, on its line under the lock: no more of it than tells it from the others. */

@@ -23,12 +23,15 @@ export function Stunt({ topic, unit, cue, after, still, reach = 1, quiet = false
   const [on, setOn] = useState(0);
   const last = useRef(cue);
   last.current = cue;
+  /** How often this picture has done it: its two words take turns. */
+  const times = useRef(0);
   useEffect(() => {
     if (!cue || still) return;
     later(() => {
       if (last.current !== cue) return;
       if (stunt.flies && !quiet) feel.hop();
       act(stunt);
+      times.current++;
       setOn(cue);
       later(() => setOn((n) => (n === cue ? 0 : n)), stuntMs(stunt) + 1700);
     }, after);
@@ -39,7 +42,7 @@ export function Stunt({ topic, unit, cue, after, still, reach = 1, quiet = false
         {children}
         {on ? stunt.sparks?.map((s, i) => <Flying key={`${on} ${i}`} spark={s} unit={unit} />) : null}
       </Animated.View>
-      {on && !quiet ? <Cry key={on} text={stunt.cries[(on - 1) % 2]!} after={stunt.cryAt ?? 0} up={unit} size={Math.max(12, unit * 0.21)} font={sciFi(loaded, 1.2)} color={mix(CLOUD[topic], "#ffffff", 0.6)} /> : null}
+      {on && !quiet ? <Cry key={on} text={stunt.cries[(times.current - 1) % 2]!} after={stunt.cryAt ?? 0} up={unit} size={Math.max(12, unit * 0.21)} font={sciFi(loaded, 1.2)} color={mix(CLOUD[topic], "#ffffff", 0.6)} /> : null}
     </>
   );
 }

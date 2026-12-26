@@ -315,7 +315,6 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
           onAgain={rush}
           onLooks={looks}
           onHome={home}
-          find={find}
         />
       ) : place.name === "hunt" ? (
         <Hunt

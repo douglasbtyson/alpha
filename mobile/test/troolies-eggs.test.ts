@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { EGG_FOR, planetOf, routeOf } from "../src/lib/troolies/days";
+import { EGG_FOR, planetOf, routeOf, stopsOf } from "../src/lib/troolies/days";
 import { BUILT_IN, storiesOf, storyOf } from "../src/lib/troolies/deck";
 import { capital, gapOf, sidesOf, toldBy } from "../src/lib/troolies/eggs";
-import { AHEAD, EGGS_APART, EGGS_FROM, FIB_FROM, FIRST_DAY, TWISTED_FROM, comingUp, dailyFlight, dayAfter, daysBetween, firstFlight, freeFlight, gently, inPlayOrder, inSeason, justTold, known, monthOf, spoils, steered, thingsIn, type Met } from "../src/lib/troolies/flight";
+import { AHEAD, EGGS_APART, EGGS_FROM, FIB_FROM, FIRST_DAY, comingUp, dailyFlight, dayAfter, daysBetween, firstFlight, freeFlight, gently, inPlayOrder, inSeason, justTold, known, monthOf, spoils, steered, thingsIn, type Met } from "../src/lib/troolies/flight";
 import { SCORE, answer, canAsk, canStar, lockIn, startRun } from "../src/lib/troolies/game";
 import { EMPTY, afterStop, gridOf, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
 import { answerText, askText, dareOf } from "../src/lib/troolies/share";
@@ -48,12 +48,16 @@ describe("Chicken or Egg's pairs", () => {
 
 describe("where Chicken or Egg flies", () => {
   const days = Array.from({ length: 120 }, (_, i) => i).reduce<string[]>((a) => [...a, a.length ? dayAfter(a.at(-1)!) : FIRST_DAY], []);
-  const flights = days.map((d) => ({ d, f: dailyFlight(BUILT_IN, d) }));
+  const flights = days.map((d, n) => ({ d, n, f: dailyFlight(BUILT_IN, d) }));
+  const withOne = flights.filter(({ f }) => f.some(isEggs));
   const ofDay = (f: readonly Story[]) => f.find(isEggs)!;
-  it("once a day, in place of one other stop, and never of a Troo or Lie", () => {
+  it("on five days of the week, in place of one other stop, and never of a Troo or Lie", () => {
+    expect(new Set(withOne.map(({ d }) => planetOf(d).id))).toEqual(new Set(["moon", "mars", "mercury", "venus", "saturn"]));
     for (const { d, f } of flights) {
       const planet = planetOf(d).id;
-      expect(f.filter(isEggs).length, d).toBe(1);
+      expect(f.filter(isEggs).length, d).toBe(stopsOf(planet, "eggs"));
+      expect(stopsOf(planet, "eggs"), d).toBe(EGG_FOR[planet] ? 1 : 0);
+      if (!EGG_FOR[planet]) continue;
       const at = f.findIndex(isEggs);
       expect(routeOf(planet)[at], d).toBe(EGG_FOR[planet]);
       expect(ofDay(f).instead!.kind, d).toBe(EGG_FOR[planet]);
@@ -62,8 +66,7 @@ describe("where Chicken or Egg flies", () => {
   });
   it("only once you've landed a week of flights: until then you get what it's in place of", () => {
     expect(EGGS_FROM).toBeGreaterThan(FIB_FROM);
-    for (const { d, f } of flights.slice(0, 28)) {
-      expect(known(f, TWISTED_FROM), d).toEqual(f);
+    for (const { d, f } of withOne.slice(0, 20)) {
       expect(ofDay(known(f, EGGS_FROM)), d).toBe(ofDay(f));
       const before = known(f, EGGS_FROM - 1);
       expect(before.map((s) => (s.kind === "fishy" ? "claim" : s.kind === "bend" ? "fib" : s.kind)), d).toEqual([...routeOf(planetOf(d).id)]);
@@ -72,14 +75,12 @@ describe("where Chicken or Egg flies", () => {
     }
     expect(firstFlight(BUILT_IN).some(isEggs)).toBe(false);
   });
-  it("a new one each day, never the same thing in two of them within a week", () => {
-    const always = eggs.filter((s) => !s.months).length;
-    const flown = flights.slice(0, always).map(({ f }) => ofDay(f)).filter((s) => !s.months);
-    expect(new Set(flown.map((s) => s.id)).size).toBe(flown.length);
-    const close: string[] = [];
-    flown.forEach((s, i) => {
-      for (const t of flown.slice(i + 1, i + 7)) if ([t.first.name, t.then.name].some((n) => n === s.first.name || n === s.then.name)) close.push(`${s.id}, ${t.id}`);
-    });
+  /** The flights with one until they've all been: the first time through. */
+  const firstTime = withOne.slice(0, eggs.filter((s) => !s.months).length);
+  it("a new one each time, never two about the same thing within ten days", () => {
+    const flown = firstTime.map(({ f, n }) => ({ n, s: ofDay(f) })).filter(({ s }) => !s.months);
+    expect(new Set(flown.map(({ s }) => s.id)).size).toBe(flown.length);
+    const close = flown.flatMap((a) => flown.filter((b) => b.n > a.n && b.n - a.n < EGGS_APART && thingsIn(b.s).some((t) => thingsIn(a.s).includes(t))).map((b) => `${a.s.id}, ${b.s.id}`));
     expect(close).toEqual([]);
   });
   it("never about anything another one was about in the ten days before, however long you've been flying", () => {
@@ -93,15 +94,13 @@ describe("where Chicken or Egg flies", () => {
       const s = f.find(isEggs);
       if (s) seen.push({ d, s });
     }
-    expect(seen.length).toBeGreaterThan(380);
+    expect(seen.length).toBeGreaterThan(270);
     const again = seen.flatMap(({ d, s }, i) => seen.slice(Math.max(0, i - EGGS_APART), i).filter((x) => daysBetween(x.d, d) < EGGS_APART && thingsIn(x.s).some((t) => thingsIn(s).includes(t))).map((x) => `${x.s.id} ${x.d}, ${s.id} ${d}`));
     expect(again).toEqual([]);
   });
   it("never near a story that tells one of its years, the first time through", () => {
     const near: string[] = [];
-    flights.slice(0, eggs.filter((s) => !s.months).length).forEach(({ f }, i) => {
-      for (let k = Math.max(0, i - 3); k <= i + 3; k++) if (flights[k]!.f.some((s) => toldBy(ofDay(f)).includes(s.id))) near.push(`${ofDay(f).id}, day ${i}: on day ${k}`);
-    });
+    for (const { f, n } of firstTime) for (let k = Math.max(0, n - 4); k <= n + 4; k++) if (flights[k]!.f.some((s) => toldBy(ofDay(f)).includes(s.id))) near.push(`${ofDay(f).id}, day ${n}: on day ${k}`);
     expect(near).toEqual([]);
   });
   it("never beside one, on any day or any free flight", () => {
@@ -153,7 +152,8 @@ describe("where Chicken or Egg flies", () => {
   });
   it("isn't told by a free flight the days before, and doesn't tell what's coming up", () => {
     const soon = comingUp(BUILT_IN, FIRST_DAY);
-    for (const { f } of flights.slice(1, AHEAD)) {
+    for (const { f, n } of withOne) {
+      if (!n || n >= AHEAD) continue;
       expect(spoils(ofDay(f), soon)).toBe(true);
       // (Nor the stop it's in place of: that's what a new player gets.)
       expect(spoils(ofDay(f).instead!, soon)).toBe(true);
@@ -164,7 +164,7 @@ describe("where Chicken or Egg flies", () => {
   it("in December, about the season", () => {
     const xmas = ["2027-12-24", "2027-12-25"].map((d) => ofDay(dailyFlight(BUILT_IN, d)));
     expect(xmas.every((s) => s.months?.includes(12))).toBe(true);
-    expect(days.filter((d) => d > "2026-12-25" && d < "2027-03-01").every((d) => inSeason(ofDay(dailyFlight(BUILT_IN, d)), 1))).toBe(true);
+    expect(withOne.filter(({ d }) => d > "2026-12-25" && d < "2027-03-01").every(({ f }) => inSeason(ofDay(f), 1))).toBe(true);
   });
 });
 

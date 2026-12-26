@@ -60,8 +60,11 @@ export function toldAgain<T extends Story>(s: T): T {
   return back ? { ...s, punch: back } : s;
 }
 
+/** A claim the way it was first written, whichever way it was told, with the punch line it was told with if that was its other one. */
+export const straight = (s: Claim): Claim => (!s.flipped ? s : s.back && s.punch === s.back ? toldAgain(s.flipped) : s.flipped);
+
 /** What people say, or how it really goes, for a claim that was told the other way around: as it was first written. As it was told, when that would be a lie of the game's own. */
-export const shownAs = (s: Claim): Claim => (s.flipped && !s.flipped.ours ? s.flipped : s);
+export const shownAs = (s: Claim): Claim => (s.flipped?.ours ? s : straight(s));
 
 /** The Big One's second round: the same story, with three other questions. Cracked once, it isn't won by remembering which side the answers were on. */
 export const secondRound = (s: Boss): Boss => (s.first || !s.again ? s : { ...s, ...s.again, first: s });

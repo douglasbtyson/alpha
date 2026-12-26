@@ -4,6 +4,7 @@
  */
 import type { PlanetId } from "./days";
 import { tellingOf } from "./deck";
+import { nearly } from "./twisted";
 import type { Claim, Deck, StopKind, Story, Topic, Trick } from "./types";
 
 export const SPHERES = 3;
@@ -353,11 +354,13 @@ export function earn(run: Run, worth: number): { run: Run; points: number; times
   return { run: { ...run, score: run.score + points, earned: run.earned + points }, points, times };
 }
 
-/** Whether a wrong answer at the stop you're at missed by next to nothing, so its light only flickers: a Time Warp's year just out of reach; or one of a Tall Tale's two lies that got by, with the other one caught and no true line doubted. */
+/** Whether a wrong answer at the stop you're at missed by next to nothing, so its light only flickers: a Time Warp's year just out of reach; one of a Tall Tale's two lies that got by, with the other one caught and no true line doubted; or a Twisted's lock that had all of it right but one. */
 export function almost(run: Run, off: number | undefined): boolean {
   const s = run.stops[run.at];
   if (off === undefined) return false;
-  return s?.kind === "warp" ? warpAlmost(off, s.to - s.from) : s?.kind === "tale" && off === 1 && run.earned > 0;
+  if (s?.kind === "warp") return warpAlmost(off, s.to - s.from);
+  if (s?.kind === "twisted") return nearly(s.wheels, run.locked);
+  return s?.kind === "tale" && off === 1 && run.earned > 0;
 }
 
 /** The truth bomb goes off: what it adds, with no multiplier, and a sphere lit again whatever the streak, so nobody who cracks The Big One crashes. */

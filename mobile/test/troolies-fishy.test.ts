@@ -241,7 +241,7 @@ describe("tapping it", () => {
 });
 
 describe("where a Smells Fishy flies", () => {
-  it("is on three days of the week, in the seat of a Troo or Lie that it keeps with it, from somebody's third flight on", () => {
+  it("is on Tuesdays and Thursdays, in the seat of a Troo or Lie that it keeps with it, from somebody's third flight on", () => {
     expect(FISHY_FROM).toBe(2);
     for (const { day, flight } of flown) {
       const planet = planetOf(day).id;
@@ -249,6 +249,7 @@ describe("where a Smells Fishy flies", () => {
       const dealt = dailyFlight(BUILT_IN, day);
       const post = dealt.find(isPost);
       expect(Boolean(post), day).toBe(FISHY_FOR[planet] !== undefined);
+      expect(Boolean(post), day).toBe(planet === "mars" || planet === "jupiter");
       if (!post) continue;
       // Somebody newer has what was there: a Troo or Lie, and never one for the time of year.
       expect(post.instead!.kind, day).toBe("claim");
@@ -268,7 +269,7 @@ describe("where a Smells Fishy flies", () => {
     const claims = (...troos: boolean[]) => troos.map((troo, i) => ({ ...BUILT_IN.claims.find((c) => c.troo === troo && !c.months)!, id: `c${i}` }));
     const left = (post: Fishy, ...troos: boolean[]) => {
       const none = { trio: BUILT_IN.trios.slice(0, 1), warp: BUILT_IN.warps.slice(0, 1), guess: BUILT_IN.guesses.slice(0, 1), fib: [], eggs: [], boss: BUILT_IN.bosses.slice(0, 1) };
-      return new Set(routed({ ...none, claim: claims(...troos), fishy: [post] }, "sun").flatMap((s) => (s.kind === "claim" ? [s.troo] : []))).size;
+      return new Set(routed({ ...none, claim: claims(...troos), fishy: [post] }, "jupiter").flatMap((s) => (s.kind === "claim" ? [s.troo] : []))).size;
     };
     const alike = posts.filter((post) => left(post, true, true, false) === 1);
     expect(alike.length / posts.length).toBeGreaterThan(0.3);
@@ -286,8 +287,8 @@ describe("where a Smells Fishy flies", () => {
     expect(other).toBeLessThan(0.7);
     // Not in place of the week's news: then the next one gives up its seat.
     const [a, b, c] = claims(true, false, true) as [Story, Story, Story];
-    const news = routed({ claim: [a, { ...b, fresh: true }, c], trio: [], warp: [], guess: [], fib: [], eggs: [], boss: BUILT_IN.bosses.slice(0, 1), fishy: [moon] }, "sun");
-    expect(news.map((s) => s.id)).toEqual(["c0", "c1", moon.id, BUILT_IN.bosses[0]!.id]);
+    const news = routed({ claim: [a, { ...b, fresh: true }, c], trio: [], warp: [], guess: [], fib: [], eggs: [], boss: BUILT_IN.bosses.slice(0, 1), fishy: [moon] }, "jupiter");
+    expect(news.filter((s) => s.kind !== "boss").map((s) => s.id)).toEqual(["c0", "c1", moon.id]);
   });
 
   it("is new each time for three months, and its story never one you've only just been told", () => {
@@ -334,17 +335,17 @@ describe("where a Smells Fishy flies", () => {
   it("is on a free flight too, but only a post you haven't had for weeks, and never in place of a story you're after", () => {
     const how = (met: Record<string, Met>, seed: number) => ({ met, month: 3, rand: seeded(seed), today: "2027-03-10" });
     for (let i = 0; i < 40; i++) {
-      const flight = freeFlight(BUILT_IN, { planet: "sun", ...how({}, i) });
+      const flight = freeFlight(BUILT_IN, { planet: "mars", ...how({}, i) });
       expect(flight.filter(isPost), String(i)).toHaveLength(1);
       expect(new Set(flight.map((s) => s.id)).size).toBe(flight.length);
       expect(freeFlight(BUILT_IN, { planet: "moon", ...how({}, i) }).some(isPost)).toBe(false);
     }
     // Every post had last week: none, then.
     const lately = Object.fromEntries(posts.map((s) => [s.id, { n: 1, ok: 1, last: "2027-03-02", post: "2027-03-02" }]));
-    expect(freeFlight(BUILT_IN, { planet: "sun", ...how(lately, 1) }).some(isPost)).toBe(false);
+    expect(freeFlight(BUILT_IN, { planet: "mars", ...how(lately, 1) }).some(isPost)).toBe(false);
     // Its story told last week, though, but never its post: that's fine.
     const told = Object.fromEntries(posts.map((s) => [s.id, { n: 1, ok: 1, last: "2027-03-02" }]));
-    expect(freeFlight(BUILT_IN, { planet: "sun", ...how(told, 1) }).some(isPost)).toBe(true);
+    expect(freeFlight(BUILT_IN, { planet: "mars", ...how(told, 1) }).some(isPost)).toBe(true);
     // The one you're hunting for is the Troo or Lie it always was.
     const quarry = BUILT_IN.claims.find((s) => s.id === moon.id)!;
     for (let i = 0; i < 20; i++) {
@@ -408,7 +409,7 @@ describe("where a Smells Fishy flies", () => {
     const got = afterStop(EMPTY, moon.of, false, "2027-01-20");
     for (const ok of [true, false]) {
       const then = afterStop(got, moon, ok, day);
-      expect(then.met[moon.id]).toEqual({ n: 1, ok: 0, last: day, got: "2027-01-20", post: day });
+      expect(then.met[moon.id]).toEqual({ n: 1, ok: 0, last: day, got: "2027-01-20", post: day, more: 1 });
       expect(isRematch(then.met[moon.id], dayAfter(day))).toBe(true);
       expect(answeredOn(then.met[moon.id]!)).toBe("2027-01-20");
       expect(then.weeks).toEqual(got.weeks);

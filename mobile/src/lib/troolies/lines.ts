@@ -34,7 +34,9 @@ export const LINES = {
   trueStoryOo: ["See? I’m an open book.", "I can do that, you know.", "Every word. Tell a friend.", "I ran out of lies."],
   spunOo: ["I’m a natural.", "You leaned right in.", "It’s the fire. It’s cozy.", "And you looked so sure."],
   wolfOo: ["I was telling the TRUTH.", "My feelings. Ow.", "I had one honest night.", "I swear on this log."],
-  /** A story that's twisted: one you haven't heard, and one you have, since when ("Dec 28"). Turned right, and what Oo says about it. (What the card says under the stamp when the dull bit was the one that held out is in bend.ts.) */
+  /** What Oo says to a dull bit that's wrong, on the day it can't lie: on any other it swears it was there. */
+  unsworn: ["I’d swear to it. Not today, though.", "Any other day, I’d say I was there.", "I can’t back you up on Troosday.", "I’d love to nod. I can’t.", "Ask me tomorrow. I’ll say yes."],
+  /** A story that's twisted: one you haven't heard, and one you have, since when ("Dec 28"). Turned right, and what Oo says about it. (What the card says under the stamp when the dull bit held out to the end is in bend.ts.) */
   unheard: ["True story. Somebody sat on it.", "It happened. Just not like this.", "It came out of a group chat.", "Three facts got lost in the mail.", "An uncle has been at this one.", "Left out in the sun too long."],
   since: ["It was fine on {day}. Look at it now.", "An uncle got hold of it after {day}.", "This made sense on {day}.", "In a group chat since {day}.", "Last seen in one piece: {day}.", "Somebody’s been at it since {day}."],
   untwisted: ["UNTWISTED", "PLOT UNTWIST", "SAFECRACKER", "IRONED OUT", "OPEN SESAME", "AS IT WAS"],

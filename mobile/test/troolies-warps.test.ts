@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN, storyOf } from "../src/lib/troolies/deck";
-import { AHEAD, FIRST_DAY, comingUp, dailyFlight, dayAfter, freeFlight, numberTold, spoils, steered } from "../src/lib/troolies/flight";
+import { AHEAD, FIRST_DAY, comingUp, dailyFlight, dayAfter, freeFlight, numberTold, spoils, steered, stopsBefore } from "../src/lib/troolies/flight";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
 import type { Story, Warp } from "../src/lib/troolies/types";
 import { seeded } from "../src/lib/stars";
@@ -37,8 +37,11 @@ describe("a year another story tells", () => {
   const flights = days.map((d) => dailyFlight(BUILT_IN, d));
   it("isn't told by anything within days of its Time Warp, the first time through", () => {
     const near: string[] = [];
+    // (The pairs come around sooner than that: they go by what you've had by then, `justTold`.)
+    const pairs = BUILT_IN.eggs.filter((s) => !s.months).length;
+    const again = (s: Story, k: number) => s.kind === "eggs" && stopsBefore(k, "eggs") >= pairs;
     flights.slice(0, 79).forEach((f, i) => {
-      for (const w of f.filter(isWarp)) if (w.of) for (let k = Math.max(0, i - 5); k <= i + 5; k++) for (const s of flights[k]!) if (s !== w && numberTold(s).some((id) => numberTold(w).includes(id))) near.push(`${w.id}, day ${i}: ${s.id} on day ${k}`);
+      for (const w of f.filter(isWarp)) if (w.of) for (let k = Math.max(0, i - 5); k <= i + 5; k++) for (const s of flights[k]!) if (s !== w && !again(s, k) && numberTold(s).some((id) => numberTold(w).includes(id))) near.push(`${w.id}, day ${i}: ${s.id} on day ${k}`);
     });
     expect(near).toEqual([]);
   });

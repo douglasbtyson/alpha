@@ -153,7 +153,7 @@ export function anyRoute(rand: () => number): readonly StopKind[] {
   return ROUTE;
 }
 
-/** The stories put into a route's stops, in order. A kind with too few stories leaves its stop out. A Chicken or Egg takes the place of one of them, which it keeps with it (`instead`), so does a Smells Fishy, of a Troo or Lie, so does a Tall Tale, of the Pop the Lie, or else of a Troo or Lie, and so does a Twisted (`TWISTED_FOR`): never of the week's news or of a story for the time of year. On Venus, where Oo only lies, a Fix the Fib is your turn to. */
+/** The stories put into a route's stops, in order. A kind with too few stories leaves its stop out. A Chicken or Egg takes the place of one of them (`EGG_FOR`), which it keeps with it (`instead`), so does a Smells Fishy, of a Troo or Lie, so does a Tall Tale, of the Pop the Lie, or else of a Troo or Lie, and so does a Twisted (`TWISTED_FOR`): never of the week's news or of a story for the time of year. On Venus, where Oo only lies, a Fix the Fib is your turn to. */
 export function routed(picks: Record<Exclude<StopKind, "bend" | "tale" | "twisted">, Story[]> & { tale?: Story[]; twisted?: Story[] }, planet: PlanetId | null, route: readonly StopKind[] = routeOf(planet)): Story[] {
   const left: Record<StopKind, Story[]> = { claim: [...picks.claim], fib: [...picks.fib], trio: [...picks.trio], warp: [...picks.warp], guess: [...picks.guess], eggs: [...picks.eggs], boss: [...picks.boss], fishy: [...picks.fishy], bend: [], tale: [], twisted: [] };
   const stops = route
@@ -161,7 +161,8 @@ export function routed(picks: Record<Exclude<StopKind, "bend" | "tale" | "twiste
     .filter((s): s is Story => Boolean(s))
     .map((s) => (planet === "venus" && s.kind === "fib" ? (asBend(s.of) ?? s) : s));
   const [egg] = left.eggs;
-  const at = stops.findIndex((s) => s.kind === EGG_FOR[planet ?? "open"]);
+  // (Where there's none of its own, one that has to be there, the star you're after, takes the Pop the Lie's.)
+  const at = stops.findIndex((s) => s.kind === (EGG_FOR[planet ?? "open"] ?? "trio"));
   const [post] = left.fishy;
   const [tale] = picks.tale ?? [];
   const [back] = picks.twisted ?? [];
@@ -245,6 +246,8 @@ export interface Met {
   /** The last day Oo told it as a Tall Tale, or it was a Twisted. (For one you'd met, that's all that's kept of it: The Big One, or the Troo or Lie, it is comes around as it would have.) */
   tale?: string;
   twisted?: string;
+  /** How many times you were told how it ends beyond the `n` it was asked: as a Twisted, by a post, at a table. Only its next punch line goes by them. */
+  more?: number;
 }
 
 /** The last day a story was told you as one of those; and whether that's less than so many days ago: you know how it goes. */
@@ -272,17 +275,20 @@ const LATELY = 14;
 const NEVER = 1e6;
 const HARDLY = 1e3;
 
-/** Whether a story is new to you on `day`. (One you were told earlier the same day, in a Rush or on a free flight, isn't. The day's flight itself is kept as it was dealt from its first answer on.) */
+/** Whether a story is new to you on `day`. (One you were told earlier the same day, in a Rush or on a free flight, isn't, nor one that came back as a tale or a Twisted since. The day's flight itself is kept as it was dealt from its first answer on.) */
 export function isNew(s: { id: string }, met: Record<string, Met | undefined>, day: string): boolean {
   const m = met[s.id];
-  return !m || m.last > day || daysBetween(m.last, day) > AGAIN_DAYS;
+  return !m || m.last > day || daysBetween(heardOn(m), day) > AGAIN_DAYS;
 }
 
 /** How many times you'd been told a story before `day`. */
 const timesTold = (m: Met | undefined, day: string): number => (m?.n ?? 0) - (m && m.last >= day ? 1 : 0);
 
+/** How many times you'd been told how a story ends before `day`, whichever way it was told. */
+const endingsBefore = (m: Met | undefined, day: string): number => (m ? m.n + (m.more ?? 0) - (heardOn(m) >= day ? 1 : 0) : 0);
+
 /** A story as it's told on `day`, to somebody who has met what's in `met`: with another punch line every other time, if it has one. */
-export const punched = <T extends Story>(s: T, met: Record<string, Met | undefined>, day: string): T => (timesTold(met[s.id], day) % 2 === 1 ? toldAgain(s) : s);
+export const punched = <T extends Story>(s: T, met: Record<string, Met | undefined>, day: string): T => (endingsBefore(met[s.id], day) % 2 === 1 ? toldAgain(s) : s);
 
 /** Which stories give each other away: a Ballpark and the one its number comes from, a Chicken or Egg and the two that tell its years, and two Chicken or Eggs with one of those in common. (Worked out once for a deck.) */
 const tellers = new WeakMap<Deck, Map<string, Set<string>>>();
@@ -609,8 +615,8 @@ const SORE = 7;
 /**
  * `list` in the order to play it: stories you haven't met first (those still to come in the days'
  * flights after the others, the furthest off first), then ones you got wrong last time or more often
- * than not, unless that was only days ago (`today`), then the rest, the longest ago first; and what
- * you've been told today already (`had`) after all of them. Shuffled within each group.
+ * than not, unless that was only days ago (`today`), then the rest, those you heard the longest ago
+ * first; and what you've been told today already (`had`) after all of them. Shuffled within each group.
  */
 export function inPlayOrder<T extends { id: string }>(list: readonly T[], { met, rand, soon, today, had }: Pick<Picking, "met" | "rand" | "soon" | "today" | "had">): T[] {
   const group = (s: T) => {
@@ -619,7 +625,7 @@ export function inPlayOrder<T extends { id: string }>(list: readonly T[], { met,
     if (!m) return soon?.has(s.id) ? 1 : 0;
     return m.n && m.ok * 2 <= m.n && !(today && daysBetween(m.last, today) < SORE) ? 2 : 3;
   };
-  const within = [() => 0, (a: T, b: T) => soon!.get(b.id)! - soon!.get(a.id)!, () => 0, (a: T, b: T) => (met[a.id]!.last < met[b.id]!.last ? -1 : met[a.id]!.last > met[b.id]!.last ? 1 : 0), () => 0];
+  const within = [() => 0, (a: T, b: T) => soon!.get(b.id)! - soon!.get(a.id)!, () => 0, (a: T, b: T) => (heardOn(met[a.id]!) < heardOn(met[b.id]!) ? -1 : heardOn(met[a.id]!) > heardOn(met[b.id]!) ? 1 : 0), () => 0];
   return shuffled(list, rand).sort((a, b) => group(a) - group(b) || within[group(a)]!(a, b));
 }
 
@@ -855,7 +861,15 @@ export function payback(deck: Deck, how: Picking): Story[] | null {
           .flatMap((kind) => next(on, (k) => k === kind) ?? [])
           .reduce<Story[]>((best, s) => (best.length === PAYBACK.length ? best : [best, longest([...on, s])].sort((a, b) => b.length - a.length)[0]!), on);
   if (out.length < PAYBACK_FROM) out = longest([]);
-  if (out.length < PAYBACK_FROM) return null;
+  /** And when the oldest of a kind gives all the others away, any of them, until there are enough. */
+  const enough = (on: Story[]): Story[] | undefined =>
+    on.length === PAYBACK_FROM
+      ? on
+      : due
+          .filter((s) => s.kind !== "boss" && (s.kind === "claim" || s.kind !== on.at(-1)?.kind) && apartFrom([...on, boss])(s))
+          .reduce<Story[] | undefined>((found, s) => found ?? enough([...on, s]), undefined);
+  if (out.length < PAYBACK_FROM) out = enough([]) ?? [];
+  if (!out.length) return null;
   return [...evened(out.map((s) => (s.kind === "claim" ? retold(s, how) : s)), how), roundOf(boss, how.met[boss.id]?.n ?? 0)] as Story[];
 }
 
@@ -885,16 +899,17 @@ const RUSH_RESTED = 3;
  * those you've met, the ones that fooled you come first, however lately, then the ones from longest ago, and about half
  * of them are told the other way around. With nothing met yet it starts with a few easy ones. Those
  * you've had on `day` already wait behind the rest, and two of every three beside them are new: right
- * after one Rush, another isn't the same one again.
+ * after one Rush, another isn't the same one again. So do those that were a Twisted in the last days
+ * (`TALE_APART`).
  */
 export function rushClaims(deck: Deck, how: Picking & { day?: string }, longest = 82): Claim[] {
   const ok = inPlayOrder(deck.claims.filter((s) => s.say.length <= longest && inSeason(s, how.month) && !spoils(s, how.soon)), { ...how, today: undefined });
-  const today = (s: Claim) => how.day !== undefined && heardOn(how.met[s.id]!) >= how.day;
+  const today = (s: Claim) => how.day !== undefined && (heardOn(how.met[s.id]!) >= how.day || backWithin(how.met[s.id], how.day, TALE_APART));
   const met = ok.filter((s) => how.met[s.id]);
   // (Any more of what you got right only yesterday is a memory test.)
   const lately = (s: Claim) => how.day !== undefined && how.met[s.id]!.ok * 2 > how.met[s.id]!.n && daysBetween(heardOn(how.met[s.id]!), how.day) < RUSH_RESTED;
   // (Another punch line than the last time, even if that was today.)
-  const back = (s: Claim) => (how.met[s.id]!.n % 2 ? toldAgain(retold(s, how)) : retold(s, how));
+  const back = (s: Claim) => ((how.met[s.id]!.n + (how.met[s.id]!.more ?? 0)) % 2 ? toldAgain(retold(s, how)) : retold(s, how));
   const rested = met.filter((s) => !today(s)).map(back);
   const again = met.filter(today).map(back);
   const easy = ok.filter((s) => !how.met[s.id] && s.level === 1).slice(0, 3);

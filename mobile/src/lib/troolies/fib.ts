@@ -154,13 +154,14 @@ const WORTH = { leftOver: 0.36, short: 0.1, lines: 4, line: 0.13, cut: 0.12 };
 /**
  * The size of the sentence's letters, one of `sizes` (the largest first): the same bent and mended, and
  * fitting a box both ways. The largest that fits, or one a little smaller when that takes fewer lines,
- * leaves no word or two on a line of their own, or keeps every tile in one piece.
+ * leaves no word or two on a line of their own, or keeps every tile in one piece. `tall`: how high its
+ * lines are at a size, when there's more to them than their letters.
  */
-export function fibSize(parts: readonly Part[], width: number, height: number, sizes: readonly number[]): number {
+export function fibSize(parts: readonly Part[], width: number, height: number, sizes: readonly number[], tall: (lines: readonly Chunk[][], size: number) => number = (lines, size) => lines.length * TILE.lead * size): number {
   let best = { size: sizes[sizes.length - 1]!, worth: 0 };
   for (const size of sizes) {
     const both = [false, true].map((fixed) => laidOut(parts, width, size, fixed));
-    if (!both.every((lines) => lines.length * TILE.lead * size <= height && lines.every((line) => lineOf(line) * size <= width))) continue;
+    if (!both.every((lines) => tall(lines, size) <= height && lines.every((line) => lineOf(line) * size <= width))) continue;
     const short = Math.max(...both.map((lines) => lines.filter((line) => lineOf(line) * size < WORTH.leftOver * width).length));
     const extra = Math.max(0, ...both.map((lines) => lines.length - WORTH.lines));
     const cut = both.some((lines) => lines.flat(2).some((b) => b.split));

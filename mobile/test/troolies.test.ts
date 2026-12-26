@@ -323,7 +323,7 @@ describe("picking a Troolies flight", () => {
     const turned = [0, 0];
     const seats = new Set<number>();
     const answers = (list: readonly Story[]) => list.flatMap((s) => (s.kind === "claim" ? [s.troo] : []));
-    for (let i = 0, on = "2027-03-01"; i < 80; i++, on = dayAfter(on)) {
+    for (let i = 0, on = "2027-03-01"; i < 600; i++, on = dayAfter(on)) {
       const stops = dailyFlight(BUILT_IN, on);
       const fooled = BUILT_IN.claims.filter((s) => !s.months && !stops.some((x) => x.id === s.id))[(i * 7) % 100]!;
       const mine = withRematch(stops, BUILT_IN, { met: { [fooled.id]: { n: 1, ok: 0, last: "2027-02-20" } }, day: on, flights: 20 });
@@ -336,8 +336,9 @@ describe("picking a Troolies flight", () => {
       seats.add(nth);
       turned[(mine[at] as Claim).flipped ? 1 : 0]!++;
     }
-    expect(turned[0]).toBeGreaterThan(20);
-    expect(turned[1]).toBeGreaterThan(20);
+    const share = turned[1]! / (turned[0]! + turned[1]!);
+    expect(share).toBeGreaterThan(0.4);
+    expect(share).toBeLessThan(0.6);
     expect(seats.size).toBeGreaterThan(1);
   });
   it("takes you to a hidden star's story: on this week's flights if it's there, else on a free one with it on board", () => {

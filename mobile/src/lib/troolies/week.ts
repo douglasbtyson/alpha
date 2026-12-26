@@ -157,7 +157,7 @@ export const FLIERS: Readonly<Record<FlierId, Flier>> = {
   cracker: { name: ["THE", "PLANET", "CRACKER"], wears: "helmet", how: goodAt("boss", 4, 0.78), says: (t) => `${outOf(did(t, "boss"))} Big Ones cracked. The other planets are hiding.` },
   popper: { name: ["THE", "BUBBLE", "POPPER"], wears: "nose", how: goodAt("trio", 3, 0.66), says: (t) => `${outOf(did(t, "trio"))} lies popped. ${gotAway(did(t, "trio"))}` },
   fixer: { name: ["THE", "FIXER"], wears: "bait", how: (t) => (t.first >= 2 ? goodAt("fib", 3, 0.72)(t) : 0), says: (t) => `${outOf(did(t, "fib"))} fibs fixed, ${t.first} on the first tap. Now, about my sink.` },
-  bloodhound: { name: ["THE", "BLOODHOUND"], wears: "nose", how: goodAt("fishy", 3, 0.7), says: (t) => `${outOf(did(t, "fishy"))} fishy posts sniffed out. Who’s a good flier?` },
+  bloodhound: { name: ["THE", "BLOODHOUND"], wears: "nose", how: goodAt("fishy", 2, 0.78), says: (t) => `${outOf(did(t, "fishy"))} fishy posts sniffed out. Who’s a good flier?` },
   heckler: { name: ["THE", "HECKLER"], wears: "third", how: goodAt("tale", 2, 0.68), says: (t) => `${outOf(did(t, "tale"))} tall tales seen through. Tough crowd.` },
   locksmith: { name: ["THE", "LOCKSMITH"], wears: "monocle", how: goodAt("twisted", 2, 0.72), says: (t) => `${outOf(did(t, "twisted"))} twisted stories unlocked. I’ve moved my diary.` },
   surething: { name: ["THE", "SURE", "THING"], wears: "flames", how: ({ stars }) => (stars[0] >= 4 && share(stars) >= 0.8 ? 0.35 + above(stars, 0.78) : 0), says: ({ stars }) => `${every(stars) ? `${stars[0]} gold stars, and not one burned` : `${outOf(stars)} gold stars paid off`}. You know what you know.` },

@@ -214,7 +214,7 @@ describe("where it flies", () => {
         expect([...newKinds(3)].sort(), d).toEqual(["fib", "fishy"]);
       }
     }
-    expect(waited).toBe(12);
+    expect(waited).toBe(6);
   });
   it("not on a first flight, whose story is then told as the Troo or Lie it also is", () => {
     for (const { d, f } of flights.slice(0, 14)) {
