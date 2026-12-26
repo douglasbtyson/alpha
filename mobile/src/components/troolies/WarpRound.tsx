@@ -8,7 +8,7 @@ import { nextOf } from "../../lib/troolies/lines";
 import { unstranded } from "../../lib/troolies/quotes";
 import { DIAL, NEAR_AT, labeledYears, nearness, pointsPerYear, startYear, yearAfter } from "../../lib/troolies/space";
 import type { Warp } from "../../lib/troolies/types";
-import { ERA, erasOn, warpCall, warpLeft, warpShot, yearsOpen } from "../../lib/troolies/warp";
+import { ERA, erasOn, warpCall, warpLeft, warpShot, yearShut, yearsFree, yearsOpen } from "../../lib/troolies/warp";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { Band, Called, Flag, HINT_TEXT, Lit, NUDGE, Needle, Nudge, RULER, Shut, Verdict, askStyles, callMs, useDial } from "./Dial";
@@ -39,7 +39,7 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, gone, o
   const reach = warpReach(span);
   // Left partway and picked up again: a first year that was out is spent, and one that settled it flies on from where it was.
   const [left] = useState(() => warpLeft(locked, story));
-  const [first] = useState(() => left.settled ?? (left.missed === null ? startYear(from, to, story.year, reach, seedOfId(story.id)) : yearsOpen(story, left.missed)[left.missed < story.year ? 0 : 1]));
+  const [first] = useState(() => left.settled ?? left.missed ?? startYear(from, to, story.year, reach, seedOfId(story.id)));
   const [year, setYear] = useState(first);
   const [phase, setPhase] = useState<"ask" | "fly" | "there" | "told">(left.settled === null ? "ask" : "fly");
   const [shot, setShot] = useState<Shot>(warpShot(left.missed));
@@ -49,6 +49,8 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, gone, o
   const [call, setCall] = useState<{ word: string; line: string } | null>(null);
   const [out, setOut] = useState<Outcome | null>(null);
   const open = useRef(yearsOpen(story, left.missed));
+  const free = useRef(yearsFree(story, left.missed));
+  const outYear = useRef(left.missed);
   const [exact] = useState(() => nextOf("exact"));
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
@@ -65,6 +67,7 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, gone, o
     feel.tick();
   });
 
+  const isShut = (y: number) => yearShut(story, outYear.current, y);
   const settle = (target: number, ms: number) => glide(v, Math.max(open.current[0], Math.min(open.current[1], Math.round(target))), still ? 1 : ms).start();
   const step = (by: number) => {
     if (phaseRef.current !== "ask") return;
@@ -95,25 +98,28 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, gone, o
       onPanResponderMove: (_e, g) => {
         if (phaseRef.current !== "ask") return;
         setMoved(true);
-        drag(yearAfter(start, g.dx, per, ...open.current));
+        drag(yearAfter(start, g.dx, per, ...free.current));
       },
       onPanResponderRelease: (_e, g) => {
         letGo();
-        if (phaseRef.current !== "ask") return;
+        // (Only touched, it stays where a first year that was out left it: which way it goes from there is theirs to say.)
+        if (phaseRef.current !== "ask" || (Math.abs(g.dx) < 2 && Math.abs(g.vx) < 0.05 && isShut(at.current))) return;
         // A flick carries on a little, then it settles on a year.
         settle(yearAfter(start, g.dx + g.vx * 170, per, ...open.current), Math.min(700, 180 + Math.abs(g.vx) * 260));
       },
       onPanResponderTerminate: () => {
         letGo();
-        settle(at.current, 160);
+        if (!isShut(at.current)) settle(at.current, 160);
       },
     });
   }, [v, per, from, to, first]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** A first year that's out: the needle is drawn to the end of what it ruled out, and you're told which way the real one is. */
+  /**
+   * A first year that's out: you're told which way the real one is, and the dial stays where it is. (Moved by itself to
+   * where what's open begins, it was on a winning year after four near misses in ten: all it took was LOCK IN again.)
+   */
   const tellWay = (g: number) => {
     const { later: up, way } = warpCall(g, story);
-    const next = yearsOpen(story, g);
     later(
       () => {
         if (gone()) return;
@@ -123,18 +129,19 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, gone, o
         setMissed(g);
         setGuess(null);
         setShot(2);
-        open.current = next;
+        open.current = yearsOpen(story, g);
+        free.current = yearsFree(story, g);
+        outYear.current = g;
         setPhase("ask");
         feel.burst();
         if (Platform.OS !== "web") AccessibilityInfo.announceForAccessibility(`${way ? "Way " : ""}${up ? "later" : "earlier"} than ${g}. One more shot.`);
         later(() => setCall(null), callMs(still));
       },
-      still ? 1 : 900,
+      still ? 1 : 520,
     );
-    glide(v, up ? next[0] : next[1], still ? 1 : 620, Easing.inOut(Easing.cubic), still ? 0 : 240).start();
   };
   const lock = () => {
-    if (phaseRef.current !== "ask") return;
+    if (phaseRef.current !== "ask" || isShut(at.current)) return;
     phaseRef.current = "fly";
     v.stopAnimation();
     const g = Math.max(open.current[0], Math.min(open.current[1], Math.round(at.current)));
@@ -206,6 +213,8 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, gone, o
   }
   const flying = phase !== "ask";
   const there = phase === "there";
+  /** It's still on what the first year ruled out. */
+  const shut = !flying && yearShut(story, missed, year);
   return (
     <View {...pan.panHandlers} style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Tunnel v={v} from={from} span={span} x={l.cx} y={mid} still={still} />
@@ -264,7 +273,7 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, gone, o
         </Text>
       ) : null}
       <Animated.View pointerEvents={flying ? "none" : "auto"} style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y, opacity: flying ? 0 : arrive }}>
-        <GlassButton title={`LOCK IN ${year}`} disabled={call !== null} onPress={lock} />
+        <GlassButton title={!shut ? `LOCK IN ${year}` : missed! < story.year ? "FLY LATER ›" : "‹ FLY EARLIER"} disabled={call !== null || shut} onPress={lock} />
       </Animated.View>
     </View>
   );

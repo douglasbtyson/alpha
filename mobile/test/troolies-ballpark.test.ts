@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SWARM, WREATH_AT, WREATH_SEEN, beside, callOf, centerOf, commas, counted, farOff, inPark, inShort, inWords, leftAt, marksOn, marksPast, nudged, numberAt, onNose, openOf, parkPoints, roundStep, runMs, seedScale, seedsOf, told, wreathScale, wreathSize, wreathsOf, written } from "../src/lib/troolies/ballpark";
+import { SWARM, WREATH_AT, WREATH_SEEN, beside, callOf, centerOf, commas, counted, farOff, freeOf, shutAt, inPark, inShort, inWords, leftAt, marksOn, marksPast, nudged, numberAt, onNose, openOf, parkPoints, roundStep, runMs, seedScale, seedsOf, told, wreathScale, wreathSize, wreathsOf, written } from "../src/lib/troolies/ballpark";
 import { BUILT_IN, storiesOf, storyOf } from "../src/lib/troolies/deck";
 import { AHEAD, EGGS_FROM, FIRST_DAY, comingUp, dailyFlight, dayAfter, daysBetween, freeFlight, gently, known, monthOf, spoils, steered, type Met } from "../src/lib/troolies/flight";
 import { SCORE } from "../src/lib/troolies/game";
@@ -56,6 +56,11 @@ describe("Ballpark's rules", () => {
         expect(hi, `${g.id} after ${said}`).toBeGreaterThanOrEqual(Math.log10(g.n) - 1e-9);
         // And there's still something to drag.
         expect(hi - lo, `${g.id} after ${said}`).toBeGreaterThan(0.25);
+        // The dial stays on a shot that's out, and there's nothing to lock in there; but there is where what's open begins, as the number there is shown.
+        const [from, to] = freeOf(g, said);
+        expect(Math.min(Math.abs(from - Math.log10(said)), Math.abs(to - Math.log10(said)))).toBeLessThan(1e-9);
+        expect(shutAt(g, said, Math.log10(said)), `${g.id} after ${said}`).toBe(true);
+        expect(shutAt(g, said, Math.log10(numberAt(said < g.n ? lo : hi))), `${g.id} after ${said}`).toBe(false);
       }
     }
   });

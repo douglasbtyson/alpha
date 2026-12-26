@@ -4,7 +4,7 @@ import { SCORE, almost, answer, lockIn, startRun, stopDone, warpClose, warpPoint
 import { LINES } from "../src/lib/troolies/lines";
 import { EMPTY, readProgress, withOpen } from "../src/lib/troolies/progress";
 import { NEAR_AT, nearness, pointsPerYear, startYear } from "../src/lib/troolies/space";
-import { ERA, ERAS, erasOn, warpCall, warpLeft, warpShot, yearsOpen } from "../src/lib/troolies/warp";
+import { ERA, ERAS, erasOn, warpCall, warpLeft, warpShot, yearShut, yearsFree, yearsOpen } from "../src/lib/troolies/warp";
 
 const warps = BUILT_IN.warps;
 const dial = { from: 1900, to: 2020, year: 1950 };
@@ -33,6 +33,19 @@ describe("a Time Warp's two shots", () => {
         expect(lo <= w.year && w.year <= hi, `${w.id} ${said}`).toBe(true);
         expect(said < lo || said > hi, `${w.id} ${said}`).toBe(true);
         expect(lo >= w.from && hi <= w.to, `${w.id} ${said}`).toBe(true);
+      }
+  });
+  it("stay on a first year that's out, with nothing to lock in until they're moved from there", () => {
+    expect([yearsFree(dial, null), yearsFree(dial, 1920), yearsFree(dial, 1990)]).toEqual([[1900, 2020], [1920, 2020], [1900, 1990]]);
+    expect([1920, 1927, 1927.6, 1928, 2020].map((y) => yearShut(dial, 1920, y))).toEqual([true, true, false, false, false]);
+    for (const w of warps)
+      for (let said = w.from; said <= w.to; said++) {
+        expect(yearShut(w, null, said)).toBe(false);
+        if (warpClose(said - w.year, w.to - w.from)) continue;
+        expect(yearShut(w, said, said), `${w.id} ${said}`).toBe(true);
+        // One step the right way, and it's where what's open begins.
+        const [lo, hi] = yearsOpen(w, said);
+        expect(yearShut(w, said, said < w.year ? lo : hi), `${w.id} ${said}`).toBe(false);
       }
   });
   it("pay half the second time, and never anything for a year that's out", () => {

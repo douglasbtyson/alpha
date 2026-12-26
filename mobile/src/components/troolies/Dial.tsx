@@ -105,7 +105,7 @@ export function Verdict({ text, good, still }: { text: string; good: boolean; st
   );
 }
 
-/** How long a call stays (ms): LOCK IN waits for it, or one tap too many would spend the second shot where the first one left the dial. */
+/** How long a call stays (ms), and LOCK IN waits: it's over the year, or the swarm. */
 export const callMs = (still: boolean): number => (still ? 1750 : 1250);
 
 /** HIGHER! or LOWER!, LATER! or EARLIER!, coming down around `y` after a first shot that's out, with a few words under it. */

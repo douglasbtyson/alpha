@@ -417,8 +417,11 @@ const play = {
       if (!(await until((t) => /One more shot/.test(t)))) throw new Error("it never said which way to go");
       await wait(700);
       await shot("warp-called");
-      // (LOCK IN is there again once LATER! or EARLIER! has gone.)
+      // (LOCK IN is there again once LATER! or EARLIER! has gone, and the dial has been moved from the year that was out.)
       await wait(1500);
+      if (/LOCK IN/.test(await words())) problem("a year that was out can be locked in again");
+      await tap(side < 0 ? "One year later" : "One year earlier");
+      await wait(260);
     }
     await to(wins ? s.year : s.year + side * (reach + 2));
     await tap(/^LOCK IN/);
@@ -447,8 +450,11 @@ const play = {
       if (!(await until((t) => /One more shot/.test(t)))) throw new Error("it never said which way to go");
       await wait(700);
       await shot("guess-called");
-      // (LOCK IN is there again once HIGHER! or LOWER! has gone.)
+      // (LOCK IN is there again once HIGHER! or LOWER! has gone, and the dial has been moved from the number that was out.)
       await wait(1500);
+      if (/LOCK IN/.test(await words())) problem("a number that was out can be locked in again");
+      await tap(low ? "A little more" : "A little less");
+      await wait(300);
       at += low ? Math.log10(2) : -Math.log10(2);
     }
     if (wins) await to(real);

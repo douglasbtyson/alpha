@@ -141,6 +141,18 @@ export function openOf(s: Pick<Guess, "from" | "to" | "n">, missed: number | nul
   return missed < s.n ? [Math.min(hi, Math.log10(missed) + REACH), hi] : [lo, Math.max(lo, Math.log10(missed) - REACH)];
 }
 
+/** Where a finger may take the dial (powers of ten): over what's open, and back to a first shot that missed, which is where that one leaves it. */
+export function freeOf(s: Pick<Guess, "from" | "to" | "n">, missed: number | null): [number, number] {
+  const [lo, hi] = openOf(s, missed);
+  return missed === null ? [lo, hi] : [Math.min(lo, Math.log10(missed)), Math.max(hi, Math.log10(missed))];
+}
+
+/** Whether a place on the dial is on what a first shot ruled out: there's nothing to lock in there. (A number is shown rounded, so where what's open begins it may be just short of it.) */
+export function shutAt(s: Pick<Guess, "from" | "to" | "n">, missed: number | null, place: number): boolean {
+  const [lo, hi] = openOf(s, missed);
+  return place < lo - REACH * 0.08 || place > hi + REACH * 0.08;
+}
+
 /**
  * Where one that was left partway picks up again, by the shots that were `locked` in: the first one's
  * miss, if it missed, and the shot that settled it, if one did (its number was already running on to the

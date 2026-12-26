@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, PanResponder, Platform, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
-import { PARK, REACH, beside, callOf, counted, farOff, inPark, inShort, inWords, leftAt, marksOn, marksPast, nudged, numberAt, onNose, openOf, parkPoints, roundStep, runMs, written, type Shot } from "../../lib/troolies/ballpark";
+import { PARK, REACH, beside, callOf, counted, farOff, freeOf, inPark, inShort, inWords, leftAt, marksOn, marksPast, nudged, numberAt, onNose, openOf, parkPoints, roundStep, runMs, shutAt, written, type Shot } from "../../lib/troolies/ballpark";
 import type { Outcome } from "../../lib/troolies/game";
 import { wordWidth } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
@@ -37,7 +37,7 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
   const goal = Math.log10(real);
   // Left partway and picked up again: a first shot that missed was spent, and one that settled it runs on from where it was.
   const [left] = useState(() => leftAt(locked, real));
-  const [begin] = useState(() => left.settled ?? (left.missed === null ? from : numberAt(openOf(story, left.missed)[left.missed < real ? 0 : 1])));
+  const [begin] = useState(() => left.settled ?? left.missed ?? from);
   const [n, setN] = useState(begin);
   const [phase, setPhase] = useState<"ask" | "fly" | "there" | "told">(left.settled === null ? "ask" : "fly");
   const [shot, setShot] = useState<Shot>(left.missed === null ? 1 : 2);
@@ -46,8 +46,7 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
   const [said, setSaid] = useState<number | null>(left.settled);
   const [call, setCall] = useState<{ word: string; line: string } | null>(null);
   const [out, setOut] = useState<Outcome | null>(null);
-  /** LOCK IN may be tapped: the dial has been moved, or HIGHER! has been said. */
-  const [moved, setMoved] = useState(left.missed !== null);
+  const [moved, setMoved] = useState(false);
   const [lines] = useState(() => ({ nose: nextOf("nose"), park: nextOf("park") }));
   const [paneH, setPaneH] = useState(0);
   // (With Reduce Motion the swarm doesn't rush at you: it changes in steps.)
@@ -69,6 +68,8 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
     mark.current = m;
   });
   const open = useRef(openOf(story, left.missed));
+  const free = useRef(freeOf(story, left.missed));
+  const outShot = useRef(left.missed);
   const [lowest, highest] = openOf(story, null);
   const long = highest - lowest;
   const phaseRef = useRef(phase);
@@ -77,6 +78,7 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
   const pop = useRef(new Animated.Value(0)).current;
 
   const within = (x: number) => Math.max(open.current[0], Math.min(open.current[1], x));
+  const isShut = (x: number) => shutAt(story, outShot.current, x);
   const settle = (to: number, ms: number) => glide(v, within(to), still ? 1 : ms).start();
   const goTo = (x: number) => {
     if (phaseRef.current !== "ask") return;
@@ -107,22 +109,23 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
       onPanResponderMove: (_e, g) => {
         if (phaseRef.current !== "ask") return;
         setMoved(true);
-        drag(within(start - g.dx / PARK.perTen));
+        drag(Math.max(free.current[0], Math.min(free.current[1], start - g.dx / PARK.perTen)));
       },
       onPanResponderTerminate: letGo,
       onPanResponderRelease: (_e, g) => {
         letGo();
-        if (phaseRef.current !== "ask" || Math.abs(g.vx) < 0.05) return;
+        if (phaseRef.current !== "ask") return;
+        // (Let go of on what the first shot ruled out, it goes on to where what's open begins; only touched there, it stays.)
+        if (Math.abs(g.vx) < 0.05) return Math.abs(g.dx) >= 2 && isShut(at.current) ? settle(at.current, 200) : undefined;
         // A flick carries on a little.
         settle(start - (g.dx + g.vx * PARK.carry) / PARK.perTen, Math.min(900, 240 + Math.abs(g.vx) * 320));
       },
     });
   }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** A first shot that's out: the needle is drawn to the end of what it ruled out, and you're told which way it is. */
+  /** A first shot that's out: you're told which way it is, and the dial stays where it is, for you to move. */
   const tellWay = (g: number) => {
     const { up, way } = callOf(g, real);
-    const next = openOf(story, g);
     later(
       () => {
         if (gone()) return;
@@ -132,26 +135,19 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
         setMissed(g);
         setSaid(null);
         setShot(2);
-        // (LOCK IN waits until the call has gone, or one tap too many would spend the second shot where the first one left the dial.)
-        setMoved(false);
-        open.current = next;
+        open.current = openOf(story, g);
+        free.current = freeOf(story, g);
+        outShot.current = g;
         setPhase("ask");
         feel.burst();
         if (Platform.OS !== "web") AccessibilityInfo.announceForAccessibility(`${way ? "Way " : ""}${up ? "higher" : "lower"} than ${inWords(g, unit)}. One more shot.`);
-        later(
-          () => {
-            setCall(null);
-            setMoved(true);
-          },
-          callMs(still),
-        );
+        later(() => setCall(null), callMs(still));
       },
-      still ? 1 : 900,
+      still ? 1 : 520,
     );
-    glide(v, up ? next[0] : next[1], still ? 1 : 620, Easing.inOut(Easing.cubic), still ? 0 : 240).start();
   };
   const lock = () => {
-    if (phaseRef.current !== "ask") return;
+    if (phaseRef.current !== "ask" || isShut(at.current)) return;
     phaseRef.current = "fly";
     v.stopAnimation();
     const g = numberAt(at.current);
@@ -197,6 +193,8 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
 
   const flying = phase !== "ask";
   const there = phase === "there";
+  /** It's still on what the first shot ruled out. */
+  const shut = !flying && shutAt(story, missed, Math.log10(n));
   const shown = there ? real : n;
   const w = written(shown, unit);
   const what = counted(story, shown);
@@ -296,7 +294,7 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
         </View>
       ) : null}
       <Animated.View pointerEvents={flying ? "none" : "auto"} style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y, opacity: flying ? 0 : arrive }}>
-        <GlassButton title={`LOCK IN ${inShort(n, unit)}`} disabled={!moved} onPress={lock} />
+        <GlassButton title={!shut ? `LOCK IN ${inShort(n, unit)}` : missed! < real ? "GO HIGHER ›" : "‹ GO LOWER"} disabled={call !== null || shut || (missed === null && !moved)} onPress={lock} />
       </Animated.View>
     </View>
   );

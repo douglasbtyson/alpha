@@ -23,6 +23,18 @@ export function yearsOpen(w: Dial, missed: number | null): [number, number] {
   return missed < w.year ? [within(w, missed + past), w.to] : [w.from, within(w, missed - past)];
 }
 
+/** Where a finger may take the dial: over what's open, and back to a first year that's out, which is where that one leaves it. */
+export function yearsFree(w: Dial, missed: number | null): [number, number] {
+  const [lo, hi] = yearsOpen(w, missed);
+  return missed === null ? [lo, hi] : [Math.min(lo, missed), Math.max(hi, missed)];
+}
+
+/** Whether a year is on what a first one ruled out: there's nothing to lock in there. */
+export function yearShut(w: Dial, missed: number | null, year: number): boolean {
+  const [lo, hi] = yearsOpen(w, missed);
+  return Math.round(year) < lo || Math.round(year) > hi;
+}
+
 /** Where one that was left partway picks up again, by the years that were `locked` in: the first one, if it was out, and the one that settled it, if one did (the dial was already running on to the real one). */
 export function warpLeft(locked: readonly number[], w: Dial): { missed: number | null; settled: number | null } {
   const [first, second] = locked.map((y) => within(w, y));

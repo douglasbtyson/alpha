@@ -95,6 +95,11 @@ was a deer's isn't the week you're asked when the FBI found out.
 **A dial's arrows** (Ballpark's and Time Warp's) take one step at a tap; held down, the dial runs on that way, at a walk and then faster, until the finger
 lifts (`HELD` in `dial.ts`, `Nudge` in `Dial.tsx`). Somebody in their second week said the arrows crept.
 
+**After a first shot that's out, a dial stays where it is** (`yearsFree`, `yearShut` in `warp.ts`; `freeOf`, `shutAt` in `ballpark.ts`). What that shot
+ruled out is dark, and there's nothing to lock in there: the button says "FLY LATER ›" or "‹ GO LOWER" until you've moved it. It used to glide by itself to
+where what's open begins, with LOCK IN lit up, and that's a good place to be: for somebody whose first guess is about right, pressing it again without a thought won
+four to six times in ten. A newcomer saw it after four wrong first guesses: "each time the dial moved itself to a winning spot."
+
 **Fix the Fib is a word hunt** (`fib.ts`, `FibRound.tsx`): "Scientists taught **hamsters** to **drive** in
 about **ten lessons** each." Which bit gives you pause? Oo's eyes fire at the one you tap; the fib bursts, and the
 truth drops into its place in gold: goldfish. It's the one stop where you put something right instead of
