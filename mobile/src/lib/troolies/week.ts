@@ -289,7 +289,7 @@ export function weekToTell({ weeks, days }: { weeks: Weeks; days: Record<string,
 }
 
 /** You've been told. */
-export const heard = (weeks: Weeks, { tally, id }: Pick<Told, "tally" | "id">): Weeks => ({ ...weeks, past: weeks.past?.of === tally.of ? null : weeks.past, told: { of: tally.of, right: tally.right }, been: [id, ...weeks.been].slice(0, 60) });
+export const heard = (weeks: Weeks, { tally, id }: Pick<Told, "tally" | "id">): Weeks => ({ ...weeks, past: weeks.past?.of === tally.of ? null : weeks.past, told: { of: tally.of, right: tally.right }, been: [id, ...weeks.been] });
 
 /** The one to tell at dinner: of the Troo or Lies you met that week, the one people like best, and new to you if there is one. */
 export function dinnerStory(stories: readonly Story[], met: Record<string, Met | undefined>, week: string): Claim | null {

@@ -8,20 +8,22 @@ import { flightNumber, shortDay } from "../../lib/troolies/flight";
 import type { Run } from "../../lib/troolies/game";
 import { lineSize, lineWidth, type Layout } from "../../lib/troolies/layout";
 import { billing } from "../../lib/troolies/lines";
-import { LOOKS } from "../../lib/troolies/looks";
+import { LOOKS, tellsOfLook } from "../../lib/troolies/looks";
 import { titleAt } from "../../lib/troolies/panel";
 import { streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas } from "../../lib/troolies/share";
+import { keepTurns } from "../../lib/troolies/store";
 import type { Stray } from "../../lib/troolies/strays";
 import { realLine, rumorLine, tagline } from "../../lib/troolies/taglines";
 import type { Story } from "../../lib/troolies/types";
 import { atStake, toBeat } from "../../lib/troolies/week";
 import { Coming, type Next } from "./Coming";
 import { feel } from "./feel";
+import { useMoveOn } from "./hand";
 import { GlassButton, buttonHeight } from "./Glass";
 import { Close } from "./Hud";
 import { GOLD, KIND_COLOR, LOST, N, SPHERE_COLORS, WON, ball, burnt, glowText, sciFi, numerals, useGrown, zeros } from "./look";
-import { from01, useArrive, useFloat, useLater } from "./motion";
+import { from01, useArrive, useFloat } from "./motion";
 import { Oo, hangOf, useWorn } from "./Oo";
 import { Planet, skinOf } from "./Planet";
 import { RankBar } from "./RankBar";
@@ -120,16 +122,17 @@ export function Home({
     const beat = toBeat(progress.days, today);
     return tagline(today, visit(today), !progress.flights, done ? null : (atStake(progress.days, today) ?? (beat && (rumorLine(progress.rumor, today) ?? beat))), realLine(hqLook().reports, new Date()));
   });
+  useEffect(keepTurns, []);
   const rise = useArrive(still, 620, 900);
   const low = useArrive(still, 1000, 700);
   // What the last thing that drifted by had to say, for as long as it takes to read it; then the usual line is back.
-  const later = useLater();
+  const moveOn = useMoveOn();
   const [said, setSaid] = useState<{ n: number; is: Stray | null }>({ n: 0, is: null });
   const lineRoom = (l.cw - 24) / grown;
   const popped = (is: Stray) => {
     const n = said.n + 1;
     setSaid({ n, is });
-    later(() => setSaid((now) => (now.n === n ? { n: n + 1, is: null } : now)), SAID_MS);
+    moveOn(() => setSaid((now) => (now.n === n ? { n: n + 1, is: null } : now)), SAID_MS);
   };
 
   const { moons, faces, stars } = useMemo(() => {
@@ -190,7 +193,7 @@ export function Home({
   const planetToday = progress.flights ? planetOf(today) : null;
   const skin = done ? { ...skinOf(planetOf(today).id), ring: GOLD } : skinOf(planetToday?.id ?? null);
   const under = done ? "Tap the planet for its stories" : open ? `You’re at stop ${open.at + 1} of ${open.stops.length}` : planetToday ? ruleFor(planetToday, progress.flights) : `${daily.length} stories. Some troo, some lies.`;
-  const fresh = progress.looks.length > progress.seen;
+  const fresh = tellsOfLook(progress, today);
   const looks = () => {
     feel.tap();
     onLooks();
@@ -429,7 +432,7 @@ function MenuOrb({ i, color, mark, title, sub, label, small, width, still, disab
         <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 0.7), { color: "#ffffff", fontSize: 11.5 }]}>
           {title}
         </Text>
-        <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={styles.sub}>
+        <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.sub}>
           {sub}
         </Text>
       </Animated.View>

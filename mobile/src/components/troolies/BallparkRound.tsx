@@ -47,7 +47,7 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
   const [call, setCall] = useState<{ word: string; line: string } | null>(null);
   const [out, setOut] = useState<Outcome | null>(null);
   const [moved, setMoved] = useState(false);
-  const [lines] = useState(() => ({ nose: nextOf("nose"), park: nextOf("park") }));
+  const [lines] = useState(() => ({ nose: nextOf("nose"), whisker: nextOf("whisker"), park: nextOf("park") }));
   const [paneH, setPaneH] = useState(0);
   // (With Reduce Motion the swarm doesn't rush at you: it changes in steps.)
   const steps = useRef(new Animated.Value(Math.log10(begin))).current;
@@ -147,10 +147,11 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
     );
   };
   const lock = () => {
-    if (phaseRef.current !== "ask" || isShut(at.current)) return;
+    // (What it would lock in is the number that's shown, which is what the button goes by, too.)
+    const g = numberAt(at.current);
+    if (phaseRef.current !== "ask" || isShut(Math.log10(g))) return;
     phaseRef.current = "fly";
     v.stopAnimation();
-    const g = numberAt(at.current);
     onLock(g);
     shoot(g);
   };
@@ -209,6 +210,8 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
   const swarmY = (skyTop + numberY) / 2;
   const close = said !== null && inPark(said, real);
   const nose = said !== null && onNose(said, real);
+  /** What's said of a hit. (Not that it's dead on, next to two numbers that aren't the same.) */
+  const hit = !close || said === null ? "" : !nose ? lines.park : inShort(said, unit) === inShort(real, unit) ? lines.nose : lines.whisker;
 
   if (phase === "told" && out && said !== null) {
     return (
@@ -219,7 +222,7 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
         about={{ text: story.say }}
         stamp={inShort(real, unit)}
         ok={close}
-        word={beside(story, said, nose ? lines.nose : close ? lines.park : "")}
+        word={beside(story, said, hit)}
         points={out.points}
         next={last ? "LAND" : "FLY ON"}
         onNext={onDone}
@@ -290,7 +293,7 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
       ) : null}
       {there && said !== null ? (
         <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: rulerY - (l.small ? 44 : 48), alignItems: "center" }}>
-          <Verdict text={nose ? lines.nose : close ? lines.park : `${farOff(said, real)[0]!.toUpperCase()}${farOff(said, real).slice(1)}.`} good={close} still={still} />
+          <Verdict text={hit || `${farOff(said, real)[0]!.toUpperCase()}${farOff(said, real).slice(1)}.`} good={close} still={still} />
         </View>
       ) : null}
       <Animated.View pointerEvents={flying ? "none" : "auto"} style={{ position: "absolute", left: l.left + 24, width: l.cw - 48, top: l.next.y, opacity: flying ? 0 : arrive }}>

@@ -292,6 +292,27 @@ the joke." A shout, a remark under it, a bubble beside it, a note over it, and o
 - What looked wrong: a last line with one word on it, a calendar showing July 17 beside "Check the date: April 1.", and the day's rule coming in over the
   dots it replaces.
 
+**Four more mornings of the same player's** (with three answers to each question of The Big One) came to 7, 8, 9 and 8, the 9 on Lie-day: "Oo lies all day, then
+I get to lie to Oo. More of that round, please." They got better "because something new keeps turning up", and "what's wearing off is the danger": 31 of 31 right, every
+flight perfect, all fifteen questions of five Big Ones. (They say they know more trivia than the person they were playing.) A fifth week? "Twice a week on the couch, maybe. Daily, no, unless
+it starts beating me." What to change first: "Make the Big One's third question the hardest, so the bomb is a bet." What came of it:
+- They were offered the bomb five times and never threw it, though one question made them hesitate and another made them look at it. The last question is the hardest
+  now. The wrong answers nobody would pick are gone ("The city had filtered it", "A fireman who had been there"), and so is a question that sounded like a trap ("So how overdue is Yellowstone?"). The tempting ones,
+  for whoever writes more: "A neighbor with a pipe", "Named a firehouse after her", "In Venice, but in 2010", "An inflatable dolphin", "He learned to open the gate".
+- "The cow's and Yellowstone's end cards retell my answers. The wolf's adds new facts. Do that." All the others do now.
+- "'9 out of 10 lies recommend it.' On the title screen four days running." Whose turn it was got lost when the app closed.
+- The lesson after a lie to Oo was "teacher voice": it's Oo's own words now ("I only ever check the weird part. So do people.").
+- They didn't understand "dead on!" beside two numbers that weren't the same, or "Wrong. So, so wrong." under a right answer until they remembered it was Lie-day (the first
+  thing Oo says that day now says so), or why NEW LOOK was lit for three days while Oo was wearing it.
+- What looked wrong: an Eiffel Tower in red and white ("in a game about fakes": an iPhone's 🗼 is Tokyo's), flames over two answers, an arrow over words, what was said cut
+  in half when a card was folded out, and "8 months," alone on a line.
+- Laughed at most: "Shh. Oo's reading. Act natural." Missed most: a story for New Year's.
+
+**A bug hunter in the newest code** found nothing that crashes, sticks or miscounts, and seven small things, all fixed: a card at the table, in Pass the Lie or on a hunt that was flicked away, with
+the thumb still on the glass, left an iPhone deaf to the next tap (the robot flicks them now, and says so when it happens); RUSH AGAIN on the first day brought back
+the Rush just played; an old story could come back in a Rush with the joke it was first told with; "POP CULTURE" and "45 of 460 found" were cut on the narrowest iPhone; a guess in the Ballpark could be refused a hair from where
+it looked fine; and the row of everybody you've been would have started losing people after a year.
+
 **Three mornings of somebody's third week, and one of their fifth**, with every round the game has, came to 9, 9 and 8.5: the campfire 9 twice,
 a Payback flight 9, Pass the Lie 9.5 ("the funniest writing in the game"), Lie to the Table 8, My Sky 6. Would they still open it in week five? "Yes, most
 mornings. It remembers me, the campfire is worth coming in for, Payback is personal, and it never scolded me for a missed day." What could lose

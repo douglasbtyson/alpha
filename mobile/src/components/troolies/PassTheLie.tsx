@@ -11,6 +11,7 @@ import { Called, hatsOn, type Hat, type Told } from "../../lib/troolies/table";
 import type { Claim, Part } from "../../lib/troolies/types";
 import { BigType } from "./BigType";
 import { feel } from "./feel";
+import { useOnceLifted } from "./hand";
 import { GlassButton } from "./Glass";
 import { Close } from "./Hud";
 import { GOLD, KIND_COLOR, LIE, MAX_TEXT, N, glassOf, sciFi, useGrown } from "./look";
@@ -61,6 +62,7 @@ export function PassTheLie({ l, still, today, deal, onHeard, onHop, onShake, onH
   const [sitting, setSitting] = useState<Sitting | null>(() => goingOn(left));
   const [again, setAgain] = useState(Boolean(sitting));
   const opened = useRef(0);
+  const onceLifted = useOnceLifted();
   // Nobody touches it while somebody's being stared at.
   useKeepAwake(true, "troolies-pass");
   // Nor does the other one get to read what the phone's owner has had reviewed: that's announced afterward.
@@ -203,9 +205,12 @@ export function PassTheLie({ l, still, today, deal, onHeard, onHop, onShake, onH
             onNext={() => {
               if (Date.now() - opened.current < 900) return false;
               if (last) before = turns;
-              // (Who tells the last one is known only now.)
-              keep(last ? { ...sitting, step: "end" } : { ...sitting, turns: at + 1 === TURNS ? [...turns.slice(0, TURNS), { ...turns[TURNS]!, liar: lastLiar(turns, told) }] : turns, at: at + 1, step: "cover" });
-              onHop(1.2);
+              // (A card flicked up is on its way with the finger still on it.)
+              onceLifted(() => {
+                // (Who tells the last one is known only now.)
+                keep(last ? { ...sitting, step: "end" } : { ...sitting, turns: at + 1 === TURNS ? [...turns.slice(0, TURNS), { ...turns[TURNS]!, liar: lastLiar(turns, told) }] : turns, at: at + 1, step: "cover" });
+                onHop(1.2);
+              });
             }}
           />
           <Close l={l} label="Leave the round" onPress={onHome} />

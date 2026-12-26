@@ -11,6 +11,7 @@ import type { Trick } from "../../lib/troolies/types";
 import { evenText } from "../../lib/troolies/week";
 import { ACT, Act } from "./Act";
 import { feel } from "./feel";
+import { useOnceLifted } from "./hand";
 import { Close } from "./Hud";
 import { GOLD, LOCKED, N, sciFi } from "./look";
 import { useArrive, useLater } from "./motion";
@@ -57,6 +58,7 @@ export function Hunt({
 }) {
   const loaded = useSciFi();
   const later = useLater();
+  const onceLifted = useOnceLifted();
   const [caught, setCaught] = useState(0);
   const [at, setAt] = useState({ n: 0, line: first });
   // What comes after this one, once it's answered: another, until the look is earned.
@@ -92,12 +94,13 @@ export function Hunt({
     feel.hop();
     onHop();
     later(
-      () => {
-        setAt(({ n }) => ({ n: n + 1, line: then }));
-        setThen(null);
-        setDressing(asItCame());
-        setLeaving(false);
-      },
+      () =>
+        onceLifted(() => {
+          setAt(({ n }) => ({ n: n + 1, line: then }));
+          setThen(null);
+          setDressing(asItCame());
+          setLeaving(false);
+        }),
       still ? 210 : ACT.outMs + 40,
     );
   };

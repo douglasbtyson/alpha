@@ -4,7 +4,8 @@ import { PRINT, printSize, type Layout } from "../../lib/troolies/layout";
 import type { Photo } from "../../lib/troolies/photos";
 import type { Story } from "../../lib/troolies/types";
 import { feel } from "./feel";
-import { from01, glide, useLater } from "./motion";
+import { useMoveOn } from "./hand";
+import { from01, glide } from "./motion";
 import { usePhoto, useWantPhotos } from "./photos";
 
 /**
@@ -40,7 +41,7 @@ function Paper({ photo, story, size }: { photo: Photo; story: Story; size: { w: 
 
 /** Tapped: it comes to the middle, at full size, with everything else gone dark. A tap anywhere puts it back. */
 export function PrintBig({ l, still, photo, story, at, onClose }: { l: Layout; still: boolean; photo: Photo; story: Story; at: PrintAt; onClose(): void }) {
-  const later = useLater();
+  const moveOn = useMoveOn();
   const size = printSize(l, photo.ratio);
   const v = useRef(new Animated.Value(0)).current;
   const closing = useRef(false);
@@ -50,7 +51,7 @@ export function PrintBig({ l, still, photo, story, at, onClose }: { l: Layout; s
     closing.current = true;
     feel.tap();
     glide(v, 0, still ? 160 : MS.close, Easing.inOut(Easing.cubic)).start();
-    later(onClose, still ? 160 : MS.close);
+    moveOn(onClose, still ? 160 : MS.close);
   };
   const middle = { x: l.cx, y: l.hud.y + l.hud.h + (l.h - l.hud.y - l.hud.h) * 0.45 };
   return (

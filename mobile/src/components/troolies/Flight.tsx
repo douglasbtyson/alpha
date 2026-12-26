@@ -120,9 +120,11 @@ export function Flight({
   const [dressing, setDressing] = useState(asItCame);
   // On its own days, and in the dark, Oo has something to say on every answer card. (Not on your very first flight.)
   const wasDark = useRef(false);
+  const hello = useRef(true);
   const voice = useCallback(
     (ok: boolean) => {
-      const kind = newAsk ? null : voiceOf({ planet: live.current.planet, ok, dark: wasDark.current, lit: !isDark(live.current) });
+      const kind = newAsk ? null : voiceOf({ planet: live.current.planet, ok, dark: wasDark.current, lit: !isDark(live.current), hello: hello.current });
+      hello.current = false;
       return kind ? nextOf(kind) : undefined;
     },
     [newAsk],

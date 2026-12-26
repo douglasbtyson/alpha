@@ -172,6 +172,15 @@ const flickUp = async (linger) => {
   await wait(linger);
   await touch("touchEnd");
 };
+/** On from a card that somebody else reads along with: by its button (`on`), or by a flick of the card itself, with a thumb that lingers. */
+const onFrom = async (on, flicked) => {
+  if (flicked) {
+    await flickUp(700);
+    // (One with more under its fade scrolls in place of that.)
+    if (await until((t) => !t.includes(on), 1500)) return;
+  }
+  await press(on);
+};
 /** A finger kept on an arrow until `enough` says so, or for three seconds. */
 const holdDown = async (label, enough) => {
   const at = await page.getByLabel(label, { exact: true }).last().boundingBox({ timeout: 3000 });
@@ -565,7 +574,7 @@ async function table(people) {
       const on = await until((t) => /PASS IT ON|WHAT’S NEXT/.exec(t)?.[0]);
       await wait(2500);
       await shot("table-told");
-      await press(new RegExp(on));
+      await onFrom(on, turn % 2);
       if (on !== "PASS IT ON") {
         await until((t) => /WE’RE IN/.test(t));
         await wait(1200);
@@ -671,7 +680,7 @@ async function passTheLie() {
     await until((t) => t.includes(on) && t.includes("unused lies"));
     await wait(2600);
     await shot("pass-told");
-    await press(on);
+    await onFrom(on, turn % 2);
   }
   if (!(await until((t) => /THE CROWN GOES TO/.test(t) && /PLAY AGAIN/.test(t) && (steal ? /STOLEN WITH ONE LAST LIE/ : /\d POINTS?/).test(t)))) throw new Error("nobody got the crown");
   await wait(2600);

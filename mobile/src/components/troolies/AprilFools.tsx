@@ -6,6 +6,7 @@ import { FOOLS, OWNED_UP, foolsSay } from "../../lib/troolies/special";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
+import { useMoveOn } from "./hand";
 import { GOLD, LOST, MAX_TEXT, N, SPHERE_COLORS, burnt, numerals, sciFi, useGrown } from "./look";
 import { from01, useArrive, useLater } from "./motion";
 import { Down, Pilot, landingAt } from "./Pilot";
@@ -22,6 +23,7 @@ const tell = (text: string) => {
 export function AprilFools({ l, still, stops, onDone }: { l: Layout; still: boolean; stops: number; onDone(): void }) {
   const loaded = useSciFi();
   const later = useLater();
+  const moveOn = useMoveOn();
   const [owned, setOwned] = useState(false);
   const over = useRef(false);
   const done = () => {
@@ -33,7 +35,7 @@ export function AprilFools({ l, still, stops, onDone }: { l: Layout; still: bool
     setOwned(true);
     feel.win();
     tell(`April Fools! ${OWNED_UP}`);
-    later(done, FOOLS.ownMs);
+    moveOn(done, FOOLS.ownMs);
   };
   const ownUp = useRef(false);
   const on = () => {

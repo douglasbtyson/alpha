@@ -170,6 +170,21 @@ describe("Troolies' built-in stories", () => {
     }
   });
 
+  it("ends a Big One on something its three answers didn't say, in a few words", () => {
+    const words = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, "").split(/[\s-]+/).filter(Boolean);
+    const runs = (t: string) => words(t).map((_w, i, all) => all.slice(i, i + 4).join(" ")).slice(0, -3);
+    for (const s of ROUNDS.flat()) {
+      const said = new Set([s.intro, ...s.steps.flatMap((x) => [x.ask, x.options[x.right]!, x.because])].flatMap(runs));
+      expect(runs(s.adds ?? s.story).filter((r) => said.has(r)), s.id).toEqual([]);
+      if (s.adds === undefined) continue;
+      expect(s.adds.length, s.adds).toBeLessThanOrEqual(170);
+      expect(s.adds.length, s.adds).toBeLessThan(s.story.length);
+      expect(s.adds, s.id).toMatch(/[.!?]”?$/);
+    }
+    // (The first round's isn't left on the second.)
+    for (const s of BUILT_IN.bosses) expect(secondRound(s).adds, s.id).toBe(s.again?.adds);
+  });
+
   it("has nothing in a Big One's second round word for word as it was in the first, nor its answers where they were", () => {
     for (const s of BUILT_IN.bosses) {
       const again = secondRound(s);

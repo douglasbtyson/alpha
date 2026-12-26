@@ -114,7 +114,7 @@ function Corner({ n, name, emoji, color, says, done, aloud, hint, size, x, y, wi
         <Bubble size={size} emoji={emoji} color={color} />
       </Animated.View>
       <Animated.View style={{ alignItems: "center", height: WORDS, paddingTop: 8, opacity: from01(v, 0, 1) }}>
-        <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 0.4), { color: "#ffffff", fontSize: wide < 90 ? 10.5 : 12 }]}>
+        <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 0.4), { color: "#ffffff", fontSize: wide < 105 ? 10.5 : 12 }]}>
           {name.toUpperCase()}
         </Text>
         <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={{ color: done ? GOLD : N.text2, fontSize: 13, marginTop: 1 }}>

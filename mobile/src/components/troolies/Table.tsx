@@ -8,6 +8,7 @@ import { Called, PEOPLE, called, eachOf, hatsOn, lapsFor, madeUp, ownLaps, score
 import type { Claim } from "../../lib/troolies/types";
 import { BigType } from "./BigType";
 import { feel } from "./feel";
+import { useOnceLifted } from "./hand";
 import { GlassButton } from "./Glass";
 import { Close } from "./Hud";
 import { GOLD, LIE, N, sciFi } from "./look";
@@ -60,6 +61,7 @@ export function Table({ l, still, today, deal, onHeard, onHop, onShake, onHome }
   // A truth on the story's card that's being told as well.
   const [aside, setAside] = useState<{ claim: Claim | null; back: boolean }>({ claim: null, back: false });
   const opened = useRef(0);
+  const onceLifted = useOnceLifted();
   // Nobody touches it while three things are read out loud and argued about.
   useKeepAwake(true, "troolies-table");
   // Nor does the table get to read what its owner has had reviewed: that's announced afterward.
@@ -175,12 +177,12 @@ export function Table({ l, still, today, deal, onHeard, onHop, onShake, onHome }
       // (Neither goes on at once: the button was under a thumb a moment ago.)
       const unhurried = (go: () => void) => () => {
         if (Date.now() - opened.current < 900) return false;
-        go();
+        onceLifted(go);
       };
       if (aside.claim)
         return (
           <OoDressing.Provider value={{ on: hat.id, won: [] }}>
-            <Reveal key={aside.claim.id} l={l} still={still} story={aside.claim} stamp="TROO" ok about={{ text: aside.claim.say, troo: true }} points={0} party next="BACK" onNext={() => setAside({ claim: null, back: true })} />
+            <Reveal key={aside.claim.id} l={l} still={still} story={aside.claim} stamp="TROO" ok about={{ text: aside.claim.say, troo: true }} points={0} party next="BACK" onNext={() => onceLifted(() => setAside({ claim: null, back: true }))} />
           </OoDressing.Provider>
         );
       return (

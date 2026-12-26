@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILT_IN, flipped, secondRound, storiesOf, storyOf, tellingOf, toldAs, withKinds } from "../src/lib/troolies/deck";
+import { BUILT_IN, flipped, secondRound, storiesOf, storyOf, tellingOf, toldAgain, toldAs, withKinds } from "../src/lib/troolies/deck";
 import { fibsOf } from "../src/lib/troolies/fib";
 import { DAY_PLANETS, ROUTE, ROUTES, dayNamed, planetBy, planetOf, planetsSeen, ruleAt, ruleFor, stopsOf, type PlanetId } from "../src/lib/troolies/days";
 import { LINES, nextOf, stampFor, takeTurnsFrom, turnsSoFar, voiceOf, type LineKind } from "../src/lib/troolies/lines";
@@ -520,14 +520,14 @@ describe("picking a Troolies flight", () => {
       expect(freeFlight(BUILT_IN, how).filter((s) => met[s.id]?.ok === 0), String(n)).toEqual([]);
     }
   });
-  it("makes a second Rush on the same day mostly new: what you had today waits behind the rest", () => {
+  it("has nothing in a second Rush that you had today already, while there's anything else", () => {
     const short = storiesOf(BUILT_IN).filter((s): s is Claim => s.kind === "claim" && s.say.length <= 82 && inSeason(s, 4));
     const day = "2027-04-10";
     const had = (from: number, to: number, last: string): Record<string, Met> => Object.fromEntries(short.slice(from, to).map((s) => [s.id, { n: 1, ok: 1, last }]));
-    // Everything you've met, you've met today: two in three are new.
+    // Everything you've met, you've met today: they're all new, until there's nothing new left.
     const today = had(0, 24, day);
-    const second = rushClaims(BUILT_IN, { met: today, month: 4, day, rand: seeded(7) }).slice(0, 18);
-    expect(second.filter((s) => !today[s.id])).toHaveLength(12);
+    const second = rushClaims(BUILT_IN, { met: today, month: 4, day, rand: seeded(7) });
+    expect(second.findIndex((s) => today[s.id])).toBe(second.length - 24);
     // With some from days before, those come first, as in any Rush.
     const both = { ...today, ...had(24, 40, "2027-03-20") };
     const first = rushClaims(BUILT_IN, { met: both, month: 4, day, rand: seeded(7) }).slice(0, 16);
@@ -546,6 +546,21 @@ describe("picking a Troolies flight", () => {
     expect(rush(had(0, 30, "2027-04-09", 0))).toBe(12);
     // The ones from longest ago come first, and yesterday's after them.
     expect(rush({ ...had(0, 6, "2027-04-01"), ...had(6, 30, "2027-04-09") })).toBe(9);
+  });
+  it("tells a story its third time in a Rush with the joke you haven't heard, whichever way around you first met it", () => {
+    const day = "2027-04-10";
+    const ones = BUILT_IN.claims.filter((s) => s.flip?.punch && s.say.length <= 82 && inSeason(s, 4));
+    for (const way of [(s: Claim) => s, flipped]) {
+      const heard: Record<string, string[]> = {};
+      let p = EMPTY;
+      for (const s of ones.map(way)) {
+        heard[s.id] = [s.punch, toldAgain(s).punch];
+        p = afterStop(afterStop(p, s, true, "2027-03-01"), toldAgain(s), true, "2027-03-08");
+      }
+      const third = rushClaims(BUILT_IN, { met: p.met, month: 4, day, rand: seeded(7) }).filter((s) => heard[s.id]);
+      expect(third).toHaveLength(ones.length);
+      expect(third.filter((s) => heard[s.id]!.includes(s.punch)).map((s) => s.id)).toEqual([]);
+    }
   });
   it("tells no joke in a Rush that you've heard in the last two weeks, while there are others", () => {
     const short = storiesOf(BUILT_IN).filter((s): s is Claim => s.kind === "claim" && s.say.length <= 82 && inSeason(s, 4));
@@ -1105,6 +1120,10 @@ describe("each day's own planet", () => {
   });
   it("has Oo say something on every card of the days that are about Oo, and in the dark, and nothing anywhere else", () => {
     const say = (planet: PlanetId | null, ok: boolean, dark = false, lit = true) => voiceOf({ planet, ok, dark, lit });
+    // The first thing it says on a Lie-day is that it's Lie-day.
+    expect([true, false].map((ok) => voiceOf({ planet: "venus", ok, dark: false, lit: true, hello: true }))).toEqual(["liesHello", "liesHelloWrong"]);
+    for (const line of [...LINES.liesHello, ...LINES.liesHelloWrong]) expect(line).toMatch(/Lie-day/);
+    expect(voiceOf({ planet: "sun", ok: true, dark: false, lit: true, hello: true })).toBeNull();
     // (On those two days that's so in the dark, too.)
     expect([say("venus", true), say("venus", false), say("venus", true, true, false)]).toEqual(["liesRight", "liesWrong", "liesRight"]);
     expect([say("mars", true), say("mars", false), say("mars", false, true, false)]).toEqual(["truthsRight", "truthsWrong", "truthsWrong"]);

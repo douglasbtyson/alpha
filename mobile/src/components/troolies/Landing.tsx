@@ -273,12 +273,12 @@ function Landed({
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: here }]}>
         <BottomFade l={l} over={plate} />
       </Animated.View>
-      <MoreBelow l={l} x={plate ? l.left + 24 + wide * 0.24 : l.cx} y={scrolled.y} here={more} over={plate} still={calm} />
       {coming ? (
         <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 24, width: wide, top: l.next.y - plate, opacity: more, transform: [{ translateY: from01(more, 30, 0) }] }}>
           <Coming {...coming} streak={streak} small={l.small} width={wide} />
         </Animated.View>
       ) : null}
+      <MoreBelow l={l} x={plate ? l.left + 24 + wide * 0.24 : l.cx} y={scrolled.y} here={more} over={plate} still={calm} />
       <View style={{ position: "absolute", left: l.left + 24, width: wide, top: l.next.y, flexDirection: "row", gap: 12 }}>
         <GlassButton title="SHARE" color={GOLD} quiet onPress={share} style={{ flex: 1 }} />
         {run.mode === "daily" ? (

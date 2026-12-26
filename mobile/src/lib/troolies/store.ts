@@ -48,6 +48,17 @@ export function keepProgress(change: (p: Progress) => Progress): void {
   AsyncStorage.setItem(KEY, JSON.stringify(progress)).catch(() => {});
 }
 
+/**
+ * Whose turn it is among Oo's lines and the title's jokes, kept without anything else having changed: as the title
+ * screen says one, and as the game or the app goes out of sight. (What was said after the last answer was
+ * forgotten when the app closed, and the title told the same joke four mornings running.)
+ */
+export function keepTurns(): void {
+  if (!loaded) return;
+  progress = { ...progress, said: turnsSoFar() };
+  AsyncStorage.setItem(KEY, JSON.stringify(progress)).catch(() => {});
+}
+
 const subscribe = (l: () => void) => {
   listeners.add(l);
   void loadProgress();

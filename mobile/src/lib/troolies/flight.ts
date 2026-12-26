@@ -248,6 +248,8 @@ export interface Met {
   twisted?: string;
   /** How many times you were told how it ends beyond the `n` it was asked: as a Twisted, by a post, at a table. Only its next punch line goes by them. */
   more?: number;
+  /** The first time you were told it, it ended on its turned-around telling's own joke. */
+  turned?: true;
 }
 
 /** The last day a story was told you as one of those; and whether that's less than so many days ago: you know how it goes. */
@@ -907,11 +909,11 @@ const thirdJoke = (s: Claim, m: Met) => timesHeard(m) === 2 && Boolean(s.flip?.p
  * The claims for a Rush: short ones, and as far as there are any, ones you've met. It's about how much
  * of them stuck, and so it doesn't use up the stories the flights live on: only one in four is new. Of
  * those you've met, the ones that fooled you come first, however lately, then the ones from longest ago, and about half
- * of them are told the other way around. With nothing met yet it starts with a few easy ones. Those
- * you've had on `day` already wait behind the rest, and two of every three beside them are new: right
- * after one Rush, another isn't the same one again. So do those that were a Twisted in the last days
- * (`TALE_APART`), and those of the last two weeks that have no joke left you haven't heard: an old story
- * is fine with a new joke, and tiresome with the same one.
+ * of them are told the other way around. With nothing met yet it starts with a few easy ones. Those of
+ * the last two weeks that have no joke left you haven't heard wait behind the rest, and two of every three
+ * beside them are new: an old story is fine with a new joke, and tiresome with the same one. Those you've
+ * had on `day` already, or as a Twisted in the last days (`TALE_APART`), wait behind everything, the new
+ * ones too: right after one Rush, another isn't the same one again.
  */
 export function rushClaims(deck: Deck, how: Picking & { day?: string }, longest = 82): Claim[] {
   const ok = inPlayOrder(deck.claims.filter((s) => s.say.length <= longest && inSeason(s, how.month) && !spoils(s, how.soon)), { ...how, today: undefined });
@@ -920,16 +922,17 @@ export function rushClaims(deck: Deck, how: Picking & { day?: string }, longest 
   // (Any more of what you got right only yesterday is a memory test.)
   const lately = (s: Claim) => how.day !== undefined && how.met[s.id]!.ok * 2 > how.met[s.id]!.n && daysBetween(heardOn(how.met[s.id]!), how.day) < RUSH_RESTED;
   // (Another punch line than the last time, even if that was today.)
-  const back = (s: Claim) => (timesHeard(how.met[s.id]!) % 2 ? toldAgain(retold(s, how)) : thirdJoke(s, how.met[s.id]!) ? flipped(s) : retold(s, how));
+  const back = (s: Claim) => (timesHeard(how.met[s.id]!) % 2 ? toldAgain(retold(s, how)) : thirdJoke(s, how.met[s.id]!) ? (how.met[s.id]!.turned ? s : flipped(s)) : retold(s, how));
   const worn = (s: Claim) => how.day !== undefined && how.met[s.id]!.ok > 0 && timesHeard(how.met[s.id]!) > 1 && !thirdJoke(s, how.met[s.id]!) && daysBetween(heardOn(how.met[s.id]!), how.day) < LATELY;
   const rested = met.filter((s) => !today(s) && !worn(s)).map(back);
-  const again = [...met.filter((s) => !today(s) && worn(s)), ...met.filter(today)].map(back);
+  const tired = met.filter((s) => !today(s) && worn(s)).map(back);
+  const again = met.filter(today).map(back);
   const easy = ok.filter((s) => !how.met[s.id] && s.level === 1).slice(0, 3);
   const fresh = [...easy, ...ok.filter((s) => !how.met[s.id] && !easy.includes(s))];
   const out: Claim[] = [];
-  while (rested.length || again.length || fresh.length) {
+  while (rested.length || tired.length || fresh.length || again.length) {
     const turn = rested.length && !lately(rested[0]!) ? out.length % RUSH_NEW === RUSH_NEW - 1 : out.length % 3 !== 0;
-    const from = (turn ? [fresh, rested, again] : [rested, again, fresh]).find((list) => list.length)!;
+    const from = (turn ? [fresh, rested, tired, again] : [rested, tired, fresh, again]).find((list) => list.length)!;
     out.push(from.shift()!);
   }
   return unstreaked(out);

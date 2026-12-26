@@ -293,6 +293,9 @@ export function Reveal({
   }, [measured, short, open, smallest]);
   const [toRead, setToRead] = useState(true);
   const [scrolled, setScrolled] = useState(false);
+  // (Scrolled, what was said is gone altogether, not cut through at the glass's edge.)
+  const heard = useRef(new Animated.Value(1)).current;
+  useEffect(() => glide(heard, scrolled ? 0 : 1, still ? 1 : 180).start(), [scrolled]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (tall) page.current?.flashScrollIndicators?.();
   }, [tall]);
@@ -377,7 +380,7 @@ export function Reveal({
                 onOpen={() => (told ? setBig(true) : tell())}
               />
               {about ? (
-                <View pointerEvents="none" onLayout={(e) => setAboutH(e.nativeEvent.layout.height)} style={styles.about}>
+                <Animated.View pointerEvents="none" onLayout={(e) => setAboutH(e.nativeEvent.layout.height)} style={[styles.about, { opacity: heard }]}>
                   <View style={[StyleSheet.absoluteFill, styles.shade]} />
                   <View style={[styles.aboutRow, { paddingHorizontal: pad, paddingTop: put || says ? 19 : 13 }]}>
                     {about.troo === undefined ? null : <TruthMark troo={about.troo} size={19} />}
@@ -387,7 +390,7 @@ export function Reveal({
                       {about.ours ? <Text style={{ color: mix(N.hue.violet, "#ffffff", 0.4), fontWeight: "800" }}>{MADE_UP}</Text> : null}
                     </Text>
                   </View>
-                </View>
+                </Animated.View>
               ) : null}
               <View pointerEvents="none" style={{ height: lead }} />
               <Animated.View pointerEvents="box-none" style={shift.rise}>

@@ -84,6 +84,13 @@ on an answer does as well. The widest is the one ahead, so the longest answer of
 an iPhone shorter than 600 points (`TIGHT`) three answers leave no room for the iPhone's larger letters. A Big One from
 the week's news can still have a question with two, side by side.
 
+**The last question is the hardest, and the end card adds something** (since December 26, 2026). A player got all fifteen
+questions of five Big Ones right and never threw the bomb: "By question three the story has shown me where it's going." So a
+round ends on the question its first two don't help with: not where the wolf's photo came from (in this game, AI), but what
+became of the man who made it. And the card at the end no longer tells the three answers over again: it has the punch line and one
+thing they didn't say (`adds` in the deck, about 80 letters; a test compares it with the questions four words at a time). My Sky, the
+landing's list and a friend still get the whole `story`.
+
 **A Big One you've met comes back for ROUND TWO** (`again` on each in the deck; `secondRound` in `deck.ts`): the same
 story with three other questions, another punch line, and the rest of what's known about it, so nobody wins it by
 remembering where the answers were. The first time, you learned that Pixar really deleted most of "Toy Story
@@ -469,7 +476,9 @@ it's told the other way around, or it's the Big One's second round. A day with t
 one you haven't had. To add a day, add a line to `DAYS`: a story that's really about that day, by a name people know it by.
 No days of any religion's or party's own story, and none that needs explaining (Easter is about rabbits).
 
-**The joke under the title knows your real reviews** (`realLine` in `taglines.ts`): the second time you come to the title screen
+**The title's jokes and Oo's lines take turns**, and whose turn it is is kept, also as the game or the app goes out of sight
+(`keepTurns` in `store.ts`). It was only kept with the next answer, so the last joke of a day came back the next morning: one player
+had the same one four days running. **The joke under the title knows your real reviews** (`realLine` in `taglines.ts`): the second time you come to the title screen
 in a day, it may say "You caught 3 real lies this week.": how many of your own reviews of the last seven days troonooz
 found untrustworthy, from the list HQ last had on the phone. With three or more reviews and not one lie, "5 reviews, no lies. Suspicious." It says how many and never what they were about, and nothing when there's nothing to say.
 
@@ -530,7 +539,7 @@ left, those go last. And a flight to a subject leaves alone a Big One that Oo re
 - **Rush**: a minute on the clock, swipe left for a lie and right for troo; three misses end it. The clock
   stands still while a story's punch line shows, big. It deals mostly stories you've met, the ones that
   fooled you first, and one new one in four (`rushClaims`), so it's about how much of it stuck, and doesn't
-  use up the flights' stories. (A second one the same day is mostly new ones, and while what there is to bring back is
+  use up the flights' stories. (Nothing you had today is in a second one the same day while there's anything else, new or old; and while what there is to bring back is
   only what you got right these last three days, two in three are new: any more of that was a memory test.) **An old story comes with
   another joke**: one you've heard twice comes turned around where that telling has a punch line of its own, and one whose jokes you've all heard waits until
   two weeks after the last of them, unless it's one that fooled you. ("Old story, new joke: great. Same joke: no.") A tap still
@@ -905,7 +914,7 @@ two claims on one topic.
 | Time Warp (`warps`) | `say` (90), without the year; `year`; `from` and `to`, 15 to 130 years apart; `of` when another story tells it too |
 | Ballpark (`guesses`) | `say` (90); `n` and its `unit`; `from` and `to`; `pile`, what's being counted; `of` when another story tells it too |
 | Chicken or Egg (`eggs`) | `first` and `then`, each with an `emoji`, a `name` (42), the `year`, the story it's from (`of`), and its `source` |
-| The Big One (`bosses`) | `title` (30); `intro` (130); three `steps`, each an `ask` (90) that isn't yes or no, three `options` (34; the first has the most room, so the longest or nearly), which is `right` (0 to 2), and a `because` (130); `dare`, its best question for a friend (150); `won` (42); `story` (260); `again`, a second round of the same; and `tale`, for the campfire (see Tall Tale) |
+| The Big One (`bosses`) | `title` (30); `intro` (130); three `steps`, each an `ask` (90) that isn't yes or no, three `options` (34; the first has the most room, so the longest or nearly), which is `right` (0 to 2), and a `because` (130); `dare`, its best question for a friend (150); `won` (42); `story` (260); `adds` (170), what the end card tells in its place when the story only tells the three answers over; `again`, a second round of the same; and `tale`, for the campfire (see Tall Tale). The last question is the hardest |
 
 **The first weeks were put in order by a search**, before anyone had flown them: from December 26, 2026 on, three
 stories a day about something from 2024 on, the ones readers found the most fun first, a mix of answers every day

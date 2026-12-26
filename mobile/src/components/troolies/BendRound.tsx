@@ -179,15 +179,17 @@ export function BendRound({ story, l, still, hint, last, locked, onLock, gone, o
     announce(`Oo says: ${echoed(fib!, ok)} ${oo} ${ok ? "It bought it!" : nth === 1 ? "One more try." : ""}`);
     if (!ok && nth === 1) {
       feel.stamp();
-      return after(SHOWN.caught, () => {
-        // (Kept once more: it has been heard, and that tile is spent.)
-        onLock(bit + 1);
-        setCaught(bit);
-        setBent(null);
-        setBeat("bend");
-        busy.current = false;
-        lookAway();
-      });
+      return after(SHOWN.caught, () =>
+        onceLifted(() => {
+          // (Kept once more: it has been heard, and that tile is spent.)
+          onLock(bit + 1);
+          setCaught(bit);
+          setBent(null);
+          setBeat("bend");
+          busy.current = false;
+          lookAway();
+        }),
+      );
     }
     // (The points come up under the glass, where they cover neither the sentence nor what Oo says.)
     const out = onAnswer(ok, ok ? fibPoints(nth) : 0, { x: still ? l.cx : at.x, y: paneTop + fits.h + (still ? 36 : 60) }, nth);

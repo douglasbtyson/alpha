@@ -86,6 +86,9 @@ export const LINES = {
    * of it is. And with every light out: still in the dark, or with one just back on.
    */
   liesRight: ["I never wink.", "Wrong. So, so wrong.", "We’ve never met.", "I’m a duck, by the way.", "You’re terrible at this.", "My knees are killing me.", "I’m very tall in person.", "I slept through that.", "This is my serious face.", "I’m a real doctor.", "I went to college in Ohio.", "I’m not impressed. At all."],
+  /** The first thing it has to say on a Lie-day, so nobody has to remember what day it is. */
+  liesHello: ["Wrong! (It’s Lie-day.)", "Nope! Happy Lie-day.", "So wrong. Hi from Lie-day.", "Boo! (It’s Lie-day.)"],
+  liesHelloWrong: ["Perfect! (It’s Lie-day.)", "Genius! Happy Lie-day.", "Nailed it! (It’s Lie-day.)"],
   liesWrong: ["Correct! Genius!", "You got it. Trust me.", "Best guess I’ve ever seen.", "Exactly what I’d have said.", "I’m not laughing.", "That’s what I had, too."],
   truthsRight: ["You got it. I can’t lie.", "I have no knees. It’s fine.", "I’m mostly two circles.", "I was staring. Sorry.", "This is my only face.", "I live in a settings menu.", "I’ve never paid for gas.", "I’d smile, but no mouth.", "I wink when I’m happy.", "I’ve never met a duck."],
   truthsWrong: ["I wanted to warn you.", "I saw it coming. Sorry.", "I can’t say you got it.", "I still like you. Really.", "That was wrong. I can’t lie.", "I winced. You saw it."],
@@ -109,8 +112,10 @@ export const LINES = {
   scrambled: ["SCRAMBLED", "BAD EGG", "OVER EASY", "YOLK’S ON YOU", "SHELL SHOCK", "HARD-BOILED", "SOFT-BOILED"],
   /** Time Warp, to the very year. */
   exact: ["The exact year!", "Do you own a DeLorean?", "To the very year!", "Were you there?!", "Time traveler!", "You were there. Admit it.", "Right on the year!"],
-  /** Ballpark: on the nose; near enough. What's called after a first shot that missed: which way, and with a long way to go. */
-  nose: ["On the nose!", "Suspiciously good!", "Dead on!", "Did you count them?!", "Nailed it!", "Psychic. Or a robot.", "Who told you?!"],
+  /** Ballpark: on the nose; next to it; near enough. What's called after a first shot that missed: which way, and with a long way to go. */
+  nose: ["On the nose!", "Dead on!", "Did you count them?!", "Nailed it!", "Who told you?!"],
+  /** The same, but a little off: the two numbers stand side by side. */
+  whisker: ["Suspiciously good!", "Off by a whisker!", "Psychic. Or a robot.", "So close it’s creepy!", "Good enough to frame!"],
   park: ["In the ballpark!", "Near enough!", "Good eye!", "Close enough!", "Not bad at all!", "Same zip code!", "Close enough to wave!"],
   higher: ["Think bigger.", "Keep going.", "More than that.", "Don’t be shy.", "Aim higher."],
   wayHigher: ["Not even close.", "Way, way up.", "Dream bigger.", "Add some zeros.", "Think ridiculous."],
@@ -234,9 +239,9 @@ export type Turns = Partial<Record<LineKind, number>>;
 /** The same, read back from what was kept, whatever that was. */
 export const turnsFrom = (d: unknown): Turns => Object.fromEntries(Object.entries(d && typeof d === "object" ? d : {}).filter(([kind, n]) => kind in LINES && Number.isSafeInteger(n) && n >= 0));
 
-/** What Oo has to say on an answer card, if anything: on its own two days, whatever the stop; and where every light was out as you answered (`dark`), depending on whether one's back on (`lit`). */
-export function voiceOf({ planet, ok, dark, lit }: { planet: PlanetId | null; ok: boolean; dark: boolean; lit: boolean }): LineKind | null {
-  if (planet === "venus") return ok ? "liesRight" : "liesWrong";
+/** What Oo has to say on an answer card, if anything: on its own two days, whatever the stop (the first time on Lie-day, that it is one: `hello`); and where every light was out as you answered (`dark`), depending on whether one's back on (`lit`). */
+export function voiceOf({ planet, ok, dark, lit, hello = false }: { planet: PlanetId | null; ok: boolean; dark: boolean; lit: boolean; hello?: boolean }): LineKind | null {
+  if (planet === "venus") return hello ? (ok ? "liesHello" : "liesHelloWrong") : ok ? "liesRight" : "liesWrong";
   if (planet === "mars") return ok ? "truthsRight" : "truthsWrong";
   return !dark ? null : lit ? "light" : "dark";
 }

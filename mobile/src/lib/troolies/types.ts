@@ -257,8 +257,10 @@ export interface Boss extends Told {
   dare: { at: 0 | 1 | 2; ask: string };
   /** What's said when all three were right. (One from the week's news takes a line from lines.ts.) */
   won?: string;
+  /** What its end card tells in place of `story`, which would only tell its three answers over again: something they didn't say. (My Sky and whoever it's shared with get the whole `story`.) */
+  adds?: string;
   /** Its second round, for whoever meets it again: three more questions about the same story, told anew. One from the week's news has none: it's flown once. */
-  again?: Pick<Boss, "intro" | "steps" | "punch" | "story">;
+  again?: Pick<Boss, "intro" | "steps" | "punch" | "story" | "adds">;
   /** The day it was found, for one from the week's news: it flies from the next day on, so the day before can tell you of it. */
   found?: string;
   /** In its second round (`secondRound`), as it was the first time. */

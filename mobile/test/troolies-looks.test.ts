@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { startRun, type Mark, type Run } from "../src/lib/troolies/game";
-import { FEAT_LOOKS, LOOKS, TRICK_LOOKS, dressed, fitted, inItsDays, isLook, lookFor, lookOf, lookProgress, newLooks, nextLook, seasonLook, toEarn, withLooks, wornOn } from "../src/lib/troolies/looks";
+import { FEAT_LOOKS, LOOKS, TRICK_LOOKS, dressed, fitted, inItsDays, isLook, lookFor, lookOf, lookProgress, newLooks, nextLook, seasonLook, tellsOfLook, toEarn, withLooks, wornOn, type LookId } from "../src/lib/troolies/looks";
 import { EMPTY, afterFlight, afterRush, afterStop, readProgress, type Progress } from "../src/lib/troolies/progress";
 import { BUILT_IN, storiesOf } from "../src/lib/troolies/deck";
 import { TRICK_IDS } from "../src/lib/troolies/tricks";
@@ -198,5 +198,12 @@ describe("Oo's looks", () => {
       expect(f.down - f.eye * k.up).toBeGreaterThanOrEqual(-16.001);
       expect(f.eye, k.id).toBeGreaterThan(26);
     }
+  });
+  it("says there's a new look on the day it came, and longer only when you've picked what Oo wears yourself", () => {
+    const won = { looks: ["cap", "third"] as LookId[], seen: 1, lastLook: "2027-01-05", wear: null };
+    expect(["2027-01-05", "2027-01-06"].map((day) => tellsOfLook(won, day))).toEqual([true, false]);
+    expect(tellsOfLook({ ...won, wear: "cap" }, "2027-01-09")).toBe(true);
+    expect(tellsOfLook({ ...won, wear: "none" }, "2027-01-09")).toBe(true);
+    expect(tellsOfLook({ ...won, seen: 2 }, "2027-01-05")).toBe(false);
   });
 });

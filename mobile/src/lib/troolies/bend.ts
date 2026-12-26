@@ -19,8 +19,8 @@ export const SLIPS: Readonly<Record<Slip, { nobody: string; how: string }>> = {
   detail: { nobody: "Nobody checks the small stuff.", how: "That’s where a good fake hides its lie." },
 };
 
-/** What Oo went by, whether your lie got past it or not. */
-export const howItWorks = (slip: Slip): string => `Oo remembers the odd part and lets the rest slide. So do people. ${SLIPS[slip].how}`;
+/** What Oo goes by, in its own words, whether your lie got past it or not. */
+export const howItWorks = (slip: Slip): string => `“I only ever check the weird part. So do people. ${SLIPS[slip].how}”`;
 
 /**
  * A sentence as it's written, in its pieces: "[a lie|what's so|what Oo says to it]", and the words

@@ -67,7 +67,7 @@ export const straight = (s: Claim): Claim => (!s.flipped ? s : s.back && s.punch
 export const shownAs = (s: Claim): Claim => (s.flipped?.ours ? s : straight(s));
 
 /** The Big One's second round: the same story, with three other questions. Cracked once, it isn't won by remembering which side the answers were on. */
-export const secondRound = (s: Boss): Boss => (s.first || !s.again ? s : { ...s, ...s.again, first: s });
+export const secondRound = (s: Boss): Boss => (s.first || !s.again ? s : { ...s, adds: undefined, ...s.again, first: s });
 
 /** What a telling of a story is kept as: the story's id, with a "~" after it when it was flipped, a "*" when it was a Fix the Fib, a "^" when it was a Your Turn to Lie, a "#" when it was a Smells Fishy, a "+" for a Big One's second round, an "@" for a Tall Tale, with which of its lines were bent (`Twist`), and a "%" for a Twisted, with how its wheels stood; and the story's id, from that. */
 export const tellingOf = (s: { id: string; kind?: string; flipped?: unknown; first?: unknown; twist?: number }): string => (s.kind === "tale" ? `${s.id}@${s.twist}` : s.kind === "twisted" ? `${s.id}%${s.twist}` : s.kind === "fib" ? `${s.id}*` : s.kind === "bend" ? `${s.id}^` : s.kind === "fishy" ? `${s.id}#` : s.flipped ? `${s.id}~` : s.kind === "boss" && s.first ? `${s.id}+` : s.id);

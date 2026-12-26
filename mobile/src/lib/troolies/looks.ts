@@ -138,6 +138,13 @@ export function newLooks(before: Pick<Progress, "looks">, after: Pick<Progress, 
   return after.looks.filter((id) => !before.looks.includes(id));
 }
 
+/**
+ * Whether the title screen says there's a new look: on the day it came, and for as long as it takes when
+ * you've picked what Oo wears yourself, or you'd never see it. (Otherwise Oo has it on the next morning, and
+ * a tag that says so for days is a tag nobody reads.)
+ */
+export const tellsOfLook = (p: Pick<Progress, "looks" | "seen" | "lastLook" | "wear">, day: string): boolean => p.looks.length > p.seen && (p.lastLook === day || Boolean(p.wear));
+
 /** How far along a look is: at most its goal. */
 export function lookProgress(k: Look, p: Counted): { have: number; goal: number; earned: boolean } {
   const earned = p.looks.includes(k.id);

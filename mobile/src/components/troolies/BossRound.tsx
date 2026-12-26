@@ -299,7 +299,8 @@ export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, o
       <Reveal
         l={l}
         still={still}
-        story={story}
+        story={story.adds ? { ...story, story: story.adds } : story}
+        send={story}
         about={{ text: story.title }}
         stamp={stamps[cracked ? 0 : 1]}
         ok={cracked}
@@ -335,6 +336,14 @@ export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, o
         <Oo size={eye} still={still} mood={mood} look={parts.look} />
       </Animated.View>
 
+      {/* (Its flames lick up behind the answers, not over them.) */}
+      {bomb ? null : (
+        <Animated.View pointerEvents="none" style={{ position: "absolute", left: b.x - b.size / 2, top: b.y - b.size / 2, width: b.size, height: b.size, opacity: dock, transform: [{ translateY: from01(dock, 60, 0) }] }}>
+          <Animated.View style={[{ width: b.size, height: b.size }, ball.style]}>
+            <Flames size={b.size} heat={heat} still={still} low />
+          </Animated.View>
+        </Animated.View>
+      )}
       {words ? (
         <View key={`page${step}`} onLayout={(e: LayoutChangeEvent) => setTall(e.nativeEvent.layout.height)} style={{ position: "absolute", left: l.left + 18, width: l.cw - 36, top }} pointerEvents="box-none">
           <Turn still={still}>
@@ -412,7 +421,7 @@ export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, o
       <Tail tail={ball.tail} x={b.x} y={b.y} size={b.size} heat={bomb ? HEAT.gold : heat} />
       <Animated.View pointerEvents="none" style={{ position: "absolute", left: b.x - b.size / 2, top: b.y - b.size / 2, opacity: dock, transform: [{ translateY: from01(dock, 60, 0) }] }}>
         <Animated.View style={ball.style}>
-          <Flames size={b.size} heat={bomb ? HEAT.gold : heat} still={still} low={!bomb} />
+          {bomb ? <Flames size={b.size} heat={HEAT.gold} still={still} /> : null}
           <Bubble size={b.size} emoji={bomb ? HOLDS.last : HOLDS.ask} color={bomb ? GOLD : SPHERE_COLORS[0]} />
         </Animated.View>
       </Animated.View>

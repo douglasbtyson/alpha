@@ -184,7 +184,7 @@ export function FibRound({ story, l, still, hint, last, locked, onLock, onAnswer
                       </Animated.View>
                     ) : (
                       // (What's so is a tile of its own: it drops into its place.)
-                      <FibTile key={`${done?.ok && b.bit === fib ? "so" : "bit"}${b.bit}${b.split ?? ""}`} bite={b} whole={parts[b.bit]!.fib && !done?.ok ? parts[b.bit]!.fib! : parts[b.bit]!.text} size={fits.size} state={stateOf(b.bit)} nth={parts.slice(0, b.bit).filter((p) => p.bit).length} still={still} dim={words} late={!caught} disabled={done !== null || b.bit === missed} onPress={(tile) => fire(b.bit!, tile)} onTouch={(x) => (still ? undefined : glide(lookX, x, 160).start())} l={{ cx: l.cx, cw: l.cw }} />
+                      <FibTile key={`${done?.ok && b.bit === fib ? "so" : "bit"}${b.bit}${b.split ?? ""}`} bite={b} whole={parts[b.bit]!.fib && !done?.ok ? parts[b.bit]!.fib! : parts[b.bit]!.text} size={fits.size} state={stateOf(b.bit)} nth={parts.slice(0, b.bit).filter((p) => p.bit).length} still={still} dim={words} late={!caught} disabled={done !== null || shot !== null || b.bit === missed} onPress={(tile) => fire(b.bit!, tile)} onTouch={(x) => (still ? undefined : glide(lookX, x, 160).start())} l={{ cx: l.cx, cw: l.cw }} />
                     ),
                   )}
                 </View>

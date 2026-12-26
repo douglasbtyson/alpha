@@ -66,7 +66,7 @@ export function TopFade({ l, y, more = 0 }: { l: Layout; y: Animated.Value; more
 /** How much slower the dark along a page's foot comes on where the sky's glow goes on beside the page (an iPad), so there's no edge to see in it. What's to be read stays that much further off the foot. */
 export const slowly = (l: Layout): number => (l.page.y > 0 ? 96 : 0);
 
-/** A small arrow nodding just over what stays put along a page's foot (the buttons, and `over` them): there's more to scroll to. It goes as soon as the page has been scrolled, and comes in with `here`. `x`: its middle, clear of what sticks up out of the foot. */
+/** A small arrow nodding just over what stays put along a page's foot (the buttons, and `over` them): there's more to scroll to. It goes as soon as the page has been scrolled, and comes in with `here`. `x`: its middle, clear of what sticks up out of the foot. (Over tomorrow's card it sits on the card's edge, like the tag there: just above it, it covered the words fading out under it.) */
 export function MoreBelow({ l, x, y, here, over = 0, still }: { l: Layout; x: number; y: Animated.Value; here: Animated.Value; over?: number; still: boolean }) {
   const nod = useFloat(still, 1500);
   return (
@@ -74,7 +74,7 @@ export function MoreBelow({ l, x, y, here, over = 0, still }: { l: Layout; x: nu
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={{ position: "absolute", left: x - 15, top: l.next.y - over - 21, opacity: Animated.multiply(here, y.interpolate({ inputRange: [0, 30], outputRange: [1, 0], extrapolate: "clamp" })) }}
+      style={{ position: "absolute", left: x - 15, top: l.next.y - over - (over ? 11 : 21), opacity: Animated.multiply(here, y.interpolate({ inputRange: [0, 30], outputRange: [1, 0], extrapolate: "clamp" })) }}
     >
       <Animated.View style={[styles.more, { transform: [{ translateY: from01(nod, -2, 2) }] }]}>
         <Text allowFontScaling={false} style={styles.moreMark}>

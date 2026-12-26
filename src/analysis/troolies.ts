@@ -278,13 +278,13 @@ Title: The great wolf hunt
 Intro: In April 2026, a young wolf slipped out of a zoo in South Korea, and a whole city went looking for him.
 1. How did Neukgu the wolf get out? Right: He dug a hole under the fence. Wrong: He learned to open the gate. He hid in the food truck. Because: The two-year-old dug his way out of his enclosure in the city of Daejeon on April 8.
 2. A photo showed him trotting through a city intersection. What did the city do? Right: Texted a warning to residents. Wrong: Closed downtown for a day. Called off school for a week. Because: An emergency text went out saying he was nearby. The photo was even shown at a press briefing.
-3. How did the hunt end? Right: He was caught after nine days. Wrong: He walked back in by himself. He moved in with a farm dog. Because: He'd gotten a little thinner. Nobody brings you dinner out there.
-4. Where did the photo of him in a city intersection come from? Right: A man playing around with AI. Wrong: A taxi's dashboard camera. A movie shot there in 2019. Because: A man told police he made it "just for fun." They said it slowed the search down.
+3. Where did the photo of him in a city intersection come from? Right: A man playing around with AI. Wrong: A taxi's dashboard camera. A movie shot there in 2019. Because: A man told police he made it "just for fun."
+4. The photo of him downtown was made with AI. What happened to the man behind it? Right: He was arrested. Wrong: He got off with a warning. He had to join the search. Because: Police said his picture had slowed down the search.
 Punch: The wolf was real. The photo wasn't.
-Story: More than 300 people had joined the hunt. Neukgu went home to the zoo, and the man behind the picture was arrested.
+Story: More than 300 people had joined the hunt. After nine days the real Neukgu was caught and went home to the zoo, a little thinner.
 </example>
 
-- The questions go deeper into the story one after another, and the best one comes last. Any of the others may be left out, so each makes sense right after the intro ("that photo" won't do if nobody has heard of it yet).
+- The questions go deeper into the story one after another, and the last one is the hardest to guess: players bet on it, so what came before mustn't have shown them where it's going. Any of the others may be left out, so each makes sense right after the intro ("that photo" won't do if nobody has heard of it yet).
 - Nothing said before a question gives its answer away: not the title, not the intro, not what's said after an earlier one. When the intro says visitors keep asking for the hot springs, "What did the website promise them?" is no question anymore.
 - Someone who hasn't read about it can't tell which of the three answers is right: all about the same length, in the same voice, and each wrong one as good a story as the right one, something a sensible person could guess, and never there only for a laugh. The two wrong ones are two different ideas, so that the right one isn't the odd one out. Someone who looks it up can tell: one is plainly right, and the others plainly wrong.
 - Ask how, why, who, where it came from or what happened next, not for a bare number, date or name, and never what can be answered with yes or no. Every answer is something you'd tell a friend, never a line from a press release.

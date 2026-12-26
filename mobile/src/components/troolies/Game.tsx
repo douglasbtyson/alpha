@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { Animated, AppState, StyleSheet, View } from "react-native";
 import { seeded } from "../../lib/stars";
 import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
 import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
@@ -14,7 +14,7 @@ import { dressed, type LookId } from "../../lib/troolies/looks";
 import { afterFlight, afterRush, afterStop, givenUp, landLeft, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
 import { nowAt } from "../../lib/troolies/snag";
 import { hasFireworks } from "../../lib/troolies/special";
-import { currentProgress, keepProgress, loadProgress, useProgress } from "../../lib/troolies/store";
+import { currentProgress, keepProgress, keepTurns, loadProgress, useProgress } from "../../lib/troolies/store";
 import { strayFor, strayStories } from "../../lib/troolies/strays";
 import { useToday } from "../../lib/troolies/useToday";
 import { dealFaceOff } from "../../lib/troolies/faceoff";
@@ -84,6 +84,14 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   const [mood, setMood] = useState<Mood>("home");
   const sky = useRef<SkyHandle>(null);
   const later = useLater();
+  // What was said since the last answer isn't said again the next time, either.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => (state === "active" ? undefined : keepTurns()));
+    return () => {
+      sub.remove();
+      keepTurns();
+    };
+  }, []);
 
   const find = (id: string): Story | null => storyOf(deck, id);
   const today = useToday();
