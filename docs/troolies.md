@@ -524,7 +524,7 @@ left, those go last. And a flight to a subject leaves alone a Big One that Oo re
 - **Payback** (`payback` in `flight.ts`): once four stories have fooled you and never been put right, there's an eleventh bubble at
   Where to?, a boxing glove: "6 got you" (never more than "20+": there'd be no end in sight). It flies back to
   up to seven of them, the oldest first, a kind of stop that got you between every two Troo or Lies, and ends on a Big One that got away, or
-  on an old one's other round. The Troo or Lies are told either way round, so remembering the button is no use: it's the
+  on an old one's other round. The Troo or Lies are told either way around, so remembering the button is no use: it's the
   story you have to have kept, and trying to remember is what makes it stick. "It got you on Jan 4", says each card, "WE'RE EVEN". It
   leaves alone what the coming week's flights have, and it lands on lines of its own ("Debts paid. The lies would like to be friends.").
 - **Rush**: a minute on the clock, swipe left for a lie and right for troo; three misses end it. The clock
@@ -536,7 +536,8 @@ left, those go last. And a flight to a subject leaves alone a Big One that Oo re
   two weeks after the last of them, unless it's one that fooled you. ("Old story, new joke: great. Same joke: no.") A tap still
   meant for the countdown, or for the claim the time ran out on, isn't an answer, and the end screen's buttons wait a
   moment: they come up right under a swiping thumb. **About half of the ones you've met come back flipped** (see the stories,
-  below), and where that's what got you, it says so (`turnedAround` in `lines.ts`): "You know this one. Oo turned it around!" (It used to have a line for getting it
+  below), and where that's what got you, it says so (`turnedAround` in `lines.ts`): "You know this one. Oo turned it around!" **Go past your best
+  with the clock still running and the score turns gold** ("NEW BEST!", `passes` in `game.ts`), and stays gold: from there every right one is a new best. (It used to have a line for getting it
   right, too, "Upside down, and you knew it.", which nobody understood.) It starts again at once, and its end shows the best of what you
   just learned.
 - **My Sky**: every true story you've uncovered is a star in a globe you can spin, each subject a
@@ -552,7 +553,7 @@ left, those go last. And a flight to a subject leaves alone a Big One that Oo re
   is a gold star and one that got you a violet one, as everywhere in the game; it opens on the last one you
   found, which sparkles. Tap a star to read it again or share it. **Tap a constellation's name to fly there**: a
   flight all about that subject, as far as there are stories (`steered`), and never only lies: Pictures has little
-  else, so there about half are told the other way round (`evened`). A star still hidden says which
+  else, so there about half are told the other way around (`evened`). A star still hidden says which
   of this week's flights it's on, or **Fly to find it** takes you to its corner (`fliesOn`, `flyThere`). A
   free flight left partway is given up for it, and what it had earned counts. **A Big One you cracked is a planet
   there**, the planet of the day you cracked it on (its card says which), and one still hidden has a faint
@@ -819,7 +820,9 @@ reader with those texts went through all 186 questions, and again through the 60
 about a dozen that somebody could have argued for (a spider may well take you for furniture; most people did take the
 Martians for a show; some pilots did hunt by moonlight), and they're gone, along with the ones nobody would pick. Two readers
 then saw the answers alone, without the questions: the first picked 153 of the 186 right ones, and after 59 questions had been
-changed a fresh one picked 132, so there's still something to go by, but less.
+changed a fresh one picked 132, so there's still something to go by, but less. A last fact reader, new to all of them, went
+through the 186 as they stand: no wrong answer is plainly right, and nine that a well-read player might have argued with
+were swapped (that the carrot story was meant for the enemy's spies: many books say so, though the museum's expert doesn't).
 
 **How the jokes were picked.** A comedy writer went through every punch line and story, and two readers (15
 and 68) through all of them again; the ones that fell flat were rewritten from the same facts. A judge who

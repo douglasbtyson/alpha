@@ -3,7 +3,7 @@ import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import { mended } from "../../lib/troolies/fib";
-import { LINKS, SAID, SHOT, footOf, inTwo, lineWidth, pointsBeside, printSize, shotHeight, wordWidth, evenWidth, type Layout } from "../../lib/troolies/layout";
+import { LINKS, SAID, SHOT, footOf, inTwo, lineWidth, pointsBeside, printSize, shotHeight, wordWidth, wordsSize, evenWidth, type Layout } from "../../lib/troolies/layout";
 import { besideOf, fitted, type LookId } from "../../lib/troolies/looks";
 import { unstranded } from "../../lib/troolies/quotes";
 import { commas } from "../../lib/troolies/share";
@@ -254,7 +254,9 @@ export function Reveal({
   const held = pointsBeside(wentHow || truth?.text || you || "", `+${commas(points)}`, l.cw - 40 - (6 + beside) - (ooWidth(eye) + 2), grown);
   const foot = footOf([story.source.name], w - 2 * pad, 15.5, grown, party ? null : { letters: FRIEND.size * friendly, around: 2 * (FRIEND.pad + FRIEND.edge) });
   const mood: OoMood = amazed ? "wow" : put ? "calm" : ok ? "wink" : "oops";
-  const joke = inTwo(story.punch, w - 2 * pad - 2, words.punch * grown);
+  // (A long word on a narrow phone, with larger text: a little smaller, or it would be cut in two.)
+  const loud = wordsSize(story.punch, (w - 2 * pad - 2) / grown, words.punch, 17);
+  const joke = inTwo(story.punch, w - 2 * pad - 2, loud * grown);
   const aboutIn = about && !about.parts ? { maxWidth: evenWidth(unstranded(about.text) + (about.ours ? MADE_UP : ""), w - 2 * pad - (about.troo === undefined ? 0 : 28), words.said * grown) } : null;
 
   // The picture takes the room the words leave it. (They're measured while the glass is still edge-on.)
@@ -391,7 +393,7 @@ export function Reveal({
               <Animated.View pointerEvents="box-none" style={shift.rise}>
                 <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, height: SHOT.fade + punchH + 1, backgroundImage: `linear-gradient(180deg, ${withAlpha(glass, 0)} 0px, ${withAlpha(glass, 0.8)} ${SHOT.fade}px, ${withAlpha(glass, 0.95)} ${Math.round(SHOT.fade + punchH * 0.6)}px, ${glass} ${SHOT.fade + Math.round(punchH)}px)` }} />
                 <View pointerEvents="none" onLayout={(e) => setPunchH(e.nativeEvent.layout.height)} style={{ marginTop: SHOT.fade, paddingHorizontal: pad, paddingBottom: 6 }}>
-                  <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityRole="header" style={[styles.punch, line(words.punch, 1.2), joke.includes("\n") ? null : { maxWidth: evenWidth(joke, w - 2 * pad, words.punch * grown) }]}>
+                  <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityRole="header" style={[styles.punch, line(loud, 1.2), joke.includes("\n") ? null : { maxWidth: evenWidth(joke, w - 2 * pad, loud * grown) }]}>
                     {joke}
                   </Text>
                 </View>

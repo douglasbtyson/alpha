@@ -4,7 +4,7 @@ import { fibsOf } from "../src/lib/troolies/fib";
 import { DAY_PLANETS, ROUTE, ROUTES, dayNamed, planetBy, planetOf, planetsSeen, ruleAt, ruleFor, stopsOf, type PlanetId } from "../src/lib/troolies/days";
 import { LINES, nextOf, stampFor, takeTurnsFrom, turnsSoFar, voiceOf, type LineKind } from "../src/lib/troolies/lines";
 import { AHEAD, EGGS_FROM, FIRST_DAY, KEEP, REMATCH_FROM, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, known, monthOf, nextFlight, numberTold, quarry, rushClaims, lastTime, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, withRematch, type Untold, type Met } from "../src/lib/troolies/flight";
-import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, bombPays, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
+import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, bombPays, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, passes, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { starsIn } from "../src/lib/troolies/figures";
 import { LANDINGS } from "../src/lib/troolies/landings";
 import { bossSpots, evenWidth, footOf, inTwo, layoutFor, lineWidth, LINKS, printSize, saidIn, pointsBeside, shotHeight, trioTops, claimSize, COLUMN, LIGHTER, NOTE, noteSize, PAGE, PRINT, SHOT, wordsSize, wordWidth } from "../src/lib/troolies/layout";
@@ -826,6 +826,13 @@ describe("Troolies' rules", () => {
     expect(r.longest).toBe(3);
     expect(canRush(deck)).toBe(true);
     expect(canRush({ ...deck, claims: [] })).toBe(false);
+  });
+
+  it("says once that you're past your best, and never the first time", () => {
+    expect(passes(300, 300, 400)).toBe(true);
+    expect(passes(300, 200, 300)).toBe(false); // Level with it isn't past it.
+    expect(passes(300, 400, 550)).toBe(false); // Past it already.
+    expect(passes(0, 0, 50)).toBe(false);
   });
   it("holds a Rush's joke a moment, longer when you missed it, and ends on the wildest ones", () => {
     expect(jokeMs(20, true)).toBeLessThan(1600);

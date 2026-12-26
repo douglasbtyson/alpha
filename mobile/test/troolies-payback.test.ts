@@ -41,7 +41,7 @@ describe("a payback flight", () => {
     expect(rest.map((s) => s.kind)).toEqual(Array(7).fill("claim"));
     expect(last!.kind).toBe("boss");
   });
-  it("tells a Troo or Lie either way round, and never all of them with the same answer", () => {
+  it("tells a Troo or Lie either way around, and never all of them with the same answer", () => {
     const met = Object.fromEntries(of("claim", 7).map((s) => [s.id, missed()]));
     let turned = 0;
     for (let n = 0; n < 200; n++) {

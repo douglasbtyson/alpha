@@ -502,6 +502,9 @@ export function rushTimes(streak: number): number {
 
 export const rushOver = (r: RushRun) => r.wrong >= RUSH.misses;
 
+/** Whether the answer that took the score from `before` to `after` took it past the `best` so far. (The first time there's none to pass.) */
+export const passes = (best: number, before: number, after: number): boolean => best > 0 && before <= best && after > best;
+
 /** Which tricks a deck's stories use, for the "spot the trick" count. */
 export function trickOf(s: Story): Trick | null {
   return s.kind === "claim" || s.kind === "fishy" ? (s.trick ?? null) : s.kind === "trio" ? s.trick : null;

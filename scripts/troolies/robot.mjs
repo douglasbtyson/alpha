@@ -108,7 +108,7 @@ if (day)
     const past = { of, flights: 6, free: 1, dark: 0, perfect: 0, right: [31, 45], kinds: { claim: [12, 20], warp: odd ? [6, 6] : [3, 6], trio: [3, 5], eggs: [2, 4], boss: [5, 8], twisted: [1, 2] }, troo: odd ? [10, 20] : [17, 20], first: 0, stars: [2, 4], bluffs: [1, 2], stuck: [1, 2], longest: 6, even: 0, fell: { stretched: 2 } };
     const weeks = weekEnds ? { weeks: { now: null, past, told: null, been: ["sport", "traveler", "believer", "friend", "sport", "calculator", "egghead"] } } : {};
     const flownOn = Object.fromEntries([...(weekEnds ? inWeek.map((d, i) => [d, { score: 1200 + 650 * i, lit: 2, grid: "🟢⚫" }]) : []), [before, { score: 2100, lit: 2, grid: "🟢⚫" }]]);
-    localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, met, ...weeks, days: flownOn, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 0, rushRight: 0 }, flights: flown, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
+    localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, met, ...weeks, days: flownOn, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 150, rushRight: 3 }, flights: flown, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
   }, [day, before, tales.slice(0, 5).map((s) => s.id), locks.filter((s) => !s.months).slice(0, 40).map((s) => s.id), payback ? missed() : [], weekEnds]);
 const page = await context.newPage();
 const fingers = await context.newCDPSession(page);
@@ -753,8 +753,10 @@ async function rush() {
     await tap("GO");
   }
   let answered = 0;
+  let past = false; // Whether it said, with the clock still running, that the best so far was passed.
   for (let i = 0; i < 900; i++) {
     const t = await words();
+    past ||= /NEW BEST/.test(t);
     if (/RUSH AGAIN/.test(t)) break;
     if (/Tap to see how you did/.test(t)) {
       await wait(900);
@@ -779,13 +781,15 @@ async function rush() {
   if (!(await until((t) => /RUSH AGAIN/.test(t)))) throw new Error("it never said how it went");
   await wait(1800);
   await shot("rush-end");
+  // (Without a `--day` it's their first: there's no best to pass yet.)
+  if (past !== (Boolean(day) && /Your best yet/.test(await words()))) problem(`a Rush ${past ? "said" : "never said"} "NEW BEST!" on the way`);
   await tap("RUSH AGAIN");
   if (!(await until((t) => !/RUSH AGAIN/.test(t), 2500))) problem("the first tap after a Rush did nothing");
   await wait(2400);
   await tap("Leave Rush");
   await until((t) => /FREE FLIGHT/.test(t));
   await wait(1200);
-  console.log(`a Rush: ${answered} answers`);
+  console.log(`a Rush: ${answered} answers${past ? ", past the best so far" : ""}`);
 }
 
 async function around() {

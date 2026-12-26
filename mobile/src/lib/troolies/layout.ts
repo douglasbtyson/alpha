@@ -237,7 +237,8 @@ export function evenWidth(text: string, width: number, size: number): number {
 
 /**
  * A few short sentences that need a second line, with the last one on it: a joke's punch gets a line of
- * its own. Where they don't fit that way, only the last word is kept from ending up alone.
+ * its own. Where they don't fit that way, only the last word is kept from ending up alone; and not even that
+ * where what's held together ("100 years overdue.") is wider than a line: an iPhone would cut a word in two for it.
  */
 export function inTwo(said: string, width: number, size: number): string {
   const text = titled(said);
@@ -246,7 +247,8 @@ export function inTwo(said: string, width: number, size: number): string {
     const [before, after] = [text.slice(0, i), text.slice(i + 1)];
     if (text[i] === " " && /[.!?]$/.test(before) && fits(before) && fits(after)) return `${before}\n${after}`;
   }
-  return unstranded(text);
+  const whole = (s: string) => s.split(" ").every((w) => heavyWidth(w) * size * 1.04 <= width);
+  return [15, 11, 0].map((longest) => unstranded(text, longest)).find(whole) ?? said;
 }
 
 /** The largest of `sizes` at which `text`, in heavy lettering with lines `lead` times as far apart, fits a box. */

@@ -3,8 +3,8 @@ import { AccessibilityInfo, Animated, PanResponder, Platform, Pressable, StyleSh
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { dayOf } from "../../lib/troolies/flight";
-import { RUSH, jokeMs, rushAnswer, rushOver, rushTimes, startRush, type RushRun } from "../../lib/troolies/game";
-import { inTwo, type Layout } from "../../lib/troolies/layout";
+import { RUSH, jokeMs, passes, rushAnswer, rushOver, rushTimes, startRush, type RushRun } from "../../lib/troolies/game";
+import { evenWidth, inTwo, type Layout } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
 import { fitted, newLooks, wornOn } from "../../lib/troolies/looks";
 import { flickSide, leanOf } from "../../lib/troolies/space";
@@ -31,6 +31,7 @@ import { RushEnd } from "./RushEnd";
  * or tap a side. After each, the clock stands still while its joke is told, big; a touch goes on. Three
  * in a row is worth double, and so on up; a right one buys a moment, a wrong one costs two seconds and
  * a sphere, and the third ends it. Most are stories you've met, and Oo has flipped about half of those. When the time runs out, the one you were on is told too, for as long as you like.
+ * Once you're past your best, with the clock still going, the score turns gold: from there every one is a new best.
  */
 export function Rush({ l, still, hint, claims, best, onHop, onShake, onOver, onAgain, onLooks, onHome }: { l: Layout; still: boolean; /** The first one: how it's played is told before it starts. */ hint: boolean; claims: Claim[]; best: number; onHop(times?: number): void; onShake(): void; onOver(r: RushRun): void; onAgain(): void; onLooks(): void; onHome(): void }) {
   const [stage, setStage] = useState<"ready" | "go" | "over">("ready");
@@ -65,6 +66,7 @@ export function Rush({ l, still, hint, claims, best, onHop, onShake, onOver, onA
       still={still}
       hint={hint}
       claims={claims}
+      best={was}
       onHop={onHop}
       onShake={onShake}
       onLeave={(r) => {
@@ -177,11 +179,13 @@ interface Joke {
   claim: Claim;
   ok: boolean | null;
   points: number;
+  /** It took you past your best. */
+  record?: boolean;
   /** Under its joke, when it's one you'd met, and it got you told the other way around. */
   flip: string | null;
 }
 
-function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l: Layout; still: boolean; /** The first one: that a tap goes on is told with the first joke. */ hint: boolean; claims: Claim[]; onHop(times?: number): void; onShake(): void; onOver(r: RushRun): void; /** Left before it was over: what was answered still counts. */ onLeave(r: RushRun): void }) {
+function Going({ l, still, hint, claims, best, onHop, onShake, onOver, onLeave }: { l: Layout; still: boolean; /** The first one: that a tap goes on is told with the first joke. */ hint: boolean; claims: Claim[]; /** The best so far; 0 the first time. */ best: number; onHop(times?: number): void; onShake(): void; onOver(r: RushRun): void; /** Left before it was over: what was answered still counts. */ onLeave(r: RushRun): void }) {
   const [run, setRun] = useState(startRush);
   const live = useRef(run);
   const [at, setAt] = useState(0);
@@ -193,6 +197,8 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
   const over = useRef(false);
   const left = useRef(false);
   const [slam, setSlam] = useState<{ text: string; color: string } | null>(null);
+  /** The one that took you past your best: from there on the score is gold. */
+  const [recordAt, setRecordAt] = useState<number | null>(null);
   const later = useLater();
   const onceLifted = useOnceLifted();
   const lean = useRef(new Animated.Value(0)).current;
@@ -226,7 +232,7 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
     const { punch, troo, flipped } = j.claim;
     const flip = flipped && j.ok === false ? nextOf("turnedAround") : null;
     setJoke({ ...j, n: atRef.current, flip });
-    if (slow.current) AccessibilityInfo.announceForAccessibility(`${j.ok === null ? "Time’s up." : j.ok ? "Right." : "Wrong."} It’s ${troo ? "troo" : "a lie"}. ${punch}${flip ? ` ${flip}` : ""}`);
+    if (slow.current) AccessibilityInfo.announceForAccessibility(`${j.ok === null ? "Time’s up." : j.ok ? "Right." : "Wrong."} It’s ${troo ? "troo" : "a lie"}. ${punch}${flip ? ` ${flip}` : ""}${j.record ? " A new best." : ""}`);
     // (There's no hurry with the last one: it waits for a touch.)
     if (j.ok === null && !slow.current) return;
     later(
@@ -268,22 +274,27 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
     const c = claims[atRef.current];
     if (!c || over.current || Date.now() - went.current < DEAF_MS) return false;
     const r = rushAnswer(live.current, c, side === 1);
+    const record = passes(best, live.current.score, r.run.score);
     live.current = r.run;
     setRun(r.run);
     clock.stop();
     clock.add(r.ok ? RUSH.gainMs : -RUSH.loseMs);
     setGone((all) => [...all.slice(-2), { n: atRef.current, claim: c, side, ok: r.ok, x: dx }]);
-    setMood(r.ok ? "wink" : "dizzy");
+    setMood(record ? "wow" : r.ok ? "wink" : "dizzy");
     lean.setValue(0);
     x.setValue(0);
     if (r.ok) {
       feel.right(r.times);
       if (!still) onHop(0.16 + r.times * 0.12);
+      if (record) {
+        setRecordAt(atRef.current);
+        later(feel.gold, 340);
+      }
     } else {
       feel.wrong();
       onShake();
     }
-    tell({ claim: c, ok: r.ok, points: r.points }, () => {
+    tell({ claim: c, ok: r.ok, points: r.points, record }, () => {
       setMood("calm");
       atRef.current++;
       if (rushOver(r.run)) ends("3 MISSES", LOST, finish);
@@ -366,8 +377,9 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
             <Orb key={c} color={c} on={i < lit} still={still} />
           ))}
         </View>
-        <Score score={run.score} times={times} still={still} ms={300} />
+        <Score score={run.score} times={times} gold={recordAt !== null} said={joke && joke.n === recordAt ? "NEW BEST!" : undefined} still={still} ms={300} />
       </View>
+      {recordAt !== null ? <Burst x={l.left + l.cw - 46} y={l.hud.y + l.hud.h / 2} reach={96} color={GOLD} count={18} rings={2} still={still} seed={run.score} ms={1100} /> : null}
       {/* The clock: paler while it stands still. */}
       <View pointerEvents="none" style={{ position: "absolute", left: l.left + 18, width: wide, top: l.route - 3, height: 7, borderRadius: 4, overflow: "hidden", backgroundColor: withAlpha("#ffffff", 0.12) }}>
         <Animated.View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: wide, borderRadius: 4, backgroundColor: joke ? "#dbeafe" : clock.late ? LIE : N.hue.sky, transform: [{ translateX: from01(clock.bar, -wide, 0) }] }} />
@@ -466,6 +478,9 @@ function GoneCard({ claim, side, ok, x, top, height, l, still }: { claim: Claim;
   );
 }
 
+/** How far the dark around a joke reaches (points). */
+const GLOW = 8;
+
 /** What a claim was, and its joke, big, in the card's place, under what was said: the joke is on that. The clock stands still for it. */
 function Told({ claim, ok, points, flip, top, height, l, still }: Joke & { top: number; height: number; l: Layout; still: boolean }) {
   const loaded = useSciFi();
@@ -479,6 +494,9 @@ function Told({ claim, ok, points, flip, top, height, l, still }: Joke & { top: 
   const color = ok === null ? (claim.troo ? TROO : LIE) : ok ? WON : LOST;
   const size = (claim.punch.length > 34 ? 25 : 28) - (l.small ? 3 : 0);
   const grown = useGrown(1.15);
+  const joke = inTwo(claim.punch, l.cw - 54, size * grown);
+  // (With the room its glow takes on either side.)
+  const jokeIn = joke.includes("\n") ? undefined : evenWidth(joke, l.cw - 52, size * grown) + 2 * GLOW;
   return (
     <View pointerEvents="none" accessible accessibilityLiveRegion="polite" style={{ position: "absolute", left: l.left + 26, width: l.cw - 52, top, height, justifyContent: "center" }}>
       <View onLayout={(e) => setTall(e.nativeEvent.layout.height)} style={{ alignItems: "center", transform: [{ scale: fit }] }}>
@@ -497,9 +515,9 @@ function Told({ claim, ok, points, flip, top, height, l, still }: Joke & { top: 
         <Animated.View style={{ opacity: from01(word, 0, 1), transform: [{ scale: from01(word, 1.9, 1, true) }, { rotate: "-4deg" }] }}>
           <BigType text={claim.troo ? "TROO" : "LIE"} size={l.small ? 46 : 58} color={color} />
         </Animated.View>
-        <Animated.View style={{ marginTop: l.small ? 14 : 22, opacity: line, transform: [{ translateY: from01(line, 18, 0) }, { translateY: from01(float, -1.5, 1.5) }] }}>
-          <Text maxFontSizeMultiplier={1.15} style={[{ color: "#ffffff", fontSize: size, lineHeight: Math.round(size * 1.28), fontWeight: "800", textAlign: "center" }, glowText("#000000", 8, 0.7)]}>
-            {inTwo(claim.punch, l.cw - 54, size * grown)}
+        <Animated.View style={{ marginTop: l.small ? 14 : 22, alignItems: "center", opacity: line, transform: [{ translateY: from01(line, 18, 0) }, { translateY: from01(float, -1.5, 1.5) }] }}>
+          <Text maxFontSizeMultiplier={1.15} style={[{ color: "#ffffff", fontSize: size, lineHeight: Math.round(size * 1.28), fontWeight: "800", textAlign: "center", maxWidth: jokeIn }, glowText("#000000", GLOW, 0.7)]}>
+            {joke}
           </Text>
           {flip ? (
             <Text maxFontSizeMultiplier={1.15} style={{ color: ok ? GOLD : N.hue.sky, fontSize: l.small ? 14.5 : 16, lineHeight: l.small ? 20 : 22, fontWeight: "700", textAlign: "center", marginTop: l.small ? 10 : 16 }}>

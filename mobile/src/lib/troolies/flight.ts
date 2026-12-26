@@ -814,12 +814,12 @@ export function steered(stops: readonly Story[], deck: Deck, topic: Topic, how: 
   return evened(out, how).map((s) => (s.kind === "boss" ? roundOf(s, how.met[s.id]?.n ?? 0) : s));
 }
 
-/** A corner of the sky can have little but lies left (Pictures has ten, and three that are true): of three Troo or Lies or more with the same answer, and none with the other, about half are told the other way round. */
+/** A corner of the sky can have little but lies left (Pictures has ten, and three that are true): of three Troo or Lies or more with the same answer, and none with the other, about half are told the other way around. */
 function evened(stops: readonly Story[], { rand }: Picking): Story[] {
   const claims = stops.filter((s): s is Claim => s.kind === "claim");
   if (claims.length < 3 || claims.some((s) => s.troo !== claims[0]!.troo)) return [...stops];
   const turned = new Set(shuffled(claims, rand).slice(0, Math.floor(claims.length / 2)));
-  // (One that was dealt the other way round already goes back to how it was first told.)
+  // (One that was dealt the other way around already goes back to how it was first told.)
   return stops.map((s) => (s.kind === "claim" && turned.has(s) ? (s.flipped ?? flipped(s)) : s));
 }
 
@@ -839,7 +839,7 @@ export function fooledYou(deck: Deck, { met, month, today, soon, had }: Picking)
 
 /**
  * A flight to get even on: up to seven of the stories that fooled you, and then a Big One that did, or
- * if none has, one from weeks ago for its other round. A Troo or Lie is told either way round, so it's no use only knowing that it got you: you
+ * if none has, one from weeks ago for its other round. A Troo or Lie is told either way around, so it's no use only knowing that it got you: you
  * need to have kept the story. Null while there aren't enough of them (`PAYBACK_FROM`, not counting the Big One).
  */
 export function payback(deck: Deck, how: Picking): Story[] | null {

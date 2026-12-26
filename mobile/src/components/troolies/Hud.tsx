@@ -76,37 +76,37 @@ export function Hud({ l, run, answered, note, held, still, onClose }: { l: Layou
 }
 
 /** The score at the top right (once there is one; in the iPhone's own figures, since the raised lettering's sevens and zeros are hard to read this small), and under it what the next right answer is multiplied by: it jumps as it goes up, and a miss breaks it to pieces. */
-export function Score({ score, times, next, over, still, ms }: { score: number; times: number; /** What's here has been answered: it's what comes next that pays so much. */ next?: boolean; /** Nothing comes next. */ over?: boolean; still: boolean; ms?: number }) {
+export function Score({ score, times, next, over, gold, said, still, ms }: { score: number; times: number; /** What's here has been answered: it's what comes next that pays so much. */ next?: boolean; /** Nothing comes next. */ over?: boolean; /** It's a new best already (Rush.tsx). */ gold?: boolean; /** Under it for a moment, in place of what the next one pays. */ said?: string; still: boolean; ms?: number }) {
   const loaded = useSciFi();
   const shown = useRolling(score, still, ms);
   const pulse = useRef(new Animated.Value(0)).current;
   const up = useRef(new Animated.Value(0)).current;
-  const was = useRef({ score, times });
+  const was = useRef({ score, times, said });
   const [broke, setBroke] = useState<{ n: number; times: number } | null>(null);
   useEffect(() => {
     const before = was.current;
-    was.current = { score, times };
+    was.current = { score, times, said };
     if (still) return;
     if (score !== before.score) {
       pulse.setValue(1);
       bounce(pulse, 0, 5, 90).start();
     }
-    if (times > before.times) {
+    if (times > before.times || (said && !before.said)) {
       up.setValue(1);
       bounce(up, 0, 3.4, 70, 160).start();
     } else if (times < before.times) setBroke((b) => ({ n: (b?.n ?? 0) + 1, times: before.times }));
-  }, [score, times, still, pulse, up]);
+  }, [score, times, said, still, pulse, up]);
   return (
     <View style={styles.score}>
       <Animated.View style={{ alignItems: "flex-end", transform: [{ scale: from01(pulse, 1, 1.22, true) }] }}>
-        <Text allowFontScaling={false} numberOfLines={1} style={[styles.points, { opacity: shown > 0 ? 1 : 0 }]}>
+        <Text allowFontScaling={false} numberOfLines={1} style={[styles.points, { opacity: shown > 0 ? 1 : 0 }, gold ? { color: GOLD } : null]}>
           {commas(shown)}
         </Text>
       </Animated.View>
       {/* (Not there at all when it says nothing, so the score is level with the ✕ and the spheres.) */}
-      <Animated.View style={{ alignItems: "flex-end", display: times > 1 && !over ? "flex" : "none", transform: [{ translateX: from01(up, 0, -16, true) }, { scale: from01(up, 1, 1.35, true) }] }}>
-        <Text allowFontScaling={false} accessibilityLabel={next ? `Next one, times ${times}` : `Times ${times} points`} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 11, marginTop: 1 }]}>
-          {zeros(next ? `NEXT ONE ×${times}` : `×${times} POINTS`, loaded)}
+      <Animated.View style={{ alignItems: "flex-end", display: said || (times > 1 && !over) ? "flex" : "none", transform: [{ translateX: from01(up, 0, -16, true) }, { scale: from01(up, 1, 1.35, true) }] }}>
+        <Text allowFontScaling={false} accessibilityLabel={said ?? (next ? `Next one, times ${times}` : `Times ${times} points`)} style={[sciFi(loaded, 0.5), { color: GOLD, fontSize: 11, marginTop: 1 }]}>
+          {said ?? zeros(next ? `NEXT ONE ×${times}` : `×${times} POINTS`, loaded)}
         </Text>
       </Animated.View>
       {broke ? <Pieces key={broke.n} text={`×${broke.times} POINTS`} /> : null}
