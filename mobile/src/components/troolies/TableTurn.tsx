@@ -11,6 +11,7 @@ import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
+import { useMoveOn } from "./hand";
 import { Close } from "./Hud";
 import { CAPSULE_COLORS, GOLD, LIE, N, NAVY, TROO, girth, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
@@ -184,6 +185,7 @@ const TIMES = { read: 3000, count: 760, move: 250, on: 270, burn: 330, shown: 25
  */
 export function Telling({ l, still, hats, turn, fist, onShake, onBurned, onDone, onLeave }: { l: Layout; still: boolean; hats: readonly Hat[]; turn: Turn; /** There may be no lie: a fist says so. */ fist: boolean; onShake(): void; /** Everybody knows now; with the card that was tapped, when there are two of you. */ onBurned(pick?: number | null): void; onDone(): void; onLeave(): void }) {
   const later = useLater();
+  const moveOn = useMoveOn();
   const [phase, setPhase] = useState<"read" | "ask" | "count" | "vote" | "sweep" | "shown">("read");
   const [peek, setPeek] = useState(false);
   const [count, setCount] = useState(3);
@@ -245,7 +247,7 @@ export function Telling({ l, still, hats, turn, fist, onShake, onBurned, onDone,
     const told = () => {
       setPhase("shown");
       say(lie === null ? "No lie at all: all three are troo." : `Number ${lie + 1} was the lie.`);
-      if (!own) later(onDone, TIMES.shown);
+      if (!own) moveOn(onDone, TIMES.shown);
     };
     if (lie === null) {
       glide(glow, 0, 260).start();

@@ -13,6 +13,7 @@ import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { FibTile } from "./FibRound";
 import { GlassButton, Pane } from "./Glass";
+import { useMoveOn } from "./hand";
 import { Head } from "./Head";
 import { Close } from "./Hud";
 import { GOLD, KIND_COLOR, LIE, N, TROO, glassOf, sciFi, useGrown } from "./look";
@@ -390,6 +391,7 @@ type Beat = "look" | "burn" | "wrong" | "caught";
  */
 export function Finding({ l, still, hat, liar, turn, lie, count, tries, tried, onTried, onBurned, onDone, onShake, onLeave }: { l: Layout; still: boolean; hat: Hat; liar: Hat; turn: PassTurn; /** None: it was left all true. */ lie: Lie | null; /** Which turn it is, as it's said. */ count: string; /** How often they may say what the lie is, and what they've said already that it wasn't. */ tries: number; tried: readonly Guess[]; onTried(all: readonly Guess[]): void; /** There's no taking it back from here. */ onBurned(found: boolean): void; onDone(): void; onShake(): void; onLeave(): void }) {
   const later = useLater();
+  const moveOn = useMoveOn();
   const { parts } = turn.story;
   const [picked, setPicked] = useState<Guess | null>(null);
   const [beat, setBeat] = useState<Beat>("look");
@@ -496,7 +498,7 @@ export function Finding({ l, still, hat, liar, turn, lie, count, tries, tried, o
     } else feel.stamp();
     say(!lie ? (right ? "It was all true." : "There was no lie. It was all true.") : right ? `That was the lie. It’s really ${parts[lie.bit]!.text}` : `The lie was ${lie.text}`);
     setFound(right);
-    later(go, right && lie ? SHOWN.found : SHOWN.missed);
+    moveOn(go, right && lie ? SHOWN.found : SHOWN.missed);
   };
   const go = () => {
     if (gone.current) return;

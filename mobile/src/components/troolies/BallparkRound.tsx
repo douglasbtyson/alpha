@@ -13,6 +13,7 @@ import { Burst } from "./Burst";
 import { Band, Called, Flag, HINT_TEXT, Lit, NUDGE, Needle, Nudge, RULER, Shut, Verdict, askStyles, callMs, useDial } from "./Dial";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
+import { useMoveOn } from "./hand";
 import { GOLD, KIND_COLOR, LOST, MAX_TEXT, N, WON, sciFi, zeros } from "./look";
 import { bounce, from01, glide, useArrive, useLater } from "./motion";
 import { Reveal } from "./Reveal";
@@ -31,6 +32,7 @@ const PARKED = KIND_COLOR.guess;
 export function BallparkRound({ story, l, still, hint, last, locked, onLock, gone, onAnswer, onShake, onDone }: RoundProps<Guess>) {
   const loaded = useSciFi();
   const later = useLater();
+  const moveOn = useMoveOn();
   const { n: real, unit, from } = story;
   const goal = Math.log10(real);
   // Left partway and picked up again: a first shot that missed was spent, and one that settled it runs on from where it was.
@@ -183,7 +185,7 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
           onShake();
         } else if (ok) feel.right(o.times);
         else feel.wrong();
-        later(() => setPhase("told"), 1700);
+        moveOn(() => setPhase("told"), 1700);
       },
       ms + (still ? 0 : 280),
     );

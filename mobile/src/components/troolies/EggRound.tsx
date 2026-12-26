@@ -12,6 +12,7 @@ import { Burst } from "./Burst";
 import { EGG, Egg, SHAKE, type EggState } from "./Egg";
 import { feel } from "./feel";
 import { Pane } from "./Glass";
+import { useOnceLifted } from "./hand";
 import { Head } from "./Head";
 import { EGG_COLORS, KIND_COLOR, LOST, MAX_TEXT, N, WON } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useGoOn, useLater } from "./motion";
@@ -31,6 +32,7 @@ const SHOWN = { ms: 1400, stillAt: 380, stillNext: 520 };
  */
 export function EggRound({ story, l, still, hint, last, locked, onLock, gone, onAnswer, onShake, onDone }: RoundProps<Eggs>) {
   const later = useLater();
+  const onceLifted = useOnceLifted();
   const { after, touched } = useGoOn();
   const sides = useMemo(() => sidesOf(story), [story]);
   const older = sides[0] === story.first ? 0 : 1;
@@ -99,7 +101,7 @@ export function EggRound({ story, l, still, hint, last, locked, onLock, gone, on
         setBoth(true);
         glance(1 - older, 200);
         feel.hop();
-        after(SHOWN.ms, () => setTold(true));
+        after(SHOWN.ms, () => onceLifted(() => setTold(true)));
       });
     }, first);
   };

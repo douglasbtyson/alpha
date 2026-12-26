@@ -13,6 +13,7 @@ import { Bubble } from "./Bubble";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { Pane } from "./Glass";
+import { useMoveOn } from "./hand";
 import { CAPSULE_COLORS, GOLD, LIE, LOST, N, TROO, ball, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { OO_SHAPE, Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
@@ -49,6 +50,7 @@ export function TrioRound({
 }) {
   const loaded = useSciFi();
   const later = useLater();
+  const moveOn = useMoveOn();
   const [shot, setShot] = useState<number | null>(null);
   const [hit, setHit] = useState(false);
   const [told, setTold] = useState(false);
@@ -103,7 +105,7 @@ export function TrioRound({
           feel.wrong();
           onShake();
         }
-        later(() => setTold(true), right ? MARKED.right : MARKED.wrong);
+        moveOn(() => setTold(true), right ? MARKED.right : MARKED.wrong);
       },
       still ? 60 : 330,
     );

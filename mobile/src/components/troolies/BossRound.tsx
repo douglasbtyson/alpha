@@ -23,6 +23,7 @@ import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { THROW, useFlick } from "./flick";
 import { GlassButton, Pane } from "./Glass";
+import { useMoveOn } from "./hand";
 import { Twinkles } from "./GoldStar";
 import { Flames, HEAT, Tail } from "./Heat";
 import { GOLD, GOLD_SIDE, INK, LOST, MAX_TEXT, N, SPHERE_COLORS, WON, girth, sciFi, useGrown } from "./look";
@@ -60,6 +61,7 @@ const LAST = SCORE.bossAsks - 1;
 export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, onAnswer, onBoom, onShake, onDone }: RoundProps<Boss>) {
   const loaded = useSciFi();
   const later = useLater();
+  const moveOn = useMoveOn();
   // Left partway, it goes on with the next question, with the hits it had.
   const [step, setStep] = useState(part ? part.asked : -1);
   const [phase, setPhase] = useState<Phase>(part ? "ask" : "intro");
@@ -139,7 +141,7 @@ export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, o
       go("hit");
       if (ok) crack(o.times);
       else swat(i ? 1 : -1);
-      later(() => {
+      moveOn(() => {
         setHeat(multiplier(o.run.streak + 1));
         go("told");
         glide(dock, 0, 220).start();
@@ -188,7 +190,7 @@ export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, o
     else {
       go("away");
       glide(leave, 1, still ? 1 : 1300, Easing.in(Easing.cubic)).start();
-      later(() => go("over"), still ? 300 : 1300);
+      moveOn(() => go("over"), still ? 300 : 1300);
     }
   };
 
@@ -228,7 +230,7 @@ export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, o
           later(() => feel.win(), 280);
           // What was inside goes into the glass its story comes up on.
           later(() => glide(fold, 1, 240, Easing.in(Easing.quad)).start(), still ? 660 : 1760);
-          later(() => go("over"), still ? 900 : 1990);
+          moveOn(() => go("over"), still ? 900 : 1990);
         },
         still ? 1 : 130,
       );

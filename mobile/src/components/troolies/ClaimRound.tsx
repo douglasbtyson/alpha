@@ -14,6 +14,7 @@ import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { BUMP_MS, THROW, useFlick } from "./flick";
 import { Pane } from "./Glass";
+import { useMoveOn } from "./hand";
 import { Twinkles } from "./GoldStar";
 import { Flames, HEAT, Tail } from "./Heat";
 import { GOLD, LIE, LOST, MAX_TEXT, N, OO, SPHERE_COLORS, TROO, WON, sciFi } from "./look";
@@ -41,6 +42,7 @@ type Phase = "ask" | "fly" | "sure" | "hit" | "told";
 export function ClaimRound({ story, tag, l, still, hint, last, star, newStar, lastStar, starPays, starWas, onStar, heat, planet, gloom, early, rematch: again, had, ask, newAsk, onAsk, tip, sure, locked, onLock, knows, onAnswer, onShake, onDone }: RoundProps<Claim>) {
   const loaded = useSciFi();
   const later = useLater();
+  const moveOn = useMoveOn();
   const [phase, setPhase] = useState<Phase>("ask");
   const [result, setResult] = useState<{ side: -1 | 1; ok: boolean; out: Outcome; stamp: string; stuck: boolean | null; word?: string; oo?: string } | null>(null);
   // Wrong: it has been spat back.
@@ -131,9 +133,9 @@ export function ClaimRound({ story, tag, l, still, hint, last, star, newStar, la
           ball.back(side);
         }, SPIT.chewMs + 60);
       }
-      later(() => {
+      moveOn(() => {
         glide(turned, 1, still ? 1 : 200, Easing.in(Easing.quad)).start();
-        later(() => go("told"), still ? 20 : 190);
+        moveOn(() => go("told"), still ? 20 : 190);
       }, ok ? 620 : still ? 900 : SPIT.chewMs + THROW.backMs + 420);
     }, ms);
   };

@@ -11,6 +11,7 @@ import { commas } from "../../lib/troolies/share";
 import { TRICKS } from "../../lib/troolies/tricks";
 import type { Claim, Trick } from "../../lib/troolies/types";
 import { FLIERS, calledAs, evenParts, lineUp, weekText, type Told } from "../../lib/troolies/week";
+import { DEAF_MS } from "./Act";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
@@ -72,6 +73,7 @@ export function Week({
   /** Whether you still have to say which one was you. */
   const ask = three.length > 0;
   const [picked, setPicked] = useState(false);
+  const pickedAt = useRef(0);
   /** Oo's eyes while you're picking: down on the three under it. */
   const lookX = useRef(new Animated.Value(0)).current;
   const lookY = useRef(new Animated.Value(0.8)).current;
@@ -110,7 +112,8 @@ export function Week({
     days.forEach((d, i) =>
       later(() => {
         if (at.current) return;
-        setLit(i + 1);
+        // (They may all be lit already: a tap did that.)
+        setLit((n) => Math.max(n, i + 1));
         if (d.score !== null) feel.tick();
       }, TELL.from + i * TELL.each),
     );
@@ -181,7 +184,10 @@ export function Week({
                 still={still}
                 eyes={{ x: (wide - ooWidth(fit.eye) + fit.eye) / 2, y: -hang - (s ? 3 : 5) - fit.eye / 2, apart: fit.eye * OO_SHAPE.apart }}
                 lookX={lookX}
-                onPick={() => setPicked(true)}
+                onPick={() => {
+                  pickedAt.current = Date.now();
+                  setPicked(true);
+                }}
                 onDone={() => (still ? upTo(3) : tell(0))}
               />
             ) : null
@@ -237,6 +243,17 @@ export function Week({
           {`${dayInText(days[0]!.day)} to ${dayInText(days[days.length - 1]!.day)}`}
         </Text>
       </View>
+      {/* A tap anywhere hurries it along: before you've said which one was you, it only lights up what's left of the week, and the second tap of two on the one you picked isn't one. (It's always here, and lets touches through when there's nothing to hurry: take away what a finger is resting on, and an iPhone loses the next tap.) */}
+      <View collapsable={false} pointerEvents={step > 2 || (ask && !step && lit >= days.length && !picked) ? "none" : "auto"} style={StyleSheet.absoluteFill}>
+        <Pressable
+          onPress={() => {
+            if (ask && !picked) setLit(days.length);
+            else if (Date.now() - pickedAt.current > DEAF_MS) upTo(3);
+          }}
+          accessible={false}
+          style={StyleSheet.absoluteFill}
+        />
+      </View>
       {step > 2 ? (
         <Rise still={still} style={StyleSheet.absoluteFill}>
           <BottomFade l={l} />
@@ -245,10 +262,7 @@ export function Week({
             <GlassButton title="FLY HOME" onPress={onHome} style={{ flex: 1.25 }} />
           </View>
         </Rise>
-      ) : ask && !step && lit >= days.length && !picked ? null : (
-        // (Before you've said which one was you, a tap only lights up what's left of the week.)
-        <Pressable onPress={() => (ask && !picked ? setLit(days.length) : upTo(3))} accessible={false} style={StyleSheet.absoluteFill} />
-      )}
+      ) : null}
       <Close l={l} label="Back to the start" onPress={onHome} />
     </View>
   );

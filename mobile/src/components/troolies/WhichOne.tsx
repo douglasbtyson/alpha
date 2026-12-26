@@ -4,6 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { capsSize, wordsSize } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
 import { FLIERS, calledAs, guessed, type FlierId, type Told } from "../../lib/troolies/week";
+import { useListening } from "./Act";
 import { Beams } from "./Beams";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
@@ -47,6 +48,7 @@ export function WhichOne({ told, ids, line, width, small, still, eyes, lookX, on
 }) {
   const loaded = useSciFi();
   const later = useLater();
+  const listening = useListening();
   const { gap, w, h, down, top } = line;
   const is = ids.indexOf(told.id);
   const [pick, setPick] = useState<number | null>(null);
@@ -66,7 +68,8 @@ export function WhichOne({ told, ids, line, width, small, still, eyes, lookX, on
   }, []);
 
   const choose = (i: number) => {
-    if (picked.current) return;
+    // (Not as they come up: that's the second tap of two on the page before.)
+    if (picked.current || !listening) return;
     picked.current = true;
     setPick(i);
     onPick();
@@ -82,7 +85,7 @@ export function WhichOne({ told, ids, line, width, small, still, eyes, lookX, on
       return;
     }
     lies.forEach((x, n) => {
-      glide(lookX, x - 1, 170, Easing.out(Easing.quad), SHOTS.at[n]! - 170).start();
+      later(() => glide(lookX, x - 1, 170, Easing.out(Easing.quad)).start(), SHOTS.at[n]! - 170);
       later(() => {
         setShot((all) => [...all, x]);
         feel.beam();

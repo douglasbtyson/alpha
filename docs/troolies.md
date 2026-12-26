@@ -1111,9 +1111,13 @@ with less room to spare), its emoji have no shape of their own, and it says noth
 view it came down on. Once that's gone, React Native 0.88 drops the rest of what the finger does, its lifting included, so
 whatever was holding it is never let go of, and the next tap, anywhere, does nothing. In a browser there's no trace of it. That's how
 two of them were found: RUSH AGAIN ignored its first tap after the time had run out, and a card flicked up by a thumb that lingered left the next
-stop dead. So what changes the screen as a finger comes down or moves, and not as it lifts, waits for the lift (`useOnceLifted` in
-`hand.ts`), and the robot's `--hold=250` plays with a finger that takes that long. It's worth knowing for the rest of the app, where a swipe
-across a review once folded it and froze (it may have been this; nobody has checked).
+stop dead. So what changes the screen as a finger comes down or moves, or by itself, and not as a finger lifts, waits for the lift:
+`useOnceLifted` in `hand.ts`, and `useMoveOn` for a timer, such as the one that brings the answer card. (A second and a half at most, and once: a
+thumb that only rests there doesn't hold up every stop.) A page-wide touch that hurries things on stays where it is and lets
+touches through, rather than coming and going. The robot plays with a finger that takes long to lift (`--hold=250`), with a thumb that comes
+down again between taps and rests (`--rest=1000`), and names what goes away by itself where something listens to a finger
+(`--tell=taken`). It's worth knowing for the rest of the app, where a swipe across a review once folded it and froze (it may have been
+this; nobody has checked).
 
 **What only an iPhone can say**, and hadn't been tried on one when this was written: how it feels in the
 hand (the flick, the haptics), how smoothly it runs, how loud the sounds are, and VoiceOver. One good sign

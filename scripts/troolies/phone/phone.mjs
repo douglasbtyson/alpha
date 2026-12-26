@@ -207,6 +207,7 @@ export async function iphone({ bundle, size = "393x852", insets, text = 1, wider
   let root = null;
   const make = (tag, name, rootTag, props, handle) => {
     const n = { tag, name, props: { ...props }, handle, kids: [], frame: null };
+    phone.onMake?.(n);
     return n;
   };
   const merged = (was, now) => {
@@ -393,9 +394,26 @@ export async function iphone({ bundle, size = "393x852", insets, text = 1, wider
   };
   let commits = 0;
   let rootHandle = null;
+  /** What a finger resting on the page would be on, at points all over it, where something would listen to it (`by`). */
+  const restable = () => {
+    const spots = [];
+    for (let i = 1; i < 8; i++)
+      for (let j = 1; j < 16; j++) {
+        const [x, y] = [(width * i) / 8, (height * j) / 16];
+        const n = at(x, y);
+        let by = n;
+        while (by && !by.handle?.memoizedProps?.onStartShouldSetResponder) by = by.parent;
+        if (by) spots.push({ x, y, n, by });
+      }
+    return spots;
+  };
+  let lifted = -Infinity; // (When the last finger was lifted.)
+
   const complete = (kids) => {
     commits++;
     const before = new Set(nodes.keys());
+    // (What's taken away as a finger lifts, or right after a tap, is what that finger asked for.)
+    const spots = phone.onTaken && root && !down.size && clock - lifted > 700 ? restable() : [];
     root = { tag: 1, name: "Root", props: {}, kids, frame: { x: 0, y: 0, width, height }, shown: true };
     const y = Yoga.Node.create(config);
     y.setWidth(width);
@@ -407,6 +425,8 @@ export async function iphone({ bundle, size = "393x852", insets, text = 1, wider
     for (const k of kids) placed(k, root);
     y.freeRecursive();
     for (const tag of before) if (!nodes.has(tag)) animated.delete(tag);
+    const gone = spots.filter(({ n }) => !nodes.has(n.tag));
+    if (gone.length) phone.onTaken(gone, clock - lifted);
     phone.onCommit?.();
   };
 
@@ -649,9 +669,26 @@ export async function iphone({ bundle, size = "393x852", insets, text = 1, wider
         tell(n, type, { ...mine[0], touches: left, changedTouches: ch, targetTouches: left.filter((t) => t.target === tag) }, /Move/.test(type) ? CONTINUOUS : DISCRETE);
       });
   };
+  // `phone.thumb`: how long a thumb rests on the page after each touch (ms), here and there, sooner or later, on whatever listens there but a button.
+  let rests = 0;
+  let resting = false;
+  const rest = () => {
+    if (!phone.thumb) return;
+    const nth = ++rests;
+    later(() => {
+      if (nth !== rests || down.size) return;
+      const spots = restable().filter(({ by }) => !by.props.accessibilityLabel && !/button/.test(by.props.accessibilityRole ?? ""));
+      if (!spots.length) return;
+      const { x, y } = spots[(nth * 7) % spots.length];
+      finger.down([{ x, y }]);
+      resting = true;
+      later(() => (nth === rests && resting ? finger.up() : undefined), phone.thumb);
+    }, 250 + ((nth * 430) % 2600));
+  };
   const finger = {
     /** `spots`: [{x, y, id}], fingers coming down at once. */
     down: (spots) => {
+      if (resting) finger.up();
       const ids = [];
       for (const { x, y, id = 1 } of spots) {
         const n = at(x, y);
@@ -677,6 +714,9 @@ export async function iphone({ bundle, size = "393x852", insets, text = 1, wider
       const under = [...down.values()].map(({ node: n }) => textOf(n) || n.props.accessibilityLabel || n.name).join(", ");
       if (ids.length) touches("topTouchEnd", ids);
       down.clear();
+      lifted = clock;
+      resting = false;
+      rest();
       if (holder) complain("error", `a finger that's never let go of: what it came down on (${under}) was taken away before it lifted, and on an iPhone the next tap is lost`);
       holder = null;
     },

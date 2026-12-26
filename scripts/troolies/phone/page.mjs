@@ -7,9 +7,13 @@
  *   --draw                          draws each screen, as the native side was given it (draw.mjs; that does need Playwright)
  *   --tell=words,taps,speak,work    says, for each screen: which texts are cut with "…"; which buttons are small or
  *                                   covered; what VoiceOver would read; how much is redrawn, and how much moves
+ *   --tell=taken                    says what goes away by itself where a finger may be resting, and how long after the
+ *                                   last tap: an iPhone never lets go of a finger that was on it
  *   --without=ExpoAudio,ExpoHaptics as on an iPhone whose build doesn't have those native parts yet
  *   --wider=1.05                    with every letter that much wider: how close to its edges is it?
  *   --hold=250                      with a finger that takes that long to lift after each tap (ms; 60 without it)
+ *   --rest=1000                     with a thumb that comes down again after each tap, somewhere on the page, and rests
+ *                                   there that long (ms)
  *
  * A line of text that an iPhone would leave out, or a word it would break in two, is always a problem, and so is a
  * finger whose view is taken away before it lifts: an iPhone never lets go of that one (components/troolies/hand.ts).
@@ -27,6 +31,15 @@ const hold = Number(option("hold") || 60);
 
 /** Its letters: the game's own, and for the iPhone's, which can't be had here, ones about as wide. */
 const LETTERS = "/usr/share/fonts/truetype/liberation/LiberationSans-";
+/** The components a view is in, the nearest first. */
+const madeBy = (n, most = 4) => {
+  const names = [];
+  for (let at = n.handle; at && names.length < most; at = at.return) {
+    const name = typeof at.type === "function" ? at.type.displayName || at.type.name : "";
+    if (name && !/^(Animated|Pressable|View|Text|ScrollView)/.test(name) && name !== names[names.length - 1]) names.push(name);
+  }
+  return names.join(" in ");
+};
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "../../../mobile");
 const fonts = { regular: `${LETTERS}Regular.ttf`, bold: `${LETTERS}Bold.ttf`, Orbitron_700Bold: join(app, "node_modules/@expo-google-fonts/orbitron/700Bold/Orbitron_700Bold.ttf") };
 const flat = (s) => s.replace(/\u2060/g, "").replace(/\s+/g, " ").trim();
@@ -129,6 +142,22 @@ const pageOf = (options, scripts) => {
         log: say,
         missing: option("without").split(",").filter(Boolean),
       });
+      phone.thumb = Number(option("rest") || 0);
+      if (tell.includes("taken")) {
+        // (By the time something is taken away, it no longer knows what it was in.)
+        const made = new Map();
+        phone.onMake = (n) => made.set(n.tag, madeBy(n));
+        phone.onTaken = (gone, after) => {
+          const by = new Map();
+          for (const g of gone) by.set(g.by.tag, [...(by.get(g.by.tag) ?? []), g]);
+          for (const all of by.values()) {
+            const { by: n, n: under } = all[0];
+            const b = phone.boxOf(n);
+            const words = (n.props.accessibilityLabel ?? phone.textOf(n)).replace(/\s+/g, " ").slice(0, 40);
+            console.log(`TAKEN ${made.get(under.tag)}${words ? ` “${words}”` : ""} (${b.width.toFixed(0)}×${b.height.toFixed(0)}, ${all.length} points) ${after.toFixed(0)} ms after the last tap`);
+          }
+        };
+      }
       await phone.start();
       await phone.wait(500);
     },

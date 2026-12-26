@@ -14,6 +14,7 @@ import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
+import { useOnceLifted } from "./hand";
 import { GOLD, GOLD_SIDE, INK, KIND_COLOR, LIE, LOST, MAX_TEXT, N, WON, glassOf, sciFi, zeros } from "./look";
 import { Head } from "./Head";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
@@ -45,6 +46,7 @@ type Beat = "bend" | "read" | "caught" | "works" | "bought";
  */
 export function BendRound({ story, l, still, hint, last, locked, onLock, gone, onAnswer, onShake, onDone }: RoundProps<Bend>) {
   const later = useLater();
+  const onceLifted = useOnceLifted();
   const { parts } = story;
   const works = slipOf(parts);
   const [start] = useState(() => toldSoFar(parts, locked));
@@ -193,7 +195,7 @@ export function BendRound({ story, l, still, hint, last, locked, onLock, gone, o
     if (ok) {
       feel.burst();
       later(() => feel.right(out.times), 200);
-      return after(SHOWN.bought, () => setTold(true));
+      return after(SHOWN.bought, () => onceLifted(() => setTold(true)));
     }
     feel.wrong();
     after(SHOWN.caught, () => {
@@ -202,7 +204,7 @@ export function BendRound({ story, l, still, hint, last, locked, onLock, gone, o
       setBeat("works");
       feel.tick();
       announce(`${parts[works]!.fib} would have worked. ${SLIPS[parts[works]!.slip!].nobody}`);
-      after(SHOWN.works, () => setTold(true));
+      after(SHOWN.works, () => onceLifted(() => setTold(true)));
     });
   };
 

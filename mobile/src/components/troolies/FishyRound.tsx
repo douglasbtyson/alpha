@@ -12,6 +12,7 @@ import type { Fishy, Post } from "../../lib/troolies/types";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { Pane } from "./Glass";
+import { useMoveOn } from "./hand";
 import { GOLD, KIND_COLOR, LOST, MAX_TEXT, N, OO, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useLater, useRolling } from "./motion";
 import { Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
@@ -42,6 +43,7 @@ type Stand = "wait" | "caught" | "fine" | "missed";
  */
 export function FishyRound({ story, l, still, hint, last, locked, onLock, onAnswer, onShake, onDone }: RoundProps<Fishy>) {
   const later = useLater();
+  const moveOn = useMoveOn();
   const { post } = story;
   const bits = bitsOf(post);
   const loaded = useSciFi();
@@ -138,7 +140,7 @@ export function FishyRound({ story, l, still, hint, last, locked, onLock, onAnsw
         still ? 60 : SHOWN.gone,
       );
     }
-    later(() => setTold(true), ok ? SHOWN.caught : SHOWN.away);
+    moveOn(() => setTold(true), ok ? SHOWN.caught : SHOWN.away);
   };
 
   if (told && done) {

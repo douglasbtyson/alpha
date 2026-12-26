@@ -14,6 +14,7 @@ import { Burst } from "./Burst";
 import { Campfire } from "./Campfire";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
+import { useMoveOn } from "./hand";
 import { Head } from "./Head";
 import { GOLD, KIND_COLOR, LIE, LOST, MAX_TEXT, N, OO, TROO, glassOf, useGrown } from "./look";
 import { bounce, from01, glide, useArrive, useLater } from "./motion";
@@ -53,6 +54,7 @@ type Stand = "now" | "heard" | "so" | "caught" | "wolf" | "by";
  */
 export function TaleRound({ story, l, still, last, locked, onLock, gone, onAnswer, onShake, onDone }: RoundProps<Tale>) {
   const later = useLater();
+  const moveOn = useMoveOn();
   const [kept, setKept] = useState<readonly number[]>(locked);
   // (Two taps can come faster than the screen is drawn: this is what they go by.)
   const now = useRef(kept);
@@ -60,6 +62,7 @@ export function TaleRound({ story, l, still, last, locked, onLock, gone, onAnswe
   /** Oo's answer to a call, while it's up: the next line waits for it. */
   const [reply, setReply] = useState<{ i: number; lie: boolean } | null>(null);
   const replying = useRef<number | null>(null);
+  const repliedAt = useRef(0);
   /** Which line has been told to its last word, and which one Oo was hurried on with (0 is how it opens). */
   const [told, setTold] = useState(-1);
   const [hurried, setHurried] = useState(-1);
@@ -102,7 +105,7 @@ export function TaleRound({ story, l, still, last, locked, onLock, gone, onAnswe
       onShake();
       if (!still) glide(flare, -1, 500).start();
     }
-    later(() => setCard(true), end.ok ? SHOWN.won : SHOWN.lost);
+    moveOn(() => setCard(true), end.ok ? SHOWN.won : SHOWN.lost);
   };
   /** It's told: each line that was let go on turns out to be so, or not, one after another; and then come those there was nothing left to ask about. */
   const roll = () => {
@@ -148,6 +151,7 @@ export function TaleRound({ story, l, still, last, locked, onLock, gone, onAnswe
     const lie = story.bent.includes(i);
     const says = story.lines[i]!.says;
     replying.current = i;
+    repliedAt.current = Date.now();
     setReply({ i, lie });
     announce(`${lie ? `That was a lie. ${commas(won)} points.` : "That one’s so."} ${says}`);
     if (lie) {
@@ -217,6 +221,15 @@ export function TaleRound({ story, l, still, last, locked, onLock, gone, onAnswe
         : { text: how.by.length > 1 ? "TWO GOT BY YOU" : "ONE GOT BY YOU", under: "And I kept a straight face.", color: LOST }
     : { text: "TALL TALE", under: soFar(how), color: COLOR };
   const row = { position: "absolute", left: spots.left + 2, width: spots.width - 4, top: l.next.y } as const;
+  /** What a touch hurries on: the rest of the line at once, past what Oo has to say, or to the card (these two once it can't have been meant for the button that was there). */
+  const hurry =
+    telling && !asking
+      ? () => setHurried(kept.length)
+      : reply
+        ? () => (Date.now() - repliedAt.current > REPLY.touch ? goOn(reply.i) : undefined)
+        : done
+          ? () => (Date.now() - hitAt.current > SHOWN.touch ? setCard(true) : undefined)
+          : null;
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -252,14 +265,10 @@ export function TaleRound({ story, l, still, last, locked, onLock, gone, onAnswe
         </View>
       )}
 
-      {/* A touch anywhere hurries it on: the rest of the line at once, past what Oo has to say, or to the card. */}
-      {telling && !asking ? (
-        <Pressable accessible={false} onPress={() => setHurried(kept.length)} style={StyleSheet.absoluteFill} />
-      ) : reply ? (
-        <Hurry key={`hurry${reply.i}`} wait={REPLY.touch} onPress={() => goOn(reply.i)} />
-      ) : done ? (
-        <Pressable accessible={false} onPress={() => (Date.now() - hitAt.current > SHOWN.touch ? setCard(true) : undefined)} style={StyleSheet.absoluteFill} />
-      ) : null}
+      {/* A touch anywhere hurries it on. (Always there, and out of the way of the buttons when there's nothing to hurry: a thumb that rests on it stays on something.) */}
+      <View collapsable={false} pointerEvents={hurry ? "auto" : "none"} style={StyleSheet.absoluteFill}>
+        <Pressable accessible={false} onPress={() => hurry?.()} style={StyleSheet.absoluteFill} />
+      </View>
     </View>
   );
 }
@@ -287,12 +296,6 @@ function Rules({ small, side }: { small: boolean; side: number }) {
       </Text>
     </View>
   );
-}
-
-/** A touch anywhere, once it can't have been meant for the button that was there. */
-function Hurry({ wait, onPress }: { wait: number; onPress(): void }) {
-  const from = useRef(Date.now()).current;
-  return <Pressable accessible={false} onPress={() => (Date.now() - from > wait ? onPress() : undefined)} style={StyleSheet.absoluteFill} />;
 }
 
 /**

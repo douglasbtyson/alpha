@@ -14,6 +14,7 @@ import { Burst } from "./Burst";
 import { Band, Called, Flag, HINT_TEXT, Lit, NUDGE, Needle, Nudge, RULER, Shut, Verdict, askStyles, callMs, useDial } from "./Dial";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
+import { useMoveOn } from "./hand";
 import { GOLD, KIND_COLOR, LOST, MAX_TEXT, N, WON, sciFi, zeros } from "./look";
 import { bounce, from01, glide, useArrive, useLater } from "./motion";
 import { Reveal } from "./Reveal";
@@ -31,6 +32,7 @@ import { seedOfId, type RoundProps } from "./round";
 export function WarpRound({ story, l, still, hint, last, locked, onLock, gone, onAnswer, onShake, onDone }: RoundProps<Warp>) {
   const loaded = useSciFi();
   const later = useLater();
+  const moveOn = useMoveOn();
   const { from, to } = story;
   const span = to - from;
   const per = pointsPerYear(from, to);
@@ -168,7 +170,7 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, gone, o
           onShake();
         } else if (close) feel.right(o.times);
         else feel.wrong();
-        later(() => setPhase("told"), 1300);
+        moveOn(() => setPhase("told"), 1300);
       },
       ms + (still ? 0 : 280),
     );

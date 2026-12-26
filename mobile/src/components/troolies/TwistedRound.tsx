@@ -11,6 +11,7 @@ import type { Twisted, Wheel } from "../../lib/troolies/types";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
+import { useOnceLifted } from "./hand";
 import { Head } from "./Head";
 import { GOLD, GOLD_SIDE, INK, KIND_COLOR, LIE, LOST, N, WON, ball, burnt, glassOf } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useGoOn, useLater } from "./motion";
@@ -54,6 +55,7 @@ function countSaid(right: number, nth: number): Said {
  */
 export function TwistedRound({ story, l, still, hint, last, planet, heard, locked, onLock, gone, onAnswer, onShake, onDone }: RoundProps<Twisted>) {
   const later = useLater();
+  const onceLifted = useOnceLifted();
   const { after, touched } = useGoOn();
   const { parts, wheels } = story;
   const spots = useMemo(() => lockSpots(l), [l]);
@@ -166,10 +168,11 @@ export function TwistedRound({ story, l, still, hint, last, planet, heard, locke
   };
   /** Its answer card is up: nothing more happens to the lock. */
   const card = useRef(false);
-  const toCard = () => {
-    card.current = true;
-    setTold(true);
-  };
+  const toCard = () =>
+    onceLifted(() => {
+      card.current = true;
+      setTold(true);
+    });
   const settle = (now: Try, ok: boolean, nth: number) => {
     if (gone()) return;
     const out = onAnswer(ok, ok ? twistedPoints(nth) : 0, { x: l.cx, y: Math.min(boardTop + TRIES * spots.row + 26, l.next.y + 20) }, nth);

@@ -10,6 +10,7 @@ import { Beams } from "./Beams";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { Pane } from "./Glass";
+import { useMoveOn } from "./hand";
 import { GOLD, GOLD_SIDE, INK, KIND_COLOR, LIE, N, TROO, glassOf } from "./look";
 import { Head } from "./Head";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
@@ -33,6 +34,7 @@ const COLOR = KIND_COLOR.fib;
  */
 export function FibRound({ story, l, still, hint, last, locked, onLock, onAnswer, onShake, onDone }: RoundProps<Fib>) {
   const later = useLater();
+  const moveOn = useMoveOn();
   const { parts } = story;
   const fib = parts.findIndex((p) => p.fib !== undefined);
   /** The first tap, once it has hit a true bit; the one Oo is firing at now; and how it came out. */
@@ -126,7 +128,7 @@ export function FibRound({ story, l, still, hint, last, locked, onLock, onAnswer
       }
     } else feel.wrong();
     setDone({ ok, tap, at, out });
-    later(() => setTold(true), ok ? SHOWN.right : SHOWN.wrong);
+    moveOn(() => setTold(true), ok ? SHOWN.right : SHOWN.wrong);
   };
 
   if (told && done) {
