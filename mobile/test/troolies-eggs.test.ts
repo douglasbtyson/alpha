@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EGG_FOR, planetOf, routeOf } from "../src/lib/troolies/days";
 import { BUILT_IN, storiesOf, storyOf } from "../src/lib/troolies/deck";
 import { capital, gapOf, sidesOf, toldBy } from "../src/lib/troolies/eggs";
-import { AHEAD, EGGS_FROM, FIB_FROM, FIRST_DAY, comingUp, dailyFlight, dayAfter, daysBetween, firstFlight, freeFlight, gently, inPlayOrder, inSeason, justTold, known, monthOf, spoils, steered, type Met } from "../src/lib/troolies/flight";
+import { AHEAD, EGGS_APART, EGGS_FROM, FIB_FROM, FIRST_DAY, comingUp, dailyFlight, dayAfter, daysBetween, firstFlight, freeFlight, gently, inPlayOrder, inSeason, justTold, known, monthOf, spoils, steered, thingsIn, type Met } from "../src/lib/troolies/flight";
 import { SCORE, answer, canAsk, canStar, lockIn, startRun } from "../src/lib/troolies/game";
 import { EMPTY, afterStop, gridOf, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
 import { answerText, askText, dareOf } from "../src/lib/troolies/share";
@@ -80,6 +80,21 @@ describe("where Chicken or Egg flies", () => {
       for (const t of flown.slice(i + 1, i + 7)) if ([t.first.name, t.then.name].some((n) => n === s.first.name || n === s.then.name)) close.push(`${s.id}, ${t.id}`);
     });
     expect(close).toEqual([]);
+  });
+  it("never about anything another one was about in the ten days before, however long you've been flying", () => {
+    // (The first selfie, and the first one on a spacewalk: two answers alike, whatever they're called.)
+    expect(thingsIn(eggs.find((s) => s.id === "selfie-or-squid")!)).toContain("selfie");
+    const met: Record<string, Met> = {};
+    const seen: { d: string; s: Eggs }[] = [];
+    for (let i = 0, d = FIRST_DAY; i < 400; i++, d = dayAfter(d)) {
+      const f = known(dailyFlight(BUILT_IN, d, null, met), i);
+      for (const s of f) met[s.id] = s.kind === "tale" ? { ...met[s.id]!, tale: d } : { ...met[s.id], n: (met[s.id]?.n ?? 0) + 1, ok: met[s.id]?.ok ?? 0, last: d };
+      const s = f.find(isEggs);
+      if (s) seen.push({ d, s });
+    }
+    expect(seen.length).toBeGreaterThan(380);
+    const again = seen.flatMap(({ d, s }, i) => seen.slice(Math.max(0, i - EGGS_APART), i).filter((x) => daysBetween(x.d, d) < EGGS_APART && thingsIn(x.s).some((t) => thingsIn(s).includes(t))).map((x) => `${x.s.id} ${x.d}, ${s.id} ${d}`));
+    expect(again).toEqual([]);
   });
   it("never near a story that tells one of its years, the first time through", () => {
     const near: string[] = [];

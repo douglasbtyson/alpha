@@ -11,9 +11,9 @@ import { toldBy } from "./eggs";
 import { asBend } from "./bend";
 import { asFib, fibsOf } from "./fib";
 import { postsOf } from "./fishy";
-import { asTale, twistOf } from "./tale";
+import { asTale, liesIn, twistOf } from "./tale";
 import { TOPIC_IDS } from "./tricks";
-import type { Boss, BossStep, Claim, Deck, StopKind, Story, Topic, Trick, Trio } from "./types";
+import type { Boss, BossStep, Claim, Deck, Eggs, StopKind, Story, Topic, Trick, Trio } from "./types";
 
 /** The day of the first flight: Christmas Eve 2026. */
 export const FIRST_DAY = "2026-12-24";
@@ -300,6 +300,13 @@ const SEASON: Record<StopKind, (n: number) => boolean> = {
 export const TALE_APART = 10;
 const TALE_AGAIN = 45;
 
+/** How many days go by before a Chicken or Egg is about something again that another one was about. */
+export const EGGS_APART = 10;
+/** What's in more than one kind of story: the first selfie and the first one in space, say. */
+const KINDS_OF = /selfie|marathon|pigeon|bread/gi;
+/** What a Chicken or Egg is about: the stories its two things are from, or what they're called. */
+export const thingsIn = (s: Eggs): string[] => [s.first, s.then].flatMap(({ of, name }) => [of ?? name, ...(name.toLowerCase().match(KINDS_OF) ?? [])]);
+
 /** Christmas Eve and Christmas Day, when every kind of stop has one for the season. */
 const isChristmas = (day: string) => day.endsWith("-12-24") || day.endsWith("-12-25");
 
@@ -319,7 +326,8 @@ const isChristmas = (day: string) => day.endsWith("-12-24") || day.endsWith("-12
  * have a story of their own (calendar.ts): it opens the day's Troo or Lies, or is its Pop the Lie or its last
  * Big One, unless you had it in the two weeks before; it waits for its day, so the day's flights don't use it up.
  * And on three planets Oo tells a Tall Tale (`TALE_ON`): of a Big One you've met, though not in the last days,
- * nor one that's coming up again in the next; the ones it hasn't told you yet first.
+ * nor one that's coming up again in the next; the ones it hasn't told you yet first. A Chicken or Egg isn't
+ * about anything that one of the last days' was about (`EGGS_APART`).
  */
 export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims" | "trios" | "bosses"> | null, met: Record<string, Met | undefined> = {}): Story[] {
   const n = flightNumber(day) - 1;
@@ -401,7 +409,9 @@ export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims"
   const others = [...stories, ...turn(postsOf(deck), "fishy", undefined, apartFrom(stories))];
   const guesses = turn(deck.guesses, "guess", undefined, apartFrom(others));
   // (Nothing stands in for the day's own story.)
-  const eggs = its && its.kind === EGG_FOR[planet] ? [] : turn(deck.eggs, "eggs", undefined, apartFrom([...others, ...guesses]));
+  const lately = new Set(deck.eggs.filter((s) => met[s.id] && met[s.id]!.last < day && daysBetween(met[s.id]!.last, day) < EGGS_APART).flatMap(thingsIn));
+  const clear = apartFrom([...others, ...guesses]);
+  const eggs = its && its.kind === EGG_FOR[planet] ? [] : turn(deck.eggs, "eggs", undefined, (s) => clear(s) && !thingsIn(s).some((x) => lately.has(x)));
   /** What Oo tells by the fire. */
   const tales = (): Story[] => {
     const at = dealer(deck.bosses.filter((s) => !s.months), "boss");
@@ -413,8 +423,9 @@ export function dailyFlight(deck: Deck, day: string, fresh?: Pick<Deck, "claims"
       .filter((s) => s.tale && met[s.id] && long(met[s.id]!.last, TALE_APART) && long(met[s.id]!.tale, TALE_AGAIN) && !coming.has(s.id) && !waits(s) && !told(s) && apart(s))
       .map((s) => ({ s, last: `${met[s.id]!.tale ?? ""} ${met[s.id]!.last}` }))
       .sort((a, b) => (a.last < b.last ? -1 : a.last > b.last ? 1 : 0));
-    const first = !Object.values(met).some((m) => m?.tale);
-    const tale = best && asTale(best.s, twistOf(seeded(seedOf(`${day}:${best.s.id}`)), first));
+    const had = Object.values(met).filter((m) => m?.tale && m.tale < day).length;
+    const lies = liesIn(had, stopsBefore(n, "tale"), (fortnight) => seeded(seedOf(`tales:${fortnight}`))());
+    const tale = best && asTale(best.s, twistOf(lies, seeded(seedOf(`${day}:${best.s.id}`))));
     return tale ? [tale] : [];
   };
   return routed(

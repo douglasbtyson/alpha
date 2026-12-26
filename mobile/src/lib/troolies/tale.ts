@@ -9,6 +9,9 @@ import { bent, mended, partsOf } from "./fib";
 import { linesAt, type Layout } from "./layout";
 import type { Boss, Tale } from "./types";
 
+/** The most lies there are in one: caught this many, there's nothing left to doubt, and the rest of it is told as it is. */
+export const LIES = 2;
+
 /** This many of its true lines called a lie, and Oo has had enough: it won't tell the rest, and the tale is lost, whatever else you caught. */
 export const WOLVES = 2;
 
@@ -23,12 +26,22 @@ export const bendable = (s: Pick<Boss, "tale">): number[] => (s.tale?.lines ?? [
 export type Twist = 0 | 1 | 2 | 3;
 export const isTwist = (n: number): n is Twist => Number.isInteger(n) && n >= 0 && n <= 3;
 
-/** One time in five there's no lie in it at all, so there's something to lose by doubting; about one in three has two. `first`: somebody's very first tale has one, and only one, so what the game is about happens in it. */
-export function twistOf(rand: () => number, first: boolean): Twist {
-  const r = rand();
-  if (first) return r < 0.5 ? 1 : 2;
-  return r < 0.2 ? 0 : r < 0.44 ? 1 : r < 0.68 ? 2 : 3;
+/** Two weeks' tales, six of them, by how many lies each has: one has none, so there's something to lose by doubting, three have one and two have two. None begins or ends on the same number twice, so it's never the same three times running, whichever comes after which. */
+const FORTNIGHTS = ["121021", "210121", "102121", "121102", "201121", "120112", "021121"];
+
+/**
+ * How many lies there are in a tale. Somebody's very first (`told`: how many they've had) has one, so what
+ * the game is about happens in it; and their second has none, or nobody believes Oo that it may. From
+ * then on it goes by the calendar: `nth`, how many there have been since the first day; `rand`, for every two weeks its own.
+ */
+export function liesIn(told: number, nth: number, rand: (fortnight: number) => number): number {
+  if (told < 2) return 1 - told;
+  const two = Math.floor(nth / 6);
+  return Number(FORTNIGHTS[Math.floor(rand(two) * FORTNIGHTS.length)]![nth % 6]);
 }
+
+/** Which of its two lines that can be bent are, for so many lies: `rand` picks one. */
+export const twistOf = (lies: number, rand: () => number): Twist => (lies === 0 ? 0 : lies === LIES ? 3 : rand() < 0.5 ? 1 : 2);
 
 /** A Big One's story as a Tall Tale, or null when it has none. */
 export function asTale(s: Boss, twist: Twist): Tale | null {
@@ -53,7 +66,7 @@ export interface Listened {
   wolf: readonly number[];
   /** The lies that were let go by. */
   by: readonly number[];
-  /** Whether it's done: told to its end, or Oo stopped telling it. And then whether it's won: no lie got by, and hardly a true line was doubted. */
+  /** Whether there's nothing left to answer: it's told to its end, both its lies are out, or Oo stopped telling it. And then whether it's won: no lie got by, and hardly a true line was doubted. */
   over: boolean;
   ok: boolean;
 }
@@ -62,7 +75,7 @@ export function listened({ lines, bent }: Pick<Tale, "lines" | "bent">, kept: re
   const calls = kept.slice(1, 1 + lines.length).map((n) => n === CALLED);
   const where = (called: boolean, lie: boolean) => calls.flatMap((c, i) => (c === called && bent.includes(i) === lie ? [i] : []));
   const [caught, wolf, by] = [where(true, true), where(true, false), where(false, true)];
-  const over = calls.length === lines.length || wolf.length >= WOLVES;
+  const over = calls.length === lines.length || caught.length === LIES || wolf.length >= WOLVES;
   return { begun: kept.length > 0, answered: calls.length, caught, wolf, by, over, ok: over && !by.length && wolf.length < WOLVES };
 }
 

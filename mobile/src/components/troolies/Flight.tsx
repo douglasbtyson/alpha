@@ -5,7 +5,7 @@ import { withAlpha } from "../../lib/glass";
 import { tagOn } from "../../lib/troolies/calendar";
 import { ruleAt } from "../../lib/troolies/days";
 import { answeredOn, isRematch, lastTime } from "../../lib/troolies/flight";
-import { SCORE, SPHERES, afterAnswer, answer, ask, blown, boom, canAsk, canStar, darkness, homeUnused, isDark, isStarred, landed, lastStar, lockIn, multiplier, relightAfter, spheresLit, starWas, starWorth, tipOn, warpAlmost, willAsk, withStar, type Outcome, type Run } from "../../lib/troolies/game";
+import { SCORE, SPHERES, afterAnswer, almost, answer, ask, blown, boom, canAsk, canStar, darkness, earn, homeUnused, isDark, isStarred, landed, lastStar, lockIn, multiplier, relightAfter, spheresLit, starWas, starWorth, tipOn, willAsk, withStar, type Outcome, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { nextOf, voiceOf } from "../../lib/troolies/lines";
 import { newLooks } from "../../lib/troolies/looks";
@@ -62,7 +62,7 @@ function noteOn(o: Outcome, early: boolean): Omit<Note, "n"> | null {
   if (o.lost !== null && lit === 0) {
     if (settled && end) return { text: "LIGHTS OUT! Brace yourself.", good: false };
     if (boss && !settled) return { text: end ? "LIGHTS OUT! Crack it, or you crash." : "LIGHTS OUT! Crack it to get one back.", good: false };
-    return { text: `LIGHTS OUT! ${moon ? `${need} and one’s back.` : `${need}, or you crash.`}`, good: false };
+    return { text: `LIGHTS OUT! ${moon ? "Get one right to light one." : `${need}, or you crash.`}`, good: false };
   }
   if (o.relit !== null && lit === 1) return { text: moon && o.run.marks.every((m) => !m.ok) ? "Let there be light!" : "Lights back on. Nice flying.", good: true };
   if (!early || (settled && end)) return null;
@@ -213,10 +213,14 @@ export function Flight({
         // (Kept at once, or leaving and coming back would be a way to be told for nothing.)
         onKeep(live.current, null, null);
       },
-      onLock: (n: number) => {
-        if (past.current) return;
-        keep(lockIn(live.current, n));
+      onLock: (n: number, pays?: { worth: number; at: Spot }) => {
+        if (past.current) return 0;
+        const locked = lockIn(live.current, n);
+        const won = pays ? earn(locked, pays.worth) : null;
+        if (pays && won) flyPoints(pays.at, { points: won.points, times: won.times, also: [] });
+        keep(won?.run ?? locked);
         onKeep(live.current, null, null);
+        return won?.points ?? 0;
       },
       gone: () => left.current !== null,
       tip: whispered(live.current),
@@ -227,8 +231,7 @@ export function Flight({
       knows: knownTricks(),
       onAnswer: (ok: boolean, worth: number, at: Spot, off?: number) => {
         wasDark.current = isDark(live.current);
-        const s = live.current.stops[live.current.at];
-        const out = answer(live.current, ok, worth, s?.kind === "warp" && off !== undefined && warpAlmost(off, s.to - s.from));
+        const out = answer(live.current, ok, worth, almost(live.current, off));
         keep(out.run);
         if (out.held !== null) setHeld({ n: ++flown.current, i: out.held });
         const star = starWorth(live.current);
@@ -240,7 +243,8 @@ export function Flight({
         else if (unused) say({ text: unused, good: true });
         // (Whatever was still up there makes room for the points on their way to the score.)
         else setNote(null);
-        return out;
+        // (What it had paid before it was over is on its card, too.)
+        return { ...out, points: out.points + out.run.earned };
       },
       onBoom: (at: Spot) => {
         // Thrown without the last question, it's the throw that settles it.
@@ -374,7 +378,8 @@ export function Points({ points, times, also = [], x, y, to, still }: { points: 
         transform: still
           ? []
           : [
-              { translateX: t.interpolate({ inputRange: [0, off, 1], outputRange: [0, 0, to.x - x] }) },
+              // (In a bow, off to the side first: straight across, they'd hide what's being read.)
+              { translateX: t.interpolate({ inputRange: [0, off, off + (1 - off) * 0.6, 1], outputRange: [0, 0, (to.x - x) * 0.92, to.x - x] }) },
               { translateY: t.interpolate({ inputRange: [0, off, 1], outputRange: [6, -26, to.y - y] }) },
               { scale: t.interpolate({ inputRange: [0, 0.16, off, 1], outputRange: [0.3, more ? 1.25 : big ? 1.45 : 1.2, 1, 0.42] }) },
             ],

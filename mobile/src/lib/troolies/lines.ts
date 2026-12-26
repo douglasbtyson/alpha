@@ -126,7 +126,7 @@ export const LINES = {
   twice: ["All three. Both rounds are yours.", "All three. Same planet, same winner.", "All three. You were listening!", "All three. It came back for nothing."],
   wonBack: ["All three. It doesn’t get away twice.", "All three. Now that’s a comeback.", "All three. It never saw you coming."],
   sure: ["Took the sure thing. Boom.", "No need to be greedy. Boom.", "A bomb in the hand. Boom."],
-  dud: ["The bomb was a dud. Two right still pay", "The bomb fizzled out. Two right still pay", "Pfft went the bomb. Two right still pay"],
+  dud: ["A dud! But the two you got right pay", "The bomb fizzled. The two you got right pay", "Pfft. But the two you got right pay"],
   loose: ["It got away. Its true story didn’t.", "It’s out there. But now you know its story.", "Gone. It left its true story behind."],
   saved: ["Down to your last throw. What a save.", "One chance left, and you took it."],
   late: ["Cracked it at the last second.", "Made it wait. Cracked it anyway."],

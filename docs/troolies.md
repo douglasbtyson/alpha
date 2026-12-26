@@ -58,7 +58,7 @@ flight are one too many, though, so a third flight with a post aboard keeps its 
 | **Ballpark** | "How many KitKats got stolen?" A number on a dial of tens, hundreds, thousands and millions, with that many of the thing piling up in the sky as you turn it. Half to double counts, and there are two shots: after the first, it's HIGHER! or LOWER!. |
 | **Chicken or Egg** | Two glass eggs, each with a thing in it: the Oreo and sliced bread. Tap the one that came first. Both shake, the older one hatches with its year, then the other. |
 | **Smells Fishy** | A social media post, made up by the game, that spreads a rumor people really shared. Three bits of it give it away: tap them, and out of each jumps a fish. A bit that's fine only says so, and the post gets shared some more; three of those, and it's everywhere. |
-| **Tall Tale** | A fire out in space, with Oo behind it, retelling a Big One you've met: four lines, one after another, with a lie in one of them, or in two, or in none. After each it's LIAR! or GO ON…, and there's no going back to a line. A lie that got by only comes out at the end; doubt two true ones, and Oo won't tell the rest. |
+| **Tall Tale** | A fire out in space, with Oo behind it, retelling a Big One you've met: four lines, one after another, with a lie in one of them, or in two, or in none. After each it's LIAR! or GO ON…, and there's no going back to a line. A lie pays the moment it's caught, and with both out the rest just comes. One that got by only comes out at the end; doubt two true ones, and Oo won't tell the rest. |
 | **The Big One** | Always last: a fight with a planet that's hiding a famous misunderstood story, over up to three questions. Throw the bubble at one of two glass targets; every right answer cracks the planet. |
 
 **The Big One is a dare** (`bombPays` in `game.ts`). The first two right, and you hold the **truth bomb**, beside
@@ -159,10 +159,15 @@ what you've learned here: it's of a Big One you've met, and it's what a friend d
 him, gets a no, and makes a copy out of concrete." Plaster, wasn't it?
 - **It's told, not shown**: a line at a time comes up out of the flames, and the words come one after another, with a
   breath at each comma. A touch anywhere hurries it on. LIAR! and GO ON… sleep until the last word.
-- **There may be no lie at all** (one time in five), or two (about one in three), so doubting costs something: 50 points for
-  the first true line you call a lie, and the whole tale for the second, "NO MORE STORY". What Oo says to a call is a joke of
-  its own for each line, one for when it's so and one for when it's caught. Somebody's very first tale always has exactly one lie
-  (`twistOf`): that's what the game is, so it had better happen.
+- **There may be no lie at all**, or two, so doubting costs something: 50 points for the first true line you call a lie, and the
+  whole tale for the second, "NO MORE STORY". What Oo says to a call is a joke of its own for each line, one for when it's so and
+  one for when it's caught. Somebody's very first tale has exactly one lie, because that's what the game is, and their second has none,
+  or nobody believes the "or none". From then on, of every six tales one has none, three have one and two have two, never the same
+  three times running (`liesIn`).
+- **A lie pays as it burns** (100, times the streak: `earn` in `game.ts`), whatever gets by you later; the end pays another 100, or
+  200 when there was nothing to catch. So what's at stake shows, and "That's one. There might be another" is a real question. With one
+  of two caught and no true line doubted, the light only flickers (`almost`). Once both are out there's nothing left to ask, so the
+  rest of it just comes (`LIES`).
 - **Nothing is given away before its end**: a line that's let go only dims, Oo keeps a straight face, and the letters are the
   same size however it's told. Then every line gets its mark, one by one, and a lie that got by burns up, with the truth in its place.
 - **It's another telling of the Big One**, kept as `chess-robot@2`: the number says which lines were bent. How you did says nothing about the
@@ -174,7 +179,9 @@ him, gets a no, and makes a copy out of concrete." Plaster, wasn't it?
 - **To write one** (`tale` on its Big One in `deck.json`; the one for Christmas has none): `opens`, always true, 90 letters at most; four lines of 86 at
   most, two of them with a bit in brackets, `[the lie|what's so]`; and what Oo says, 44 at most, when it's doubted and so (`so`),
   and when it's caught (`caught`). The lie has to be false beyond arguing, sound no odder than the truth, and not be ruled out by any other
-  line; and every other line has to be so to the letter, because somebody will call it. Its punch line and its story are its own.
+  line; and every other line has to be so to the letter, because somebody will call it. It also has to be something a person remembers, or
+  half remembers: which animal, who did it, how it ended. A changed number or date is a coin flip, and nobody enjoys losing one. Its
+  punch line and its story are its own.
 
 **Smells Fishy takes a sharp eye, not a good memory** (`fishy.ts`, `posts.json`, `FishyRound.tsx`, `PostPicture.tsx`).
 "This February has FOUR of every day. Once in 823 years!", says Fun Fact Fairy, and you're to send it to 8 friends for
@@ -552,7 +559,8 @@ and it's the one thing here most worth trying on a real iPhone.
 ## Scoring
 
 - Troo or Lie: 100. Chicken or Egg: 100. Pop the Lie: 200. Fix the Fib and Your Turn to Lie: 200, or 100 on the second try. Smells
-  Fishy: 200, less 50 for each wrong tap. Tall Tale: 200, or 150 with one true line called a lie. Time Warp: up to
+  Fishy: 200, less 50 for each wrong tap. Tall Tale: 100 for each lie as it's caught, and
+  100 more at the end, or 200 when there was none; 50 less with one true line called a lie. Time Warp: up to
   300 by closeness, 500 for the exact year. Ballpark: up to 300 by closeness and 500 on the nose (within a tenth), half
   on the second shot. The Big One: 150 a question, plus the bomb: 900 for all three, 600 thrown before the last one, or
   300 on the last chance.
@@ -1143,6 +1151,12 @@ that said a bit more than the texts do (a whole strip that gets six minutes of d
 another line away ("Nobody was listening", and then some get scared), and an invented date for a real 15-year-old, which was in poor
 taste. About sixty lines were changed. The best lies turned out to be the Big One's own made-up answers, back as if they'd been so ("at
 the bottom of a lake"): a memory does that by itself.
+
+**Somebody in their third week** (46, runs a bakery, plays a daily word puzzle) flew three days with a Tall Tale each: 8, 7 and 9 out of 10, and
+8, 7 and 9 for the campfire itself. Catching both lies was "the best feeling in the game", and it's what would have them opening it in week
+five: "the campfire pays me for having paid attention." Their one wish was that each lie pay the moment it's caught, "and show it". What else
+they said is in here, too: three tales in a row had exactly two lies, so nobody believed the "or none"; nine of the lies were only a changed
+number; and with both lies caught, Oo still asked. "EVERY WORD WAS TRUE" was "a lovely ending; I wish I'd met it early on."
 
 **Two players of Pass the Lie**, a couple (34 and 36) with one phone between them, had two games of its first version, in which there
 always was a lie, and gave it 7 out of 10 each. The good parts: their own lies were "the better part by a mile", Oo's ideas for

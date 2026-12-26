@@ -105,7 +105,10 @@ export function ClaimRound({ story, tag, l, still, hint, last, star, newStar, la
       const out = onAnswer(ok, ok ? SCORE.claim : 0, { x: to.x, y: p.y + p.size / 2 + (l.small ? 34 : 42) });
       // (A rematch says that it's one only now.)
       const got = rematch ? `It got you ${rematch.replace(/ (?=\d)/, "\u00a0")}${ok ? "." : ", too."}` : null;
-      const word = got && (ok || !retold) ? got : retold ? "Oo flipped it!" : stuck !== null && ok ? nextOf(stuck ? "firm" : "turned") : ok ? nextOf(story.troo ? "knew" : "caught") : out.gold && !l.small ? nextOf("toasted") : undefined;
+      const told = got && (ok || !retold) ? got : retold ? "Oo flipped it!" : null;
+      // (A star that burned is always missed, whatever else there is to say; on a small iPhone there's no room for it.)
+      const toast = !ok && out.gold && !l.small ? nextOf("toasted") : null;
+      const word = told ? (toast ? `${told} ${toast}` : told) : stuck !== null && ok ? nextOf(stuck ? "firm" : "turned") : ok ? nextOf(story.troo ? "knew" : "caught") : (toast ?? undefined);
       const says = tip ? oosWord(tip, ok, planet) : stuck !== null ? nextOf(`${swayed(ok, stuck)}Oo`) : rematch && ok && planet !== "venus" && planet !== "mars" ? nextOf(story.troo ? "forgiven" : "settled") : undefined;
       setResult({ side, ok, out, word, stamp: stampFor({ ok, troo: story.troo, golden: out.gold, rematch: Boolean(rematch), asked: tip, stuck }), stuck, oo: says });
       go("hit");

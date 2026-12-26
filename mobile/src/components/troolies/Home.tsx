@@ -338,7 +338,7 @@ const UNDER_H = 22;
 /** What's said right under the planet once it's flown, over the day to come. */
 const HINT_H = 22;
 /** Three lines on the planet sit higher on it, clear of its ring and of what rides by on that (a share of the planet, under them). */
-const RAISED = 0.18;
+const RAISED = 0.27;
 
 /** One of the three spheres under the planet: where it goes is written in it and under it. */
 function MenuOrb({ i, color, mark, title, sub, label, small, width, still, disabled, onPress }: { i: number; color: string; mark: string; title: string; sub: string; label: string; small: boolean; width: number; still: boolean; disabled?: boolean; onPress(): void }) {

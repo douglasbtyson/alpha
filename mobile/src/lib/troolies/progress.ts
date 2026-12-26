@@ -165,7 +165,7 @@ function flightFrom(mode: Mode, o: OpenFlight | null | undefined): OpenFlight | 
   const tips = tipsFrom(o);
   const locked = Array.isArray(o.locked) ? o.locked.filter((n) => Number.isFinite(n) && n > 0).slice(0, 6) : [];
   if (!underWay({ at: o.at, locked, asked: tips.asked })) return null;
-  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part), locked, sure: Number.isInteger(o.sure) ? o.sure : null, ...starsFrom(o), planet: DAY_PLANETS.find((x) => x.id === o.planet)?.id ?? null, ...tips };
+  return { mode, day: o.day, ids: o.ids, at: o.at, lit: o.lit.map(Boolean) as Run["lit"], streak: num(o.streak), longest: num(o.longest), charge: num(o.charge), score: num(o.score), marks: o.marks, part: partFrom(o.part), earned: num(o.earned), locked, sure: Number.isInteger(o.sure) ? o.sure : null, ...starsFrom(o), planet: DAY_PLANETS.find((x) => x.id === o.planet)?.id ?? null, ...tips };
 }
 
 /** What Oo would whisper on it, and where it was asked. (A flight left before Oo could be asked has none of it.) */

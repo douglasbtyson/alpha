@@ -18,7 +18,8 @@ export const SCORE = {
   /** Smells Fishy: this much less for each wrong tap. */
   fishy: 200,
   fishyOff: 50,
-  /** Tall Tale: every lie in it caught, or nothing doubted that had none; this much less for a true line called a lie. */
+  /** Tall Tale: each lie, the moment it's caught; and at its end, when nothing got by, as much again, or all of it when there was no lie to catch: this much less for a true line called a lie. */
+  taleLie: 100,
   tale: 200,
   taleOff: 50,
   /** Chicken or Egg: one of two, like a Troo or Lie. */
@@ -92,8 +93,8 @@ export const fibPoints = (tap: 1 | 2): number => SCORE.fib / tap;
 
 /** What a post's three fishy bits pay, with so many wrong taps on the way. */
 export const fishyPoints = (wrong: number): number => SCORE.fishy - SCORE.fishyOff * wrong;
-/** What a Tall Tale pays, with so many of its true lines called a lie on the way. */
-export const talePoints = (wolf: number): number => SCORE.tale - SCORE.taleOff * wolf;
+/** What a Tall Tale pays at its end, with nothing got by: `lies` it had in it, each of which has paid already, and so many of its true lines called one on the way. */
+export const talePoints = (lies: number, wolf: number): number => (lies ? SCORE.tale - SCORE.taleLie : SCORE.tale) - SCORE.taleOff * wolf;
 
 /** One answer on a flight. */
 export interface Mark {
@@ -147,6 +148,8 @@ export interface Run {
   marks: Mark[];
   /** The Big One, while it's under way. */
   part: Part | null;
+  /** What the stop you're at has paid already, before it's over: the lies caught so far in a Tall Tale. */
+  earned: number;
   /** What was locked in at the stop you're at, on a dial that's still running on to its answer: a Time Warp's year, a Ballpark's one or two numbers. On a Fix the Fib, the first tap, counting its pieces from 1, once it has missed; on a Your Turn to Lie, each lie as it's told, and one that Oo caught once more when it has had its say. On a Troo or Lie, the answer that Oo stopped to ask if you're sure (`SAID`); on a Smells Fishy, each tap that counted, as its place in `bitsOf` counted from 1. (Leaving and coming back isn't another shot.) */
   locked: number[];
   /** The Troo or Lie where Oo means to stop your answer at the portal and ask if you're sure, or `SURE.star`; null on a flight where it won't ask. */
@@ -167,7 +170,7 @@ export interface Run {
 export function startRun(mode: Mode, day: string, stops: Story[], planet: PlanetId | null = null, tips: Tip[] = [], stars = starsOn(planet), sure: number | null = null): Run {
   // (The Moon's flight starts in the dark, and lights up as you go.)
   const on = planet !== "moon";
-  return { mode, day, stops, at: 0, lit: [on, on, on], streak: 0, longest: 0, charge: 0, score: 0, marks: [], part: null, locked: [], sure, stars, starred: [], planet, tips, asks: Math.min(tips.length, planet === "sun" ? tips.length : 1), asked: [] };
+  return { mode, day, stops, at: 0, lit: [on, on, on], streak: 0, longest: 0, charge: 0, score: 0, marks: [], part: null, earned: 0, locked: [], sure, stars, starred: [], planet, tips, asks: Math.min(tips.length, planet === "sun" ? tips.length : 1), asked: [] };
 }
 
 /** The dark: every sphere is out. */
@@ -307,7 +310,7 @@ function partAfter(run: Run, ok: boolean, points: number): Part | null {
   return { asked: p.asked + 1, hits: p.hits + (ok ? 1 : 0), points: p.points + points };
 }
 
-/** One right or wrong answer's effect on the streak, the spheres and the score. `worth`: its points before the multiplier, half of them if Oo told you. A wrong one earns nothing. `near`: wrong by next to nothing (`warpAlmost`), which ends the streak but puts nothing out. */
+/** One right or wrong answer's effect on the streak, the spheres and the score. `worth`: its points before the multiplier, half of them if Oo told you. A wrong one earns nothing. `near`: wrong by next to nothing (`almost`), which ends the streak but puts nothing out. */
 export function answer(run: Run, ok: boolean, worth: number, near = false): Outcome {
   const gold = isStarred(run);
   if (!ok) {
@@ -335,6 +338,20 @@ export function answer(run: Run, ok: boolean, worth: number, near = false): Outc
   return { run: { ...run, lit, streak, charge, longest: Math.max(run.longest, streak), score: run.score + points, part: partAfter(run, true, points) }, points, times, gold, called, lost: null, relit, held: null };
 }
 
+/** Part of what a stop pays, before it's over: a lie caught in a Tall Tale. It's yours whatever comes of the rest of it, which is what the streak and the spheres wait for. */
+export function earn(run: Run, worth: number): { run: Run; points: number; times: number } {
+  const times = multiplier(run.streak + 1);
+  const points = worth * times;
+  return { run: { ...run, score: run.score + points, earned: run.earned + points }, points, times };
+}
+
+/** Whether a wrong answer at the stop you're at missed by next to nothing, so its light only flickers: a Time Warp's year just out of reach; or one of a Tall Tale's two lies that got by, with the other one caught and no true line doubted. */
+export function almost(run: Run, off: number | undefined): boolean {
+  const s = run.stops[run.at];
+  if (off === undefined) return false;
+  return s?.kind === "warp" ? warpAlmost(off, s.to - s.from) : s?.kind === "tale" && off === 1 && run.earned > 0;
+}
+
 /** The truth bomb goes off: what it adds, with no multiplier, and a sphere lit again whatever the streak, so nobody who cracks The Big One crashes. */
 export function boom(run: Run): { run: Run; points: number; relit: number | null } {
   const points = bombPays(run.part ?? { asked: SCORE.bossAsks, hits: 0 });
@@ -352,14 +369,14 @@ export function blown(run: Run): Run {
 /** A dial locked in at the stop you're at. */
 export const lockIn = (run: Run, n: number): Run => ({ ...run, locked: [...run.locked, n] });
 
-/** The stop is done: its mark kept, and on to the next. */
+/** The stop is done: its mark kept, with what it had paid before it was over, and on to the next. */
 export function stopDone(run: Run, mark: Omit<Mark, "id" | "kind">): Run {
   const s = run.stops[run.at];
   if (!s) return run;
   const gold = isStarred(run) ? { gold: true } : null;
   const [said] = run.locked;
   const stuck = s.kind === "claim" && said ? { stuck: (said === SAID.troo) === (mark.ok === s.troo) } : null;
-  return { ...run, at: run.at + 1, marks: [...run.marks, { id: s.id, kind: s.kind, ...mark, ...gold, ...stuck }], part: null, locked: [] };
+  return { ...run, at: run.at + 1, marks: [...run.marks, { id: s.id, kind: s.kind, ...mark, points: mark.points + run.earned, ...gold, ...stuck }], part: null, earned: 0, locked: [] };
 }
 
 /**

@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
 import { bent, mended } from "../../lib/troolies/fib";
-import { talePoints, type Outcome } from "../../lib/troolies/game";
+import { SCORE, talePoints, type Outcome } from "../../lib/troolies/game";
 import { saidIn } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
+import { commas } from "../../lib/troolies/share";
 import { fitted } from "../../lib/troolies/looks";
-import { CALLED, HEARD, LINE, WOLVES, listened, pointOf, taleSize, taleSpots, wentHow } from "../../lib/troolies/tale";
+import { CALLED, HEARD, LIES, LINE, WOLVES, listened, pointOf, taleSize, taleSpots, wentHow, type Listened } from "../../lib/troolies/tale";
 import type { Tale } from "../../lib/troolies/types";
 import { Burst } from "./Burst";
 import { Campfire } from "./Campfire";
@@ -24,8 +25,8 @@ import { seedOfId, type RoundProps } from "./round";
 const PACE = { up: 360, word: 66, comma: 130, stop: 300 };
 /** How long its answer to a call stays, at the least and for each letter of it; a touch goes on sooner, though not one meant for the button that was there (ms). */
 const REPLY = { least: 1500, letter: 42, touch: 420 };
-/** At the end, line by line: a true one, a lie that got by, and the lie before it turns into the truth (ms). */
-const ROLL = { first: 320, so: 260, lie: 1150, burns: 560 };
+/** At the end, line by line: a true one, a lie that got by, and the lie before it turns into the truth; and one that didn't need telling anymore, with both lies out, which has yet to be read (ms). */
+const ROLL = { first: 320, so: 260, lie: 1150, burns: 560, rest: 1500 };
 /** How long it's all still up then, before the card: a touch goes on sooner (ms). */
 const SHOWN = { won: 1900, lost: 2300, touch: 500 };
 /** The buttons wake up this long after the last word (ms): a touch before that was still meant to hurry Oo on. */
@@ -41,9 +42,10 @@ type Stand = "now" | "heard" | "so" | "caught" | "wolf" | "by";
 /**
  * Tall Tale: a fire out in space with Oo behind it, telling a Big One you've met before, a line at a
  * time, each on a glass screen that comes up out of the flames. It slips in a lie, or two, or none. Let
- * a line go on, or call it: caught, the lie burns up and Oo owns up to it. Doubt a true one and it has
- * something to say about that, too; twice, and it won't tell you the rest. What got by you only comes
- * out at the end, line by line.
+ * a line go on, or call it: caught, the lie burns up, pays at once, and Oo owns up to it. Doubt a true one
+ * and it has something to say about that, too; twice, and it won't tell you the rest. What got by you only
+ * comes out at the end, line by line; and with both lies out there's nothing left to ask, so the rest of it
+ * just comes.
  */
 export function TaleRound({ story, l, still, last, locked, onLock, gone, onAnswer, onShake, onDone }: RoundProps<Tale>) {
   const later = useLater();
@@ -79,10 +81,12 @@ export function TaleRound({ story, l, still, last, locked, onLock, gone, onAnswe
     if (Platform.OS !== "web") AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: true });
   };
 
+  /** Where what it pays comes up from: the fire. */
+  const spark = { x: l.cx, y: spots.fire.y - spots.fire.h * 1.2 };
   const finish = () => {
     if (gone()) return;
     const end = listened(story, now.current);
-    const out = onAnswer(end.ok, end.ok ? talePoints(end.wolf.length) : 0, { x: l.cx, y: spots.fire.y - spots.fire.h * 1.2 }, end.by.length + end.wolf.length);
+    const out = onAnswer(end.ok, end.ok ? talePoints(story.bent.length, end.wolf.length) : 0, spark, end.by.length + end.wolf.length);
     setDone({ ok: end.ok, out });
     hitAt.current = Date.now();
     if (end.ok) {
@@ -95,21 +99,23 @@ export function TaleRound({ story, l, still, last, locked, onLock, gone, onAnswe
     }
     later(() => setCard(true), end.ok ? SHOWN.won : SHOWN.lost);
   };
-  /** It's told: each line that was let go on turns out to be so, or not, one after another. */
+  /** It's told: each line that was let go on turns out to be so, or not, one after another; and then come those there was nothing left to ask about. */
   const roll = () => {
     const end = listened(story, now.current);
     let ms = ROLL.first;
-    for (let i = 0; i < end.answered; i++) {
+    for (let i = 0; i < (end.ok ? story.lines.length : end.answered); i++) {
       if (end.caught.includes(i) || end.wolf.includes(i)) continue;
       const lie = end.by.includes(i);
+      const rest = i >= end.answered;
       later(() => {
         setRolled(i + 1);
+        if (rest) announce(mended(story.lines[i]!.parts));
         if (!lie) return feel.tick();
         feel.wrong();
         stir(1, 120);
         announce(`That was a lie. ${mended(story.lines[i]!.parts)}`);
       }, ms);
-      ms += lie ? ROLL.lie : ROLL.so;
+      ms += lie ? ROLL.lie : rest ? ROLL.rest : ROLL.so;
     }
     later(finish, ms + 60);
   };
@@ -125,8 +131,9 @@ export function TaleRound({ story, l, still, last, locked, onLock, gone, onAnswe
     if (before.over || replying.current !== null || told !== now.current.length) return;
     now.current = [...now.current, n];
     setKept(now.current);
-    onLock(n);
     const after = listened(story, now.current);
+    // (A lie pays as it burns, whatever gets by you later.)
+    const won = onLock(n, after.caught.length > before.caught.length ? { worth: SCORE.taleLie, at: { ...spark, after: 240 } } : undefined);
     if (n === HEARD) {
       feel.tick();
       if (after.over) roll();
@@ -137,7 +144,7 @@ export function TaleRound({ story, l, still, last, locked, onLock, gone, onAnswe
     const says = story.lines[i]!.says;
     replying.current = i;
     setReply({ i, lie });
-    announce(`${lie ? "That was a lie." : "That one’s so."} ${says}`);
+    announce(`${lie ? `That was a lie. ${commas(won)} points.` : "That one’s so."} ${says}`);
     if (lie) {
       feel.beam();
       stir(1);
@@ -190,7 +197,9 @@ export function TaleRound({ story, l, still, last, locked, onLock, gone, onAnswe
   const telling = !reply && !how.over;
   const open = !how.begun;
   const asking = telling && told === kept.length;
-  const stand = (i: number): Stand => (how.caught.includes(i) ? "caught" : how.wolf.includes(i) ? "wolf" : i >= how.answered ? "now" : i < rolled ? (how.by.includes(i) ? "by" : "so") : "heard");
+  const stand = (i: number): Stand => (how.caught.includes(i) ? "caught" : how.wolf.includes(i) ? "wolf" : i < rolled ? (how.by.includes(i) ? "by" : "so") : i >= how.answered ? "now" : "heard");
+  /** How many of its lines are up: those you've answered, the one being told, and at the end the ones that just come. */
+  const up = Math.max(how.answered + (telling && !open ? 1 : 0), rolled);
   const said = (n: number) => () => later(() => setTold(n), still ? 0 : DEAF);
   const mood: OoMood = done ? (done.ok ? (story.bent.length ? "oops" : "wink") : how.wolf.length >= WOLVES ? "oops" : "wink") : reply ? (reply.lie ? "oops" : "wow") : "calm";
   const head = done
@@ -201,7 +210,7 @@ export function TaleRound({ story, l, still, last, locked, onLock, gone, onAnswe
       : how.wolf.length >= WOLVES
         ? { text: "NO MORE STORY", under: "Two true ones doubted. I quit.", color: LOST }
         : { text: how.by.length > 1 ? "TWO GOT BY YOU" : "ONE GOT BY YOU", under: "And I kept a straight face.", color: LOST }
-    : { text: "TALL TALE", under: open ? "You’ve heard this one. Stop me if I lie." : how.wolf.length ? "Doubt a true one again, and I quit." : how.caught.length ? "That’s one. There might be another." : "One lie, two, or none. Stop me.", color: COLOR };
+    : { text: "TALL TALE", under: soFar(how), color: COLOR };
   const row = { position: "absolute", left: spots.left + 2, width: spots.width - 4, top: l.next.y } as const;
 
   return (
@@ -219,8 +228,8 @@ export function TaleRound({ story, l, still, last, locked, onLock, gone, onAnswe
         <View style={{ paddingHorizontal: box.side }}>
           <Words text={story.opens} size={size} still={still} open={open} hurry={hurried === 0} wait={820} onTold={said(0)} dim={!open} />
         </View>
-        {story.lines.slice(0, how.answered + (telling && !open ? 1 : 0)).map((line, i) => (
-          <Line key={i} line={line} stand={stand(i)} size={size} box={box} small={l.small} still={still} hurry={hurried === i + 1} seed={seedOfId(story.id) + i} onTold={said(i + 1)} onSay={() => announce(bent(line.parts))} />
+        {story.lines.slice(0, up).map((line, i) => (
+          <Line key={i} line={line} stand={stand(i)} rises={i >= how.answered} size={size} box={box} small={l.small} still={still} hurry={hurried === i + 1} seed={seedOfId(story.id) + i} onTold={said(i + 1)} onSay={() => announce(bent(line.parts))} />
         ))}
       </View>
 
@@ -247,6 +256,15 @@ export function TaleRound({ story, l, still, last, locked, onLock, gone, onAnswe
       ) : null}
     </View>
   );
+}
+
+/** What Oo has to say while it's telling it: what it's up to, and what's left of its patience, or of its lies. */
+function soFar({ begun, over, caught, wolf }: Listened): string {
+  if (!begun) return "You’ve heard this one. Stop me if I lie.";
+  if (caught.length === LIES) return "That’s both. The rest is so.";
+  if (wolf.length >= WOLVES) return "That’s two. I’m done here.";
+  if (over) return "And that’s how it went. Or is it?";
+  return wolf.length ? "Doubt a true one again, and I quit." : caught.length ? "That’s one. There might be another." : "One lie, two, or none. Stop me.";
 }
 
 /** A touch anywhere, once it can't have been meant for the button that was there. */
@@ -290,10 +308,11 @@ function Words({ text, size, still, open, hurry, wait, onTold, dim = false }: { 
   );
 }
 
-/** One line of it on its glass, up out of the fire: as it's told, and then how it stood up. A lie burns: it's struck through, and then the truth is there in its place. */
-function Line({ line, stand, size, box, small, still, hurry, seed, onTold, onSay }: { line: Tale["lines"][number]; stand: Stand; size: number; box: { side: number; over: number }; small: boolean; still: boolean; hurry: boolean; seed: number; onTold(): void; onSay(): void }) {
+/** One line of it on its glass, up out of the fire (`rises`): as it's told, and then how it stood up. A lie burns: it's struck through, and then the truth is there in its place. */
+function Line({ line, stand, rises, size, box, small, still, hurry, seed, onTold, onSay }: { line: Tale["lines"][number]; stand: Stand; rises: boolean; size: number; box: { side: number; over: number }; small: boolean; still: boolean; hurry: boolean; seed: number; onTold(): void; onSay(): void }) {
   const [first] = useState(stand);
-  const come = useArrive(still || first !== "now", 0, 460);
+  const [rose] = useState(rises);
+  const come = useArrive(still || !rose, 0, 460);
   const lit = useRef(new Animated.Value(stand === "heard" ? 0 : 1)).current;
   const jolt = useRef(new Animated.Value(0)).current;
   const lie = stand === "caught" || stand === "by";
@@ -327,7 +346,7 @@ function Line({ line, stand, size, box, small, still, hurry, seed, onTold, onSay
           )}
         </View>
       </Pane>
-      {stand === "now" || stand === "heard" ? null : <Mark troo={!lie} still={still || !fresh} />}
+      {stand === "now" || stand === "heard" ? null : <Mark troo={!lie} still={still || (!fresh && !rose)} />}
       {lie && fresh && room.w ? <Burst x={room.w / 2} y={room.h / 2} reach={Math.min(150, room.w * 0.4)} color={stand === "caught" ? GOLD : LOST} count={16} rings={1} still={still} seed={seed} ms={820} /> : null}
     </Animated.View>
   );

@@ -4,12 +4,12 @@ import { TALE_ON, planetOf, stopsOf } from "../src/lib/troolies/days";
 import { BUILT_IN, idOf, storyOf, tellingOf, toldAs } from "../src/lib/troolies/deck";
 import { bent, mended, partsOf } from "../src/lib/troolies/fib";
 import { AHEAD, FIRST_DAY, TALE_APART, TALE_FROM, comingUp, dailyFlight, dayAfter, daysBetween, firstFlight, fliesOn, freeFlight, gently, isNew, isRematch, justTold, known, monthOf, rushClaims, steered, type Met } from "../src/lib/troolies/flight";
-import { SCORE, afterAnswer, answer, canAsk, canStar, lockIn, startRun, talePoints, trickOf } from "../src/lib/troolies/game";
+import { SCORE, afterAnswer, almost, answer, canAsk, canStar, earn, lockIn, startRun, talePoints, trickOf } from "../src/lib/troolies/game";
 import { layoutFor, linesAt, saidIn } from "../src/lib/troolies/layout";
 import { LINES } from "../src/lib/troolies/lines";
 import { EMPTY, afterStop, gridOf, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
 import { answerText, askText, dareOf } from "../src/lib/troolies/share";
-import { CALLED, HEARD, LINE, WOLVES, asTale, bendable, isTwist, listened, pointOf, taleSize, taleSpots, twistOf, wentHow, type Twist } from "../src/lib/troolies/tale";
+import { CALLED, HEARD, LIES, LINE, WOLVES, asTale, bendable, isTwist, liesIn, listened, pointOf, taleSize, taleSpots, twistOf, wentHow, type Twist } from "../src/lib/troolies/tale";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
 import { headlineOf, type Boss, type Story, type Tale } from "../src/lib/troolies/types";
 
@@ -93,14 +93,21 @@ describe("the tales Oo tells", () => {
     expect(asTale(BUILT_IN.bosses.find((s) => !s.tale)!, 1)).toBeNull();
   });
 
-  it("have none in it now and then, and one, no more and no less, the first time", () => {
-    const rand = seeded(7);
-    const many = Array.from({ length: 4000 }, () => twistOf(rand, false));
-    const part = (t: Twist) => many.filter((x) => x === t).length / many.length;
-    expect(part(0)).toBeCloseTo(0.2, 1);
-    expect(part(3)).toBeCloseTo(0.32, 1);
-    expect(Math.abs(part(1) - part(2))).toBeLessThan(0.05);
-    expect(new Set(Array.from({ length: 200 }, () => twistOf(rand, true)))).toEqual(new Set([1, 2]));
+  it("have one lie the first time and none the second, and after that one, two or none, never the same three times running", () => {
+    const rand = (fortnight: number) => seeded(fortnight * 31 + 5)();
+    expect([0, 1].map((had) => liesIn(had, 17, rand))).toEqual([1, 0]);
+    const many = Array.from({ length: 6 * 80 }, (_, nth) => liesIn(9, nth, rand));
+    const part = (lies: number) => many.filter((x) => x === lies).length / many.length;
+    expect([0, 1, 2].map(part).map((x) => Math.round(x * 100))).toEqual([17, 50, 33]);
+    many.forEach((lies, i) => expect(i > 1 && lies === many[i - 1] && lies === many[i - 2], String(i)).toBe(false));
+    // Nor is it the same every two weeks.
+    expect(new Set(Array.from({ length: 80 }, (_, two) => many.slice(two * 6, two * 6 + 6).join(""))).size).toBeGreaterThan(4);
+    // With one lie, it's in either of the two lines that can have it.
+    const either = seeded(7);
+    const ones = Array.from({ length: 1000 }, () => twistOf(1, either));
+    expect(new Set(ones)).toEqual(new Set([1, 2]));
+    expect(Math.abs(ones.filter((t) => t === 1).length - 500)).toBeLessThan(60);
+    expect([0, 2].map((lies) => twistOf(lies, either))).toEqual([0, 3]);
     expect(TWISTS.every(isTwist)).toBe(true);
     expect([4, -1, 1.5, NaN].some(isTwist)).toBe(false);
   });
@@ -117,11 +124,22 @@ describe("listening to one", () => {
     expect(listened(one, [HEARD])).toMatchObject({ begun: true, answered: 0, over: false });
     expect(listened(one, kept("g"))).toMatchObject({ answered: 1, over: false });
     for (const t of [one, two, none]) {
-      expect(listened(t, kept(keen(t)).slice(0, -1)).over).toBe(false);
-      expect(listened(t, kept(keen(t)))).toMatchObject({ answered: 4, caught: t.bent, wolf: [], by: [], over: true, ok: true });
+      const all = kept(keen(t));
+      const need = t.bent.length === LIES ? t.bent[LIES - 1]! + 1 : 4;
+      expect(listened(t, all.slice(0, need)).over).toBe(false);
+      expect(listened(t, all.slice(0, need + 1))).toMatchObject({ answered: need, caught: t.bent, wolf: [], by: [], over: true, ok: true });
     }
     // Whatever else is kept, by some mistake, isn't an answer.
     expect(listened(one, [...kept(keen(one)), CALLED, CALLED])).toEqual(listened(one, kept(keen(one))));
+  });
+
+  it("has nothing left to ask once both its lies are out: the rest of it is so", () => {
+    const early = tellable.map((s) => asTale(s, 3)!).find((t) => t.bent[1]! < 3)!;
+    const [a1, b1] = early.bent as [number, number];
+    const calls = Array.from({ length: b1 + 1 }, (_, i) => (i === a1 || i === b1 ? "l" : "g")).join("");
+    expect(listened(early, kept(calls))).toMatchObject({ answered: b1 + 1, caught: [a1, b1], over: true, ok: true });
+    expect(LIES).toBe(2);
+    for (const s of tellable) for (const x of TWISTS) expect(asTale(s, x)!.bent.length).toBeLessThanOrEqual(LIES);
   });
 
   it("is lost when a lie got by, which nothing says until it's over", () => {
@@ -139,8 +157,14 @@ describe("listening to one", () => {
     expect(listened(one, kept(doubting(x)))).toMatchObject({ caught: [a], wolf: [x], over: true, ok: true });
     const quit = listened(one, kept(doubting(x, y).slice(0, y + 1)));
     expect(quit).toMatchObject({ wolf: [x, y], over: true, ok: false });
-    expect([talePoints(0), talePoints(1)]).toEqual([SCORE.tale, SCORE.tale - SCORE.taleOff]);
-    expect(talePoints(1)).toBeGreaterThanOrEqual(SCORE.claim);
+  });
+
+  it("pays each lie as it's caught, and the rest at its end, where a tale without one pays as much as one with one", () => {
+    const all = (lies: number, wolf = 0) => lies * SCORE.taleLie + talePoints(lies, wolf);
+    expect([0, 1, 2].map((lies) => all(lies))).toEqual([200, 200, 300]);
+    expect([0, 1, 2].map((lies) => all(lies, 1))).toEqual([150, 150, 250]);
+    // There's something in it for getting to the end, whatever was doubted on the way.
+    for (const lies of [0, 1, 2]) expect(talePoints(lies, WOLVES - 1)).toBeGreaterThan(0);
   });
 
   it("says how it went, in words that are so, and points at the line it hung on", () => {
@@ -295,9 +319,10 @@ describe("when Oo tells one", () => {
     }
   });
 
-  it("has exactly one lie the first time, and a mix of none, one and two after that", () => {
-    expect(nights[0]!.tale.bent).toHaveLength(1);
+  it("has exactly one lie the first time, none the second, and a mix of none, one and two after that", () => {
     const lies = nights.map(({ tale }) => tale.bent.length);
+    expect(lies.slice(0, 2)).toEqual([1, 0]);
+    lies.slice(2).forEach((x, i, all) => expect(i > 1 && x === all[i - 1] && x === all[i - 2], nights[i + 2]!.day).toBe(false));
     for (const k of [0, 1, 2]) expect(lies.filter((x) => x === k).length, String(k)).toBeGreaterThan(nights.length * 0.1);
     // The same day's flight is told the same way, however often it's dealt.
     const { day, before, tale } = nights[5]!;
@@ -379,11 +404,37 @@ describe("what's kept of a tale", () => {
     expect(canStar(run)).toBe(false);
     expect(canAsk(run)).toBe(false);
     expect(trickOf(chess)).toBeNull();
-    const { run: won, points } = answer(run, true, talePoints(1));
+    const { run: won, points } = answer(run, true, talePoints(0, 1));
     expect(points).toBe(150);
     expect(afterAnswer(won, true, points, 1).marks.at(-1)).toMatchObject({ id: "chess-robot", kind: "tale", ok: true, points: 150, off: 1 });
     expect(answer(run, false, 0).points).toBe(0);
     expect(gridOf([{ id: "chess-robot", kind: "tale", ok: true, points: 200 }, { id: "x", kind: "tale", ok: false, points: 0 }])).toBe("🔥⚫");
+  });
+
+  it("keeps what a caught lie paid, whatever gets by later; and one of two caught is a near miss", () => {
+    // Three in a row before it: triple points here, and they stay triple all through the tale.
+    const run = { ...startRun("daily", day, [chess, find("louvre-password")!], "saturn", [], 0), streak: 3, score: 1000 };
+    const one = earn(lockIn(run, CALLED), SCORE.taleLie);
+    expect(one).toMatchObject({ points: 300, times: 3 });
+    expect(one.run).toMatchObject({ score: 1300, earned: 300, streak: 3, lit: run.lit });
+    // Left there, and back again: it isn't paid twice, nor lost.
+    const back = resumed(readProgress(JSON.stringify(withOpen(before, one.run))), "daily", day, find)!;
+    expect(back).toMatchObject({ score: 1300, earned: 300 });
+    // The other one got by: the streak is over, and the light only flickers.
+    expect(almost(one.run, 1)).toBe(true);
+    const lost = answer(one.run, false, 0, almost(one.run, 1));
+    expect(lost).toMatchObject({ points: 0, lost: null, held: 2 });
+    const past = afterAnswer(lost.run, false, lost.points, 1);
+    expect(past).toMatchObject({ score: 1300, earned: 0, streak: 0, lit: [true, true, true] });
+    expect(past.marks).toEqual([{ id: "chess-robot", kind: "tale", ok: false, points: 300, off: 1 }]);
+    // With a true one doubted besides, or none caught at all, it goes out.
+    expect(almost(one.run, 2)).toBe(false);
+    expect(almost(run, 1)).toBe(false);
+    // Both caught: the end pays on top, and its mark has it all.
+    const two = earn(lockIn(one.run, CALLED), SCORE.taleLie);
+    const { run: won, points } = answer(two.run, true, talePoints(2, 0));
+    expect(points).toBe(300);
+    expect(afterAnswer(won, true, points, 0)).toMatchObject({ score: 1900, streak: 4, marks: [{ ok: true, points: 900 }] });
   });
 
   it("goes to a friend as the Big One it's told of", () => {

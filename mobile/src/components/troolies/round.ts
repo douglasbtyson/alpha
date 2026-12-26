@@ -55,12 +55,14 @@ export interface RoundProps<S extends Story> {
   part: Part | null;
   /** A dial locked in and left while it was running on to its answer: what was locked in. And one being locked in, which is kept at once. */
   locked: readonly number[];
-  onLock(n: number): void;
+  /** `pays`: what that earns on the spot, before the streak: a lie caught in a Tall Tale. What it came to is handed back. */
+  onLock(n: number, pays?: { worth: number; at: Spot }): number;
   /** Whether the flight has just been left with the ✕: an answer that's kept (`onLock`) but still on its way to being told waits until you're back, or it would count without ever being seen. */
   gone(): boolean;
   /**
    * An answer, and what it's worth before the streak: the score, the spheres and the streak follow,
-   * and it's kept at once. `off`: for Time Warp, how many years off.
+   * and it's kept at once. `off`: for Time Warp, how many years off. The points handed back are the
+   * whole stop's, with what it had paid before.
    */
   onAnswer(ok: boolean, worth: number, at: Spot, off?: number): Outcome;
   /** The truth bomb goes off, and The Big One is done. What it adds. */
