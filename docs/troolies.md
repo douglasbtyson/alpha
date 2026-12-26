@@ -1017,6 +1017,27 @@ The robot flies in Chromium. The page was also played through once in Safari's e
 iPhone (WebKit's Linux build, from Ubuntu's `webkit2gtk-driver`; December 25, 2026): a first flight, a Lie-day, the table
 and a Face-Off, with no errors and nothing drawn differently.
 
+### The stand-in iPhone
+
+A web page isn't what an iPhone runs. So there's a stand-in for one (`scripts/troolies/phone/`): it takes the game's
+real iPhone bundle, with React Native's own renderer, animations and touch handling in it, and runs it in Node against a
+native side made here: layout by Yoga, the engine React Native lays out with, UIKit's rules for what a finger
+hits, and time that runs as fast as the computer can. A flight takes about half a minute, and it needs no browser.
+
+```
+npm install --no-save yoga-layout@3 fontkit@3           # once, in the main folder (they stay out of package.json)
+node scripts/troolies/phone/bundle.mjs <folder>         # the game as an iPhone gets it; again after every change
+node scripts/troolies/robot.mjs <folder> --iphone       # plays it there, with any of the robot's options
+node scripts/troolies/robot.mjs <folder> --iphone --draw --tell=words,taps,speak,work    # draws every screen, and says what's
+                                                        # cut with "…", small or covered, read by VoiceOver, and redrawn
+```
+
+A word an iPhone would break in two, or a line it would leave out (a line of text whose box is even a little too low
+isn't cut there: it's gone), counts as a problem. That's how it was found that the golden words of an opened Twisted
+would have been missing on every iPhone, with nothing to see of it in a browser. **Run it after any change to the
+screens.** It's still no iPhone: its letters are about as wide as an iPhone's, not the same (`--wider=1.05` tries it
+with less room to spare), its emoji have no shape of their own, and it says nothing of how smoothly it runs or how it feels.
+
 **What only an iPhone can say**, and hadn't been tried on one when this was written: how it feels in the
 hand (the flick, the haptics), how smoothly it runs, how loud the sounds are, and VoiceOver.
 

@@ -14,7 +14,7 @@
  * their second punch lines when they come back.
  * `--flights` more than one goes on with Free Flights, the first of them with `--payback` to what fooled someone who has missed a few (it needs a `--day`), `--table` plays Lie to the Table after them, with that many people, `--pass` Pass the Lie, for two (with `--steal` the last lie gets by), `--faceoff` a Face-Off, with two hands, and `--around` looks around My Sky and Oo's looks. `--text` grows its text, as an
  * iPhone set to larger text does (the game lets it grow by a quarter at most). `--still` turns Reduce Motion on,
- * and the pictures go in <folder>/shots. It needs Playwright and its browser (Claude Code's cloud sessions have both;
+ * and the pictures go in <folder>/shots. `--iphone` plays on the stand-in iPhone in place of a browser (phone/page.mjs). It needs Playwright and its browser (Claude Code's cloud sessions have both;
  * elsewhere: npm install --no-save playwright, then npx playwright install chromium). It ends with
  * an error if a stop can't be played, or if the page reports a problem.
  */
@@ -23,7 +23,7 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const { chromium } = createRequire(import.meta.url)("playwright");
+const { chromium } = process.argv.includes("--iphone") ? await import("./phone/page.mjs") : createRequire(import.meta.url)("playwright");
 const folder = resolve(process.argv[2] ?? ".");
 const option = (name, normal) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1] ?? normal;
 const [width, height] = option("size", "393x852").split("x").map(Number);
