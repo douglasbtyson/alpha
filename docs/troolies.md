@@ -377,8 +377,8 @@ someone who's fooled a lot has one on most days, and gets to settle it.
 
 **The landing.** Oo lands with you (`Pilot.tsx`): two bows for a perfect flight, crooked and smoking after a
 crash. One dry line says how it went, true of that very flight: the one that got away, the star that burned, Oo's
-lie you bought, or how many lights were left (`landings.ts`: about 150, taking turns, so none is back within
-days). A small arrow nods over tomorrow's card until the page has been scrolled (`MoreBelow`), since the list of stories starts half hidden under it. Then your score, and that it's your best yet, or how close it came, but only when it was close: nobody
+lie you bought, what you did with that day's rule ("Oo couldn't lie all day, and you never asked."), or how many
+lights were left (`landings.ts`: about 175, taking turns, so none is back within days). A small arrow nods over tomorrow's card until the page has been scrolled (`MoreBelow`), since the list of stories starts half hidden under it. Then your score, and that it's your best yet, or how close it came, but only when it was close: nobody
 wants to hear by how much they missed. A day's flight is measured against your best on the same planet (`bestOn` in
 `week.ts`), and from your second week on the title screen says what there is to beat ("Troosday best: 4,450. Beat
 it."). A perfect flight can hardly be beaten, so then it says "Again?", and from three perfect flights in a row on it counts

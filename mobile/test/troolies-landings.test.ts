@@ -50,6 +50,39 @@ describe("what's said as a flight lands", () => {
     const year = flown([1, 4], 2);
     expect(waysOf({ ...year, marks: year.marks.map((m) => (m.kind === "warp" ? { ...m, off: 0 } : m)) })).toEqual(["year"]);
   });
+  it("notices what you did with what's different that day", () => {
+    const tips = [1, 3, 5].map((at) => ({ at, bluff: false }));
+    const bosses = (wrong: number[]) => {
+      const run = flown(wrong, 2, { planet: "jupiter" });
+      return { ...run, marks: run.marks.map((m, i): Mark => (i === 3 ? { ...m, kind: "boss", hits: m.ok ? 3 : 1 } : m)) };
+    };
+    const warps = (wrong: number[]) => {
+      const run = flown(wrong, 2, { planet: "mercury" });
+      return { ...run, marks: run.marks.map((m, i): Mark => (i === 4 ? { ...m, kind: "warp", off: 3 } : m)) };
+    };
+    expect(waysOf(flown([0, 4], 2, { planet: "saturn", starred: [1, 3] }))).toEqual(["both"]);
+    expect(waysOf(flown([1, 4], 2, { planet: "saturn", starred: [1, 3] }))).toEqual(["burned"]);
+    expect(waysOf(flown([0, 4], 2, { planet: "saturn", starred: [1] }))).toEqual(["paid"]);
+    expect(waysOf(bosses([0, 1]))).toEqual(["twice"]);
+    expect(waysOf(bosses([0, 3]))).toEqual(["two"]);
+    expect(waysOf(warps([0, 1]))).toEqual(["clock"]);
+    expect(waysOf(warps([0, 4]))).toEqual(["two"]);
+    expect(waysOf(flown([0, 1], 3, { planet: "moon" }))).toEqual(["dawn"]);
+    expect(waysOf(flown([0, 1], 2, { planet: "moon" }))).toEqual(["two"]);
+    expect(waysOf(flown([0, 4], 2, { planet: "sun", tips, asked: [1, 3] }))).toEqual(["chatty"]);
+    expect(waysOf(flown([0, 4], 2, { planet: "sun", tips, asked: [1] }))).toEqual(["two"]);
+    expect(waysOf(flown([0, 4], 2, { planet: "mars", tips }))).toEqual(["unasked"]);
+    expect(waysOf(flown([0, 4], 2, { planet: "mars", tips, asked: [1] }))).toEqual(["two"]);
+    expect(waysOf(flown([0, 4], 2, { planet: "venus", tips }))).toEqual(["untold"]);
+    // On a day with nothing to ask it, there's nothing to say of that; nor on a free flight there, on any other day.
+    expect(waysOf(flown([0, 4], 2, { planet: "mars", tips, mode: "free" }))).toEqual(["two"]);
+    expect(waysOf(flown([0, 4], 2, { planet: "mars" }))).toEqual(["two"]);
+    // It takes turns with whatever else there is to tell, and a perfect flight, or a dark one, has the floor.
+    expect(waysOf(flown([3], 2, { planet: "mars", tips }))).toEqual(["one", "unasked"]);
+    expect(waysOf(flown([0, 4], 2, { planet: "mars", tips, starred: [1] }))).toEqual(["unasked", "paid"]);
+    expect(waysOf(flown([], 3, { planet: "mars", tips }))).toEqual(["perfect"]);
+    expect(waysOf(flown([0, 1, 3, 4], 0, { planet: "mars", tips }))).toEqual(["dark"]);
+  });
   it("says nothing twice within days: a flight that goes the same way has another line", () => {
     for (const run of [flown([], 3), flown([3], 3), flown([1, 3, 4], 2), flown([1, 3, 4, 5], 1), flown([1, 2, 3, 4], 0)]) {
       const lines = Array.from({ length: 40 }, (_, i) => landingLine(run, i + 1));

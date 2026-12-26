@@ -35,6 +35,14 @@ export const LANDINGS = {
   even: ["Every one paid back. Remind me not to cross you.", "All even now. The lies are sending flowers.", "Debts paid. The lies would like to be friends.", "You got every one back. The lies have moved out.", "All of them paid back. One even apologized."],
   settled: ["Mostly paid back. The rest are sweating.", "You remembered. They were hoping you wouldn’t.", "Most scores settled. A few lies moved away.", "Most of them remember you now. Good.", "Old lies, new results. Mostly."],
   owed: ["They got you twice. They’re printing T-shirts.", "Same lies, second win. They’re insufferable now.", "Revenge is a dish best served again.", "They saw you coming. They’ll see you again.", "Round two goes to the lies. There’s a round three."],
+  /** What you did with what's different on that day's planet (`dayWay`): both stars on right answers, both Big Ones, both years; every light on where it starts dark; and what you asked Oo, or never did. */
+  both: ["Both stars made it home. They brought souvenirs.", "Two gold stars, two right. Somebody’s showing off.", "Two stars out, two back. Saturn jingled its rings."],
+  twice: ["Two Big Ones, both down. Thor needs a minute.", "Lightning struck twice. Both times it was you.", "Two planets down. Please leave some for tomorrow."],
+  clock: ["Two Time Warps, two hits. Whose watch is that?", "Both years found. Your watch is smoking.", "You got both years. History wants its seat back."],
+  dawn: ["It was dark when you got here. Nice work.", "You left every light on. On the Moon.", "The Moon called. It can see its feet now.", "Somebody finally found the light switch.", "Every light on. The Moon looks ten years younger."],
+  chatty: ["You asked Oo everything but its shoe size.", "You and Oo should have a radio show.", "You asked so much that Oo needs a nap."],
+  unasked: ["Oo couldn’t lie all day, and you never asked.", "You never asked Oo. It was dying to tell you.", "A whole day of honest Oo, and nobody asked.", "Oo told the truth all day. Mostly to itself.", "You didn’t ask Oo a thing. It’s fine. It’s fine."],
+  untold: ["You never asked Oo. Its best lies went to waste.", "Oo had lies ready all day. You took none.", "Oo practiced those lies all week. Nobody asked."],
   /** How many lights were on. */
   three: ["All three lights on. Smooth landing.", "Three lights, no dents. Smooth landing.", "You lit up the whole runway.", "Every light on. Somebody pay the power bill.", "All three lights. The moths are thrilled.", "Lit up like a birthday cake. Nice landing.", "Three for three on the lights. Show-off.", "Every light on. They can see you from Ohio."],
   two: ["Strong flight. The lies are nervous.", "Good flying. The lies may need better costumes.", "The lies are checking where the exits are.", "Solid. Somewhere, a rumor just sat down.", "Nicely flown. A few lies are rethinking their careers.", "Good flight. The lies say they were never there.", "The lies came prepared. So did you.", "Not bad. A rumor somewhere is changing its name.", "Two lights on, one hand on the wheel. Fine flying."],
@@ -54,6 +62,23 @@ export const DAY_LANDINGS: Readonly<Record<string, string>> = {
 
 type Way = keyof typeof LANDINGS;
 
+/** What there is to say of what's different on that day's planet: what you did with it, or that you left it alone. */
+function dayWay(run: Run): Way | null {
+  const all = (kind: "boss" | "warp") => {
+    const of = run.marks.filter((m) => m.kind === kind);
+    return of.length > 1 && of.every((m) => m.ok);
+  };
+  // (On a free flight there it isn't that day.)
+  const quiet = run.mode === "daily" && run.tips.length > 0 && !run.asked.length;
+  if (run.planet === "saturn") return run.starred.length > 1 && run.starred.every((i) => run.marks[i]?.ok) ? "both" : null;
+  if (run.planet === "jupiter") return all("boss") ? "twice" : null;
+  if (run.planet === "mercury") return all("warp") ? "clock" : null;
+  if (run.planet === "moon") return spheresLit(run) === run.lit.length ? "dawn" : null;
+  if (run.planet === "sun") return run.asked.length > 1 ? "chatty" : null;
+  if (run.planet === "mars") return quiet ? "unasked" : null;
+  return run.planet === "venus" && quiet ? "untold" : null;
+}
+
 /** What's true of a flight that's worth a line: the most telling, or how many lights it landed with. */
 export function waysOf(run: Run): Way[] {
   const lit = spheresLit(run);
@@ -72,9 +97,11 @@ export function waysOf(run: Run): Way[] {
   const bluffs = run.asked.flatMap((i) => (run.tips.some((t) => t.at === i && t.bluff) ? (run.marks[i] ?? []) : []));
   if (bluffs.some((m) => !m.ok)) ways.push("fooled");
   if (run.marks.some((m) => m.stuck === false && !m.ok)) ways.push("folded");
+  const day = dayWay(run);
+  if (day) ways.push(day);
   // (Good news only where there isn't much else to say.)
-  if (!ways.length) {
-    if (starred.length) ways.push("paid");
+  if (!ways.length || (day && ways.length === 1)) {
+    if (starred.length && day !== "both") ways.push("paid");
     if (bluffs.length) ways.push("onto");
     if (run.marks.some((m) => m.stuck && m.ok)) ways.push("unmoved");
     if (run.marks.some((m) => m.kind === "warp" && m.off === 0)) ways.push("year");
