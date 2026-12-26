@@ -7,7 +7,7 @@ import { SHOT, lineWidth, printSize, shotHeight, wordWidth, type Layout } from "
 import { besideOf, fitted, type LookId } from "../../lib/troolies/looks";
 import { unstranded } from "../../lib/troolies/quotes";
 import { commas } from "../../lib/troolies/share";
-import { TRICKS } from "../../lib/troolies/tricks";
+import { TRICKS, tipOf } from "../../lib/troolies/tricks";
 import type { Part, Story, Trick } from "../../lib/troolies/types";
 import { useSciFi } from "../../lib/fonts";
 import { DEAF_MS, useListening } from "./Act";
@@ -304,7 +304,7 @@ export function Reveal({
 
   // One thing at most is folded away: what else the stop has to tell, or how the trick works.
   const how = trick ? TRICKS[trick] : null;
-  const folded = more ?? (how && tip ? { title: ok ? how.name : "How it got you", body: (n: number) => <How trick={trick!} size={n} named={!ok} /> } : null);
+  const folded = more ?? (how && tip ? { title: ok ? how.name : "How it got you", body: (n: number) => <How trick={trick!} ours={about?.ours} size={n} named={!ok} /> } : null);
 
   return (
     <View style={StyleSheet.absoluteFill} {...flick.panHandlers}>
@@ -447,11 +447,11 @@ export function Reveal({
 }
 
 /** How a trick works: its name, and what to look for. */
-function How({ trick, size, named }: { trick: Trick; size: number; /** Its name isn't over it already. */ named: boolean }) {
+function How({ trick, ours, size, named }: { trick: Trick; ours?: boolean; size: number; /** Its name isn't over it already. */ named: boolean }) {
   return (
     <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.said, line(size, 1.36)]}>
       {named ? <Text style={{ color: mix(N.hue.violet, "#ffffff", 0.4), fontWeight: "800" }}>{TRICKS[trick].name}. </Text> : null}
-      {TRICKS[trick].tip}
+      {tipOf(trick, ours)}
     </Text>
   );
 }

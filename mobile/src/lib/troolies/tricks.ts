@@ -18,6 +18,16 @@ export const TRICKS: Record<Trick, { name: string; one: string; many: string; si
   scam: { name: "Scam bait", one: "scam", many: "scam bait", sign: "🎣", tip: "It rushes you toward a link. Go to the real site yourself." },
 };
 
+/** How a lie works that's the game's own, and that nobody ever passed along. */
+const OURS: Partial<Record<Trick, string>> = {
+  stretched: "There was a grain of truth. Oo did the stretching.",
+  half: "It starts out true. Then Oo took over.",
+  numbers: "Oo does its own math.",
+};
+
+/** How a lie worked, in one short line: a real one, or one the game made up (`ours`). */
+export const tipOf = (t: Trick, ours = false): string => (ours ? (OURS[t] ?? "This one’s all Oo. Don’t pass it on.") : TRICKS[t].tip);
+
 export const TRICK_IDS = Object.keys(TRICKS) as Trick[];
 
 /** A trick's name inside a sentence: "made with AI". */
