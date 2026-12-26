@@ -134,6 +134,8 @@ export interface Flier {
   name: readonly string[];
   /** What Oo has put on for it. */
   wears: LookId;
+  /** What it goes by, when a whole week can go by without any of that. */
+  by?: StopKind | "stars" | "bluffs" | "stuck";
   /** How much it stands out this week; 0 when it isn't so. */
   how(t: Tally): number;
   /** What Oo says about it, with the numbers it goes by. */
@@ -151,21 +153,21 @@ export const FLIERS: Readonly<Record<FlierId, Flier>> = {
   doubter: { name: ["THE", "DOUBTER"], wears: "monocle", how: ({ troo: [n, of] }) => leaning([of - n, of]), says: ({ troo: [n, of] }) => `You said lie ${of - n} times out of ${of}. Even the truth got nervous.` },
   unfoolable: { name: ["THE", "UNFOOLABLE"], wears: "crown", how: (t) => (share(t.right) >= 0.88 ? 0.9 + (share(t.right) - 0.88) * 10 : 0), says: () => "The lies would like to speak to your manager." },
   showoff: { name: ["THE", "SHOW-OFF"], wears: "crown", how: (t) => often(t.perfect, 2, 0.95, 0.35), says: (t) => `${t.perfect} perfect flights in one week. Save some for the rest of us.` },
-  traveler: { name: ["THE", "TIME", "TRAVELER"], wears: "monocle", how: goodAt("warp", 3, 0.66), says: (t) => `${outOf(did(t, "warp"))} Time Warps right. So who wins the next World Series?` },
-  calculator: { name: ["THE", "HUMAN", "CALCULATOR"], wears: "beanie", how: goodAt("guess", 3, 0.66), says: (t) => `${outOf(did(t, "guess"))} Ballparks right. Would you do my taxes?` },
-  egghead: { name: ["THE", "EGGHEAD"], wears: "tall", how: goodAt("eggs", 4, 0.56), says: (t) => `${outOf(did(t, "eggs"))} eggs called. The chickens are talking about you.` },
-  cracker: { name: ["THE", "PLANET", "CRACKER"], wears: "helmet", how: goodAt("boss", 4, 0.78), says: (t) => `${outOf(did(t, "boss"))} Big Ones cracked. The other planets are hiding.` },
-  popper: { name: ["THE", "BUBBLE", "POPPER"], wears: "nose", how: goodAt("trio", 3, 0.66), says: (t) => `${outOf(did(t, "trio"))} lies popped. ${gotAway(did(t, "trio"))}` },
-  fixer: { name: ["THE", "FIXER"], wears: "bait", how: (t) => (t.first >= 2 ? goodAt("fib", 3, 0.72)(t) : 0), says: (t) => `${outOf(did(t, "fib"))} fibs fixed, ${t.first} on the first tap. Now, about my sink.` },
-  bloodhound: { name: ["THE", "BLOODHOUND"], wears: "nose", how: goodAt("fishy", 2, 0.78), says: (t) => `${outOf(did(t, "fishy"))} fishy posts sniffed out. Who’s a good flier?` },
-  heckler: { name: ["THE", "HECKLER"], wears: "third", how: goodAt("tale", 2, 0.68), says: (t) => `${outOf(did(t, "tale"))} tall tales seen through. Tough crowd.` },
-  locksmith: { name: ["THE", "LOCKSMITH"], wears: "monocle", how: goodAt("twisted", 2, 0.72), says: (t) => `${outOf(did(t, "twisted"))} twisted stories unlocked. I’ve moved my diary.` },
-  surething: { name: ["THE", "SURE", "THING"], wears: "flames", how: ({ stars }) => (stars[0] >= 4 && share(stars) >= 0.8 ? 0.35 + above(stars, 0.78) : 0), says: ({ stars }) => `${every(stars) ? `${stars[0]} gold stars, and not one burned` : `${outOf(stars)} gold stars paid off`}. You know what you know.` },
-  firework: { name: ["THE", "FIREWORK"], wears: "party", how: ({ stars: [n, of] }) => (of - n >= n ? often(of - n, 2, 0.9, 0.4) : 0), says: ({ stars: [n, of] }) => `You burned ${of - n} gold stars. They were very pretty.` },
-  whisperer: { name: ["THE", "Oo", "WHISPERER"], wears: "third", how: ({ bluffs }) => (every(bluffs) ? often(bluffs[0], 2, 1, 0.35) : 0), says: ({ bluffs }) => `I bluffed ${times(bluffs[0])}. You didn’t even blink.` },
-  friend: { name: ["Oo’S", "BEST", "FRIEND"], wears: "stache", how: ({ bluffs: [n, of] }) => (of - n > n ? often(of - n, 2, 1.05, 0.35) : 0), says: ({ bluffs: [n, of] }) => `I bluffed, and you believed me ${times(of - n)}. I feel awful. Mostly.` },
-  stoneface: { name: ["THE", "STONE", "FACE"], wears: "specs", how: ({ stuck }) => (every(stuck) ? often(stuck[0], 3, 0.9, 0.3) : 0), says: ({ stuck }) => `I asked if you were sure ${times(stuck[0])}. You never blinked.` },
-  weathervane: { name: ["THE", "WEATHER", "VANE"], wears: "beanie", how: ({ stuck: [n, of] }) => often(of - n, 2, 0.95, 0.35), says: ({ stuck: [n, of] }) => `I asked “You sure?” and you switched ${times(of - n)}. I can’t believe that works.` },
+  traveler: { name: ["THE", "TIME", "TRAVELER"], wears: "monocle", by: "warp", how: goodAt("warp", 3, 0.66), says: (t) => `${outOf(did(t, "warp"))} Time Warps right. So who wins the next World Series?` },
+  calculator: { name: ["THE", "HUMAN", "CALCULATOR"], wears: "beanie", by: "guess", how: goodAt("guess", 3, 0.66), says: (t) => `${outOf(did(t, "guess"))} Ballparks right. Would you do my taxes?` },
+  egghead: { name: ["THE", "EGGHEAD"], wears: "tall", by: "eggs", how: goodAt("eggs", 4, 0.56), says: (t) => `${outOf(did(t, "eggs"))} eggs called. The chickens are talking about you.` },
+  cracker: { name: ["THE", "PLANET", "CRACKER"], wears: "helmet", by: "boss", how: goodAt("boss", 4, 0.78), says: (t) => `${outOf(did(t, "boss"))} Big Ones cracked. The other planets are hiding.` },
+  popper: { name: ["THE", "BUBBLE", "POPPER"], wears: "nose", by: "trio", how: goodAt("trio", 3, 0.66), says: (t) => `${outOf(did(t, "trio"))} lies popped. ${gotAway(did(t, "trio"))}` },
+  fixer: { name: ["THE", "FIXER"], wears: "bait", by: "fib", how: (t) => (t.first >= 2 ? goodAt("fib", 3, 0.72)(t) : 0), says: (t) => `${outOf(did(t, "fib"))} fibs fixed, ${t.first} on the first tap. Now, about my sink.` },
+  bloodhound: { name: ["THE", "BLOODHOUND"], wears: "nose", by: "fishy", how: goodAt("fishy", 2, 0.78), says: (t) => `${outOf(did(t, "fishy"))} fishy posts sniffed out. Who’s a good flier?` },
+  heckler: { name: ["THE", "HECKLER"], wears: "third", by: "tale", how: goodAt("tale", 2, 0.68), says: (t) => `${outOf(did(t, "tale"))} tall tales seen through. Tough crowd.` },
+  locksmith: { name: ["THE", "LOCKSMITH"], wears: "monocle", by: "twisted", how: goodAt("twisted", 2, 0.72), says: (t) => `${outOf(did(t, "twisted"))} twisted stories unlocked. I’ve moved my diary.` },
+  surething: { name: ["THE", "SURE", "THING"], wears: "flames", by: "stars", how: ({ stars }) => (stars[0] >= 4 && share(stars) >= 0.8 ? 0.35 + above(stars, 0.78) : 0), says: ({ stars }) => `${every(stars) ? `${stars[0]} gold stars, and not one burned` : `${outOf(stars)} gold stars paid off`}. You know what you know.` },
+  firework: { name: ["THE", "FIREWORK"], wears: "party", by: "stars", how: ({ stars: [n, of] }) => (of - n >= n ? often(of - n, 2, 0.9, 0.4) : 0), says: ({ stars: [n, of] }) => `You burned ${of - n} gold stars. They were very pretty.` },
+  whisperer: { name: ["THE", "Oo", "WHISPERER"], wears: "third", by: "bluffs", how: ({ bluffs }) => (every(bluffs) ? often(bluffs[0], 2, 1, 0.35) : 0), says: ({ bluffs }) => `I bluffed ${times(bluffs[0])}. You didn’t even blink.` },
+  friend: { name: ["Oo’S", "BEST", "FRIEND"], wears: "stache", by: "bluffs", how: ({ bluffs: [n, of] }) => (of - n > n ? often(of - n, 2, 1.05, 0.35) : 0), says: ({ bluffs: [n, of] }) => `I bluffed, and you believed me ${times(of - n)}. I feel awful. Mostly.` },
+  stoneface: { name: ["THE", "STONE", "FACE"], wears: "specs", by: "stuck", how: ({ stuck }) => (every(stuck) ? often(stuck[0], 3, 0.9, 0.3) : 0), says: ({ stuck }) => `I asked if you were sure ${times(stuck[0])}. You never blinked.` },
+  weathervane: { name: ["THE", "WEATHER", "VANE"], wears: "beanie", by: "stuck", how: ({ stuck: [n, of] }) => often(of - n, 2, 0.95, 0.35), says: ({ stuck: [n, of] }) => `I asked “You sure?” and you switched ${times(of - n)}. I can’t believe that works.` },
   nightpilot: { name: ["THE", "NIGHT", "PILOT"], wears: "specs", how: (t) => often(t.dark, 2, 0.8, 0.35), says: (t) => `You landed in the dark ${times(t.dark)}. I didn’t see a thing.` },
   hothand: { name: ["THE", "HOT", "HAND"], wears: "flames", how: (t) => often(t.longest, 8, 0.7, 0.15), says: (t) => `${t.longest} right in a row. Please don’t touch the furniture.` },
   explorer: { name: ["THE", "EXPLORER"], wears: "moon", how: (t) => often(t.free, 3, 0.75, 0.1), says: (t) => `${t.free} extra flights. Do you live up here now?` },
@@ -190,6 +192,43 @@ export function flierFor(t: Tally, been: readonly FlierId[]): FlierId {
   }
   return best;
 }
+
+/** Kinds that are each other's opposite: which of the two you were takes knowing yourself. */
+const OPPOSITES: readonly (readonly [FlierId, FlierId])[] = [
+  ["believer", "doubter"],
+  ["surething", "firework"],
+  ["whisperer", "friend"],
+  ["stoneface", "weathervane"],
+  ["unfoolable", "sport"],
+  ["showoff", "nightpilot"],
+];
+
+/** Whether what a kind of flier goes by came up at all in a week: nobody who never saw a lock takes themselves for the Locksmith. */
+const cameUp = (t: Tally, { by }: Flier): boolean => !by || (by === "stars" || by === "bluffs" || by === "stuck" ? t[by] : did(t, by))[1] > 0;
+
+/**
+ * What you're shown before you're told: three kinds of flier, one of them what you were, the other two
+ * lies about you, by the same numbers. Its opposite is one of those, when it has one, and no two of the
+ * three are dressed alike. Nothing, when there aren't two such lies to be had.
+ */
+export function lineUp({ tally: t, id }: Pick<Told, "tally" | "id">): FlierId[] {
+  const at = (what: string) => seedOf(`${t.of} ${what}`);
+  const lies = FLIER_IDS.filter((x) => x !== id && FLIERS[x].how(t) === 0 && cameUp(t, FLIERS[x])).sort((a, b) => at(a) - at(b));
+  const opposite = OPPOSITES.find((two) => two.includes(id))?.find((x) => x !== id);
+  const three = [id];
+  for (const x of [...lies.filter((x) => x === opposite), ...lies]) if (three.length < 3 && three.every((y) => FLIERS[y].wears !== FLIERS[x].wears)) three.push(x);
+  return three.length < 3 ? [] : three.sort((a, b) => at(`which ${a}`) - at(`which ${b}`));
+}
+
+/** What's said once you've picked one of the three, by whether that was you: they take turns, week by week. */
+export const GUESSED = {
+  knew: ["YOU KNOW YOURSELF", "NO FOOLING YOU", "YOU’D KNOW YOU ANYWHERE"],
+  no: ["THAT WAS SOMEBODY ELSE", "SURPRISE. IT’S YOU.", "THAT WAS A LIE ABOUT YOU"],
+} as const;
+export const guessed = (knew: boolean, week: string): string => {
+  const all = GUESSED[knew ? "knew" : "no"];
+  return all[(((daysBetween("2026-12-20", week) / 7) % all.length) + all.length) % all.length]!;
+};
 
 /** In a sentence: "the Time Traveler", "Oo’s Best Friend". */
 export const calledAs = (id: FlierId): string =>

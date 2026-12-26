@@ -4,7 +4,7 @@
  * takes a picture of each kind of screen on the way.
  *
  *   node scripts/troolies/preview.mjs <folder> --debug
- *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--flown=12] [--payback] [--table=4] [--pass [--steal]] [--faceoff] [--around] [--text=1.25] [--still]
+ *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--flown=12] [--payback] [--table=4] [--pass [--steal]] [--faceoff] [--around] [--week] [--text=1.25] [--still]
  *
  * `--right` is the share of stops it gets right. `--day` plays as if it were that day, by someone who
  * has flown for twelve days before (`--flown`: or for how many), so the day's planet has its own rule and route, Oo has tips to give, and
@@ -12,6 +12,7 @@
  * Smells Fishy and a Twisted (without it, it's someone's very first flight). From `--flown=14` on they've met a few Big Ones
  * too, so on Monday, Wednesday and Saturday there's a Tall Tale; and from `--flown=21` on, forty Troo or Lies, which have
  * their second punch lines when they come back.
+ * `--week` has a week that's over waiting for them, and sees that through before the first flight (it needs a `--day`).
  * `--flights` more than one goes on with Free Flights, the first of them with `--payback` to what fooled someone who has missed a few (it needs a `--day`), `--table` plays Lie to the Table after them, with that many people, `--pass` Pass the Lie, for two (with `--steal` the last lie gets by), `--faceoff` a Face-Off, with two hands, and `--around` looks around My Sky and Oo's looks. `--text` grows its text, as an
  * iPhone set to larger text does (the game lets it grow by a quarter at most). `--still` turns Reduce Motion on,
  * and the pictures go in <folder>/shots. `--iphone` plays on the stand-in iPhone in place of a browser (phone/page.mjs). It needs Playwright and its browser (Claude Code's cloud sessions have both;
@@ -32,6 +33,7 @@ const day = option("day", null);
 const before = Number(option("flown", "12"));
 const payback = process.argv.includes("--payback");
 const steal = process.argv.includes("--steal");
+const weekEnds = process.argv.includes("--week");
 /** What fooled whoever plays: a couple of each kind, and more than enough Troo or Lies. */
 const missed = () => [...deck.claims.filter((s) => !s.months).slice(40, 64), ...deck.trios.slice(20, 23), ...deck.warps.slice(20, 23), ...deck.guesses.slice(20, 23), ...deck.bosses.slice(-3)].map((s) => s.id);
 const read = (file) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../mobile/src/lib/troolies/${file}.json`, import.meta.url)), "utf8"));
@@ -82,7 +84,7 @@ mkdirSync(shots, { recursive: true });
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: process.argv.includes("--still") ? "reduce" : "no-preference" });
 if (day)
-  await context.addInitScript(([today, flown, heard, known, missed]) => {
+  await context.addInitScript(([today, flown, heard, known, missed, weekEnds]) => {
     const Real = Date;
     const ahead = Real.parse(`${today}T12:00:00`) - Real.now();
     globalThis.Date = class extends Real {
@@ -96,8 +98,15 @@ if (day)
     const ago = (days) => new Real(Real.parse(`${today}T12:00:00Z`) - days * 864e5).toISOString().slice(0, 10);
     const before = ago(1);
     const met = Object.fromEntries([...(flown < 14 ? [] : heard.map((id) => [id, { n: 1, ok: 1, last: ago(12) }])), ...(flown < 21 ? [] : known.map((id) => [id, { n: 1, ok: 1, last: ago(16) }])), ...missed.map((id) => [id, { n: 1, ok: 0, last: ago(20) }])]);
-    localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, met, days: { [before]: { score: 2100, lit: 2, grid: "🟢⚫" } }, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 0, rushRight: 0 }, flights: flown, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
-  }, [day, before, tales.slice(0, 5).map((s) => s.id), locks.filter((s) => !s.months).slice(0, 40).map((s) => s.id), payback ? missed() : []]);
+    // Last week, from its Sunday on: five days flown, in which Troo or Lies stood out, or Time Warps, by the week.
+    const of = ago(7 + new Real(`${today}T12:00:00Z`).getUTCDay());
+    const inWeek = [0, 1, 3, 4, 6].map((n) => new Real(Real.parse(`${of}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10));
+    const odd = (Real.parse(of) / 6048e5) % 2 >= 1;
+    const past = { of, flights: 6, free: 1, dark: 0, perfect: 0, right: [31, 45], kinds: { claim: [12, 20], warp: odd ? [6, 6] : [3, 6], trio: [3, 5], eggs: [2, 4], boss: [5, 8], twisted: [1, 2] }, troo: odd ? [10, 20] : [17, 20], first: 0, stars: [2, 4], bluffs: [1, 2], stuck: [1, 2], longest: 6, even: 0, fell: { stretched: 2 } };
+    const weeks = weekEnds ? { weeks: { now: null, past, told: null, been: ["sport"] } } : {};
+    const flownOn = Object.fromEntries([...(weekEnds ? inWeek.map((d, i) => [d, { score: 1200 + 650 * i, lit: 2, grid: "🟢⚫" }]) : []), [before, { score: 2100, lit: 2, grid: "🟢⚫" }]]);
+    localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, met, ...weeks, days: flownOn, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 0, rushRight: 0 }, flights: flown, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
+  }, [day, before, tales.slice(0, 5).map((s) => s.id), locks.filter((s) => !s.months).slice(0, 40).map((s) => s.id), payback ? missed() : [], weekEnds]);
 const page = await context.newPage();
 const fingers = await context.newCDPSession(page);
 let problems = 0;
@@ -767,6 +776,28 @@ async function around() {
   await until((t) => /FREE FLIGHT/.test(t));
 }
 
+/** A week that's over: which of the three was it, and then the rest of it, down to the buttons. */
+async function week() {
+  await tap(/^Your week is in/);
+  if (!(await until((t) => /ONE OF THESE WAS YOU/.test(t), 12000))) throw new Error("it never asked which one you were");
+  await wait(1200);
+  await shot("week-asks");
+  const three = (await page.getByRole("button").evaluateAll((all) => all.map((x) => x.getAttribute("aria-label")).filter(Boolean))).filter((x) => !/^(Back to the start|Play Troolies|Look ahead|Poke)/.test(x));
+  if (three.length !== 3) problem("three to pick from, not these:", three.join(", "));
+  const mine = three[Math.floor(Math.random() * three.length)];
+  await tap(mine);
+  await wait(700);
+  await shot("week-shoots");
+  if (!(await until((t) => /FLY HOME/.test(t), 12000))) throw new Error(`nothing came of picking ${mine}`);
+  await wait(1500);
+  await shot("week");
+  console.log(`last week: ${three.join(", ")}; picked ${mine}`);
+  await tap("FLY HOME");
+  await until((t) => /FREE FLIGHT/.test(t));
+  await wait(1200);
+  if (await page.getByLabel(/^Your week is in/).count()) problem("the week that was told is still waiting");
+}
+
 await page.goto(String(pathToFileURL(join(folder, "index.html"))) + room);
 await wait(1000);
 await shot("settings");
@@ -774,6 +805,11 @@ await tap(/^Play Troolies/);
 await until((t) => /FREE FLIGHT/.test(t));
 await wait(1200);
 await shot("home");
+if (weekEnds)
+  await week().catch(async (e) => {
+    problem("stuck at the week's end:", String(e).slice(0, 200));
+    await shot("stuck");
+  });
 for (let flight = 1; flight <= Number(option("flights", "1")); flight++) {
   if (flight === 1) await tap("FLY");
   else {

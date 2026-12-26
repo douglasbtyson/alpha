@@ -4,12 +4,12 @@ import { DAY_PLANETS, planetOf } from "../src/lib/troolies/days";
 import { asFib } from "../src/lib/troolies/fib";
 import { dayAfter, inSeason } from "../src/lib/troolies/flight";
 import { startRun, type Mark, type Run } from "../src/lib/troolies/game";
-import { wordWidth } from "../src/lib/troolies/layout";
+import { capsSize, wordWidth, wordsSize } from "../src/lib/troolies/layout";
 import { lookOf } from "../src/lib/troolies/looks";
 import { EMPTY, afterFlight, afterStop, readProgress, type Progress } from "../src/lib/troolies/progress";
 import { DAY_LINES, tagline } from "../src/lib/troolies/taglines";
 import type { Claim, Story } from "../src/lib/troolies/types";
-import { ENOUGH, FLIERS, FLIER_IDS, NO_WEEKS, bestOn, calledAs, dinnerStory, evenText, evened, flierFor, heard, atStake, perfectRun, toBeat, weekOf, weekText, weekToTell, weeksFrom, withFlight, type FlierId, type Tally, type Weeks } from "../src/lib/troolies/week";
+import { ENOUGH, FLIERS, FLIER_IDS, GUESSED, NO_WEEKS, bestOn, calledAs, dinnerStory, evenText, evened, flierFor, guessed, heard, lineUp, atStake, perfectRun, toBeat, weekOf, weekText, weekToTell, weeksFrom, withFlight, type FlierId, type Tally, type Weeks } from "../src/lib/troolies/week";
 
 /** Sun Day, December 27, 2026, and the days after it. */
 const SUN = "2026-12-27";
@@ -216,6 +216,56 @@ const WEEKS: Record<FlierId, Partial<Tally>> = {
   copilot: {},
 };
 const week = (id: FlierId): Tally => ({ ...EMPTY_WEEK, flights: 5, right: [28, 40], ...WEEKS[id] });
+
+describe("the three you're shown before you're told", () => {
+  const sundays = Array.from({ length: 40 }, (_, i) => day(7 * i));
+  /** A whole week in which everything came up, and nothing stood out but what makes you that one. */
+  const full = (id: FlierId, of: string): Tally => {
+    const plain: Tally = { ...EMPTY_WEEK, of, flights: 6, right: [28, 40], troo: [9, 17], stars: [2, 3], bluffs: [1, 2], stuck: [1, 2], kinds: { warp: [2, 5], guess: [2, 4], eggs: [3, 5], boss: [5, 8], trio: [2, 4], fib: [2, 4], fishy: [1, 2], tale: [1, 3], twisted: [1, 3] } };
+    return { ...plain, ...WEEKS[id], kinds: { ...plain.kinds, ...WEEKS[id].kinds } };
+  };
+  it("are what you were, and two lies about you by the same numbers, each dressed as itself", () => {
+    for (const id of FLIER_IDS)
+      for (const of of sundays) {
+        const tally = full(id, of);
+        const three = lineUp({ tally, id });
+        expect(three, id).toHaveLength(3);
+        expect(three).toContain(id);
+        for (const x of three) if (x !== id) expect(FLIERS[x].how(tally), `${x} beside ${id}`).toBe(0);
+        expect(new Set(three.map((x) => FLIERS[x].wears)).size).toBe(3);
+        // The same three, in the same order, however often you look.
+        expect(lineUp({ tally, id })).toEqual(three);
+      }
+  });
+  it("have its opposite among them, when it has one and that isn't so", () => {
+    for (const [a, b] of [["believer", "doubter"], ["whisperer", "friend"], ["surething", "firework"], ["stoneface", "weathervane"], ["unfoolable", "sport"], ["showoff", "nightpilot"]] as const)
+      for (const of of sundays.slice(0, 5)) {
+        expect(lineUp({ tally: full(a, of), id: a })).toContain(b);
+        expect(lineUp({ tally: full(b, of), id: b })).toContain(a);
+      }
+  });
+  it("say nothing of what never came up that week", () => {
+    // Nobody takes themselves for a Locksmith who has never seen a lock.
+    for (const of of sundays) {
+      const three = lineUp({ tally: { ...week("believer"), of }, id: "believer" });
+      expect(three).toHaveLength(3);
+      for (const x of three) expect(FLIERS[x].by, x).toBeUndefined();
+    }
+  });
+  it("have you standing anywhere, about as often", () => {
+    const at = [0, 0, 0];
+    for (const id of FLIER_IDS) for (const of of sundays) at[lineUp({ tally: full(id, of), id }).indexOf(id)]!++;
+    for (const n of at) expect(n / (FLIER_IDS.length * sundays.length)).toBeGreaterThan(0.28);
+    for (const n of at) expect(n / (FLIER_IDS.length * sundays.length)).toBeLessThan(0.39);
+  });
+  it("tell you how that went in turns, and fit where they stand", () => {
+    for (const knew of [true, false]) expect(new Set([0, 7, 14].map((n) => guessed(knew, day(n)))).size).toBe(3);
+    expect(guessed(true, "2026-12-13")).toBe(guessed(true, day(7)));
+    for (const text of ["ONE OF THESE WAS YOU", ...GUESSED.knew, ...GUESSED.no]) expect(capsSize(text, 272, 16, 1), text).toBeGreaterThan(12);
+    // (The narrowest card, on the smallest iPhone.)
+    for (const id of FLIER_IDS) expect(wordsSize(calledAs(id).replace(/^the /, ""), 71, 14, 0), id).toBeGreaterThan(10.5);
+  });
+});
 
 describe("what kind of flier you were", () => {
   it("is what stood out, for every kind there is", () => {

@@ -451,8 +451,10 @@ found untrustworthy, from the list HQ last had on the phone. With three or more 
 ## Your week
 
 A week runs from Sun Day to Saturn Day, and once it's over Oo tells you what kind of flier you were (`week.ts`,
-`Week.tsx`). Its seven planets light up one by one with your scores; "THIS WEEK, YOU WERE…"; then the name drops in
-gold, with Oo dressed for it, and Oo says why:
+`Week.tsx`). Its seven planets light up one by one with your scores. Then you say it yourself first: three kinds
+of flier in their costumes, "ONE OF THESE WAS YOU. Two are lies. Tap yourself." (`WhichOne.tsx`). Oo shoots the two
+lies one after the other, yours last if it was one, and whoever is left steps forward ("YOU KNOW YOURSELF", or
+"THAT WAS SOMEBODY ELSE"). Then the name drops in gold, with Oo dressed for it, and Oo says why:
 
 - THE TIME TRAVELER: "6 of 6 Time Warps right. So who wins the next World Series?"
 - THE BELIEVER: "You said troo 22 times out of 30. Lies love you."
@@ -465,8 +467,13 @@ Under it: how many you got right, the kind of lie that got you most, and one sto
   kinds has a rule for when it's so (`how`), and what Oo says has the numbers it goes by (`says`); a test holds every
   line to them. What stood out the most wins, but something you've been lately has to stand out more to be
   told again (`AGAIN`): forty made-up players over eight weeks never heard the same thing twice running.
+- **The two lies are lies**, by the same numbers (`lineUp`): kinds you plainly weren't that week, only of things that
+  came up in it (nobody who never saw a lock takes themselves for the Locksmith), dressed unlike you and each other, and one of
+  them your opposite when you have one: the Believer is up against the Doubter. Fewer than two such lies, and
+  it's told right away, after "THIS WEEK, YOU WERE…". There's nothing to win: a player who gave this page a 6 called
+  it "a smile and ten seconds", and it's there to make them a part of it.
 - **It comes once.** On Saturday, when the day's flight has landed, the way on is YOUR WEEK in place of FLY HOME; in the
-  week after, it's a gold pill under the title, and the card in Settings says it's in. A tap tells all of it at once. At its foot, from the second time on: how
+  week after, it's a gold pill under the title, and the card in Settings says it's in. Leave before you've picked, and it waits for you. A tap hurries it along. At its foot, from the second time on: how
   many of the 26 kinds you've been.
 - **What got you most, you can get even with**: "Stretched stories got you twice.", and GET EVEN is a hunt (below)
   that goes on until you've caught as many as got you: "1 back. 1 to go!", and in the end "You and stretched stories
@@ -1006,7 +1013,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `Reveal.tsx`, `Scene.tsx`, `RealPicture.tsx`, `photos.ts` | The answer card: the picture it opens on, the punch line and the true story; and its photo up close |
 | `Landing.tsx`, `Pilot.tsx`, `HuntPill.tsx`, `StoryRow.tsx`, `Stump.tsx` | The landing, Oo on it, "hunt one", a story in a list, and "Stump a friend" |
 | `Fireworks.tsx`, `AprilFools.tsx` | The days with something of their own |
-| `Week.tsx` | Your week, as it's told |
+| `Week.tsx`, `WhichOne.tsx` | Your week, as it's told, and the three you pick yourself out of first |
 | `Where.tsx`, `Hunt.tsx` | Where a free flight goes, and a hunt |
 | `Rush.tsx`, `RushEnd.tsx`, `clock.ts`, `MySky.tsx`, `Drawing.tsx`, `Stunt.tsx`, `Looks.tsx` | Rush, its end and its clock, My Sky, the pictures in it and how they come alive, and Oo's looks |
 | `Table.tsx`, `TableTurn.tsx`, `TableEnd.tsx`, `TableBits.tsx` | Lie to the Table: the hats and whose turn it is; a turn, from the card for one pair of eyes to who fell for it; the last lap and the crown; and what they share |
@@ -1031,6 +1038,7 @@ node scripts/troolies/robot.mjs <folder> --day=2027-01-04 --size=375x667    # as
 node scripts/troolies/robot.mjs <folder> --table=4 --pass --faceoff    # and then a round of Lie to the Table, with four people, a Pass the Lie, and a Face-Off
 node scripts/troolies/robot.mjs <folder> --pass --steal    # a Pass the Lie whose last lie gets by, and steals the crown
 node scripts/troolies/robot.mjs <folder> --around     # and then around My Sky, and through Oo's looks
+node scripts/troolies/robot.mjs <folder> --day=2027-01-12 --flown=20 --week   # and a week that's over first
 node scripts/troolies/robot.mjs <folder> --text=1.25  # with text as large as an iPhone set to larger text would draw it
 ```
 

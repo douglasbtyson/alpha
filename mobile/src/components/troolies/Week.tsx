@@ -4,13 +4,13 @@ import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { dayNamed, planetOf } from "../../lib/troolies/days";
 import { dayInText, type Met } from "../../lib/troolies/flight";
-import { inTwo, wordWidth, type Layout } from "../../lib/troolies/layout";
+import { inTwo, wordWidth, wordsSize, type Layout } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
 import { unstranded } from "../../lib/troolies/quotes";
 import { commas } from "../../lib/troolies/share";
 import { TRICKS } from "../../lib/troolies/tricks";
 import type { Claim, Trick } from "../../lib/troolies/types";
-import { FLIERS, FLIER_IDS, calledAs, evenParts, weekText, type Told } from "../../lib/troolies/week";
+import { FLIERS, FLIER_IDS, calledAs, evenParts, lineUp, weekText, type Told } from "../../lib/troolies/week";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
@@ -19,11 +19,12 @@ import { Close } from "./Hud";
 import { HuntPill } from "./HuntPill";
 import { GOLD, LOST, MAX_TEXT, N, OO, sciFi, useGrown } from "./look";
 import { bounce, from01, useArrive, useLater } from "./motion";
-import { Oo, hangOf, upOf, useWorn, type OoMood } from "./Oo";
+import { OO_SHAPE, Oo, hangOf, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { SmallPlanet } from "./Planet";
 import { StoryRow } from "./StoryRow";
 import { Pop } from "./TableBits";
 import { BottomFade, TopFade, slowly, useBringUp, useScrolled } from "./TopFade";
+import { WhichOne, lineOf } from "./WhichOne";
 
 /** How it's told (ms): when the first of the seven planets lights up, how long from one to the next, the breath held before you're told what you were, and when what Oo says and the rest come after that. */
 const TELL = { from: 700, each: 150, breath: 1000, says: 750, rest: 1500 };
@@ -32,8 +33,8 @@ const HEAD_MORE = 12;
 
 /**
  * Your week, over (week.ts): its seven planets light up one by one, the ones you flew, each with its
- * score; a breath; and down comes what kind of flier you were, with Oo dressed for it. Then what Oo has
- * to say about that, how many you got right, the kind of lie that got you most, with a chance to get
+ * score; then you say which of three kinds of flier was you (WhichOne.tsx); and down comes the one you
+ * were, with Oo dressed for it. Then what Oo has to say about that, how many you got right, the kind of lie that got you most, with a chance to get
  * even, and the one story of the week to tell at dinner. A tap tells it all at once. `story`: that
  * one, and how it went. `back`: back from getting even, with this many caught, and nothing left to tell.
  */
@@ -66,11 +67,18 @@ export function Week({
   const scrolled = useScrolled();
   const s = l.small;
   const { tally, id, days, best, trick, was, kinds } = told;
+  const [three] = useState(() => (again ? [] : lineUp(told)));
+  /** Whether you still have to say which one was you. */
+  const ask = three.length > 0;
+  const [picked, setPicked] = useState(false);
+  /** Oo's eyes while you're picking: down on the three under it. */
+  const lookX = useRef(new Animated.Value(0)).current;
+  const lookY = useRef(new Animated.Value(0.8)).current;
   const { name, wears, says } = FLIERS[id];
   const flew = days.filter((d) => d.score !== null);
   // How far it has been told: how many of the days, the name, what Oo says, and all the rest.
   const [lit, setLit] = useState(still ? days.length : 0);
-  const [step, setStep] = useState(still ? 3 : 0);
+  const [step, setStep] = useState(still && !ask ? 3 : 0);
   const [mood, setMood] = useState<OoMood>("calm");
   const at = useRef(again ? 3 : 0);
   /** On to a step, unless it's already past it (it was tapped through). */
@@ -87,9 +95,15 @@ export function Week({
     later(() => setMood("wink"), 1100);
     if (Platform.OS !== "web") AccessibilityInfo.announceForAccessibility(`This week you were ${calledAs(id)}. ${says(tally)}`);
   };
+  /** Out with it: the name, what Oo says, and the rest. */
+  const tell = (in_: number) => {
+    later(() => upTo(1), in_);
+    later(() => upTo(2), in_ + TELL.says);
+    later(() => upTo(3), in_ + TELL.rest);
+  };
   useEffect(() => {
     if (still) {
-      later(() => upTo(3), 300);
+      if (!ask) later(() => upTo(3), 300);
       return;
     }
     days.forEach((d, i) =>
@@ -99,10 +113,7 @@ export function Week({
         if (d.score !== null) feel.tick();
       }, TELL.from + i * TELL.each),
     );
-    const name = TELL.from + days.length * TELL.each + TELL.breath;
-    later(() => upTo(1), name);
-    later(() => upTo(2), name + TELL.says);
-    later(() => upTo(3), name + TELL.rest);
+    if (!ask) tell(TELL.from + days.length * TELL.each + TELL.breath);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const wide = l.cw - 48;
@@ -117,6 +128,7 @@ export function Week({
   const fit = fitted(s ? 36 : 50, Math.max(upOf(worn), upOf(wears)), room);
   const hang = Math.max(hangOf(worn), hangOf(wears)) * fit.eye;
   const small = Math.min(s ? 27 : 32, (l.cw - 28) / days.length / 1.56);
+  const row = lineOf(wide, s, l.page.h);
 
   const frame = useRef<HostInstance>(null);
   const page = useRef<ScrollViewInstance>(null);
@@ -142,10 +154,10 @@ export function Week({
           ))}
         </View>
         <View pointerEvents="none" style={{ alignItems: "center", marginTop: room + (s ? 4 : 8), paddingTop: fit.down }}>
-          <Oo size={fit.eye} still={calm} mood={mood} wear={on} />
+          <Oo size={fit.eye} still={calm} mood={mood} wear={on} look={ask && !step ? { x: lookX, y: lookY } : undefined} />
         </View>
         {/* (The room for it is there from the start, so nothing jumps as it comes down. And a little under Oo, for a nose that honks.) */}
-        <View style={{ alignItems: "center", marginTop: hang + (s ? 3 : 5), height: (s ? 18 : 23) + words.length * size * 1.2 + 6 }}>
+        <View style={{ alignItems: "center", marginTop: hang + (s ? 3 : 5), height: ask && !step ? row.top + row.h : (s ? 18 : 23) + words.length * size * 1.2 + 6 }}>
           {step ? (
             <Pop still={still}>
               <View accessible accessibilityRole="header" accessibilityLabel={`This week you were ${calledAs(id)}`} style={{ alignItems: "center" }}>
@@ -157,6 +169,21 @@ export function Week({
                 ))}
               </View>
             </Pop>
+          ) : ask ? (
+            lit >= days.length ? (
+              <WhichOne
+                told={told}
+                ids={three}
+                line={row}
+                width={wide}
+                small={s}
+                still={still}
+                eyes={{ x: (wide - ooWidth(fit.eye) + fit.eye) / 2, y: -hang - (s ? 3 : 5) - fit.eye / 2, apart: fit.eye * OO_SHAPE.apart }}
+                lookX={lookX}
+                onPick={() => setPicked(true)}
+                onDone={() => (still ? upTo(3) : tell(0))}
+              />
+            ) : null
           ) : (
             <Drum still={still} on={lit >= days.length} text={s ? "SO, YOU WERE…" : "THIS WEEK, YOU WERE…"} />
           )}
@@ -193,7 +220,7 @@ export function Week({
                 </Text>
               ) : null}
             </View>
-            {trick ? <GotYou trick={trick} back={back} onHunt={onHunt} style={{ marginTop: s ? 14 : 18 }} /> : null}
+            {trick ? <GotYou trick={trick} back={back} onHunt={onHunt} width={wide} grown={grown} style={{ marginTop: s ? 14 : 18 }} /> : null}
             {story ? (
               <>
                 <Text maxFontSizeMultiplier={1.15} accessibilityRole="header" style={[sciFi(loaded, 1.2), styles.section, s ? { marginTop: 18 } : null]}>
@@ -222,8 +249,9 @@ export function Week({
             <GlassButton title="FLY HOME" onPress={onHome} style={{ flex: 1.25 }} />
           </View>
         </Rise>
-      ) : (
-        <Pressable onPress={() => upTo(3)} accessible={false} style={StyleSheet.absoluteFill} />
+      ) : ask && !step && lit >= days.length && !picked ? null : (
+        // (Before you've said which one was you, a tap only lights up what's left of the week.)
+        <Pressable onPress={() => (ask && !picked ? setLit(days.length) : upTo(3))} accessible={false} style={StyleSheet.absoluteFill} />
       )}
       <Close l={l} label="Back to the start" onPress={onHome} />
     </View>
@@ -253,21 +281,32 @@ function Day({ planet, score, on, best, size, wide, still }: Told["days"][number
   );
 }
 
-/** The kind of lie that got you the most, and a chance to get even: hunts for ones like it, until you've caught as many (`back`, so far). */
-function GotYou({ trick, back = 0, onHunt, style }: { trick: NonNullable<Told["trick"]>; back?: number; onHunt(trick: Trick): (() => void) | null; style: StyleProp<ViewStyle> }) {
+/** What's beside the words of how it got you (points): the sign, the button, and all that's around them. */
+const BESIDE = { sign: 34, pill: 107, around: 55 };
+
+/** The kind of lie that got you the most, and a chance to get even: hunts for ones like it, until you've caught as many (`back`, so far). The button goes under the words where they'd get too small next to it. */
+function GotYou({ trick, back = 0, onHunt, width, grown, style }: { trick: NonNullable<Told["trick"]>; back?: number; onHunt(trick: Trick): (() => void) | null; width: number; grown: number; style: StyleProp<ViewStyle> }) {
   const { id, times } = trick;
   const even = back >= times;
   // (Which lie it is, is settled once.)
   const go = useMemo(() => (even ? null : onHunt(id)), [id, even]); // eslint-disable-line react-hooks/exhaustive-deps
+  const parts = evenParts(trick, back).map(unstranded);
+  const sizeIn = (room: number) => Math.min(...parts.map((x) => wordsSize(x, room / grown, styles.got.fontSize, 0)));
+  const room = width - BESIDE.sign - BESIDE.around;
+  const beside = sizeIn(room - (go ? BESIDE.pill : 0));
+  const under = beside < 13.5;
+  const size = under ? sizeIn(room) : beside;
+  const pill = go ? <HuntPill trick={id} color={GOLD} even onPress={go} /> : null;
   return (
     <Pane color={even ? GOLD : LOST} pad={0} depth={14} style={style}>
       <View style={styles.gotYou}>
         <Text allowFontScaling={false} accessible={false} style={styles.sign}>
           {TRICKS[id].sign}
         </Text>
-        <Line parts={evenParts(trick, back).map(unstranded)} style={styles.got} row={styles.gotRow} />
-        {go ? <HuntPill trick={id} color={GOLD} even onPress={go} /> : null}
+        <Line parts={parts} style={[styles.got, { fontSize: size, lineHeight: size * 1.31 }]} row={styles.gotRow} />
+        {under ? null : pill}
       </View>
+      {under && pill ? <View style={styles.pillUnder}>{pill}</View> : null}
     </Pane>
   );
 }
@@ -318,5 +357,6 @@ const styles = StyleSheet.create({
   sign: { fontSize: 25, lineHeight: 32 },
   gotRow: { flex: 1, justifyContent: "flex-start" },
   got: { color: "#ffffff", fontSize: 16, lineHeight: 21, fontWeight: "700" },
+  pillUnder: { alignItems: "flex-end", paddingRight: 13, paddingBottom: 13, marginTop: -2 },
   section: { color: N.text2, fontSize: 12.5, marginTop: 26, marginBottom: 2 },
 });
