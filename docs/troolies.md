@@ -529,6 +529,11 @@ left, those go last. And a flight to a subject leaves alone a Big One that Oo re
   there**, the planet of the day you cracked it on (its card says which), and one still hidden has a faint
   ring. The first one ever cracked says so on its story. **See the list** has the same stories to read down, under
   ten headings; once there are more than a screenful, they start folded, and a tap opens one.
+- **Things drift by on the title screen** (`strays.ts`, `Strays.tsx`), one at a time, slowly, behind the day's planet, from your second
+  visit on: a story you've heard, as its emoji. Tap it and it pops, and its punch line stands under the title for a few seconds, with a "›"
+  that opens My Sky on its star. Hearing how one ended is how it sticks, and wondering which one that was is half the fun. Every
+  other one is a story that fooled you, and every third is lost property ("So that's where they go.", says a sock). Nothing from today's
+  flight, nor from the coming week's: that would give an ending away. None with Reduce Motion.
 - **Hunt one**: from Oo's Looks and the landing, for a look that takes one more of some kind of lie, and from Your
   week, to get even. A line-up (`hunt.ts`, `Hunt.tsx`): three things people say, one of them the kind you're after ("Find the AI fake."),
   and the other two true. A true story that could be taken for that kind (one *about* an AI fake, say) is never one
@@ -1007,6 +1012,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `snag.ts` | What happens when something in the game fails |
 | `looks.ts`, `antics.ts` | What Oo can wear, and what earns it; and the act it does with each |
 | `lines.ts`, `landings.ts`, `taglines.ts` | What's stamped and said after an answer; what's said as you land; the small joke under the title, a new one each visit (a day's first says how the day got its name) |
+| `strays.ts` | What drifts by on the title screen |
 | `share.ts`, `quotes.ts` | What's shared; typeset quotes |
 
 `mobile/src/components/troolies/`: the screens.
@@ -1017,7 +1023,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `WithTroolies.tsx` | Flying in through the app and back out of it, around everything (`_layout.tsx`) |
 | `Fence.tsx` | Keeps a failure of the game's inside the game |
 | `Game.tsx` | The game: one sky and the places in it |
-| `Home.tsx`, `Planet.tsx`, `Title.tsx`, `RankBar.tsx`, `Coming.tsx` | The title screen, and tomorrow's flight on it |
+| `Home.tsx`, `Planet.tsx`, `Title.tsx`, `RankBar.tsx`, `Coming.tsx`, `Strays.tsx` | The title screen, tomorrow's flight on it, and what drifts by |
 | `Flight.tsx`, `Hud.tsx`, `Act.tsx` | A flight, the row at its top, and how a place arrives and passes |
 | `ClaimRound.tsx`, `TrioRound.tsx`, `FibRound.tsx`, `BendRound.tsx`, `EggRound.tsx`, `FishyRound.tsx`, `TaleRound.tsx`, `TwistedRound.tsx`, `WarpRound.tsx`, `BallparkRound.tsx`, `BossRound.tsx`, `Head.tsx`, `round.ts` | The eleven kinds of stop, and the heading most of them share |
 | `Egg.tsx` | A glass egg, and how it shakes and hatches |
@@ -1036,7 +1042,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `Together.tsx`, `FaceOff.tsx`, `FaceOffEnd.tsx` | What there is to play with somebody else; a Face-Off, both halves of it; and its score, with the stories to read |
 | `Oo.tsx`, `Wear.tsx`, `NewLooks.tsx` | Oo, what it wears, and a new look being earned |
 | `Glass.tsx`, `Portal.tsx`, `Bubble.tsx`, `Beams.tsx`, `Burst.tsx`, `BigType.tsx`, `Night.tsx`, `TopFade.tsx`, `WarpSky.tsx` | What it's all made of |
-| `feel.ts`, `look.ts`, `motion.ts` | Touch and sound together; colors and lettering; movement |
+| `feel.ts`, `look.ts`, `motion.ts`, `hand.ts` | Touch and sound together; colors and lettering; movement; and what waits for a finger to lift |
 
 On the server: `src/analysis/troolies.ts` and `src/server/troolies.ts` (this week's stories),
 `src/server/troolies-pictures.ts` (the real pictures), each with its tests in `test/`.
@@ -1053,7 +1059,8 @@ node scripts/troolies/robot.mjs <folder> --day=2027-01-04 --size=375x667    # as
 node scripts/troolies/robot.mjs <folder> --table=4 --pass --faceoff    # and then a round of Lie to the Table, with four people, a Pass the Lie, and a Face-Off
 node scripts/troolies/robot.mjs <folder> --pass --steal    # a Pass the Lie whose last lie gets by, and steals the crown
 node scripts/troolies/robot.mjs <folder> --around     # and then around My Sky, and through Oo's looks
-node scripts/troolies/robot.mjs <folder> --day=2027-01-12 --flown=20 --week   # and a week that's over first
+node scripts/troolies/robot.mjs <folder> --day=2027-01-12 --flown=20 --week --stray   # and a week that's over first, and something that drifts by
+node scripts/troolies/robot.mjs <folder> --rush       # and then a Rush, until the time runs out
 node scripts/troolies/robot.mjs <folder> --text=1.25  # with text as large as an iPhone set to larger text would draw it
 ```
 
@@ -1098,6 +1105,14 @@ isn't cut there: it's gone), counts as a problem. That's how it was found that t
 would have been missing on every iPhone, with nothing to see of it in a browser. **Run it after any change to the
 screens.** It's still no iPhone: its letters are about as wide as an iPhone's, not the same (`--wider=1.05` tries it
 with less room to spare), its emoji have no shape of their own, and it says nothing of how smoothly it runs or how it feels.
+
+**A finger whose view is taken away before it lifts counts as a problem, too.** An iPhone tells the app about a finger through the
+view it came down on. Once that's gone, React Native 0.88 drops the rest of what the finger does, its lifting included, so
+whatever was holding it is never let go of, and the next tap, anywhere, does nothing. In a browser there's no trace of it. That's how
+two of them were found: RUSH AGAIN ignored its first tap after the time had run out, and a card flicked up by a thumb that lingered left the next
+stop dead. So what changes the screen as a finger comes down or moves, and not as it lifts, waits for the lift (`useOnceLifted` in
+`hand.ts`), and the robot's `--hold=250` plays with a finger that takes that long. It's worth knowing for the rest of the app, where a swipe
+across a review once folded it and froze (it may have been this; nobody has checked).
 
 **What only an iPhone can say**, and hadn't been tried on one when this was written: how it feels in the
 hand (the flick, the haptics), how smoothly it runs, how loud the sounds are, and VoiceOver. One good sign

@@ -4,7 +4,7 @@
  * takes a picture of each kind of screen on the way.
  *
  *   node scripts/troolies/preview.mjs <folder> --debug
- *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--flown=12] [--payback] [--table=4] [--pass [--steal]] [--faceoff] [--around] [--week] [--text=1.25] [--still]
+ *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--flown=12] [--payback] [--table=4] [--pass [--steal]] [--faceoff] [--rush] [--around] [--week] [--stray] [--text=1.25] [--still]
  *
  * `--right` is the share of stops it gets right. `--day` plays as if it were that day, by someone who
  * has flown for twelve days before (`--flown`: or for how many), so the day's planet has its own rule and route, Oo has tips to give, and
@@ -12,8 +12,9 @@
  * Smells Fishy and a Twisted (without it, it's someone's very first flight). From `--flown=14` on they've met a few Big Ones
  * too, so on Monday, Wednesday and Saturday there's a Tall Tale; and from `--flown=21` on, forty Troo or Lies, which have
  * their second punch lines when they come back.
- * `--week` has a week that's over waiting for them, and sees that through before the first flight (it needs a `--day`).
- * `--flights` more than one goes on with Free Flights, the first of them with `--payback` to what fooled someone who has missed a few (it needs a `--day`), `--table` plays Lie to the Table after them, with that many people, `--pass` Pass the Lie, for two (with `--steal` the last lie gets by), `--faceoff` a Face-Off, with two hands, and `--around` looks around My Sky and Oo's looks. `--text` grows its text, as an
+ * `--week` has a week that's over waiting for them, and sees that through before the first flight (it needs a `--day`). `--stray` waits on the
+ * title screen for something to drift by, pops it, and opens the story it's from.
+ * `--flights` more than one goes on with Free Flights, the first of them with `--payback` to what fooled someone who has missed a few (it needs a `--day`), `--table` plays Lie to the Table after them, with that many people, `--pass` Pass the Lie, for two (with `--steal` the last lie gets by), `--faceoff` a Face-Off, with two hands, `--rush` a Rush until the time runs out, and `--around` looks around My Sky and Oo's looks. `--text` grows its text, as an
  * iPhone set to larger text does (the game lets it grow by a quarter at most). `--still` turns Reduce Motion on,
  * and the pictures go in <folder>/shots. `--iphone` plays on the stand-in iPhone in place of a browser (phone/page.mjs). It needs Playwright and its browser (Claude Code's cloud sessions have both;
  * elsewhere: npm install --no-save playwright, then npx playwright install chromium). It ends with
@@ -156,6 +157,17 @@ const dragBy = async (dx) => {
     await touch("touchMove", x + dx + i * 0.3);
     await wait(50);
   }
+  await touch("touchEnd");
+};
+/** The answer card flicked up and away, by a finger that stays on the glass a while after (ms). */
+const flickUp = async (linger) => {
+  const touch = (type, dy) => fingers.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: width / 2, y: height * 0.62 + dy, id: 1 }] });
+  await touch("touchStart", 0);
+  for (let i = 1; i <= 8; i++) {
+    await touch("touchMove", (-150 * i) / 8);
+    await wait(16);
+  }
+  await wait(linger);
   await touch("touchEnd");
 };
 /** A finger kept on an arrow until `enough` says so, or for three seconds. */
@@ -721,6 +733,50 @@ async function faceoff() {
 }
 
 /** What else the title screen opens: My Sky, with a constellation that comes alive, a star, and the list; and Oo's looks, one of them put on. */
+/** A Rush: ten answers, some swiped and some tapped, and then the time runs out; the one it ran out on, how it went, and off again at the first tap. */
+async function rush() {
+  await tap(/^Rush/);
+  if (await until((t) => /misses and it/.test(t), 2500)) {
+    await wait(900);
+    await shot("rush-rules");
+    await tap("GO");
+  }
+  let answered = 0;
+  for (let i = 0; i < 900; i++) {
+    const t = await words();
+    if (/RUSH AGAIN/.test(t)) break;
+    if (/Tap to see how you did/.test(t)) {
+      await wait(900);
+      await shot("rush-last");
+      await page.touchscreen.tap(width / 2, height * 0.5);
+      await wait(400);
+      continue;
+    }
+    const at = onScreen(t);
+    if (at?.kind !== "claim" || answered >= 10) {
+      await wait(120);
+      continue;
+    }
+    await wait(480);
+    await shot("rush");
+    const says = chance(0.93) ? at.story.troo : !at.story.troo;
+    if (answered++ % 2) await tap(says ? "Troo" : "Lie");
+    else await dragBy(says ? 150 : -150);
+    await wait(250);
+    await shot("rush-told");
+  }
+  if (!(await until((t) => /RUSH AGAIN/.test(t)))) throw new Error("it never said how it went");
+  await wait(1800);
+  await shot("rush-end");
+  await tap("RUSH AGAIN");
+  if (!(await until((t) => !/RUSH AGAIN/.test(t), 2500))) problem("the first tap after a Rush did nothing");
+  await wait(2400);
+  await tap("Leave Rush");
+  await until((t) => /FREE FLIGHT/.test(t));
+  await wait(1200);
+  console.log(`a Rush: ${answered} answers`);
+}
+
 async function around() {
   await tap(/^My Sky/);
   if (!(await until((t) => /MY SKY/.test(t) && /uncovered/.test(t)))) throw new Error("My Sky never came");
@@ -798,6 +854,39 @@ async function week() {
   if (await page.getByLabel(/^Your week is in/).count()) problem("the week that was told is still waiting");
 }
 
+/** Two things drift by on the title screen, each from its own side: they're popped, and a story is opened by a tap on what it says. */
+async function strays() {
+  const it = page.getByTestId("stray");
+  for (let n = 1; n <= 2; n++) {
+    let box = null;
+    for (let i = 0; i < 300 && !box; i++) {
+      await wait(150);
+      box = (await it.count()) ? await it.first().boundingBox() : null;
+      // (Not while it's behind the planet, or only just coming in.)
+      const mid = box ? box.x + box.width / 2 : 0;
+      if (box && (mid < 24 || mid > width - 24 || Math.abs(mid - width / 2) < width * 0.31)) box = null;
+    }
+    if (!box) return problem("nothing drifted by");
+    await shot(`stray-${n}`);
+    await it.first().tap({ force: true });
+    await wait(260);
+    await shot(`stray-${n}-popped`);
+    if (await it.count()) problem("what drifted by didn't pop");
+    await wait(900);
+    await shot(`stray-${n}-says`);
+  }
+  const story = page.getByRole("button", { name: / See the story$/ });
+  if (!(await story.count())) return;
+  await story.first().tap({ force: true });
+  if (!(await until((t) => /MY SKY/.test(t)))) return problem("what it said led nowhere");
+  await wait(1500);
+  await shot("stray-story");
+  if (!(await page.getByLabel("Close this story").count())) problem("My Sky didn't open on its story");
+  await tap(/^Back to the start$/);
+  await until((t) => /FREE FLIGHT/.test(t));
+  await wait(1200);
+}
+
 await page.goto(String(pathToFileURL(join(folder, "index.html"))) + room);
 await wait(1000);
 await shot("settings");
@@ -810,6 +899,7 @@ if (weekEnds)
     problem("stuck at the week's end:", String(e).slice(0, 200));
     await shot("stuck");
   });
+if (process.argv.includes("--stray")) await strays();
 for (let flight = 1; flight <= Number(option("flights", "1")); flight++) {
   if (flight === 1) await tap("FLY");
   else {
@@ -842,7 +932,9 @@ for (let flight = 1; flight <= Number(option("flights", "1")); flight++) {
       if (!(await until((t) => DONE.test(t)))) throw new Error("its story never came");
       await wait(900);
       await shot(`${at.kind}-told`);
-      await tap(/^(FLY ON|LAND|LAND IT|FLY TO THE BIG ONE)$/);
+      // (The first one is flicked away, with a thumb that lingers; a card with more under its fade scrolls in place of that.)
+      if (flown.length === 1 && at.kind === "claim") await flickUp(700);
+      if (flown.length !== 1 || (await until((t) => (DONE.test(t) ? null : true), 1500)) === null) await tap(/^(FLY ON|LAND|LAND IT|FLY TO THE BIG ONE)$/);
     } catch (e) {
       problem(`stuck at a ${at.kind}:`, String(e).slice(0, 200));
       await shot("stuck");
@@ -861,10 +953,12 @@ for (const [on, what, go] of [
   [people, "the table", () => table(people)],
   [process.argv.includes("--pass"), "Pass the Lie", passTheLie],
   [process.argv.includes("--faceoff"), "the Face-Off", faceoff],
+  [process.argv.includes("--rush"), "Rush", rush],
   [process.argv.includes("--around"), "My Sky or Oo's looks", around],
 ]) {
   if (!on) continue;
-  await tap(/^(FLY HOME|Back to the start)$/);
+  // (After a Rush it's there already.)
+  await tap(/^(FLY HOME|Back to the start)$/).catch(() => {});
   await until((t) => /FREE FLIGHT/.test(t));
   await wait(1200);
   await go().catch(async (e) => {

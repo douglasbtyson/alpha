@@ -20,6 +20,7 @@ import { GlassButton, Pane } from "./Glass";
 import { heatColor } from "./Heat";
 import { Close, Orb, Score } from "./Hud";
 import { GOLD, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, TROO, WON, glowText, sciFi, useGrown, zeros, numerals } from "./look";
+import { useOnceLifted } from "./hand";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { Poke } from "./Poke";
@@ -191,6 +192,7 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
   const left = useRef(false);
   const [slam, setSlam] = useState<{ text: string; color: string } | null>(null);
   const later = useLater();
+  const onceLifted = useOnceLifted();
   const lean = useRef(new Animated.Value(0)).current;
   const x = useRef(new Animated.Value(0)).current;
 
@@ -233,9 +235,8 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
     );
   };
 
-  const finish = () => {
-    if (!left.current) onOver(live.current);
-  };
+  // (The touch that goes on from the last joke is still down.)
+  const finish = () => onceLifted(() => (left.current ? undefined : onOver(live.current)));
   /** The words that end it, slammed down; then on. */
   const ends = (text: string, color: string, then: () => void) => {
     over.current = true;

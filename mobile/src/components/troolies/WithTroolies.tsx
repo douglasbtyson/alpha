@@ -14,6 +14,7 @@ import { useTrooliesOpen } from "../../lib/troolies/useOpen";
 import { feel } from "./feel";
 import { Fence } from "./Fence";
 import { Game } from "./Game";
+import { HAND } from "./hand";
 
 /**
  * Troolies in the 3D sky (the owner asked for the game in December 2026, reached from the bottom of
@@ -123,7 +124,7 @@ export function WithTroolies({ children }: { children: ReactNode }) {
           <Animated.View pointerEvents={open ? "auto" : "none"} accessibilityViewIsModal={open} style={[StyleSheet.absoluteFill, out ? out.game : { opacity: curves.game }]}>
             <Animated.View collapsable={false} style={[StyleSheet.absoluteFill, out?.over]}>
               <Animated.View collapsable={false} style={[StyleSheet.absoluteFill, out?.under]}>
-                <Animated.View collapsable={false} style={[StyleSheet.absoluteFill, out?.inside]}>
+                <Animated.View collapsable={false} {...HAND} style={[StyleSheet.absoluteFill, out?.inside]}>
                   {/* Always night in the game, whatever the app's colors. */}
                   {open ? <StatusBar style="light" /> : null}
                   <Game

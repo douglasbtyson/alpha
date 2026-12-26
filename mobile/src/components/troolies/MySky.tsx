@@ -4,7 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { dayNamed, planetOf, type DayPlanet } from "../../lib/troolies/days";
 import { FIGURES, saidOf, starsIn } from "../../lib/troolies/figures";
-import { dayInText } from "../../lib/troolies/flight";
+import { asHeard, dayInText } from "../../lib/troolies/flight";
 import { wordWidth, type Layout } from "../../lib/troolies/layout";
 import type { Progress } from "../../lib/troolies/progress";
 import { GLOBE, cornerOf, cornerPose, overTurn, starAt, starNear, turnToFront } from "../../lib/troolies/space";
@@ -65,13 +65,17 @@ export function cornersOf(stories: readonly Story[], met: Progress["met"]): { to
  * Tap a star for its true story, or a constellation's name to see it come alive, and to fly there. Each corner is a flat patch laid on the sphere with our own math
  * (`cornerPose`), so the whole globe turns on the phone's animation thread.
  */
-export function MySky({ l, still, stories, progress, to, whose, onHome, onFly, onFlyThere }: { l: Layout; still: boolean; stories: Story[]; progress: Progress; /** The corner it opens on; the one of the story uncovered last, unless it's said. */ to?: Topic; /** What a hidden story's star says if a flight has it coming up ("It's on Saturday's flight."), and whether that's today's; null when none has. */ whose(story: Story): { says: string; today: boolean } | null; onHome(): void; /** Off to find a hidden story: on today's flight if it's there, else on one to its corner of the sky. */ onFly(story: Story): void; /** Off to one corner of the sky: a flight all about it. */ onFlyThere(topic: Topic): void }) {
+export function MySky({ l, still, stories, progress, to, star, whose, onHome, onFly, onFlyThere }: { l: Layout; still: boolean; stories: Story[]; progress: Progress; /** The corner it opens on; the one of the story uncovered last, unless it's said. */ to?: Topic; /** The story it opens on, by its id, if there's one: its star is picked. */ star?: string; /** What a hidden story's star says if a flight has it coming up ("It's on Saturday's flight."), and whether that's today's; null when none has. */ whose(story: Story): { says: string; today: boolean } | null; onHome(): void; /** Off to find a hidden story: on today's flight if it's there, else on one to its corner of the sky. */ onFly(story: Story): void; /** Off to one corner of the sky: a flight all about it. */ onFlyThere(topic: Topic): void }) {
   const loaded = useSciFi();
   const corners = useMemo(() => cornersOf(stories, progress.met), [stories, progress.met]);
   const all = useMemo(() => corners.flatMap((c) => c.stars), [corners]);
   const lit = all.filter((s) => s.met).length;
   const heard = all.some((s) => s.met && s.ok === null);
-  const [picked, setPicked] = useState<Star | null>(null);
+  // (Opened on one story, its star is picked already, with the punch line it had when you last heard it.)
+  const [picked, setPicked] = useState<Star | null>(() => {
+    const it = star ? all.find((s) => s.met && s.story.id === star) : undefined;
+    return it ? { ...it, story: asHeard(it.story, progress.met[star!]!) } : null;
+  });
   const [named, setNamed] = useState<Topic | null>(null);
   const [list, setList] = useState(false);
 

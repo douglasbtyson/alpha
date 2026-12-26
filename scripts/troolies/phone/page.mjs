@@ -9,8 +9,10 @@
  *                                   covered; what VoiceOver would read; how much is redrawn, and how much moves
  *   --without=ExpoAudio,ExpoHaptics as on an iPhone whose build doesn't have those native parts yet
  *   --wider=1.05                    with every letter that much wider: how close to its edges is it?
+ *   --hold=250                      with a finger that takes that long to lift after each tap (ms; 60 without it)
  *
- * A line of text that an iPhone would leave out, or a word it would break in two, is always a problem.
+ * A line of text that an iPhone would leave out, or a word it would break in two, is always a problem, and so is a
+ * finger whose view is taken away before it lifts: an iPhone never lets go of that one (components/troolies/hand.ts).
  */
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +23,7 @@ import { iphone } from "./phone.mjs";
 const option = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1] ?? "";
 const tell = option("tell").split(",");
 const drawn = process.argv.includes("--draw");
+const hold = Number(option("hold") || 60);
 
 /** Its letters: the game's own, and for the iPhone's, which can't be had here, ones about as wide. */
 const LETTERS = "/usr/share/fonts/truetype/liberation/LiberationSans-";
@@ -72,7 +75,7 @@ const pageOf = (options, scripts) => {
         const b = phone.boxOf(n);
         const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
         phone.finger.down([{ x, y }]);
-        await phone.wait(60);
+        await phone.wait(hold);
         phone.finger.up();
         await phone.wait(20);
       },
@@ -133,7 +136,7 @@ const pageOf = (options, scripts) => {
     touchscreen: {
       tap: async (x, y) => {
         phone.finger.down([{ x, y }]);
-        await phone.wait(60);
+        await phone.wait(hold);
         phone.finger.up();
         await phone.wait(20);
       },
@@ -158,6 +161,7 @@ const pageOf = (options, scripts) => {
     getByText: (want, { exact = false } = {}) => locator(() => phone.all().filter((n) => phone.isText(n) && fits(want, exact)(phone.textOf(n)))),
     getByRole: (role, { name, exact = false, disabled } = {}) =>
       locator(() => phone.all().filter((n) => (n.props.accessibilityRole ?? n.props.role) === role && (name === undefined || fits(name, exact)(nameOf(n))) && (disabled === undefined || Boolean(n.props.accessibilityState?.disabled) === disabled))),
+    getByTestId: (want) => locator(() => phone.all().filter((n) => n.props.testID === want)),
     getByPlaceholder: (want) => locator(() => phone.all().filter((n) => fits(want, false)(n.props.placeholder))),
     evaluate: async (f) => {
       if (String(f).includes("createTreeWalker")) return phone.all().filter((n) => phone.isText(n) && phone.textOf(n).trim() && phone.seen(n) >= 0.4).map((n) => phone.textOf(n)).join(" ").replace(/\u2060/g, "").replace(/\s+/g, " ");

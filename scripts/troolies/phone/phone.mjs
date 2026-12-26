@@ -512,11 +512,14 @@ export async function iphone({ bundle, size = "393x852", insets, text = 1, wider
   let handler = null;
   const tell = (n, type, body, how = DISCRETE) => {
     const now = nodes.get(n.tag);
-    if (!now || !handler) return; // (Gone by now: an iPhone drops those too.)
+    if (!handler) return;
     const was = priority;
     priority = how;
     try {
-      handler(now.handle, type, { ...body, target: body.target ?? n.tag });
+      // (A view that's gone by now: an iPhone still tells React, but not of which view (EventEmitter.cpp, UIManagerBinding.cpp),
+      // and React then does nothing with it: ReactFabric's dispatchEvent.)
+      if (!now) handler(null, type, { ...body, target: undefined });
+      else handler(now.handle, type, { ...body, target: body.target ?? n.tag });
       for (const e of events.get(`${n.tag} ${type.replace(/^top/, "on")}`) ?? []) e(body);
     } finally {
       priority = was;
@@ -587,7 +590,10 @@ export async function iphone({ bundle, size = "393x852", insets, text = 1, wider
       for (let p = x?.parent; p; p = p.parent) if (p.tag === y?.tag) return 10;
       return x?.tag === y?.tag ? 0 : 4;
     },
-    setIsJSResponder: () => {},
+    setIsJSResponder: (n, on) => {
+      if (on) holder = n;
+      else if (holder?.tag === n.tag) holder = null;
+    },
     unstable_DefaultEventPriority: DEFAULT,
     unstable_DiscreteEventPriority: DISCRETE,
     unstable_ContinuousEventPriority: CONTINUOUS,
@@ -626,6 +632,7 @@ export async function iphone({ bundle, size = "393x852", insets, text = 1, wider
 
   // ---- Fingers ----
   const down = new Map(); // id → {node, x, y}
+  let holder = null; // (The view that React Native gives what a finger does.)
   const touches = (type, changed) => {
     const each = (id, f) => {
       const b = nodes.has(f.node.tag) ? boxOf(nodes.get(f.node.tag)) : { x: 0, y: 0 };
@@ -667,8 +674,11 @@ export async function iphone({ bundle, size = "393x852", insets, text = 1, wider
     },
     up: () => {
       const ids = [...down.keys()];
+      const under = [...down.values()].map(({ node: n }) => textOf(n) || n.props.accessibilityLabel || n.name).join(", ");
       if (ids.length) touches("topTouchEnd", ids);
       down.clear();
+      if (holder) complain("error", `a finger that's never let go of: what it came down on (${under}) was taken away before it lifted, and on an iPhone the next tap is lost`);
+      holder = null;
     },
   };
 

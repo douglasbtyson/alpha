@@ -257,7 +257,7 @@ const backWithin = (m: Met | undefined, day: string, days: number): boolean => {
   return Boolean(back) && daysBetween(back!, day) < days;
 };
 /** The last day you were told a story, by Oo at the fire and as a Twisted too. */
-const heardOn = (m: Met): string => {
+export const heardOn = (m: Met): string => {
   const back = backOn(m);
   return back && back > m.last ? back : m.last;
 };
@@ -289,6 +289,12 @@ const endingsBefore = (m: Met | undefined, day: string): number => (m ? m.n + (m
 
 /** A story as it's told on `day`, to somebody who has met what's in `met`: with another punch line every other time, if it has one. */
 export const punched = <T extends Story>(s: T, met: Record<string, Met | undefined>, day: string): T => (endingsBefore(met[s.id], day) % 2 === 1 ? toldAgain(s) : s);
+
+/** A story you've met, as it ended the last time you were told it. */
+export const asHeard = <T extends Story>(s: T, m: Met): T => {
+  const times = m.n + (m.more ?? 0);
+  return times > 0 && times % 2 === 0 ? toldAgain(s) : s;
+};
 
 /** Which stories give each other away: a Ballpark and the one its number comes from, a Chicken or Egg and the two that tell its years, and two Chicken or Eggs with one of those in common. (Worked out once for a deck.) */
 const tellers = new WeakMap<Deck, Map<string, Set<string>>>();

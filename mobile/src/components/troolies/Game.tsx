@@ -4,7 +4,7 @@ import { seeded } from "../../lib/stars";
 import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
 import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
 import { planetOf, type PlanetId } from "../../lib/troolies/days";
-import { EGGS_FROM, comingUp, dailyFlight, dayAfter, dayOf, fliesOn, firstFlight, fooledYou, freeFlight, freePlanet, gently, known, monthOf, nextFlight, payback, rushClaims, seedOf, steered, toldOn, untoldOf, waitsForItsDay, whoseFlight, withRematch, type Untold } from "../../lib/troolies/flight";
+import { EGGS_FROM, comingUp, dailyFlight, dayAfter, dayOf, fliesOn, firstFlight, flightNumber, fooledYou, freeFlight, freePlanet, gently, known, monthOf, nextFlight, payback, rushClaims, seedOf, steered, toldOn, untoldOf, waitsForItsDay, whoseFlight, withRematch, type Untold } from "../../lib/troolies/flight";
 import { canRush, startRun, sureAt, tipsFor, type Mode, type Run, type RushRun } from "../../lib/troolies/game";
 import { afterHunt, lineUp, type LineUp } from "../../lib/troolies/hunt";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
@@ -15,6 +15,7 @@ import { afterFlight, afterRush, afterStop, givenUp, landLeft, landedOn, resumed
 import { nowAt } from "../../lib/troolies/snag";
 import { hasFireworks } from "../../lib/troolies/special";
 import { currentProgress, keepProgress, loadProgress, useProgress } from "../../lib/troolies/store";
+import { strayFor, strayStories } from "../../lib/troolies/strays";
 import { useToday } from "../../lib/troolies/useToday";
 import { dealFaceOff } from "../../lib/troolies/faceoff";
 import { dealPass } from "../../lib/troolies/pass";
@@ -27,6 +28,7 @@ import { feel } from "./feel";
 import { FaceOff } from "./FaceOff";
 import { Fireworks } from "./Fireworks";
 import { Flight } from "./Flight";
+import { useOnceLifted } from "./hand";
 import { Home } from "./Home";
 import { Hunt } from "./Hunt";
 import { Landing } from "./Landing";
@@ -41,6 +43,9 @@ import { Together } from "./Together";
 import { WarpSky, type SkyHandle } from "./WarpSky";
 import { Week } from "./Week";
 import { Where } from "./Where";
+
+/** What has drifted by on the title screen since the app was opened (strays.ts): how many, and which stories. */
+const drifted = { n: 0, had: new Set<string>() };
 
 /** The places in the game, all in the one sky. */
 type Place =
@@ -57,7 +62,7 @@ type Place =
   /** `news`: how many stories about each topic are new to you. */
   /** `due`: how many stories fooled you and want getting even with; 0 while there aren't enough for a flight. */
   | { name: "where"; news: Untold; due: number }
-  | { name: "sky"; /** The corner in front. */ to?: Topic }
+  | { name: "sky"; /** The corner in front. */ to?: Topic; /** The story it opens on, by its id. */ star?: string }
   /** `story`: the one to tell at dinner. `back`: back from getting even, with this many caught. */
   | { name: "week"; told: Told; story: Claim | null; back?: number }
   | { name: "looks" };
@@ -109,6 +114,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   const moodOf = (p: Place): Mood => (p.name === "flight" ? (p.run.stops[p.run.at]?.kind ?? "landing") : p.name === "hunt" ? "trio" : p.name === "where" ? "sky" : p.name === "week" ? "looks" : p.name === "together" ? "table" : p.name === "pass" ? "bend" : p.name);
   /** Flies on to another place: what's here rushes past, and the next comes out of the distance. */
   const busy = useRef(false);
+  const onceLifted = useOnceLifted();
   const go = (next: Place, hops = 1) => {
     if (busy.current) return;
     busy.current = true;
@@ -117,12 +123,13 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
     sky.current?.hop(hops);
     setMood(moodOf(next));
     later(
-      () => {
-        busy.current = false;
-        setPlace(next);
-        setN((k) => k + 1);
-        setLeaving(false);
-      },
+      () =>
+        onceLifted(() => {
+          busy.current = false;
+          setPlace(next);
+          setN((k) => k + 1);
+          setLeaving(false);
+        }),
       still ? 210 : ACT.outMs + 40,
     );
   };
@@ -238,6 +245,14 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
   };
   const rush = () => go({ name: "rush", hint: !currentProgress().hints.rush, claims: rushClaims(deck, { ...how(), day: dayOf(new Date()) }) }, 1.6);
 
+  /** What drifts by on the title screen next. */
+  const stray = (fits: (says: string) => boolean) => {
+    const { met } = currentProgress();
+    const is = strayFor(drifted.n++, flightNumber(today), strayStories(storiesOf(deck), met, today, soon()), { met, had: drifted.had, fits, rand: Math.random });
+    if (is.story) drifted.had.add(is.story.id);
+    return is;
+  };
+
   const at = (
     <Act key={n} l={l} leaving={leaving} still={still} here={place.name === "flight" || place.name === "hunt"}>
       {place.name === "home" ? (
@@ -263,6 +278,8 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
           onTogether={() => go({ name: "together" })}
           onLooks={looks}
           onWeek={toWeek}
+          stray={stray}
+          onStory={(s) => go({ name: "sky", to: s.topic, star: s.id })}
           onClose={onClose}
         />
       ) : place.name === "flight" ? (
@@ -369,7 +386,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
       ) : place.name === "looks" ? (
         <Looks l={l} still={still} progress={progress} today={today} onHunt={hunt} onWear={wear} onSeen={() => keepProgress((p) => (p.seen === p.looks.length ? p : { ...p, seen: p.looks.length }))} onHome={home} />
       ) : (
-        <MySky l={l} still={still} stories={storiesOf(deck)} progress={progress} to={place.to} whose={whose} onHome={home} onFly={flyTo} onFlyThere={flyThere} />
+        <MySky l={l} still={still} stories={storiesOf(deck)} progress={progress} to={place.to} star={place.star} whose={whose} onHome={home} onFly={flyTo} onFlyThere={flyThere} />
       )}
     </Act>
   );

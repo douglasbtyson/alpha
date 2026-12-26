@@ -3,7 +3,7 @@ import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import { mended } from "../../lib/troolies/fib";
-import { LINKS, SHOT, footOf, inTwo, lineWidth, printSize, shotHeight, wordWidth, type Layout } from "../../lib/troolies/layout";
+import { LINKS, SAID, SHOT, footOf, inTwo, lineWidth, pointsBeside, printSize, shotHeight, wordWidth, type Layout } from "../../lib/troolies/layout";
 import { besideOf, fitted, type LookId } from "../../lib/troolies/looks";
 import { unstranded } from "../../lib/troolies/quotes";
 import { commas } from "../../lib/troolies/share";
@@ -247,6 +247,9 @@ export function Reveal({
   const pad = l.small || snug ? 15 : 18;
   const grown = useGrown();
   const friendly = useGrown(FRIEND.grows);
+  // (The points are held to the last of the words, so they're never on a line of their own; but not where the two don't go on one line, or they'd be cut in two.)
+  const wentHow = word ? unstranded(word) : "";
+  const held = pointsBeside(wentHow || truth?.text || you || "", `+${commas(points)}`, l.cw - 40 - (6 + beside) - (ooWidth(eye) + 2), grown);
   const foot = footOf([story.source.name], w - 2 * pad, 15.5, grown, party ? null : { letters: FRIEND.size * friendly, around: 2 * (FRIEND.pad + FRIEND.edge) });
   const mood: OoMood = amazed ? "wow" : put ? "calm" : ok ? "wink" : "oops";
 
@@ -319,12 +322,12 @@ export function Reveal({
             <BigType text={stamp} size={size} color={color} />
           </Animated.View>
           <Animated.View style={{ marginTop: 6, opacity: rest }}>
-            <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityLabel={[you, truth?.text, word, points > 0 ? `${commas(points)} ${points === 1 ? "point" : "points"}.` : null, says ? `Oo says: ${says}` : null].filter(Boolean).join(" ")} style={{ color: N.text, fontSize: 15.5, fontWeight: "700" }}>
+            <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityLabel={[you, truth?.text, word, points > 0 ? `${commas(points)} ${points === 1 ? "point" : "points"}.` : null, says ? `Oo says: ${says}` : null].filter(Boolean).join(" ")} style={{ color: N.text, fontSize: SAID.words, fontWeight: "700" }}>
               {you ? `${you} ` : null}
               {truth ? <Text style={{ color: truth.troo ? TROO : LIE, fontWeight: "900" }}>{truth.text} </Text> : null}
-              {word ? unstranded(word) : null}
-              {/* (In the same text as the words, and held to the last of them, so it's never on a line of its own.) */}
-              {points > 0 ? <Text style={[sciFi(loaded, 0.6), { color: GOLD, fontSize: 14 }]}>{`${you || truth || word ? "\u00a0\u00a0" : ""}+${numerals(points, loaded)}`}</Text> : null}
+              {wentHow || null}
+              {/* (In the same text as the words.) */}
+              {points > 0 ? <Text style={[sciFi(loaded, 0.6), { color: GOLD, fontSize: SAID.points }]}>{`${you || truth || word ? (held ? "\u00a0\u00a0" : " ") : ""}+${numerals(points, loaded)}`}</Text> : null}
             </Text>
           </Animated.View>
         </View>

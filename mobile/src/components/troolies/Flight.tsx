@@ -27,6 +27,7 @@ import { TaleRound } from "./TaleRound";
 import { TwistedRound } from "./TwistedRound";
 import { Hud, type Note } from "./Hud";
 import { GOLD, sciFi, numerals, zeros } from "./look";
+import { useOnceLifted } from "./hand";
 import { glide, useArrive, useLater } from "./motion";
 import { Lamp, Night } from "./Night";
 import { OoDressing, OoVoice, asItCame } from "./Oo";
@@ -105,6 +106,7 @@ export function Flight({
   const [leaving, setLeaving] = useState(false);
   const [fly, setFly] = useState<Won[]>([]);
   const later = useLater();
+  const onceLifted = useOnceLifted();
   const met = useRef(hints);
   const [early] = useState(() => currentProgress().flights < EARLY);
   // The gold star comes with your second flight, at its second Troo or Lie: a new planet's rule is enough to start with.
@@ -274,15 +276,17 @@ export function Flight({
         feel.hop();
         onHop(next.stops[next.at]?.kind ?? null);
         if (landed(next)) glide(top, 0, 300).start();
+        // (A card flicked up is on its way with the finger still on it.)
         later(
-          () => {
-            if (left.current !== null) return;
-            keep(next);
-            setAnswered(false);
-            setDressing(asItCame());
-            setLeaving(false);
-            if (landed(next)) onLand(next);
-          },
+          () =>
+            onceLifted(() => {
+              if (left.current !== null) return;
+              keep(next);
+              setAnswered(false);
+              setDressing(asItCame());
+              setLeaving(false);
+              if (landed(next)) onLand(next);
+            }),
           still ? 210 : ACT.outMs + 40,
         );
       },

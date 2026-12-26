@@ -6,12 +6,13 @@ import { hqLook } from "../../lib/travel";
 import { planetOf, ruleFor } from "../../lib/troolies/days";
 import { flightNumber, shortDay } from "../../lib/troolies/flight";
 import type { Run } from "../../lib/troolies/game";
-import { lineSize, type Layout } from "../../lib/troolies/layout";
+import { lineSize, lineWidth, type Layout } from "../../lib/troolies/layout";
 import { billing } from "../../lib/troolies/lines";
 import { LOOKS } from "../../lib/troolies/looks";
 import { titleAt } from "../../lib/troolies/panel";
 import { streakNow, type Progress } from "../../lib/troolies/progress";
 import { commas } from "../../lib/troolies/share";
+import type { Stray } from "../../lib/troolies/strays";
 import { realLine, rumorLine, tagline } from "../../lib/troolies/taglines";
 import type { Story } from "../../lib/troolies/types";
 import { atStake, toBeat } from "../../lib/troolies/week";
@@ -20,10 +21,11 @@ import { feel } from "./feel";
 import { GlassButton, buttonHeight } from "./Glass";
 import { Close } from "./Hud";
 import { GOLD, KIND_COLOR, LOST, N, SPHERE_COLORS, WON, ball, burnt, glowText, sciFi, numerals, useGrown, zeros } from "./look";
-import { from01, useArrive, useFloat } from "./motion";
+import { from01, useArrive, useFloat, useLater } from "./motion";
 import { Oo, hangOf, useWorn } from "./Oo";
 import { Planet, skinOf } from "./Planet";
 import { RankBar } from "./RankBar";
+import { Strays } from "./Strays";
 import { Title, ooDown } from "./Title";
 
 /** How many times the title screen has been come to today, since the app was opened: a new line under the title each time. */
@@ -47,7 +49,8 @@ export function untilTomorrow(now: Date): string {
  * troonooz's pages: Rush, a free flight, and My Sky. Once today's is flown, the planet shows how it went, and what's under it is
  * tomorrow's, with how long until then. Under it all, for when there's company, is the way to the rounds for more than one (Together.tsx). Oo,
  * and the pill at the top right, lead to everything Oo can wear. A week that's over is announced in gold
- * right under the title, until you've been told what kind of flier you were (Week.tsx).
+ * right under the title, until you've been told what kind of flier you were (Week.tsx). Now and then a story
+ * you've heard drifts by behind the planet (Strays.tsx): popped, it says its punch line where the line under the title was.
  */
 export function Home({
   l,
@@ -69,6 +72,8 @@ export function Home({
   onTogether,
   onLooks,
   onWeek,
+  stray,
+  onStory,
   onClose,
 }: {
   l: Layout;
@@ -95,6 +100,10 @@ export function Home({
   onLooks(): void;
   /** To the week that's over; null when there's none to tell. */
   onWeek: (() => void) | null;
+  /** The next thing to drift by, whose words fit where they're said. */
+  stray(fits: (says: string) => boolean): Stray;
+  /** To a story's star in My Sky. */
+  onStory(story: Story): void;
   onClose(): void;
 }) {
   const grown = useGrown(1.15);
@@ -113,6 +122,15 @@ export function Home({
   });
   const rise = useArrive(still, 620, 900);
   const low = useArrive(still, 1000, 700);
+  // What the last thing that drifted by had to say, for as long as it takes to read it; then the usual line is back.
+  const later = useLater();
+  const [said, setSaid] = useState<{ n: number; is: Stray | null }>({ n: 0, is: null });
+  const lineRoom = (l.cw - 24) / grown;
+  const popped = (is: Stray) => {
+    const n = said.n + 1;
+    setSaid({ n, is });
+    later(() => setSaid((now) => (now.n === n ? { n: n + 1, is: null } : now)), SAID_MS);
+  };
 
   const { moons, faces, stars } = useMemo(() => {
     const marks = done ? [...done.grid] : null;
@@ -200,8 +218,9 @@ export function Home({
       <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, top: y.title }}>
         <Title size={title} still={still} room={y.title + ooDown(title) - l.top - 2} onOo={looks} />
       </View>
+      {progress.flights && !still && !leaving ? <Strays l={l} y={y.planet + planet * 0.4} next={() => stray((says) => (lineWidth(says) + AROUND) * 13.5 <= lineRoom)} onPop={popped} /> : null}
       <Animated.View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, top: y.tag, alignItems: "center", opacity: rise }}>
-        {onWeek ? (
+        {onWeek && !said.is ? (
           <Pressable
             onPress={() => {
               feel.tap();
@@ -217,9 +236,7 @@ export function Home({
             </Text>
           </Pressable>
         ) : (
-          <Text maxFontSizeMultiplier={1.15} style={[styles.tag, { fontSize: lineSize(line, (l.cw - 24) / grown, styles.tag.fontSize, 13) }]}>
-            {line}
-          </Text>
+          <Said key={said.n} first={!said.n} is={said.is} line={line} room={lineRoom} onStory={onStory} />
         )}
       </Animated.View>
 
@@ -343,6 +360,45 @@ const UNDER_H = 22;
 const HINT_H = 22;
 /** Three lines on the planet sit higher on it, clear of its ring and of what rides by on that (a share of the planet, under them). */
 const RAISED = 0.27;
+
+/** How long what drifted by has the line under the title (ms), and how much room its picture and its "›" take there, in shares of the size of its words. */
+const SAID_MS = 6200;
+const AROUND = 2.8;
+
+/** The line under the title: the visit's own, or, for a while, what something that drifted by had to say; a tap on that opens the story it's from. */
+function Said({ first, is, line, room, onStory }: { first: boolean; is: Stray | null; line: string; room: number; onStory(story: Story): void }) {
+  const v = useArrive(first, 0, 420);
+  if (!is) {
+    return (
+      <Animated.Text maxFontSizeMultiplier={1.15} style={[styles.tag, { opacity: first ? 1 : v, fontSize: lineSize(line, room, styles.tag.fontSize, 13) }]}>
+        {line}
+      </Animated.Text>
+    );
+  }
+  const { emoji, says, story } = is;
+  return (
+    <Animated.View style={{ opacity: v, transform: [{ translateY: from01(v, 7, 0) }] }}>
+      <Pressable
+        disabled={!story}
+        onPress={() => {
+          feel.tap();
+          if (story) onStory(story);
+        }}
+        accessibilityRole={story ? "button" : undefined}
+        accessibilityLabel={story ? `${says} See the story` : says}
+        hitSlop={{ top: 9, bottom: 7, left: 10, right: 10 }}
+        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+      >
+        <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[styles.tag, { color: "#ffffff", fontSize: Math.max(13, Math.min(styles.tag.fontSize, room / (lineWidth(says) + AROUND))) }]}>
+          {emoji}
+          {"  "}
+          {says}
+          {story ? <Text style={{ color: N.link }}> ›</Text> : null}
+        </Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
 
 /** One of the three spheres under the planet: where it goes is written in it and under it. */
 function MenuOrb({ i, color, mark, title, sub, label, small, width, still, disabled, onPress }: { i: number; color: string; mark: string; title: string; sub: string; label: string; small: boolean; width: number; still: boolean; disabled?: boolean; onPress(): void }) {

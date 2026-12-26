@@ -159,6 +159,12 @@ export function lineWidth(text: string): number {
   return Math.max(usual, all.reduce((n, c) => n + broad(c), 0));
 }
 
+/** What's said after an answer, and the points after it, as large as they are on the answer card. */
+export const SAID = { words: 15.5, points: 14 };
+/** Whether the points go on one line with the last of the words (whatever no-break spaces hold together) in a column `room` wide, in text `grown` that much. Where they don't, holding them to it would cut them in two. */
+export const pointsBeside = (words: string, points: string, room: number, grown: number): boolean =>
+  ((lineWidth(words.slice(words.lastIndexOf(" ") + 1)) + 0.54) * SAID.words + wordWidth(points) * SAID.points) * grown <= room;
+
 /** Lettering a step or two lighter than that is about this much narrower. */
 export const LIGHTER = 0.95;
 

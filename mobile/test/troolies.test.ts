@@ -7,10 +7,11 @@ import { AHEAD, EGGS_FROM, FIRST_DAY, KEEP, REMATCH_FROM, comingUp, dailyFlight,
 import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, bombPays, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { starsIn } from "../src/lib/troolies/figures";
 import { LANDINGS } from "../src/lib/troolies/landings";
-import { bossSpots, footOf, inTwo, layoutFor, lineWidth, LINKS, printSize, saidIn, shotHeight, trioTops, claimSize, COLUMN, LIGHTER, NOTE, noteSize, PAGE, PRINT, SHOT, wordsSize, wordWidth } from "../src/lib/troolies/layout";
+import { bossSpots, footOf, inTwo, layoutFor, lineWidth, LINKS, printSize, saidIn, pointsBeside, shotHeight, trioTops, claimSize, COLUMN, LIGHTER, NOTE, noteSize, PAGE, PRINT, SHOT, wordsSize, wordWidth } from "../src/lib/troolies/layout";
 import { FLY, appOpacity, appScale, cameFrom, cardGrew, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, titleAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
 import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
 import { EMPTY, afterFlight, afterRush, afterStop, givenUp, gridOf, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen, type Progress } from "../src/lib/troolies/progress";
+import { unstranded } from "../src/lib/troolies/quotes";
 import { answerText, askText, commas, dareOf, flightText, rushText } from "../src/lib/troolies/share";
 import { GLOBE, NEAR_AT, WARP, cornerOf, cornerPose, flickSide, flickUp, labeledYears, leanOf, makeShards, makeShells, nearness, outOfStep, overTurn, pointsPerYear, starAt, starNear, startYear, turnToFront, yearAfter } from "../src/lib/troolies/space";
 import { DAY_LINES, realLine, tagline } from "../src/lib/troolies/taglines";
@@ -1259,6 +1260,18 @@ describe("what's said as a stop is answered", () => {
     for (const w of [...LINES.called, ...LINES.bluffed, ...LINES.honest, ...LINES.ignored]) expect(w.length, w).toBeLessThanOrEqual(28);
     for (const w of [LINES.liesRight, LINES.liesWrong, LINES.truthsRight, LINES.truthsWrong, LINES.dark, LINES.light].flat()) expect(w.length, w).toBeLessThanOrEqual(28);
     for (const w of Object.values(LINES).flat()) expect(w).not.toMatch(/['"]|viral|scoop/i);
+  });
+  it("holds the points to the last of the words, unless they'd be cut in two for it", () => {
+    // Every line it's said in, on a phone of the usual size; and next to Oo on the smallest one, in the largest text.
+    const lines = [LINES.caught, LINES.knew, LINES.exact, LINES.toasted, LINES.forgiven, LINES.settled, LINES.liesRight, LINES.truthsRight].flat().map((s) => unstranded(s));
+    for (const line of lines) expect(pointsBeside(line, "+1,000", 393 - 40 - 6 - 118, 1), line).toBe(true);
+    const small = (line: string, points: string) => pointsBeside(unstranded(line), points, 191.3, 1.25);
+    expect(small("Do you own a DeLorean?", "+1,000")).toBe(false);
+    expect(small("Do you own a DeLorean?", "+50")).toBe(true);
+    expect(small("Right on the year!", "+300")).toBe(true);
+    // A sentence held together whole counts as one word.
+    expect(pointsBeside("It’s\u00a0a\u00a0lie.", "+1,000", 160, 1)).toBe(false);
+    expect(pointsBeside("It’s a lie.", "+1,000", 160, 1)).toBe(true);
   });
   it("has stamps of their own for the star, a rematch and what Oo told you", () => {
     const plain = { ok: true, troo: false, golden: false, rematch: false, asked: null };
