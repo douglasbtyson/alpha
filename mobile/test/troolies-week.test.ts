@@ -133,14 +133,15 @@ describe("being told about your week", () => {
     expect(heard(late.weeks, weekToTell(late, day(8))!).now).toEqual(late.weeks.now);
   });
 
-  it("counts the kinds of flier you've been, each once, with this one", () => {
+  it("lines up the kinds of flier you've been, each once, this one last", () => {
     const p = flown([1, 2, 4]);
     const { id } = weekToTell(p, day(8))!;
-    expect(weekToTell(p, day(8))!.kinds).toBe(1);
+    expect(weekToTell(p, day(8))!.all).toEqual([id]);
     const others = FLIER_IDS.filter((x) => x !== id);
     const been = [others[0]!, others[1]!, others[0]!];
     const again = weekToTell({ ...p, weeks: { ...p.weeks, been } }, day(8))!;
-    expect(again.kinds).toBe(new Set([again.id, ...been]).size);
+    // (The latest is first in what's kept.)
+    expect(again.all).toEqual([others[1]!, others[0]!, again.id].filter((x, i, all) => all.lastIndexOf(x) === i));
   });
 
   it("has to have something to go by", () => {

@@ -104,7 +104,7 @@ if (day)
     const inWeek = [0, 1, 3, 4, 6].map((n) => new Real(Real.parse(`${of}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10));
     const odd = (Real.parse(of) / 6048e5) % 2 >= 1;
     const past = { of, flights: 6, free: 1, dark: 0, perfect: 0, right: [31, 45], kinds: { claim: [12, 20], warp: odd ? [6, 6] : [3, 6], trio: [3, 5], eggs: [2, 4], boss: [5, 8], twisted: [1, 2] }, troo: odd ? [10, 20] : [17, 20], first: 0, stars: [2, 4], bluffs: [1, 2], stuck: [1, 2], longest: 6, even: 0, fell: { stretched: 2 } };
-    const weeks = weekEnds ? { weeks: { now: null, past, told: null, been: ["sport"] } } : {};
+    const weeks = weekEnds ? { weeks: { now: null, past, told: null, been: ["sport", "traveler", "believer", "friend", "sport", "calculator", "egghead"] } } : {};
     const flownOn = Object.fromEntries([...(weekEnds ? inWeek.map((d, i) => [d, { score: 1200 + 650 * i, lit: 2, grid: "🟢⚫" }]) : []), [before, { score: 2100, lit: 2, grid: "🟢⚫" }]]);
     localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, met, ...weeks, days: flownOn, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 0, rushRight: 0 }, flights: flown, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
   }, [day, before, tales.slice(0, 5).map((s) => s.id), locks.filter((s) => !s.months).slice(0, 40).map((s) => s.id), payback ? missed() : [], weekEnds]);
@@ -854,9 +854,14 @@ async function week() {
   if (await page.getByLabel(/^Your week is in/).count()) problem("the week that was told is still waiting");
 }
 
-/** Two things drift by on the title screen, each from its own side: they're popped, and a story is opened by a tap on what it says. */
+/** Two things drift by on the title screen, each from its own side: they're popped, and a story is opened by a tap on what it says. (None with Reduce Motion.) */
 async function strays() {
   const it = page.getByTestId("stray");
+  if (process.argv.includes("--still")) {
+    await wait(5000);
+    if (await it.count()) problem("something drifts by, with Reduce Motion on");
+    return;
+  }
   for (let n = 1; n <= 2; n++) {
     let box = null;
     for (let i = 0; i < 300 && !box; i++) {

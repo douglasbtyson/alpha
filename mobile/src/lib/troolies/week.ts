@@ -250,8 +250,8 @@ export interface Told {
   trick: { id: Trick; times: number } | null;
   /** What you were the week before, and whether you've got more of them right since. */
   was: { id: FlierId; better: boolean } | null;
-  /** How many kinds of flier you've been by now, this one included. */
-  kinds: number;
+  /** Every kind of flier you've been by now, each once, by when you last were one: this one comes last. */
+  all: readonly FlierId[];
 }
 
 /** The kind of lie that got you the most, and how far you've got with getting even: how many of its kind you've caught since you were told. */
@@ -284,7 +284,7 @@ export function weekToTell({ weeks, days }: { weeks: Weeks; days: Record<string,
     best: Math.max(...scores),
     trick: trick && { id: trick, times: n },
     was: told?.of === shifted(t.of, -7) && been[0] ? { id: been[0], better: share(t.right) > share(told.right) } : null,
-    kinds: new Set([id, ...been]).size,
+    all: [...new Set([id, ...been])].reverse(),
   };
 }
 

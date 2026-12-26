@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { asBend, bendsOf } from "../src/lib/troolies/bend";
 import { BUILT_IN } from "../src/lib/troolies/deck";
-import { TILE, bent, fibSize, heldStill, laidOut, mended } from "../src/lib/troolies/fib";
+import { TILE, atWidest, bent, fibSize, heldStill, laidOut, mended } from "../src/lib/troolies/fib";
 import { lineWidth, wordWidth } from "../src/lib/troolies/layout";
 import { AWAY, COACH, GRILLS, GUILTY, HANDED, LINES, LONGEST, MORE, NICE, REMARKS, SURE, TURNS, asCaught, asTold, behind, dealPass, foundOut, framed, grilled, howItWent, isTrue, kingFor, kingOf, lastLiar, neat, nextHat, other, pointsOf, remark, roomLeft, signed, triesLeft, triesOf, trimmed, tryIt, twoHats, unsaid, wentAs, withTries, worthOf, type Framed, type Lie, type PassTurn } from "../src/lib/troolies/pass";
 import { EMPTY } from "../src/lib/troolies/progress";
@@ -266,6 +266,23 @@ describe("the sentence as it's told", () => {
             for (const b of rows.flat(2)) expect(b.em).toBeUndefined();
           }
         });
+      }
+  });
+
+  it("takes no more room than there is, whatever's on its tiles, or the buttons under it would be out of reach", () => {
+    const sizes = Array.from({ length: 14 }, (_, i) => 25 - i);
+    // (The glass on the smallest iPhone, with a tall hat on; on one with a Home button; and on the usual ones.)
+    for (const [width, height] of [
+      [270, 226],
+      [325, 300],
+      [329, 360],
+      [361, 440],
+    ] as const)
+      for (const { id, parts } of bends) {
+        const long = atWidest(parts.map((p) => (p.bit ? { text: p.text, bit: true, em: Math.max(...[p.text, p.fib!, p.plain ?? ""].map(lineWidth)) } : p)));
+        const size = fibSize(long, width, height, sizes);
+        for (const lie of [null, ...parts.flatMap((p, bit) => (p.bit ? [p.fib!, ...(p.plain ? [p.plain] : [])].map((text) => ({ bit, text })) : []))])
+          expect(heldStill(asTold(parts, lie), long, width, size).length * TILE.lead * size, `${id}, ${lie?.text ?? "all true"}, ${width} wide`).toBeLessThanOrEqual(height);
       }
   });
 

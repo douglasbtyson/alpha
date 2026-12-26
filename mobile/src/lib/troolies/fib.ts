@@ -129,6 +129,9 @@ export function linesOf(chunks: readonly Chunk[], room: number): Chunk[][] {
 /** The sentence in its lines, bent or mended, at a size. */
 export const laidOut = (parts: readonly Part[], width: number, size: number, fixed: boolean): Chunk[][] => linesOf(chunksOf(parts, width / size, fixed), width / size);
 
+/** A sentence as wide as it gets while its tiles are turned over: an "a" before one of them may turn into an "an". Its size goes by this, as its lines do (`heldStill`): sized without it, it could take a line more than there's room for. */
+export const atWidest = (long: readonly Part[]): Part[] => long.map((p, i) => (!p.bit && long[i + 1]?.bit ? { ...p, text: p.text.replace(/\b(a)n? $/i, "$1n ") } : p));
+
 /**
  * A sentence whose tiles are turned over while there's a finger on them (`now`: with what's on them at
  * the moment). Which words share a line goes by the widest thing each tile may hold (`long`, the same
@@ -137,8 +140,7 @@ export const laidOut = (parts: readonly Part[], width: number, size: number, fix
  * for the widest thing on it is laid out by what's on it now.)
  */
 export function heldStill(now: readonly Part[], long: readonly Part[], width: number, size: number): Chunk[][] {
-  // (An "a" before a tile may turn into an "an".)
-  const lines = laidOut(long.map((p, i) => (!p.bit && long[i + 1]?.bit ? { ...p, text: p.text.replace(/\b(a)n? $/i, "$1n ") } : p)), width, size, true);
+  const lines = laidOut(atWidest(long), width, size, true);
   if (lines.flat(2).some((b) => b.split)) return laidOut(now, width, size, false);
   const chunks = chunksOf(now, Infinity, false);
   let at = 0;

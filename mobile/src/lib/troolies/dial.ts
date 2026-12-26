@@ -4,8 +4,8 @@
  * so it is unit-tested.
  */
 export const HELD = {
-  /** How long a finger rests on an arrow before the dial runs on by itself (ms). */
-  after: 260,
+  /** How long a finger rests on an arrow before the dial runs on by itself (ms). A finger that's only slow to lift is still a tap, one step. */
+  after: 380,
   /** From one end of a dial to the other, held all the way (ms). */
   across: 3000,
   /** How much of its average speed it sets off at. */

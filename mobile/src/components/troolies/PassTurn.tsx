@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type ComponentRef, type ReactNode, type RefO
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
-import { TILE, bent, fibSize, heldStill, laidOut, mended, type Bite, type Chunk } from "../../lib/troolies/fib";
+import { TILE, atWidest, bent, fibSize, heldStill, laidOut, mended, type Bite, type Chunk } from "../../lib/troolies/fib";
 import { lineSize, lineWidth, type Layout } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
 import { LONGEST, asTold, foundOut, grilled, isTrue, neat, roomLeft, triesLeft, trimmed, unquoted, withTries, type Guess, type Lie, type PassTurn } from "../../lib/troolies/pass";
@@ -119,7 +119,7 @@ export function Bending({ l, still, hat, them, turn, count, onTold, onLeave }: {
     // Laid out, and in letters, that would do for the longest lie on every tile, so nothing runs from under a finger, and
     // they stay as large, whichever is bent; but each tile is only as wide as what's on it: one much too wide for its word
     // looks as if it could give you away.
-    const long = both.map((p, i): Part => (p.bit ? { text: p.text, bit: true, em: Math.max(...[p.text, p.fib!, ...(only ? [] : [parts[i]!.fib!, p.plain ?? ""])].map(lineWidth)) } : p));
+    const long = atWidest(both.map((p, i): Part => (p.bit ? { text: p.text, bit: true, em: Math.max(...[p.text, p.fib!, ...(only ? [] : [parts[i]!.fib!, p.plain ?? ""])].map(lineWidth)) } : p)));
     const size = fibSize(long, width, room - 2 * pad, l.small ? SIZES.small : SIZES.large);
     const rows = heldStill(asTold(both, bit === null ? null : { bit, text: both[bit]!.fib! }), long, width, size);
     return { size, rows, h: Math.max(rows.length, laidOut(long, width, size, true).length) * TILE.lead * size + 2 * pad };

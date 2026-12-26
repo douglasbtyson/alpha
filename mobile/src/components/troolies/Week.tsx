@@ -10,7 +10,7 @@ import { unstranded } from "../../lib/troolies/quotes";
 import { commas } from "../../lib/troolies/share";
 import { TRICKS } from "../../lib/troolies/tricks";
 import type { Claim, Trick } from "../../lib/troolies/types";
-import { FLIERS, FLIER_IDS, calledAs, evenParts, lineUp, weekText, type Told } from "../../lib/troolies/week";
+import { FLIERS, calledAs, evenParts, lineUp, weekText, type Told } from "../../lib/troolies/week";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
@@ -21,6 +21,7 @@ import { GOLD, LOST, MAX_TEXT, N, OO, sciFi, useGrown } from "./look";
 import { bounce, from01, useArrive, useLater } from "./motion";
 import { OO_SHAPE, Oo, hangOf, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { SmallPlanet } from "./Planet";
+import { Selves } from "./Selves";
 import { StoryRow } from "./StoryRow";
 import { Pop } from "./TableBits";
 import { BottomFade, TopFade, slowly, useBringUp, useScrolled } from "./TopFade";
@@ -66,7 +67,7 @@ export function Week({
   const later = useLater();
   const scrolled = useScrolled();
   const s = l.small;
-  const { tally, id, days, best, trick, was, kinds } = told;
+  const { tally, id, days, best, trick, was, all } = told;
   const [three] = useState(() => (again ? [] : lineUp(told)));
   /** Whether you still have to say which one was you. */
   const ask = three.length > 0;
@@ -208,16 +209,11 @@ export function Week({
           <Rise still={still}>
             <View style={{ alignItems: "center", marginTop: s ? 13 : 20 }}>
               <Line style={styles.right} parts={was?.better ? [`${right} right.`, "Better than last week!"] : [`${right} right`]} />
-              {was ? (
-                <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.quiet}>
-                  {`Last week you were ${calledAs(was.id)}.`}
-                </Text>
-              ) : null}
-              {/* (Not the first time: "1 of 25" says nothing yet.) */}
-              {kinds > 1 ? (
-                <Text maxFontSizeMultiplier={MAX_TEXT} style={styles.quiet}>
-                  {`That’s ${kinds} of the ${FLIER_IDS.length} kinds of flier.`}
-                </Text>
+              {/* (Not the first time: one by itself is no row.) */}
+              {all.length > 1 ? (
+                <View style={{ marginTop: s ? 9 : 14 }}>
+                  <Selves ids={all} width={wide} />
+                </View>
               ) : null}
             </View>
             {trick ? <GotYou trick={trick} back={back} onHunt={onHunt} width={wide} grown={grown} style={{ marginTop: s ? 14 : 18 }} /> : null}
@@ -352,7 +348,6 @@ const styles = StyleSheet.create({
   point: { marginTop: 3.6, width: 18, height: 18, borderTopLeftRadius: 3, borderTopWidth: 1.5, borderLeftWidth: 1.5, borderColor: withAlpha(OO, 0.85), backgroundColor: mix("#0a1826", "#ffffff", 0.16), transform: [{ rotate: "45deg" }] },
   line: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: 5 },
   right: { color: "#ffffff", fontSize: 17.5, lineHeight: 24, fontWeight: "800", textAlign: "center" },
-  quiet: { color: N.text2, fontSize: 15.5, lineHeight: 22, fontWeight: "600", textAlign: "center" },
   gotYou: { flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 15, paddingRight: 13, paddingVertical: 11 },
   sign: { fontSize: 25, lineHeight: 32 },
   gotRow: { flex: 1, justifyContent: "flex-start" },

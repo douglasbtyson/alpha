@@ -473,8 +473,9 @@ Under it: how many you got right, the kind of lie that got you most, and one sto
   it's told right away, after "THIS WEEK, YOU WERE…". There's nothing to win: a player who gave this page a 6 called
   it "a smile and ten seconds", and it's there to make them a part of it.
 - **It comes once.** On Saturday, when the day's flight has landed, the way on is YOUR WEEK in place of FLY HOME; in the
-  week after, it's a gold pill under the title, and the card in Settings says it's in. Leave before you've picked, and it waits for you. A tap hurries it along. At its foot, from the second time on: how
-  many of the 26 kinds you've been.
+  week after, it's a gold pill under the title, and the card in Settings says it's in. Leave before you've picked, and it waits for you. A tap hurries it along. From the
+  second time on, everybody you've been so far stands under it in a row, like an old class photo, each in its costume and the newest in gold: "4 of
+  26 kinds so far" (`Selves.tsx`).
 - **What got you most, you can get even with**: "Stretched stories got you twice.", and GET EVEN is a hunt (below)
   that goes on until you've caught as many as got you: "1 back. 1 to go!", and in the end "You and stretched stories
   are even." (`evenText`). Leave it when you like: what you caught has counted. A look earned on the way is a
@@ -1034,7 +1035,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `Reveal.tsx`, `Scene.tsx`, `RealPicture.tsx`, `photos.ts` | The answer card: the picture it opens on, the punch line and the true story; and its photo up close |
 | `Landing.tsx`, `Pilot.tsx`, `HuntPill.tsx`, `StoryRow.tsx`, `Stump.tsx` | The landing, Oo on it, "hunt one", a story in a list, and "Stump a friend" |
 | `Fireworks.tsx`, `AprilFools.tsx` | The days with something of their own |
-| `Week.tsx`, `WhichOne.tsx` | Your week, as it's told, and the three you pick yourself out of first |
+| `Week.tsx`, `WhichOne.tsx`, `Selves.tsx` | Your week, as it's told; the three you pick yourself out of first; and everybody you've been so far, in a row |
 | `Where.tsx`, `Hunt.tsx` | Where a free flight goes, and a hunt |
 | `Rush.tsx`, `RushEnd.tsx`, `clock.ts`, `MySky.tsx`, `Drawing.tsx`, `Stunt.tsx`, `Looks.tsx` | Rush, its end and its clock, My Sky, the pictures in it and how they come alive, and Oo's looks |
 | `Table.tsx`, `TableTurn.tsx`, `TableEnd.tsx`, `TableBits.tsx` | Lie to the Table: the hats and whose turn it is; a turn, from the card for one pair of eyes to who fell for it; the last lap and the crown; and what they share |

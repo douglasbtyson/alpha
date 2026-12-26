@@ -143,7 +143,8 @@ function Paper() {
       <Point x={MID} base={0.08} w={1.3} h={0.72} color={page} right="#d8ceb4" />
       {ink ? null : (
         <>
-          <Bit x={MID} y={-0.17} w={0.7} h={0.2} style={{ alignItems: "center", justifyContent: "center" }}>
+          {/* (Taller than its word's line: an iPhone leaves out a line there isn't room for.) */}
+          <Bit x={MID} y={-0.17} w={0.7} h={0.3} style={{ alignItems: "center", justifyContent: "center" }}>
             <Text allowFontScaling={false} numberOfLines={1} style={{ width: 0.7 * s, textAlign: "center", fontSize: 0.2 * s, lineHeight: 0.24 * s, fontWeight: "900", color: "#26221a", letterSpacing: 0.01 * s }}>
               NEWS
             </Text>
