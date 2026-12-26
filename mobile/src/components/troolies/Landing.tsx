@@ -271,7 +271,8 @@ function Landed({
       </Animated.ScrollView>
       <TopFade l={l} y={scrolled.y} />
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: here }]}>
-        <BottomFade l={l} over={plate} />
+        {/* (All the way dark a little over the card there: half of a heading behind its tag looked like a mistake.) */}
+        <BottomFade l={l} over={plate ? plate + 16 : 0} />
       </Animated.View>
       {coming ? (
         <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 24, width: wide, top: l.next.y - plate, opacity: more, transform: [{ translateY: from01(more, 30, 0) }] }}>

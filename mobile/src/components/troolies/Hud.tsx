@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
-import { multiplier, type Run } from "../../lib/troolies/game";
+import { coming, multiplier, onTheBomb, type Run } from "../../lib/troolies/game";
 import { noteSize, type Layout } from "../../lib/troolies/layout";
 import { commas } from "../../lib/troolies/share";
 import { Burst } from "./Burst";
@@ -40,12 +40,13 @@ export function Close({ l, label, back, onPress }: { l: Layout; label: string; /
 
 /**
  * The top of the screen during a flight: the way out on the left, the three lights in the middle
- * (one goes out for each miss, and comes back on after three in a row), the score and what the next
+ * (one goes out for each miss, and comes back on after three in a row, growing with each), the score and what the next
  * right answer is multiplied by on the right, and under them the route, with Oo flying along it from
  * stop to stop. `answered`: the stop it's at has been.
  */
 export function Hud({ l, run, answered, note, held, still, onClose }: { l: Layout; run: Run; answered: boolean; note: Note | null; /** The light a near miss has just made flicker, and which near miss it was. */ held: { n: number; i: number } | null; still: boolean; onClose(): void }) {
   const lit = run.lit.filter(Boolean).length;
+  const next = coming(run);
   // While something's being said there, the route makes way.
   const talk = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -62,10 +63,10 @@ export function Hud({ l, run, answered, note, held, still, onClose }: { l: Layou
       >
         <View style={styles.spheres}>
           {run.lit.map((on, i) => (
-            <Orb key={i} color={SPHERE_COLORS[i]!} on={on} flicker={held?.i === i ? held.n : 0} still={still} />
+            <Orb key={i} color={SPHERE_COLORS[i]!} on={on} share={next?.which === i ? next.share : 0} flicker={held?.i === i ? held.n : 0} still={still} />
           ))}
         </View>
-        <Score score={run.score} times={multiplier(run.streak + 1)} next={answered} over={answered && run.at === run.stops.length - 1} still={still} />
+        <Score score={run.score} times={multiplier(run.streak + 1)} next={answered} over={(answered && run.at === run.stops.length - 1) || onTheBomb(run)} still={still} />
       </View>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: talk.interpolate({ inputRange: [0, 0.4], outputRange: [1, 0], extrapolate: "clamp" }) }]}>
         <Route l={l} run={run} still={still} />
@@ -76,16 +77,16 @@ export function Hud({ l, run, answered, note, held, still, onClose }: { l: Layou
 }
 
 /** The score at the top right (once there is one; in the iPhone's own figures, since the raised lettering's sevens and zeros are hard to read this small), and under it what the next right answer is multiplied by: it jumps as it goes up, and a miss breaks it to pieces. */
-export function Score({ score, times, next, over, gold, said, still, ms }: { score: number; times: number; /** What's here has been answered: it's what comes next that pays so much. */ next?: boolean; /** Nothing comes next. */ over?: boolean; /** It's a new best already (Rush.tsx). */ gold?: boolean; /** Under it for a moment, in place of what the next one pays. */ said?: string; still: boolean; ms?: number }) {
+export function Score({ score, times, next, over, gold, said, still, ms }: { score: number; times: number; /** What's here has been answered: it's what comes next that pays so much. */ next?: boolean; /** Nothing comes next, or what does is the same however long the streak. */ over?: boolean; /** It's a new best already (Rush.tsx). */ gold?: boolean; /** Under it for a moment, in place of what the next one pays. */ said?: string; still: boolean; ms?: number }) {
   const loaded = useSciFi();
   const shown = useRolling(score, still, ms);
   const pulse = useRef(new Animated.Value(0)).current;
   const up = useRef(new Animated.Value(0)).current;
-  const was = useRef({ score, times, said });
+  const was = useRef({ score, times, said, over });
   const [broke, setBroke] = useState<{ n: number; times: number } | null>(null);
   useEffect(() => {
     const before = was.current;
-    was.current = { score, times, said };
+    was.current = { score, times, said, over };
     if (still) return;
     if (score !== before.score) {
       pulse.setValue(1);
@@ -94,8 +95,8 @@ export function Score({ score, times, next, over, gold, said, still, ms }: { sco
     if (times > before.times || (said && !before.said)) {
       up.setValue(1);
       bounce(up, 0, 3.4, 70, 160).start();
-    } else if (times < before.times) setBroke((b) => ({ n: (b?.n ?? 0) + 1, times: before.times }));
-  }, [score, times, said, still, pulse, up]);
+    } else if (times < before.times && !before.over) setBroke((b) => ({ n: (b?.n ?? 0) + 1, times: before.times }));
+  }, [score, times, said, over, still, pulse, up]);
   return (
     <View style={styles.score}>
       <Animated.View style={{ alignItems: "flex-end", transform: [{ scale: from01(pulse, 1, 1.22, true) }] }}>
@@ -182,8 +183,16 @@ function Pieces({ text }: { text: string }) {
 /** How a light flickers before it holds: how bright, and for how long (ms). */
 const FLICKER: readonly [number, number][] = [[0.1, 90], [0.8, 70], [0.05, 130], [0.6, 90], [0.15, 260], [0.9, 80], [0.35, 110], [1, 420]];
 
-/** One of the three spheres: lit, or a dark ring where it was. It bursts as it goes out, swells as it's lit again, and after a near miss it flickers and holds (`flicker`: another number each time). */
-export function Orb({ color, on, flicker = 0, still }: { color: string; on: boolean; flicker?: number; still: boolean }) {
+/** How big a light is that's on its way back, as a share of a lit one: with next to nothing of it there, and just before it's lit. */
+const EMBER = [0.3, 0.72] as const;
+
+/** One of the three spheres: lit, or a dark ring where it was, with an ember in it that grows with every right answer (`share`, 0 to 1) until it's lit again. It bursts as it goes out, swells as it's lit, and after a near miss it flickers and holds (`flicker`: another number each time). */
+export function Orb({ color, on, share = 0, flicker = 0, still }: { color: string; on: boolean; share?: number; flicker?: number; still: boolean }) {
+  const ember = useRef(new Animated.Value(share)).current;
+  useEffect(() => {
+    if (still || !share) glide(ember, share, still ? 1 : 260).start();
+    else bounce(ember, share, 3.4, 60, 260).start();
+  }, [share, ember, still]);
   const spark = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     if (!flicker || still) return;
@@ -197,9 +206,10 @@ export function Orb({ color, on, flicker = 0, still }: { color: string; on: bool
   const v = useRef(new Animated.Value(on ? 1 : 0)).current;
   const jolt = useRef(new Animated.Value(0)).current;
   const first = useRef(true);
-  const outs = useRef(0);
-  if (!first.current && !on && outs.current % 2 === 0) outs.current++;
-  if (!first.current && on && outs.current % 2 === 1) outs.current++;
+  // How often it has gone out or come back: odd while it's out. (One that was out from the start hasn't just gone out, so it doesn't burst.)
+  const dark = useRef(!on).current;
+  const turns = useRef(on ? 0 : 1);
+  if (on === (turns.current % 2 === 1)) turns.current++;
   useEffect(() => {
     if (first.current) {
       first.current = false;
@@ -218,10 +228,13 @@ export function Orb({ color, on, flicker = 0, still }: { color: string; on: bool
   return (
     <View style={{ width: ORB, height: ORB }}>
       <View style={[StyleSheet.absoluteFill, { borderRadius: ORB / 2, borderWidth: 1.2, borderColor: withAlpha(color, 0.4), backgroundColor: withAlpha(mix(color, "#000000", 0.8), 0.7) }]} />
+      <Animated.View style={{ position: "absolute", left: 0, top: 0, opacity: ember.interpolate({ inputRange: [0, 0.1, 1], outputRange: [0, 0.85, 0.95], extrapolate: "clamp" }), transform: [{ scale: ember.interpolate({ inputRange: [0, 1], outputRange: [...EMBER] }) }] }}>
+        <View style={ball(color, ORB, 0.5)} />
+      </Animated.View>
       <Animated.View style={{ opacity: v.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1], extrapolate: "clamp" }), transform: [{ translateX: from01(jolt, 0, 6, true) }, { scale: v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.2, 1.3, 1] }) }] }}>
         <Animated.View style={[ball(color, ORB, 0.7), { opacity: spark }]} />
       </Animated.View>
-      {outs.current % 2 === 1 ? <Burst key={outs.current} x={ORB / 2} y={ORB / 2} reach={46} color={color} count={10} rings={1} still={still} seed={outs.current + 4} ms={720} /> : null}
+      {turns.current % 2 === 1 && !(dark && turns.current === 1) ? <Burst key={turns.current} x={ORB / 2} y={ORB / 2} reach={46} color={color} count={10} rings={1} still={still} seed={turns.current + 4} ms={720} /> : null}
     </View>
   );
 }

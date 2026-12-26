@@ -6,7 +6,7 @@ import { seeded } from "../../lib/stars";
 import { planetOf } from "../../lib/troolies/days";
 import { BUILT_IN } from "../../lib/troolies/deck";
 import { dayOf, lastTime } from "../../lib/troolies/flight";
-import { SCORE, bombPays, multiplier } from "../../lib/troolies/game";
+import { SCORE, bombPays, bossPays, multiplier } from "../../lib/troolies/game";
 import { bossSpots, wordsSize } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
 import { fitted } from "../../lib/troolies/looks";
@@ -147,7 +147,7 @@ export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, o
     later(() => {
       const ok = i === q.right;
       // Its points come up on the planet, as the beams hit it.
-      const o = onAnswer(ok, ok ? SCORE.boss : 0, { ...orb, after: BEAM_MS + 170 });
+      const o = onAnswer(ok, ok ? bossPays({ asked: step, hits }) : 0, { ...orb, after: BEAM_MS + 170 });
       setEarned((n) => n + o.points);
       setPicked(i);
       setMarks((m) => [...m, ok]);
@@ -355,8 +355,8 @@ export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, o
                     {q.ask}
                   </Even>
                   {offered ? (
-                    <Text maxFontSizeMultiplier={Math.min(1.15, grows)} accessibilityLabel={`Right, and the bomb adds ${commas(SCORE.bombAll)} points. Wrong, and it adds nothing.`} style={[styles.stake, l.small ? { fontSize: 14.5, lineHeight: 19 } : null]}>
-                      The bomb: +{commas(SCORE.bombAll)} or nothing.
+                    <Text maxFontSizeMultiplier={Math.min(1.15, grows)} accessibilityLabel={`Double or nothing. Right, and the bomb adds ${commas(SCORE.bombAll)} points. Wrong, and it’s a dud.`} style={[styles.stake, l.small ? { fontSize: 14.5, lineHeight: 19 } : null]}>
+                      Double or nothing: +{commas(SCORE.bombAll)} or a dud.
                     </Text>
                   ) : null}
                 </View>
@@ -545,7 +545,7 @@ function Because({ still, children }: { still: boolean; children: ReactNode }) {
 }
 
 /** How big the bomb is in its own dock, how far that is to the bubble's right, and how long it takes to fizzle out (points, ms). */
-const ARMED = { size: 64, apart: 122, up: 30, small: { size: 54, apart: 105, up: 23 }, dudMs: 900 };
+const ARMED = { size: 64, apart: 122, up: 24, small: { size: 54, apart: 105, up: 23 }, dudMs: 900 };
 
 /**
  * The truth bomb, armed, in a dock of its own beside the bubble: tap it (or flick it) and it's yours to

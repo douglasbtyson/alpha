@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { BUILT_IN, flipped, jokeOf, secondRound, storiesOf, storyOf, tellingOf, toldAgain, toldAs, withKinds } from "../src/lib/troolies/deck";
+import { BUILT_IN, asSaid, flipped, jokeOf, secondRound, storiesOf, storyOf, tellingOf, toldAgain, toldAs, withKinds } from "../src/lib/troolies/deck";
 import { fibsOf } from "../src/lib/troolies/fib";
 import { DAY_PLANETS, ROUTE, ROUTES, dayNamed, planetBy, planetOf, planetsSeen, ruleAt, ruleFor, stopsOf, type PlanetId } from "../src/lib/troolies/days";
 import { LINES, nextOf, stampFor, takeTurnsFrom, turnsSoFar, voiceOf, type LineKind } from "../src/lib/troolies/lines";
 import { AHEAD, EGGS_FROM, FIRST_DAY, KEEP, REMATCH_FROM, comingUp, dailyFlight, dayAfter, dayInText, dayOf, daysBetween, dealt, fliesOn, flightNumber, freeFlight, freePlanet, gently, inPlayOrder, inSeason, isRematch, known, monthOf, nextFlight, numberTold, quarry, rushClaims, lastTime, steered, seedOf, shortDay, shuffled, stopsBefore, unstreaked, untoldOf, whoseFlight, withRematch, type Untold, type Met } from "../src/lib/troolies/flight";
-import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, bombPays, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, passes, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
+import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, bombPays, boom, bossPays, canAsk, canRush, coming, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, onTheBomb, passes, perfect, rushAnswer, rushLate, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { starsIn } from "../src/lib/troolies/figures";
 import { LANDINGS } from "../src/lib/troolies/landings";
 import { bossSpots, evenWidth, footOf, inTwo, layoutFor, lineWidth, LINKS, printSize, saidIn, pointsBeside, shotHeight, trioTops, claimSize, COLUMN, LIGHTER, NOTE, noteSize, PAGE, PRINT, SHOT, wordsSize, wordWidth } from "../src/lib/troolies/layout";
@@ -512,7 +512,7 @@ describe("picking a Troolies flight", () => {
   it("starts a Rush with what fooled you lately, though a free flight leaves that alone for a week", () => {
     const short = storiesOf(BUILT_IN).filter((s): s is Claim => s.kind === "claim" && s.say.length <= 82 && inSeason(s, 4));
     const today = "2027-04-10";
-    const met: Record<string, Met> = Object.fromEntries(short.slice(0, 40).map((s, i) => [s.id, { n: 1, ok: i % 5 ? 1 : 0, last: i % 5 ? "2027-03-20" : "2027-04-08" }]));
+    const met: Record<string, Met> = Object.fromEntries(short.slice(0, 40).map((s, i) => [s.id, { n: 1, ok: i % 5 ? 1 : 0, last: i % 5 ? "2027-03-20" : "2027-04-07" }]));
     for (let n = 1; n < 6; n++) {
       const how = { met, month: 4, today, rand: seeded(n) };
       const first = rushClaims(BUILT_IN, { ...how, day: today }).slice(0, 12);
@@ -534,18 +534,48 @@ describe("picking a Troolies flight", () => {
     expect(first.filter((s) => both[s.id]?.last === day)).toHaveLength(0);
     expect(first.filter((s) => both[s.id])).toHaveLength(12);
   });
-  it("has no more than a third of a Rush be what you got right only yesterday", () => {
+  it("has nothing in a Rush that you heard only days ago, while there's anything new", () => {
     const short = storiesOf(BUILT_IN).filter((s): s is Claim => s.kind === "claim" && s.say.length <= 82 && inSeason(s, 4));
     const day = "2027-04-10";
     const had = (from: number, to: number, last: string, ok = 1): Record<string, Met> => Object.fromEntries(short.slice(from, to).map((s) => [s.id, { n: 1, ok, last }]));
-    const rush = (met: Record<string, Met>) => rushClaims(BUILT_IN, { met, month: 4, day, rand: seeded(7) }).slice(0, 16).filter((s) => met[s.id]).length;
-    expect(rush(had(0, 30, "2027-04-09"))).toBe(6);
-    expect(rush(had(0, 30, "2027-04-08"))).toBe(6);
-    // From a few days ago on it's three in four again, and so it is for the ones that fooled you.
-    expect(rush(had(0, 30, "2027-04-07"))).toBe(12);
-    expect(rush(had(0, 30, "2027-04-09", 0))).toBe(12);
-    // The ones from longest ago come first, and yesterday's after them.
-    expect(rush({ ...had(0, 6, "2027-04-01"), ...had(6, 30, "2027-04-09") })).toBe(9);
+    const list = (met: Record<string, Met>) => rushClaims(BUILT_IN, { met, month: 4, day, rand: seeded(7) });
+    const rush = (met: Record<string, Met>) => list(met).slice(0, 16).filter((s) => met[s.id]).length;
+    // What you got right is due again after five days, and what fooled you after three: then it's three in four.
+    expect([9, 8, 7, 6, 5, 4].map((on) => rush(had(0, 30, `2027-04-0${on}`)))).toEqual([0, 0, 0, 0, 12, 12]);
+    expect([9, 8, 7].map((on) => rush(had(0, 30, `2027-04-0${on}`, 0)))).toEqual([0, 0, 12]);
+    // With only a few due it's those, and then nothing but new ones.
+    expect(rush({ ...had(0, 6, "2027-04-01"), ...had(6, 30, "2027-04-09") })).toBe(6);
+    // With nothing new left either, it's what you heard longest ago, and today's last of all.
+    const none = list({ ...had(0, 40, "2027-04-09"), ...had(40, 80, "2027-04-07"), ...had(80, short.length, day) });
+    const last = (s: Claim) => (short.indexOf(short.find((x) => x.id === s.id)!) < 40 ? 9 : short.indexOf(short.find((x) => x.id === s.id)!) < 80 ? 7 : 10);
+    expect(new Set(none.slice(0, 30).map(last))).toEqual(new Set([7]));
+    expect(new Set(none.slice(-30).map(last))).toEqual(new Set([10]));
+  });
+  it("starts somebody's first Rush with easy ones, and none that's on the next three weeks' flights", () => {
+    const day = "2027-01-04";
+    const soon = comingUp(BUILT_IN, day, {});
+    for (let n = 1; n < 8; n++) {
+      const first = rushClaims(BUILT_IN, { met: {}, month: 1, day, today: day, soon, rand: seeded(n) });
+      expect(first.slice(0, 3).map((s) => s.level), String(n)).toEqual([1, 1, 1]);
+      expect(first.slice(0, 30).filter((s) => soon.has(s.id)).map((s) => s.id), String(n)).toEqual([]);
+    }
+  });
+  it("tells the one the time ran out on, and doesn't start the next Rush with it", () => {
+    const day = "2027-01-04";
+    const find = (id: string) => storyOf(BUILT_IN, id);
+    const how = { met: {}, month: 1, day, rand: seeded(5) };
+    const [a, b] = rushClaims(BUILT_IN, how);
+    const run = rushLate(rushAnswer(startRush(), a!, a!.troo).run, b!);
+    const p = afterRush(EMPTY, run, find, day);
+    // Heard, neither right nor wrong, with the joke it was told with; and it's no answer.
+    expect(p.met[b!.id]).toEqual({ n: 0, ok: 0, last: day, jokes: { own: day } });
+    expect([p.best.rushRight, p.points]).toEqual([1, RUSH.point]);
+    expect(rushClaims(BUILT_IN, { ...how, met: p.met }).slice(0, 60).some((s) => s.id === b!.id)).toBe(false);
+    // One of a Pop the Lie's counts for the next one's turn, and leaves its stop as it was.
+    const t = BUILT_IN.trios[0]!;
+    const met = { [t.id]: { n: 1, ok: 1, last: "2026-12-28", jokes: { own: "2026-12-28" } } };
+    const card = asSaid(t, t.says.findIndex((s) => s.lie))!;
+    expect(afterRush({ ...EMPTY, met }, rushLate(startRush(), card), find, day).met[t.id]).toEqual({ ...met[t.id], said: { n: 1, last: day }, jokes: { own: "2026-12-28", back: day } });
   });
   it("tells a story its third time in a Rush with the joke you haven't heard, whichever way around you first met it", () => {
     const day = "2027-04-10";
@@ -713,7 +743,7 @@ describe("Troolies' rules", () => {
     const start: Run = { ...run(), at: 7 };
     const play = (...said: boolean[]) =>
       said.reduce<{ shown: Run; kept: Run }>(({ shown }, ok) => {
-        const o = answer(shown, ok, ok ? SCORE.boss : 0);
+        const o = answer(shown, ok, ok ? bossPays(shown.part ?? { asked: 0, hits: 0 }) : 0);
         return { shown: o.run, kept: afterAnswer(o.run, ok, o.points) };
       }, { shown: start, kept: start });
     expect(play(true).kept).toMatchObject({ at: 7, marks: [], part: { asked: 1, hits: 1, points: 150 } });
@@ -724,7 +754,7 @@ describe("Troolies' rules", () => {
     expect(two).toMatchObject({ part: null, score: 300 + SCORE.bomb, marks: [{ kind: "boss", ok: true, hits: 2, points: 300 + SCORE.bomb }] });
     const all = play(true, true, true);
     expect(all.kept.score).toBe(all.shown.score + SCORE.bombAll);
-    expect(all.kept.marks[0]).toMatchObject({ ok: true, hits: 3, points: 150 + 300 + 300 + SCORE.bombAll });
+    expect(all.kept.marks[0]).toMatchObject({ ok: true, hits: 3, points: 150 + 300 + SCORE.bombAll });
     // The last one decides, whatever came before it.
     expect(play(false, false, true).kept.marks[0]).toMatchObject({ ok: true, hits: 1, points: 150 + SCORE.bomb });
     expect(all.kept.marks[0]).not.toHaveProperty("early");
@@ -741,13 +771,14 @@ describe("Troolies' rules", () => {
     expect(landed(now)).toBe(true);
     // Good enough to solve it, and not a perfect flight.
     expect(perfect(now)).toBe(false);
-    // Knowing the last one pays; on a coin flip, the sure thing does: it takes being about three in four sure (a lit sphere's worth counted).
-    const sphere = SCORE.sphere;
-    const sure = SCORE.bombNow + sphere;
-    const going = (p: number) => p * (SCORE.bombAll + 300 + sphere) - (1 - p) * sphere;
-    expect(going(0.5)).toBeLessThan(sure * 0.6);
-    expect(going(0.7)).toBeLessThan(sure);
-    expect(going(0.85)).toBeGreaterThan(sure);
+    // Double or nothing. Two in three sure of the last one, going on pays; torn between two of them, the sure thing does (a miss puts out a light, too, which is worth something at the end).
+    expect(SCORE.bombAll).toBe(2 * SCORE.bombNow);
+    const going = (p: number) => p * SCORE.bombAll - (1 - p) * SCORE.sphere;
+    expect(going(0.5)).toBeLessThan(SCORE.bombNow * 0.6);
+    expect(going(0.67)).toBeGreaterThan(SCORE.bombNow);
+    // And that's all there is to it, whatever the streak: once it's armed, the last question pays nothing of its own.
+    expect([bossPays({ asked: 0, hits: 0 }), bossPays({ asked: 1, hits: 1 }), bossPays({ asked: 2, hits: 1 }), bossPays({ asked: 2, hits: 2 })]).toEqual([SCORE.boss, SCORE.boss, SCORE.boss, 0]);
+    expect([start, one, two, answer(one, false, 0).run, answer(two, true, 0).run, answer(two, false, 0).run].map(onTheBomb)).toEqual([false, false, true, false, true, false]);
     // A miss behind you, the bomb pays less: it was never offered.
     expect([bombPays({ asked: 2, hits: 2 }), bombPays({ asked: 3, hits: 3 }), bombPays({ asked: 3, hits: 2 })]).toEqual([SCORE.bombNow, SCORE.bombAll, SCORE.bomb]);
   });
@@ -1139,6 +1170,12 @@ describe("each day's own planet", () => {
     expect(isDark(one.run)).toBe(false);
     // Each light makes the Moon a little brighter; anywhere else it's dark only when they're all out.
     expect([[false, false, false], [true, false, false], [true, true, false], [true, true, true]].map((lit) => [on("moon"), on("sun")].map((r) => Number(darkness({ ...r, lit: lit as Run["lit"] }).toFixed(2))))).toEqual([[1, 1], [0.67, 0], [0.33, 0], [0, 0]]);
+    // And every right answer can be seen to bring the next light on, there and anywhere else.
+    const steps = (run: Run, n: number): [number, number][] => (n ? [[run.lit.filter(Boolean).length, Number((coming(run)?.share ?? 0).toFixed(2))], ...steps(answer(run, true, 100).run, n - 1)] : []);
+    expect(steps(on("moon"), 7)).toEqual([[0, 0], [1, 0], [1, 0.5], [2, 0], [2, 0.33], [2, 0.67], [3, 0]]);
+    expect(steps({ ...on("sun"), lit: [true, false, false] }, 4)).toEqual([[1, 0], [1, 0.33], [1, 0.67], [2, 0]]);
+    expect([coming({ ...on("moon"), lit: [true, false, false], charge: 1 }), coming({ ...on("sun"), lit: [true, true, true], charge: 2 })]).toEqual([{ which: 1, share: 0.5 }, null]);
+    expect([[true, false, false], [true, true, false]].map((lit) => Number(darkness({ ...on("moon"), lit: lit as Run["lit"], charge: 1 }).toFixed(2)))).toEqual([0.5, 0.22]);
     const rights = (run: Run, n: number): (number | null)[] => (n ? [answer(run, true, 100).relit, ...rights(answer(run, true, 100).run, n - 1)] : []);
     expect(rights(on("moon"), 7)).toEqual([0, null, 1, null, null, 2, null]);
     const all: Run = { ...on("moon"), lit: [true, true, true] };

@@ -39,7 +39,8 @@ export function NewLookPlate({ id, l, top, still }: { id: LookId; l: Layout; top
   return (
     <Animated.View pointerEvents="none" accessibilityLiveRegion="polite" accessible accessibilityLabel={`New look for Oo: ${lookOf(id).name}`} style={[styles.plate, { top: top - (l.small ? 9 : 14), left: l.left + 26, opacity: from01(v, 0, 1), transform: still ? [] : [{ scale: from01(v, 0.3, 1, true) }] }]}>
       <Text allowFontScaling={false} numberOfLines={1} style={[sciFi(loaded, 0.7), { color: GOLD, fontSize: 11 }]}>
-        NEW LOOK <Text style={{ color: "#ffffff" }}>{lookOf(id).name.toUpperCase()}</Text>
+        {/* (In quotes: some of their names, such as All Made Up, don't sound like one.) */}
+        NEW LOOK <Text style={{ color: "#ffffff" }}>{`“${lookOf(id).name.toUpperCase()}”`}</Text>
       </Text>
     </Animated.View>
   );

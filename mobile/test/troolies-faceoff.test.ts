@@ -4,8 +4,8 @@ import { BUILT_IN } from "../src/lib/troolies/deck";
 import { DEALT, HEAD_START, LIGHTS, NUDGES, SAYS, STAKES, TIMES, across, claimNow, courtOf, dealFaceOff, endFor, gotIt, lateBy, newDuel, readingTime, saysTo, settle, stakeOf, whyTo, winnerOf, type Duel, type Side } from "../src/lib/troolies/faceoff";
 import { comingUp } from "../src/lib/troolies/flight";
 import { layoutFor, lineWidth, wordWidth } from "../src/lib/troolies/layout";
-import { funOf, heardAtATable, withHeard } from "../src/lib/troolies/table";
-import { EMPTY } from "../src/lib/troolies/progress";
+import { funOf, heardAtATable } from "../src/lib/troolies/table";
+import { EMPTY, withHeard } from "../src/lib/troolies/progress";
 import type { Claim } from "../src/lib/troolies/types";
 
 const how = (seed: number, more = {}) => ({ met: {}, month: 1, rand: seeded(seed), ...more });

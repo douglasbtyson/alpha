@@ -7,8 +7,8 @@
 import { inSeason, punched, quarry, shuffled, spoils, type Picking } from "./flight";
 import { SCORE } from "./game";
 import { withLooks } from "./looks";
-import { afterStop, type Progress } from "./progress";
-import { soundsLike, withHeard } from "./table";
+import { afterStop, withHeard, type Progress } from "./progress";
+import { soundsLike } from "./table";
 import { TRICKS } from "./tricks";
 import type { Claim, Deck, Trick, Trio } from "./types";
 

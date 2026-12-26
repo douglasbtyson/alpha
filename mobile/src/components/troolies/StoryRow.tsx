@@ -8,7 +8,7 @@ import { shownAs } from "../../lib/troolies/deck";
 import { bent, fibIn } from "../../lib/troolies/fib";
 import { COLUMN, LINKS, footOf } from "../../lib/troolies/layout";
 import { commas, unstranded } from "../../lib/troolies/quotes";
-import { asSentence, headlineOf, type Story } from "../../lib/troolies/types";
+import { asSentence, headlineOf, type Story, type Trio } from "../../lib/troolies/types";
 import { feel } from "./feel";
 import { GOLD, KIND_COLOR, LIE, LOST, MAX_TEXT, N, TROO, WON, ball, burnt, girth, numerals, sciFi, useGrown } from "./look";
 import { StoryPicture } from "./RealPicture";
@@ -33,13 +33,19 @@ export function verdictOf(s: Story): { text: string; color: string } {
   return s.kind === "trio" ? { text: "Pop the Lie", color: N.hue.violet } : { text: "The Big One", color: N.hue.rose };
 }
 
+/** A Pop the Lie's lie: as it's said there, or `alone`, with the name of what it's about, where the title isn't over it. */
+const lieIn = (s: Trio, alone: boolean) => {
+  const lie = s.says.find((x) => x.lie);
+  return (alone && lie?.alone) || lie?.text;
+};
+
 /** The true story in full, with the picture from the page that settles it, that page, and a way to pass it on. `bare`: without its punch line, which is already there. (One told the other way around starts with how it goes. And one of a Pop the Lie's statements has all of that story, whose page it is: the joke it had was its own.) */
 export function StoryBody({ story: s, bare: joked }: { story: Story; bare?: boolean }) {
   const said = s.kind === "claim" ? s.said : undefined;
   const bare = joked && !said;
   const story = said ? said.of : s.kind === "claim" ? shownAs(s) : s;
   const first = story !== s && story.kind === "claim" ? story : undefined;
-  const lie = story.kind === "trio" && !story.says[said?.at ?? -1]?.lie ? story.says.find((x) => x.lie)?.text : null;
+  const lie = story.kind === "trio" && !story.says[said?.at ?? -1]?.lie ? lieIn(story, Boolean(said)) : null;
   const fib = story.kind === "fib" ? fibIn(story.parts).said : null;
   const tall = story.kind === "tale" ? story.bent.map((i) => bent(story.lines[i]!.parts)) : [];
   // (A Chicken or Egg has a page for each of its two years, unless one page tells both.)
@@ -129,7 +135,7 @@ export function StoryRow({ story, ok, open: startsOpen = false, joke, light, poi
         <View style={{ flex: 1 }}>
           <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={open ? undefined : joke ? 5 : 3} style={joke ? styles.small : styles.say}>
             {joke ? <Text style={{ color: v.color, fontWeight: "900" }}>{v.text}: </Text> : null}
-            {headlineOf(story)}
+            {unstranded(headlineOf(story))}
           </Text>
           {joke ? (
             <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.punch, { marginTop: 3 }]}>

@@ -46,7 +46,7 @@ export function RushEnd({ l, still, run, claims, best, came, won, onAgain, onLoo
   const { eye, down } = fitted(l.small ? 48 : 60, Math.max(upOf(came), upOf(latest)), l.small ? 34 : 56);
   const wide = l.cw - 48;
   // (One tap too many, in the rush of it, isn't for these buttons: they come up right under a swiping thumb.)
-  const listening = useListening(680);
+  const listening = useListening(1000);
   // (Missed ones are shown as they were told; the ones to tell people, the way the story goes. Both with the punch line they had a moment ago.)
   const told = useMemo(() => new Map(claims.map((c) => [tellingOf(c), c])), [claims]);
   const missed = run.missed.flatMap((id) => told.get(id) ?? []);

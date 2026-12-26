@@ -133,13 +133,12 @@ describe("how Ballpark writes a number", () => {
     for (const g of guesses) if (g.unit !== "$") expect(one(g.unit), g.unit).not.toBe(g.unit);
   });
   it("tells how far off you were", () => {
-    // (Each dot stays on the line of what's before it.)
-    const line = (...all: string[]) => all.join("\u00a0· ");
-    expect(beside({ n: 400, unit: "people" }, 300, "Near enough!")).toBe(line("people", "you said 300", "near enough!"));
-    expect(beside({ n: 413_793, unit: "KitKat bars" }, 45_000, "")).toBe(line("KitKat bars", "you said 45,000: 9.2 times too low"));
-    expect(beside({ n: 12_100_000, unit: "$" }, 12_000_000, "Dead on!")).toBe(line("You said $12 million", "dead on!"));
+    // (Sentences: with a dot between them, one was left hanging at the end of a line.)
+    expect(beside({ n: 400, unit: "people" }, 300, "Near enough!")).toBe("people. You said 300. Near enough!");
+    expect(beside({ n: 413_793, unit: "KitKat bars" }, 45_000, "")).toBe("KitKat bars. You said 45,000: 9.2 times too low.");
+    expect(beside({ n: 12_100_000, unit: "$" }, 12_000_000, "Dead on!")).toBe("You said $12 million. Dead on!");
     // The very number that's on the stamp above it isn't said again.
-    expect(beside({ n: 110, unit: "winners" }, 110, "Suspiciously good!")).toBe(line("winners", "suspiciously good!"));
+    expect(beside({ n: 110, unit: "winners" }, 110, "Suspiciously good!")).toBe("winners. Suspiciously good!");
     expect(beside({ n: 12_100_000, unit: "$" }, 12_100_000, "Dead on!")).toBe("Dead on!");
     expect([farOff(45_000, 413_793), farOff(100, 210), farOff(1000, 35), farOff(20, 413_793)]).toEqual(["9.2 times too low", "just too low", "29 times too high", "21,000 times too low"]);
   });

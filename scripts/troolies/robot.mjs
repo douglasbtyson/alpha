@@ -111,7 +111,7 @@ if (day)
     const weeks = weekEnds ? { weeks: { now: null, past, told: null, been: ["sport", "traveler", "believer", "friend", "sport", "calculator", "egghead"] } } : {};
     const flownOn = Object.fromEntries([...(weekEnds ? inWeek.map((d, i) => [d, { score: 1200 + 650 * i, lit: 2, grid: "🟢⚫" }]) : []), [before, { score: 2100, lit: 2, grid: "🟢⚫" }]]);
     localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, met, ...weeks, days: flownOn, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 150, rushRight: 3 }, flights: flown, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
-  }, [day, before, tales.slice(0, 5).map((s) => s.id), locks.filter((s) => !s.months).slice(0, 40).map((s) => s.id), process.argv.includes("--rush") ? deck.trios.filter((s) => !s.months).slice(-Math.min(before, 24)).map((s) => s.id) : [], payback ? missed() : [], weekEnds]);
+  }, [day, before, tales.slice(0, 5).map((s) => s.id), locks.filter((s) => !s.months).slice(0, 40).map((s) => s.id), process.argv.includes("--rush") ? deck.trios.filter((s) => !s.months).slice(0, Math.min(before, 24)).map((s) => s.id) : [], payback ? missed() : [], weekEnds]);
 const page = await context.newPage();
 const fingers = await context.newCDPSession(page);
 let problems = 0;

@@ -11,7 +11,7 @@ import { layoutFor, type Frame } from "../../lib/troolies/layout";
 import { tagOn } from "../../lib/troolies/calendar";
 import { billing } from "../../lib/troolies/lines";
 import { dressed, type LookId } from "../../lib/troolies/looks";
-import { afterFlight, afterRush, afterStop, givenUp, landLeft, landedOn, resumed, withOpen, type Progress } from "../../lib/troolies/progress";
+import { afterFlight, afterRush, afterStop, givenUp, landLeft, landedOn, resumed, withOpen, withHeard, type Progress } from "../../lib/troolies/progress";
 import { nowAt } from "../../lib/troolies/snag";
 import { hasFireworks } from "../../lib/troolies/special";
 import { currentProgress, keepProgress, keepTurns, loadProgress, useProgress } from "../../lib/troolies/store";
@@ -19,7 +19,7 @@ import { strayFor, strayStories } from "../../lib/troolies/strays";
 import { useToday } from "../../lib/troolies/useToday";
 import { dealFaceOff } from "../../lib/troolies/faceoff";
 import { dealPass } from "../../lib/troolies/pass";
-import { dealTable, heardAtATable, withHeard } from "../../lib/troolies/table";
+import { dealTable, heardAtATable } from "../../lib/troolies/table";
 import type { Boss, Claim, Story, Topic, Trick } from "../../lib/troolies/types";
 import { dinnerStory, heard, weekToTell, type Told } from "../../lib/troolies/week";
 import { ACT, Act } from "./Act";
@@ -294,6 +294,7 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
         <Flight
           l={l}
           first={place.run}
+          today={today}
           still={still}
           hints={progress.hints}
           onKeep={(run, told, left) =>

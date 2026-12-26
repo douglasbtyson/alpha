@@ -24,7 +24,7 @@ import { Poke } from "./Poke";
 import { Portal } from "./Portal";
 import { Reveal } from "./Reveal";
 import { seedOfId, type RoundProps } from "./round";
-import { StarBadge } from "./StarBadge";
+import { GROWS, StarBadge } from "./StarBadge";
 import { AskMe, Hello, Sure, WHISPER, WHISPER_H, Whisper, oosWord, useShifty } from "./Whisper";
 
 /** ("sure": stopped at the portal by Oo, and on its way back to you.) */
@@ -50,6 +50,9 @@ export function ClaimRound({ story, tag, l, still, hint, last, star, newStar, la
   // When it got you, if it's a rematch: as it was when the claim came up, since once it's answered that's no longer kept.
   const [rematch] = useState(again);
   const [retold] = useState(Boolean(story.flipped && had));
+  // Its star is worth more here than at the last one: said once its number has grown before your eyes, and not next to the old one.
+  const [grown, setGrown] = useState(still || starPays <= starWas);
+  useEffect(() => (grown ? undefined : later(() => setGrown(true), GROWS.at + GROWS.ms)), []); // eslint-disable-line react-hooks/exhaustive-deps
   const golden = star === "on" || !!result?.out.gold;
   const [hadStar] = useState(star !== null);
   // Asked, Oo thinks for a moment, and then leans in.
@@ -178,7 +181,7 @@ export function ClaimRound({ story, tag, l, still, hint, last, star, newStar, la
     if (ask && newAsk) return line("Stuck? Ask Oo. It’s usually honest.");
     if (star && newStar) return line("New: a gold star. Tap it when you’re sure.", true);
     if (star && lastStar) return line(lastStar, true);
-    return star && early ? line(starPays > starWas ? "Your star just grew. Use it when you’re sure." : "Sure about this one? Put your star on it.", true) : null;
+    return star && early && grown ? line(starPays > starWas ? "Your star just grew. Use it when you’re sure." : "Sure about this one? Put your star on it.", true) : null;
   })();
 
   if (phase === "told" && result) {

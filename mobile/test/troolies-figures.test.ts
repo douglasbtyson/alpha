@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { BUILT_IN, storiesOf } from "../src/lib/troolies/deck";
 import { FIGURES, drawnTo, drewOn, saidOf, starsIn, type Bit, type Point } from "../src/lib/troolies/figures";
+import type { Met } from "../src/lib/troolies/flight";
+import { EMPTY, afterStop, withHeard } from "../src/lib/troolies/progress";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
+import type { Claim } from "../src/lib/troolies/types";
 
 const sizeOf = (topic: string) => storiesOf(BUILT_IN).filter((s) => s.topic === topic).length;
 const long = (b: Bit) => ("ring" in b ? 2 * Math.PI * b.ring[2] : Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]));
@@ -67,12 +70,17 @@ describe("My Sky's pictures", () => {
     const all = storiesOf(BUILT_IN);
     const day = "2027-02-03";
     const nature = all.filter((s) => s.topic === "nature").slice(0, 1);
-    const one = (m: { n: number; last: string; more?: number }) => drewOn(all, { [nature[0]!.id]: m }, nature, day);
+    const one = (m: { n: number; last: string; jokes?: Met["jokes"] }) => drewOn(all, { [nature[0]!.id]: m }, nature, day);
     expect(one({ n: 1, last: day })).not.toBeNull();
+    expect(one({ n: 1, last: day, jokes: { own: day } })).not.toBeNull();
     // Asked once, on another day, and only told again on this flight.
     expect(one({ n: 1, last: "2027-01-05" })).toBeNull();
-    // Told at a table or by a post before, and asked for the first time now.
-    expect(one({ n: 1, last: day, more: 1 })).toBeNull();
+    // Told at a table or by a post before, and asked for the first time now: as it's really kept, too.
+    expect(one({ n: 1, last: day, jokes: { own: "2027-01-20", back: day } })).toBeNull();
+    const s = all.find((x): x is Claim => x.kind === "claim" && x.topic === "nature")!;
+    const told = afterStop(withHeard(EMPTY, [s], "2027-01-20"), s, true, day);
+    expect(drewOn(all, told.met, [s], day)).toBeNull();
+    expect(drewOn(all, afterStop(EMPTY, s, true, day).met, [s], day)).toMatchObject({ topic: "nature", was: 0, now: 1 });
   });
   it("says how a picture is coming along, on two lines at most", () => {
     expect([1, 12, 13, 26, 39, 51, 52].map((lit) => saidOf(FIGURES.nature, lit, 52))).toEqual([0, 0, 1, 2, 3, 3, 4].map((i) => FIGURES.nature.says[i]));

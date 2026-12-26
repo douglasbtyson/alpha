@@ -37,13 +37,14 @@ export const SCORE = {
   parkNose: 500,
   /**
    * The Big One: each question; and what the truth bomb adds as it goes off: with a miss behind you,
-   * thrown without the last question, and after all three right. Not sure of the last one, the sure
-   * thing is the better bet; sure of it, going on is.
+   * thrown without the last question, and after all three right. Once it's armed the last question is all
+   * for the bomb, and pays nothing of its own (`bossPays`): double or nothing. Torn between two answers,
+   * the sure thing is the better bet, since a miss puts out a light, too; two in three sure, going on is.
    */
   boss: 150,
   bomb: 300,
   bombNow: 600,
-  bombAll: 900,
+  bombAll: 1200,
   /** The Big One's questions. The first two both right, and the bomb can be thrown without the last. */
   bossAsks: 3,
   /** A gold star, by how many Troo or Lies you've held it past: right, it adds this, whatever the streak; wrong, it burns. (It grows only a little: when it more than tripled, holding it to the last one was always right, and there was nothing to decide.) */
@@ -190,10 +191,16 @@ export function startRun(mode: Mode, day: string, stops: Story[], planet: Planet
 /** The dark: every sphere is out. */
 export const isDark = (run: Pick<Run, "lit">): boolean => !run.lit.some(Boolean);
 
-/** How dark the sky is, 0 to 1: all the way with every sphere out, and on the Moon a little lighter with each one lit. */
-export const darkness = (run: Pick<Run, "lit" | "planet">): number => {
+/** How far the next light to come back has come, 0 to 1, and which it is (0-2): each right answer in a row brings it on. */
+export function coming(run: Pick<Run, "lit" | "charge" | "planet">): { which: number; share: number } | null {
+  const which = nextLit(run.lit);
+  return which === null ? null : { which, share: Math.min(1, run.charge / relightAfter(run.planet, spheresLit(run))) };
+}
+
+/** How dark the sky is, 0 to 1: all the way with every sphere out, and on the Moon a little lighter with each right answer, as its lights come on. */
+export const darkness = (run: Pick<Run, "lit" | "charge" | "planet">): number => {
   const out = 1 - spheresLit(run) / run.lit.length;
-  return run.planet === "moon" ? out : out === 1 ? 1 : 0;
+  return run.planet === "moon" ? out - (coming(run)?.share ?? 0) / run.lit.length : out === 1 ? 1 : 0;
 };
 
 /**
@@ -258,7 +265,14 @@ export const starWorth = (run: Held): number => starAfter(heldPast(run));
 export const starWas = (run: Held): number => starAfter(heldPast(run) - 1);
 
 /** Whether the truth bomb is armed: The Big One's first two are both right. It can be thrown now, or kept for one more. */
-export const armed = (run: Pick<Run, "part">): boolean => run.part?.asked === SCORE.bossAsks - 1 && run.part.hits === run.part.asked;
+export const armed = (run: Pick<Run, "part">): boolean => run.part !== null && allRight(run.part, SCORE.bossAsks - 1);
+const allRight = ({ asked, hits }: Pick<Part, "asked" | "hits">, of: number) => asked === of && hits === of;
+
+/** What a right answer to The Big One's next question pays, before the streak's multiplier. The last one pays nothing of its own once the bomb is armed: what's said to be at stake is all that is, however hot the streak. */
+export const bossPays = (part: Pick<Part, "asked" | "hits">): number => (allRight(part, SCORE.bossAsks - 1) ? 0 : SCORE.boss);
+
+/** Whether the next points are the truth bomb's, armed or already in your hands: no streak multiplies those. */
+export const onTheBomb = (run: Pick<Run, "part">): boolean => armed(run) || (run.part !== null && allRight(run.part, SCORE.bossAsks));
 
 /** What the truth bomb adds as it goes off, with `asked` of The Big One's questions answered and `hits` of them right. */
 export const bombPays = ({ asked, hits }: Pick<Part, "asked" | "hits">): number => (asked < SCORE.bossAsks ? SCORE.bombNow : hits === SCORE.bossAsks ? SCORE.bombAll : SCORE.bomb);
@@ -481,9 +495,14 @@ export interface RushRun {
   /** The claims missed, in order, and all those answered, as they were told (`tellingOf`). */
   missed: string[];
   answered: { id: string; ok: boolean }[];
+  /** The one the time ran out on: told all the same, neither right nor wrong. */
+  late?: string;
 }
 
 export const startRush = (): RushRun => ({ right: 0, wrong: 0, streak: 0, longest: 0, score: 0, missed: [], answered: [] });
+
+/** The time has run out on `claim`, which is told all the same. */
+export const rushLate = (r: RushRun, claim: Pick<Claim, "id" | "flipped" | "said">): RushRun => ({ ...r, late: tellingOf(claim) });
 
 /** A Rush answer: 50 points times the streak's multiplier (one step for every three in a row, up to ×5). */
 export function rushAnswer(r: RushRun, claim: Pick<Claim, "id" | "troo" | "flipped" | "said">, said: boolean): { run: RushRun; ok: boolean; points: number; times: number } {

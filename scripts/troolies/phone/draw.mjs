@@ -31,7 +31,7 @@ export async function draw(phone, path) {
   }
   const out = [];
   const letters = (p, grow) => {
-    const f = p.fontFamily && p.fontFamily !== "System" ? `font-family:${p.fontFamily};` : "";
+    const f = p.fontFamily ? `font-family:${p.fontFamily === "System" ? "'Liberation Sans'" : p.fontFamily};` : "";
     return `${f}${p.fontSize ? `font-size:${p.fontSize * grow}px;` : ""}${p.fontWeight ? `font-weight:${p.fontWeight};` : ""}${p.letterSpacing ? `letter-spacing:${p.letterSpacing * grow}px;` : ""}${p.lineHeight ? `line-height:${p.lineHeight * grow}px;` : ""}${p.color !== undefined ? `color:${rgba(p.color)};` : ""}${p.fontStyle ? `font-style:${p.fontStyle};` : ""}${p.textDecorationLine ? `text-decoration:${p.textDecorationLine};` : ""}${p.textTransform ? `text-transform:${p.textTransform};` : ""}${p.textShadowRadius ? `text-shadow:${p.textShadowOffset?.width ?? 0}px ${p.textShadowOffset?.height ?? 0}px ${p.textShadowRadius}px ${rgba(p.textShadowColor)};` : ""}`;
   };
   const runs = (n, grow) => n.kids.map((k) => (k.name === "RCTRawText" ? esc(String(k.props.text)) : `<span style="${letters(k.props, grow)}">${runs(k, grow)}</span>`)).join("");
@@ -63,7 +63,7 @@ export async function draw(phone, path) {
       const grow = own * m.scale;
       const pad = SIDES.map((s) => p[`padding${s}`] ?? p[/Top|Bottom/.test(s) ? "paddingVertical" : "paddingHorizontal"] ?? p.padding ?? 0);
       const lines = p.numberOfLines ? `display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${p.numberOfLines};` : "";
-      out.push(`<div style="${css.join(";")};"><div style="left:${pad[3]}px;top:${pad[0]}px;width:${f.width - pad[1] - pad[3] + 0.4}px;overflow:visible;white-space:pre-wrap;overflow-wrap:anywhere;font-size:${14 * grow}px;line-height:1.193;${letters(p, grow)}text-align:${p.textAlign ?? "left"};${lines}">${runs(n, grow)}</div></div>`);
+      out.push(`<div style="${css.join(";")};"><div style="left:${pad[3]}px;top:${pad[0]}px;width:${f.width - pad[1] - pad[3] + 0.4}px;overflow:visible;white-space:${m.lines.length === 1 ? "pre" : "pre-wrap"};overflow-wrap:anywhere;font-size:${14 * grow}px;line-height:1.193;${letters(p, grow)}text-align:${p.textAlign ?? "left"};${lines}">${runs(n, grow)}</div></div>`);
       return;
     }
     if (n.name === "RCTImageView" && p.source?.[0]?.uri && p.tintColor === undefined) css.push(`background:#345`);

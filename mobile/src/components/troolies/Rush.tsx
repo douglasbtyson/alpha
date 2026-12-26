@@ -3,7 +3,7 @@ import { AccessibilityInfo, Animated, PanResponder, Platform, Pressable, StyleSh
 import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { dayOf } from "../../lib/troolies/flight";
-import { RUSH, jokeMs, passes, rushAnswer, rushOver, rushTimes, startRush, type RushRun } from "../../lib/troolies/game";
+import { RUSH, jokeMs, passes, rushAnswer, rushLate, rushOver, rushTimes, startRush, type RushRun } from "../../lib/troolies/game";
 import { evenWidth, inTwo, type Layout } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
 import { fitted, newLooks, wornOn } from "../../lib/troolies/looks";
@@ -259,6 +259,7 @@ function Going({ l, still, hint, claims, best, onHop, onShake, onOver, onLeave }
   };
   const clock = useClock(RUSH.ms, feel.tick, () => {
     const c = claims[atRef.current];
+    if (c) live.current = rushLate(live.current, c);
     ends("TIME!", N.hue.sky, () => (c ? tell({ claim: c, ok: null, points: 0 }, finish) : finish()));
   });
   useEffect(() => clock.go(), []); // eslint-disable-line react-hooks/exhaustive-deps

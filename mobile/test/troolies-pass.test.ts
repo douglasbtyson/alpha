@@ -4,9 +4,9 @@ import { BUILT_IN } from "../src/lib/troolies/deck";
 import { TILE, atWidest, bent, fibSize, heldStill, laidOut, mended } from "../src/lib/troolies/fib";
 import { lineWidth, wordWidth } from "../src/lib/troolies/layout";
 import { AWAY, COACH, GRILLS, GUILTY, HANDED, LINES, LONGEST, MORE, NICE, REMARKS, SURE, TURNS, asCaught, asTold, behind, dealPass, foundOut, framed, grilled, howItWent, isTrue, kingFor, kingOf, lastLiar, neat, nextHat, other, pointsOf, remark, roomLeft, signed, triesLeft, triesOf, trimmed, tryIt, twoHats, unsaid, wentAs, withTries, worthOf, type Framed, type Lie, type PassTurn } from "../src/lib/troolies/pass";
-import { EMPTY } from "../src/lib/troolies/progress";
+import { EMPTY, withHeard } from "../src/lib/troolies/progress";
 import { answerText, askText } from "../src/lib/troolies/share";
-import { hatsOn, heardAtATable, withHeard } from "../src/lib/troolies/table";
+import { hatsOn, heardAtATable } from "../src/lib/troolies/table";
 import { seeded } from "../src/lib/stars";
 
 const how = (seed: number, over: Partial<Parameters<typeof dealPass>[1]> = {}) => ({ met: {}, month: 6, rand: seeded(seed), ...over });

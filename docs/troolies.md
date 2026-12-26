@@ -22,7 +22,8 @@ you're right, and the wink is the logo's check. Oo is also the double O in the t
 does something silly with.
 
 **The three spheres** at the top are your shields and your rating. A miss puts one out; three right in
-a row lights one again. With all three out you fly on by Oo's headlights, in the dark, until three in a row
+a row lights one again, and you see it coming: each right answer makes an ember in it grow (`coming` in `game.ts`, `Orb` in `Hud.tsx`; a player with two right on Moon Day
+had one light and thought they'd done something wrong). With all three out you fly on by Oo's headlights, in the dark, until three in a row
 light one. A flight never ends early: you always reach the true story at the end. (A **perfect flight** is every
 stop right, and all three of The Big One's questions: `perfect` in `game.ts`.)
 
@@ -65,8 +66,10 @@ flight are one too many, though, so a third flight with a post aboard keeps its 
 | **The Big One** | Always last: a fight with a planet that's hiding a famous misunderstood story, over up to three questions. Throw the bubble at one of three glass answers, straight ahead or to either side; every right one cracks the planet. |
 
 **The Big One is a dare** (`bombPays` in `game.ts`). The first two right, and you hold the **truth bomb**, beside
-the last question: answer it for 900 more, where a miss makes the bomb a dud, or throw the bomb now for a sure
-600. (It used to be a sure 300, and nobody ever took it: a bet is only one when both sides tempt you.) Either way
+the last question, and it's **double or nothing**: throw the bomb now for a sure 600, or answer for 1,200, where a miss makes it a dud. (It used to be a sure
+300 against 900, and nobody ever took it: a bet is only one when both sides tempt you. Then 600 against 900, and somebody took it and found the next day that the last question had
+paid its own 150, times the streak, on top: "I took the worse deal because of what it said." So once you hold the bomb, the last question pays nothing of its own, `bossPays`: what the
+card says is all there is. Going on is the better bet when you're surer than half, about how sure the test players were.) Either way
 the planet bursts open on the true story, and whoever threw the bomb can still read the question they skipped
 (but it takes all three questions to make a flight perfect, so a run of perfect flights ends there).
 Miss along the way, and the last question is the last chance: right, and the bomb goes off after all, for 300;
@@ -431,7 +434,7 @@ takes that planet's route.)
 | Day | Its name here | What's different |
 | --- | --- | --- |
 | Sunday | SUN DAY | Ask Oo on every Troo or Lie; of every two answers one is a bluff. Watch its eyes. |
-| Monday | MOON DAY | It starts in the dark. The first right answer lights a sphere, the next light takes two in a row and the last one three, and the sky brightens a step with each. |
+| Monday | MOON DAY | It starts in the dark. The first right answer lights a sphere, the next light takes two in a row and the last one three, and the sky brightens a little with every right answer on the way. |
 | Tuesday (Mars) | TROOSDAY | Oo can't tell a lie: ask it once, and it's true. |
 | Wednesday (Mercury) | WHENSDAY | Two Time Warps. |
 | Thursday (Jupiter) | THOR'S DAY | Lightning strikes twice: two Big Ones. |
@@ -539,8 +542,9 @@ left, those go last. And a flight to a subject leaves alone a Big One that Oo re
 - **Rush**: a minute on the clock, swipe left for a lie and right for troo; three misses end it. The clock
   stands still while a story's punch line shows, big. It deals mostly stories you've met, the ones that
   fooled you first, and one new one in four (`rushClaims`), so it's about how much of it stuck, and doesn't
-  use up the flights' stories. (Nothing you had today is in a second one the same day while there's anything else, new or old; and while what there is to bring back is
-  only what you got right these last three days, two in three are new: any more of that was a memory test.) **An old story comes with
+  use up the flights' stories. **Nothing you heard only days ago is in it**: a story that fooled you is due three days after you last heard it, one you got right after five (`RUSH_RESTED`), and until enough of them
+  are, the rest are new. ("The jokes were new, but there was nothing left to guess," said a player whose second Rush was half yesterday's. Measured since: none of the second day's
+  cards were heard the day before, where it had been half of them.) The one the time runs out on is told all the same, and counts as heard (`rushLate`). **An old story comes with
   another joke**: the one you haven't heard for longest (it comes turned around where that telling has a punch line of its own), and one that has only what you've
   heard in the last two weeks waits behind the rest, unless it's one that fooled you. ("Old story, new joke: great. Same joke: no.") **And a Pop the
   Lie you've popped has three cards in it**, one for each thing it says, each with a picture and a joke of its own (`icon` and `quip` in
@@ -714,7 +718,7 @@ and it's the one thing here most worth trying on a real iPhone.
   Fishy: 200, less 50 for each wrong tap. Tall Tale: 100 for each lie as it's caught, and
   100 more at the end, or 200 when there was none; 50 less with one true line called a lie. Time Warp: up to
   300 by closeness and 500 for the exact year, half on the second shot. Twisted: 300, 200, or 100, by the try. Ballpark: up to 300 by closeness and 500 on the nose (within a tenth), half
-  on the second shot. The Big One: 150 a question, plus the bomb: 900 for all three, 600 thrown before the last one, or
+  on the second shot. The Big One: 150 a question, plus the bomb: 1,200 for all three (the last question then pays nothing of its own), 600 thrown before the last one, or
   300 on the last chance.
 - An answer Oo gave you pays half. A streak multiplies: ×2 from two in a row, up to ×5; the star's points and the
   bomb's aren't multiplied. Each sphere still lit at the end adds 500.

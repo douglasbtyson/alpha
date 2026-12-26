@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { asBend } from "../src/lib/troolies/bend";
+import { asBend, hasBend } from "../src/lib/troolies/bend";
 import { BUILT_IN, asSaid, flipped, jokeOf, storyOf, toldAgain, type Joke } from "../src/lib/troolies/deck";
 import { asFib } from "../src/lib/troolies/fib";
 import { asPost } from "../src/lib/troolies/fishy";
-import { asHeard, comingUp, dailyFlight, dayAfter, daysBetween, known, monthOf, punched, rushClaims, seedOf, toldOn, type Met } from "../src/lib/troolies/flight";
+import { asHeard, comingUp, dailyFlight, dayAfter, daysBetween, jokesOf, known, monthOf, punched, rushClaims, seedOf, toldOn, type Met } from "../src/lib/troolies/flight";
 import { rushAnswer, startRush } from "../src/lib/troolies/game";
-import { EMPTY, afterRush, afterStop, readProgress, type Progress } from "../src/lib/troolies/progress";
+import { EMPTY, afterRush, afterStop, readProgress, withHeard, type Progress } from "../src/lib/troolies/progress";
 import { asTwisted } from "../src/lib/troolies/twisted";
 import type { Claim, Story } from "../src/lib/troolies/types";
 import { seeded } from "../src/lib/stars";
@@ -14,6 +14,20 @@ const find = (id: string) => storyOf(BUILT_IN, id);
 const both = BUILT_IN.claims.filter((s) => s.flip?.punch);
 
 describe("which joke a story ends on", () => {
+  it("is its own for one somebody else's turn told you, where that wasn't kept", () => {
+    expect(jokesOf({ n: 0, ok: 0, last: "2027-01-02" })).toEqual({ own: "2027-01-02" });
+    expect(jokesOf({ n: 1, ok: 1, last: "2027-01-02" })).toEqual({ own: "2027-01-02" });
+    expect(jokesOf(undefined)).toEqual({});
+    const s = both[0]!;
+    expect(punched(s, { [s.id]: { n: 0, ok: 0, last: "2027-01-02" } }, "2027-01-20").punch).toBe(s.back);
+  });
+  it("is noted as Pass the Lie told it, which for a few is their other telling's", () => {
+    const day = "2027-01-20";
+    const turns = BUILT_IN.claims.filter(hasBend).flatMap((s) => asBend(s) ?? []);
+    const noted = turns.map((b) => Object.keys(withHeard(EMPTY, [{ ...b.of, punch: b.punch }], day).met[b.id]!.jokes!)[0]);
+    expect(noted).toEqual(turns.map(jokeOf));
+    expect(new Set(noted)).toEqual(new Set(["own", "turned"]));
+  });
   it("is known, whichever way it's told", () => {
     for (const s of BUILT_IN.claims) {
       expect(jokeOf(s), s.id).toBe("own");

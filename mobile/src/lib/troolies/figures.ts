@@ -229,10 +229,10 @@ export interface Drew {
  * The picture that got somewhere on a flight (`marks`, its answers): begun, a quarter further, or whole.
  * With more than one, the furthest along; null when none did, so what's said about it is always news.
  * `met`: what's known of each story, this flight included. Its star is new when it was met on `day` for
- * the first time, and hadn't been told any other way before (`more`).
+ * the first time, and hadn't been told on any day before that, at a table or in a post.
  */
-export function drewOn(stories: readonly Story[], met: Readonly<Record<string, { n: number; last: string; more?: number } | undefined>>, marks: readonly { id: string }[], day: string): Drew | null {
-  const fresh = new Set(marks.flatMap(({ id }) => (met[id]?.n === 1 && !met[id].more && met[id].last >= day ? [id] : [])));
+export function drewOn(stories: readonly Story[], met: Readonly<Record<string, { n: number; last: string; jokes?: Readonly<Partial<Record<string, string>>> } | undefined>>, marks: readonly { id: string }[], day: string): Drew | null {
+  const fresh = new Set(marks.flatMap(({ id }) => (met[id]?.n === 1 && met[id].last >= day && !Object.values(met[id].jokes ?? {}).some((on) => on! < day) ? [id] : [])));
   const topics = [...new Set(stories.flatMap((s) => (fresh.has(s.id) ? [s.topic] : [])))];
   const drew = topics.map((topic): Drew => {
     const mine = stories.filter((s) => s.topic === topic);

@@ -433,9 +433,9 @@ export function Reveal({
                     ) : null}
                     {folded && open ? <Unfold still={still}>{folded.body(words.said)}</Unfold> : null}
                     <View style={[styles.foot, foot.stacked ? styles.stacked : null, { marginTop: 13 * words.gap }]}>
-                      <Pressable onPress={() => openLink(story.source.url)} accessibilityRole="link" accessibilityLabel={`See it: ${story.source.name}`} accessibilityHint="Opens the page" hitSlop={10} style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.6 : 1 })}>
+                      <Pressable onPress={() => openLink(story.source.url)} accessibilityRole="link" accessibilityLabel={`Source: ${story.source.name}`} accessibilityHint="Opens the page" hitSlop={10} style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.6 : 1 })}>
                         <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={2} style={[styles.link, { fontSize: foot.size }]}>
-                          {lineWidth(`See it: ${story.source.name} ›`) * 16 > w - 2 * pad - (foot.stacked ? 0 : 156) ? "" : "See it: "}
+                          {lineWidth(`Source: ${story.source.name} ›`) * 16 > w - 2 * pad - (foot.stacked ? 0 : 156) ? "" : "Source: "}
                           {story.source.name}
                           {"\u00a0›"}
                         </Text>

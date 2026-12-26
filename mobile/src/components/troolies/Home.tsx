@@ -290,7 +290,7 @@ export function Home({
         )}
       </Animated.View>
       {/* (Once it's flown, right under the planet it's about, not under the little one of the day to come.) */}
-      <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: next ? yButton - 17 : yUnder, alignItems: "center", opacity: low }}>
+      <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: next ? yButton - 17 : yUnder, alignItems: "center", opacity: low, transform: [{ translateY: from01(low, 26, 0) }] }}>
         {boss ? (
           <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.under, { color: "#ffffff", fontWeight: "700", lineHeight: UNDER_H, fontSize: lineSize(billing(boss, today) + boss.title, (l.cw - 40) / grown, styles.under.fontSize, 12) }]}>
             <Text style={{ color: KIND_COLOR.boss }}>{billing(boss, today)}</Text>

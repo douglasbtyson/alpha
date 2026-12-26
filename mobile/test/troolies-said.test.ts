@@ -117,6 +117,19 @@ describe("a Rush with them in it", () => {
     expect(afterStop(p, t, true, "2027-04-20").met[t.id]).toMatchObject({ n: 2, ok: 2, last: "2027-04-20", said: { n: 3, last: "2027-04-12" } });
   });
 
+  it("rests its lie for two weeks when the stop has just ended on that joke", () => {
+    const t = trios[0]!;
+    const got = [0, 1, 2].map((n) => {
+      // The stop came back a week ago; the other nine were a day later.
+      const met = { ...popped(10, "2027-04-04"), [t.id]: { n: 2, ok: 2, last: "2027-04-03", jokes: { own: "2027-02-01", back: "2027-04-03" }, said: { n, last: "2027-03-01" } } };
+      const list = rush(met);
+      const at = list.findIndex((s) => s.id === t.id);
+      return { troo: list[at]!.troo, early: at < 4 };
+    });
+    expect(got.map((g) => g.troo).sort()).toEqual([false, true, true]);
+    for (const g of got) expect(g.early).toBe(g.troo);
+  });
+
   it("rests one whose three jokes you've had for two weeks, and has none twice on one day", () => {
     const met: Record<string, Met> = { ...popped(10, "2027-03-01"), [trios[0]!.id]: { n: 1, ok: 1, last: "2027-03-01", said: { n: 3, last: "2027-04-02" } }, [trios[1]!.id]: { n: 1, ok: 1, last: "2027-03-01", said: { n: 2, last: "2027-04-02" } }, [trios[2]!.id]: { n: 1, ok: 1, last: "2027-03-01", said: { n: 1, last: day } } };
     const at = (id: string, on = day) => rush(met, on).findIndex((s) => s.id === id);

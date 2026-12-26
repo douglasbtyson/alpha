@@ -7,8 +7,8 @@ import { feel } from "./feel";
 import { GOLD, glowText, sciFi, numerals, NAVY } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater, useRolling } from "./motion";
 
-/** When the star's number grows to what it's worth here, once it has come up (ms). */
-const GROW_AT = 2100;
+/** When the star's number grows to what it's worth here, once it has come up, and how long that takes (ms). */
+export const GROWS = { at: 2100, ms: 700 };
 
 /**
  * The gold star, on the corner of a claim: one a flight, to put on the answer you're surest of. Tap it
@@ -22,7 +22,7 @@ export function StarBadge({ on, burnt, won, last, pays, was, shut, out, still, o
   const later = useLater();
   const [worth, setWorth] = useState(still ? pays : was);
   const [grew, setGrew] = useState(false);
-  const shown = useRolling(worth, still, 700);
+  const shown = useRolling(worth, still, GROWS.ms);
   const come = useArrive(still, 1250, 500, true);
   const beat = useFloat(still, last ? 620 : 1500);
   const pop = useRef(new Animated.Value(0)).current;
@@ -46,7 +46,7 @@ export function StarBadge({ on, burnt, won, last, pays, was, shut, out, still, o
       setGrew(true);
       pop.setValue(1);
       bounce(pop, 0, 4, 120).start();
-    }, GROW_AT);
+    }, GROWS.at);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (burnt) glide(fall, 1, still ? 200 : 1000, Easing.in(Easing.quad), still ? 0 : 160).start();

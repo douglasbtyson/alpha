@@ -361,13 +361,27 @@ export function afterFlight(p: Progress, run: Run, today: string): Progress {
   );
 }
 
-/** A Rush is over: its stories met, its score kept if it's the best, and how it's played not told again. */
+/** What you were told together with somebody else, or without having been asked, counts as uncovered, neither right nor wrong: those stories are in My Sky from now on, and no flight brings them soon. */
+export function withHeard(p: Progress, claims: readonly Claim[], day: string): Progress {
+  const met = { ...p.met };
+  for (const c of claims) {
+    const m = met[c.id];
+    // (It's told as it is here, with the punch line it has here, whichever it had the last time.)
+    const joke = jokeOf(c);
+    met[c.id] = { ...(m?.n ? { ...m, got: answeredOn(m) } : { n: 0, ok: 0 }), last: day, ...(joke ? { jokes: { ...jokesOf(m), [joke]: day } } : {}) };
+  }
+  return withLooks({ ...p, met, kept: withKept(p.kept, claims) }, day);
+}
+
+/** A Rush is over: its stories met, the one the time ran out on heard, its score kept if it's the best, and how it's played not told again. */
 export function afterRush(p: Progress, r: RushRun, storyFor: (id: string) => Story | null, day: string): Progress {
   let next: Progress = p;
   for (const a of r.answered) {
     const s = toldAs(a.id, storyFor);
     if (s) next = afterStop(next, s, a.ok, day);
   }
+  const late = r.late ? toldAs(r.late, storyFor) : null;
+  if (late?.kind === "claim") next = late.said ? { ...next, met: withSaid(next.met, late, day) } : withHeard(next, [late], day);
   const best = { ...next.best, rush: Math.max(next.best.rush, r.score), rushRight: Math.max(next.best.rushRight, r.right) };
   return withLooks({ ...next, points: next.points + r.score, best, hints: { ...next.hints, rush: true } }, day);
 }

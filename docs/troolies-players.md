@@ -308,6 +308,21 @@ it starts beating me." What to change first: "Make the Big One's third question 
   in half when a card was folded out, and "8 months," alone on a line.
 - Laughed at most: "Shh. Oo's reading. Act natural." Missed most: a story for New Year's.
 
+**Three days of somebody new**, a nurse of 29 who had never seen the game and opened everything on its title screen, came to 8, 8 for the second day's flight and 6 for the Rush after it, and 9.
+"I'd keep playing, mostly for the jokes." Each next day they'd have come back for the name of tomorrow's Big One. (7 of 7, 8 of 8 and 8 of 8 right: by how sure they said they were, a person like them would
+miss one or two a day.) Laughed out loud at "At the airport, only the sandwich robs you."; would send "The Moon has an alibi." to a friend from the ER; liked Smells Fishy best. What came of it:
+- **Theirs was the first bomb anybody threw**, on the third day, and then they worked out that the card had undersold the other side: it's double or nothing now, and nothing else comes on top.
+- The 6 was for the second day's Rush: 3 of its 13 cards were word for word the day before's, and more had been told by a flight. Nothing you heard only days ago is in one now.
+- On Moon Day, "after two right answers I had one light. I thought I'd done something wrong." The next light can be seen growing now.
+- Ten punch lines that fell flat ("The donkey was on purpose.") or were a fact and no joke ("Sent to Winston Churchill, no less.") are new, and three more that somebody only gets later stay.
+- They didn't understand "See it: RNZ" (they took it for a code: it says Source now), NEW LOOK and ALL MADE UP on two lines, or an eyepatch that looked like a ½ on the way into Pass the Lie.
+- Wording that gave it away: "No computer really got the year wrong" (the "really").
+- They never opened "How it fools people" ("sounds like homework") and never tapped a source, and missed the photo on stories you have to see: the app has it, the playable page can't.
+
+**A bug hunter in the code of those days** found nothing that crashes, sticks or pays wrong, and seven small things, all fixed: a landing that announced a picture in My Sky getting somewhere
+when it hadn't; a Rush card and the stop it came from ending on the same joke; a free flight left and gone on with another day noting another joke than it showed; three stories in Pass the Lie doing that
+too; stories only heard at a table before jokes were kept, read as never heard; the card a Rush ran out of time on coming straight back in the next one; and "The lie:" on two rows leaning on a title that wasn't there.
+
 **A bug hunter in the newest code** found nothing that crashes, sticks or miscounts, and seven small things, all fixed: a card at the table, in Pass the Lie or on a hunt that was flicked away, with
 the thumb still on the glass, left an iPhone deaf to the next tap (the robot flicks them now, and says so when it happens); RUSH AGAIN on the first day brought back
 the Rush just played; an old story could come back in a Rush with the joke it was first told with; "POP CULTURE" and "45 of 460 found" were cut on the narrowest iPhone; a guess in the Ballpark could be refused a hair from where

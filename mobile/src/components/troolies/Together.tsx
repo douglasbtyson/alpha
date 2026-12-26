@@ -120,7 +120,7 @@ function Across({ size, still }: { size: number; still: boolean }) {
           return <View key={i} style={{ width: tile * (i === 1 ? 1.15 : 0.95), height: tile, borderRadius: tile * 0.3, borderWidth: 1.3, borderColor: color, backgroundColor: glassOf(color, i === 1 ? 0.6 : 0.3), transform: [{ rotate: i === 1 ? "-9deg" : "0deg" }] }} />;
         })}
       </Animated.View>
-      <Oo size={size} still={still} wear="patch" mood="wink" look={{ x: looks[0], y: looks[2] }} />
+      <Oo size={size} still={still} wear="stache" mood="wink" look={{ x: looks[0], y: looks[2] }} />
       <Oo size={size} still={still} wear="lashes" look={{ x: looks[1], y: looks[2] }} />
     </View>
   );

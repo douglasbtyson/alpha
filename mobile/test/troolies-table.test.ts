@@ -3,8 +3,8 @@ import { BUILT_IN } from "../src/lib/troolies/deck";
 import { FIRST_DAY, answeredOn, inPlayOrder, inSeason, isRematch, punched } from "../src/lib/troolies/flight";
 import { lineWidth, linesAt, sizeIn } from "../src/lib/troolies/layout";
 import { LOOKS } from "../src/lib/troolies/looks";
-import { EMPTY, afterStop, readProgress } from "../src/lib/troolies/progress";
-import { ABOUT_YOU, Called, DARES, OWN_LIE, PEOPLE, VOICES, called, crowned, dealTable, eachOf, funOf, hatsOn, heardAtATable, lapsFor, madeUp, mentions, ownLaps, placeOf, ranked, scores, soundsLike, stakes, sweep, toldBy, withHeard, type Turn } from "../src/lib/troolies/table";
+import { EMPTY, afterStop, readProgress, withHeard } from "../src/lib/troolies/progress";
+import { ABOUT_YOU, Called, DARES, OWN_LIE, PEOPLE, VOICES, called, crowned, dealTable, eachOf, funOf, hatsOn, heardAtATable, lapsFor, madeUp, mentions, ownLaps, placeOf, ranked, scores, soundsLike, stakes, sweep, toldBy, type Turn } from "../src/lib/troolies/table";
 import { seeded } from "../src/lib/stars";
 
 const claims = BUILT_IN.claims;

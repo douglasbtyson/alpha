@@ -7,10 +7,9 @@
  * about themselves, for double, with the points out of sight until the crown. A table that only wants
  * those can have just those. No React Native imports, so it is unit-tested.
  */
-import { jokeOf } from "./deck";
-import { answeredOn, inPlayOrder, inSeason, jokesOf, shuffled, spoils, type Picking } from "./flight";
-import { inItsDays, lookOf, withLooks, type LookId } from "./looks";
-import { withKept, type Progress } from "./progress";
+import { inPlayOrder, inSeason, shuffled, spoils, type Picking } from "./flight";
+import { inItsDays, lookOf, type LookId } from "./looks";
+import type { Progress } from "./progress";
 import type { Claim, Deck } from "./types";
 
 /** Who's who at the table: one of Oo's looks, and what whoever picked it goes by. */
@@ -438,15 +437,3 @@ export function mentions(all: readonly Score[]): { liar: number | null; trusting
 
 /** The stories only a table has been told, never met on a flight: whoever's at the next one was likely at that one too. */
 export const heardAtATable = (met: Progress["met"]): Set<string> => new Set(Object.entries(met).flatMap(([id, m]) => (m && m.n === 0 ? [id] : [])));
-
-/** What the table was told counts as uncovered, neither right nor wrong: those stories are in My Sky from now on, and no flight brings them soon. */
-export function withHeard(p: Progress, claims: readonly Claim[], day: string): Progress {
-  const met = { ...p.met };
-  for (const c of claims) {
-    const m = met[c.id];
-    // (It's told as it is here, with its own punch line, whichever it had the last time.)
-    const joke = jokeOf(c);
-    met[c.id] = { ...(m?.n ? { ...m, got: answeredOn(m) } : { n: 0, ok: 0 }), last: day, ...(joke ? { jokes: { ...jokesOf(m), [joke]: day } } : {}) };
-  }
-  return withLooks({ ...p, met, kept: withKept(p.kept, claims) }, day);
-}

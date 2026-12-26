@@ -83,7 +83,8 @@ export function PassTheLie({ l, still, today, deal, onHeard, onHop, onShake, onH
   const turn = sitting?.turns[sitting.at];
   const telling = sitting?.step === "story" ? turn?.story.of : undefined;
   useEffect(() => {
-    if (telling) onHeard([telling]);
+    // (With the punch line it's told with here, which a few have from their other telling.)
+    if (telling && turn) onHeard([{ ...telling, punch: turn.story.punch }]);
   }, [telling]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!sitting || !turn) return <Start l={l} still={still} all={hatsOn(today)} onStart={start} onLeave={onHome} />;

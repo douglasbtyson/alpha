@@ -80,6 +80,7 @@ function noteOn(o: Outcome, early: boolean): Omit<Note, "n"> | null {
 export function Flight({
   l,
   first,
+  today,
   still,
   hints,
   onKeep,
@@ -91,6 +92,8 @@ export function Flight({
   l: Layout;
   /** The run as it starts, or as it was left. */
   first: Run;
+  /** The day it is, which a free flight may not have begun on. */
+  today: string;
   still: boolean;
   /** Kinds of stop met before: only new ones show how they're played. */
   hints: Record<string, boolean>;
@@ -182,17 +185,13 @@ export function Flight({
   if (story) nowAt(`${story.kind} ${story.id}`);
   // The real pictures of this story and the next, looked up while the question is on.
   useWantPhotos(run.stops.slice(run.at, run.at + 2));
-  // Whether it's a rematch, and when it got you ("on Dec 28"): settled as you get here, before your answer changes what's kept. Nothing says so until you've answered.
-  const again = useMemo(() => {
-    const met = story && currentProgress().met[story.id];
-    return met && isRematch(met, run.day) ? lastTime(answeredOn(met), run.day) : null;
-  }, [story, run.day]);
-  // When you last heard it, on any day before; and as it's told now: not with the same punch line again.
-  const [heard, shown] = useMemo(() => {
+  // Settled as you get here, before your answer changes what's kept, and by the day it is now: a free flight may have begun on another.
+  const [again, heard, shown] = useMemo(() => {
     const { met } = currentProgress();
     const had = story && met[story.id];
-    return [had && had.last < run.day ? dayInText(had.last) : null, story && punched(story, met, run.day)];
-  }, [story, run.day]);
+    // Whether it's a rematch, and when it got you ("on Dec 28"; nothing says so until you've answered); when you last heard it, on any day before; and as it's told now: not with the same punch line again.
+    return [had && isRematch(had, today) ? lastTime(answeredOn(had), today) : null, had && had.last < today ? dayInText(had.last) : null, story && punched(story, met, today)] as const;
+  }, [story]); // eslint-disable-line react-hooks/exhaustive-deps
   const starred = isStarred(run);
   const claims = run.stops.slice(0, run.at).filter((s) => s.kind === "claim").length;
   const props = useMemo(
