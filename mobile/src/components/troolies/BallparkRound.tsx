@@ -123,6 +123,7 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
     const next = openOf(story, g);
     later(
       () => {
+        if (gone()) return;
         const word = `${way ? "WAY " : ""}${up ? "HIGHER" : "LOWER"}!`;
         const line = nextOf(way ? (up ? "wayHigher" : "wayLower") : up ? "higher" : "lower");
         setCall({ word, line });

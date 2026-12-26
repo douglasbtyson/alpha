@@ -841,6 +841,21 @@ updated. `months` keeps a story to its time of year (once Christmas is over it's
 iPhone, the spelling and the typeset quotes, and that no day in the first weeks repeats a story or has
 two claims on one topic.
 
+**What a new story needs.** In brackets, the most letters it may have; `npx vitest run test/troolies` in `mobile` says what's missing or too long.
+
+| A new… | needs |
+| --- | --- |
+| story of any kind | an `id`, which never changes; `emoji`, what it's about and never how it ends; `props`, 2 or 3 emoji that show how it really went, all different, none the story's own, no flags; `topic`; `punch` (48); `story` (170); `source`, with a `name` (32) and the page that settles it. One about something the deck has already goes on the `ALIKE` list in `flight.ts`, so the two never meet on one day |
+| Troo or Lie (`claims`) | `say` (90); `troo`; `level`; `sounds` and `fun`; a `trick` when it's a lie, and `ours` when Oo made that up; `flip`, the same story with the opposite answer (`say`, 82, a `trick` when that one is the lie, and a `punch` where the story's wouldn't follow); and `back`, its second punch line (48), which has to follow the story told either way around |
+| …that's a Fix the Fib too | `fib.say` (120): one sentence with 3 or 4 bits in brackets, one of them bent, `[the lie\|what's so]`; and `fib.bend`, the same sentence for the next row. From then on it's never a Troo or Lie on a day's flight |
+| …with a sentence to bend | `bend.say`, or `fib.bend`: exactly three bits in brackets. Two odd ones, `[a joke\|what's so\|Oo's comeback\|a lie somebody might believe]`, and a dull one, `[a lie\|what's so\|map: Oo's line\|a third choice]` (or `date`, `number`, `price`, `name`, `detail`). Every lie false beyond arguing (18), Oo's lines (36); a fifth part is what it says on the lock where its comeback would give another bit away |
+| …that's a Smells Fishy too | a post in `posts.json`, by the claim's `id`: three bits that give it away, a "~" in every account's name, a hyphen in every link's ending |
+| Pop the Lie (`trios`) | `title` (30); three `says` (72), one of them the `lie`, the other two with a `note` (60); `trick`; `setup` (44) unless everybody knows what it's about |
+| Time Warp (`warps`) | `say` (90), without the year; `year`; `from` and `to`, 15 to 130 years apart; `of` when another story tells it too |
+| Ballpark (`guesses`) | `say` (90); `n` and its `unit`; `from` and `to`; `pile`, what's being counted; `of` when another story tells it too |
+| Chicken or Egg (`eggs`) | `first` and `then`, each with an `emoji`, a `name` (42), the `year`, the story it's from (`of`), and its `source` |
+| The Big One (`bosses`) | `title` (30); `intro` (130); three `steps`, each an `ask` (90) that isn't yes or no, two `options` (34), which is `right`, and a `because` (130); `dare`, its best question for a friend (150); `won` (42); `story` (260); `again`, a second round of the same; and `tale`, for the campfire (see Tall Tale) |
+
 **The first weeks were put in order by a search**, before anyone had flown them: from December 26, 2026 on, three
 stories a day about something from 2024 on, the ones readers found the most fun first, a mix of answers every day
 with neither one usually coming first, jokes built alike two weeks apart, and what's told on everybody's first
