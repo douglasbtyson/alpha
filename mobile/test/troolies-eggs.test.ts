@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { EGG_FOR, planetOf, routeOf, stopsOf } from "../src/lib/troolies/days";
 import { BUILT_IN, storiesOf, storyOf } from "../src/lib/troolies/deck";
-import { capital, gapOf, sidesOf, toldBy } from "../src/lib/troolies/eggs";
+import { capital, gapOf, onPlates, platesOn, sidesOf, toldBy } from "../src/lib/troolies/eggs";
 import { AHEAD, EGGS_APART, EGGS_FROM, FIB_FROM, FIRST_DAY, comingUp, dailyFlight, dayAfter, daysBetween, firstFlight, freeFlight, gently, inPlayOrder, inSeason, justTold, known, monthOf, spoils, steered, thingsIn, type Met } from "../src/lib/troolies/flight";
 import { SCORE, answer, canAsk, canStar, lockIn, startRun } from "../src/lib/troolies/game";
 import { EMPTY, afterStop, gridOf, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
 import { answerText, askText, dareOf } from "../src/lib/troolies/share";
+import { layoutFor, lineWidth } from "../src/lib/troolies/layout";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
 import type { Eggs, Story } from "../src/lib/troolies/types";
 import { seeded } from "../src/lib/stars";
@@ -29,6 +30,20 @@ describe("Chicken or Egg's pairs", () => {
       return !told || told.kind === "eggs" || t.source !== told.source || !JSON.stringify({ ...told, source: undefined }).includes(String(t.year));
     }).map((t) => `${s.id}: ${t.of}`));
     expect(wrong).toEqual([]);
+  });
+  it("have names that fit their plates on every iPhone, with no word cut in two", () => {
+    for (const [w, h, top, bottom] of [[320, 568, 20, 0], [375, 667, 20, 0], [375, 812, 50, 34], [390, 844, 47, 34], [393, 852, 59, 34], [430, 932, 59, 34], [820, 1180, 24, 20]] as const) {
+      const l = layoutFor({ w, h, top, bottom });
+      const { wide, pad } = platesOn(l);
+      for (const s of eggs) {
+        const { texts, size, tall } = onPlates(sidesOf(s).map((t) => t.name), l);
+        expect(tall, `${s.id} on ${w}x${h}`).toBeLessThan(97);
+        for (const t of texts) for (const word of t.split(" ")) expect(lineWidth(word) * size, `${word} on ${w}x${h}`).toBeLessThanOrEqual(wide - 2 * pad - 2);
+      }
+    }
+    // Two last words that would be wider than the plate together go on a line each.
+    const l = layoutFor({ w: 390, h: 844, top: 47, bottom: 34 });
+    expect(onPlates(["Ben Franklin losing to a chess “machine”", "the first emoji"], l).texts).toEqual(["Ben Franklin losing to a chess “machine”", "The first\u00a0emoji"]);
   });
   it("ask about them from left to right, the older one on either side as often", () => {
     for (const s of eggs) {

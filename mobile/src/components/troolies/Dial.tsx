@@ -81,7 +81,11 @@ export function Nudge({ side, label, onPress, onHold, onRest }: { side: "left" |
         if (held.current) onRest();
         held.current = false;
       }}
-      accessibilityRole="button" accessibilityLabel={label} hitSlop={8} style={({ pressed }) => [styles.nudge, side === "left" ? { left: NUDGE.edge } : { right: NUDGE.edge }, { opacity: pressed ? 0.55 : 1 }]}>
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={8}
+      style={({ pressed }) => [styles.nudge, side === "left" ? { left: NUDGE.edge } : { right: NUDGE.edge }, { opacity: pressed ? 0.55 : 1 }]}
+    >
       <Text allowFontScaling={false} style={styles.nudgeMark}>
         {side === "left" ? "‹" : "›"}
       </Text>

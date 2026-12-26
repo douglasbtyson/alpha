@@ -207,8 +207,25 @@ export const lineSize = (text: string, width: number, size: number, least: numbe
 /** The size at which each of a text's own lines fits its room. */
 export const linesSize = (text: string, width: number, size: number, least: number) => Math.min(...text.split("\n").map((line) => lineSize(line, width, size, least)));
 
-/** The size at which a few words can go on as many lines as they like with none of them cut in two: `size`, or as much smaller as the longest word takes, down to `least`. */
-export const wordsSize = (text: string, width: number, size: number, least: number) => Math.max(least, Math.min(size, width / Math.max(...text.split(/[\s-]+/).map(lineWidth))));
+/** The size at which a few words can go on as many lines as they like with none of them cut in two: `size`, or as much smaller as the longest word takes, down to `least`. (Words with a no-break space between them are one.) */
+export const wordsSize = (text: string, width: number, size: number, least: number) => Math.max(least, Math.min(size, width / Math.max(...text.split(/[ \n-]+/).map(lineWidth))));
+
+/** A story's foot: the space between its two sides, and the smallest a page's name may be there (points, before the iPhone's larger text). */
+export const LINKS = { gap: 14, least: 11.5 };
+
+/**
+ * How the foot of a story is laid out, `width` points of it: the name of the page that settles it (or of
+ * both), and beside it the button to stump a friend, in letters of `button.letters` points, as large as they
+ * get, with `button.around` at its sides. The names are `size` points large, or as much smaller as it takes
+ * for no word to be cut in two; where that would be too small to read, the button goes under them.
+ * `grown`: how much larger the iPhone makes the names.
+ */
+export function footOf(names: readonly string[], width: number, size: number, grown: number, button: { letters: number; around: number } | null): { size: number; stacked: boolean } {
+  const at = (room: number, least: number) => Math.min(...names.map((name) => wordsSize(`${name}\u00a0›`, room / LIGHTER / grown, size, least)));
+  // (It's at its widest once the question has gone out.)
+  const beside = button ? at(width - LINKS.gap - lineWidth("Send the answer") * LIGHTER * button.letters - button.around, 0) : 0;
+  return beside >= LINKS.least ? { size: beside, stacked: false } : { size: at(width, LINKS.least), stacked: true };
+}
 
 /** The size of a note at the top of a flight, on one line `width` points wide. */
 export const noteSize = (text: string, width: number) => lineSize(text, width, NOTE.size, NOTE.least);

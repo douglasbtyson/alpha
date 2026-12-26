@@ -5,7 +5,7 @@ import { openLink } from "../../lib/links";
 import { told } from "../../lib/troolies/ballpark";
 import { shownAs } from "../../lib/troolies/deck";
 import { bent, fibIn } from "../../lib/troolies/fib";
-import { COLUMN } from "../../lib/troolies/layout";
+import { COLUMN, LINKS, footOf } from "../../lib/troolies/layout";
 import { unstranded } from "../../lib/troolies/quotes";
 import { asSentence, headlineOf, type Story } from "../../lib/troolies/types";
 import { feel } from "./feel";
@@ -13,6 +13,9 @@ import { GOLD, KIND_COLOR, LIE, LOST, MAX_TEXT, N, TROO, WON, ball, burnt, girth
 import { StoryPicture } from "./RealPicture";
 import { Stump } from "./Stump";
 import { Truths } from "./TrioRound";
+
+/** What lies beside a story in a list, at most: the page's two sides and its row's own (points). */
+const SIDES = 79;
 
 /** What a story turned out to be, in a word: for its row and its card. */
 export function verdictOf(s: Story): { text: string; color: string } {
@@ -37,6 +40,8 @@ export function StoryBody({ story: s, bare }: { story: Story; bare?: boolean }) 
   const tall = story.kind === "tale" ? story.bent.map((i) => bent(story.lines[i]!.parts)) : [];
   // (A Chicken or Egg has a page for each of its two years, unless one page tells both.)
   const pages = story.kind === "eggs" && story.first.source.url !== story.then.source.url ? [story.first, story.then].map((t) => ({ ...t.source, name: `${t.year}: ${t.source.name}` })) : [story.source];
+  const grown = useGrown();
+  const foot = footOf(pages.map((p) => p.name), Math.min(COLUMN, useWindowDimensions().width) - SIDES, styles.link.fontSize, grown, { letters: styles.tell.fontSize * grown, around: 0 });
   const over = first ? { color: first.troo ? TROO : LIE, is: first.troo ? "Troo: " : "Lie: ", text: first.say } : lie ? { color: LIE, is: "The lie: ", text: lie } : fib ? { color: LIE, is: "The fib: ", text: fib } : tall.length ? { color: LIE, is: tall.length > 1 ? "The lies: " : "The lie: ", text: tall.join(" ") } : null;
   return (
     <View>
@@ -56,11 +61,11 @@ export function StoryBody({ story: s, bare }: { story: Story; bare?: boolean }) 
       </Text>
       {story.kind === "trio" ? <Truths story={story} /> : null}
       <StoryPicture story={story} />
-      <View style={styles.foot}>
+      <View style={[styles.foot, foot.stacked ? styles.stacked : null]}>
         <View style={{ flexShrink: 1, gap: 9 }}>
           {pages.map((page) => (
             <Pressable key={page.url} onPress={() => openLink(page.url)} accessibilityRole="link" accessibilityHint="Opens the page" hitSlop={pages.length > 1 ? { top: 4, bottom: 4, left: 8, right: 8 } : 8} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-              <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={2} style={styles.link}>
+              <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={2} style={[styles.link, { fontSize: foot.size }]}>
                 {page.name}
                 {"\u00a0›"}
               </Text>
@@ -159,7 +164,8 @@ const styles = StyleSheet.create({
   lie: { color: N.text2, fontSize: 15, lineHeight: 20.5, marginBottom: 8 },
   punch: { color: "#ffffff", fontSize: 18.5, lineHeight: 24, fontWeight: "800" },
   story: { color: N.text, fontSize: 16, lineHeight: 23, marginTop: 5 },
-  foot: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 11, columnGap: 14 },
+  foot: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 11, columnGap: LINKS.gap },
+  stacked: { flexDirection: "column", alignItems: "flex-start", rowGap: 12 },
   link: { color: N.link, fontSize: 15, fontWeight: "600" },
   tell: { color: mix(N.accent, "#ffffff", 0.45), fontSize: 15, fontWeight: "700" },
 });

@@ -7,7 +7,7 @@ import { AHEAD, EGGS_FROM, FIRST_DAY, KEEP, REMATCH_FROM, comingUp, dailyFlight,
 import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, bombPays, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { starsIn } from "../src/lib/troolies/figures";
 import { LANDINGS } from "../src/lib/troolies/landings";
-import { bossSpots, inTwo, layoutFor, lineWidth, printSize, saidIn, shotHeight, trioTops, claimSize, COLUMN, LIGHTER, NOTE, noteSize, PAGE, PRINT, SHOT, wordsSize, wordWidth } from "../src/lib/troolies/layout";
+import { bossSpots, footOf, inTwo, layoutFor, lineWidth, LINKS, printSize, saidIn, shotHeight, trioTops, claimSize, COLUMN, LIGHTER, NOTE, noteSize, PAGE, PRINT, SHOT, wordsSize, wordWidth } from "../src/lib/troolies/layout";
 import { FLY, appOpacity, appScale, cameFrom, cardGrew, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, titleAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
 import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
 import { EMPTY, afterFlight, afterRush, afterStop, givenUp, gridOf, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen, type Progress } from "../src/lib/troolies/progress";
@@ -1506,6 +1506,27 @@ describe("Troolies' sky", () => {
     // A word with a hyphen can go on two lines at it.
     expect(wordsSize("Glow-in-the-dark paint", 97, 17.5, 11)).toBe(17.5);
     expect(wordsSize("Extraterrestrials", 60, 17.5, 11)).toBe(11);
+    // Two held together by a no-break space are as one.
+    expect(wordsSize("a chess\u00a0machine", 90, 17.5, 11)).toBeLessThan(wordsSize("a chess machine", 90, 17.5, 11));
+  });
+  it("lays out the foot of a story so that its page's name is whole, and never too small to read", () => {
+    const pages = [...new Set(storiesOf(BUILT_IN).map((s) => s.source.name))];
+    for (const width of [241, 253, 297, 312, 349, 380])
+      for (const grown of [1, 1.15, 1.25])
+        for (const button of [{ letters: 14.5 * Math.min(grown, 1.15), around: 26.4 }, { letters: 15 * grown, around: 0 }, null])
+          for (const name of pages) {
+            const { size, stacked } = footOf([name], width, 15.5, grown, button);
+            const room = button && !stacked ? width - LINKS.gap - lineWidth("Send the answer") * LIGHTER * button.letters - button.around : width;
+            for (const word of `${name}\u00a0›`.split(/[ -]/)) expect(lineWidth(word) * LIGHTER * size * grown, `${word} in ${room}`).toBeLessThanOrEqual(room + 0.01);
+            expect(size).toBeGreaterThanOrEqual(LINKS.least);
+          }
+    // Side by side on nearly every iPhone, at full size; the button under it only where a long name would be too small.
+    const card = { letters: 14.5, around: 26.4 };
+    expect(footOf(["Olympics.com"], 312, 15.5, 1, card)).toEqual({ size: 15.5, stacked: false });
+    expect(footOf(["Olympics.com"], 253, 15.5, 1, card)).toMatchObject({ stacked: false });
+    expect(footOf(["BleepingComputer"], 253, 15.5, 1, card)).toEqual({ size: 15.5, stacked: true });
+    // An egg stop's two pages are as large as each other.
+    expect(footOf(["NASA", "Computerworld"], 297, 15.5, 1.25, card).size).toBe(footOf(["Computerworld"], 297, 15.5, 1.25, card).size);
   });
 
   it("keeps every planet's note on one line, on the smallest iPhone too", () => {

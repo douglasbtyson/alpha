@@ -3,7 +3,7 @@ import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import { mended } from "../../lib/troolies/fib";
-import { SHOT, inTwo, lineWidth, printSize, shotHeight, wordWidth, type Layout } from "../../lib/troolies/layout";
+import { LINKS, SHOT, footOf, inTwo, lineWidth, printSize, shotHeight, wordWidth, type Layout } from "../../lib/troolies/layout";
 import { besideOf, fitted, type LookId } from "../../lib/troolies/looks";
 import { unstranded } from "../../lib/troolies/quotes";
 import { commas } from "../../lib/troolies/share";
@@ -53,6 +53,8 @@ const line = (size: number, lead: number) => ({ fontSize: size, lineHeight: Math
 /** The glass's edge, which stays in sight around the picture, and how much of the card shows under the punch line while the picture fills it (points). */
 const RIM = 1.5;
 const FOOT = 14;
+/** "Stump a friend", on the card: its letters, how much larger they may get, and what's at its sides. */
+const FRIEND = { size: 14.5, grows: 1.15, pad: 12, edge: 1.2 };
 /** How long the picture takes to make room for what's folded out (ms). */
 const FOLD_MS = 340;
 /** Flicking the glass up flies on: how far it's dragged, or how quick a shorter flick is (points, points a ms). */
@@ -244,6 +246,8 @@ export function Reveal({
   const words = SNUG[snug]!;
   const pad = l.small || snug ? 15 : 18;
   const grown = useGrown();
+  const friendly = useGrown(FRIEND.grows);
+  const foot = footOf([story.source.name], w - 2 * pad, 15.5, grown, party ? null : { letters: FRIEND.size * friendly, around: 2 * (FRIEND.pad + FRIEND.edge) });
   const mood: OoMood = amazed ? "wow" : put ? "calm" : ok ? "wink" : "oops";
 
   // The picture takes the room the words leave it. (They're measured while the glass is still edge-on.)
@@ -416,15 +420,15 @@ export function Reveal({
                       </Pressable>
                     ) : null}
                     {folded && open ? <Unfold still={still}>{folded.body(words.said)}</Unfold> : null}
-                    <View style={[styles.foot, { marginTop: 13 * words.gap }]}>
+                    <View style={[styles.foot, foot.stacked ? styles.stacked : null, { marginTop: 13 * words.gap }]}>
                       <Pressable onPress={() => openLink(story.source.url)} accessibilityRole="link" accessibilityLabel={`See it: ${story.source.name}`} accessibilityHint="Opens the page" hitSlop={10} style={({ pressed }) => ({ flexShrink: 1, opacity: pressed ? 0.6 : 1 })}>
-                        <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={2} style={styles.link}>
-                          {lineWidth(`See it: ${story.source.name} ›`) * 16 > w - 2 * pad - (party ? 0 : 156) ? "" : "See it: "}
+                        <Text maxFontSizeMultiplier={MAX_TEXT} numberOfLines={2} style={[styles.link, { fontSize: foot.size }]}>
+                          {lineWidth(`See it: ${story.source.name} ›`) * 16 > w - 2 * pad - (foot.stacked ? 0 : 156) ? "" : "See it: "}
                           {story.source.name}
                           {"\u00a0›"}
                         </Text>
                       </Pressable>
-                      {party ? null : <Stump key={story.id} story={send} style={styles.friend} word={styles.friendWord} max={1.15} />}
+                      {party ? null : <Stump key={story.id} story={send} style={styles.friend} word={styles.friendWord} max={FRIEND.grows} />}
                     </View>
                   </Animated.View>
                 </View>
@@ -537,8 +541,9 @@ const styles = StyleSheet.create({
   said: { color: N.text },
   more: { position: "absolute", bottom: -9, alignSelf: "center", width: 40, height: 20, borderRadius: 10, borderWidth: 1.2, backgroundColor: "#121a33", alignItems: "center", justifyContent: "center" },
   fold: { color: mix(N.hue.violet, "#ffffff", 0.45), fontSize: 15, fontWeight: "700" },
-  foot: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: 14 },
-  link: { color: N.link, fontSize: 15.5, fontWeight: "700" },
-  friend: { borderRadius: 14, borderWidth: 1.2, borderColor: withAlpha(N.accent, 0.75), backgroundColor: withAlpha(N.accent, 0.16), paddingHorizontal: 12, height: 32, alignItems: "center", justifyContent: "center" },
-  friendWord: { color: mix(N.accent, "#ffffff", 0.6), fontSize: 14.5, fontWeight: "700" },
+  foot: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: LINKS.gap },
+  stacked: { flexDirection: "column", alignItems: "flex-start", rowGap: 11 },
+  link: { color: N.link, fontWeight: "700" },
+  friend: { borderRadius: 14, borderWidth: FRIEND.edge, borderColor: withAlpha(N.accent, 0.75), backgroundColor: withAlpha(N.accent, 0.16), paddingHorizontal: FRIEND.pad, height: 32, alignItems: "center", justifyContent: "center" },
+  friendWord: { color: mix(N.accent, "#ffffff", 0.6), fontSize: FRIEND.size, fontWeight: "700" },
 });

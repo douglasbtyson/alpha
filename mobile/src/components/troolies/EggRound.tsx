@@ -2,11 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
-import { capital, gapOf, sidesOf } from "../../lib/troolies/eggs";
+import { LEAD, capital, gapOf, onPlates, platesOn, sidesOf } from "../../lib/troolies/eggs";
 import { SCORE, type Outcome } from "../../lib/troolies/game";
-import { linesAt, sizeIn } from "../../lib/troolies/layout";
+import { lineWidth } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
-import { unstranded } from "../../lib/troolies/quotes";
 import { fitted } from "../../lib/troolies/looks";
 import type { Eggs, Thing } from "../../lib/troolies/types";
 import { Burst } from "./Burst";
@@ -21,14 +20,8 @@ import { Poke } from "./Poke";
 import { Reveal } from "./Reveal";
 import { seedOfId, type RoundProps } from "./round";
 
-/** A thing's name on its egg's plate: its last word never alone on a line. */
-const named = (name: string) => unstranded(capital(name));
-
 /** How long both stay hatched before the story's told (ms); a touch goes on sooner. With Reduce Motion nothing shakes, and it's quicker. */
 const SHOWN = { ms: 1400, stillAt: 380, stillNext: 520 };
-/** The names' letters, the largest that fit both plates (points). */
-const SIZES = { small: [16.5, 16, 15.5, 15, 14.5, 14, 13.5, 13], large: [19, 18.5, 18, 17.5, 17, 16.5, 16, 15.5, 15, 14.5] };
-const LEAD = 1.27;
 
 /**
  * Chicken or Egg: two things, each in a glass egg on a plate with its name. Tap the one that came
@@ -61,20 +54,17 @@ export function EggRound({ story, l, still, hint, last, locked, onLock, gone, on
   const headTop = ooTop + full + (l.small ? 7 : 12);
   const headH = l.small ? 42 : 52;
   const fit = useMemo(() => {
-    const between = l.small ? 12 : 16;
-    const wide = (l.cw - (l.small ? 28 : 36) - between) / 2;
+    const { between, wide, pad } = platesOn(l);
     const top = headTop + headH + (l.small ? 4 : 10);
     const room = l.next.y + l.next.h - (l.small ? 12 : 20) - top;
-    const pad = l.small ? 9 : 11;
-    const names = sides.map((s) => named(s.name));
-    const size = Math.min(...names.map((s) => sizeIn(s, wide - 2 * pad - 2, (l.small ? 4 : 4.2) * 18 * LEAD, l.small ? SIZES.small : SIZES.large, LEAD)));
-    const plate = Math.max(...names.map((s) => linesAt(s, wide - 2 * pad - 2, size))) * size * LEAD + 2 * pad;
+    const { texts, size, tall } = onPlates(sides.map((s) => s.name), l);
+    const plate = tall + 2 * pad;
     // (Over each egg there's room for what's in it to jump up into.)
     const up = 0.2;
     const w = Math.min(wide * 0.94, 184, (room - plate - 10) / (EGG.tall * (1 + up)));
     const h = w * EGG.tall;
     const from = top + Math.max(0, room - h * (1 + up) - plate - 10) * 0.42 + h * up;
-    return { between, wide, pad, size, plate, w, h, eggTop: from, plateTop: from + h + 10, x: [l.cx - between / 2 - wide / 2, l.cx + between / 2 + wide / 2] as const };
+    return { between, wide, pad, texts, size, plate, w, h, eggTop: from, plateTop: from + h + 10, x: [l.cx - between / 2 - wide / 2, l.cx + between / 2 + wide / 2] as const };
   }, [l, sides, headTop, headH]);
 
   const glance = (side: number, ms: number) => (still ? undefined : glide(lookX, side ? 0.9 : -0.9, ms, Easing.out(Easing.quad)).start());
@@ -178,6 +168,8 @@ export function EggRound({ story, l, still, hint, last, locked, onLock, gone, on
 interface Fit {
   wide: number;
   pad: number;
+  /** Both names, as they go on the plates. */
+  texts: readonly string[];
   size: number;
   plate: number;
   w: number;
@@ -225,7 +217,7 @@ function Perch({ thing, nth, fit, still, state, tint, mine, rest, disabled, onLo
           <Pane color={mine ?? color} strong={mine !== null} pad={0} radius={16} depth={16} solid={0.82} style={StyleSheet.absoluteFill} />
           <View style={[StyleSheet.absoluteFill, { justifyContent: "center", paddingHorizontal: pad, opacity: rest && state === "shaking" ? 0.75 : 1 }]}>
             <Text allowFontScaling={false} style={{ color: "#ffffff", fontSize: size, lineHeight: size * LEAD, fontWeight: "800", textAlign: "center" }}>
-              {named(thing.name)}
+              {fit.texts[nth]}
             </Text>
           </View>
           {mine ? (
@@ -246,6 +238,9 @@ function Foot({ w, color, opacity }: { w: number; color: string; opacity: Animat
   return <Animated.View pointerEvents="none" style={{ position: "absolute", alignSelf: "center", top: -w / 2 - 4, width: w, height: w, opacity, transform: [{ scaleY: 0.24 }], backgroundImage: `radial-gradient(circle at 50% 50%, ${withAlpha(color, 0.85)} 0%, ${withAlpha(color, 0.36)} 34%, ${withAlpha(color, 0)} 70%)` }} />;
 }
 
+/** A page's name among other words: on one line when it's short, and its arrow never on its own. */
+const linked = (name: string) => `${lineWidth(name) < 11 ? name.replace(/ /g, "\u00a0") : name}\u00a0›`;
+
 /** The two once more, the older one first: each with its year and the page that settles it. */
 export function Both({ story, size }: { story: Eggs; size: number }) {
   return (
@@ -259,7 +254,7 @@ export function Both({ story, size }: { story: Eggs; size: number }) {
             {capital(t.name)}
             {"  "}
             <Text onPress={() => openLink(t.source.url)} accessibilityRole="link" style={{ color: N.link }}>
-              {`${t.source.name.replace(/ /g, "\u00a0")}\u00a0›`}
+              {linked(t.source.name)}
             </Text>
           </Text>
         </View>

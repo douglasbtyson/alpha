@@ -288,7 +288,8 @@ export async function iphone({ bundle, size = "393x852", insets, text = 1, wider
     let scale = 1;
     const most = n.props.numberOfLines || Infinity;
     if (n.props.adjustsFontSizeToFit)
-      while ((lines.length > most || lines.broke) && scale > (n.props.minimumFontScale || 0.01) + 0.005) {
+      // (An iPhone makes it smaller until its lines are few enough, and a word cut in two is no reason to: with room for the rest of it on the next line, that's how it stays.)
+      while (lines.length > most && scale > (n.props.minimumFontScale || 0.01) + 0.005) {
         scale = Math.max(n.props.minimumFontScale || 0.01, scale - 0.02);
         lines = linesOf(runs, room, scale);
       }
