@@ -34,13 +34,24 @@ export const LINES = {
   trueStoryOo: ["See? I’m an open book.", "I can do that, you know.", "Every word. Tell a friend.", "I ran out of lies."],
   spunOo: ["I’m a natural.", "You leaned right in.", "It’s the fire. It’s cozy.", "And you looked so sure."],
   wolfOo: ["I was telling the TRUTH.", "My feelings. Ow.", "I had one honest night.", "I swear on this log."],
+  /** A story that's twisted: one you haven't heard, and one you have, since when ("Dec 28"). Turned right, and what Oo says about it. (What the card says under the stamp when the dull bit was the one that held out is in bend.ts.) */
+  unheard: ["True story. Somebody sat on it.", "It happened. Just not like this.", "It came out of a group chat.", "Three facts got lost in the mail.", "An uncle has been at this one.", "Left out in the sun too long."],
+  since: ["It was fine on {day}. Look at it now.", "An uncle got hold of it after {day}.", "This made sense on {day}.", "In a group chat since {day}.", "Last seen in one piece: {day}.", "Somebody’s been at it since {day}."],
+  untwisted: ["UNTWISTED", "PLOT UNTWIST", "SAFECRACKER", "IRONED OUT", "OPEN SESAME", "AS IT WAS"],
+  atOnce: ["Every bit, first try.", "All three at once.", "Were you there?", "First try. Suspicious."],
+  turnByTurn: ["Click by click.", "It put up a fight.", "It came around.", "It took some turning."],
+  untwistedOo: ["You’ve got the touch.", "Now do my garage door.", "My diary has the same lock.", "I’d have used a crowbar.", "Nice hands. I never got any."],
+  /** And one that wouldn't open. */
+  jammed: ["STILL TWISTED", "JAMMED", "WRONG TURN", "IN A KNOT", "PRETZEL"],
+  retold: ["That’s how rumors start.", "Retelling does that.", "And now it’s loose.", "It did sound right."],
+  jammedOo: ["I liked it better twisted.", "Somebody will believe it.", "Next time, try oil.", "I’d have shared it.", "That story’s seen things."],
   /** Your gold star was on it; and a word on one that burned. */
   golden: ["PURE GOLD", "SOLID GOLD", "STRUCK GOLD", "STAR POWER", "JACKPOT", "WORTH IT", "SHINY"],
   toasted: ["Bye, star.", "So long, star.", "One star, well done.", "Twinkle no more.", "That star had dreams."],
   /** A rematch won, and what Oo says of a truth you hadn't believed, or a lie you had; and one lost again. */
   revenge: ["REVENGE", "PAYBACK", "WE’RE EVEN", "ALL SQUARE", "NOT TWICE", "NOT TODAY"],
   forgiven: ["It forgives you.", "No hard feelings.", "You two are good now.", "It knew you’d be back.", "Friends at last."],
-  settled: ["It had this coming.", "It thought you’d forget.", "It’s out of tricks.", "Fooled you once. Once.", "That’s one apiece."],
+  settled: ["It had this coming.", "It thought you’d forget.", "It won’t call again.", "Fooled you once. Once.", "That’s one apiece."],
   again: ["AGAIN?!", "TWICE NOW", "NOT AGAIN", "OH, COME ON", "BEST OF 5?"],
   /** Oo had bluffed: seen through, or not. */
   onto: ["CALLED IT", "BUSTED, OO", "NICE TRY, OO", "SAW THAT", "NO SALE"],
@@ -48,7 +59,7 @@ export const LINES = {
   /** After "It's a lie.", when you caught it. */
   caught: ["Sharp eyes.", "Nice try, lie.", "Caught it mid-air.", "Nothing gets past you.", "One less out there.", "Down it goes.", "It never stood a chance.", "Smelled it a mile off.", "Return to sender.", "Didn’t even blink.", "So long, lie.", "Pants: on fire.", "Blocked and reported.", "Not on your watch.", "It had one job.", "Straight to spam.", "Somebody’s uncle sighed.", "Unsubscribed."],
   /** After "It's troo.", when you knew it. */
-  knew: ["Odd, and you knew it.", "Truth is weirder.", "Good instincts.", "Strange, but there it is.", "You can’t make it up.", "Weird world. Good eye.", "Stranger than fiction.", "And you didn’t flinch.", "Reality, showing off.", "It had us going, too.", "Believe it. You did.", "Sounds fake. Isn’t.", "Reality needs an editor.", "You’ve met this planet.", "Tell someone at dinner.", "Nobody would write that.", "File under: wow."],
+  knew: ["Odd, and you knew it.", "Truth is weirder.", "Good instincts.", "Strange, but there it is.", "You can’t make it up.", "Weird world. Good eye.", "Stranger than fiction.", "And you didn’t flinch.", "Reality, showing off.", "It had us going, too.", "Believe it. You did.", "Sounds fake. Isn’t.", "Reality needs an editor.", "You’ve met this planet.", "Tell someone at dinner.", "Nobody would write that.", "The universe gets bored."],
   /** What Oo swears by when it's asked, true or not. */
   oath: ["Would I lie to you?", "Cross my goggles.", "Trust the logo.", "99% sure. Ish.", "Look at this face.", "I read it online.", "Pinky swear."],
   /** What it says once the claim is answered: its bluff was called, or wasn't, and how to tell a bluff is only ever let slip here; it had told the truth, and was believed, or wasn't. */
@@ -82,7 +93,7 @@ export const LINES = {
    */
   liesRight: ["I never wink.", "Wrong. So, so wrong.", "We’ve never met.", "I’m a duck, by the way.", "You’re terrible at this.", "My knees are killing me.", "I’m very tall in person.", "I slept through that.", "This is my serious face.", "I’m a real doctor.", "I went to college in Ohio.", "I’m not impressed. At all."],
   liesWrong: ["Correct! Genius!", "You got it. Trust me.", "Best guess I’ve ever seen.", "Exactly what I’d have said.", "I’m not laughing.", "That’s what I had, too."],
-  truthsRight: ["You got it. I can’t lie.", "I have no knees. It’s fine.", "I’m mostly two circles.", "I was staring. Sorry.", "This is my only face.", "I live in a settings menu.", "I’m not a real doctor.", "I’d smile, but no mouth.", "I wink when I’m happy.", "I’ve never met a duck."],
+  truthsRight: ["You got it. I can’t lie.", "I have no knees. It’s fine.", "I’m mostly two circles.", "I was staring. Sorry.", "This is my only face.", "I live in a settings menu.", "I’ve never paid for gas.", "I’d smile, but no mouth.", "I wink when I’m happy.", "I’ve never met a duck."],
   truthsWrong: ["I wanted to warn you.", "I saw it coming. Sorry.", "I can’t say you got it.", "I still like you. Really.", "That was wrong. I can’t lie.", "I winced. You saw it."],
   dark: ["Did you hear that?", "Is that your elbow?", "I can’t see my own nose.", "Hello? Anyone?", "I’m not scared. You are.", "Who’s breathing?"],
   light: ["Oh, there you are.", "I wasn’t scared. Much.", "So that’s your face.", "Ahh. Much better."],

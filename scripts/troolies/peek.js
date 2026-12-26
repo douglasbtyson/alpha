@@ -1,18 +1,18 @@
 /**
- * The playable page's look ahead (preview.jsx): the game on any day of somebody's third week, so nobody
+ * The playable page's look ahead (preview.jsx): the game on any day of somebody's fourth week, so nobody
  * has to wait for a Friday to see what happens on one. Your own game is put aside, and comes back as it was.
  */
 import { seeded } from "../../mobile/src/lib/stars";
 import { planetOf } from "../../mobile/src/lib/troolies/days";
 import { BUILT_IN } from "../../mobile/src/lib/troolies/deck";
 import { FIRST_DAY, dailyFlight, dayAfter, firstFlight, gently, known, seedOf, withRematch } from "../../mobile/src/lib/troolies/flight";
-import { SCORE, afterAnswer, answer, blown, canStar, fibPoints, fishyPoints, startRun, stopDone, talePoints, tipsFor, withStar } from "../../mobile/src/lib/troolies/game";
+import { SCORE, afterAnswer, answer, blown, canStar, fibPoints, fishyPoints, startRun, stopDone, talePoints, tipsFor, twistedPoints, withStar } from "../../mobile/src/lib/troolies/game";
 import { takeTurnsFrom } from "../../mobile/src/lib/troolies/lines";
 import { EMPTY, afterFlight, afterStop, withOpen } from "../../mobile/src/lib/troolies/progress";
 import { currentProgress, keepProgress, loadProgress } from "../../mobile/src/lib/troolies/store";
 
 /** The week that can be looked at, from its Sunday. */
-export const WEEK = Array.from({ length: 6 }).reduce((days) => [...days, dayAfter(days.at(-1))], ["2027-01-10"]);
+export const WEEK = Array.from({ length: 6 }).reduce((days) => [...days, dayAfter(days.at(-1))], ["2027-01-17"]);
 
 /** How often the player who has flown until then is right. */
 const RIGHT = 0.76;
@@ -42,8 +42,8 @@ function flownUntil(day) {
       }
       if (canStar(run) && rand() < 0.4) run = withStar(run, true);
       const ok = right();
-      const off = { warp: ok ? (rand() < 0.2 ? 0 : 3) : 20, guess: ok ? 1 : 2, fib: ok ? 1 : 2, bend: ok ? 1 : 2, fishy: ok ? 1 : 3, tale: ok ? 0 : 1 }[s.kind];
-      const worth = { trio: SCORE.trio, fib: fibPoints(1), bend: fibPoints(1), fishy: fishyPoints(1), tale: talePoints(0), warp: 250, guess: 250 }[s.kind] ?? SCORE.claim;
+      const off = { warp: ok ? (rand() < 0.2 ? 0 : 3) : 20, guess: ok ? 1 : 2, fib: ok ? 1 : 2, bend: ok ? 1 : 2, fishy: ok ? 1 : 3, tale: ok ? 0 : 1, twisted: ok ? 1 + Math.floor(rand() * 2) : 3 }[s.kind];
+      const worth = { trio: SCORE.trio, fib: fibPoints(1), bend: fibPoints(1), fishy: fishyPoints(1), tale: talePoints(0), twisted: twistedPoints(off), warp: 250, guess: 250 }[s.kind] ?? SCORE.claim;
       const o = answer(run, ok, ok ? worth : 0);
       run = afterAnswer(o.run, ok, o.points, off);
       p = afterStop(withOpen(p, run), s, ok, at, { off, called: o.called });

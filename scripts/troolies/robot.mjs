@@ -4,14 +4,15 @@
  * takes a picture of each kind of screen on the way.
  *
  *   node scripts/troolies/preview.mjs <folder> --debug
- *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--flown=12] [--payback] [--table=4] [--pass [--steal]] [--faceoff] [--text=1.25] [--still]
+ *   node scripts/troolies/robot.mjs <folder> [--size=393x852] [--right=0.7] [--flights=1] [--day=2027-01-04] [--flown=12] [--payback] [--table=4] [--pass [--steal]] [--faceoff] [--around] [--text=1.25] [--still]
  *
  * `--right` is the share of stops it gets right. `--day` plays as if it were that day, by someone who
  * has flown for twelve days before (`--flown`: or for how many), so the day's planet has its own rule and route, Oo has tips to give, and
  * there's a Chicken or Egg and mostly a Fix the Fib, or on a Friday a Your Turn to Lie, and on Sunday, Tuesday and Thursday a
- * Smells Fishy (without it, it's someone's very first flight). From `--flown=14` on they've met a few Big Ones too, so on
- * Monday, Wednesday and Saturday there's a Tall Tale.
- * `--flights` more than one goes on with Free Flights, the first of them with `--payback` to what fooled someone who has missed a few (it needs a `--day`), `--table` plays Lie to the Table after them, with that many people, `--pass` Pass the Lie, for two (with `--steal` the last lie gets by), and `--faceoff` a Face-Off, with two hands. `--text` grows its text, as an
+ * Smells Fishy and a Twisted (without it, it's someone's very first flight). From `--flown=14` on they've met a few Big Ones
+ * too, so on Monday, Wednesday and Saturday there's a Tall Tale; and from `--flown=21` on, forty Troo or Lies, which have
+ * their second punch lines when they come back.
+ * `--flights` more than one goes on with Free Flights, the first of them with `--payback` to what fooled someone who has missed a few (it needs a `--day`), `--table` plays Lie to the Table after them, with that many people, `--pass` Pass the Lie, for two (with `--steal` the last lie gets by), `--faceoff` a Face-Off, with two hands, and `--around` looks around My Sky and Oo's looks. `--text` grows its text, as an
  * iPhone set to larger text does (the game lets it grow by a quarter at most). `--still` turns Reduce Motion on,
  * and the pictures go in <folder>/shots. It needs Playwright and its browser (Claude Code's cloud sessions have both;
  * elsewhere: npm install --no-save playwright, then npx playwright install chromium). It ends with
@@ -53,6 +54,10 @@ const bends = deck.claims
     const bits = (s.fib?.bend ?? s.bend.say).match(/\[[^\]]*\]/g).map((x) => x.slice(1, -1).split("|"));
     return { ...s, bits: bits.map(([_lie, so]) => so), by: bits.findIndex(([_lie, _so, said]) => /^[a-z]+: /.test(said)) };
   });
+// The wheels of each Twisted: what's wrong on it to begin with, what's so, and the other thing that's left on it.
+const locks = deck.claims
+  .filter((s) => s.fib?.bend || s.bend)
+  .map((s) => ({ ...s, wheels: (s.fib?.bend ?? s.bend.say).match(/\[[^\]]*\]/g).map((x) => x.slice(1, -1).split("|")).map(([wrong, so, _said, other]) => ({ wrong, so, other })) }));
 // Each Tall Tale's lines, as they're told when they're so and when they're not.
 const tales = deck.bosses
   .filter((s) => s.tale)
@@ -77,7 +82,7 @@ mkdirSync(shots, { recursive: true });
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: process.argv.includes("--still") ? "reduce" : "no-preference" });
 if (day)
-  await context.addInitScript(([today, flown, heard, missed]) => {
+  await context.addInitScript(([today, flown, heard, known, missed]) => {
     const Real = Date;
     const ahead = Real.parse(`${today}T12:00:00`) - Real.now();
     globalThis.Date = class extends Real {
@@ -90,9 +95,9 @@ if (day)
     };
     const ago = (days) => new Real(Real.parse(`${today}T12:00:00Z`) - days * 864e5).toISOString().slice(0, 10);
     const before = ago(1);
-    const met = Object.fromEntries([...(flown < 14 ? [] : heard.map((id) => [id, { n: 1, ok: 1, last: ago(12) }])), ...missed.map((id) => [id, { n: 1, ok: 0, last: ago(20) }])]);
+    const met = Object.fromEntries([...(flown < 14 ? [] : heard.map((id) => [id, { n: 1, ok: 1, last: ago(12) }])), ...(flown < 21 ? [] : known.map((id) => [id, { n: 1, ok: 1, last: ago(16) }])), ...missed.map((id) => [id, { n: 1, ok: 0, last: ago(20) }])]);
     localStorage.setItem("troonooz.troolies", JSON.stringify({ v: 1, met, days: { [before]: { score: 2100, lit: 2, grid: "🟢⚫" } }, streak: { n: 1, last: before, best: 1 }, points: 2100, best: { flight: 2100, rush: 0, rushRight: 0 }, flights: flown, looks: ["cap"], seen: 1, hints: { claim: true, trio: true, warp: true, boss: true } }));
-  }, [day, before, tales.slice(0, 5).map((s) => s.id), payback ? missed() : []]);
+  }, [day, before, tales.slice(0, 5).map((s) => s.id), locks.filter((s) => !s.months).slice(0, 40).map((s) => s.id), payback ? missed() : []]);
 const page = await context.newPage();
 const fingers = await context.newCDPSession(page);
 let problems = 0;
@@ -181,6 +186,7 @@ function onScreen(text) {
     ["guess", find(deck.guesses, (s) => [s.say, "LOCK IN"])],
     ["fib", find(fibs, (s) => ["FIX THE FIB", ...s.bits])],
     ["bend", find(bends, (s) => ["YOUR TURN TO LIE", ...s.bits])],
+    ["twisted", find(locks, (s) => ["TWISTED", ...s.wheels.map((w) => w.wrong)])],
     ["eggs", find(deck.eggs, (s) => ["WHICH CAME FIRST?", plate(s.first.name), plate(s.then.name)])],
     ["fishy", find(posts, (s) => ["SMELLS FISHY", s.rumor])],
     ["tale", find(tales, (s) => ["TALL TALE", s.tale.opens])],
@@ -264,6 +270,35 @@ const play = {
     if (!wins && !(await until((t) => /THE ONE THAT WORKS/.test(t)))) throw new Error("it never showed the one that works");
     await wait(wins ? 2100 : 700);
     await shot(wins ? "bend-bought" : "bend-busted");
+  },
+  async twisted(s) {
+    // All three turned right at once, or on the second or the third try; or never.
+    const dial = (name) => page.getByRole("button", { name, exact: true }).last();
+    const nth = right() ? 1 + Math.floor(Math.random() * 3) : 4;
+    await shot("twisted-new");
+    for (const w of s.wheels) {
+      await dial(`${w.wrong}, wrong`).tap({ force: true, timeout: 3000 });
+      await wait(120);
+      await shot("twisted-turning");
+      await wait(400);
+    }
+    for (let n = 1; n <= Math.min(nth, 3); n++) {
+      // (One more of them right each time, so no try is made twice.)
+      for (const [i, w] of s.wheels.entries()) {
+        const [want, not] = n === nth || i < n - 1 ? [w.so, w.other] : [w.other, w.so];
+        if (await dial(want).count()) continue;
+        await dial(not).tap({ force: true, timeout: 3000 });
+        await wait(400);
+      }
+      await shot("twisted-ready");
+      await tap("Lock it in");
+      await wait(560);
+      await shot("twisted-listening");
+      const says = n === nth ? "CLICK!" : n === 3 ? "STILL TWISTED" : ["NONE RIGHT", "1 OF 3"][n - 1];
+      if (!(await until((t) => t.includes(says), 6000))) throw new Error(`it never said ${says}`);
+      await wait(500);
+      await shot(n === nth ? "twisted-open" : n === 3 ? "twisted-jammed" : "twisted-counted");
+    }
   },
   async fishy(s) {
     // One wrong tap on the way, sometimes; or three, and it's everywhere.
@@ -629,6 +664,62 @@ async function faceoff() {
   await shot("faceoff-stories");
 }
 
+/** What else the title screen opens: My Sky, with a constellation that comes alive, a star, and the list; and Oo's looks, one of them put on. */
+async function around() {
+  await tap(/^My Sky/);
+  if (!(await until((t) => /MY SKY/.test(t) && /uncovered/.test(t)))) throw new Error("My Sky never came");
+  for (let i = 0; i < 6; i++) {
+    await wait(650);
+    await shot(`sky-${i}`);
+  }
+  // The two constellations whose names are nearest the middle, by name; then a star of the one in front.
+  const inFront = async () => {
+    const names = page.getByText(/^(AI|PICTURES|SPACE|NATURE|SCIENCE|TECH|MONEY|FOOD|HISTORY|POP CULTURE)$/);
+    const at = [];
+    for (let i = 0; i < (await names.count()); i++) {
+      const b = await names.nth(i).boundingBox();
+      if (b) at.push({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+    }
+    return at.sort((a, b) => Math.abs(a.x - width / 2) - Math.abs(b.x - width / 2));
+  };
+  for (const [i, { x, y }] of (await inFront()).slice(0, 2).entries()) {
+    await page.touchscreen.tap(x, y);
+    if (!(await until((t) => /FLY THERE/.test(t), 2500))) continue;
+    await wait(1300);
+    await shot(`sky-name-${i}`);
+    await tap("Close this");
+    await wait(500);
+  }
+  const front = (await inFront())[0];
+  if (front) await page.touchscreen.tap(front.x, front.y - 80);
+  await wait(1300);
+  await shot("sky-star");
+  await tap("Close this story").catch(() => {});
+  await wait(500);
+  await press("SEE THE LIST");
+  await wait(900);
+  await shot("sky-list");
+  await tap(/^Space: \d+ of \d+ uncovered/).catch(() => {});
+  await wait(900);
+  await shot("sky-list-open");
+  await press("BACK TO THE GLOBE");
+  await wait(900);
+  await tap("Back to the start");
+  await until((t) => /FREE FLIGHT/.test(t));
+  await wait(1200);
+  await tap(/^Oo's looks/);
+  await wait(1500);
+  await shot("looks");
+  const mine = page.getByLabel(/^(?!.*not earned)(?=.*(paper|glasses|eye|nose|patch|beanie|mustache|lashes|hat|cap|crown|helmet)).*$/i);
+  if (await mine.count()) {
+    await mine.first().tap({ force: true });
+    await wait(900);
+    await shot("looks-on");
+  }
+  await tap("Back to the start");
+  await until((t) => /FREE FLIGHT/.test(t));
+}
+
 await page.goto(String(pathToFileURL(join(folder, "index.html"))) + room);
 await wait(1000);
 await shot("settings");
@@ -687,6 +778,7 @@ for (const [on, what, go] of [
   [people, "the table", () => table(people)],
   [process.argv.includes("--pass"), "Pass the Lie", passTheLie],
   [process.argv.includes("--faceoff"), "the Face-Off", faceoff],
+  [process.argv.includes("--around"), "My Sky or Oo's looks", around],
 ]) {
   if (!on) continue;
   await tap(/^(FLY HOME|Back to the start)$/);

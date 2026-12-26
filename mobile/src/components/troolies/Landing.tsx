@@ -4,6 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { dayNamed, planetOf } from "../../lib/troolies/days";
 import { FIGURES, drewOn, saidOf, starsIn, type Drew } from "../../lib/troolies/figures";
+import { punched } from "../../lib/troolies/flight";
 import { SCORE, finalScore, inARow, perfect, spheresLit, type Run } from "../../lib/troolies/game";
 import { landingLine, nthOf } from "../../lib/troolies/landings";
 import { LIGHTER, inTwo, wordWidth, type Layout } from "../../lib/troolies/layout";
@@ -31,6 +32,7 @@ import { Oo, ooWidth, upOf } from "./Oo";
 import { Down, Pilot, landingAt } from "./Pilot";
 import { RankBar } from "./RankBar";
 import { GotYou, StoryRow } from "./StoryRow";
+import { Stunt } from "./Stunt";
 import { BottomFade, TopFade, slowly, useBringUp, useScrolled } from "./TopFade";
 
 /** When each sphere still lit pays out, and how far apart (ms). */
@@ -246,7 +248,7 @@ function Landed({
             WHAT YOU FLEW PAST
           </Text>
           {run.marks.map((m, i) => {
-            const s = run.stops[i];
+            const s = run.stops[i] && punched(run.stops[i], progress.met, run.day);
             return s ? (
               <View
                 key={m.id}
@@ -318,7 +320,7 @@ function Past({ story, ok, size, onPress }: { story: Story; ok: boolean; size: n
 /** A picture from My Sky on the landing: how far it reaches from its middle (points), and how long the new part takes to be drawn (ms). */
 const DRAWN = { unit: 35, ms: 1300 };
 
-/** A picture in My Sky that got somewhere on this flight: the new part is drawn as you watch. Tap it to see it up there. */
+/** A picture in My Sky that got somewhere on this flight: the new part is drawn as you watch, and then it comes alive for a moment. Tap it to see it up there. */
 function Drawn({ topic, was, now, all, still, delay, onOpen }: Drew & { still: boolean; delay: number; onOpen(): void }) {
   const loaded = useSciFi();
   const pen = useRef(still ? null : new Animated.Value(0)).current;
@@ -351,11 +353,13 @@ function Drawn({ topic, was, now, all, still, delay, onOpen }: Drew & { still: b
       <Pane color={color} pad={0} depth={18}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 16, paddingLeft: 14, paddingRight: 15, paddingVertical: 9 }}>
           <View style={{ width: unit * 2, height: unit * 2 }}>
-            <Drawing topic={topic} share={now / all} was={was / all} x={unit} y={unit} unit={unit} pen={pen} />
-            {stars.at.slice(0, now).map(([x, y], i) => {
-              const size = i < was ? dot : dot + 1.6;
-              return <View key={i} style={{ position: "absolute", left: unit + x * unit - size / 2, top: unit - y * unit - size / 2, width: size, height: size, borderRadius: size / 2, backgroundColor: i < was ? withAlpha("#dbe4ff", 0.75) : "#ffffff" }} />;
-            })}
+            <Stunt topic={topic} unit={unit} cue={1} after={delay + DRAWN.ms + (whole ? 700 : 250)} still={still} reach={0.45} quiet>
+              <Drawing topic={topic} share={now / all} was={was / all} x={unit} y={unit} unit={unit} pen={pen} />
+              {stars.at.slice(0, now).map(([x, y], i) => {
+                const size = i < was ? dot : dot + 1.6;
+                return <View key={i} style={{ position: "absolute", left: unit + x * unit - size / 2, top: unit - y * unit - size / 2, width: size, height: size, borderRadius: size / 2, backgroundColor: i < was ? withAlpha("#dbe4ff", 0.75) : "#ffffff" }} />;
+              })}
+            </Stunt>
             {done ? <Burst x={unit} y={unit} reach={unit * 2} color={GOLD} count={16} rings={1} still={still} seed={all} ms={900} /> : null}
           </View>
           <View style={{ flex: 1 }}>

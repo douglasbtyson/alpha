@@ -65,10 +65,17 @@ export const FISHY_FOR: Readonly<Partial<Record<PlanetId | "open", number>>> = {
  */
 export const TALE_ON: ReadonlySet<PlanetId> = new Set<PlanetId>(["moon", "mercury", "saturn"]);
 
+/**
+ * The kind of stop that's a Twisted instead, on the three planets without a Tall Tale or a lie of your own
+ * to tell (from your second week on: `TWISTED_FROM`, flight.ts): its Fix the Fib, which it's the grown-up
+ * version of, and whose story it tells; and on Jupiter, which has none, the Ballpark.
+ */
+export const TWISTED_FOR: Readonly<Partial<Record<PlanetId, StopKind>>> = { sun: "fib", mars: "fib", jupiter: "guess" };
+
 export const routeOf = (planet: PlanetId | null): readonly StopKind[] => (planet ? ROUTES[planet] : ROUTE);
 
-/** How many of a kind of stop a route has; one of them is a Chicken or Egg, on some a Troo or Lie is a Smells Fishy, and on the others there's a Tall Tale. */
-export const stopsOf = (planet: PlanetId | null, kind: StopKind): number => (kind === "eggs" ? 1 : kind === "fishy" ? Number(FISHY_FOR[planet ?? "open"] !== undefined) : kind === "tale" ? Number(planet !== null && TALE_ON.has(planet)) : routeOf(planet).filter((k) => k === kind).length);
+/** How many of a kind of stop a route has; one of them is a Chicken or Egg, on some a Troo or Lie is a Smells Fishy, on some another is a Twisted, and on the others there's a Tall Tale. */
+export const stopsOf = (planet: PlanetId | null, kind: StopKind): number => (kind === "eggs" ? 1 : kind === "fishy" ? Number(FISHY_FOR[planet ?? "open"] !== undefined) : kind === "tale" ? Number(planet !== null && TALE_ON.has(planet)) : kind === "twisted" ? Number(planet !== null && TWISTED_FOR[planet] !== undefined) : routeOf(planet).filter((k) => k === kind).length);
 
 /** Which day of the week it is, Sunday 0. */
 export const weekday = (day: string): number => new Date(`${day}T12:00:00Z`).getUTCDay();

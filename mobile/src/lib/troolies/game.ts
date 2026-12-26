@@ -22,6 +22,9 @@ export const SCORE = {
   taleLie: 100,
   tale: 200,
   taleOff: 50,
+  /** Twisted, on the first try: this much less for each one after it. */
+  twisted: 300,
+  twistedOff: 100,
   /** Chicken or Egg: one of two, like a Troo or Lie. */
   eggs: 100,
   /** Time Warp: the most for being close, and for the exact year. */
@@ -96,6 +99,9 @@ export const fishyPoints = (wrong: number): number => SCORE.fishy - SCORE.fishyO
 /** What a Tall Tale pays at its end, with nothing got by: `lies` it had in it, each of which has paid already, and so many of its true lines called one on the way. */
 export const talePoints = (lies: number, wolf: number): number => (lies ? SCORE.tale - SCORE.taleLie : SCORE.tale) - SCORE.taleOff * wolf;
 
+/** What a Twisted pays, opened on that try. */
+export const twistedPoints = (nth: number): number => SCORE.twisted - SCORE.twistedOff * (nth - 1);
+
 /** One answer on a flight. */
 export interface Mark {
   id: string;
@@ -105,7 +111,7 @@ export interface Mark {
   points: number;
   /** For The Big One, how many of its three questions were right. */
   hits?: number;
-  /** For Time Warp, how many years off. For Ballpark, 0 on the nose, or else which shot it was (1 or 2). For Fix the Fib, which tap it was. For Smells Fishy, how many wrong ones there were. For Tall Tale, how many of its lines you took for what they weren't. */
+  /** For Time Warp, how many years off. For Ballpark, 0 on the nose, or else which shot it was (1 or 2). For Fix the Fib, which tap it was. For Smells Fishy, how many wrong ones there were. For Tall Tale, how many of its lines you took for what they weren't. For Twisted, which try it was. */
   off?: number;
   /** A gold star was on it. */
   gold?: boolean;
@@ -150,7 +156,7 @@ export interface Run {
   part: Part | null;
   /** What the stop you're at has paid already, before it's over: the lies caught so far in a Tall Tale. */
   earned: number;
-  /** What was locked in at the stop you're at, on a dial that's still running on to its answer: a Time Warp's year, a Ballpark's one or two numbers. On a Fix the Fib, the first tap, counting its pieces from 1, once it has missed; on a Your Turn to Lie, each lie as it's told, and one that Oo caught once more when it has had its say. On a Troo or Lie, the answer that Oo stopped to ask if you're sure (`SAID`); on a Smells Fishy, each tap that counted, as its place in `bitsOf` counted from 1. (Leaving and coming back isn't another shot.) */
+  /** What was locked in at the stop you're at, on a dial that's still running on to its answer: a Time Warp's year, a Ballpark's one or two numbers. On a Fix the Fib, the first tap, counting its pieces from 1, once it has missed; on a Your Turn to Lie, each lie as it's told, and one that Oo caught once more when it has had its say. On a Troo or Lie, the answer that Oo stopped to ask if you're sure (`SAID`); on a Smells Fishy, each tap that counted, as its place in `bitsOf` counted from 1; on a Twisted, each try (`keptAs`). (Leaving and coming back isn't another shot.) */
   locked: number[];
   /** The Troo or Lie where Oo means to stop your answer at the portal and ask if you're sure, or `SURE.star`; null on a flight where it won't ask. */
   sure: number | null;

@@ -56,10 +56,12 @@ export interface Claim extends Told {
   flip?: { say: string; punch?: string; trick?: Trick; sounds?: number };
   /** This is that telling, of this story. */
   flipped?: Claim;
-  /** The same story as a Fix the Fib (`asFib`, fib.ts): one sentence, its bits in brackets, and in the bent one what's said and what's so: "In 1987, [sea lions|killer whales] near [Seattle]…"; and a punch line of its own where the story's wouldn't follow. `bend`: the same sentence for Your Turn to Lie (`asBend`, bend.ts), all of it true, with a lie for each of three bits and what Oo says to it: "…near [San Diego|Seattle|map: I was there.] took up wearing dead salmon as [pants|hats|And the legs go where?]." */
+  /** The same story as a Fix the Fib (`asFib`, fib.ts): one sentence, its bits in brackets, and in the bent one what's said and what's so: "In 1987, [sea lions|killer whales] near [Seattle]…"; and a punch line of its own where the story's wouldn't follow. `bend`: the same sentence for Your Turn to Lie (`asBend`, bend.ts), all of it true, with a lie for each of three bits, what Oo says to it, and one more lie: "…near [San Diego|Seattle|map: I was there.|Anchorage] took up wearing dead salmon as [pants|hats|And the legs go where?|capes]." */
   fib?: { say: string; punch?: string; bend?: string; same?: readonly (readonly string[])[] };
-  /** One that isn't a Fix the Fib may have a sentence like that `bend` too, for Pass the Lie alone, which goes through seven a game: the day's flights have it as the Troo or Lie it is. */
+  /** One that isn't a Fix the Fib may have a sentence like that `bend` too, for Pass the Lie, which goes through seven a game, and for a Twisted: otherwise the day's flights have it as the Troo or Lie it is. */
   bend?: { say: string; punch?: string; same?: readonly (readonly string[])[] };
+  /** Its punch line every other time it's told, so a story that comes back doesn't end on the joke you know (`toldAgain`, deck.ts). */
+  back?: string;
 }
 
 /** What nobody checks when a lie gets by Oo: where, when, how many, how much, who, or some other small thing. */
@@ -79,6 +81,9 @@ export interface Part {
   /** Pass the Lie: where `fib` is one of Oo's jokes, a lie one can tell with a straight face; and other words for `text`, which would be no lie at all. */
   plain?: string;
   same?: readonly string[];
+  /** Twisted: on the one that gets by Oo, one more thing it might have been. (On the others that's `plain`.) And what Oo says to `fib` there, where `oo` would give another bit away. */
+  other?: string;
+  mum?: string;
 }
 
 /** Fix the Fib: a true sentence with one bit of it bent. It's a Troo or Lie's story told another way, and one star with it. */
@@ -291,7 +296,32 @@ export interface Tale extends Told {
   instead?: Story;
 }
 
-export type Story = Claim | Fib | Bend | Fishy | Trio | Warp | Guess | Eggs | Boss | Tale;
+/** One of the three wheels of a Twisted: which piece of the sentence it is, the lie it came with, what Oo says to that, the two things that are left on it, in the order they come up, and which of those is so. And only on the dull one, what nobody checks. */
+export interface Wheel {
+  bit: number;
+  wrong: string;
+  oo: string;
+  on: readonly [string, string];
+  so: 0 | 1;
+  slip?: Slip;
+}
+
+/** Twisted: a Troo or Lie's story, mostly one you haven't heard, in one sentence with all three of its bits wrong, to be turned right. Another telling of it, like a Your Turn to Lie. */
+export interface Twisted extends Told {
+  kind: "twisted";
+  /** The whole sentence as it really goes, and the same in its pieces. */
+  say: string;
+  parts: readonly Part[];
+  wheels: readonly Wheel[];
+  /** On which of the wheels what's so comes up first, as a number (`TWISTS`, twisted.ts). */
+  twist: number;
+  level: 1 | 2 | 3;
+  of: Claim;
+  /** The stop it takes the place of, for someone who hasn't been flying long enough to meet this kind (`known`, flight.ts). */
+  instead?: Story;
+}
+
+export type Story = Claim | Fib | Bend | Fishy | Trio | Warp | Guess | Eggs | Boss | Tale | Twisted;
 export type StopKind = Story["kind"];
 
 export interface Deck {

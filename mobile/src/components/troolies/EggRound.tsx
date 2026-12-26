@@ -15,7 +15,7 @@ import { feel } from "./feel";
 import { Pane } from "./Glass";
 import { Head } from "./Head";
 import { EGG_COLORS, KIND_COLOR, LOST, MAX_TEXT, N, WON } from "./look";
-import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
+import { bounce, from01, glide, useArrive, useFloat, useGoOn, useLater } from "./motion";
 import { Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { Poke } from "./Poke";
 import { Reveal } from "./Reveal";
@@ -24,8 +24,8 @@ import { seedOfId, type RoundProps } from "./round";
 /** A thing's name on its egg's plate: its last word never alone on a line. */
 const named = (name: string) => unstranded(capital(name));
 
-/** How long both stay hatched before the story's told, and from when a touch goes on sooner (ms). With Reduce Motion nothing shakes, and it's quicker. */
-const SHOWN = { ms: 1500, touch: 450, stillAt: 380, stillNext: 520 };
+/** How long both stay hatched before the story's told (ms); a touch goes on sooner. With Reduce Motion nothing shakes, and it's quicker. */
+const SHOWN = { ms: 1400, stillAt: 380, stillNext: 520 };
 /** The names' letters, the largest that fit both plates (points). */
 const SIZES = { small: [16.5, 16, 15.5, 15, 14.5, 14, 13.5, 13], large: [19, 18.5, 18, 17.5, 17, 16.5, 16, 15.5, 15, 14.5] };
 const LEAD = 1.27;
@@ -38,6 +38,7 @@ const LEAD = 1.27;
  */
 export function EggRound({ story, l, still, hint, last, locked, onLock, gone, onAnswer, onShake, onDone }: RoundProps<Eggs>) {
   const later = useLater();
+  const { after, touched } = useGoOn();
   const sides = useMemo(() => sidesOf(story), [story]);
   const older = sides[0] === story.first ? 0 : 1;
   // (Left while they were shaking, it goes on from the one that was picked.)
@@ -48,7 +49,6 @@ export function EggRound({ story, l, still, hint, last, locked, onLock, gone, on
   const [out, setOut] = useState<Outcome | null>(null);
   const [both, setBoth] = useState(false);
   const [told, setTold] = useState(false);
-  const bothAt = useRef(0);
   const lookX = useRef(new Animated.Value(0)).current;
   const lookY = useRef(new Animated.Value(0.7)).current;
   const [lines] = useState(() => ({ right: nextOf("hatched"), wrong: nextOf("scrambled") }));
@@ -105,14 +105,13 @@ export function EggRound({ story, l, still, hint, last, locked, onLock, gone, on
       feel.burst();
       onShake();
       later(() => (right ? feel.right(o.times) : feel.wrong()), 160);
+      after(still ? SHOWN.stillNext : SHAKE.next, () => {
+        setBoth(true);
+        glance(1 - older, 200);
+        feel.hop();
+        after(SHOWN.ms, () => setTold(true));
+      });
     }, first);
-    later(() => {
-      setBoth(true);
-      bothAt.current = Date.now();
-      glance(1 - older, 200);
-      feel.hop();
-    }, first + (still ? SHOWN.stillNext : SHAKE.next));
-    later(() => setTold(true), first + (still ? SHOWN.stillNext : SHAKE.next) + SHOWN.ms);
   };
   useEffect(() => {
     if (left !== null) later(() => shake(left), still ? 1 : 700);
@@ -171,7 +170,7 @@ export function EggRound({ story, l, still, hint, last, locked, onLock, gone, on
 
       {out ? <Burst x={fit.x[older]!} y={fit.eggTop + fit.w * EGG.wide * 0.8} reach={fit.w * 1.15} color={EGG_COLORS[older]!} count={24} rings={2} still={still} seed={seedOfId(story.id)} ms={1000} /> : null}
       {both ? <Burst x={fit.x[1 - older]!} y={fit.eggTop + fit.w * EGG.wide * 0.8} reach={fit.w * 0.8} color={EGG_COLORS[1 - older]!} count={12} rings={1} still={still} seed={seedOfId(story.id) + 1} ms={800} /> : null}
-      {both ? <Pressable accessible={false} onPress={() => (Date.now() - bothAt.current > SHOWN.touch ? setTold(true) : undefined)} style={StyleSheet.absoluteFill} /> : null}
+      {out ? <Pressable accessible={false} onPress={touched} style={StyleSheet.absoluteFill} /> : null}
     </View>
   );
 }

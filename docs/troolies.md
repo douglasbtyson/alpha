@@ -36,7 +36,7 @@ a lie got it right, so nothing about winning may be drawn in the lie's color (`W
 ## A flight
 
 About three minutes and seven or eight stops, dealt by the day (stories you've already had are swapped for
-new ones). Ten kinds of stop, one of them only on Lie-day:
+new ones). Eleven kinds of stop, one of them only on Lie-day:
 
 **The very first flight is picked by hand, and the same for everyone** (`FIRST_FLIGHT` in `flight.ts`): the
 Louvre's password, Glasgow's Wonka event, the eagle in Montreal, the first "OMG", the officer who turned into a
@@ -45,7 +45,8 @@ and would retell the most, and someone's first minute shouldn't hang on what the
 its plainest: seven stops, with no star, no Ballpark, no Fix the Fib, no planet's rule and one Big One (`gently`
 sees to that for any other flight someone starts with). The star comes with the second flight. From the third on there's
 Fix the Fib, Your Turn to Lie and Smells Fishy on their days, and the way to a look you still need; and Chicken or Egg
-comes with the eighth, something new for the second week, and Tall Tale with the fifteenth, for the third. (Lying to Oo and sniffing at posts used to wait for weeks two
+comes with the eighth, something new for the second week, Twisted with the eleventh, and Tall Tale with the fifteenth,
+for the third. (Lying to Oo and sniffing at posts used to wait for weeks two
 and three. They're what players like best, and one said they might have quit before they got there. Two new games on one
 flight are one too many, though, so a third flight with a post aboard keeps its Fix the Fib for the next: `fibless`.)
 
@@ -60,6 +61,7 @@ flight are one too many, though, so a third flight with a post aboard keeps its 
 | **Chicken or Egg** | Two glass eggs, each with a thing in it: the Oreo and sliced bread. Tap the one that came first. Both shake, the older one hatches with its year, then the other. |
 | **Smells Fishy** | A social media post, made up by the game, that spreads a rumor people really shared. Three bits of it give it away: tap them, and out of each jumps a fish. A bit that's fine only says so, and the post gets shared some more; three of those, and it's everywhere. |
 | **Tall Tale** | A fire out in space, with Oo behind it, retelling a Big One you've met: four lines, one after another, with a lie in one of them, or in two, or in none. After each it's LIAR! or GO ON…, and there's no going back to a line. A lie pays the moment it's caught, and with both out the rest just comes. One that got by only comes out at the end; doubt two true ones, and Oo won't tell the rest. |
+| **Twisted** | A true story you haven't heard, with all three of its bits wrong, each on a wheel, like a combination lock. Turn them: on each is what's so, and a lie you might believe. LOCK IT IN, and Oo listens for the click, then says how many are right and not which. Three tries. |
 | **The Big One** | Always last: a fight with a planet that's hiding a famous misunderstood story, over up to three questions. Throw the bubble at one of two glass targets; every right answer cracks the planet. |
 
 **The Big One is a dare** (`bombPays` in `game.ts`). The first two right, and you hold the **truth bomb**, beside
@@ -191,6 +193,41 @@ him, gets a no, and makes a copy out of concrete." Plaster, wasn't it?
   line; and every other line has to be so to the letter, because somebody will call it. It also has to be something a person remembers, or
   half remembers: which animal, who did it, how it ended. A changed number or date is a coin flip, and nobody enjoys losing one. Its
   punch line and its story are its own.
+
+**Twisted is a story put back together** (`twisted.ts`, `TwistedRound.tsx`; from somebody's eleventh flight on, `TWISTED_FROM`).
+It's a puzzle, and a joke: "The tall fence at the 2026 spelling bee halftime show was made of trained dogs." You go by what sounds
+right, and then by what the lock tells you.
+- **It's a story you haven't heard** (`dailyFlight` in `flight.ts`): on Sun Day and Troosday the one the Fix the Fib whose seat it has
+  would have told, while that's new; otherwise the new one that's farthest off in the days to come, so no other flight goes without its
+  own. At first it was the other way around, a story you'd been told weeks ago, from the twenty-second flight on. Somebody in their
+  fourth week opened every one at the first try, because they remembered it. Only when the new ones run out, after two months or so,
+  is it the one you were told the longest ago of those that haven't come back this way. The line under the title says which:
+  "It came out of a group chat." or "In a group chat since Dec 2."
+- **A tap on each never opens it**, nor gets all three wrong (`twistFrom`): of the eight ways the wheels can come up, those two aren't dealt.
+- **It starts as nonsense, and you know it**: all three wheels are wrong, and rose, the color of a lie. The first turn of each has what Oo
+  says to that lie ("TRAINED DOGS? And not one of them barked."), and from then on the wheel goes back and forth between two
+  things, both of them believable. The button counts down ("2 TO TURN") and becomes `LOCK IT IN` once all three are turned.
+- **Nothing Oo says gives another wheel away.** On Lie-day the rest of the sentence is there to be read, and its comebacks play with
+  it ("FRIDA KAHLO. I was looking for Narnia." in front of a closet full of fur coats). On a lock the fur coats are what's to be
+  found, so about a third of the bits have another line for it, the fifth thing in their brackets (`mum` on a `Part`; "I was hiding in there, too.").
+- **Then you know how many, and not which**: a lamp for each that's right, always filled from the left. Every try stays written under
+  the lock with its lamps, since working it out is the game, and holding it in your head isn't; the same one can't be locked in
+  twice ("TRIED THAT"). Somebody who knows nothing can still open six
+  of eight by thinking, and with one bit known it always can be opened.
+- **It pays by the try**: 300, 200, 100 (`twistedPoints`). Out of tries, the wrong wheels turn violet and then round to what's so.
+- **It's another telling of a Troo or Lie**, kept as `emu-war%5`: the number says which of the two things each wheel shows first
+  (`TWISTS`), so nothing gives it away. The sentence and two of the three lies are the ones of Your Turn to Lie and Pass the Lie
+  (`bend`); on a dull bit, where there was only one lie, the third is there for this. A new story counts as met from then on: it's a star
+  in My Sky, and one that wouldn't open got you, so it's back for a rematch. For one you knew, how you did says nothing about the story
+  itself, which comes around as it would have; all that's kept is the day (`twisted` in `Met`), so that neither comes within ten days
+  of the other.
+- **It has the seat of the Fix the Fib** on Sun Day and Troosday and of the Ballpark on Thor's Day (`TWISTED_FOR` in `days.ts`), the
+  days with no tale and no lie of your own to tell.
+- **Nothing about it gives the truth away.** Two readers went by gut feeling alone. On the 176 wheels with an odd bit, the odder of the two things was
+  the true one on 87; they picked right on 87 of those, and on 49 of the 88 dull ones, which opens 13 of 88 locks at the first try, about what a coin
+  would.
+- **A wheel's third thing** has to be false beyond arguing, fit the sentence, and be something a person could misremember. As the
+  words on a wheel differ in width, all three wheels are as wide as the widest thing on them, so nothing gives itself away by a gap.
 
 **Smells Fishy takes a sharp eye, not a good memory** (`fishy.ts`, `posts.json`, `FishyRound.tsx`, `PostPicture.tsx`).
 "This February has FOUR of every day. Once in 823 years!", says Fun Fact Fairy, and you're to send it to 8 friends for
@@ -392,13 +429,13 @@ gold, with Oo dressed for it, and Oo says why:
 Under it: how many you got right, the kind of lie that got you most, and one story to tell at dinner. SHARE sends the name, the reason and
 "What would you be?".
 
-- **It goes by nothing but what you did.** A small tally is kept as each flight lands (`withFlight`). Each of the 24
+- **It goes by nothing but what you did.** A small tally is kept as each flight lands (`withFlight`). Each of the 26
   kinds has a rule for when it's so (`how`), and what Oo says has the numbers it goes by (`says`); a test holds every
   line to them. What stood out the most wins, but something you've been lately has to stand out more to be
   told again (`AGAIN`): forty made-up players over eight weeks never heard the same thing twice running.
 - **It comes once.** On Saturday, when the day's flight has landed, the way on is YOUR WEEK in place of FLY HOME; in the
   week after, it's a gold pill under the title, and the card in Settings says it's in. A tap tells all of it at once. At its foot, from the second time on: how
-  many of the 25 kinds you've been.
+  many of the 26 kinds you've been.
 - **What got you most, you can get even with**: "Stretched stories got you twice.", and GET EVEN is a hunt (below)
   that goes on until you've caught as many as got you: "1 back. 1 to go!", and in the end "You and stretched stories
   are even." (`evenText`). Leave it when you like: what you caught has counted. A look earned on the way is a
@@ -439,7 +476,10 @@ left, those go last. And a flight to a subject leaves alone a Big One that Oo re
   picture**, line by line as you find them: a camera for photos, a rocket for space, a shark for nature, a robot for
   AI (`figures.ts`, `Drawing.tsx`; ten of them, the outline first and then what's inside, turning to gold once the
   whole subject is uncovered). When a flight begins one, gets it a quarter further or finishes it, the landing draws the new part
-  as you watch and says how it's coming along ("So far, just a fin. Stay calm."); a tap opens My Sky on it. A story
+  as you watch and says how it's coming along ("So far, just a fin. Stay calm."); a tap opens My Sky on it. **Each picture has a
+  stunt** (`stunts.ts`, `Stunt.tsx`): tap its name and the shark swims off and comes back with a CHOMP!, the rocket loops the loop, a coin
+  drops in the pig (CLINK!), the pizza is tossed and the old temple gets down on its knees and up again (MY KNEES!). It does it as My Sky opens on it, too, and
+  small, without a word, on the landing that drew a part of it. A story
   you knew
   is a gold star and one that got you a violet one, as everywhere in the game; it opens on the last one you
   found, which sparkles. Tap a star to read it again or share it. **Tap a constellation's name to fly there**: a
@@ -586,7 +626,7 @@ and it's the one thing here most worth trying on a real iPhone.
 - Troo or Lie: 100. Chicken or Egg: 100. Pop the Lie: 200. Fix the Fib and Your Turn to Lie: 200, or 100 on the second try. Smells
   Fishy: 200, less 50 for each wrong tap. Tall Tale: 100 for each lie as it's caught, and
   100 more at the end, or 200 when there was none; 50 less with one true line called a lie. Time Warp: up to
-  300 by closeness, 500 for the exact year. Ballpark: up to 300 by closeness and 500 on the nose (within a tenth), half
+  300 by closeness, 500 for the exact year. Twisted: 300, 200, or 100, by the try. Ballpark: up to 300 by closeness and 500 on the nose (within a tenth), half
   on the second shot. The Big One: 150 a question, plus the bomb: 900 for all three, 600 thrown before the last one, or
   300 on the last chance.
 - An answer Oo gave you pays half. A streak multiplies: ×2 from two in a row, up to ×5; the star's points and the
@@ -626,10 +666,15 @@ at no cost: 201 claims (106 troo, 95 lies; 43 of them also a Fix the Fib and a Y
 31 big ones (30 of them also a Tall Tale), and 48 pairs (Chicken or Egg) made of years the others tell too. About a third of them are about things that
 went around in 2024, 2025 and 2026.
 
-**How long they last.** From the second week on, a week of daily flights uses 18 claims, 3 posts, 5 fibs, 5 trios, 5 warps, 4
-guesses, 7 pairs and 8 big ones (from the third on, 2 trios and 3 tales), so the first big ones come around again after not quite four weeks (for their second
-round, so their questions last twice as long), pairs after six, posts after ten, warps after eleven, and the rest after seven or more. Free Flights and Rush
-use them up sooner. More big ones are what would make it last longest.
+**How long they last.** From the third week on, a week of daily flights uses 18 claims, 3 posts, 3 fibs (one of them yours to bend), 3 Twisteds, 2 trios, 5
+warps, 3 guesses, 7 pairs, 3 tales and 8 big ones, so the first big ones come around again after not quite four weeks (for their second
+round, so their questions last twice as long), posts after five, claims, pairs and trios after seven, fibs after nine, and warps and guesses after
+fourteen. Free Flights and Rush use them up sooner. More big ones are what would make it last longest.
+
+**A story that comes back has another punch line** (`back` on every Troo or Lie; `toldAgain` in `deck.ts`, `punched` in `flight.ts`): "SPF Hippo. No bottle
+needed." the first time, "Don't lend a hippo your towel." the second, then the first again. Whichever way it's told, on a day's flight, in a Rush, or as a
+Fix the Fib, a post, or a Twisted. So a rematch is one more joke, and not the one you know. Each is made only of what its story says, 48 letters
+at most, and different from every other in the deck; it has to follow the story told either way around.
 
 **Nothing comes back too soon.** From the second time through on, each eighth of a list is shuffled on its own
 (`PARTS` in `flight.ts`), so a story waits until seven eighths of the others have had their turn; and a story you
@@ -666,7 +711,9 @@ of each page, and by what the checkers knew: the pages themselves couldn't be op
 that wrote them.** The 45 sentences made for Pass the Lie alone say only what their stories' checked texts say. Someone
 with those texts went through them for words that promise too much and for lies that might be true after all, and had
 25 notes ("a bed that holds 441 pounds can also hold 220, so that's no lie"); all were taken in, and the new wording had
-no check of its own. The 48 pairs of Chicken or Egg use only years from those stories, and three judges who weren't told
+no check of its own. For Twisted, a reader with the same texts went through all 264 wheels of the 88 sentences: nothing in a true
+sentence or its story to correct, and 34 things on wheels made fairer (a "wrong" one that might be so, one that was the truth in other
+words, one the rest of the sentence ruled out). A comedy editor rewrote 68 of the 88 punch lines that go with it. The 48 pairs of Chicken or Egg use only years from those stories, and three judges who weren't told
 put every pair in the same order; 13 names were then made clearer, with no check of their own. Ballpark's 48 numbers come from the same checked stories and the notes made then.
 If someone reports a story as wrong, open its page first.
 
@@ -875,11 +922,13 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `hunt.ts` | A hunt's line-up: one lie of the kind a look needs, and two true ones beside it |
 | `game.ts` | The rules: points, the streak, the spheres, the star, asking Oo, where Oo asks if you're sure, how far a flight has got. All the numbers are at the top, in `SCORE` and `RUSH` |
 | `figures.ts` | The ten pictures My Sky's stars draw, and how much of each is there |
+| `stunts.ts` | What each of the ten does when it comes alive: its moves, what flies off it, and the word it cries |
 | `eggs.ts` | Chicken or Egg: which came first, by how much, and what's said about it |
 | `fib.ts` | Fix the Fib: how a sentence is written with its fib in it, and laid out in lines so a tile is never cut by the screen's edge |
 | `bend.ts` | Your Turn to Lie: the same sentences with lies to pick from, what Oo says to each, and what nobody checks |
 | `fishy.ts`, `posts.json`, `picture.ts` | Smells Fishy: the posts, what a tap on each bit of one comes to, and where things go in its picture |
 | `tale.ts` | Tall Tale: which lines are bent, how a telling stands after each call, how it went in words, and where the fire, Oo and the lines go |
+| `twisted.ts` | Twisted: what's on each wheel, how the lock stands after each try, which bit held you out, and where everything goes |
 | `ballpark.ts` | Ballpark: the dial of powers of ten, what counts as close, the swarm, and how a big number is written |
 | `table.ts` | Lie to the Table: the hats, the dares, dealing the turns, the last lap, and everybody's points |
 | `pass.ts` | Pass the Lie: who lies when and with whose lies, what's typed made to fit its sentence, the points, what Oo has to say, and which lie ends up framed |
@@ -887,7 +936,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `days.ts` | Each day's planet: its name, its route, and what's said of it (what it changes is in `game.ts`) |
 | `special.ts` | The few days of the year with fireworks, and April 1 |
 | `calendar.ts` | The thirteen days a year with a story of their own, the ones that move worked out for any year |
-| `week.ts` | Your week: what's kept of it, the 25 kinds of flier and when each is so, and what there is to beat on each planet |
+| `week.ts` | Your week: what's kept of it, the 26 kinds of flier and when each is so, and what there is to beat on each planet |
 | `progress.ts`, `store.ts` | What's kept on the iPhone, and keeping it |
 | `fresh.ts`, `useFresh.ts` | This week's stories from the server |
 | `useToday.ts` | What day it is, also in a game left open past midnight |
@@ -910,7 +959,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `Game.tsx` | The game: one sky and the places in it |
 | `Home.tsx`, `Planet.tsx`, `Title.tsx`, `RankBar.tsx`, `Coming.tsx` | The title screen, and tomorrow's flight on it |
 | `Flight.tsx`, `Hud.tsx`, `Act.tsx` | A flight, the row at its top, and how a place arrives and passes |
-| `ClaimRound.tsx`, `TrioRound.tsx`, `FibRound.tsx`, `BendRound.tsx`, `EggRound.tsx`, `FishyRound.tsx`, `TaleRound.tsx`, `WarpRound.tsx`, `BallparkRound.tsx`, `BossRound.tsx`, `Head.tsx`, `round.ts` | The ten kinds of stop, and the heading most of them share |
+| `ClaimRound.tsx`, `TrioRound.tsx`, `FibRound.tsx`, `BendRound.tsx`, `EggRound.tsx`, `FishyRound.tsx`, `TaleRound.tsx`, `TwistedRound.tsx`, `WarpRound.tsx`, `BallparkRound.tsx`, `BossRound.tsx`, `Head.tsx`, `round.ts` | The eleven kinds of stop, and the heading most of them share |
 | `Egg.tsx` | A glass egg, and how it shakes and hatches |
 | `PostPicture.tsx` | The picture on a Smells Fishy's post: a place, and what's in it |
 | `Campfire.tsx` | The fire a Tall Tale is told by: two logs, the flames, and the sparks that rise from it |
@@ -921,7 +970,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `Fireworks.tsx`, `AprilFools.tsx` | The days with something of their own |
 | `Week.tsx` | Your week, as it's told |
 | `Where.tsx`, `Hunt.tsx` | Where a free flight goes, and a hunt |
-| `Rush.tsx`, `RushEnd.tsx`, `clock.ts`, `MySky.tsx`, `Drawing.tsx`, `Looks.tsx` | Rush, its end and its clock, My Sky and the pictures in it, and Oo's looks |
+| `Rush.tsx`, `RushEnd.tsx`, `clock.ts`, `MySky.tsx`, `Drawing.tsx`, `Stunt.tsx`, `Looks.tsx` | Rush, its end and its clock, My Sky, the pictures in it and how they come alive, and Oo's looks |
 | `Table.tsx`, `TableTurn.tsx`, `TableEnd.tsx`, `TableBits.tsx` | Lie to the Table: the hats and whose turn it is; a turn, from the card for one pair of eyes to who fell for it; the last lap and the crown; and what they share |
 | `PassTheLie.tsx`, `PassTurn.tsx`, `PassFrame.tsx`, `Pass.tsx` | Pass the Lie: the hats and how it goes; bending a sentence and finding the lie in it; the framed one under the crown; and the cover the phone is handed over with, which Lie to the Table has too |
 | `Together.tsx`, `FaceOff.tsx`, `FaceOffEnd.tsx` | What there is to play with somebody else; a Face-Off, both halves of it; and its score, with the stories to read |
@@ -943,6 +992,7 @@ node scripts/troolies/robot.mjs <folder>              # plays a whole flight in 
 node scripts/troolies/robot.mjs <folder> --day=2027-01-04 --size=375x667    # as if it were that day, on that size of phone
 node scripts/troolies/robot.mjs <folder> --table=4 --pass --faceoff    # and then a round of Lie to the Table, with four people, a Pass the Lie, and a Face-Off
 node scripts/troolies/robot.mjs <folder> --pass --steal    # a Pass the Lie whose last lie gets by, and steals the crown
+node scripts/troolies/robot.mjs <folder> --around     # and then around My Sky, and through Oo's looks
 node scripts/troolies/robot.mjs <folder> --text=1.25  # with text as large as an iPhone set to larger text would draw it
 ```
 
@@ -951,7 +1001,7 @@ node scripts/troolies/robot.mjs <folder> --text=1.25  # with text as large as an
 The page is the app's own code, with small stand-ins for the iPhone's parts: no haptics, and Share
 copies the words, or shows them to copy. Everything else about it (the flick, the sounds, what's kept)
 is real, but for what needs a server: the week's stories and the real pictures. The row of planets under the card
-looks ahead to any day of a third week, with the days before it flown by somebody made up (`peek.js`), so nobody has to
+looks ahead to any day of a fourth week, with the days before it flown by somebody made up (`peek.js`), so nobody has to
 wait for Friday to lie to Oo; your own game is put aside, and comes back untouched. In the `--debug` page, a
 script can put a pretend server on `window.trooliesServer` to see those too.
 
@@ -1224,6 +1274,13 @@ knowing which was which, then with the stories beside them: 37 were changed, ele
 a test wherever one can hold it: a Free Flight or a Rush one to two weeks before a day could use up its story, and so could a rematch; a flight to a hidden Ballpark
 could carry the Time Warp that tells its number; the night before October 30 it already said "Tonight"; VoiceOver called the first two
 questions of those Big Ones the deciding ones; and "3 reviews, no lies" was said of three questionable ones too.
+
+**Three mornings of somebody's fourth week** (52) came to 8, 7 and 6 out of 10, with a perfect flight on each: "The jokes are better
+than the game is hard." Their first wish was that Twisted fight back ("It's your best new idea, and I'm winning it by tapping"): every lock was a story they'd been
+told. Hence a story nobody has heard. They thought other rounds had tells, too, such as the lie being the plainest of three. Measured by two readers going by gut feeling, they
+don't: the lie is the plainest in 13 of 52, and the oddest in 14. It was memory, so now stories come back with another punch line, too. What else they tripped on is
+gone: small lamps in the list that gave the count away before the click did, waits a tap couldn't hurry, two words that ran into each other on the title screen, a word in front of
+Oo's helmet, and five lines they called flat. They'd be back on Friday, to lie to Oo.
 
 **Three mornings of somebody's third week, and one of their fifth**, with every round the game has, came to 9, 9 and 8.5: the campfire 9 twice,
 a Payback flight 9, Pass the Lie 9.5 ("the funniest writing in the game"), Lie to the Table 8, My Sky 6. Would they still open it in week five? "Yes, most

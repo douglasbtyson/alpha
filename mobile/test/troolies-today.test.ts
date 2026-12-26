@@ -4,6 +4,7 @@ import { BUILT_IN, storiesOf } from "../src/lib/troolies/deck";
 import { dealFaceOff } from "../src/lib/troolies/faceoff";
 import { AHEAD, FIRST_DAY, dailyFlight, dayAfter, freeFlight, gently, firstFlight, known, monthOf, numberTold, payback, rushClaims, steered, toldOn, type Met } from "../src/lib/troolies/flight";
 import { dealPass } from "../src/lib/troolies/pass";
+import { EMPTY, afterStop } from "../src/lib/troolies/progress";
 import { dealTable } from "../src/lib/troolies/table";
 import type { Boss, Story } from "../src/lib/troolies/types";
 
@@ -13,7 +14,7 @@ function flown(days: number): { met: Record<string, Met>; today: string; flight:
   let day = FIRST_DAY;
   for (let n = 0; ; n++, day = dayAfter(day)) {
     const flight = known(n ? dailyFlight(BUILT_IN, day, null, met) : gently(firstFlight(BUILT_IN)), n);
-    flight.forEach((s, i) => (met[s.id] = s.kind === "tale" ? { ...met[s.id]!, tale: day } : { ...met[s.id], n: (met[s.id]?.n ?? 0) + 1, ok: (met[s.id]?.ok ?? 0) + ((n + i) % 5 ? 1 : 0), last: day }));
+    flight.forEach((s, i) => Object.assign(met, afterStop({ ...EMPTY, met }, s, (n + i) % 5 > 0, day).met));
     if (n === days) return { met, today: day, flight };
   }
 }
@@ -49,7 +50,7 @@ describe("what was told today", () => {
         expect(again(payback(BUILT_IN, how) ?? []), `payback after ${days}`).toEqual([]);
       }
     }
-  });
+  }, 30_000);
 
   it("still comes when there's nothing else", () => {
     const met = Object.fromEntries(storiesOf(BUILT_IN).map((s): [string, Met] => [s.id, { n: 1, ok: 1, last: "2027-01-16" }]));

@@ -24,9 +24,11 @@ export const howItWorks = (slip: Slip): string => `Oo remembers the odd part and
 
 /**
  * A sentence as it's written, in its pieces: "[a lie|what's so|what Oo says to it]", and the words
- * between. What gets by has what nobody checks, and a colon, before what Oo says. The others have a
- * fourth thing, for Pass the Lie: a lie to a person, who isn't fooled by a joke. `same`: for each bit
- * in turn, what else it could be called.
+ * between. What gets by has what nobody checks, and a colon, before what Oo says. And each has a
+ * fourth thing: on the others that's a lie to a person, who isn't fooled by a joke, for Pass the Lie;
+ * and on what gets by one more thing it might have been, for when the story is a Twisted. A fifth
+ * is what Oo says then, where the third would give away something that's still to be found out. `same`:
+ * for each bit in turn, what else it could be called.
  */
 export function bendsOf(say: string, same: readonly (readonly string[])[] = []): Part[] {
   let nth = 0;
@@ -35,10 +37,10 @@ export function bendsOf(say: string, same: readonly (readonly string[])[] = []):
     .filter(Boolean)
     .map((t) => {
       if (!t.startsWith("[")) return { text: t };
-      const [fib = "", text = "", said = "", plain] = t.slice(1, -1).split("|");
+      const [fib = "", text = "", said = "", more, mum] = t.slice(1, -1).split("|");
       const [, slip, line] = /^([a-z]+): (.*)$/.exec(said) ?? [];
       const also = same[nth++];
-      return { text, bit: true, fib, oo: line ?? said, ...(slip ? { slip: slip as Slip } : {}), ...(plain ? { plain } : {}), ...(also?.length ? { same: also } : {}) };
+      return { text, bit: true, fib, oo: line ?? said, ...(slip ? { slip: slip as Slip } : {}), ...(more ? (slip ? { other: more } : { plain: more }) : {}), ...(mum ? { mum } : {}), ...(also?.length ? { same: also } : {}) };
     });
 }
 
@@ -70,7 +72,7 @@ export const widest = (parts: readonly Part[]): Part[] => parts.map((p) => (p.bi
 export const echoed = (lie: string, by: boolean): string => `${bare(lie).toUpperCase().replace(/(\d)S\b/g, "$1s")}${by ? "." : "?"}`;
 
 /** A lie without the quotes or the period it may come in. */
-const bare = (lie: string): string => lie.replace(/^“|[.”]+$/g, "");
+export const bare = (lie: string): string => lie.replace(/^“|[.”]+$/g, "");
 
 /** The lies Oo never got to hear, the one with the shortest word in front of it first: they're folded away under that word. What it says to those is often the best of it. */
 export const unheard = (parts: readonly Part[], heard: readonly (number | null)[]): Part[] => parts.filter((p, i) => p.bit && !heard.includes(i)).sort((a, b) => a.text.length - b.text.length);

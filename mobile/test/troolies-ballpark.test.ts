@@ -209,8 +209,9 @@ describe("when Ballpark comes up", () => {
   it("is most days, and not every day", () => {
     const with_ = (all: typeof flights) => all.slice(0, 28).filter((f) => f.some((s) => s.kind === "guess")).length;
     expect(with_(flights.map((f) => known(f, EGGS_FROM - 1)))).toBe(24);
-    // (On two of its days there's a Chicken or Egg in its place, for whoever has flown a week.)
-    expect(with_(flights)).toBe(16);
+    // (On two of its days there's a Chicken or Egg in its place, for whoever has flown a week, and soon after that a Twisted on a third.)
+    expect(with_(flights.map((f) => known(f, EGGS_FROM)))).toBe(16);
+    expect(with_(flights)).toBe(12);
     expect(flights.every((f) => f.filter((s) => s.kind === "guess").length <= 1)).toBe(true);
   });
   it("never flies near the story its number comes from, the first time through", () => {

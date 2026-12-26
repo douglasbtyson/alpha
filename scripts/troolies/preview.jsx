@@ -36,7 +36,7 @@ function Page({ day, onDay }) {
         </Pressable>
         <View style={styles.ahead}>
           <Text style={styles.aheadTitle}>{day ? `It’s ${dayNamed(planetOf(day))}, January ${Number(day.slice(8))}` : "Every day flies differently"}</Text>
-          <Text style={styles.aheadNote}>{day ? "Your third week, with the days before it flown for you. Your own game is safe." : "Look ahead to any day of your third week. (Only on this page.)"}</Text>
+          <Text style={styles.aheadNote}>{day ? "Your fourth week, with the days before it flown for you. Your own game is safe." : "Look ahead to any day of your fourth week. (Only on this page.)"}</Text>
           <View style={styles.week}>
             {WEEK.map((d) => {
               const planet = planetOf(d);

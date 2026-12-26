@@ -21,6 +21,7 @@ export function verdictOf(s: Story): { text: string; color: string } {
   if (s.kind === "bend") return { text: "Your Turn to Lie", color: KIND_COLOR.bend };
   if (s.kind === "fishy") return { text: "Smells Fishy", color: KIND_COLOR.fishy };
   if (s.kind === "tale") return { text: "Tall Tale", color: KIND_COLOR.tale };
+  if (s.kind === "twisted") return { text: "Twisted", color: KIND_COLOR.twisted };
   if (s.kind === "eggs") return { text: `${s.first.year} beat ${s.then.year}`, color: GOLD };
   if (s.kind === "warp") return { text: String(s.year), color: GOLD };
   if (s.kind === "guess") return { text: told(s), color: GOLD };

@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { withAlpha } from "../../lib/glass";
-import { ANTICS, REST, lengthOf, type Antic, type Pose } from "../../lib/troolies/antics";
+import { ANTICS, lengthOf, type Antic } from "../../lib/troolies/antics";
 import type { LookId } from "../../lib/troolies/looks";
 import { feel } from "./feel";
 import { OO } from "./look";
-import { bounce, from01, glide, useLater } from "./motion";
+import { from01, glide, useAct, useLater } from "./motion";
 import { upOf, useWorn, type OoMood } from "./Oo";
 
 /** What Oo says when it's poked, one after another, and how it takes it. With something on, it has an act of its own for that (antics.ts), in place of the first of them and the fourth. */
@@ -25,37 +25,6 @@ const LANDED = 420;
 
 /** When Oo speaks up by itself, and how long that stays (ms): there's the stamp and the punch line to read first. */
 const PIPE = { up: 900, stays: 8000 };
-
-/** Plays an act on Oo: five values, each to its next pose and then back to rest, all on the phone's animation thread. */
-function useAct(size: number, still: boolean) {
-  const v = useRef({ x: new Animated.Value(0), y: new Animated.Value(0), turn: new Animated.Value(0), wide: new Animated.Value(1), tall: new Animated.Value(1) }).current;
-  const style = useMemo(
-    () => ({
-      transform: [
-        { translateX: from01(v.x, 0, size, true) },
-        // (Its feet stay on the ground, however tall it gets.)
-        { translateY: Animated.add(from01(v.y, 0, size, true), from01(v.tall, size / 2, 0, true)) },
-        { rotate: v.turn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) },
-        { scaleX: v.wide },
-        { scaleY: v.tall },
-      ],
-    }),
-    [v, size],
-  );
-  const act = ({ does, even }: Pick<Antic, "does" | "even">) => {
-    if (still) return;
-    const ease = even ? Easing.linear : Easing.inOut(Easing.quad);
-    for (const k of Object.keys(REST) as (keyof Pose)[]) {
-      v[k].stopAnimation();
-      v[k].setValue(REST[k]);
-      const last = does[does.length - 1]![1][k] ?? REST[k];
-      // (All the way around is back where it was.)
-      const home = k === "turn" ? Math.round(last) : REST[k];
-      Animated.sequence([...does.map(([ms, to]) => glide(v[k], to[k] ?? REST[k], ms, ease)), ...(last === home ? [] : [bounce(v[k], home, 4, 110)])]).start();
-    }
-  };
-  return { style, act };
-}
 
 /** Oo doing the act of what it has on by itself, `after` ms from now, once: where a tap is for something else. */
 export function Acting({ id, size, still, after, children }: { id: LookId; size: number; still: boolean; after: number; children: ReactNode }) {

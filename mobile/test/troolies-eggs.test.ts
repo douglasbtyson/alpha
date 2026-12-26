@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EGG_FOR, planetOf, routeOf } from "../src/lib/troolies/days";
 import { BUILT_IN, storiesOf, storyOf } from "../src/lib/troolies/deck";
 import { capital, gapOf, sidesOf, toldBy } from "../src/lib/troolies/eggs";
-import { AHEAD, EGGS_APART, EGGS_FROM, FIB_FROM, FIRST_DAY, comingUp, dailyFlight, dayAfter, daysBetween, firstFlight, freeFlight, gently, inPlayOrder, inSeason, justTold, known, monthOf, spoils, steered, thingsIn, type Met } from "../src/lib/troolies/flight";
+import { AHEAD, EGGS_APART, EGGS_FROM, FIB_FROM, FIRST_DAY, TWISTED_FROM, comingUp, dailyFlight, dayAfter, daysBetween, firstFlight, freeFlight, gently, inPlayOrder, inSeason, justTold, known, monthOf, spoils, steered, thingsIn, type Met } from "../src/lib/troolies/flight";
 import { SCORE, answer, canAsk, canStar, lockIn, startRun } from "../src/lib/troolies/game";
 import { EMPTY, afterStop, gridOf, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
 import { answerText, askText, dareOf } from "../src/lib/troolies/share";
@@ -63,7 +63,8 @@ describe("where Chicken or Egg flies", () => {
   it("only once you've landed a week of flights: until then you get what it's in place of", () => {
     expect(EGGS_FROM).toBeGreaterThan(FIB_FROM);
     for (const { d, f } of flights.slice(0, 28)) {
-      expect(known(f, EGGS_FROM), d).toEqual(f);
+      expect(known(f, TWISTED_FROM), d).toEqual(f);
+      expect(ofDay(known(f, EGGS_FROM)), d).toBe(ofDay(f));
       const before = known(f, EGGS_FROM - 1);
       expect(before.map((s) => (s.kind === "fishy" ? "claim" : s.kind === "bend" ? "fib" : s.kind)), d).toEqual([...routeOf(planetOf(d).id)]);
       expect(before, d).toContain(ofDay(f).instead);
@@ -88,7 +89,7 @@ describe("where Chicken or Egg flies", () => {
     const seen: { d: string; s: Eggs }[] = [];
     for (let i = 0, d = FIRST_DAY; i < 400; i++, d = dayAfter(d)) {
       const f = known(dailyFlight(BUILT_IN, d, null, met), i);
-      for (const s of f) met[s.id] = s.kind === "tale" ? { ...met[s.id]!, tale: d } : { ...met[s.id], n: (met[s.id]?.n ?? 0) + 1, ok: met[s.id]?.ok ?? 0, last: d };
+      for (const s of f) Object.assign(met, afterStop({ ...EMPTY, met }, s, false, d).met);
       const s = f.find(isEggs);
       if (s) seen.push({ d, s });
     }
@@ -119,9 +120,7 @@ describe("where Chicken or Egg flies", () => {
     const met: Record<string, Met> = {};
     const rand = seeded(12);
     const flown = (f: readonly Story[], day: string) => {
-      const ok = () => rand() < 0.7;
-      // (A Tall Tale is only noted: it's another telling of a Big One.)
-      for (const s of f) met[s.id] = s.kind === "tale" ? { ...met[s.id]!, tale: day } : { ...met[s.id], n: (met[s.id]?.n ?? 0) + 1, ok: (met[s.id]?.ok ?? 0) + Number(ok()), last: day };
+      for (const s of f) Object.assign(met, afterStop({ ...EMPTY, met }, s, rand() < 0.7, day).met);
     };
     let pairs = 0;
     for (const day of days.slice(0, 90)) {

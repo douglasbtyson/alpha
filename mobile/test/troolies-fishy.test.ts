@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { FISHY_FOR, planetOf, stopsOf } from "../src/lib/troolies/days";
 import { BUILT_IN, flipped, idOf, storiesOf, storyOf, tellingOf, toldAs } from "../src/lib/troolies/deck";
 import { FISH, POSTS, WRONG, aloud, asPost, bitsOf, emojiIn, fishyOnes, haulOf, isFree, namedAs, postsOf, sharedBy, sharesText } from "../src/lib/troolies/fishy";
-import { AHEAD, EGGS_FROM, FIRST_DAY, FISHY_FROM, answeredOn, comingUp, dailyFlight, dayAfter, daysBetween, firstFlight, fliesOn, freeFlight, gently, inPlayOrder, isRematch, known, routed, steered, withRematch, type Met } from "../src/lib/troolies/flight";
+import { AHEAD, FIRST_DAY, FISHY_FROM, TWISTED_FROM, answeredOn, comingUp, dailyFlight, dayAfter, daysBetween, firstFlight, fliesOn, freeFlight, gently, inPlayOrder, isRematch, known, routed, steered, withRematch, type Met } from "../src/lib/troolies/flight";
 import { SCORE, answer, canAsk, canStar, fishyPoints, lockIn, startRun, stopDone, trickOf } from "../src/lib/troolies/game";
 import { layoutFor, lineWidth, linesAt, saidIn } from "../src/lib/troolies/layout";
 import { LINES } from "../src/lib/troolies/lines";
@@ -254,7 +254,7 @@ describe("where a Smells Fishy flies", () => {
       expect(post.instead!.kind, day).toBe("claim");
       expect(post.instead!.months, day).toBeUndefined();
       expect(known(dealt, FISHY_FROM - 1)[dealt.indexOf(post)], day).toBe(post.instead);
-      expect(known(dealt, EGGS_FROM), day).toEqual(dealt);
+      expect(known(dealt, TWISTED_FROM), day).toEqual(dealt);
       expect(known(dealt, FISHY_FROM)[dealt.indexOf(post)], day).toBe(post);
       expect(gently(dealt).some(isPost), day).toBe(false);
       // It's never what a flight opens with, and there are still two Troo or Lies for the star and for Oo.

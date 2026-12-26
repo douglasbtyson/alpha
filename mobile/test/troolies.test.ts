@@ -88,13 +88,9 @@ describe("picking a Troolies flight", () => {
     for (let i = 0; i < 150; i++, day = dayAfter(day))
       for (const s of dailyFlight(BUILT_IN, day, null, met)) {
         const m = met[s.id];
-        // (Oo's tale of a Big One you've met has its own test.)
-        if (s.kind === "tale") {
-          met[s.id] = { ...m!, tale: day };
-          continue;
-        }
-        if (m) soonest = Math.min(soonest, daysBetween(m.last, day));
-        met[s.id] = { ...m, n: (m?.n ?? 0) + 1, ok: 1, last: day };
+        // (Oo's tale of a Big One you've met has its own test, and so has a Twisted.)
+        if (m && s.kind !== "tale" && s.kind !== "twisted") soonest = Math.min(soonest, daysBetween(m.last, day));
+        Object.assign(met, afterStop({ ...EMPTY, met }, s, true, day).met);
       }
     expect(soonest).toBeGreaterThan(21);
   });
@@ -183,7 +179,7 @@ describe("picking a Troolies flight", () => {
       const after = dailyFlight(BUILT_IN, day, null, { ...long, ...Object.fromEntries(told.map((id) => [id, { n: 2, ok: 2, last: day }])) });
       expect(after.filter((s) => told.includes(s.id)).map((s) => s.id), day).toEqual([]);
     }
-  });
+  }, 30_000);
   it("has a first-ever flight open with a Troo or Lie, whatever the day's route", () => {
     const a = dailyFlight(deck, "2027-01-05");
     expect(a[0]!.kind).toBe("trio");

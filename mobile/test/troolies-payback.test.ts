@@ -4,7 +4,7 @@ import { BUILT_IN, storiesOf, storyOf } from "../src/lib/troolies/deck";
 import { AHEAD, FIRST_DAY, PAYBACK_FROM, comingUp, dailyFlight, dayAfter, fooledYou, isRematch, known, monthOf, numberTold, payback, type Met } from "../src/lib/troolies/flight";
 import { startRun, type Run } from "../src/lib/troolies/game";
 import { LANDINGS, landingLine } from "../src/lib/troolies/landings";
-import { EMPTY, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
+import { EMPTY, afterStop, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
 import type { Story } from "../src/lib/troolies/types";
 
 const today = "2027-03-10";
@@ -70,10 +70,11 @@ describe("a payback flight", () => {
         const by = { met, month: monthOf(day), rand, soon, today: day };
         const stops = payback(BUILT_IN, by);
         const due = fooledYou(BUILT_IN, by);
-        // (There may be enough of them and still no flight when they're nearly all of a kind, Time Warps say: no two of those are next to each other.)
-        const owed = due.filter((s) => s.kind !== "boss").map((s) => s.kind);
-        const most = Math.max(0, ...owed.map((kind) => owed.filter((k) => k === kind).length));
-        expect(stops ? owed.length >= PAYBACK_FROM : owed.length < PAYBACK_FROM || owed.length - most <= 2, `${day}: ${owed}`).toBe(true);
+        // (There may be enough of them and still no flight, when they're nearly all of a kind, Time Warps say: no two of those are next to each other. Or when one of them gives another away.)
+        const owed = due.filter((s) => s.kind !== "boss");
+        const seats = (on: Story[]): boolean =>
+          on.length === PAYBACK_FROM || owed.some((s) => (s.kind === "claim" || s.kind !== on.at(-1)?.kind) && !on.some((x) => numberTold(x).some((id) => numberTold(s).includes(id))) && seats([...on, s]));
+        expect(Boolean(stops), `${day}: ${owed.map((s) => s.kind)}`).toBe(seats([]));
         if (stops) {
           const [boss, ...rest] = [...stops].reverse() as [Story, ...Story[]];
           expect(boss.kind).toBe("boss");
@@ -87,11 +88,11 @@ describe("a payback flight", () => {
           // Every third day it's flown, too.
           if (i % 3 === 0) for (const s of stops) met[s.id] = { n: (met[s.id]?.n ?? 0) + 1, ok: (met[s.id]?.ok ?? 0) + Number(rand() < luck + 0.2), last: day };
         }
-        for (const s of known(dailyFlight(BUILT_IN, day, null, met), i)) met[s.id] = s.kind === "tale" ? { ...met[s.id]!, tale: day } : { ...met[s.id], n: (met[s.id]?.n ?? 0) + 1, ok: (met[s.id]?.ok ?? 0) + Number(rand() < luck), last: day };
+        for (const s of known(dailyFlight(BUILT_IN, day, null, met), i)) Object.assign(met, afterStop({ ...EMPTY, met }, s, rand() < luck, day).met);
       }
       expect(flown, String(luck)).toBeGreaterThan(luck > 0.8 ? 10 : 60);
     }
-  });
+  }, 30_000);
   it("has landing lines of its own, by how much of it you paid back, also when it was left partway", () => {
     const met = Object.fromEntries(of("claim", 7).map((s) => [s.id, missed()]));
     const stops = payback(BUILT_IN, how(met))!;

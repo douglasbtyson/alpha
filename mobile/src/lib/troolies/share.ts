@@ -11,7 +11,7 @@ import { asFib, bent, fibIn } from "./fib";
 import { dayInText } from "./flight";
 import type { Run } from "./game";
 import { quoted } from "./quotes";
-import type { Bend, Claim, Fib, Fishy, Story, Tale } from "./types";
+import type { Bend, Claim, Fib, Fishy, Story, Tale, Twisted } from "./types";
 
 export { commas };
 
@@ -51,9 +51,9 @@ function question(story: Story): string {
   }
 }
 
-/** A Big One goes to a friend with its best question, which its first round has, whichever you had. And a Your Turn to Lie tells what's so: it goes as the Fix the Fib it also is, or as a Troo or Lie. So does a Smells Fishy, whose post is only on the screen; and a Tall Tale goes as the Big One it's told of. */
-type Asked = Exclude<Story, Bend | Fishy | Tale>;
-const asFirst = (s: Story): Asked => (s.kind === "boss" && s.first ? s.first : s.kind === "bend" ? (asFib(s.of) ?? s.of) : s.kind === "fishy" || s.kind === "tale" ? s.of : s);
+/** A Big One goes to a friend with its best question, which its first round has, whichever you had. And a Your Turn to Lie tells what's so: it goes as the Fix the Fib it also is, or as a Troo or Lie. So does a Twisted, whose wheels are only on the screen, and a Smells Fishy, whose post is; and a Tall Tale goes as the Big One it's told of. */
+type Asked = Exclude<Story, Bend | Fishy | Tale | Twisted>;
+const asFirst = (s: Story): Asked => (s.kind === "boss" && s.first ? s.first : s.kind === "bend" || s.kind === "twisted" ? (asFib(s.of) ?? s.of) : s.kind === "fishy" || s.kind === "tale" ? s.of : s);
 
 /** One story to stump a friend with. */
 export function askText(story: Story): string {
@@ -96,10 +96,10 @@ function answerOf(s: Asked): string {
 export function dareOf(run: Pick<Run, "stops" | "marks">): { story: Story; got: boolean } | null {
   const short = run.marks.flatMap((m, i) => {
     const story = run.stops[i];
-    // (Oo not buying your lie, or a post getting away from you, doesn't mean its story fooled you.)
-    return story && story.kind !== "trio" && story.kind !== "boss" && story.kind !== "tale" ? [{ story, got: !m.ok && story.kind !== "bend" && story.kind !== "fishy" }] : [];
+    // (Oo not buying your lie, a post getting away from you, or a lock that wouldn't open, doesn't mean its story fooled you.)
+    return story && story.kind !== "trio" && story.kind !== "boss" && story.kind !== "tale" ? [{ story, got: !m.ok && !["bend", "fishy", "twisted"].includes(story.kind) }] : [];
   });
-  const hard = (s: Story) => (s.kind === "claim" || s.kind === "fib" || s.kind === "bend" || s.kind === "fishy" ? s.level : 1);
+  const hard = (s: Story) => ("level" in s ? s.level : 1);
   return short.find((x) => x.got) ?? short.sort((a, b) => hard(b.story) - hard(a.story))[0] ?? null;
 }
 

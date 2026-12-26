@@ -4,7 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
 import { tagOn } from "../../lib/troolies/calendar";
 import { ruleAt } from "../../lib/troolies/days";
-import { answeredOn, isRematch, lastTime } from "../../lib/troolies/flight";
+import { answeredOn, dayInText, isRematch, lastTime, punched } from "../../lib/troolies/flight";
 import { SCORE, SPHERES, afterAnswer, almost, answer, ask, blown, boom, canAsk, canStar, darkness, earn, homeUnused, isDark, isStarred, landed, lastStar, lockIn, multiplier, relightAfter, spheresLit, starWas, starWorth, tipOn, willAsk, withStar, type Outcome, type Run } from "../../lib/troolies/game";
 import type { Layout } from "../../lib/troolies/layout";
 import { nextOf, voiceOf } from "../../lib/troolies/lines";
@@ -24,6 +24,7 @@ import { EggRound } from "./EggRound";
 import { FibRound } from "./FibRound";
 import { FishyRound } from "./FishyRound";
 import { TaleRound } from "./TaleRound";
+import { TwistedRound } from "./TwistedRound";
 import { Hud, type Note } from "./Hud";
 import { GOLD, sciFi, numerals, zeros } from "./look";
 import { glide, useArrive, useLater } from "./motion";
@@ -182,6 +183,12 @@ export function Flight({
     const met = story && currentProgress().met[story.id];
     return met && isRematch(met, run.day) ? lastTime(answeredOn(met), run.day) : null;
   }, [story, run.day]);
+  // When you last heard it, on any day before; and as it's told now: not with the same punch line again.
+  const [heard, shown] = useMemo(() => {
+    const { met } = currentProgress();
+    const had = story && met[story.id];
+    return [had && had.last < run.day ? dayInText(had.last) : null, story && punched(story, met, run.day)];
+  }, [story, run.day]);
   const starred = isStarred(run);
   const claims = run.stops.slice(0, run.at).filter((s) => s.kind === "claim").length;
   const props = useMemo(
@@ -228,6 +235,7 @@ export function Flight({
       early,
       rematch: again,
       had: Boolean(story && currentProgress().met[story.id]),
+      heard,
       knows: knownTricks(),
       onAnswer: (ok: boolean, worth: number, at: Spot, off?: number) => {
         wasDark.current = isDark(live.current);
@@ -286,11 +294,11 @@ export function Flight({
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Night dark={darkness(run)} still={still} />
       <Lamp l={l} on={answered ? 0 : darkness(run)} still={still} />
-      {story ? (
+      {shown ? (
         <OoVoice.Provider value={voice}>
           <OoDressing.Provider value={dressing}>
-            <Act key={story.id} l={l} leaving={leaving} still={still}>
-              <Round story={story} hint={!met.current[story.kind]} part={first.at === run.at ? first.part : null} locked={first.at === run.at ? first.locked : NONE} {...props} />
+            <Act key={shown.id} l={l} leaving={leaving} still={still}>
+              <Round story={shown} hint={!met.current[shown.kind]} part={first.at === run.at ? first.part : null} locked={first.at === run.at ? first.locked : NONE} {...props} />
             </Act>
           </OoDressing.Provider>
         </OoVoice.Provider>
@@ -336,6 +344,7 @@ function Round({ story, ...rest }: RoundCommon & { story: Story }) {
   if (story.kind === "guess") return <BallparkRound story={story} {...rest} />;
   if (story.kind === "eggs") return <EggRound story={story} {...rest} />;
   if (story.kind === "tale") return <TaleRound story={story} {...rest} />;
+  if (story.kind === "twisted") return <TwistedRound story={story} {...rest} />;
   return <BossRound story={story} {...rest} />;
 }
 

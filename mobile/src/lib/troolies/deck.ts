@@ -9,6 +9,7 @@ import { withPages, type RawEggs } from "./eggs";
 import { asFib } from "./fib";
 import { asPost } from "./fishy";
 import { asTale, isTwist } from "./tale";
+import { asTwisted, isTwisted } from "./twisted";
 import type { Boss, Claim, Deck, Guess, Story, Trio, Warp } from "./types";
 
 type Bare<T> = Omit<T, "kind">;
@@ -36,7 +37,7 @@ export function withKinds(d: RawDeck): Deck {
 
 export const BUILT_IN: Deck = withKinds(raw as unknown as RawDeck);
 
-/** Every story in a deck, once. (A Fix the Fib is a Troo or Lie told another way, `fibsOf`, and so are a Your Turn to Lie and a Smells Fishy, `postsOf`. A Tall Tale is a Big One, told by Oo.) */
+/** Every story in a deck, once. (A Fix the Fib is a Troo or Lie told another way, `fibsOf`, and so are a Your Turn to Lie, a Smells Fishy, `postsOf`, and a Twisted. A Tall Tale is a Big One, told by Oo.) */
 export function storiesOf(deck: Deck): Story[] {
   return [...deck.claims, ...deck.trios, ...deck.warps, ...deck.guesses, ...deck.bosses, ...deck.eggs];
 }
@@ -53,15 +54,21 @@ export function flipped(s: Claim): Claim {
   return { ...rest, say, punch, troo: !s.troo, ...(sounds === undefined ? {} : { sounds }), ...(!s.troo ? {} : trick ? { trick } : { ours: true }), flipped: s };
 }
 
+/** A Troo or Lie's story, told any way at all, for somebody who has heard it before: with another punch line. (Only a story from this week's news has none.) */
+export function toldAgain<T extends Story>(s: T): T {
+  const back = s.kind === "claim" ? s.back : s.kind === "fib" || s.kind === "bend" || s.kind === "fishy" || s.kind === "twisted" ? s.of.back : undefined;
+  return back ? { ...s, punch: back } : s;
+}
+
 /** What people say, or how it really goes, for a claim that was told the other way around: as it was first written. As it was told, when that would be a lie of the game's own. */
 export const shownAs = (s: Claim): Claim => (s.flipped && !s.flipped.ours ? s.flipped : s);
 
 /** The Big One's second round: the same story, with three other questions. Cracked once, it isn't won by remembering which side the answers were on. */
 export const secondRound = (s: Boss): Boss => (s.first || !s.again ? s : { ...s, ...s.again, first: s });
 
-/** What a telling of a story is kept as: the story's id, with a "~" after it when it was flipped, a "*" when it was a Fix the Fib, a "^" when it was a Your Turn to Lie, a "#" when it was a Smells Fishy, a "+" for a Big One's second round, and an "@" for a Tall Tale, with which of its lines were bent (`Twist`); and the story's id, from that. */
-export const tellingOf = (s: { id: string; kind?: string; flipped?: unknown; first?: unknown; twist?: number }): string => (s.kind === "tale" ? `${s.id}@${s.twist}` : s.kind === "fib" ? `${s.id}*` : s.kind === "bend" ? `${s.id}^` : s.kind === "fishy" ? `${s.id}#` : s.flipped ? `${s.id}~` : s.kind === "boss" && s.first ? `${s.id}+` : s.id);
-export const idOf = (telling: string): string => telling.replace(/(?:[~*^#+]|@\d)$/, "");
+/** What a telling of a story is kept as: the story's id, with a "~" after it when it was flipped, a "*" when it was a Fix the Fib, a "^" when it was a Your Turn to Lie, a "#" when it was a Smells Fishy, a "+" for a Big One's second round, an "@" for a Tall Tale, with which of its lines were bent (`Twist`), and a "%" for a Twisted, with how its wheels stood; and the story's id, from that. */
+export const tellingOf = (s: { id: string; kind?: string; flipped?: unknown; first?: unknown; twist?: number }): string => (s.kind === "tale" ? `${s.id}@${s.twist}` : s.kind === "twisted" ? `${s.id}%${s.twist}` : s.kind === "fib" ? `${s.id}*` : s.kind === "bend" ? `${s.id}^` : s.kind === "fishy" ? `${s.id}#` : s.flipped ? `${s.id}~` : s.kind === "boss" && s.first ? `${s.id}+` : s.id);
+export const idOf = (telling: string): string => telling.replace(/(?:[~*^#+]|[@%]\d)$/, "");
 
 /** The story as it was told (`tellingOf`), or null when it's no longer here. */
 export function toldAs(telling: string, find: (id: string) => Story | null): Story | null {
@@ -71,6 +78,8 @@ export function toldAs(telling: string, find: (id: string) => Story | null): Sto
     return isTwist(twist) ? asTale(s, twist) : telling.endsWith("+") ? secondRound(s) : s;
   }
   if (s?.kind !== "claim") return s;
+  const twist = Number(/%(\d)$/.exec(telling)?.[1] ?? NaN);
+  if (isTwisted(twist)) return asTwisted(s, twist);
   return telling.endsWith("~") ? flipped(s) : telling.endsWith("*") ? asFib(s) : telling.endsWith("^") ? asBend(s) : telling.endsWith("#") ? asPost(s) : s;
 }
 

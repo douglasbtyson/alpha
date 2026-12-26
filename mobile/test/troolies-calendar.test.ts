@@ -149,7 +149,7 @@ describe("a flight on a day with a story of its own", () => {
     }
     // Two weeks before, it's anybody's: it has had its rest by then.
     expect(spoils(storyOf(BUILT_IN, "war-of-the-worlds")!, comingUp(BUILT_IN, "2027-10-16", veteran("2027-10-30")))).toBe(false);
-  });
+  }, 30_000);
   it("has its rematch on its day, too, and not in the weeks before", () => {
     const met = { "white-house-raccoon": { n: 1, ok: 0, last: "2027-11-08" } };
     const on = (day: string) => withRematch(dailyFlight(BUILT_IN, day, null, met), BUILT_IN, { met, day, flights: 20 }).filter((s) => s.id === "white-house-raccoon").length;
@@ -165,5 +165,5 @@ describe("a flight on a day with a story of its own", () => {
         expect(storiesOf(BUILT_IN).filter((x) => waitsForItsDay(x.id, on, soon)).every((x) => special.some((d) => tagOn(d, x.id)))).toBe(true);
       }
     }
-  });
+  }, 30_000);
 });

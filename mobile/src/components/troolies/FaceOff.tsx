@@ -526,7 +526,7 @@ function Told({ l, c, side, bout, nth, late, down, still, onBoth }: { l: Layout;
   const { claim, slap, light } = bout;
   const answer = claim.troo ? TROO : LIE;
   const emoji = s ? 42 : 56;
-  const inner = c.wide - 2 * (s ? 12 : 16) - emoji * 1.2 - (s ? 10 : 14);
+  const inner = c.wide - 2 * (s ? 12 : 16) - emoji * 1.3 - (s ? 10 : 14);
   const word = saysTo(side, bout, nth);
   const paneH = Math.max(c.pads.h, s ? 104 : 0);
   const top = c.h - paneH;
@@ -548,7 +548,7 @@ function Told({ l, c, side, bout, nth, late, down, still, onBoth }: { l: Layout;
       </View>
       <Pop still={still} from={0.8} style={{ position: "absolute", left: c.pads.side, width: c.wide, top, height: paneH }}>
         <View style={[StyleSheet.absoluteFill, styles.pad, { borderColor: withAlpha(answer, 0.95), backgroundColor: withAlpha(glassOf(answer, 0.24), 0.96), boxShadow: `0px 0px 20px ${withAlpha(answer, 0.4)}`, flexDirection: "row", alignItems: "center", paddingHorizontal: s ? 12 : 16, gap: s ? 10 : 14 }]}>
-          <Text allowFontScaling={false} style={[{ width: emoji * 1.2, fontSize: emoji, lineHeight: emoji * 1.2, textAlign: "center" }, girth(claim)]}>
+          <Text allowFontScaling={false} style={[{ width: emoji * 1.3, fontSize: emoji, lineHeight: emoji * 1.2, textAlign: "center" }, girth(claim)]}>
             {claim.emoji}
           </Text>
           <View style={{ width: inner }}>

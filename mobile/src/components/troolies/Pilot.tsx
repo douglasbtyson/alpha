@@ -4,7 +4,7 @@ import { withAlpha } from "../../lib/glass";
 import type { Layout } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
 import { bounce, from01, glide, useTurn } from "./motion";
-import { Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
+import { Oo, hangOf, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { Poke } from "./Poke";
 
 export type Landed = "landed" | "perfect" | "crashed";
@@ -30,7 +30,10 @@ const DOWN = { at: 260, bowMs: 270, tilt: 13 };
  * `eye`: how tall its eyes are, with `room` over them for a hat (points). `cheer`: the score is settled.
  */
 export function Pilot({ how, eye, room, cheer, still }: { how: Landed; eye: number; room: number; cheer: boolean; still: boolean }) {
-  const { eye: size, down } = fitted(eye, upOf(useWorn()), room);
+  const on = useWorn();
+  // (Higher for what hangs down under Oo, a helmet's collar or a mustache: it would be behind the word.)
+  const hang = hangOf(on);
+  const { eye: size, down } = fitted(eye, upOf(on) + hang, room);
   const drop = useRef(new Animated.Value(still ? 1 : 0)).current;
   const bow = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -57,7 +60,7 @@ export function Pilot({ how, eye, room, cheer, still }: { how: Landed; eye: numb
     [drop, bow, crashed, size],
   );
   return (
-    <View pointerEvents="box-none" style={{ alignSelf: "center", width: ooWidth(eye), height: eye, paddingTop: down, alignItems: "center" }}>
+    <View pointerEvents="box-none" style={{ alignSelf: "center", width: ooWidth(eye), height: eye, paddingTop: down, marginTop: -size * hang, alignItems: "center" }}>
       {crashed && !still ? [0, 1, 2].map((i) => <Smoke key={i} i={i} x={ooWidth(eye) / 2} y={down} size={size} />) : null}
       <Animated.View style={moves}>
         <Poke still={still} size={size}>
