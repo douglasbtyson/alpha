@@ -192,8 +192,8 @@ const Tile = memo(function Tile({ look, size, earned, here, have, goal, on, pick
         </View>
       )}
       {fresh ? (
-        <View pointerEvents="none" style={styles.fresh}>
-          <Text allowFontScaling={false} style={[sciFi(loaded, 0.4), { color: "#231a02", fontSize: 9.5 }]}>
+        <View pointerEvents="none" style={[styles.fresh, { bottom: Math.round(size * 0.05), height: Math.max(12, Math.round(size * 0.18)) }]}>
+          <Text allowFontScaling={false} style={[sciFi(loaded, 0.4), { color: "#231a02", fontSize: Math.max(7.5, Math.min(9.5, size * 0.107)) }]}>
             NEW
           </Text>
         </View>
@@ -211,6 +211,7 @@ const styles = StyleSheet.create({
   line: { fontSize: 16, lineHeight: 21, fontWeight: "700", textAlign: "center", marginTop: 7 },
   tip: { color: N.text2, fontSize: 14.5, lineHeight: 19.5, textAlign: "center", marginTop: 5 },
   tile: { borderWidth: 1.2, borderRadius: 16, overflow: "hidden" },
-  fresh: { position: "absolute", left: 6, top: 6, height: 16, paddingHorizontal: 5, borderRadius: 5, backgroundColor: GOLD, justifyContent: "center" },
+  // (At its foot, clear of the hat it's about: only the ones still to earn have anything there.)
+  fresh: { position: "absolute", alignSelf: "center", paddingHorizontal: 5, borderRadius: 5, backgroundColor: GOLD, justifyContent: "center" },
   on: { position: "absolute", right: 7, top: 4, color: GOLD, fontSize: 13, fontWeight: "900" },
 });

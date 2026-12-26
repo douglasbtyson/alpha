@@ -144,8 +144,8 @@ export function Week({
         <View pointerEvents="none" style={{ alignItems: "center", marginTop: room + (s ? 4 : 8), paddingTop: fit.down }}>
           <Oo size={fit.eye} still={calm} mood={mood} wear={on} />
         </View>
-        {/* (The room for it is there from the start, so nothing jumps as it comes down.) */}
-        <View style={{ alignItems: "center", marginTop: hang ? hang + 3 : 0, height: (s ? 18 : 23) + words.length * size * 1.2 + 6 }}>
+        {/* (The room for it is there from the start, so nothing jumps as it comes down. And a little under Oo, for a nose that honks.) */}
+        <View style={{ alignItems: "center", marginTop: hang + (s ? 3 : 5), height: (s ? 18 : 23) + words.length * size * 1.2 + 6 }}>
           {step ? (
             <Pop still={still}>
               <View accessible accessibilityRole="header" accessibilityLabel={`This week you were ${calledAs(id)}`} style={{ alignItems: "center" }}>

@@ -82,7 +82,8 @@ export function TrioRound({
     if (shot !== null) return;
     setShot(i);
     const right = i === lie;
-    const at = { x: orbX, y: tops[i]! + h / 2 };
+    // (Where its words were: from there the points go up along the right, clear of the ones on the cards over it.)
+    const at = { x: l.cx + l.cw * 0.2, y: tops[i]! + h / 2 };
     if (!still) {
       glide(lookX, -0.7, 150).start();
       glide(lookY, 1, 150).start();

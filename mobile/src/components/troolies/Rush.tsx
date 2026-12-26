@@ -4,7 +4,7 @@ import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { dayOf } from "../../lib/troolies/flight";
 import { RUSH, jokeMs, rushAnswer, rushOver, rushTimes, startRush, type RushRun } from "../../lib/troolies/game";
-import type { Layout } from "../../lib/troolies/layout";
+import { inTwo, type Layout } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
 import { fitted, newLooks, wornOn } from "../../lib/troolies/looks";
 import { unstranded } from "../../lib/troolies/quotes";
@@ -19,7 +19,7 @@ import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
 import { heatColor } from "./Heat";
 import { Close, Orb, Score } from "./Hud";
-import { GOLD, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, TROO, WON, glowText, sciFi, zeros, numerals } from "./look";
+import { GOLD, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, TROO, WON, glowText, sciFi, useGrown, zeros, numerals } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { Poke } from "./Poke";
@@ -475,6 +475,7 @@ function Told({ claim, ok, points, flip, top, height, l, still }: Joke & { top: 
   // (Gold for right and violet for wrong, as everywhere: a big rose LIE you had caught looked like a miss.)
   const color = ok === null ? (claim.troo ? TROO : LIE) : ok ? WON : LOST;
   const size = (claim.punch.length > 34 ? 25 : 28) - (l.small ? 3 : 0);
+  const grown = useGrown(1.15);
   return (
     <View pointerEvents="none" accessible accessibilityLiveRegion="polite" style={{ position: "absolute", left: l.left + 26, width: l.cw - 52, top, height, justifyContent: "center" }}>
       <View onLayout={(e) => setTall(e.nativeEvent.layout.height)} style={{ alignItems: "center", transform: [{ scale: fit }] }}>
@@ -495,7 +496,7 @@ function Told({ claim, ok, points, flip, top, height, l, still }: Joke & { top: 
         </Animated.View>
         <Animated.View style={{ marginTop: l.small ? 14 : 22, opacity: line, transform: [{ translateY: from01(line, 18, 0) }, { translateY: from01(float, -1.5, 1.5) }] }}>
           <Text maxFontSizeMultiplier={1.15} style={[{ color: "#ffffff", fontSize: size, lineHeight: Math.round(size * 1.28), fontWeight: "800", textAlign: "center" }, glowText("#000000", 8, 0.7)]}>
-            {unstranded(claim.punch)}
+            {inTwo(claim.punch, l.cw - 54, size * grown)}
           </Text>
           {flip ? (
             <Text maxFontSizeMultiplier={1.15} style={{ color: ok ? GOLD : N.hue.sky, fontSize: l.small ? 14.5 : 16, lineHeight: l.small ? 20 : 22, fontWeight: "700", textAlign: "center", marginTop: l.small ? 10 : 16 }}>

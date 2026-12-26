@@ -55,7 +55,7 @@ export function TopFade({ l, y, more = 0 }: { l: Layout; y: Animated.Value; more
         right: 0,
         top: 0,
         height: h,
-        backgroundImage: `linear-gradient(180deg, ${withAlpha(dark, 0.97)} 0%, ${withAlpha(dark, 0.94)} ${Math.round((solid / h) * 100)}%, ${withAlpha(dark, 0)} 100%)`,
+        backgroundImage: `linear-gradient(180deg, ${dark} 0%, ${withAlpha(dark, 0.98)} ${Math.round((solid / h) * 100)}%, ${withAlpha(dark, 0)} 100%)`,
         opacity: y.interpolate({ inputRange: [6, 44], outputRange: [0, 1], extrapolate: "clamp" }),
       }}
     />

@@ -3,7 +3,7 @@ import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import { mended } from "../../lib/troolies/fib";
-import { SHOT, lineWidth, printSize, shotHeight, wordWidth, type Layout } from "../../lib/troolies/layout";
+import { SHOT, inTwo, lineWidth, printSize, shotHeight, wordWidth, type Layout } from "../../lib/troolies/layout";
 import { besideOf, fitted, type LookId } from "../../lib/troolies/looks";
 import { unstranded } from "../../lib/troolies/quotes";
 import { commas } from "../../lib/troolies/share";
@@ -15,7 +15,7 @@ import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
-import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, WON, ball, numerals, sciFi } from "./look";
+import { GOLD, LIE, LOST, MAX_TEXT, N, TROO, WON, ball, numerals, sciFi, useGrown } from "./look";
 import { bounce, from01, glide, useArrive, useFloat, useLater, useRolling } from "./motion";
 import { NewLookPlate } from "./NewLooks";
 import { Oo, OoDressing, OoVoice, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
@@ -243,6 +243,7 @@ export function Reveal({
   const [snug, setSnug] = useState(0);
   const words = SNUG[snug]!;
   const pad = l.small || snug ? 15 : 18;
+  const grown = useGrown();
   const mood: OoMood = amazed ? "wow" : put ? "calm" : ok ? "wink" : "oops";
 
   // The picture takes the room the words leave it. (They're measured while the glass is still edge-on.)
@@ -370,7 +371,7 @@ export function Reveal({
                     {/* (Read out, a word that's struck through would only be in the way.) */}
                     <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityLabel={about.parts && mended(about.parts)} style={[styles.aboutText, line(words.said, 1.3)]}>
                       {about.parts ? <Mended parts={about.parts} color={color} /> : unstranded(about.text)}
-                      {about.ours ? <Text style={{ color: mix(N.hue.violet, "#ffffff", 0.4), fontWeight: "800" }}>{"  Oo made that up."}</Text> : null}
+                      {about.ours ? <Text style={{ color: mix(N.hue.violet, "#ffffff", 0.4), fontWeight: "800" }}>{"  Oo\u00a0made\u00a0that\u00a0up."}</Text> : null}
                     </Text>
                   </View>
                 </View>
@@ -380,7 +381,7 @@ export function Reveal({
                 <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, height: SHOT.fade + punchH + 1, backgroundImage: `linear-gradient(180deg, ${withAlpha(glass, 0)} 0px, ${withAlpha(glass, 0.8)} ${SHOT.fade}px, ${withAlpha(glass, 0.95)} ${Math.round(SHOT.fade + punchH * 0.6)}px, ${glass} ${SHOT.fade + Math.round(punchH)}px)` }} />
                 <View pointerEvents="none" onLayout={(e) => setPunchH(e.nativeEvent.layout.height)} style={{ marginTop: SHOT.fade, paddingHorizontal: pad, paddingBottom: 6 }}>
                   <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityRole="header" style={[styles.punch, line(words.punch, 1.2)]}>
-                    {unstranded(story.punch)}
+                    {inTwo(story.punch, w - 2 * pad - 2, words.punch * grown)}
                   </Text>
                 </View>
                 <View
@@ -429,8 +430,8 @@ export function Reveal({
                 </View>
               </Animated.View>
             </ScrollView>
-            {/* (What has been scrolled up goes out of sight softly, not cut through a line of words.) */}
-            {tall && scrolled ? <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, height: 28, backgroundImage: `linear-gradient(180deg, ${glass} 12%, ${withAlpha(glass, 0)} 100%)` }} /> : null}
+            {/* (What has been scrolled up goes out of sight softly, not cut through a line of words, and before it's behind what sits on the glass's edge.) */}
+            {tall && scrolled ? <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, height: (put && plate) || says ? 44 : 28, backgroundImage: `linear-gradient(180deg, ${glass} ${(put && plate) || says ? 48 : 12}%, ${withAlpha(glass, 0)} 100%)` }} /> : null}
           </View>
         </Pane>
         {tall && toRead ? <MoreBelow still={still} tale={tale} color={color} /> : null}

@@ -21,13 +21,23 @@ export const quoted = (text: string): string => `“${within(text)}”`;
 /**
  * The last word of a line of text kept beside the one before it, so it never ends up alone on a line of
  * its own: "Final score: birds 1, / army 0.", not "Final score: birds 1, army / 0." Two long words stay
- * as they are: held together, they'd leave a hole in the line above. And a line never ends in "Wi-" or
- * "70-": a hyphen with only a few letters on one side of it is kept with both (by an unseen joiner after it).
+ * as they are: held together, they'd leave a hole in the line above. A last sentence as short as that is
+ * kept whole ("It’s a lie. / So long, star."), and a small number stays with what it counts ("only / 2 years
+ * off"). And a line never ends in "Wi-" or "70-": a hyphen with only a few letters on one side of it is
+ * kept with both (by an unseen joiner after it).
  */
 export function unstranded(text: string, longest = 15): string {
   const last = text.lastIndexOf(" ");
   const pair = text.lastIndexOf(" ", last - 1);
-  const held = last > 0 && text.length - pair - 1 <= longest ? `${text.slice(0, last)}\u00a0${text.slice(last + 1)}` : text;
+  const ends = Math.max(...[". ", "? ", "! "].map((end) => text.lastIndexOf(end)));
+  const from = ends < 0 ? 0 : ends + 2;
+  const held = (
+    text.length - from <= longest
+      ? text.slice(0, from) + text.slice(from).replace(/ /g, "\u00a0")
+      : last > 0 && text.length - pair - 1 <= longest
+        ? `${text.slice(0, last)}\u00a0${text.slice(last + 1)}`
+        : text
+  ).replace(/(^|[^\d,.])(\d{1,3}) (?=[a-z]{1,9}\b)/g, "$1$2\u00a0");
   const few = (part: string | undefined) => (part ?? "").replace(/[^A-Za-z0-9\u00c0-\u024f]/g, "").length <= 3;
   return held.replace(/[^\s-]+(?:-[^\s-]+)+/g, (word) => {
     const parts = word.split("-");

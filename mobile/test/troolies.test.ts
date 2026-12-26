@@ -1494,7 +1494,7 @@ describe("Troolies' sky", () => {
     expect(inTwo("You lit up the whole runway.", 345, 17)).toBe("You lit up the whole\u00a0runway.");
     // In a bubble that's always the same size, only where there's room for it.
     expect(saidIn("My cousin believed this one. Find all 3.", 290, 38, [15, 14])).toEqual({ text: "My cousin believed this one.\nFind all 3.", size: 15 });
-    expect(saidIn("My cousin believed this one. Find all 3.", 290, 22, [15, 12])).toEqual({ text: "My cousin believed this one. Find all\u00a03.", size: 12 });
+    expect(saidIn("My cousin believed this one. Find all 3.", 290, 22, [15, 12])).toEqual({ text: "My cousin believed this one. Find\u00a0all\u00a03.", size: 12 });
   });
   it("writes an answer with a long word smaller rather than cutting the word in two", () => {
     expect(wordsSize("The governor of the island", 130, 17.5, 11)).toBe(17.5);
