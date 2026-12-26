@@ -65,7 +65,7 @@ export function FishyRound({ story, l, still, hint, last, locked, onLock, onAnsw
 
   const full = l.small ? 34 : 44;
   const top = l.route + (l.small ? 13 : 22);
-  const { eye, down } = fitted(full, upOf(useWorn()), l.small ? 6 : 13);
+  const { eye, down } = fitted(full, upOf(useWorn()), l.small ? 3 : 7);
   const ooW = ooWidth(full);
   const side = l.small ? 13 : 16;
   const left = l.left + side;

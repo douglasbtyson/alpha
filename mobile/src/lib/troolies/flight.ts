@@ -895,9 +895,13 @@ export function quarry(deck: Deck, trick: Trick, how: Picking): Claim | Trio | n
   return inPlayOrder<Claim | Trio>(of, how)[0] ?? null;
 }
 
-/** In a Rush, one claim in this many is new to you, as long as there are enough you've met; and every other one, while those are ones you had fewer than this many days ago, and right. */
+/** In a Rush, one claim in this many is new to you, as long as there are enough you've met; and two in three, while those are ones you had fewer than this many days ago, and right. */
 export const RUSH_NEW = 4;
 const RUSH_RESTED = 3;
+/** How often a story has been told, however it was. */
+const timesHeard = (m: Met) => m.n + (m.more ?? 0);
+/** Whether the way it's told the third time has a joke of its own, which its other telling can have. */
+const thirdJoke = (s: Claim, m: Met) => timesHeard(m) === 2 && Boolean(s.flip?.punch);
 
 /**
  * The claims for a Rush: short ones, and as far as there are any, ones you've met. It's about how much
@@ -906,7 +910,8 @@ const RUSH_RESTED = 3;
  * of them are told the other way around. With nothing met yet it starts with a few easy ones. Those
  * you've had on `day` already wait behind the rest, and two of every three beside them are new: right
  * after one Rush, another isn't the same one again. So do those that were a Twisted in the last days
- * (`TALE_APART`).
+ * (`TALE_APART`), and those of the last two weeks that have no joke left you haven't heard: an old story
+ * is fine with a new joke, and tiresome with the same one.
  */
 export function rushClaims(deck: Deck, how: Picking & { day?: string }, longest = 82): Claim[] {
   const ok = inPlayOrder(deck.claims.filter((s) => s.say.length <= longest && inSeason(s, how.month) && !spoils(s, how.soon)), { ...how, today: undefined });
@@ -915,15 +920,15 @@ export function rushClaims(deck: Deck, how: Picking & { day?: string }, longest 
   // (Any more of what you got right only yesterday is a memory test.)
   const lately = (s: Claim) => how.day !== undefined && how.met[s.id]!.ok * 2 > how.met[s.id]!.n && daysBetween(heardOn(how.met[s.id]!), how.day) < RUSH_RESTED;
   // (Another punch line than the last time, even if that was today.)
-  const back = (s: Claim) => ((how.met[s.id]!.n + (how.met[s.id]!.more ?? 0)) % 2 ? toldAgain(retold(s, how)) : retold(s, how));
-  const rested = met.filter((s) => !today(s)).map(back);
-  const again = met.filter(today).map(back);
+  const back = (s: Claim) => (timesHeard(how.met[s.id]!) % 2 ? toldAgain(retold(s, how)) : thirdJoke(s, how.met[s.id]!) ? flipped(s) : retold(s, how));
+  const worn = (s: Claim) => how.day !== undefined && how.met[s.id]!.ok > 0 && timesHeard(how.met[s.id]!) > 1 && !thirdJoke(s, how.met[s.id]!) && daysBetween(heardOn(how.met[s.id]!), how.day) < LATELY;
+  const rested = met.filter((s) => !today(s) && !worn(s)).map(back);
+  const again = [...met.filter((s) => !today(s) && worn(s)), ...met.filter(today)].map(back);
   const easy = ok.filter((s) => !how.met[s.id] && s.level === 1).slice(0, 3);
   const fresh = [...easy, ...ok.filter((s) => !how.met[s.id] && !easy.includes(s))];
   const out: Claim[] = [];
   while (rested.length || again.length || fresh.length) {
-    const every = rested.length && lately(rested[0]!) ? 2 : RUSH_NEW;
-    const turn = rested.length ? out.length % every === every - 1 : out.length % 3 !== 0;
+    const turn = rested.length && !lately(rested[0]!) ? out.length % RUSH_NEW === RUSH_NEW - 1 : out.length % 3 !== 0;
     const from = (turn ? [fresh, rested, again] : [rested, again, fresh]).find((list) => list.length)!;
     out.push(from.shift()!);
   }

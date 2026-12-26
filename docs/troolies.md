@@ -303,12 +303,22 @@ screen, which is what makes it a change from the rest. It's also what troonooz d
 said across its top, with its ✓ or ✕, and a one-line punch across its foot. A second and a half later the photo
 draws back and the true story comes in under it, a sentence or two. That's the moment someone turns the phone
 around and says "look at this," so the card has to make sense to the person it's turned to. Whatever else there
-is waits behind one tap: the other two statements, or how the trick works ("How it got you ▾"); what's folded
+is waits behind one tap: the two troo ones, or how the trick works ("How it fools people ▾", or "How it got you ▾"); what's folded
 out scrolls into view by itself. Pop a true one, and why it was true is right there, marked YOUR PICK (over the story
 on the smallest iPhones, where it would sit out of sight under it). Under it all,
 the page that settles it, and Stump a friend. A miss is told as a miss, kindly and with a joke, and never looks
 like a win. What's stamped and said comes around in turn, and
 goes on from there the next day (`said` in what's kept), so nothing repeats for a while (`lines.ts`).
+
+**Nothing talks over the joke.** Under the stamp there's only what happened, in plain words, where there's anything to say: "First
+try.", "By 33 years.", "1 of 3 right, in the end." Most stops used to have a remark of their own there, another each time ("Straight
+to spam.", "The universe gets bored."). With the stamp above it and Oo's bubble beside it, the punch line came fourth. "They'd fit any
+story, so they fit none," said a newcomer who had laughed at nearly every punch line: "Cut the remark. Let the joke land first."
+
+**What's asked is set in lines about as long as each other** (`Even.tsx`; `evenWidth` in `layout.ts`): left alone, more than two claims in five
+had a line much shorter than the others, such as a lone "“LOUVRE.”" under a full one. It's given only as much width as it takes for no more lines
+than it had, by letters a little wider than the iPhone's, and never less than its longest word. A joke's line breaks where a sentence ends (`inTwo`), and
+"Mr. Peanut", "$2 million", and "July 4" stay in one piece (`unstranded`, `titled`).
 
 **The real picture** comes up close with a tap, and is in the opened story later too (`RealPicture.tsx`). Your
 troonooz server reads it from the page that settles the story: the picture that page names for itself, at no
@@ -350,7 +360,8 @@ lie to you?" Now and then it would, and then its eyes dart to the portal that's 
 gave you pays half; a bluff you saw through pays in full (`tipsFor`, `SCORE.asked`, `Whisper.tsx`), but not on Lie-day, when it only bluffs, and says so. It's never
 said unasked: when Oo still whispered by itself, watching its eyes answered 6 of one test player's 14 Troo or
 Lies for them. A claim you've asked about can't carry the star. On the very first flight, Oo only answers from the
-third claim on, and it's always a bluff: that's how you get to know Oo. What it swears by ("Cross my goggles.",
+third claim on, and it's always a bluff: that's how you get to know Oo. On Troosday its offer says "Can't lie. Ask me.", since by the stop where it counts, the
+day's rule was three stops ago. What it swears by ("Cross my goggles.",
 "99% sure. Ish.") and what it says once it's caught are another line each time (`oath`, `called`, `bluffed` in
 `lines.ts`), and never tell which it is. In the game only: nothing Oo says here is what a review says.
 
@@ -511,10 +522,13 @@ left, those go last. And a flight to a subject leaves alone a Big One that Oo re
   stands still while a story's punch line shows, big. It deals mostly stories you've met, the ones that
   fooled you first, and one new one in four (`rushClaims`), so it's about how much of it stuck, and doesn't
   use up the flights' stories. (A second one the same day is mostly new ones, and while what there is to bring back is
-  only what you got right these last two days, every other one is new: any more of that was a memory test.) A tap still
+  only what you got right these last three days, two in three are new: any more of that was a memory test.) **An old story comes with
+  another joke**: one you've heard twice comes turned around where that telling has a punch line of its own, and one whose jokes you've all heard waits until
+  two weeks after the last of them, unless it's one that fooled you. ("Old story, new joke: great. Same joke: no.") A tap still
   meant for the countdown, or for the claim the time ran out on, isn't an answer, and the end screen's buttons wait a
   moment: they come up right under a swiping thumb. **About half of the ones you've met come back flipped** (see the stories,
-  below), and there's a line for it, another each time (`flipRight`, `flipWrong` in `lines.ts`): "Upside down, and you knew it." It starts again at once, and its end shows the best of what you
+  below), and where that's what got you, it says so (`turnedAround` in `lines.ts`): "You know this one. Oo turned it around!" (It used to have a line for getting it
+  right, too, "Upside down, and you knew it.", which nobody understood.) It starts again at once, and its end shows the best of what you
   just learned.
 - **My Sky**: every true story you've uncovered is a star in a globe you can spin, each subject a
   constellation with a glowing cloud of its own color, brighter the more of it you've found. **Its stars draw a
@@ -823,7 +837,8 @@ what the truth bomb is bet on, so it has to be something you can turn over in yo
 the middle of nearly every Time Warp, so staying put was a good guess. Now it's in each fifth of the dials about
 equally often, and where a dial starts is drawn by lot (`startYear`). **So can its picture**: the emoji in the bubble shows what the
 story is about, never how it ends (no 🚫, and no 🤖 on a video that turns out to be AI's). How it ends is what its
-`props` are for.
+`props` are for. **And so can its wording**: a price to the dollar ("$87,840"), "according to one police report", "in April" (of an April Fools'
+joke), and "cheated" were each the whole answer to somebody.
 
 **Neither a gut feeling nor its opposite wins.** For a while, anything that sounded nuts was troo and anything
 everybody knows was a lie, and a player who noticed got 22 of 23 right. So 37 stories were turned around. Eighteen
@@ -856,7 +871,7 @@ two claims on one topic.
 
 | A new… | needs |
 | --- | --- |
-| story of any kind | an `id`, which never changes; `emoji`, what it's about and never how it ends; `props`, 2 or 3 emoji that show how it really went, all different, none the story's own, no flags; `topic`; `punch` (48); `story` (170); `source`, with a `name` (32) and the page that settles it. One about something the deck has already goes on the `ALIKE` list in `flight.ts`, so the two never meet on one day |
+| story of any kind | an `id`, which never changes; `emoji`, what it's about and never how it ends; `props`, 2 or 3 emoji that show how it really went, all different, none the story's own, no flags, and no 📅 beside a story with a date in it (an iPhone's says July 17); `topic`; `punch` (48); `story` (170); `source`, with a `name` (32) and the page that settles it. One about something the deck has already goes on the `ALIKE` list in `flight.ts`, so the two never meet on one day |
 | Troo or Lie (`claims`) | `say` (90); `troo`; `level`; `sounds` and `fun`; a `trick` when it's a lie, and `ours` when Oo made that up; `flip`, the same story with the opposite answer (`say`, 82, a `trick` when that one is the lie, and a `punch` where the story's wouldn't follow); and `back`, its second punch line (48), which has to follow the story told either way around |
 | …that's a Fix the Fib too | `fib.say` (120): one sentence with 3 or 4 bits in brackets, one of them bent, `[the lie\|what's so]`; and `fib.bend`, the same sentence for the next row. From then on it's never a Troo or Lie on a day's flight |
 | …with a sentence to bend | `bend.say`, or `fib.bend`: exactly three bits in brackets. Two odd ones, `[a joke\|what's so\|Oo's comeback\|a lie somebody might believe]`, and a dull one, `[a lie\|what's so\|map: Oo's line\|a third choice]` (or `date`, `number`, `price`, `name`, `detail`). Every lie false beyond arguing (18), Oo's lines (36); a fifth part is what it says on the lock where its comeback would give another bit away |
@@ -1013,7 +1028,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `useToday.ts` | What day it is, also in a game left open past midnight |
 | `photos.ts` | The real pictures, asked for once each |
 | `space.ts` | The 3D math: the stars, the flick, the tunnel of years, the globe, things bursting |
-| `layout.ts` | Where everything goes on a screen: the whole of an iPhone's, and on an iPad a page as wide as a phone and as tall as the largest one (`PAGE`), in the middle of the sky |
+| `layout.ts` | Where everything goes on a screen, and how wide its words are: the whole of an iPhone's, and on an iPad a page as wide as a phone and as tall as the largest one (`PAGE`), in the middle of the sky |
 | `panel.ts`, `useOpen.ts` | Whether the game is open, from anywhere in the app: `openTroolies()`, `closeTroolies()`, `trooliesOpen()` |
 | `snag.ts` | What happens when something in the game fails |
 | `looks.ts`, `antics.ts` | What Oo can wear, and what earns it; and the act it does with each |
@@ -1047,7 +1062,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `PassTheLie.tsx`, `PassTurn.tsx`, `PassFrame.tsx`, `Pass.tsx` | Pass the Lie: the hats and how it goes; bending a sentence and finding the lie in it; the framed one under the crown; and the cover the phone is handed over with, which Lie to the Table has too |
 | `Together.tsx`, `FaceOff.tsx`, `FaceOffEnd.tsx` | What there is to play with somebody else; a Face-Off, both halves of it; and its score, with the stories to read |
 | `Oo.tsx`, `Wear.tsx`, `NewLooks.tsx` | Oo, what it wears, and a new look being earned |
-| `Glass.tsx`, `Portal.tsx`, `Bubble.tsx`, `Beams.tsx`, `Burst.tsx`, `BigType.tsx`, `Night.tsx`, `TopFade.tsx`, `WarpSky.tsx` | What it's all made of |
+| `Glass.tsx`, `Portal.tsx`, `Bubble.tsx`, `Beams.tsx`, `Burst.tsx`, `BigType.tsx`, `Even.tsx`, `Night.tsx`, `TopFade.tsx`, `WarpSky.tsx` | What it's all made of |
 | `feel.ts`, `look.ts`, `motion.ts`, `hand.ts` | Touch and sound together; colors and lettering; movement; and what waits for a finger to lift |
 
 On the server: `src/analysis/troolies.ts` and `src/server/troolies.ts` (this week's stories),

@@ -122,6 +122,13 @@ describe("Troolies' stories from the server", () => {
     expect(unstranded("It’s a lie. So long, star.")).toBe(`It’s a lie. So${nbsp}long,${nbsp}star.`);
     expect(unstranded("Only 2 years off the mark.")).toBe(`Only 2${nbsp}years off the${nbsp}mark.`);
     expect(unstranded("In 1987 he lost $1,000 and his favorite hat.")).toBe(`In 1987 he lost $1,000 and his favorite${nbsp}hat.`);
+    // A name with its "Mr.", which ends no sentence.
+    expect(unstranded("The 57 on Heinz ketchup is just a number Mr. Heinz liked.")).toContain(`Mr.${nbsp}Heinz`);
+    expect(unstranded("No. There’s no such key.")).toBe(`No. There’s no such${nbsp}key.`);
+    // A large number with its "million", and a month with its day.
+    expect(unstranded("The $12.1 million toilet sold in 2025.")).toContain(`$12.1${nbsp}million toilet`);
+    expect(unstranded("They all signed the Declaration of Independence on July 4, 1776.")).toMatch(new RegExp(`July${nbsp}4,${nbsp}1776\\.$`));
+    expect(unstranded("In April 2026 it changed chords, in May they left.")).toContain("April 2026 it");
     // Nor does a line end in half of a short hyphenated word; a long one may be split.
     const hold = "\u2060";
     expect(unstranded("One wrong number, 70-odd Christmases.")).toBe(`One wrong number, 70-${hold}odd Christmases.`);

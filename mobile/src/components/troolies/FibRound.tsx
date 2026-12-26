@@ -50,7 +50,7 @@ export function FibRound({ story, l, still, hint, last, locked, onLock, onAnswer
   const lookX = useRef(new Animated.Value(0)).current;
   const lookY = useRef(new Animated.Value(0.6)).current;
   const words = useRef(new Animated.Value(1)).current;
-  const [lines] = useState(() => ({ fixed: nextOf("fixed"), mended: nextOf("mended"), first: nextOf("first"), second: nextOf("second"), unfixed: nextOf("unfixed") }));
+  const [lines] = useState(() => ({ fixed: nextOf("fixed"), mended: nextOf("mended"), unfixed: nextOf("unfixed") }));
 
   const full = l.small ? 44 : 54;
   const ooTop = l.route + (l.small ? 12 : 20);
@@ -139,7 +139,7 @@ export function FibRound({ story, l, still, hint, last, locked, onLock, onAnswer
         story={story}
         stamp={!done.ok ? lines.unfixed : done.tap === 1 ? lines.fixed : lines.mended}
         ok={done.ok}
-        word={!done.ok ? "Both of your bits were true." : done.tap === 1 ? lines.first : lines.second}
+        word={!done.ok ? "Both of your bits were true." : done.tap === 1 ? "First try." : "On the second try."}
         points={done.out.points}
         about={{ text: story.say, parts }}
         next={last ? "LAND" : "FLY ON"}

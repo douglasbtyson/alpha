@@ -257,7 +257,7 @@ function Landed({
                   if (i === 0) at.current.first = e.nativeEvent.layout.y;
                 }}
               >
-                <StoryRow key={opened === i ? "open" : "shut"} story={s} ok={m.ok} open={opened === i} onOpen={bringUp} />
+                <StoryRow key={opened === i ? "open" : "shut"} story={s} ok={m.ok} points={m.points} open={opened === i} onOpen={bringUp} />
               </View>
             ) : null;
           })}

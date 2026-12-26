@@ -12,8 +12,9 @@ import { useListening } from "./Act";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { Fought } from "./FaceOffEnd";
+import { Even } from "./Even";
 import { feel } from "./feel";
-import { GOLD, LIE, LOST, MAX_TEXT, N, OO_INK, SIDES, TROO, ball, burnt, girth, glassOf, sciFi, useGrown, zeros } from "./look";
+import { GOLD, LIE, LOST, N, OO_INK, SIDES, TROO, ball, burnt, girth, glassOf, sciFi, useGrown, zeros } from "./look";
 import { from01, glide, useArrive, useLater } from "./motion";
 import { Oo, ooWidth, type OoMood } from "./Oo";
 
@@ -404,9 +405,9 @@ function Say({ claim, width, height }: { claim: Claim; width: number; height: nu
           {claim.emoji}
         </Text>
       ) : null}
-      <Text maxFontSizeMultiplier={MAX_TEXT} style={{ color: "#ffffff", fontSize: size, lineHeight: size * 1.25, fontWeight: "800", textAlign: "center" }}>
-        {unstranded(claim.say)}
-      </Text>
+      <Even room={width} size={size} lead={size * 1.25} centered>
+        {claim.say}
+      </Even>
     </>
   );
 }
@@ -542,9 +543,9 @@ function Told({ l, c, side, bout, nth, late, down, still, onBoth }: { l: Layout;
             </Text>
           </View>
         </Pop>
-        <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: say, lineHeight: say * 1.28, fontWeight: "600", textAlign: "center", marginTop: s ? 3 : 10 }}>
-          {unstranded(claim.say)}
-        </Text>
+        <Even room={c.wide} size={say} lead={say * 1.28} grows={1.15} centered style={{ color: N.text2, fontWeight: "600", marginTop: s ? 3 : 10 }}>
+          {claim.say}
+        </Even>
       </View>
       <Pop still={still} from={0.8} style={{ position: "absolute", left: c.pads.side, width: c.wide, top, height: paneH }}>
         <View style={[StyleSheet.absoluteFill, styles.pad, { borderColor: withAlpha(answer, 0.95), backgroundColor: withAlpha(glassOf(answer, 0.24), 0.96), boxShadow: `0px 0px 20px ${withAlpha(answer, 0.4)}`, flexDirection: "row", alignItems: "center", paddingHorizontal: s ? 12 : 16, gap: s ? 10 : 14 }]}>

@@ -5,17 +5,17 @@ import { mix, withAlpha } from "../../lib/glass";
 import type { Shot } from "../../lib/troolies/ballpark";
 import { warpAlmost, warpClose, warpPoints, warpReach, type Outcome } from "../../lib/troolies/game";
 import { nextOf } from "../../lib/troolies/lines";
-import { unstranded } from "../../lib/troolies/quotes";
 import { DIAL, NEAR_AT, labeledYears, nearness, pointsPerYear, startYear, yearAfter } from "../../lib/troolies/space";
 import type { Warp } from "../../lib/troolies/types";
 import { ERA, erasOn, warpCall, warpLeft, warpShot, yearShut, yearsFree, yearsOpen } from "../../lib/troolies/warp";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
-import { Band, Called, Flag, HINT_TEXT, Lit, NUDGE, Needle, Nudge, RULER, Shut, Verdict, askStyles, callMs, useDial } from "./Dial";
+import { Band, Called, Flag, HINT_TEXT, Lit, NUDGE, Needle, Nudge, RULER, Shut, Verdict, askStyles, askedIn, callMs, useDial } from "./Dial";
+import { Even } from "./Even";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
 import { useMoveOn } from "./hand";
-import { GOLD, KIND_COLOR, LOST, MAX_TEXT, N, WON, sciFi, zeros } from "./look";
+import { GOLD, KIND_COLOR, LOST, N, WON, sciFi, zeros } from "./look";
 import { bounce, from01, glide, useArrive, useLater } from "./motion";
 import { Reveal } from "./Reveal";
 import { seedOfId, type RoundProps } from "./round";
@@ -240,9 +240,9 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, gone, o
             <Text allowFontScaling={false} style={{ fontSize: l.small ? 30 : 36 }}>
               {story.emoji}
             </Text>
-            <Text maxFontSizeMultiplier={MAX_TEXT} style={[askStyles.say, l.small ? { fontSize: 18, lineHeight: 23 } : null]}>
-              {unstranded(story.say)}
-            </Text>
+            <Even {...askedIn(l)} style={{ flex: 1 }}>
+              {story.say}
+            </Even>
           </View>
         </Pane>
       </View>

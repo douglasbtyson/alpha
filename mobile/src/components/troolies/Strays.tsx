@@ -9,7 +9,7 @@ import { N } from "./look";
 import { glide, useLater } from "./motion";
 
 /** How long before the first one comes by, from edge to edge, until the next, and until the next after one was popped (ms). */
-const DRIFT = { first: 2200, across: 26_000, gap: 7000, after: 9000 };
+const DRIFT = { first: 2200, across: 26_000, gap: 7000, after: 12_500 };
 /** How big one is, and its path: how far down (points, from the middle of it) at each quarter of the way. */
 const SIZE = 36;
 const SWAY = [8, -12, 2, 14, -6] as const;

@@ -7,7 +7,6 @@ import { RUSH, jokeMs, rushAnswer, rushOver, rushTimes, startRush, type RushRun 
 import { inTwo, type Layout } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
 import { fitted, newLooks, wornOn } from "../../lib/troolies/looks";
-import { unstranded } from "../../lib/troolies/quotes";
 import { flickSide, leanOf } from "../../lib/troolies/space";
 import { currentProgress } from "../../lib/troolies/store";
 import type { Claim } from "../../lib/troolies/types";
@@ -15,12 +14,13 @@ import { DEAF_MS } from "./Act";
 import { BigType } from "./BigType";
 import { Burst } from "./Burst";
 import { useClock } from "./clock";
+import { Even } from "./Even";
 import { feel } from "./feel";
 import { GlassButton, Pane } from "./Glass";
 import { heatColor } from "./Heat";
 import { Close, Orb, Score } from "./Hud";
 import { GOLD, LIE, LOST, MAX_TEXT, N, SPHERE_COLORS, TROO, WON, glowText, sciFi, useGrown, zeros, numerals } from "./look";
-import { useOnceLifted } from "./hand";
+import { useMoveOn, useOnceLifted } from "./hand";
 import { bounce, from01, glide, useArrive, useFloat, useLater } from "./motion";
 import { Oo, ooWidth, upOf, useWorn, type OoMood } from "./Oo";
 import { Poke } from "./Poke";
@@ -88,6 +88,7 @@ const COUNT_MS = 520;
 function Ready({ l, still, hint, onGo, onHome }: { l: Layout; still: boolean; hint: boolean; onGo(): void; onHome(): void }) {
   const loaded = useSciFi();
   const later = useLater();
+  const moveOn = useMoveOn();
   const [count, setCount] = useState(0);
   const { eye, down } = fitted(l.small ? 54 : 70, upOf(useWorn()), l.page.y + l.page.h * 0.2 - l.hud.y - l.hud.h);
   const started = useRef(false);
@@ -100,7 +101,8 @@ function Ready({ l, still, hint, onGo, onHome }: { l: Layout; still: boolean; hi
         feel.grab();
       }, i * COUNT_MS),
     );
-    later(onGo, 3 * COUNT_MS);
+    // (Not from under a finger that's still poking Oo: an iPhone would lose the first answer for it.)
+    moveOn(onGo, 3 * COUNT_MS);
   };
   useEffect(() => {
     if (!hint) later(start, 420);
@@ -175,7 +177,7 @@ interface Joke {
   claim: Claim;
   ok: boolean | null;
   points: number;
-  /** Under its joke, when it's one you'd met, told the other way around. */
+  /** Under its joke, when it's one you'd met, and it got you told the other way around. */
   flip: string | null;
 }
 
@@ -222,7 +224,7 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
     next.current = then;
     if (j.ok === null) lastUp.current = Date.now();
     const { punch, troo, flipped } = j.claim;
-    const flip = flipped ? nextOf(j.ok ? "flipRight" : j.ok === null ? "flipLate" : "flipWrong") : null;
+    const flip = flipped && j.ok === false ? nextOf("turnedAround") : null;
     setJoke({ ...j, n: atRef.current, flip });
     if (slow.current) AccessibilityInfo.announceForAccessibility(`${j.ok === null ? "Time’s up." : j.ok ? "Right." : "Wrong."} It’s ${troo ? "troo" : "a lie"}. ${punch}${flip ? ` ${flip}` : ""}`);
     // (There's no hurry with the last one: it waits for a touch.)
@@ -231,7 +233,7 @@ function Going({ l, still, hint, claims, onHop, onShake, onOver, onLeave }: { l:
       () => {
         if (next.current === then) goOn();
       },
-      jokeMs(punch.length, j.ok === true) * (slow.current ? 2.6 : 1) + (j.ok === null ? 500 : 0) + (flipped ? FLIPPED_MS : 0),
+      jokeMs(punch.length, j.ok === true) * (slow.current ? 2.6 : 1) + (j.ok === null ? 500 : 0) + (flip ? FLIPPED_MS : 0),
     );
   };
 
@@ -421,9 +423,9 @@ function CardFace({ claim, l, lean, color, strong }: { claim: Claim; l: Layout; 
       <Text allowFontScaling={false} style={{ fontSize: l.small ? 38 : 58, textAlign: "center", marginBottom: l.small ? 6 : 12 }}>
         {claim.emoji}
       </Text>
-      <Text maxFontSizeMultiplier={1.15} style={{ color: "#ffffff", fontSize: size, lineHeight: Math.round(size * 1.26), fontWeight: "800", textAlign: "center" }}>
-        {unstranded(claim.say)}
-      </Text>
+      <Even room={l.cw - 39 - 2 * (l.small ? 18 : 24)} size={size} lead={Math.round(size * 1.26)} grows={1.15} centered>
+        {claim.say}
+      </Even>
     </Pane>
   );
 }
@@ -481,9 +483,9 @@ function Told({ claim, ok, points, flip, top, height, l, still }: Joke & { top: 
     <View pointerEvents="none" accessible accessibilityLiveRegion="polite" style={{ position: "absolute", left: l.left + 26, width: l.cw - 52, top, height, justifyContent: "center" }}>
       <View onLayout={(e) => setTall(e.nativeEvent.layout.height)} style={{ alignItems: "center", transform: [{ scale: fit }] }}>
         <Animated.View style={{ opacity: line }}>
-          <Text maxFontSizeMultiplier={1.15} style={{ color: N.text2, fontSize: l.small ? 14.5 : 17, lineHeight: l.small ? 19 : 23, fontWeight: "600", textAlign: "center", marginBottom: l.small ? 8 : 14 }}>
-            {unstranded(claim.say)}
-          </Text>
+          <Even room={l.cw - 52} size={l.small ? 14.5 : 17} lead={l.small ? 19 : 23} grows={1.15} centered style={{ color: N.text2, fontWeight: "600", marginBottom: l.small ? 8 : 14 }}>
+            {claim.say}
+          </Even>
         </Animated.View>
         {ok === null ? null : (
           <Animated.View style={{ opacity: line }}>

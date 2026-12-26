@@ -6,18 +6,18 @@ import { SAID, SCORE, type Outcome } from "../../lib/troolies/game";
 import { claimSize } from "../../lib/troolies/layout";
 import { nextOf, stampFor, swayed, truthOf } from "../../lib/troolies/lines";
 import { PEEK, lookOf } from "../../lib/troolies/looks";
-import { unstranded } from "../../lib/troolies/quotes";
 import { commas } from "../../lib/troolies/share";
 import type { Claim } from "../../lib/troolies/types";
 import { Bubble } from "./Bubble";
 import { Burst } from "./Burst";
+import { Even } from "./Even";
 import { feel } from "./feel";
 import { BUMP_MS, THROW, useFlick } from "./flick";
 import { Pane } from "./Glass";
 import { useMoveOn } from "./hand";
 import { Twinkles } from "./GoldStar";
 import { Flames, HEAT, Tail } from "./Heat";
-import { GOLD, LIE, LOST, MAX_TEXT, N, OO, SPHERE_COLORS, TROO, WON, sciFi } from "./look";
+import { GOLD, LIE, LOST, N, OO, SPHERE_COLORS, TROO, WON, sciFi } from "./look";
 import { bounce, from01, glide, useArrive, useLater } from "./motion";
 import { Oo, ooWidth, useWorn } from "./Oo";
 import { Poke } from "./Poke";
@@ -107,10 +107,10 @@ export function ClaimRound({ story, tag, l, still, hint, last, star, newStar, la
       const out = onAnswer(ok, ok ? SCORE.claim : 0, { x: to.x, y: p.y + p.size / 2 + (l.small ? 34 : 42) });
       // (A rematch says that it's one only now.)
       const got = rematch ? `It got you ${rematch.replace(/ (?=\d)/, "\u00a0")}${ok ? "." : ", too."}` : null;
-      const told = got && (ok || !retold) ? got : retold ? "Oo flipped it!" : null;
+      const told = got && (ok || !retold) ? got : retold ? "Oo turned it around!" : null;
       // (A star that burned is always missed, whatever else there is to say; on a small iPhone there's no room for it.)
       const toast = !ok && out.gold && !l.small ? nextOf("toasted") : null;
-      const word = told ? (toast ? `${told} ${toast}` : told) : stuck !== null && ok ? nextOf(stuck ? "firm" : "turned") : ok ? nextOf(story.troo ? "knew" : "caught") : (toast ?? undefined);
+      const word = [told, toast].filter(Boolean).join(" ") || undefined;
       const says = tip ? oosWord(tip, ok, planet) : stuck !== null ? nextOf(`${swayed(ok, stuck)}Oo`) : rematch && ok && planet !== "venus" && planet !== "mars" ? nextOf(story.troo ? "forgiven" : "settled") : undefined;
       setResult({ side, ok, out, word, stamp: stampFor({ ok, troo: story.troo, golden: out.gold, rematch: Boolean(rematch), asked: tip, stuck }), stuck, oo: says });
       go("hit");
@@ -267,9 +267,9 @@ export function ClaimRound({ story, tag, l, still, hint, last, star, newStar, la
                   {story.fresh ? "THIS WEEK" : tag}
                 </Text>
               ) : null}
-              <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.say, { fontSize: letters, lineHeight: Math.round(letters * 1.27) }]}>
-                {unstranded(story.say)}
-              </Text>
+              <Even room={l.cw - 38 - 2 * (l.small ? 16 : 20)} size={letters} lead={Math.round(letters * 1.27)}>
+                {story.say}
+              </Even>
             </Pane>
           </View>
           {(star || (asked && hadStar)) && !hint ? (
@@ -286,6 +286,8 @@ export function ClaimRound({ story, tag, l, still, hint, last, star, newStar, la
               at={beside}
               asked={asked}
               star={star !== null}
+              honest={planet === "mars"}
+              room={roomBeside}
               tight={tight}
               still={still}
               onAsk={() => {
@@ -373,7 +375,6 @@ function Nudge({ on, held, children }: { on: boolean; held: Animated.Value; chil
 
 const styles = StyleSheet.create({
   kicker: { color: GOLD, fontSize: 11, marginBottom: 8 },
-  say: { color: "#ffffff", fontWeight: "800" },
   way: { position: "absolute", fontSize: 13 },
   hint: { position: "absolute", textAlign: "center", color: N.text2, fontSize: 15, fontWeight: "600" },
 });

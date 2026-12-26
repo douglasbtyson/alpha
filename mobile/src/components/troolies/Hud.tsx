@@ -49,7 +49,7 @@ export function Hud({ l, run, answered, note, held, still, onClose }: { l: Layou
   // While something's being said there, the route makes way.
   const talk = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    glide(talk, note ? 1 : 0, 260).start();
+    glide(talk, note ? 1 : 0, 340).start();
   }, [note, talk]);
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -67,7 +67,7 @@ export function Hud({ l, run, answered, note, held, still, onClose }: { l: Layou
         </View>
         <Score score={run.score} times={multiplier(run.streak + 1)} next={answered} over={answered && run.at === run.stops.length - 1} still={still} />
       </View>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: from01(talk, 1, 0) }]}>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: talk.interpolate({ inputRange: [0, 0.4], outputRange: [1, 0], extrapolate: "clamp" }) }]}>
         <Route l={l} run={run} still={still} />
       </Animated.View>
       {note ? <Said key={note.n} l={l} note={note} talk={talk} /> : null}
@@ -114,10 +114,10 @@ export function Score({ score, times, next, over, still, ms }: { score: number; 
   );
 }
 
-/** What the note says, where the route is. */
+/** What the note says, where the route is (or was: the words come once it has gone). */
 function Said({ l, note, talk }: { l: Layout; note: Note; talk: Animated.Value }) {
   return (
-    <Animated.View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: "absolute", left: l.left + 10, width: l.cw - 20, top: l.route - 11, opacity: talk, transform: [{ translateY: from01(talk, 8, 0) }] }}>
+    <Animated.View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: "absolute", left: l.left + 10, width: l.cw - 20, top: l.route - 11, opacity: talk.interpolate({ inputRange: [0.4, 1], outputRange: [0, 1], extrapolate: "clamp" }), transform: [{ translateY: from01(talk, 8, 0) }] }}>
       <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.note, { color: note.good ? GOLD : "#ffffff", fontSize: noteSize(note.text, l.cw - 24) }]}>
         {note.text}
       </Text>

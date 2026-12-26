@@ -6,7 +6,7 @@ import { TILE } from "../../lib/troolies/fib";
 import { twistedPoints, type Outcome } from "../../lib/troolies/game";
 import { nextOf } from "../../lib/troolies/lines";
 import { fitted } from "../../lib/troolies/looks";
-import { TRIES, WHEELS, countText, heldOut, heldText, keptAs, leftText, lineOf, lockSize, lockSpots, nearly, reads, rightIn, standing, thickOf, triedSize, triedText, turnedBy, underOf, windows, type Standing, type Try, type Turned } from "../../lib/troolies/twisted";
+import { TRIES, WHEELS, countText, endText, heldOut, heldText, keptAs, leftText, lineOf, lockSize, lockSpots, nearly, reads, rightIn, standing, thickOf, triedSize, triedText, tryText, turnedBy, underOf, windows, type Standing, type Try, type Turned } from "../../lib/troolies/twisted";
 import type { Twisted, Wheel } from "../../lib/troolies/types";
 import { Burst } from "./Burst";
 import { feel } from "./feel";
@@ -74,7 +74,7 @@ export function TwistedRound({ story, l, still, hint, last, planet, heard, locke
   const [said, setSaid] = useState<Said & { n: number }>(() => ({ n: 0, ...(tries.length ? countSaid(tries.at(-1)!.right, tries.length) : { text: "TWISTED", under: hint ? "Every bit is wrong. Turn them all." : heard ? nextOf("since").replace("{day}", heard) : nextOf("unheard"), color: COLOR }) }));
   const [done, setDone] = useState<{ ok: boolean; nth: number; out: Outcome } | null>(null);
   const [told, setTold] = useState(false);
-  const [lines] = useState(() => ({ untwisted: nextOf("untwisted"), jammed: nextOf("jammed"), atOnce: nextOf("atOnce"), turnByTurn: nextOf("turnByTurn"), retold: nextOf("retold"), right: nextOf("untwistedOo"), wrong: nextOf("jammedOo") }));
+  const [lines] = useState(() => ({ untwisted: nextOf("untwisted"), jammed: nextOf("jammed"), right: nextOf("untwistedOo"), wrong: nextOf("jammedOo") }));
   const busy = useRef(false);
   const root = useRef<ComponentRef<typeof View>>(null);
   const dials = useRef(new Map<number, ComponentRef<typeof View>>()).current;
@@ -212,7 +212,7 @@ export function TwistedRound({ story, l, still, hint, last, planet, heard, locke
         story={story}
         stamp={done.ok ? lines.untwisted : lines.jammed}
         ok={done.ok}
-        word={slip ? heldText(slip) : !done.ok ? lines.retold : done.nth === 1 ? lines.atOnce : lines.turnByTurn}
+        word={slip ? heldText(slip) : done.ok ? tryText(done.nth) : endText(tries.at(-1)!.right)}
         points={done.out.points}
         about={{ text: story.say, troo: true }}
         oo={done.ok ? lines.right : lines.wrong}

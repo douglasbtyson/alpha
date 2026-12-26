@@ -73,8 +73,8 @@ interface Shown {
   still: boolean;
 }
 
-/** Something Oo says, in a little speech bubble at its left: two short lines, the second quieter. `faint`: it isn't pressing. `loud`: it's in your way, so it's nothing like its everyday bubble: dark letters on Oo's own color, as large as this much room takes (points). */
-function Speech({ still, tight, says, under, after = 0, faint = false, loud }: Shown & { says: string; under: string; after?: number; faint?: boolean; loud?: number }) {
+/** Something Oo says, in a little speech bubble at its left: two short lines, the second quieter. `faint`: it isn't pressing. `loud`: it's in your way, so it's nothing like its everyday bubble: dark letters on Oo's own color, as large as this much room takes (points). `room`: as much as its everyday words may take, where they're longer than usual. */
+function Speech({ still, tight, says, under, after = 0, faint = false, loud, room = tight ? TIGHT_ROOM : undefined }: Shown & { says: string; under: string; after?: number; faint?: boolean; loud?: number; room?: number }) {
   const come = useArrive(still, after, 420, true);
   const edge = loud ? mix(OO, "#ffffff", 0.45) : withAlpha(OO, faint ? 0.55 : 0.9);
   const fill = loud ? { backgroundColor: OO } : null;
@@ -84,7 +84,7 @@ function Speech({ still, tight, says, under, after = 0, faint = false, loud }: S
     >
       <View style={[styles.tail, { borderColor: edge }, fill]} />
       <View style={[styles.bubble, { borderColor: edge }, fill, faint ? null : styles.lit, tight ? { paddingHorizontal: 8 } : null]}>
-        <Text allowFontScaling={false} numberOfLines={1} style={[styles.says, loud ? { color: OO_INK, fontWeight: "900", fontSize: lineSize(says, loud, 18, 11.5), lineHeight: 22 } : tight ? { fontSize: lineSize(says, TIGHT_ROOM, 14.5, 12) } : null]}>
+        <Text allowFontScaling={false} numberOfLines={1} style={[styles.says, loud ? { color: OO_INK, fontWeight: "900", fontSize: lineSize(says, loud, 18, 11.5), lineHeight: 22 } : room ? { fontSize: lineSize(says, room, 14.5, 10.5) } : null]}>
           {says}
         </Text>
         <Text allowFontScaling={false} numberOfLines={1} style={[styles.under, tight ? { fontSize: 11 } : null, loud ? { color: OO_INK, fontWeight: "700" } : null]}>
@@ -95,13 +95,13 @@ function Speech({ still, tight, says, under, after = 0, faint = false, loud }: S
   );
 }
 
-/** Oo offering to help with a Troo or Lie: tap it and it whispers. (Oo itself is for poking.) `asked`: it's thinking. `star`: there's a gold star in hand, which can't go on an answer that Oo helped with. */
-export function AskMe({ at, asked, star, onAsk, ...shown }: Shown & { at: At; asked: boolean; star: boolean; onAsk(): void }) {
+/** Oo offering to help with a Troo or Lie: tap it and it whispers. (Oo itself is for poking.) `asked`: it's thinking. `star`: there's a gold star in hand, which can't go on an answer that Oo helped with. `honest`: it can't lie, and says so (`room`: how much there is at its left for the words, points). */
+export function AskMe({ at, asked, star, honest, room, onAsk, ...shown }: Shown & { at: At; asked: boolean; star: boolean; honest: boolean; room: number; onAsk(): void }) {
   // (Not before it can be seen: a tap that asks can't be taken back.)
   const seen = useListening(WHISPER.offer);
   return (
-    <Pressable onPress={onAsk} disabled={asked || !seen} hitSlop={8} accessibilityRole="button" accessibilityLabel="Ask Oo" accessibilityHint={`Oo whispers which one it is, for half the points${star ? ", and your gold star can't go on this one" : ""}. It may be bluffing`} style={[styles.at, at]}>
-      <Speech {...shown} after={asked ? 0 : WHISPER.offer} says={asked ? "Hmm…" : "Ask me"} under={asked ? "Let me think." : star ? (shown.tight ? "½ points, no star" : "Half points, no star") : "Half the points"} faint={!asked} />
+    <Pressable onPress={onAsk} disabled={asked || !seen} hitSlop={8} accessibilityRole="button" accessibilityLabel="Ask Oo" accessibilityHint={`Oo whispers which one it is, for half the points${star ? ", and your gold star can't go on this one" : ""}. ${honest ? "It can't lie" : "It may be bluffing"}`} style={[styles.at, at]}>
+      <Speech {...shown} after={asked ? 0 : WHISPER.offer} says={asked ? "Hmm…" : honest ? "Can’t lie. Ask me." : "Ask me"} under={asked ? "Let me think." : star ? (shown.tight ? "½ points, no star" : "Half points, no star") : "Half the points"} faint={!asked} room={honest ? room : undefined} />
     </Pressable>
   );
 }

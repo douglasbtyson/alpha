@@ -3,7 +3,7 @@
  * low, near your thumb, and what you read is in the middle. No React Native imports, so it is
  * unit-tested.
  */
-import { unstranded } from "./quotes";
+import { titled, unstranded } from "./quotes";
 
 /** The screen: its size, and the room the iPhone keeps at its top and bottom (points). */
 export interface Frame {
@@ -180,11 +180,67 @@ export function linesAt(text: string, width: number, size: number): number {
   return lines;
 }
 
+/** How wide each letter of a heavy line is, in shares of its size: a fair guess for the iPhone's own (halfway between two others much like it), where `lineWidth` is one that's never too small. About 0.6 where it isn't listed. */
+const HEAVY = new Map(
+  (
+    [
+      [0, "\u2060"],
+      [0.24, " \u00a0"],
+      [0.27, "ijlI"],
+      [0.3, "’‘"],
+      [0.33, ".,:/|"],
+      [0.36, "ft!;()"],
+      [0.39, "r-"],
+      [0.51, "1"],
+      [0.54, "z“”"],
+      [0.57, "aceksxJ7"],
+      [0.63, "bdghnpquETZ02345689$"],
+      [0.67, "PSBR&"],
+      [0.72, "CDKUVXY"],
+      [0.76, "AHNGOQ"],
+      [0.81, "w"],
+      [0.9, "mM"],
+      [0.97, "W%"],
+    ] as const
+  ).flatMap(([wide, letters]) => [...letters].map((c) => [c, wide] as const)),
+);
+const heavyWidth = (text: string): number => [...text].reduce((n, c) => n + (HEAVY.get(c) ?? 0.6), 0);
+/** On how many lines a text goes in a room that wide (in shares of its letters' size). */
+function heavyLines(words: readonly number[], room: number): number {
+  let [lines, used] = [1, 0];
+  for (const w of words) {
+    const both = used ? used + 0.24 + w : w;
+    if (used && both > room) lines += 1;
+    used = used && both > room ? w : both;
+  }
+  return lines;
+}
+
+/**
+ * How wide to make a text for its lines to come out about as long as each other, on as many of them as it takes anyway. Left alone, a
+ * text fills each line and leaves what's over for the last: "The password for the / Louvre’s security camera / server was / once
+ * “LOUVRE.”" (It's worked out roughly, so it gets a little more room than that: a line too many would look worse than an uneven one.)
+ */
+export function evenWidth(text: string, width: number, size: number): number {
+  const words = text.split(" ").map(heavyWidth);
+  const lines = heavyLines(words, width / size);
+  if (lines === 1) return width;
+  // (Never narrower than its longest word, with whatever no-break spaces hold to that: it would be cut in two.)
+  let [lo, hi] = [Math.min(width, Math.max(width / 2, Math.max(...words) * size * 1.04)), width];
+  while (hi - lo > 1) {
+    const mid = (lo + hi) / 2;
+    if (heavyLines(words, mid / size) > lines) lo = mid;
+    else hi = mid;
+  }
+  return Math.min(width, Math.ceil(hi * 1.06));
+}
+
 /**
  * A few short sentences that need a second line, with the last one on it: a joke's punch gets a line of
  * its own. Where they don't fit that way, only the last word is kept from ending up alone.
  */
-export function inTwo(text: string, width: number, size: number): string {
+export function inTwo(said: string, width: number, size: number): string {
+  const text = titled(said);
   const fits = (s: string) => lineWidth(s) * size <= width;
   for (let i = text.length - 2; !fits(text) && i > 0; i--) {
     const [before, after] = [text.slice(0, i), text.slice(i + 1)];

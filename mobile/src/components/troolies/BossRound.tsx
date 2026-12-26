@@ -20,6 +20,7 @@ import { Beams } from "./Beams";
 import { BigType } from "./BigType";
 import { Bubble } from "./Bubble";
 import { Burst } from "./Burst";
+import { Even } from "./Even";
 import { feel } from "./feel";
 import { THROW, useFlick } from "./flick";
 import { GlassButton, Pane } from "./Glass";
@@ -326,9 +327,9 @@ export function BossRound({ story, tag, l, still, hint, last, part, heat: hot, o
               {q ? (
                 <View style={{ padding: l.small ? 14 : 18 }}>
                   <Head marks={marks} step={step} title={step < LAST ? name : offered ? "TRUTH BOMB ARMED" : "THIS ONE DECIDES"} gold={offered} loaded={loaded} />
-                  <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityRole="header" style={[styles.ask, l.small ? { fontSize: 18.5, lineHeight: 24 } : null]}>
+                  <Even room={l.cw - 38 - 2 * (l.small ? 14 : 18)} size={l.small ? 18.5 : 21} lead={l.small ? 24 : 27} accessibilityRole="header">
                     {q.ask}
-                  </Text>
+                  </Even>
                   {offered ? (
                     <Text maxFontSizeMultiplier={1.15} accessibilityLabel={`Right, and the bomb adds ${commas(SCORE.bombAll)} points. Wrong, and it adds nothing.`} style={[styles.stake, l.small ? { fontSize: 14.5, lineHeight: 19 } : null]}>
                       The bomb: +{commas(SCORE.bombAll)} or nothing.
@@ -804,7 +805,6 @@ const styles = StyleSheet.create({
   title: { color: "#ffffff", fontSize: 26, lineHeight: 32, fontWeight: "800" },
   intro: { color: N.text, fontSize: 17.5, lineHeight: 25, marginTop: 8 },
   rule: { color: GOLD, fontSize: 15.5, lineHeight: 21, marginTop: 12, fontWeight: "700" },
-  ask: { color: "#ffffff", fontSize: 21, lineHeight: 27, fontWeight: "800" },
   target: { borderRadius: 18, borderWidth: 1.5 },
   face: { flexGrow: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 11, paddingVertical: 9, backgroundImage: "linear-gradient(172deg, rgba(255, 255, 255, 0.24) 0px, rgba(255, 255, 255, 0.05) 30px, rgba(255, 255, 255, 0) 60px)" },
   targetText: { color: "#ffffff", fontWeight: "800", textAlign: "center" },

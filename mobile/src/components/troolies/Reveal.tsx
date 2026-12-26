@@ -3,7 +3,7 @@ import { Animated, Easing, PanResponder, Pressable, ScrollView, StyleSheet, Text
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import { mended } from "../../lib/troolies/fib";
-import { LINKS, SAID, SHOT, footOf, inTwo, lineWidth, pointsBeside, printSize, shotHeight, wordWidth, type Layout } from "../../lib/troolies/layout";
+import { LINKS, SAID, SHOT, footOf, inTwo, lineWidth, pointsBeside, printSize, shotHeight, wordWidth, evenWidth, type Layout } from "../../lib/troolies/layout";
 import { besideOf, fitted, type LookId } from "../../lib/troolies/looks";
 import { unstranded } from "../../lib/troolies/quotes";
 import { commas } from "../../lib/troolies/share";
@@ -37,6 +37,8 @@ const DRESS = { first: 1150, apart: 2100, wowMs: 1300 };
  * story, and the button is there from `button`, so nobody waits for either.
  */
 const BEAT = { tell: 1350, missed: 1650, moveMs: 620, button: 700, flickable: 400 };
+/** After a claim of the game's own. */
+const MADE_UP = "  Oo\u00a0made\u00a0that\u00a0up.";
 /** When the stamp lands (ms). */
 const STAMP_AT = 370;
 /**
@@ -252,6 +254,8 @@ export function Reveal({
   const held = pointsBeside(wentHow || truth?.text || you || "", `+${commas(points)}`, l.cw - 40 - (6 + beside) - (ooWidth(eye) + 2), grown);
   const foot = footOf([story.source.name], w - 2 * pad, 15.5, grown, party ? null : { letters: FRIEND.size * friendly, around: 2 * (FRIEND.pad + FRIEND.edge) });
   const mood: OoMood = amazed ? "wow" : put ? "calm" : ok ? "wink" : "oops";
+  const joke = inTwo(story.punch, w - 2 * pad - 2, words.punch * grown);
+  const aboutIn = about && !about.parts ? { maxWidth: evenWidth(unstranded(about.text) + (about.ours ? MADE_UP : ""), w - 2 * pad - (about.troo === undefined ? 0 : 28), words.said * grown) } : null;
 
   // The picture takes the room the words leave it. (They're measured while the glass is still edge-on.)
   const photo = usePhoto(story);
@@ -312,7 +316,7 @@ export function Reveal({
 
   // One thing at most is folded away: what else the stop has to tell, or how the trick works.
   const how = trick ? TRICKS[trick] : null;
-  const folded = more ?? (how && tip ? { title: ok ? how.name : "How it got you", body: (n: number) => <How trick={trick!} ours={about?.ours} size={n} named={!ok} /> } : null);
+  const folded = more ?? (how && tip ? { title: ok ? "How it fools people" : "How it got you", body: (n: number) => <How trick={trick!} ours={about?.ours} size={n} /> } : null);
 
   return (
     <View style={StyleSheet.absoluteFill} {...flick.panHandlers}>
@@ -376,9 +380,9 @@ export function Reveal({
                   <View style={[styles.aboutRow, { paddingHorizontal: pad, paddingTop: put || says ? 19 : 13 }]}>
                     {about.troo === undefined ? null : <TruthMark troo={about.troo} size={19} />}
                     {/* (Read out, a word that's struck through would only be in the way.) */}
-                    <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityLabel={about.parts && mended(about.parts)} style={[styles.aboutText, line(words.said, 1.3)]}>
+                    <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityLabel={about.parts && mended(about.parts)} style={[styles.aboutText, line(words.said, 1.3), aboutIn]}>
                       {about.parts ? <Mended parts={about.parts} color={color} /> : unstranded(about.text)}
-                      {about.ours ? <Text style={{ color: mix(N.hue.violet, "#ffffff", 0.4), fontWeight: "800" }}>{"  Oo\u00a0made\u00a0that\u00a0up."}</Text> : null}
+                      {about.ours ? <Text style={{ color: mix(N.hue.violet, "#ffffff", 0.4), fontWeight: "800" }}>{MADE_UP}</Text> : null}
                     </Text>
                   </View>
                 </View>
@@ -387,8 +391,8 @@ export function Reveal({
               <Animated.View pointerEvents="box-none" style={shift.rise}>
                 <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, height: SHOT.fade + punchH + 1, backgroundImage: `linear-gradient(180deg, ${withAlpha(glass, 0)} 0px, ${withAlpha(glass, 0.8)} ${SHOT.fade}px, ${withAlpha(glass, 0.95)} ${Math.round(SHOT.fade + punchH * 0.6)}px, ${glass} ${SHOT.fade + Math.round(punchH)}px)` }} />
                 <View pointerEvents="none" onLayout={(e) => setPunchH(e.nativeEvent.layout.height)} style={{ marginTop: SHOT.fade, paddingHorizontal: pad, paddingBottom: 6 }}>
-                  <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityRole="header" style={[styles.punch, line(words.punch, 1.2)]}>
-                    {inTwo(story.punch, w - 2 * pad - 2, words.punch * grown)}
+                  <Text maxFontSizeMultiplier={MAX_TEXT} accessibilityRole="header" style={[styles.punch, line(words.punch, 1.2), joke.includes("\n") ? null : { maxWidth: evenWidth(joke, w - 2 * pad, words.punch * grown) }]}>
+                    {joke}
                   </Text>
                 </View>
                 <View
@@ -401,7 +405,7 @@ export function Reveal({
                   <Animated.View style={shift.tale} pointerEvents={told ? "auto" : "none"}>
                     {ahead.current && extra ? <View style={{ marginTop: -4, marginBottom: 9 }}>{extra(words.said)}</View> : null}
                     <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.story, line(words.story, words.lead)]}>
-                      {story.story}
+                      {unstranded(story.story)}
                     </Text>
                     {ahead.current ? null : extra?.(words.said)}
                     {folded ? (
@@ -455,10 +459,10 @@ export function Reveal({
 }
 
 /** How a trick works: its name, and what to look for. */
-function How({ trick, ours, size, named }: { trick: Trick; ours?: boolean; size: number; /** Its name isn't over it already. */ named: boolean }) {
+function How({ trick, ours, size }: { trick: Trick; ours?: boolean; size: number }) {
   return (
     <Text maxFontSizeMultiplier={MAX_TEXT} style={[styles.said, line(size, 1.36)]}>
-      {named ? <Text style={{ color: mix(N.hue.violet, "#ffffff", 0.4), fontWeight: "800" }}>{TRICKS[trick].name}. </Text> : null}
+      <Text style={{ color: mix(N.hue.violet, "#ffffff", 0.4), fontWeight: "800" }}>{TRICKS[trick].name}. </Text>
       {tipOf(trick, ours)}
     </Text>
   );

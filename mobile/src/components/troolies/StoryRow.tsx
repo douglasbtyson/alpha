@@ -1,15 +1,16 @@
 import { useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View, useWindowDimensions, type HostInstance, type StyleProp, type ViewStyle } from "react-native";
+import { useSciFi } from "../../lib/fonts";
 import { mix, withAlpha } from "../../lib/glass";
 import { openLink } from "../../lib/links";
 import { told } from "../../lib/troolies/ballpark";
 import { shownAs } from "../../lib/troolies/deck";
 import { bent, fibIn } from "../../lib/troolies/fib";
 import { COLUMN, LINKS, footOf } from "../../lib/troolies/layout";
-import { unstranded } from "../../lib/troolies/quotes";
+import { commas, unstranded } from "../../lib/troolies/quotes";
 import { asSentence, headlineOf, type Story } from "../../lib/troolies/types";
 import { feel } from "./feel";
-import { GOLD, KIND_COLOR, LIE, LOST, MAX_TEXT, N, TROO, WON, ball, burnt, girth, useGrown } from "./look";
+import { GOLD, KIND_COLOR, LIE, LOST, MAX_TEXT, N, TROO, WON, ball, burnt, girth, numerals, sciFi, useGrown } from "./look";
 import { StoryPicture } from "./RealPicture";
 import { Stump } from "./Stump";
 import { Truths } from "./TrioRound";
@@ -22,7 +23,8 @@ export function verdictOf(s: Story): { text: string; color: string } {
   if (s.kind === "claim") return s.troo ? { text: "Troo", color: TROO } : { text: "Lie", color: LIE };
   if (s.kind === "fib") return { text: "Fix the Fib", color: KIND_COLOR.fib };
   if (s.kind === "bend") return { text: "Your Turn to Lie", color: KIND_COLOR.bend };
-  if (s.kind === "fishy") return { text: "Smells Fishy", color: KIND_COLOR.fishy };
+  // (What it says is a rumor, and it would read as the truth.)
+  if (s.kind === "fishy") return { text: "Smells Fishy: a lie", color: KIND_COLOR.fishy };
   if (s.kind === "tale") return { text: "Tall Tale", color: KIND_COLOR.tale };
   if (s.kind === "twisted") return { text: "Twisted", color: KIND_COLOR.twisted };
   if (s.kind === "eggs") return { text: `${s.first.year} beat ${s.then.year}`, color: GOLD };
@@ -92,11 +94,12 @@ export function GotYou({ style }: { style?: StyleProp<ViewStyle> }) {
 /** In a Face-Off: which side got a story's light, by its color and its name; or nobody did. */
 export type Lit = { color: string; name: string } | null;
 
-/** One story in a list: how it went (`ok`; null when it was only told at the table), its picture and what it said. Tap it for the true story. `joke`: its punch line is there from the start, big. `light`: whose it was, in place of how it went. `onOpen`: it was tapped open, and this is the row. */
-export function StoryRow({ story, ok, open: startsOpen = false, joke, light, onOpen }: { story: Story; ok: boolean | null; open?: boolean; joke?: boolean; light?: Lit; onOpen?(row: HostInstance | null): void }) {
+/** One story in a list: how it went (`ok`; null when it was only told at the table), its picture and what it said. Tap it for the true story. `joke`: its punch line is there from the start, big. `light`: whose it was, in place of how it went. `points`: what it paid, in place of a ✓: next to a story that's a lie, that would read as "true". `onOpen`: it was tapped open, and this is the row. */
+export function StoryRow({ story, ok, open: startsOpen = false, joke, light, points, onOpen }: { story: Story; ok: boolean | null; open?: boolean; joke?: boolean; light?: Lit; points?: number; onOpen?(row: HostInstance | null): void }) {
   const [open, setOpen] = useState(startsOpen);
   const row = useRef<HostInstance>(null);
   const v = verdictOf(story);
+  const loaded = useSciFi();
   // How many letters of its punch line fit beside the picture and the mark: its last two words are only held together when they do.
   const grown = useGrown();
   const beside = Math.min(COLUMN, useWindowDimensions().width) - 146;
@@ -112,7 +115,7 @@ export function StoryRow({ story, ok, open: startsOpen = false, joke, light, onO
         }}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${asSentence(headlineOf(story))} ${v.text}. ${light !== undefined ? (light ? `${light.name}’s light` : "Nobody’s light") : ok === null ? "Told at the table" : ok ? "You got it" : "You missed it"}.`}
+        accessibilityLabel={`${asSentence(headlineOf(story))} ${v.text}. ${light !== undefined ? (light ? `${light.name}’s light` : "Nobody’s light") : ok === null ? "Told at the table" : ok ? "You got it" : "You missed it"}.${points ? ` ${commas(points)} points.` : ""}`}
         style={({ pressed }) => [styles.head, { opacity: pressed ? 0.7 : 1 }]}
       >
         <View>
@@ -137,7 +140,9 @@ export function StoryRow({ story, ok, open: startsOpen = false, joke, light, onO
           )}
         </View>
         {light !== undefined ? <View style={light ? ball(color, 16) : burnt(color, 16)} /> : null}
-        {ok ? (
+        {points !== undefined ? (
+          points > 0 ? <Text allowFontScaling={false} style={[sciFi(loaded, 0.4), { color: ok ? GOLD : N.text2, fontSize: 13.5 }]}>{`+${numerals(points, loaded)}`}</Text> : null
+        ) : ok ? (
           <Text allowFontScaling={false} style={{ color, fontSize: 17, fontWeight: "900" }}>
             ✓
           </Text>

@@ -277,6 +277,20 @@ gets a line of its own, a story Oo made up says so in its tip, and nothing sits 
 be twisted again and again; the lists after a flight and a Rush ended a story on another joke than its card had; yesterday's Twisted was often the first thing in today's
 Rush; one comeback in twelve ended on the joke it had ended on last time; and My Sky's card on the landing counted an old star as new.
 
+**Somebody's first three mornings** (33, new to all of it) came to 8, 7 and 9: "Seven quick stories, most with a line that made me laugh, and nobody
+explained anything to me." Would they be back on Wednesday? "Yes. Five minutes, real laughs, no scolding when I'm wrong." What to change first: "Stop talking over
+the joke." A shout, a remark under it, a bubble beside it, a note over it, and only then the punch line: the remarks are gone. What else they said, and what was done:
+- "Same joke: no." On the third morning, 11 of the 21 stories in a Rush were ones they'd had. More are new now, and an old one comes with another joke.
+- "Too easy": 29 of 31 right, The Big One 12 times out of 12, "and I knew maybe three." (As an AI they know more than they think.) On four
+  dials their first guess was wrong, and each time the dial put itself where a second one would win. It stays where it was left now, and you
+  move it yourself. Five claims whose wording gave them away are reworded.
+- "The sad horse's last card repeated what its three questions had just told me." It tells something else now, and "Why the long face?" is gone ("older than the horse").
+- "'The photo contest mix-ups' sounds like homework": the next day's Big One is called "The headless flamingo", and the carrots have superpowers.
+- They didn't understand "Same story, other side up", a check mark next to a fake post in the landing's list (each story there has its points now), "Missing half" as the name
+  of what's folded away ("How it fools people"), or white stars in My Sky ("Only heard it").
+- What looked wrong: a last line with one word on it, a calendar showing July 17 beside "Check the date: April 1.", and the day's rule coming in over the
+  dots it replaces.
+
 **Three mornings of somebody's third week, and one of their fifth**, with every round the game has, came to 9, 9 and 8.5: the campfire 9 twice,
 a Payback flight 9, Pass the Lie 9.5 ("the funniest writing in the game"), Lie to the Table 8, My Sky 6. Would they still open it in week five? "Yes, most
 mornings. It remembers me, the campfire is worth coming in for, Payback is personal, and it never scolded me for a missed day." What could lose

@@ -362,7 +362,7 @@ const HINT_H = 22;
 const RAISED = 0.27;
 
 /** How long what drifted by has the line under the title (ms), and how much room its picture and its "›" take there, in shares of the size of its words. */
-const SAID_MS = 6200;
+const SAID_MS = 9500;
 const AROUND = 2.8;
 
 /** The line under the title: the visit's own, or, for a while, what something that drifted by had to say; a tap on that opens the story it's from. */

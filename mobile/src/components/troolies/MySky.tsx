@@ -247,7 +247,7 @@ export function MySky({ l, still, stories, progress, to, star, whose, onHome, on
               <>
                 <Key color={WON} text="You knew it" />
                 <Key color={LOST} text="It got you" />
-                {heard ? <Key color={HEARD} text="You heard it" /> : null}
+                {heard ? <Key color={HEARD} text="Only heard it" /> : null}
                 <Text maxFontSizeMultiplier={1.15} style={[styles.key, { color: mix(GOLD, "#ffffff", 0.3) }]}>
                   Tap a name to fly
                 </Text>

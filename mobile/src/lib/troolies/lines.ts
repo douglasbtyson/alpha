@@ -1,8 +1,10 @@
 /**
- * What comes down as a stop is answered: a stamp (in the raised lettering, so in capitals and short),
- * and a word on it. Many of each, said in turn (`nextOf`), so none comes back before the others have
- * had theirs. They're about the lie or the truth, never about you being wrong, and never claim anything
- * the game doesn't know, such as how many people it fools. No React Native imports, so it is unit-tested.
+ * What comes down as a stop is answered: a stamp, in the raised lettering, so in capitals and short.
+ * Many of each, said in turn (`nextOf`), so none comes back before the others have had theirs. They're
+ * about the lie or the truth, never about you being wrong, and never claim anything the game doesn't
+ * know, such as how many people it fools. Between the stamp and the story's punch line there's only what
+ * happened, in plain words ("It’s troo.", "First try."): a joke there would fit any story, and talk over
+ * this one's own. No React Native imports, so it is unit-tested.
  */
 import { occasionOn } from "./calendar";
 import type { PlanetId } from "./days";
@@ -40,12 +42,9 @@ export const LINES = {
   unheard: ["True story. Somebody sat on it.", "It happened. Just not like this.", "It came out of a group chat.", "Three facts got lost in the mail.", "An uncle has been at this one.", "Left out in the sun too long."],
   since: ["It was fine on {day}. Look at it now.", "An uncle got hold of it after {day}.", "This made sense on {day}.", "In a group chat since {day}.", "Last seen in one piece: {day}.", "Somebody’s been at it since {day}."],
   untwisted: ["UNTWISTED", "PLOT UNTWIST", "SAFECRACKER", "IRONED OUT", "OPEN SESAME", "AS IT WAS", "TOLD STRAIGHT", "CLICK, CLACK", "BACK IN SHAPE", "NO MORE KNOTS"],
-  atOnce: ["Every bit, first try.", "All three at once.", "Were you there?", "First try. Suspicious.", "Did you read its mail?", "No warm-up needed."],
-  turnByTurn: ["Click by click.", "It put up a fight.", "It came around.", "It took some turning.", "You wore it down.", "It ran out of lies.", "It gave in eventually."],
   untwistedOo: ["You’ve got the touch.", "Now do my garage door.", "My diary has the same lock.", "I’d have used a crowbar.", "Nice hands. I never got any.", "Do my headphones next.", "I tried my birthday.", "Somebody call the bank.", "I was holding my breath."],
   /** And one that wouldn't open. */
   jammed: ["STILL TWISTED", "JAMMED", "WRONG TURN", "IN A KNOT", "PRETZEL"],
-  retold: ["That’s how rumors start.", "Retelling does that.", "And now it’s loose.", "It did sound right."],
   jammedOo: ["I liked it better twisted.", "Somebody will believe it.", "Next time, try oil.", "I’d have shared it.", "That story’s seen things."],
   /** Your gold star was on it; and a word on one that burned. */
   golden: ["PURE GOLD", "SOLID GOLD", "STRUCK GOLD", "STAR POWER", "JACKPOT", "WORTH IT", "SHINY", "GOLD RUSH", "GOLDEN TOUCH", "CHA-CHING", "GOOD AS GOLD", "GOLD MEDAL", "BLING"],
@@ -58,10 +57,6 @@ export const LINES = {
   /** Oo had bluffed: seen through, or not. */
   onto: ["CALLED IT", "BUSTED, OO", "NICE TRY, OO", "SAW THAT", "NO SALE"],
   tricked: ["BLUFFED!", "OO GOT YOU", "PRANKED", "TRUST ISSUES"],
-  /** After "It's a lie.", when you caught it. */
-  caught: ["Sharp eyes.", "Nice try, lie.", "Caught it mid-air.", "Nothing gets past you.", "One less out there.", "Down it goes.", "It never stood a chance.", "Smelled it a mile off.", "Return to sender.", "Didn’t even blink.", "So long, lie.", "Pants: on fire.", "Blocked and reported.", "Not on your watch.", "It had one job.", "Straight to spam.", "Somebody’s uncle sighed.", "Unsubscribed."],
-  /** After "It's troo.", when you knew it. */
-  knew: ["Odd, and you knew it.", "Truth is weirder.", "Good instincts.", "Strange, but there it is.", "You can’t make it up.", "Weird world. Good eye.", "Stranger than fiction.", "And you didn’t flinch.", "Reality, showing off.", "It had us going, too.", "Believe it. You did.", "Sounds fake. Isn’t.", "Reality needs an editor.", "Earth does this a lot.", "Tell someone at dinner.", "Nobody would write that.", "The universe gets bored."],
   /** What Oo swears by when it's asked, true or not. */
   oath: ["Would I lie to you?", "Cross my goggles.", "Trust the logo.", "99% sure. Ish.", "Look at this face.", "I read it online.", "Pinky swear."],
   /** What it says once the claim is answered: its bluff was called, or wasn't, and how to tell a bluff is only ever let slip here; it had told the truth, and was believed, or wasn't. */
@@ -77,9 +72,6 @@ export const LINES = {
   doubt: ["You sure?", "Really?", "Final answer?", "That one?", "Is it, though?", "Hmm. You sure?", "Positive?", "Wait. That one?"],
   /** The same, with your gold star on it. */
   doubtStar: ["Star and all?", "A whole star?", "Gold? On that?", "With your star?", "Your star, huh?"],
-  /** A word on the card: you stuck to it, or you switched, and either way you were right. */
-  firm: ["You said so. Twice.", "Same answer. Same smile.", "Not one wobble.", "Asked twice, right twice.", "Said it. Meant it.", "Didn’t move an inch.", "Right, and still right.", "Sure, and sure again."],
-  turned: ["Second thoughts win.", "Good U-turn.", "Changed your mind. Phew."],
   unmoved: ["DIDN’T BLINK", "ROCK SOLID", "STOOD FIRM", "UNSHAKEN", "ICE COLD", "NOT A TWITCH", "DUG IN", "STONE COLD"],
   unmovedOo: ["Fine. You knew.", "And I asked so nicely.", "OK, you’re good.", "You’re no fun.", "It was worth a try.", "I had to check.", "My best stare, wasted.", "So that’s a yes."],
   stubborn: ["SO SURE", "SURE, HUH?", "TOO SURE"],
@@ -102,11 +94,9 @@ export const LINES = {
   /** Pop the Lie: the lie, popped; and one of the true ones, popped. */
   popped: ["POPPED IT", "FOUND IT", "KABLOOEY", "BURST IT", "LIE DOWN", "ZAPPED", "THERE IT IS", "NICE AIM", "TOAST"],
   missed: ["GOT YOU", "IT HID WELL", "BOUNCED OFF", "SLIPPED BY", "WRONG BUBBLE", "POOR TRUTH", "SO SNEAKY", "BOINK"],
-  /** Fix the Fib: found on the first tap, or the second; a word on each; and both taps on true bits. */
+  /** Fix the Fib: found on the first tap, or the second; and both taps on true bits. */
   fixed: ["FIXED IT", "ALL BETTER", "NICE EDIT", "SHARP EYES", "GOOD AS TRUE", "RED PEN!", "CAUGHT IT", "NO MORE FIB"],
   mended: ["FIXED IT", "ALL BETTER", "GOT THERE", "PATCHED UP", "GOOD AS TRUE"],
-  first: ["First try!", "Straight to it.", "Out of a whole lineup.", "You read the fine print.", "Never even blinked.", "Truth, restored."],
-  second: ["Second tap, still counts.", "Took a detour. Got there.", "Fixed on the rebound."],
   unfixed: ["IT HID WELL", "SLY FIB", "SLIPPED BY", "SO SNEAKY", "SMOOTH ONE", "BLENDED IN"],
   /** Your Turn to Lie: Oo bought it, at once or on the second try; or it caught you both times. And what Oo says for itself on the card, not a word of it true. */
   sold: ["FOOLED OO", "SOLD!", "POKER FACE", "SILVER TONGUE", "SO CONVINCING", "SLICK", "WHAT A FIBBER"],
@@ -148,10 +138,8 @@ export const LINES = {
   loose: ["It got away. Its true story didn’t.", "It’s out there. But now you know its story.", "Gone. It left its true story behind.", "It got away. You got the story.", "Off it goes. You’ll meet again."],
   saved: ["Down to your last throw. What a save.", "One chance left, and you took it.", "Two misses, and then THAT.", "It was already packing. What a save."],
   late: ["Cracked it at the last second.", "Made it wait. Cracked it anyway.", "The last one was the one that counted.", "It thought it was getting away."],
-  /** In a Rush, of one you'd met that came back told the other way around: right, wrong, and still up as the time ran out. */
-  flipRight: ["Oo flipped that one. You noticed.", "Same story, other side up. Nice.", "Oo turned it around. No use.", "Flipped. You still landed it.", "Upside down, and you knew it.", "New words, old story. Sharp."],
-  flipWrong: ["You’ve met this one. Oo flipped it!", "Same story, other side up. Gotcha.", "You knew it the right way up.", "Oo flipped it while you blinked."],
-  flipLate: ["Oo had flipped that one.", "That one was upside down."],
+  /** In a Rush, of one you'd met that came back told the other way around, and got you. */
+  turnedAround: ["You know this one. Oo turned it around!", "Same story, told the other way around.", "You’ve met. Oo turned it around."],
   /** Under the title, one after another, each time you come by with nothing better to say there (taglines.ts). */
   title: [
     "Big if troo.",
@@ -186,7 +174,7 @@ export const LINES = {
     "Sounds legit.",
     "99 problems, 98 of them made up.",
     "Seen on the internet. So, maybe.",
-    "Put your thinking goggles on.",
+    "I put the “oo” in “fooled.”",
     "No frogs were harmed. One sulked.",
     "This line may be a lie.",
     "Weird things happen. Check them.",

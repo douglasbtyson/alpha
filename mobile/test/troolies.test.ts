@@ -7,7 +7,7 @@ import { AHEAD, EGGS_FROM, FIRST_DAY, KEEP, REMATCH_FROM, comingUp, dailyFlight,
 import { RUSH, SCORE, afterAnswer, answer, armed, ask, blown, bombPays, boom, canAsk, canRush, finalScore, canStar, darkness, homeUnused, inARow, isDark, isStarred, jokeMs, landed, lastStar, lockIn, multiplier, perfect, rushAnswer, rushOver, spheresLit, starWas, starWorth, startRun, startRush, stopDone, tipOn, tipsFor, warpAlmost, warpClose, warpPoints, warpReach, wildest, withStar, type Run } from "../src/lib/troolies/game";
 import { starsIn } from "../src/lib/troolies/figures";
 import { LANDINGS } from "../src/lib/troolies/landings";
-import { bossSpots, footOf, inTwo, layoutFor, lineWidth, LINKS, printSize, saidIn, pointsBeside, shotHeight, trioTops, claimSize, COLUMN, LIGHTER, NOTE, noteSize, PAGE, PRINT, SHOT, wordsSize, wordWidth } from "../src/lib/troolies/layout";
+import { bossSpots, evenWidth, footOf, inTwo, layoutFor, lineWidth, LINKS, printSize, saidIn, pointsBeside, shotHeight, trioTops, claimSize, COLUMN, LIGHTER, NOTE, noteSize, PAGE, PRINT, SHOT, wordsSize, wordWidth } from "../src/lib/troolies/layout";
 import { FLY, appOpacity, appScale, cameFrom, cardGrew, closeTroolies, closesOn, gameOpacity, onTroolies, openTroolies, outAt, titleAt, trooliesOpen, wayOut } from "../src/lib/troolies/panel";
 import { PHOTO, onPhoto, photoOf, wantPhoto } from "../src/lib/troolies/photos";
 import { EMPTY, afterFlight, afterRush, afterStop, givenUp, gridOf, landLeft, rankOf, RANKS, landedOn, readProgress, resumed, streakNow, withOpen, type Progress } from "../src/lib/troolies/progress";
@@ -25,6 +25,21 @@ const told = (id: string) => ({ id, emoji: "🦈", topic: "nature" as const, pun
 const claim = (i: number, over: Partial<Claim> = {}): Omit<Claim, "kind"> => ({ ...told(`c${i}`), say: `Claim ${i}.`, troo: i % 2 === 0, level: ((i % 3) + 1) as 1 | 2 | 3, ...(i % 2 ? { trick: "madeup" as const } : {}), ...over });
 const trio = (i: number): Omit<Trio, "kind"> => ({ ...told(`t${i}`), title: `Trio ${i}`, says: [{ text: "a" }, { text: "b", lie: true }, { text: "c" }], trick: "old", level: 2 });
 const many = <T>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
+/** How wide Helvetica Bold's letters are, in thousandths of their size: not the iPhone's own, but near them. */
+const HELVETICA = new Map(
+  Object.entries({ 0: "\u2060", 278: " \u00a0Iijl’‘,./", 333: "ft!()-:;", 389: "r", 500: "z“”", 611: "FLTZ?bdghnopqu", 667: "EPSVXY", 722: "ABCDHKNRU&", 778: "GOQw", 833: "M", 889: "m%", 944: "W" }).flatMap(([w, letters]) => [...letters].map((c) => [c, Number(w) / 1000] as const)),
+);
+/** The lines a text falls into in a room that wide, each as wide as it is (in shares of the letters' size). */
+function linesIn(text: string, room: number): number[] {
+  const wide = (s: string) => [...s].reduce((n, c) => n + (HELVETICA.get(c) ?? 0.556), 0);
+  const lines: string[] = [""];
+  for (const word of text.split(" ")) {
+    const both = lines.at(-1) ? `${lines.at(-1)} ${word}` : word;
+    if (lines.at(-1) && wide(both) > room) lines.push(word);
+    else lines[lines.length - 1] = both;
+  }
+  return lines.map(wide);
+}
 const boss = (i: number): Omit<Boss, "kind"> => ({ ...told(`b${i}`), title: `Boss ${i}`, intro: "I.", dare: { at: 1, ask: "Which?" }, steps: asks("?"), won: "W.", again: { intro: "Again.", steps: asks("Again?"), punch: "P2.", story: "The rest of it." } });
 const asks = (ask: string) => many(3, () => ({ ask, options: ["x", "y"], right: 1, because: "z" })) as unknown as Boss["steps"];
 const deck: Deck = withKinds({
@@ -519,18 +534,36 @@ describe("picking a Troolies flight", () => {
     expect(first.filter((s) => both[s.id]?.last === day)).toHaveLength(0);
     expect(first.filter((s) => both[s.id])).toHaveLength(12);
   });
-  it("has no more than half of a Rush be what you got right only yesterday", () => {
+  it("has no more than a third of a Rush be what you got right only yesterday", () => {
     const short = storiesOf(BUILT_IN).filter((s): s is Claim => s.kind === "claim" && s.say.length <= 82 && inSeason(s, 4));
     const day = "2027-04-10";
     const had = (from: number, to: number, last: string, ok = 1): Record<string, Met> => Object.fromEntries(short.slice(from, to).map((s) => [s.id, { n: 1, ok, last }]));
     const rush = (met: Record<string, Met>) => rushClaims(BUILT_IN, { met, month: 4, day, rand: seeded(7) }).slice(0, 16).filter((s) => met[s.id]).length;
-    expect(rush(had(0, 30, "2027-04-09"))).toBe(8);
-    expect(rush(had(0, 30, "2027-04-08"))).toBe(8);
+    expect(rush(had(0, 30, "2027-04-09"))).toBe(6);
+    expect(rush(had(0, 30, "2027-04-08"))).toBe(6);
     // From a few days ago on it's three in four again, and so it is for the ones that fooled you.
     expect(rush(had(0, 30, "2027-04-07"))).toBe(12);
     expect(rush(had(0, 30, "2027-04-09", 0))).toBe(12);
     // The ones from longest ago come first, and yesterday's after them.
-    expect(rush({ ...had(0, 6, "2027-04-01"), ...had(6, 30, "2027-04-09") })).toBe(10);
+    expect(rush({ ...had(0, 6, "2027-04-01"), ...had(6, 30, "2027-04-09") })).toBe(9);
+  });
+  it("tells no joke in a Rush that you've heard in the last two weeks, while there are others", () => {
+    const short = storiesOf(BUILT_IN).filter((s): s is Claim => s.kind === "claim" && s.say.length <= 82 && inSeason(s, 4));
+    const day = "2027-04-10";
+    // Told once, twice, or three times, all a week ago; and the last of them long ago.
+    const met: Record<string, Met> = Object.fromEntries(short.slice(0, 60).map((s, i) => [s.id, { n: 1 + (i % 3), ok: 1, last: i < 45 ? "2027-04-02" : "2027-02-01" }]));
+    const list = rushClaims(BUILT_IN, { met, month: 4, day, rand: seeded(7) }).slice(0, 24);
+    for (const s of list) {
+      const m = met[s.id];
+      if (!m || m.last < "2027-03-01") continue;
+      // The second time it's the other punch line, and the third its other telling's, where it has one.
+      const own = storyOf(BUILT_IN, s.id) as Claim;
+      expect(m.n, s.id).toBeLessThan(3);
+      if (m.n === 2) expect([Boolean(s.flipped), s.punch], s.id).toEqual([true, own.flip!.punch]);
+      else expect(s.punch, s.id).toBe(own.back);
+    }
+    // (Give or take the few that are moved so there's no long run of one answer.)
+    expect(list.filter((s) => met[s.id]).length).toBeGreaterThan(16);
   });
   it("tells about half of a Rush's stories you've met the other way around, and never one that's new to you", () => {
     const met: Record<string, Met> = Object.fromEntries(BUILT_IN.claims.slice(0, 80).map((s) => [s.id, { n: 1, ok: 1, last: "2027-01-10" }]));
@@ -1237,15 +1270,15 @@ describe("what's said as a stop is answered", () => {
     }
   });
   it("goes on from there the next time the app starts, so what Oo said yesterday isn't said today", () => {
-    const n = LINES.caught.length;
-    const yesterday = many(n - 3, () => nextOf("caught"));
+    const n = LINES.right.length;
+    const yesterday = many(n - 3, () => nextOf("right"));
     const kept = readProgress(JSON.stringify({ ...EMPTY, said: turnsSoFar() })).said;
-    many(5, () => nextOf("caught"));
+    many(5, () => nextOf("right"));
     takeTurnsFrom(kept);
-    const today = many(3, () => nextOf("caught"));
+    const today = many(3, () => nextOf("right"));
     expect(new Set([...yesterday, ...today]).size).toBe(n);
     // Anything broken is left out.
-    expect(readProgress(JSON.stringify({ ...EMPTY, said: { caught: 4, right: -1, knew: 1.5, nobody: 3, fell: "2" } })).said).toEqual({ caught: 4 });
+    expect(readProgress(JSON.stringify({ ...EMPTY, said: { helped: 4, right: -1, dark: 1.5, nobody: 3, fell: "2" } })).said).toEqual({ helped: 4 });
     expect(readProgress(JSON.stringify({ ...EMPTY, said: null })).said).toEqual({});
   });
   it("keeps the stamps short and in capitals, and the words on one line", () => {
@@ -1254,16 +1287,49 @@ describe("what's said as a stop is answered", () => {
       expect(s).toBe(s.toUpperCase());
       expect(s.length).toBeLessThanOrEqual(12);
     }
-    for (const w of [...LINES.caught, ...LINES.knew, ...LINES.exact, ...LINES.toasted, ...LINES.forgiven, ...LINES.settled]) expect(w.length, w).toBeLessThanOrEqual(25);
+    for (const w of [...LINES.exact, ...LINES.toasted, ...LINES.clean, ...LINES.forgiven, ...LINES.settled]) expect(w.length, w).toBeLessThanOrEqual(25);
     // In Oo's little speech bubble, and beside it on the answer card.
     for (const w of LINES.oath) expect(w.length, w).toBeLessThanOrEqual(20);
     for (const w of [...LINES.called, ...LINES.bluffed, ...LINES.honest, ...LINES.ignored]) expect(w.length, w).toBeLessThanOrEqual(28);
     for (const w of [LINES.liesRight, LINES.liesWrong, LINES.truthsRight, LINES.truthsWrong, LINES.dark, LINES.light].flat()) expect(w.length, w).toBeLessThanOrEqual(28);
     for (const w of Object.values(LINES).flat()) expect(w).not.toMatch(/['"]|viral|scoop/i);
   });
+  it("breaks a line at the end of a sentence, not at a Mr.", () => {
+    expect(inTwo("He was asleep. He’s fine.", 260, 26)).toBe("He was asleep.\nHe’s fine.");
+    expect(inTwo("That’s Mr. Peanut’s monocle.", 200, 26)).not.toContain("\n");
+    expect(inTwo("That’s Mr. Peanut’s monocle.", 200, 26)).toContain("Mr.\u00a0Peanut’s");
+  });
+  it("sets a sentence in lines about as long as each other, on no more of them", () => {
+    const password = unstranded("The password for the Louvre’s security camera server was once “LOUVRE.”");
+    // On one line it has all the room there is; on more, only as much as that many lines take.
+    expect(evenWidth("He was asleep.", 317, 23.5)).toBe(317);
+    // What's held together is never cut in two for it.
+    expect(evenWidth(unstranded("It’s about 4 percent done."), 254, 23.5)).toBeGreaterThan(23.5 * lineWidth("4 percent done.") * 0.95);
+    const wide = evenWidth(password, 317, 23.5);
+    expect(wide).toBeLessThan(317);
+    expect(wide).toBeGreaterThan(317 * 0.6);
+    let [left, evened, longer] = [0, 0, 0];
+    const says = [...BUILT_IN.claims.map((s) => s.say), ...BUILT_IN.claims.map((s) => flipped(s).say)];
+    for (const say of says) {
+      const text = unstranded(say);
+      const size = claimSize(say.length, false);
+      const width = evenWidth(text, 317, size);
+      expect(width).toBeLessThanOrEqual(317);
+      const [was, now] = [linesIn(text, 317 / size), linesIn(text, width / size)];
+      longer += now.length > was.length ? 1 : 0;
+      expect(now.length, say).toBeLessThanOrEqual(was.length + 1);
+      const ragged = (lines: number[]) => Math.min(...lines) < 0.6 * Math.max(...lines);
+      left += ragged(was) ? 1 : 0;
+      evened += ragged(now) ? 1 : 0;
+    }
+    // Left alone, more than two in five have a line much shorter than the others; evened out, one in nine. (Next to none takes a line more for it.)
+    expect(left / says.length).toBeGreaterThan(0.4);
+    expect(evened / says.length).toBeLessThan(0.12);
+    expect(longer / says.length).toBeLessThan(0.04);
+  });
   it("holds the points to the last of the words, unless they'd be cut in two for it", () => {
     // Every line it's said in, on a phone of the usual size; and next to Oo on the smallest one, in the largest text.
-    const lines = [LINES.caught, LINES.knew, LINES.exact, LINES.toasted, LINES.forgiven, LINES.settled, LINES.liesRight, LINES.truthsRight].flat().map((s) => unstranded(s));
+    const lines = [LINES.exact, LINES.toasted, LINES.clean, LINES.forgiven, LINES.settled, LINES.liesRight, LINES.truthsRight].flat().map((s) => unstranded(s));
     for (const line of lines) expect(pointsBeside(line, "+1,000", 393 - 40 - 6 - 118, 1), line).toBe(true);
     const small = (line: string, points: string) => pointsBeside(unstranded(line), points, 191.3, 1.25);
     expect(small("Do you own a DeLorean?", "+1,000")).toBe(false);

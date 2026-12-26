@@ -677,7 +677,8 @@ export async function iphone({ bundle, size = "393x852", insets, text = 1, wider
     const nth = ++rests;
     later(() => {
       if (nth !== rests || down.size) return;
-      const spots = restable().filter(({ by }) => !by.props.accessibilityLabel && !/button/.test(by.props.accessibilityRole ?? ""));
+      // (Nor on Oo, which a tap on the title screen opens the looks of: it's a page that's rested on, not a small thing.)
+      const spots = restable().filter(({ by }) => !by.props.accessibilityLabel && !/button/.test(by.props.accessibilityRole ?? "") && by.frame.width * by.frame.height > 40_000);
       if (!spots.length) return;
       const { x, y } = spots[(nth * 7) % spots.length];
       finger.down([{ x, y }]);
@@ -711,7 +712,15 @@ export async function iphone({ bundle, size = "393x852", insets, text = 1, wider
     },
     up: () => {
       const ids = [...down.keys()];
-      const under = [...down.values()].map(({ node: n }) => textOf(n) || n.props.accessibilityLabel || n.name).join(", ");
+      // (What says nothing itself is named by what it was in.)
+      const under = [...down.values()]
+        .map(({ node: n, x, y }) => {
+          const told = (m) => m && (textOf(m) || m.props.accessibilityLabel || m.props.testID);
+          let in_ = n;
+          while (in_ && !told(in_)) in_ = in_.up ?? in_.parent;
+          return `${n === in_ ? "" : `${n.name} at ${Math.round(x)}, ${Math.round(y)} in `}${String(told(in_) ?? "nothing").slice(0, 80)}`;
+        })
+        .join(", ");
       if (ids.length) touches("topTouchEnd", ids);
       down.clear();
       lifted = clock;

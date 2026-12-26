@@ -164,10 +164,11 @@ export function Band() {
 /** What a dial asks, on its glass at the top: big enough to read at arm's length. */
 export const askStyles = StyleSheet.create({
   kicker: { fontSize: 11, marginBottom: 6 },
-  say: { flex: 1, color: "#ffffff", fontSize: 20, lineHeight: 25.5, fontWeight: "800" },
   hint: { position: "absolute", textAlign: "center", color: N.text2, fontSize: 15, fontWeight: "600" },
 });
 export const HINT_TEXT = Math.min(1.15, MAX_TEXT);
+/** The question's letters, and the room it has beside its emoji. */
+export const askedIn = (l: Layout) => (l.small ? { room: l.cw - 38 - 28 - 12 - 30 * 1.27, size: 18, lead: 23 } : { room: l.cw - 38 - 34 - 12 - 36 * 1.27, size: 20, lead: 25.5 });
 
 const styles = StyleSheet.create({
   pill: { marginTop: 8, borderRadius: 18, borderWidth: 1.4, paddingHorizontal: 16, paddingVertical: 5, backgroundColor: withAlpha("#0b1220", 0.88) },

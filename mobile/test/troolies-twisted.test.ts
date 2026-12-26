@@ -12,7 +12,7 @@ import { LINES } from "../src/lib/troolies/lines";
 import { isTrue } from "../src/lib/troolies/pass";
 import { EMPTY, afterStop, gridOf, readProgress, resumed, withOpen, type Progress } from "../src/lib/troolies/progress";
 import { answerText, askText, dareOf } from "../src/lib/troolies/share";
-import { TRIES, TWISTS, WHEELS, asTwisted, countText, heldOut, heldText, isTwisted, keptAs, leftText, lineOf, lockSize, lockSpots, nearly, reads, rightIn, shownOn, standing, triedSize, triedText, tryFrom, turnedBy, twistFrom, underOf, windows, type Try } from "../src/lib/troolies/twisted";
+import { TRIES, TWISTS, WHEELS, asTwisted, countText, endText, heldOut, heldText, isTwisted, keptAs, leftText, lineOf, lockSize, lockSpots, nearly, reads, rightIn, shownOn, standing, tryText, triedSize, triedText, tryFrom, turnedBy, twistFrom, underOf, windows, type Try } from "../src/lib/troolies/twisted";
 import { TOPIC_IDS } from "../src/lib/troolies/tricks";
 import type { Claim, Story, Twisted } from "../src/lib/troolies/types";
 
@@ -342,7 +342,8 @@ describe("the lock on the screen", () => {
 
   it("has something to say each time that fits", () => {
     for (const s of [...LINES.untwisted, ...LINES.jammed]) expect(s.length, s).toBeLessThanOrEqual(13);
-    for (const s of [...LINES.atOnce, ...LINES.turnByTurn, ...LINES.retold]) expect(s.length, s).toBeLessThanOrEqual(25);
+    expect([1, 2, 3].map(tryText)).toEqual(["First try.", "On the second try.", "On the third try."]);
+    expect([0, 1, 2].map(endText)).toEqual(["None right, in the end.", "1 of 3 right, in the end.", "2 of 3 right, in the end."]);
     for (const s of [...LINES.untwistedOo, ...LINES.jammedOo]) expect(s.length, s).toBeLessThanOrEqual(28);
     // Over the lock, on the narrowest iPhone.
     for (const s of LINES.unheard) expect(lineSize(s, 292, 14.5, 11), s).toBeGreaterThanOrEqual(14);

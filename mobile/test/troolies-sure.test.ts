@@ -152,6 +152,5 @@ describe("“You sure?”", () => {
       for (const s of LINES[`${kind}Oo`]) expect(s.length, s).toBeLessThanOrEqual(28);
     }
     for (const s of [...LINES.doubt, ...LINES.doubtStar]) expect(s.length, s).toBeLessThanOrEqual(16);
-    for (const s of [...LINES.firm, ...LINES.turned]) expect(s.length, s).toBeLessThanOrEqual(25);
   });
 });

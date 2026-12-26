@@ -98,8 +98,10 @@ export function heldOut(wheels: readonly Wheel[], { tries }: Pick<Standing, "tri
   return wrong.length === 1 ? (wrong[0]!.slip ?? null) : null;
 }
 
-/** What its answer card says of that, when it held out to the end. */
+/** What its answer card says of that, when it held out to the end; of how many tries it took; and of how it stood at the last one. */
 export const heldText = (slip: Slip): string => SLIPS[slip].nobody;
+export const tryText = (nth: number): string => ["First try.", "On the second try.", "On the third try."][nth - 1]!;
+export const endText = (right: number): string => (right ? `${right} of ${WHEELS} right, in the end.` : "None right, in the end.");
 
 /** The ridges at a wheel's ends keep this clear of its words (in letters' heights). */
 const RIDGE = 0.28;

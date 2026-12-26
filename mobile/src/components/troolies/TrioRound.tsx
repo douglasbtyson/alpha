@@ -6,11 +6,11 @@ import { SCORE, type Outcome } from "../../lib/troolies/game";
 import { lineWidth, linesAt, trioTops } from "../../lib/troolies/layout";
 import { nextOf } from "../../lib/troolies/lines";
 import { fitted } from "../../lib/troolies/looks";
-import { unstranded } from "../../lib/troolies/quotes";
 import type { Trio } from "../../lib/troolies/types";
 import { Beams } from "./Beams";
 import { Bubble } from "./Bubble";
 import { Burst } from "./Burst";
+import { Even } from "./Even";
 import { feel } from "./feel";
 import { Pane } from "./Glass";
 import { useMoveOn } from "./hand";
@@ -79,7 +79,7 @@ export function TrioRound({
   const orbX = l.left + 18 + 18 + orbSize / 2;
   const eyes = { x: l.cx - ooWidth(eye) / 2 + eye / 2, y: ooY + eye / 2, apart: eye * OO_SHAPE.apart };
 
-  const [lines] = useState(() => ({ popped: nextOf("popped"), missed: nextOf("missed"), caught: nextOf("caught") }));
+  const [lines] = useState(() => ({ popped: nextOf("popped"), missed: nextOf("missed") }));
   const fire = (i: number) => {
     if (shot !== null) return;
     setShot(i);
@@ -120,7 +120,6 @@ export function TrioRound({
         stamp={ok ? lines.popped : lines.missed}
         ok={ok}
         you={ok ? undefined : "You popped a true one."}
-        word={ok ? lines.caught : undefined}
         points={out.points}
         about={{ text: story.says[lie]!.text, troo: false, ours: story.ours }}
         trick={story.trick}
@@ -129,7 +128,7 @@ export function TrioRound({
         onNext={onDone}
         // (Popped a true one: that one is what they want to know about.)
         extra={mine ? (size) => <Mine text={mine.text} note={mine.note} size={size} /> : undefined}
-        more={{ title: mine ? "The other one" : "The other two", body: (size) => <Truths story={story} but={mine ? shot : null} size={size} /> }}
+        more={{ title: mine ? "The other troo one" : "The two troo ones", body: (size) => <Truths story={story} but={mine ? shot : null} size={size} /> }}
       />
     );
   }
@@ -274,9 +273,9 @@ function Capsule({ i, text, color, top, left, width, height, orb, still, small, 
               </Text>
             ) : null}
           </View>
-          <Text maxFontSizeMultiplier={grows} numberOfLines={4} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.say, small ? { fontSize: 16, lineHeight: 21 } : null]}>
-            {unstranded(text)}
-          </Text>
+          <Even room={width - 38 - orb - 14} size={small ? 16 : 17.5} lead={small ? 21 : 23} grows={grows} numberOfLines={4} adjustsFontSizeToFit minimumFontScale={0.8} style={styles.say}>
+            {text}
+          </Even>
         </View>
         {tag ? (
           <Animated.View style={[styles.tag, { backgroundColor: mix("#0b1220", glass, 0.18), borderColor: glass, opacity: end, transform: [{ scale: from01(end, 1.8, 1) }] }]}>
@@ -297,7 +296,7 @@ const styles = StyleSheet.create({
   setup: { position: "absolute", color: N.text, lineHeight: 22, fontWeight: "600", textAlign: "center" },
   how: { color: mix(N.hue.violet, "#ffffff", 0.3), fontSize: 11.5, marginBottom: 3 },
   row: { ...StyleSheet.absoluteFill, flexDirection: "row", alignItems: "center", gap: 14 },
-  say: { flex: 1, color: "#ffffff", fontSize: 17.5, lineHeight: 23, fontWeight: "700" },
+  say: { flex: 1, fontWeight: "700" },
   mark: { ...StyleSheet.absoluteFill, textAlign: "center", color: "#06121a", fontWeight: "900" },
   tag: { position: "absolute", right: 14, top: -10, borderWidth: 1.4, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 3 },
 });
