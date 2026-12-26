@@ -32,7 +32,9 @@ describe("which joke a story ends on", () => {
       expect([jokeOf(t), jokeOf(toldAgain(t)), toldAgain(t).punch], t.id).toEqual(["own", "back", t.says[lie]!.quip]);
       expect([0, 1, 2].map((at) => jokeOf(asSaid(t, at)!)), t.id).toEqual([0, 1, 2].map((at) => (at === lie ? "back" : null)));
     }
-    for (const s of [BUILT_IN.warps[0]!, BUILT_IN.guesses[0]!, BUILT_IN.eggs[0]!, BUILT_IN.bosses[0]!]) expect(jokeOf(s)).toBeNull();
+    // A Time Warp, a Ballpark and a Chicken or Egg have two, and a Big One comes back as a second round.
+    for (const s of [...BUILT_IN.warps, ...BUILT_IN.guesses, ...BUILT_IN.eggs]) expect([jokeOf(s), jokeOf(toldAgain<Story>(s)), toldAgain<Story>(s).punch], s.id).toEqual(["own", "back", s.back]);
+    for (const s of BUILT_IN.bosses) expect(jokeOf(s), s.id).toBeNull();
   });
 
   it("is the one you haven't heard for longest", () => {

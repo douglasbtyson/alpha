@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EGG_FOR, planetOf, routeOf, stopsOf } from "../src/lib/troolies/days";
 import { BUILT_IN, storiesOf, storyOf } from "../src/lib/troolies/deck";
 import { capital, gapOf, onPlates, platesOn, sidesOf, toldBy } from "../src/lib/troolies/eggs";
-import { AHEAD, EGGS_APART, EGGS_FROM, FIB_FROM, FIRST_DAY, comingUp, dailyFlight, dayAfter, daysBetween, firstFlight, freeFlight, gently, inPlayOrder, inSeason, justTold, known, monthOf, spoils, steered, thingsIn, type Met } from "../src/lib/troolies/flight";
+import { AHEAD, EGGS_APART, EGGS_FROM, FIB_FROM, FIRST_DAY, comingUp, dailyFlight, dayAfter, daysBetween, firstFlight, freeFlight, gently, inPlayOrder, inSeason, justTold, known, monthOf, punched, spoils, steered, thingsIn, type Met } from "../src/lib/troolies/flight";
 import { SCORE, answer, canAsk, canStar, lockIn, startRun } from "../src/lib/troolies/game";
 import { EMPTY, afterStop, gridOf, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
 import { answerText, askText, dareOf } from "../src/lib/troolies/share";
@@ -212,8 +212,10 @@ describe("a Chicken or Egg on a flight", () => {
   });
   it("is kept once met", () => {
     const p = afterStop(EMPTY, cats, true, "2027-01-05");
-    expect(p.met[cats.id]).toEqual({ n: 1, ok: 1, last: "2027-01-05" });
+    expect(p.met[cats.id]).toEqual({ n: 1, ok: 1, last: "2027-01-05", jokes: { own: "2027-01-05" } });
     expect(readProgress(JSON.stringify(p)).met[cats.id]).toEqual(p.met[cats.id]);
+    // It comes back with its other joke.
+    expect(punched(cats, p.met, "2027-04-05").punch).toBe(cats.back);
   });
 });
 

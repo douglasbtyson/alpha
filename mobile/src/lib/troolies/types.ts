@@ -27,6 +27,8 @@ interface Told {
   wide?: number;
   /** The bold line once it's revealed: a small surprise. */
   punch: string;
+  /** Another one, for when it comes back: a story never ends on a joke you've just heard (`toldAgain`, deck.ts; `punched`, flight.ts). A Pop the Lie's is the joke its lie has as a card in a Rush, and a Big One comes back as a second round with one of its own. One from this week's news has none. */
+  back?: string;
   /** The true story, in a sentence or two. */
   story: string;
   source: Source;
@@ -62,8 +64,6 @@ export interface Claim extends Told {
   fib?: { say: string; punch?: string; bend?: string; same?: readonly (readonly string[])[] };
   /** One that isn't a Fix the Fib may have a sentence like that `bend` too, for Pass the Lie, which goes through seven a game, and for a Twisted: otherwise the day's flights have it as the Troo or Lie it is. */
   bend?: { say: string; punch?: string; same?: readonly (readonly string[])[] };
-  /** Another punch line, for when it comes back: a story never ends on a joke you've just heard (`toldAgain`, deck.ts; `punched`, flight.ts). */
-  back?: string;
 }
 
 /** What nobody checks when a lie gets by Oo: where, when, how many, how much, who, or some other small thing. */

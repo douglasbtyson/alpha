@@ -113,15 +113,16 @@ describe("a twisted story", () => {
 
   it("has a punch line you haven't heard yet, that fits", () => {
     const had = new Set(BUILT_IN.claims.flatMap((s) => [s.punch, s.flip?.punch, s.fib?.punch, s.bend?.punch]));
-    const others = new Set([...BUILT_IN.trios, ...BUILT_IN.warps, ...BUILT_IN.guesses, ...BUILT_IN.eggs].map((s) => s.punch).concat(BUILT_IN.bosses.flatMap((s) => [s.punch, s.again?.punch ?? "", s.tale?.punch ?? ""])));
-    const lines = BUILT_IN.claims.map((s) => s.back!);
-    for (const s of BUILT_IN.claims) {
+    const others = new Set([...BUILT_IN.trios, ...BUILT_IN.warps, ...BUILT_IN.guesses, ...BUILT_IN.eggs].map((s) => s.punch).concat(BUILT_IN.trios.flatMap((s) => s.says.map((x) => x.quip!)), BUILT_IN.bosses.flatMap((s) => [s.punch, s.again?.punch ?? "", s.tale?.punch ?? ""])));
+    const all = [...BUILT_IN.claims, ...BUILT_IN.warps, ...BUILT_IN.guesses, ...BUILT_IN.eggs];
+    const lines = all.map((s) => s.back!);
+    for (const s of all) {
       expect(s.back, s.id).toBeDefined();
       // (Its own the first time you're told it, any way at all, and this one the time after that.)
-      for (const t of [s, flipped(s), asBend(s), asTwisted(s, 0), asFib(s), asPost(s)]) {
+      for (const t of s.kind === "claim" ? [s, flipped(s), asBend(s), asTwisted(s, 0), asFib(s), asPost(s)] : [s]) {
         if (!t) continue;
         expect(t.punch, s.id).not.toBe(s.back);
-        expect(toldAgain(t), s.id).toEqual({ ...t, punch: s.back });
+        expect(toldAgain<Story>(t), s.id).toEqual({ ...t, punch: s.back });
       }
       expect(s.back!.length, s.back).toBeLessThanOrEqual(48);
       expect(s.back, s.id).not.toMatch(/['"]|—| {2}|\bviral|\bscoop/i);
@@ -168,7 +169,7 @@ describe("a twisted story", () => {
     expect([1, 2, 3].map((n) => at(n, "2027-01-02"))).toEqual([s.back, own, s.back]);
     // Once it has been answered it's still told as it was.
     expect([1, 2, 3].map((n) => at(n, "2027-01-20"))).toEqual([own, s.back, own]);
-    for (const x of [...BUILT_IN.bosses, ...BUILT_IN.warps, ...BUILT_IN.guesses, ...BUILT_IN.eggs]) expect(toldAgain(x)).toBe(x);
+    for (const x of BUILT_IN.bosses) expect(toldAgain(x)).toBe(x);
   });
 
   it("goes by a name of its own, with how its wheels stood", () => {

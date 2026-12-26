@@ -54,8 +54,8 @@ export function flipped(s: Claim): Claim {
   return { ...rest, say, punch, troo: !s.troo, ...(sounds === undefined ? {} : { sounds }), ...(!s.troo ? {} : trick ? { trick } : { ours: true }), flipped: s };
 }
 
-/** The other punch line of a Troo or Lie's story, told any way at all; and of a Pop the Lie, the joke its lie has as a card in a Rush. (A story from this week's news has none, nor has any other kind.) */
-const backOf = (s: Story): string | undefined => (s.kind === "claim" ? s.back : s.kind === "trio" ? s.says.find((x) => x.lie)?.quip : s.kind === "fib" || s.kind === "bend" || s.kind === "fishy" || s.kind === "twisted" ? s.of.back : undefined);
+/** A story's other punch line, told any way at all; of a Pop the Lie, the joke its lie has as a card in a Rush. (A Big One and its tale have none, nor has a story from this week's news.) */
+const backOf = (s: Story): string | undefined => (s.kind === "trio" ? s.says.find((x) => x.lie)?.quip : s.kind === "fib" || s.kind === "bend" || s.kind === "fishy" || s.kind === "twisted" ? s.of.back : s.back);
 
 /** A story for somebody who has heard it before: with another punch line, if it has one. */
 export function toldAgain<T extends Story>(s: T): T {

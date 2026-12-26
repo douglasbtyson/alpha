@@ -759,10 +759,10 @@ round, so their questions last twice as long), claims and trios after seven, pai
 fourteen or more. For somebody who flies every day, one stop in five has been told before in week five, half of them in week eight, and three
 in four in week ten. Free Flights and Rush use them up sooner. More big ones are what would make it last longest.
 
-**A story that comes back has another punch line** (`back` on every Troo or Lie; `toldAgain` in `deck.ts`, `punched` in `flight.ts`): "SPF Hippo. No bottle
+**A story that comes back has another punch line** (`back`, on every one but the Big Ones, which have a second round, and Pop the Lie; `toldAgain` in `deck.ts`, `punched` in `flight.ts`): "SPF Hippo. No bottle
 needed." the first time, "Don't lend a hippo your towel." the second. Whichever way it's told, on a day's flight, in a Rush, or as a
-Fix the Fib, a post, or a Twisted. So a rematch is one more joke, and not the one you know. Each is made only of what its story says, 48 letters
-at most, and different from every other in the deck; it has to follow the story told either way around. **From then on it's always the joke you haven't
+Fix the Fib, a post, or a Twisted; and on the dials and the pairs, which come back soonest in a Payback. So a rematch is one more joke, and not the one you know. Each is made only of what its story says, 48 letters
+at most, and different from every other in the deck; a Troo or Lie's has to follow the story told either way around. **From then on it's always the joke you haven't
 heard for longest**: the day you last heard each is kept (`jokes` on `Met`, `jokeOf` in `deck.ts`), wherever that was, at the table or beside a lie in the hunt too, and
 118 of the 201 have a third, for when they're told the other way around. A Pop the Lie comes back with the joke its lie has as a card in a Rush. So somebody who flies and plays a Rush of 25 every single day hears
 one again within two weeks about once a month. (It used to count tellings, and by the fourth week that was eleven a day.)
@@ -916,9 +916,9 @@ two claims on one topic.
 | …with a sentence to bend | `bend.say`, or `fib.bend`: exactly three bits in brackets. Two odd ones, `[a joke\|what's so\|Oo's comeback\|a lie somebody might believe]`, and a dull one, `[a lie\|what's so\|map: Oo's line\|a third choice]` (or `date`, `number`, `price`, `name`, `detail`). Every lie false beyond arguing (18), Oo's lines (36); a fifth part is what it says on the lock where its comeback would give another bit away |
 | …that's a Smells Fishy too | a post in `posts.json`, by the claim's `id`: three bits that give it away, a "~" in every account's name, a hyphen in every link's ending |
 | Pop the Lie (`trios`) | `title` (30); three `says` (72), one of them the `lie`, the other two with a `note` (60); on each of the three its Rush card: an `icon`, one emoji of what it says, and a `quip` (48), its joke, for somebody who sees nothing but that sentence and its answer (the lie's is also what the Pop the Lie ends on when it comes back, so the `story` has to follow either); and `alone` (82), the sentence by itself, where it leans on the title ("It's the only planet with rings"); `trick`; `setup` (44) unless everybody knows what it's about |
-| Time Warp (`warps`) | `say` (90), without the year; `year`; `from` and `to`, 15 to 130 years apart; `of` when another story tells it too |
-| Ballpark (`guesses`) | `say` (90); `n` and its `unit`; `from` and `to`; `pile`, what's being counted; `of` when another story tells it too |
-| Chicken or Egg (`eggs`) | `first` and `then`, each with an `emoji`, a `name` (42), the `year`, the story it's from (`of`), and its `source` |
+| Time Warp (`warps`) | `say` (90), without the year; `year`; `from` and `to`, 15 to 130 years apart; `of` when another story tells it too; and `back`, its second punch line (48), which its `story` has to follow as well: watch what an "It" or a "He" at its start points to |
+| Ballpark (`guesses`) | `say` (90); `n` and its `unit`; `from` and `to`; `pile`, what's being counted; `of` when another story tells it too; and `back` (48) |
+| Chicken or Egg (`eggs`) | `first` and `then`, each with an `emoji`, a `name` (42), the `year`, and the story it's from (`of`), which has the page that settles it; and `back` (48) |
 | The Big One (`bosses`) | `title` (30); `intro` (130); three `steps`, each an `ask` (90) that isn't yes or no, three `options` (34; the first has the most room, so the longest or nearly), which is `right` (0 to 2), and a `because` (130); `dare`, its best question for a friend (150); `won` (42); `story` (260); `adds` (170), what the end card tells in its place when the story only tells the three answers over; `again`, a second round of the same; and `tale`, for the campfire (see Tall Tale). The last question is the hardest |
 
 **The first weeks were put in order by a search**, before anyone had flown them: from December 26, 2026 on, three
@@ -1218,5 +1218,5 @@ Ideas, the ones likely to add the most fun first:
 - **Dare a friend**: a link that opens the same flight, with your score to beat.
 - **Harder for someone who never misses**: only on free flights and in Rush, or the day's flight wouldn't be the same for
   everybody. Not by picking what sounds least like its answer: then the opposite of how it sounds is always right.
-- **You've been**: everything Oo has called you, week by week, as a collection to fill (it's kept: `weeks.been`).
+- **You've been**: a place to see everybody you've been at any time, as a collection of 26 to fill. Now they only stand in a row at the end of a week (`weeks.been`).
 - **Your sky in the app's sky**: the stories you've uncovered shining among the stars behind HQ and the reviews.
