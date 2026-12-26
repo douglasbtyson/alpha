@@ -108,6 +108,12 @@ right. The answer card has the whole sentence across its picture, the fib struck
   each of the four places about equally often, never in the same one two days in a row, and nothing about how long or
   how odd a bit is says which it is, nor whether it's a number (for a while a number was never the lie, and a player
   who noticed had one suspect fewer every day); the tests hold the deck to that.
+- **Leave the odd bit true, and bend the plain one next to it.** Two readers who were told only how the quiz goes found the
+  lie at the first tap in 26 and 18 of the 43 (guessing would find 11), and 14 of them both did: "$878 for a Cheeto", "tasted
+  like pizza", "for ten minutes". Where the lie stood in for the one odd thing in the sentence, it was the one thing in it that
+  wasn't odd. So 12 of those now go: a shuttle bus in Hawaii that means "knowledge" (it means "quick"); a man who rigged a
+  controller to drive his electric scooter, "and wound up in control of thousands of others" (that part's so; it was his robot
+  vacuum). And two that were a modest number now overshoot (nine weeks, ten days). Two new readers found 20 and 13.
 
 **Your Turn to Lie is Fix the Fib turned around** (`bend.ts`, `BendRound.tsx`). Oo has lied all flight; now you get to.
 "In **Gainesville**, Georgia, it's illegal to eat **fried chicken** with **a fork**": one lie has to get past Oo, who
