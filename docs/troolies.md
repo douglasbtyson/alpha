@@ -18,7 +18,8 @@ own name, as Settings comes back around it (`FLY`, `wayOut`, `outAt` in `lib/tro
 
 **Oo**, the two overlapping rings of the troonooz logo, is alive here: a pair of goggles that looks at
 whatever you're doing, blinks, widens at a surprise, shoots lies down with its eye beams, and winks when
-you're right, and the wink is the logo's check. Oo is also the double O in the title. Poke it.
+you're right, and the wink is the logo's check. Oo is also the double O in the title. Poke it: whatever it has on, it
+does something silly with.
 
 **The three spheres** at the top are your shields and your rating. A miss puts one out; three right in
 a row lights one again. With all three out you fly on by Oo's headlights, in the dark, until three in a row
@@ -120,6 +121,9 @@ then it says out loud whether it fell for it: "OO BOUGHT IT" in gold, or "OO'S N
   has what nobody checks first: `[Savannah|Gainesville|map: I'm still paying the fine.]`, one of `SLIPS`). A flight
   keeps it as `chicken-fork-law^`. A new `fib` needs its `bend` too, and behind each of the two odd lies a plain one for Pass the
   Lie (`[your mouth|a fork|Good thing I don't have one.|your hands]`).
+- **45 other stories have a sentence like that too, for Pass the Lie alone** (a `bend` of their own in `deck.json`: its `say`,
+  and a punch line and other words for what's so where they're needed). That round goes through seven a game, and on a
+  flight those stories stay the Troo or Lies they are.
 - **What a plain lie needs**, going by the one who checked all 129: it's false beyond arguing (killer whales *are* dolphins; whatever
   circles the Sun *is* a satellite); nothing else in the sentence rules it out (no nephew of a man born in 1790 made it to 2025, and a film doesn't win
   an Emmy); it reads right in its place; it's unkind to nobody; and it isn't always the tamer or the earlier one of the two, or that's what people learn.
@@ -542,8 +546,8 @@ iPhone (`LONGEST`, `WIDEST`); and the glass the finder looks at is as tall as wh
 taken for a lie (`isTrue`), also when it's only spelled another way ("Haagen Dazs", "10" for "ten") or called something else ("bus" for "shuttle
 bus": the bend's `same`, a list for each of its bits).
 
-The sentences are the 43 of Fix the Fib and Your Turn to Lie: none you've heard at a table lately, and none a flight has coming up
-(`dealPass`). What was told is in My Sky afterward, neither right nor wrong; your points and your streak stay as they are. Left with
+There are 88 sentences, enough for a dozen games: the 43 of Fix the Fib and Your Turn to Lie, and 45 written for this round.
+None you've heard at a table lately is dealt, and none a flight has coming up (`dealPass`). What was told is in My Sky afterward, neither right nor wrong; your points and your streak stay as they are. Left with
 the ✕, it goes on where it was, from behind a cover, so nobody sees the other one's lie.
 
 ## Face-Off
@@ -607,14 +611,18 @@ those days.
   earned.
 - **Oo's Looks**, the page where you pick one, opens from the pill at the title screen's top right or
   from Oo itself; ones not earned yet are dark shapes with how to earn them.
+- **Each has a little act** (`antics.ts`; `Poke.tsx` plays it): poke Oo and it honks its clown nose, takes off under its
+  propeller hat, does a barrel roll in its pilot's cap or goes once around its own rings, with two lines to say by turns
+  ("Liftoff!", "Please remain seated."). It does it by itself, without a word, as you put one on, as one is won on an answer
+  card, and one after the other on the landing. (The page was the dullest of all to someone in their third week: 5 out of 10.)
 - **To add one**: its line in `looks.ts` (what it takes, and how far it reaches above Oo, so there's room
-  for it on every screen), and its drawing in `Wear.tsx`, made of plain rounded shapes. What was already
-  done counts the day it's added.
+  for it on every screen), its drawing in `Wear.tsx`, made of plain rounded shapes, and its act in `antics.ts`. What was
+  already done counts the day it's added.
 
 ## The stories
 
 460 come with the app, in `mobile/src/lib/troolies/deck.json`, so the game works offline, at once, and
-at no cost: 201 claims (106 troo, 95 lies; 43 of them also a Fix the Fib and a Your Turn to Lie, 32 others also a Smells Fishy), 52 trios, 80 warps (40 of them made of a year one of the others tells), 48 guesses (Ballpark),
+at no cost: 201 claims (106 troo, 95 lies; 43 of them also a Fix the Fib and a Your Turn to Lie, 45 others also a sentence for Pass the Lie, 32 others also a Smells Fishy), 52 trios, 80 warps (40 of them made of a year one of the others tells), 48 guesses (Ballpark),
 31 big ones (30 of them also a Tall Tale), and 48 pairs (Chicken or Egg) made of years the others tell too. About a third of them are about things that
 went around in 2024, 2025 and 2026.
 
@@ -655,7 +663,10 @@ wasn't told picked the same lie in every one) and the 93 questions of The Big On
 (the same answer every time); seven of those were then reworded, only to be clearer, and that wording had no
 check of its own. No check contradicted an answer; a few, mostly odd news from late 2026, came back as "can't tell". **The checks went by what the searches showed
 of each page, and by what the checkers knew: the pages themselves couldn't be opened from the session
-that wrote them.** The 48 pairs of Chicken or Egg use only years from those stories, and three judges who weren't told
+that wrote them.** The 45 sentences made for Pass the Lie alone say only what their stories' checked texts say. Someone
+with those texts went through them for words that promise too much and for lies that might be true after all, and had
+25 notes ("a bed that holds 441 pounds can also hold 220, so that's no lie"); all were taken in, and the new wording had
+no check of its own. The 48 pairs of Chicken or Egg use only years from those stories, and three judges who weren't told
 put every pair in the same order; 13 names were then made clearer, with no check of their own. Ballpark's 48 numbers come from the same checked stories and the notes made then.
 If someone reports a story as wrong, open its page first.
 
@@ -885,7 +896,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `layout.ts` | Where everything goes on a screen: the whole of an iPhone's, and on an iPad a page as wide as a phone and as tall as the largest one (`PAGE`), in the middle of the sky |
 | `panel.ts`, `useOpen.ts` | Whether the game is open, from anywhere in the app: `openTroolies()`, `closeTroolies()`, `trooliesOpen()` |
 | `snag.ts` | What happens when something in the game fails |
-| `looks.ts` | What Oo can wear, and what earns it |
+| `looks.ts`, `antics.ts` | What Oo can wear, and what earns it; and the act it does with each |
 | `lines.ts`, `landings.ts`, `taglines.ts` | What's stamped and said after an answer; what's said as you land; the small joke under the title, a new one each visit (a day's first says how the day got its name) |
 | `share.ts`, `quotes.ts` | What's shared; typeset quotes |
 

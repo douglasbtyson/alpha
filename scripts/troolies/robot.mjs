@@ -48,9 +48,9 @@ const fibs = deck.claims
   });
 // The bits of each Your Turn to Lie, and which one gets by.
 const bends = deck.claims
-  .filter((s) => s.fib?.bend)
+  .filter((s) => s.fib?.bend || s.bend)
   .map((s) => {
-    const bits = s.fib.bend.match(/\[[^\]]*\]/g).map((x) => x.slice(1, -1).split("|"));
+    const bits = (s.fib?.bend ?? s.bend.say).match(/\[[^\]]*\]/g).map((x) => x.slice(1, -1).split("|"));
     return { ...s, bits: bits.map(([_lie, so]) => so), by: bits.findIndex(([_lie, _so, said]) => /^[a-z]+: /.test(said)) };
   });
 // Each Tall Tale's lines, as they're told when they're so and when they're not.

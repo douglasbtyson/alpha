@@ -10,6 +10,7 @@ import { Pane } from "./Glass";
 import { GOLD, MAX_TEXT, N, NAVY, sciFi } from "./look";
 import { bounce, from01, useArrive } from "./motion";
 import { Oo, ooWidth, upOf } from "./Oo";
+import { Acting } from "./Poke";
 
 /** How far along a look is, a dot for each one caught; past seven, in numbers. */
 export function Dots({ have, goal, size = 7, color = GOLD }: { have: number; goal: number; size?: number; color?: string }) {
@@ -44,7 +45,10 @@ export function NewLookPlate({ id, l, top, still }: { id: LookId; l: Layout; top
   );
 }
 
-/** Oo's new looks, once a flight or a Rush is over: each one on, and its name; one by itself with what Oo has to say about it, several side by side. `first`: the first ever, which is also when Oo is introduced. */
+/** When the first of them does its act, once they're up, and how long after it the next one does (ms). */
+const PARADE = { from: 700, each: 900 };
+
+/** Oo's new looks, once a flight or a Rush is over: each one on, doing its act, and its name; one by itself with what Oo has to say about it, several side by side. `first`: the first ever, which is also when Oo is introduced. */
 export function NewLooks({ looks, first = false, worn = false, still, delay = 0, onAll }: { looks: readonly LookId[]; first?: boolean; /** Oo has it on right above this, so one by itself has no picture. */ worn?: boolean; still: boolean; delay?: number; onAll?(): void }) {
   const loaded = useSciFi();
   const v = useArrive(still, delay, 620, true);
@@ -79,11 +83,13 @@ export function NewLooks({ looks, first = false, worn = false, still, delay = 0,
             ) : null}
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-evenly", rowGap: 6, marginTop: 10 }}>
-            {looks.map((id) =>
+            {looks.map((id, i) =>
               several ? (
                 <View key={id} style={{ width: "33%", alignItems: "center" }}>
                   <View style={{ paddingTop: over, paddingBottom: 11 }}>
-                    <Oo size={eye} still={still} wear={id} />
+                    <Acting id={id} size={eye} still={still} after={delay + PARADE.from + i * PARADE.each}>
+                      <Oo size={eye} still={still} wear={id} />
+                    </Acting>
                   </View>
                   <Text maxFontSizeMultiplier={1.15} numberOfLines={2} style={{ color: "#ffffff", fontSize: 14, lineHeight: 18, fontWeight: "800", textAlign: "center" }}>
                     {lookOf(id).name}
@@ -99,7 +105,9 @@ export function NewLooks({ looks, first = false, worn = false, still, delay = 0,
                 <View key={id} style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 20 }}>
                   {worn ? null : (
                     <View style={{ width: ooWidth(eye), marginLeft: 10, paddingTop: over, paddingBottom: 8 }}>
-                      <Oo size={eye} still={still} wear={id} />
+                      <Acting id={id} size={eye} still={still} after={delay + PARADE.from}>
+                        <Oo size={eye} still={still} wear={id} />
+                      </Acting>
                     </View>
                   )}
                   <View style={{ flex: 1 }}>

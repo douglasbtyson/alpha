@@ -8,7 +8,7 @@
  * theirs. The further ahead that one is, the more tries they have to catch it. The sentences are the ones
  * of Fix the Fib and Your Turn to Lie. No React Native imports, so it is unit-tested.
  */
-import { SLIPS, asBend } from "./bend";
+import { SLIPS, asBend, hasBend } from "./bend";
 import { inPlayOrder, inSeason, shuffled, spoils, type Picking } from "./flight";
 import { mended } from "./fib";
 import { lineWidth } from "./layout";
@@ -208,7 +208,7 @@ const alike = (a: Pick<Story, "emoji">, b: Pick<Story, "emoji">) => a.emoji === 
  * lines they've heard.
  */
 export function dealPass(deck: Deck, how: Picking, told: ReadonlySet<string> = new Set(), before: readonly PassTurn[] = []): PassTurn[] {
-  const all = deck.claims.filter((s) => s.fib?.bend && inSeason(s, how.month));
+  const all = deck.claims.filter((s) => hasBend(s) && inSeason(s, how.month));
   const pools = [all.filter((s) => !told.has(s.id) && !how.met[s.id] && !spoils(s, how.soon)), all.filter((s) => !told.has(s.id) && !spoils(s, how.soon)), all.filter((s) => !told.has(s.id)), all];
   const left = inPlayOrder(pools.find((p) => p.length >= TURNS + MORE) ?? all, how);
   const said = (Object.keys(LINES) as (keyof typeof LINES)[]).map((key) => [key, lines(LINES[key], before.map((t) => t[key]), how.rand)] as const);

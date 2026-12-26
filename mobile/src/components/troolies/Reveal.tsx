@@ -325,7 +325,7 @@ export function Reveal({
         </View>
         <Animated.View style={{ width: ooWidth(eye), height: eye, marginRight: 2, alignItems: "center", paddingTop: fit.down, transform: [{ scale: flip.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }], opacity: flip }}>
           {put ? <Burst key={put} x={ooWidth(eye) / 2} y={fit.down} reach={96} color={GOLD} count={20} rings={2} still={still} seed={put + 40} ms={1100} /> : null}
-          <Poke still={still} size={fit.eye} right wear={on} say={says} low={low}>
+          <Poke still={still} size={fit.eye} right wear={on} say={says} low={low} cue={put}>
             {(poked) => <Oo size={fit.eye} mood={poked ?? mood} still={still} wear={on} />}
           </Poke>
         </Animated.View>

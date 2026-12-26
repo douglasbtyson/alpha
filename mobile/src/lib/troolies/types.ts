@@ -58,6 +58,8 @@ export interface Claim extends Told {
   flipped?: Claim;
   /** The same story as a Fix the Fib (`asFib`, fib.ts): one sentence, its bits in brackets, and in the bent one what's said and what's so: "In 1987, [sea lions|killer whales] near [Seattle]…"; and a punch line of its own where the story's wouldn't follow. `bend`: the same sentence for Your Turn to Lie (`asBend`, bend.ts), all of it true, with a lie for each of three bits and what Oo says to it: "…near [San Diego|Seattle|map: I was there.] took up wearing dead salmon as [pants|hats|And the legs go where?]." */
   fib?: { say: string; punch?: string; bend?: string; same?: readonly (readonly string[])[] };
+  /** One that isn't a Fix the Fib may have a sentence like that `bend` too, for Pass the Lie alone, which goes through seven a game: the day's flights have it as the Troo or Lie it is. */
+  bend?: { say: string; punch?: string; same?: readonly (readonly string[])[] };
 }
 
 /** What nobody checks when a lie gets by Oo: where, when, how many, how much, who, or some other small thing. */

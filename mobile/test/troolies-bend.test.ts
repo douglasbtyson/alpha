@@ -61,7 +61,7 @@ describe("a sentence to bend", () => {
     expect(whales.say).toBe(mended(asFib(claim)!.parts));
     for (const own of ["troo", "trick", "sounds", "fun", "flip", "ours", "fib"]) expect(whales).not.toHaveProperty(own);
     expect(asBend(flipped(claim))!.of).toBe(claim);
-    expect(asBend(BUILT_IN.claims.find((s) => !s.fib)!)).toBeNull();
+    expect(asBend(BUILT_IN.claims.find((s) => !s.fib && !s.bend)!)).toBeNull();
     expect(tellingOf(whales)).toBe("salmon-hats^");
     expect(idOf("salmon-hats^")).toBe("salmon-hats");
     expect(toldAs("salmon-hats^", find)).toEqual(whales);
@@ -174,8 +174,11 @@ describe("how it's laid out", () => {
 });
 
 describe("the sentences", () => {
-  it("are Fix the Fib's, every one of them, with the truth in", () => {
-    expect(bends.map((b) => b.id)).toEqual(fibsOf(BUILT_IN).map((f) => f.id));
+  it("are Fix the Fib's, with the truth in, and as many again for Pass the Lie alone, which goes through seven a game", () => {
+    expect(bends.filter((b) => b.of.fib).map((b) => b.id)).toEqual(fibsOf(BUILT_IN).map((f) => f.id));
+    expect(BUILT_IN.claims.filter((s) => s.fib && s.bend)).toEqual([]);
+    expect(bends.length).toBeGreaterThanOrEqual(80);
+    for (const s of BUILT_IN.claims) if (s.bend?.punch) expect(s.bend.punch, s.id).not.toBe(s.punch);
     for (const f of fibsOf(BUILT_IN)) expect(bends.find((b) => b.id === f.id)!.say, f.id).toBe(mended(f.parts));
   });
   it("each have three bits to bend, one of which gets by, and something for Oo to say to each", () => {
@@ -280,15 +283,16 @@ describe("where it flies", () => {
 describe("sharing one", () => {
   it("goes to a friend as the Fix the Fib it also is: nothing they'd have to tell Oo", () => {
     for (const b of bends) {
-      expect(askText(b), b.id).toBe(askText(asFib(b.of)!));
-      expect(answerText(b), b.id).toBe(answerText(asFib(b.of)!));
+      expect(askText(b), b.id).toBe(askText(asFib(b.of) ?? b.of));
+      expect(answerText(b), b.id).toBe(answerText(asFib(b.of) ?? b.of));
       // Once Oo has bought it, it goes with your own lie in it.
       const yours = asYours(b, slipOf(b.parts));
       const { fib, text } = b.parts[slipOf(b.parts)]!;
       expect(askText(yours), b.id).toBe(`🤥 I changed one bit of a true story. Which one?\n${quoted(bent(bentAt(b.parts, slipOf(b.parts))))}\n\nTake a guess. No looking it up!`);
-      expect(askText(yours), b.id).toContain(fib!.replace(/[“”.]/g, ""));
+      const bare = (x: string) => x.replace(/[“”]/g, "").replace(/\.$/, "");
+      expect(askText(yours), b.id).toContain(bare(fib!));
       expect(answerText(yours), b.id).toContain(`The lie was ${quoted(/[.”]$/.test(fib!) ? fib! : `${fib}.`)} It’s really`);
-      expect(answerText(yours), b.id).toContain(text.replace(/[“”.]/g, ""));
+      expect(answerText(yours), b.id).toContain(bare(text));
     }
   });
   it("never as one that fooled you", () => {

@@ -42,13 +42,16 @@ export function bendsOf(say: string, same: readonly (readonly string[])[] = []):
     });
 }
 
-/** A Troo or Lie's story as a Your Turn to Lie, or null when it has none. */
+/** A Troo or Lie's story as a Your Turn to Lie, or null when it has none: by the sentence of the Fix the Fib it also is, or by one written for Pass the Lie. */
 export function asBend(s: Claim): Bend | null {
-  if (!s.fib?.bend) return null;
-  const { say: _say, troo: _troo, trick: _trick, ours: _ours, year: _year, sounds: _sounds, fun: _fun, flip: _flip, flipped: _flipped, fib, ...told } = s;
-  const parts = bendsOf(fib.bend!, fib.same);
-  return { ...told, kind: "bend", say: parts.map((p) => p.text).join(""), parts, punch: fib.punch ?? s.punch, of: s.flipped ?? s };
+  const { say: _say, troo: _troo, trick: _trick, ours: _ours, year: _year, sounds: _sounds, fun: _fun, flip: _flip, flipped: _flipped, fib, bend, ...told } = s;
+  const how = fib?.bend ? { ...fib, say: fib.bend } : bend;
+  if (!how) return null;
+  const parts = bendsOf(how.say, how.same);
+  return { ...told, kind: "bend", say: parts.map((p) => p.text).join(""), parts, punch: how.punch ?? s.punch, of: s.flipped ?? s };
 }
+/** Whether it has one. */
+export const hasBend = (s: Claim): boolean => Boolean(s.fib?.bend || s.bend);
 
 /** Where in the sentence the bit is that gets by. */
 export const slipOf = (parts: readonly Part[]): number => parts.findIndex((p) => p.slip);

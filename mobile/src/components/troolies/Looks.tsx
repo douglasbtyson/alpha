@@ -14,7 +14,8 @@ import { HuntPill } from "./HuntPill";
 import { GOLD, LOCKED, N, glassOf, sciFi } from "./look";
 import { useFloat, useLater } from "./motion";
 import { Dots } from "./NewLooks";
-import { Oo, ooWidth, type OoMood } from "./Oo";
+import { Oo, ooWidth } from "./Oo";
+import { Poke } from "./Poke";
 import { useScrolled } from "./TopFade";
 
 /** Across, and between them; and over the first row. */
@@ -24,7 +25,8 @@ const OVER = 8;
 
 /**
  * Oo's looks: Oo on a stage, and everything it can wear under it. Tap one you've earned and Oo puts
- * it on; tap one you haven't, only a shape yet, to see what it takes. Each trick has one, so this is
+ * it on and does its act (antics.ts; tap Oo itself for the words to it); tap one you haven't, only a
+ * shape yet, to see what it takes. Each trick has one, so this is
  * also where to read how all ten of them work.
  */
 export function Looks({ l, still, progress, today, onHunt, onWear, onSeen, onHome }: { l: Layout; still: boolean; progress: Progress; today: string; /** Off after one more lie of a kind; null when there's none to find. */ onHunt(trick: Trick): (() => void) | null; /** Puts one on; "none": nothing, by choice; null: whatever the season brings. */ onWear(id: LookId | "none" | null): void; onSeen(): void; onHome(): void }) {
@@ -34,7 +36,8 @@ export function Looks({ l, still, progress, today, onHunt, onWear, onSeen, onHom
   // What was earned since the last time here: marked, and the last of them is up on the stage.
   const [news] = useState(() => progress.looks.slice(progress.seen));
   const [at, setAt] = useState<LookId | null>(news[news.length - 1] ?? worn);
-  const [mood, setMood] = useState<OoMood>("calm");
+  // Put on, it does its act.
+  const [cue, setCue] = useState(0);
   const float = useFloat(still, 3200);
   // They've been looked at: the ones that come from now on are new.
   useEffect(onSeen, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -61,15 +64,11 @@ export function Looks({ l, still, progress, today, onHunt, onWear, onSeen, onHom
     (id: LookId | null, earned: boolean, here: boolean) => {
       feel.tap();
       setAt(id);
-      if (!here) {
-        setMood("calm");
-        return;
-      }
+      if (!here) return;
       onWear(id === null ? "none" : earned ? id : null);
-      setMood("wow");
-      later(() => setMood("calm"), 900);
+      setCue((c) => c + 1);
     },
-    [later, onWear],
+    [onWear],
   );
   const tiles = useMemo(() => [null, ...LOOKS], []);
   // A row at a time as the place comes in: all of them at once would hold up the tap that opens it.
@@ -96,8 +95,10 @@ export function Looks({ l, still, progress, today, onHunt, onWear, onSeen, onHom
       </View>
 
       <Stage x={l.cx} y={feet + (s ? 7 : 11)} wide={eye * 2.9} color={!has ? LOCKED.oo : look?.trick ? N.hue.violet : look ? GOLD : N.accent} />
-      <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.cx - ooWidth(fit.eye) / 2, top: feet - fit.eye, transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [-3.5, 3.5] }) }] }}>
-        <Oo size={fit.eye} still={still} mood={mood} wear={at} color={has ? undefined : LOCKED.oo} ink={has ? null : LOCKED.ink} />
+      <Animated.View pointerEvents="box-none" style={{ position: "absolute", left: l.cx - ooWidth(fit.eye) / 2, top: feet - fit.eye, transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [-3.5, 3.5] }) }] }}>
+        <Poke still={still} size={fit.eye} wear={at} cue={cue} locked={!has} rise={0.15}>
+          {(poked) => <Oo size={fit.eye} still={still} mood={poked ?? "calm"} wear={at} color={has ? undefined : LOCKED.oo} ink={has ? null : LOCKED.ink} />}
+        </Poke>
       </Animated.View>
 
       {go && look?.trick ? (
