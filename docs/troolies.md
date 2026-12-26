@@ -92,6 +92,9 @@ and a Free Flight a week (`of` on a guess, `spoils`; `TOLD`, `AHEAD`), and none 
 goes for the forty Time Warps made of a year another story tells (`of` on a warp): the week you learn that Bigfoot's hair
 was a deer's isn't the week you're asked when the FBI found out.
 
+**A dial's arrows** (Ballpark's and Time Warp's) take one step at a tap; held down, the dial runs on that way, at a walk and then faster, until the finger
+lifts (`HELD` in `dial.ts`, `Nudge` in `Dial.tsx`). Somebody in their second week said the arrows crept.
+
 **Fix the Fib is a word hunt** (`fib.ts`, `FibRound.tsx`): "Scientists taught **hamsters** to **drive** in
 about **ten lessons** each." Which bit gives you pause? Oo's eyes fire at the one you tap; the fib bursts, and the
 truth drops into its place in gold: goldfish. It's the one stop where you put something right instead of
@@ -374,8 +377,8 @@ someone who's fooled a lot has one on most days, and gets to settle it.
 
 **The landing.** Oo lands with you (`Pilot.tsx`): two bows for a perfect flight, crooked and smoking after a
 crash. One dry line says how it went, true of that very flight: the one that got away, the star that burned, Oo's
-lie you bought, or how many lights were left (`landings.ts`: more than sixty, taking turns, so none is back within
-days). Then your score, and that it's your best yet, or how close it came, but only when it was close: nobody
+lie you bought, or how many lights were left (`landings.ts`: about 150, taking turns, so none is back within
+days). A small arrow nods over tomorrow's card until the page has been scrolled (`MoreBelow`), since the list of stories starts half hidden under it. Then your score, and that it's your best yet, or how close it came, but only when it was close: nobody
 wants to hear by how much they missed. A day's flight is measured against your best on the same planet (`bestOn` in
 `week.ts`), and from your second week on the title screen says what there is to beat ("Troosday best: 4,450. Beat
 it."). A perfect flight can hardly be beaten, so then it says "Again?", and from three perfect flights in a row on it counts
@@ -963,6 +966,7 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
 | `tale.ts` | Tall Tale: which lines are bent, how a telling stands after each call, how it went in words, and where the fire, Oo and the lines go |
 | `twisted.ts` | Twisted: what's on each wheel, how the lock stands after each try, which bit held you out, and where everything goes |
 | `warp.ts` | Time Warp: its two shots, and what flies past as the years go by |
+| `dial.ts` | How a dial runs on while one of its arrows is held down |
 | `ballpark.ts` | Ballpark: the dial of powers of ten, what counts as close, the swarm, and how a big number is written |
 | `table.ts` | Lie to the Table: the hats, the dares, dealing the turns, the last lap, and everybody's points |
 | `pass.ts` | Pass the Lie: who lies when and with whose lies, what's typed made to fit its sentence, the points, what Oo has to say, and which lie ends up framed |

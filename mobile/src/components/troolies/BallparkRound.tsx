@@ -52,7 +52,7 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
   const steps = useRef(new Animated.Value(Math.log10(begin))).current;
   const shownN = useRef(begin);
   const mark = useRef(marksPast(Math.log10(begin)));
-  const { v, at, drag, letGo } = useDial(Math.log10(begin), (place) => {
+  const { v, at, drag, letGo, runOn, restAt } = useDial(Math.log10(begin), (place) => {
     if (still) steps.setValue(Math.ceil(place * 2 - 0.05) / 2);
     const x = numberAt(place);
     if (x !== shownN.current) {
@@ -67,6 +67,8 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
     mark.current = m;
   });
   const open = useRef(openOf(story, left.missed));
+  const [lowest, highest] = openOf(story, null);
+  const long = highest - lowest;
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
   const arrive = useArrive(still, 380, 620);
@@ -78,6 +80,16 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
     if (phaseRef.current !== "ask") return;
     setMoved(true);
     settle(Math.log10(x), 180);
+  };
+  /** An arrow held down: the number runs up or down, faster and faster, until the finger lifts. */
+  const hold = (by: 1 | -1) => {
+    if (phaseRef.current !== "ask") return;
+    setMoved(true);
+    feel.grab();
+    runOn(by, open.current[by > 0 ? 1 : 0], long);
+  };
+  const rest = () => {
+    if (phaseRef.current === "ask") settle(restAt(), 200);
   };
   const pan = useMemo(() => {
     let start = 0;
@@ -264,8 +276,8 @@ export function BallparkRound({ story, l, still, hint, last, locked, onLock, gon
         />
         {flying ? null : (
           <>
-            <Nudge side="left" label="A little less" onPress={() => goTo(nudged(n, -1))} />
-            <Nudge side="right" label="A little more" onPress={() => goTo(nudged(n, 1))} />
+            <Nudge side="left" label="A little less" onPress={() => goTo(nudged(n, -1))} onHold={() => hold(-1)} onRest={rest} />
+            <Nudge side="right" label="A little more" onPress={() => goTo(nudged(n, 1))} onHold={() => hold(1)} onRest={rest} />
           </>
         )}
       </Animated.View>

@@ -108,6 +108,18 @@ export const DARES: readonly string[] = [
   "Count on your fingers as you read.",
   "Give one of them a thumbs-up.",
   "Take a bow when you’re done.",
+  "Look over your shoulder. Twice.",
+  "Say “no comment” when you’re done.",
+  "Close your eyes after number\u00a02.",
+  "Pretend you just got a text.",
+  "High-five somebody after number\u00a01.",
+  "Read each one a little quieter.",
+  "Cross your arms for number\u00a03.",
+  "Gasp at the last one.",
+  "Rub your chin like a professor.",
+  "Hum a little between them.",
+  "Check your watch after each one.",
+  "Ask “any questions?” when you’re done.",
 ];
 /** The ones that take a voice. */
 export const VOICES: readonly string[] = [
@@ -131,6 +143,15 @@ export const VOICES: readonly string[] = [
   "Read them like a cowboy.",
   "Read them like the fine print. Fast.",
   "Read them like a soap opera.",
+  "Read them like a pirate.",
+  "Read them like a librarian.",
+  "Read them like a judge.",
+  "Read them like a math teacher.",
+  "Read them like a fairy godmother.",
+  "Read them like an auction. Sold!",
+  "Read them like a yoga teacher.",
+  "Read them like a surfer.",
+  "Read them like a very posh butler.",
 ];
 /** The boldest of all: it's whoever has the phone who lies then, not Oo. (It doesn't say which number: it's on the screen while they read.) */
 export const OWN_LIE = "Don’t read the lie. Make up your own!";

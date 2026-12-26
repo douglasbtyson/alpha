@@ -33,7 +33,7 @@ import { Down, Pilot, landingAt } from "./Pilot";
 import { RankBar } from "./RankBar";
 import { GotYou, StoryRow } from "./StoryRow";
 import { Stunt } from "./Stunt";
-import { BottomFade, TopFade, slowly, useBringUp, useScrolled } from "./TopFade";
+import { BottomFade, MoreBelow, TopFade, slowly, useBringUp, useScrolled } from "./TopFade";
 
 /** When each sphere still lit pays out, and how far apart (ms). */
 const PAY = { first: 900, apart: 330 };
@@ -273,6 +273,7 @@ function Landed({
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: here }]}>
         <BottomFade l={l} over={plate} />
       </Animated.View>
+      <MoreBelow l={l} x={plate ? l.left + 24 + wide * 0.24 : l.cx} y={scrolled.y} here={more} over={plate} still={calm} />
       {coming ? (
         <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 24, width: wide, top: l.next.y - plate, opacity: more, transform: [{ translateY: from01(more, 30, 0) }] }}>
           <Coming {...coming} streak={streak} small={l.small} width={wide} />

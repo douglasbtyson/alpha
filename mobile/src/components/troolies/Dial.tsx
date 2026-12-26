@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { withAlpha } from "../../lib/glass";
+import { HELD, carriedOn, goneAfter, heldMs } from "../../lib/troolies/dial";
 import { wordWidth, type Layout } from "../../lib/troolies/layout";
 import { BigType } from "./BigType";
 import { LOST, MAX_TEXT, N, WON, sciFi } from "./look";
@@ -19,6 +20,8 @@ export function useDial(first: number, onPlace: (place: number) => void) {
   const v = useRef(new Animated.Value(first)).current;
   const at = useRef(first);
   const held = useRef(false);
+  /** While an arrow is held down: which way it runs, since when, and how long the whole dial is. */
+  const ran = useRef<{ by: 1 | -1; since: number; long: number } | null>(null);
   const tell = useRef(onPlace);
   tell.current = onPlace;
   useEffect(() => {
@@ -41,6 +44,19 @@ export function useDial(first: number, onPlace: (place: number) => void) {
       tell.current(place);
     },
     letGo: () => void (held.current = false),
+    /** An arrow held down: it runs on by itself toward `end`, at a walk and then faster, on a dial `long` from end to end. */
+    runOn: (by: 1 | -1, end: number, long: number) => {
+      const left = Math.abs(end - at.current);
+      const ms = heldMs(left, long);
+      ran.current = { by, since: Date.now(), long };
+      glide(v, end, ms, (p) => (left ? goneAfter(p * ms, long) / left : p)).start();
+    },
+    /** The finger lifts off the arrow: where the dial comes to rest, a little further on. */
+    restAt: () => {
+      const r = ran.current;
+      ran.current = null;
+      return r ? at.current + r.by * carriedOn(Date.now() - r.since, r.long) : at.current;
+    },
   };
 }
 
@@ -50,10 +66,22 @@ export const RULER = { height: 74, needle: 14, lit: 16 } as const;
 /** How big the arrows at a ruler's ends are, and how far from its edges (points). */
 export const NUDGE = { size: 40, edge: 10 } as const;
 
-/** One step back or forward, at a ruler's ends. */
-export function Nudge({ side, label, onPress }: { side: "left" | "right"; label: string; onPress(): void }) {
+/** One step back or forward, at a ruler's ends; held down, the dial runs on that way (`onHold`) until the finger lifts (`onRest`). */
+export function Nudge({ side, label, onPress, onHold, onRest }: { side: "left" | "right"; label: string; onPress(): void; onHold(): void; onRest(): void }) {
+  const held = useRef(false);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} style={({ pressed }) => [styles.nudge, side === "left" ? { left: NUDGE.edge } : { right: NUDGE.edge }, { opacity: pressed ? 0.55 : 1 }]}>
+    <Pressable
+      onPress={onPress}
+      delayLongPress={HELD.after}
+      onLongPress={() => {
+        held.current = true;
+        onHold();
+      }}
+      onPressOut={() => {
+        if (held.current) onRest();
+        held.current = false;
+      }}
+      accessibilityRole="button" accessibilityLabel={label} hitSlop={8} style={({ pressed }) => [styles.nudge, side === "left" ? { left: NUDGE.edge } : { right: NUDGE.edge }, { opacity: pressed ? 0.55 : 1 }]}>
       <Text allowFontScaling={false} style={styles.nudgeMark}>
         {side === "left" ? "‹" : "›"}
       </Text>

@@ -150,7 +150,7 @@ writeFileSync(
 <title>Troolies</title>
 <meta name="claude:search" content="Troolies, a space arcade game about the true stories behind things people get wrong. Fly through eight stops: flick a claim into the LIE or TROO portal, pop the lie among three statements, spin a dial to the year something happened, and take on one famous myth. Also a 60-second rush, and a night sky that fills with every story learned. Glowing glass screens over stars, with goggle eyes that watch you. A trivia, true-or-false, myth-busting game.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<style>html,body{height:100%;margin:0;background:#04060d;overflow:hidden;overscroll-behavior:none}#root{position:fixed;inset:0;display:flex;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}</style>
+<style>html,body{height:100%;margin:0;background:#04060d;overflow:hidden;overscroll-behavior:none}#root{position:fixed;inset:0;display:flex;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}</style>
 </head>
 <body>
 <div id="root"></div>

@@ -55,7 +55,7 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, gone, o
   const pop = useRef(new Animated.Value(0)).current;
 
   const shown = useRef<number>(first);
-  const { v, at, drag, letGo } = useDial(first, (place) => {
+  const { v, at, drag, letGo, runOn, restAt } = useDial(first, (place) => {
     const y = Math.round(place);
     if (y === shown.current) return;
     shown.current = y;
@@ -68,6 +68,16 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, gone, o
     if (phaseRef.current !== "ask") return;
     setMoved(true);
     settle(Math.round(at.current) + by, 160);
+  };
+  /** An arrow held down: the years run by, faster and faster, until the finger lifts. */
+  const hold = (by: 1 | -1) => {
+    if (phaseRef.current !== "ask") return;
+    setMoved(true);
+    feel.grab();
+    runOn(by, open.current[by > 0 ? 1 : 0], span);
+  };
+  const rest = () => {
+    if (phaseRef.current === "ask") settle(restAt(), 200);
   };
   const pan = useMemo(() => {
     let start: number = first;
@@ -240,8 +250,8 @@ export function WarpRound({ story, l, still, hint, last, locked, onLock, gone, o
         />
         {flying ? null : (
           <>
-            <Nudge side="left" label="One year earlier" onPress={() => step(-1)} />
-            <Nudge side="right" label="One year later" onPress={() => step(1)} />
+            <Nudge side="left" label="One year earlier" onPress={() => step(-1)} onHold={() => hold(-1)} onRest={rest} />
+            <Nudge side="right" label="One year later" onPress={() => step(1)} onHold={() => hold(1)} onRest={rest} />
           </>
         )}
       </Animated.View>

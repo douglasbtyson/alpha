@@ -149,6 +149,15 @@ const dragBy = async (dx) => {
   }
   await touch("touchEnd");
 };
+/** A finger kept on an arrow until `enough` says so, or for three seconds. */
+const holdDown = async (label, enough) => {
+  const at = await page.getByLabel(label, { exact: true }).last().boundingBox({ timeout: 3000 });
+  if (!at) throw new Error(`nothing called ${label}`);
+  const touch = (type) => fingers.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: at.x + at.width / 2, y: at.y + at.height / 2, id: 1 }] });
+  await touch("touchStart");
+  for (let i = 0; i < 30 && !(await enough()); i++) await wait(100);
+  await touch("touchEnd");
+};
 /** What can be read just now: everything that has at least begun to fade in. (Without the unseen joiners in "Pac-Man": lib/troolies/quotes.ts.) */
 const words = () =>
   page.evaluate(() => {
@@ -362,8 +371,16 @@ const play = {
       for (let i = 0; i < 24; i++) {
         const left = (year - (await shown())) * per;
         if (Math.abs(left) < per / 2) return;
+        const arrow = left > 0 ? "One year later" : "One year earlier";
+        // Half the time it sets off with an arrow held down, and lifts its finger a little before it's there.
+        if (!i && Math.abs(left) > 60 && chance(0.5)) {
+          const from = await shown();
+          await holdDown(arrow, async () => Math.abs(year - (await shown())) < 6);
+          await wait(260);
+          if ((await shown()) === from) problem(`"${arrow}", held down, didn't turn the dial`);
+        }
         // (A finger that hardly moves doesn't turn the dial: the last year or two are the arrows'.)
-        if (Math.abs(left) < 12) await tap(left > 0 ? "One year later" : "One year earlier");
+        else if (Math.abs(left) < 12) await tap(arrow);
         else await dragBy(-Math.max(80 - width, Math.min(width - 80, left)));
         await wait(260);
       }

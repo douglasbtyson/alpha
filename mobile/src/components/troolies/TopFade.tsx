@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useRef, type RefObject } from "react";
-import { Animated, View, type HostInstance, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
+import { Animated, StyleSheet, Text, View, type HostInstance, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 import { withAlpha } from "../../lib/glass";
 import type { Layout } from "../../lib/troolies/layout";
-import { useLater } from "./motion";
+import { N } from "./look";
+import { from01, useFloat, useLater } from "./motion";
 
 /** How far a page has been scrolled, for the fade over it (`y`) and as a number (`at`): `onScroll` goes on its Animated.ScrollView. */
 export function useScrolled() {
@@ -64,6 +65,30 @@ export function TopFade({ l, y, more = 0 }: { l: Layout; y: Animated.Value; more
 
 /** How much slower the dark along a page's foot comes on where the sky's glow goes on beside the page (an iPad), so there's no edge to see in it. What's to be read stays that much further off the foot. */
 export const slowly = (l: Layout): number => (l.page.y > 0 ? 96 : 0);
+
+/** A small arrow nodding just over what stays put along a page's foot (the buttons, and `over` them): there's more to scroll to. It goes as soon as the page has been scrolled, and comes in with `here`. `x`: its middle, clear of what sticks up out of the foot. */
+export function MoreBelow({ l, x, y, here, over = 0, still }: { l: Layout; x: number; y: Animated.Value; here: Animated.Value; over?: number; still: boolean }) {
+  const nod = useFloat(still, 1500);
+  return (
+    <Animated.View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ position: "absolute", left: x - 15, top: l.next.y - over - 21, opacity: Animated.multiply(here, y.interpolate({ inputRange: [0, 30], outputRange: [1, 0], extrapolate: "clamp" })) }}
+    >
+      <Animated.View style={[styles.more, { transform: [{ translateY: from01(nod, -2, 2) }] }]}>
+        <Text allowFontScaling={false} style={styles.moreMark}>
+          ▾
+        </Text>
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  more: { width: 30, height: 18, borderRadius: 9, borderWidth: 1.2, borderColor: withAlpha(N.accent, 0.75), backgroundColor: "#0b1a26", alignItems: "center", justifyContent: "center" },
+  moreMark: { color: N.accent, fontSize: 12, lineHeight: 15, fontWeight: "800" },
+});
 
 /** The dark a page scrolls down into, behind the buttons that stay put along the bottom, and `over` them. */
 export function BottomFade({ l, over = 0 }: { l: Layout; over?: number }) {
