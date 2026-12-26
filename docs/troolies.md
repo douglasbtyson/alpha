@@ -962,7 +962,8 @@ flight, for nine days (`src/analysis/troolies.ts`, `src/server/troolies.ts`, `GE
   one when the newest it has is 40 hours old, so with somebody playing daily it's three or four a week, and
   the built-in ones last about twice as long before their second rounds. It has to be whole: three questions,
   each answer short enough for its button (a question goes with one wrong answer when the other doesn't fit), the
-  right ones never all in one place, and none given away before it's asked (`givenAway`), or it's left out. **Four are written and three are played**: in a rehearsal one question that
+  right ones never all in one place, and none given away before it's asked (`givenAway`), or it's left out. **The one marked as the story's `twist` is asked last**, wherever it was written (asked
+  only to put the best one last, a small Claude ended a story about hot springs that aren't there on what people look for in the river; asked which one is the twist, it knew). **Four are written and three are played**: in a rehearsal one question that
   slipped took the whole Big One with it, so now it's only dropped while three good ones are left (`asPlayed`; the
   right answers' places are laid out so that any three of them mix: `PLACED`). The critic who played into week five asked for this first: "Put
   new Big Ones in weeks four and five, some of them from this month."
@@ -1156,8 +1157,9 @@ node scripts/troolies/robot.mjs <folder> --iphone --draw --tell=words,taps,speak
                                                         # cut with "…", small or covered, read by VoiceOver, and redrawn
 ```
 
-A word an iPhone would break in two, or a line it would leave out (a line of text whose box is even a little too low
-isn't cut there: it's gone), counts as a problem. That's how it was found that the golden words of an opened Twisted
+A word an iPhone would break in two, a line it would leave out (a line of text whose box is even a little too low
+isn't cut there: it's gone), or the game's own lettering cut short counts as a problem ("NOT FOOLED" at a table for two was only "NOT" on
+most iPhones, so give raised letters a size that fits: `wordWidth`). That's how it was found that the golden words of an opened Twisted
 would have been missing on every iPhone, with nothing to see of it in a browser. **Run it after any change to the
 screens.** It's still no iPhone: its letters are about as wide as an iPhone's, not the same (`--wider=1.05` tries it
 with less room to spare), its emoji have no shape of their own, and it says nothing of how smoothly it runs or how it feels.

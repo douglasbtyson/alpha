@@ -306,6 +306,15 @@ describe("Troolies' stories of the week", () => {
     expect(kept(with3({ wrong: ["A taxi's dashboard camera", "a man, playing around with AI!"] }))).toBe(0);
     expect(kept(with3({ wrong: "A taxi's dashboard camera" }))).toBe(0);
     expect(kept(with3({ because: "" }))).toBe(0);
+    // The one that's marked as the twist is asked last, wherever it was written; unless another would give it away there.
+    const [dug, texted, fourth, photo] = four().questions;
+    const order = (...questions: Record<string, unknown>[]) => cleanWeek({ big_one: four({}, ...questions) }, ledger, "2026-12-24").bosses[0]!.steps.map((q) => q.ask);
+    const plain = order(dug!, texted!, fourth!, photo!);
+    expect(plain).toHaveLength(4);
+    expect(order(dug!, { ...photo!, twist: true }, texted!, fourth!)).toEqual([plain[0], plain[1], plain[2], plain[3]]);
+    expect(order({ ...dug!, twist: true }, texted!, fourth!, photo!)).toEqual([plain[1], plain[2], plain[3], plain[0]]);
+    const told = { ...fourth!, because: `${(photo as { right: string }).right}. ${(photo as { because: string }).because}` };
+    expect(order(dug!, { ...photo!, twist: true }, texted!, told)[1]).toBe(plain[3]);
     expect(cleanWeek({ big_one: null }, ledger, "2026-12-24").bosses).toEqual([]);
     expect(cleanWeek({ big_one: "a wolf" }, ledger, "2026-12-24").bosses).toEqual([]);
     expect(cleanWeek({ big_one: bigOne() }, ledger, "2026-12-24", ["The Great Wolf Hunt"]).bosses).toEqual([]);

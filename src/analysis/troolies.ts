@@ -197,9 +197,10 @@ const BigOneInput = z.object({
         right: z.string().describe("The right answer, under 32 characters, in short words: it goes on a small button."),
         wrong: z.array(z.string()).describe("Exactly two wrong answers, each about as long as the right one and just as easy to believe: something that could well have happened, and not the same idea twice. A \"nobody,\" a \"nowhere\" or a \"no\" gives itself away."),
         because: z.string().describe("What's said once it's answered, under 125 characters: why that's so, with one detail worth telling."),
+        twist: z.boolean().nullish().describe("True for one of the four: the story's best twist, the answer nobody sees coming. It's asked last."),
       }),
     )
-    .describe("Exactly four, in the order they're asked, the best one last. The game plays three of them."),
+    .describe("Exactly four, in the order they're asked, the twist last. The game plays three of them."),
   punch,
   story: z.string().describe("How it all turned out, in one or two short sentences under 220 characters, with something the answers haven't said yet."),
   emoji,
@@ -279,12 +280,12 @@ Intro: In April 2026, a young wolf slipped out of a zoo in South Korea, and a wh
 1. How did Neukgu the wolf get out? Right: He dug a hole under the fence. Wrong: He learned to open the gate. He hid in the food truck. Because: The two-year-old dug his way out of his enclosure in the city of Daejeon on April 8.
 2. A photo showed him trotting through a city intersection. What did the city do? Right: Texted a warning to residents. Wrong: Closed downtown for a day. Called off school for a week. Because: An emergency text went out saying he was nearby. The photo was even shown at a press briefing.
 3. Where did the photo of him in a city intersection come from? Right: A man playing around with AI. Wrong: A taxi's dashboard camera. A movie shot there in 2019. Because: A man told police he made it "just for fun."
-4. The photo of him downtown was made with AI. What happened to the man behind it? Right: He was arrested. Wrong: He got off with a warning. He had to join the search. Because: Police said his picture had slowed down the search.
+4 (the twist). The photo of him downtown was made with AI. What happened to the man behind it? Right: He was arrested. Wrong: He got off with a warning. He had to join the search. Because: Police said his picture had slowed down the search.
 Punch: The wolf was real. The photo wasn't.
 Story: More than 300 people had joined the hunt. After nine days the real Neukgu was caught and went home to the zoo, a little thinner.
 </example>
 
-- The questions go deeper into the story one after another, and the last one is the hardest to guess: players bet on it, so what came before mustn't have shown them where it's going. Any of the others may be left out, so each makes sense right after the intro ("that photo" won't do if nobody has heard of it yet).
+- The questions go deeper into the story one after another. One of them is its best twist, the answer that makes people say "wait, really?" and the hardest to guess: mark it as the twist. It's asked last, and players bet on it, so what's asked and said before mustn't show them where it's going. Any of the others may be left out, so each makes sense right after the intro ("that photo" won't do if nobody has heard of it yet).
 - Nothing said before a question gives its answer away: not the title, not the intro, not what's said after an earlier one. When the intro says visitors keep asking for the hot springs, "What did the website promise them?" is no question anymore.
 - Someone who hasn't read about it can't tell which of the three answers is right: all about the same length, in the same voice, and each wrong one as good a story as the right one, something a sensible person could guess, and never there only for a laugh. The two wrong ones are two different ideas, so that the right one isn't the odd one out. Someone who looks it up can tell: one is plainly right, and the others plainly wrong.
 - Ask how, why, who, where it came from or what happened next, not for a bare number, date or name, and never what can be answered with yes or no. Every answer is something you'd tell a friend, never a line from a press release.
@@ -476,15 +477,22 @@ export function cleanWeek(input: unknown, ledger: Pick<UrlLedger, "has">, day: s
   for (const r of each(lists.big_one ? [lists.big_one] : [], BigOneInput)) {
     const title = fit(r.title, TROOLIES_LIMITS.title);
     const intro = fit(r.intro, TROOLIES_LIMITS.intro);
-    let before = `${title} ${intro}`;
-    const asked = r.questions.slice(0, TROOLIES_LIMITS.questions).flatMap((q) => {
-      const [ask, right, because] = [fit(q.ask, TROOLIES_LIMITS.ask), answer(q.right), fit(q.because, TROOLIES_LIMITS.because)];
-      // (Two wrong ones, and one will do when the other doesn't fit.)
-      const wrong = q.wrong.flatMap((w) => answer(w) ?? []).filter((w, i, all) => all.findIndex((x) => key(x) === key(w)) === i).slice(0, 2);
-      if (!ask || !right || !wrong.length || !because || wrong.some((w) => key(w) === key(right)) || givenAway({ ask, right, wrong }, before)) return [];
-      before += ` ${ask} ${right} ${because}`;
-      return [{ ask, right, wrong, because }];
-    });
+    const inOrder = (questions: typeof r.questions) => {
+      let before = `${title} ${intro}`;
+      return questions.flatMap((q) => {
+        const [ask, right, because] = [fit(q.ask, TROOLIES_LIMITS.ask), answer(q.right), fit(q.because, TROOLIES_LIMITS.because)];
+        // (Two wrong ones, and one will do when the other doesn't fit.)
+        const wrong = q.wrong.flatMap((w) => answer(w) ?? []).filter((w, i, all) => all.findIndex((x) => key(x) === key(w)) === i).slice(0, 2);
+        if (!ask || !right || !wrong.length || !because || wrong.some((w) => key(w) === key(right)) || givenAway({ ask, right, wrong }, before)) return [];
+        before += ` ${ask} ${right} ${because}`;
+        return [{ ask, right, wrong, because, twist: q.twist === true }];
+      });
+    };
+    // The twist goes last, wherever it was written, unless one of the others would give it away there.
+    const written = r.questions.slice(0, TROOLIES_LIMITS.questions);
+    const twist = written.find((q) => q.twist === true);
+    const last = twist ? inOrder([...written.filter((q) => q !== twist), twist]) : [];
+    const asked = last.at(-1)?.twist ? last : inOrder(written);
     if (!title || !intro || asked.length < TROOLIES_LIMITS.steps) continue;
     const base = told(r, title, TROOLIES_LIMITS.bossStory);
     if (!base) continue;

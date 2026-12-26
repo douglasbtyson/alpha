@@ -581,6 +581,8 @@ export function Tally({ l, still, hats, turn, each, was, dared, pick, onTold, on
     onTold([...who], did);
   };
   const got = fell.length > 0;
+  /** What's stamped when there are just two of you. */
+  const stamp = got ? "FOOLED YOU" : "NOT FOOLED";
   const dared1 = `Oo DARED ${called(hat).toUpperCase()}`;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -594,7 +596,7 @@ export function Tally({ l, still, hats, turn, each, was, dared, pick, onTold, on
       {two ? (
         <Animated.View pointerEvents="none" style={{ position: "absolute", left: l.left + 20, width: l.cw - 40, top: askY + (s ? 0 : 10), alignItems: "center", opacity: rest }}>
           <Pop still={still}>
-            <BigType text={got ? "FOOLED YOU" : "NOT FOOLED"} size={s ? 36 : 46} color={got ? GOLD : N.hue.violet} />
+            <BigType text={stamp} size={Math.min(s ? 36 : 46, (l.cw - 52) / wordWidth(stamp))} color={got ? GOLD : N.hue.violet} />
           </Pop>
           <Text maxFontSizeMultiplier={1.1} style={[styles.quiet, { marginTop: 10, color: N.text }]}>
             {got ? `${Called(hat)} got ${called(hats[others[0]!]!)}. ` : `${Called(hats[others[0]!]!)} saw right through ${called(hat)}. `}

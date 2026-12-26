@@ -172,14 +172,14 @@ const flickUp = async (linger) => {
   await wait(linger);
   await touch("touchEnd");
 };
-/** On from a card that somebody else reads along with: by its button (`on`), or by a flick of the card itself, with a thumb that lingers. */
+/** On from a card that somebody else reads along with: by its button (`on`, what's on it or how that starts), or by a flick of the card itself, with a thumb that lingers. */
 const onFrom = async (on, flicked) => {
   if (flicked) {
     await flickUp(700);
     // (One with more under its fade scrolls in place of that.)
     if (await until((t) => !t.includes(on), 1500)) return;
   }
-  await press(on);
+  await press(new RegExp(on));
 };
 /** A finger kept on an arrow until `enough` says so, or for three seconds. */
 const holdDown = async (label, enough) => {

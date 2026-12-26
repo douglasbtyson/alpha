@@ -6,7 +6,10 @@ const inside = (n, of) => {
 const pad = (p, s) => Number(p[`padding${s}`] ?? p[/Top|Bottom/.test(s) ? "paddingVertical" : "paddingHorizontal"] ?? p.padding ?? 0);
 const onScreen = (phone, b) => b.x + b.width > 0 && b.x < phone.width && b.y + b.height > 0 && b.y < phone.height;
 
-/** Texts that don't fit where they are: cut with "…", as some are meant to be, or with something `lost`: a word broken in two, or a line there's no room for. */
+/**
+ * Texts that don't fit where they are: cut with "…", as some are meant to be, or with something `lost`: a word broken in two,
+ * a line there's no room for, or the game's own lettering cut short ("NO…" for NOT FOOLED), which never is on purpose.
+ */
 export function cutWords(phone, least = 0.2) {
   const out = [];
   for (const n of phone.all()) {
@@ -18,7 +21,7 @@ export function cutWords(phone, least = 0.2) {
     const m = phone.measured(n, room + 0.34);
     const tall = n.frame.height - pad(p, "Top") - pad(p, "Bottom");
     const say = (what, lost = false) => out.push({ lost, what: `${what}: “${words.slice(0, 60)}”` });
-    if (m.cut) say(`cut to ${p.numberOfLines} line(s) of ${room.toFixed(1)} points`);
+    if (m.cut) say(`cut to ${p.numberOfLines} line(s) of ${room.toFixed(1)} points`, /orbitron/i.test(String(p.fontFamily)));
     else if (m.broke) say(`a word broken in two in ${room.toFixed(1)} points`, true);
     // (TextKit leaves out a line that doesn't fit in its box, even by a little: it isn't cut, it's gone.)
     else if (m.height > tall + 0.4) say(`a line left out: ${m.height.toFixed(1)} points high in ${tall.toFixed(1)}`, true);
