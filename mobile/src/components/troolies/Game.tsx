@@ -4,7 +4,7 @@ import { seeded } from "../../lib/stars";
 import { BUILT_IN, storiesOf, storyOf } from "../../lib/troolies/deck";
 import { NO_FRESH, untold, withFresh, type Fresh } from "../../lib/troolies/fresh";
 import { planetOf, type PlanetId } from "../../lib/troolies/days";
-import { EGGS_FROM, comingUp, dailyFlight, dayAfter, dayOf, fliesOn, firstFlight, freeFlight, freePlanet, gently, known, monthOf, nextFlight, rushClaims, seedOf, steered, untoldOf, whoseFlight, withRematch, type Untold } from "../../lib/troolies/flight";
+import { EGGS_FROM, comingUp, dailyFlight, dayAfter, dayOf, fliesOn, firstFlight, freeFlight, freePlanet, gently, known, monthOf, nextFlight, rushClaims, seedOf, steered, untoldOf, waitsForItsDay, whoseFlight, withRematch, type Untold } from "../../lib/troolies/flight";
 import { canRush, startRun, sureAt, tipsFor, type Mode, type Run, type RushRun } from "../../lib/troolies/game";
 import { afterHunt, lineUp, type LineUp } from "../../lib/troolies/hunt";
 import { layoutFor, type Frame } from "../../lib/troolies/layout";
@@ -197,14 +197,15 @@ export function Game({ frame, still, fresh: found, leaving: left, onClose }: { f
     keepProgress(givenUp);
     fly(run);
   };
-  /** Whose flight a story you haven't met is on this week, if it's on one of them; and off to find it. */
-  const whose = (story: Story): string | null => {
+  /** What a star says of a story you haven't met, if it's on one of this week's flights or kept for a day of its own; and off to find it. */
+  const whose = (story: Story): { says: string; today: boolean } | null => {
     // (Too new for a Chicken or Egg, you won't find one on a day's flight yet.)
     const flies = story.kind !== "eggs" || progress.flights >= EGGS_FROM ? fliesOn(BUILT_IN, story.id, today, currentProgress().met) : null;
     // (Tomorrow's Big One is told on the title screen, so it's told here too.)
     const next = story.kind === "boss" && endOf(dayAfter(today))?.id === story.id ? dayAfter(today) : null;
     const day = !flown && daily.some((s) => s.id === story.id) ? today : (next ?? flies);
-    return day && whoseFlight(day, today);
+    if (day) return { says: `It’s on ${whoseFlight(day, today)} flight.`, today: day === today };
+    return waitsForItsDay(story.id, today, soon()) ? { says: "It’s waiting for its day.", today: false } : null;
   };
   const flyTo = (story: Story) => {
     if (!flown && daily.some((s) => s.id === story.id)) flyDaily();

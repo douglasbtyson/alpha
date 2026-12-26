@@ -2,9 +2,10 @@ import { Animated, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
 import { mix } from "../../lib/glass";
 import { bent } from "../../lib/troolies/fib";
-import { inTwo, lineSize, lineWidth, linesAt, type Layout } from "../../lib/troolies/layout";
+import { capsSize, inTwo, lineSize, lineWidth, linesAt, type Layout } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
 import { asTold, signed, tryIt, type Framed } from "../../lib/troolies/pass";
+import { quoted, within } from "../../lib/troolies/quotes";
 import type { Hat } from "../../lib/troolies/table";
 import { Pane } from "./Glass";
 import { LIE, N, sciFi, useGrown } from "./look";
@@ -18,7 +19,8 @@ const SIZES = [18, 17, 16, 15, 14, 13, 12];
 /**
  * At the end of Pass the Lie, under the crown: the best lie in anybody's own words, framed, with whoever
  * told it sitting on the frame, and a friend to try it on; or, with none, the true story that got burned.
- * Where there's little room, the friend goes next to the title; where there's none, it's left out.
+ * Where there's little room, the friend goes next to the title, or in place of it; where there's none,
+ * it's left out.
  */
 export function Frame({ l, still, y, h, what, hats }: { l: Layout; still: boolean; /** The room there is for it: from where, and how high. */ y: number; h: number; what: Framed; hats: readonly [Hat, Hat] }) {
   const loaded = useSciFi();
@@ -39,29 +41,34 @@ export function Frame({ l, still, y, h, what, hats }: { l: Layout; still: boolea
   const caption = inTwo(told, inner / grown, small);
   const above = eye * 0.62;
   const room = h - above - 12;
-  const text = `“${bent(parts)}”`;
+  const text = quoted(bent(parts));
   const word = Math.max(...text.split(" ").map(lineWidth));
   const under = 8 + caption.split("\n").length * small * LEAD * grown;
   // With the caption and the friend under it; without the caption; or with the friend up next to the title.
   const ways = [{ told: under, friend: 9 + 21 * grown }, { told: 0, friend: 9 + 21 * grown }, { told: 0, friend: 0 }];
   const fit = ways.flatMap((way) => SIZES.map((size) => ({ ...way, size, high: 2 * pad + 20 + 6 + linesAt(text, inner / grown, size) * size * LEAD * grown + way.told + way.friend }))).find((x) => x.high <= room && word * x.size <= inner / grown);
   if (!fit) return null;
+  // (Beside the friend: as much as is left of the line, whatever is on it by then.)
+  const beside = inner - lineWidth("Send the answer") * styles.link.fontSize * grown - eye * 1.7 - 10;
+  const titleSize = fit.friend ? (s ? 14.5 : 16) : capsSize(title, beside, 12, 1.2);
   const friend = <Stump story={tryIt(what)} max={1.1} style={fit.friend ? { alignSelf: "flex-start", marginTop: 9 } : { marginRight: eye * 1.7 }} word={styles.link} />;
   const top = y + above + 6 + Math.max(0, (room - fit.high) * 0.42);
   return (
     <Animated.View pointerEvents="box-none" style={{ position: "absolute", left: l.cx - w / 2, width: w, top, transformOrigin: "top", transform: [{ rotate: hang.interpolate({ inputRange: [0, 1], outputRange: ["-5deg", "0deg"] }) }] }}>
       <Pane color={LIE} solid={0.86} radius={18} pad={pad}>
         <View style={styles.head}>
-          <Text allowFontScaling={false} accessibilityRole="header" numberOfLines={1} style={[sciFi(loaded, 1.2), { color: mix(LIE, "#ffffff", 0.35), fontSize: fit.friend ? (s ? 14.5 : 16) : 12, lineHeight: 20 }]}>
-            {title}
-          </Text>
+          {titleSize < 9 ? null : (
+            <Text allowFontScaling={false} accessibilityRole="header" numberOfLines={1} style={[sciFi(loaded, 1.2), { color: mix(LIE, "#ffffff", 0.35), fontSize: titleSize, lineHeight: 20 }]}>
+              {title}
+            </Text>
+          )}
           {fit.friend ? null : friend}
         </View>
         <Text maxFontSizeMultiplier={1.1} style={[styles.told, { fontSize: fit.size, lineHeight: fit.size * LEAD, marginTop: 6 }]}>
           “
           {parts.map((p, i) => (
             <Text key={i} style={p.fib === undefined ? null : { color: mix(LIE, "#ffffff", 0.18), fontWeight: "900" }}>
-              {p.fib ?? p.text}
+              {within(p.fib ?? p.text)}
             </Text>
           ))}
           ”

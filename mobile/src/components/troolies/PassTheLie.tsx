@@ -5,7 +5,7 @@ import { withAlpha } from "../../lib/glass";
 import { useKeepAwake } from "../../lib/keepAwake";
 import { holdNotice } from "../../lib/newReviews";
 import { lineWidth, linesSize, wordWidth, type Layout } from "../../lib/troolies/layout";
-import { TURNS, asCaught, framed, goesOn, howItWent, mayStay, nextHat, other, remark, twoHats, wentAs, worthOf, type Lie, type PassTurn, type Seat } from "../../lib/troolies/pass";
+import { TURNS, asCaught, framed, goesOn, howItWent, nextHat, other, remark, twoHats, wentAs, worthOf, type Lie, type PassTurn, type Seat } from "../../lib/troolies/pass";
 import { Called, hatsOn, scores, type Hat, type Told } from "../../lib/troolies/table";
 import type { Claim } from "../../lib/troolies/types";
 import { BigType } from "./BigType";
@@ -50,8 +50,8 @@ const STAMPS = { found: ["BUSTED", "GOTCHA", "CAUGHT"], missed: ["FOOLED YOU", "
 /**
  * Pass the Lie: a round for two people with one phone (lib/troolies/pass.ts). One of them bends a bit of
  * a true sentence and passes the phone; the other looks them in the eye, picks the bit they don't
- * believe, and has Oo burn it. The true story is told, and it's the other one's turn to lie: with Oo's
- * lies at first, then in their own words if they like, or not at all, and in the end for double.
+ * believe, and has Oo burn it. The true story is told, and it's the other one's turn to lie: with one of
+ * Oo's lies, in their own words, or not at all; and on the last lap for double.
  */
 export function PassTheLie({ l, still, today, deal, onHeard, onHop, onShake, onHome }: { l: Layout; still: boolean; today: string; deal(before: readonly PassTurn[]): PassTurn[]; /** Stories the two of them have been told. */ onHeard(claims: readonly Claim[]): void; onHop(times?: number): void; onShake(): void; onHome(): void }) {
   const [sitting, setSitting] = useState<Sitting | null>(() => goingOn(left));
@@ -87,24 +87,14 @@ export function PassTheLie({ l, still, today, deal, onHeard, onHop, onShake, onH
   const them = hats[other(turn.liar)];
   const all = scores(2, told);
   const last = !goesOn(at, told);
-  const count = at < TURNS ? `TURN ${at + 1} OF ${TURNS}` : "TIEBREAKER";
+  const count = at < TURNS ? `TURN ${at + 1} OF ${TURNS}` : "SUDDEN DEATH";
   const cover = { l, still, hats, all, first: !told.length, turn: count, onOver: again ? () => keep(null) : undefined, onLeave: onHome };
 
   switch (step) {
     case "cover": {
       // (The very first time, it's plain.)
       const away = at || before.length ? turn.away.replace("{}", them.name) : `${them.name}, look away.`;
-      const was = turns[at - 2]?.lies;
-      const news =
-        at === TURNS
-          ? "Dead even. One more lie each, for double."
-          : turn.lies === "either" && was !== "either"
-            ? at < 2
-              ? "This time, write your own from the start."
-              : "New: write your own lie, or tell none."
-            : turn.lies === "own" && was !== "own"
-              ? "Last lap: only lies of your own, for double."
-              : null;
+      const news = at === TURNS ? "Oo tossed a coin: the last lie is yours." : turn.own && !turns[at - 1]?.own ? LAST : null;
       return (
         <Pass
           key={`cover${at}`}
@@ -143,8 +133,8 @@ export function PassTheLie({ l, still, today, deal, onHeard, onHop, onShake, onH
           key={`hand${at}`}
           {...cover}
           who={other(turn.liar)}
-          news={!mayStay(turn) ? (at ? null : `${Called(liar)} bent one bit of a true story.\nFind it.`) : at && !mayStay(turns[at - 1]!) ? "New: there may be no lie in it at all." : null}
-          says={{ over: "PASS THE PHONE TO", under: mayStay(turn) ? `${Called(liar)} may have lied. Or not.` : `${Called(liar)} has lied to you.`, go: "THAT’S ME" }}
+          news={!at ? `${Called(liar)} bent one bit of a true story.\nOr didn’t. Your call.` : at === TURNS ? "This one decides it." : turn.own && !turns[at - 1]!.own ? "Last lap. This one counts double." : null}
+          says={{ over: "PASS THE PHONE TO", under: `${Called(liar)} may have lied. Or not.`, go: "THAT’S ME" }}
           onReady={() => {
             setAgain(false);
             keep({ ...sitting, step: "find" });
@@ -160,6 +150,7 @@ export function PassTheLie({ l, still, today, deal, onHeard, onHop, onShake, onH
           hat={them}
           liar={liar}
           turn={turn}
+          nth={at}
           lie={lie}
           count={count}
           onShake={onShake}
@@ -180,7 +171,7 @@ export function PassTheLie({ l, still, today, deal, onHeard, onHop, onShake, onH
             story={turn.story}
             stamp={lie ? STAMPS[found ? "found" : "missed"][at % 3]! : STAMPS[found ? "honest" : "doubted"][at % 2]!}
             ok={found}
-            word={howItWent(liar, lie, found, at)}
+            word={howItWent(turn, liar, lie, found, at)}
             points={found ? worthOf(turn, true) : 0}
             about={{ text: turn.story.say, parts: asCaught(turn.story.parts, lie) }}
             oo={remark(turn, lie, found, at)}
@@ -200,8 +191,13 @@ export function PassTheLie({ l, still, today, deal, onHeard, onHop, onShake, onH
     }
     case "end": {
       const best = framed(turns, lies, told);
-      // (The other one lies first next time.)
-      return <Crowned l={l} still={still} hats={hats} all={all} foot={best ? (y, h) => <Frame l={l} still={still} y={y} h={h} what={best} hats={hats} /> : undefined} onAgain={() => start([hats[1], hats[0]])} onHome={onHome} />;
+      // (The other one lies first next time, unless they'd rather not; and there are other hats.)
+      const over = () => {
+        seats = [hats[1], hats[0]];
+        keep(null);
+        onHop(1.2);
+      };
+      return <Crowned l={l} still={still} hats={hats} all={all} foot={best ? (y, h) => <Frame l={l} still={still} y={y} h={h} what={best} hats={hats} /> : undefined} onAgain={over} onHome={onHome} />;
     }
   }
 }
@@ -296,8 +292,9 @@ function Start({ l, still, all, onStart, onLeave }: { l: Layout; still: boolean;
     </View>
   );
 }
-/** The whole game, in two lines. */
-const RULES = "Bend one bit of a true story.\nSold: 2 points. Busted: 1 for them.";
+/** The whole game, in two lines; and what's new on the last lap. */
+const RULES = "Bend one bit of a true story. Or don’t.\nSold: 2 points. Busted: 1 for them.";
+const LAST = "Last lap: your own lie or none, for double.";
 const ZERO = new Animated.Value(0.1);
 /** The button between them (points). */
 const SWAP = 38;

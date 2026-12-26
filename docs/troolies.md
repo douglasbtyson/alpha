@@ -117,7 +117,11 @@ then it says out loud whether it fell for it: "OO BOUGHT IT" in gold, or "OO'S N
 - **The sentences are Fix the Fib's own**, with the truth in and other bits on tiles (`bend` beside the `fib` in
   `deck.json`: `[your mouth|a fork|Good thing I don't have one.]`, a lie, what's so and what Oo says to it; the one that gets by
   has what nobody checks first: `[Savannah|Gainesville|map: I'm still paying the fine.]`, one of `SLIPS`). A flight
-  keeps it as `chicken-fork-law^`. A new `fib` needs its `bend` too.
+  keeps it as `chicken-fork-law^`. A new `fib` needs its `bend` too, and behind each of the two odd lies a plain one for Pass the
+  Lie (`[your mouth|a fork|Good thing I don't have one.|your hands]`).
+- **What a plain lie needs**, going by the one who checked all 129: it's false beyond arguing (killer whales *are* dolphins; whatever
+  circles the Sun *is* a satellite); nothing else in the sentence rules it out (no nephew of a man born in 1790 made it to 2025, and a film doesn't win
+  an Emmy); it reads right in its place; it's unkind to nobody; and it isn't always the tamer or the earlier one of the two, or that's what people learn.
 - **Three tiles, one that gets by**: a place, a date, a number, a name. Its lie has to be plainly false and easy to
   believe; the other two should be a sentence somebody would laugh at before Oo opens its mouth ("Pictures of cats
   with tiny mortgages"). A lie that's true of somebody, or that steps on the punch line, is no good.
@@ -324,9 +328,9 @@ tapes on July 20, cat pictures from the 1870s on Cat Day, the Martians on Octobe
 Halloween, the White House raccoon on Thanksgiving, and the day after it, how Black Friday got its name. Its card
 says which day it is, where the week's news says THIS WEEK; a Big One says it on the title screen too ("Tonight: The night Martians
 landed"). It opens the day's Troo or Lies, or is its Pop the Lie or its last Big One; the week's news doesn't push it out, and nothing
-stands in for it. It waits for its day: the daily flights don't use it up in the 24 days before (`waits` in `flight.ts`), and
-Free Flights, Rush and the rounds with somebody else leave it alone for the last two (`comingUp`), and so does a rematch, since a
-story had less than two weeks before its day isn't told on it. By its day you've often met it, so
+stands in for it. It waits for its day: the daily flights and their rematches don't use it up in the 24 days before (`waits`,
+`withRematch` in `flight.ts`), and Free Flights, Rush and the rounds with somebody else leave it alone for the last two weeks
+(`comingUp`), since a story had less than two weeks before its day isn't told on it. By its day you've often met it, so
 it's told the other way around, or it's the Big One's second round. A day with two stories has the
 one you haven't had. To add a day, add a line to `DAYS`: a story that's really about that day, by a name people know it by.
 No days of any religion's or party's own story, and none that needs explaining (Easter is about rabbits).
@@ -457,25 +461,26 @@ the person next to you.
 
 1. **Two hats.** Tap a face for another one, ⇄ to trade places. Whoever is on the left lies first.
 2. **You get a true story in one sentence**, with three bits of it on tiles, while the other one looks away and hums something
-   (`AWAY`: something else to do each turn). A tap turns a bit into a lie: "An asteroid announced in 2022 turned out to be Elon
-   Musk's car." One of the three is dull and gets by ("SNEAKY"), the other two are odd ("BOLD MOVE"), and under it stands what to do
-   with your face: "Now look worried about another bit." (`COACH`)
+   (`AWAY`: something else to do each turn). A tap turns a bit into a lie. The first is one of Oo's jokes ("BOLD MOVE": "Two
+   tortoises flew around the *block* in 1968"), a second tap has one somebody might believe ("SNEAKY": "around the *Moon twice*"), and a
+   third puts the truth back; the bit nobody checks, a place or a date, has only the plain kind. Or you **write your own**, or
+   **leave it all true** and just look guilty. Under it stands what to do with your face: "Now look worried about another bit." (`COACH`)
 3. **The phone goes over.** The other one reads it, asks whatever they like, tries what Oo suggests ("Ask the Pirate to point at
-   the lie.", `GRILLS`), taps the bit they don't believe, and burns it. One try.
+   the lie.", `GRILLS`), taps the bit they don't believe, and burns it; or says "It's all true", and "I BELIEVE YOU". One try.
 4. The truth drops into its place, the answer card has the whole story, and whoever holds the phone is the next liar.
 
-Everybody lies once a lap, and each lap has something new. On the first there's always one lie, and it's one of Oo's. On the second you
-can **write your own** on any of the tiles, or **leave it all true** and just look guilty; so from then on the other one can say
-"It's all true" as well. On the last lap Oo has no lies left: it's your own words or none, for double. A second game in one
-sitting starts with your own words right away.
+Three laps, on which everybody lies once; all of it's there from the first turn, so there are no rules to come. On the last lap Oo has
+no lies left: it's your own words or none, for double. **Getting away with it is 2 points, catching it is 1**, and twice that on the
+last lap. **It never ends in a tie**: level after three laps ("NOBODY WON. YET."), Oo tosses a coin for who tells one last lie, and
+whoever that goes to has won (`goesOn`, `even`). Then the crown, and under it, in a frame, the best lie in anybody's own words: the
+**Hall of Shame** (or "IT WAS TRUE!", a true story that got burned), with **Stump a friend** to send it to somebody who wasn't there.
 
-**Getting away with it is 2 points, catching it is 1**, and twice that on the last lap. Dead even after three laps, you each tell
-one more ("NOBODY WON. YET."). Then the crown, and under it, in a frame, the best lie in anybody's own words: the **Hall of Shame**
-(or "IT WAS TRUE!", a true story that got burned), with **Stump a friend** to send it to somebody who wasn't there.
-
-A lie you type is put the way the sentence needs it (`neat`: its capital, its quotes, "an" before "octopus"), or the grammar would
-give it away; it's no longer than fits the tile on the smallest iPhone (`LONGEST`, `WIDEST`); and what's true already isn't taken
-for a lie (`isTrue`). When yours gets caught, Oo says what it would have told: "I'd have said “hugs.”"
+**Nothing but your face may give a lie away.** One you type is put the way the sentence needs it (`neat`: its capital, its quotes and
+period, "an" before "octopus" and before "FBI agent", and no second "a" in "his a hat"); it's no longer than fits the tile on the smallest
+iPhone (`LONGEST`, `WIDEST`); and the glass the finder looks at is as tall as what was told, not as what's so. What's true already isn't
+taken for a lie (`isTrue`), also when it's only spelled another way ("Haagen Dazs", "10" for "ten") or called something else ("bus" for "shuttle
+bus": the bend's `same`, a list for each of its bits). When one of yours gets caught, and always on the last lap, Oo says what it would have told: "I'd have
+said “hugs.”"
 
 The sentences are the 43 of Fix the Fib and Your Turn to Lie: none you've heard at a table lately, and none a flight has coming up
 (`dealPass`). What was told is in My Sky afterward, neither right nor wrong; your points and your streak stay as they are. Left with
@@ -1101,11 +1106,23 @@ say where it was.
 always was a lie, and gave it 7 out of 10 each. The good parts: their own lies were "the better part by a mile", Oo's ideas for
 questioning somebody started nearly every conversation, and "Fish can't reach the button" got quoted. The bad part: all twelve lies
 were caught, both games ended 4 to 4, and the last screen asked "Who won?" and had nobody to name. "'I swear I didn't change
-anything' is the bluff I wanted all night." Hence leaving it all true, two points for getting away with it, one more lie each when
-it's even, and your own words from the start the second time.
+anything' is the bluff I wanted all night." Hence leaving it all true, two points for getting away with it, and your own words.
 
-**One more bug hunter**, on the thirteen days and the forty Time Warps, flew ten years of days and found six things, all fixed, each
-with a test: a Free Flight or a Rush one to two weeks before a day could use up its story, and so could a rematch; a flight to a hidden Ballpark
+**Two more, a nurse (41) and a 15-year-old**, played that second version twice, and gave it 8 and then 9 out of 10: "Best thing I know for exactly
+two people and one phone", "OK real talk, that was actually fun". Seven of the fourteen lies got by. Leaving it all true was "the best idea in the
+game": it was done four times and believed three, and "I BELIEVE YOU" was "the strongest moment on the phone". Both endings spoiled it: one game ended
+level with two crowns, the other level with one, and nobody could say why. Hence one last lie that settles it, everything from the first
+turn on, a believable lie behind each joke, points said out loud whenever a lie gets by, and "That's still true!" for a bus in place of a shuttle bus.
+(As AIs they knew many of the stories, so how often they were fooled says nothing about people; with somebody who doesn't talk, they both said, it'd be a much
+worse game.)
+
+**A bug hunter in Pass the Lie** found nothing that breaks the round and no point miscounted, but lies people type themselves could look typed: "had an a
+dinosaur", “sorry..”, "a FBI agent"; the truth in another spelling passed for a lie; and an empty line in the glass told that there was one. All fixed, with
+a test for each, along with a hidden star that offered to fly you to a special day's story before its day. **A checker read the 129 believable lies** without
+knowing which was which, then with the stories beside them: 37 were changed, eleven because they weren't surely false.
+
+**One more bug hunter**, on the thirteen days and the forty Time Warps, flew ten years of days and found six things, all fixed, with
+a test wherever one can hold it: a Free Flight or a Rush one to two weeks before a day could use up its story, and so could a rematch; a flight to a hidden Ballpark
 could carry the Time Warp that tells its number; the night before October 30 it already said "Tonight"; VoiceOver called the first two
 questions of those Big Ones the deciding ones; and "3 reviews, no lies" was said of three questionable ones too.
 

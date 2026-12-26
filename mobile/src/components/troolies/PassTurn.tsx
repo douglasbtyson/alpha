@@ -5,7 +5,7 @@ import { mix, withAlpha } from "../../lib/glass";
 import { TILE, bent, fibSize, laidOut, mended, type Bite, type Chunk } from "../../lib/troolies/fib";
 import { lineSize, lineWidth, type Layout } from "../../lib/troolies/layout";
 import { fitted } from "../../lib/troolies/looks";
-import { LONGEST, asTold, foundOut, grilled, isTrue, doubled, mayStay, neat, roomLeft, trimmed, type Lie, type PassTurn } from "../../lib/troolies/pass";
+import { LONGEST, SURE, TURNS, asTold, foundOut, grilled, isTrue, neat, roomLeft, trimmed, type Lie, type PassTurn } from "../../lib/troolies/pass";
 import { called, type Hat } from "../../lib/troolies/table";
 import type { Part } from "../../lib/troolies/types";
 import { Beams } from "./Beams";
@@ -29,8 +29,9 @@ const SIZES = { small: down(25), large: down(31), writing: down(24) };
 const SHOWN = { caught: 300, believed: 620, found: 1900, missed: 2600, touch: 450 };
 /** One bit of the sentence, by its place in it; or none of them: it's all true. */
 type Pick = number | "none";
-/** What to do about your face when there's no lie to hide. */
-const GUILTY = ["Now look guilty.", "Now sweat a little."] as const;
+/** What to do when there's no lie to hide: it takes far less time than a lie does, and the other one can hear that. And what Oo thinks of a lie of your own. One for each lap. */
+const GUILTY = ["Now look guilty.", "Pretend to type something.", "Now sweat a little.", "Take your time. They’re waiting."] as const;
+const NICE = ["NICE ONE", "OH, GOOD", "WICKED", "THAT’S EVIL"] as const;
 /** The part of the screen a keyboard leaves in sight, on a small iPhone and on the others. */
 const OVER_KEYS = { small: 0.55, large: 0.6 };
 
@@ -90,13 +91,15 @@ function placesFor(l: Layout, hat: Hat, bottom: number) {
 
 /**
  * Whoever's turn it is to lie: a sentence, every word of it true, with three bits on raised tiles. Tap
- * one and it turns over: on its other side is a lie. After the first lap they can write one of their own
- * there, and on the last there's no other; or they leave it all true, and only look as if they'd lied.
- * Then the phone goes to the other one.
+ * one and there's a lie on it, one of Oo's jokes; tap it again and it's one somebody might believe. Or
+ * they write their own (on the last lap there's no other), or leave it all true, and only look as if
+ * they'd lied. Then the phone goes to the other one.
  */
 export function Bending({ l, still, hat, them, turn, nth, count, onTold, onLeave }: { l: Layout; still: boolean; hat: Hat; /** Who it's for. */ them: Hat; turn: PassTurn; /** Which turn it is, from 0, and as it's said. */ nth: number; count: string; onTold(lie: Lie | null): void; onLeave(): void }) {
   const [choice, setChoice] = useState<Pick | null>(null);
   const bit = typeof choice === "number" ? choice : null;
+  /** Whether it's been tapped again: past the joke, to the plainer lie. */
+  const [plain, setPlain] = useState(false);
   /** Their own lies so far, by the bit, as they typed them. */
   const [own, setOwn] = useState<Readonly<Record<number, string>>>({});
   const [writing, setWriting] = useState<number | null>(null);
@@ -105,19 +108,18 @@ export function Bending({ l, still, hat, them, turn, nth, count, onTold, onLeave
   const lookY = useRef(new Animated.Value(0.8)).current;
   const words = useRef(new Animated.Value(1)).current;
   const { parts } = turn.story;
-  const only = turn.lies === "own";
-  const both = useMemo(() => parts.map((p, i) => (p.bit ? { ...p, fib: own[i] === undefined ? (only ? p.text : p.fib!) : neat(parts, i, own[i]!) } : p)), [parts, own, only]);
-  const stays = mayStay(turn);
-  const { eye, ooY, headTop, headH, pad, paneW, roomTop, room } = placesFor(l, hat, l.next.y - (l.small ? 12 : 22) - (stays ? PILL.h + PILL.gap : 0));
+  const only = turn.own;
+  const both = useMemo(() => parts.map((p, i) => (p.bit ? { ...p, fib: own[i] !== undefined ? neat(parts, i, own[i]!) : only ? p.text : (plain && i === bit && p.plain) || p.fib! } : p)), [parts, own, only, plain, bit]);
+  const { eye, ooY, headTop, headH, pad, paneW, roomTop, room } = placesFor(l, hat, l.next.y - (l.small ? 12 : 22) - PILL.h - PILL.gap);
   const fits = useMemo(() => {
     const width = paneW - 2 * pad;
     // In letters that would do for the longest lie on every tile, so they stay as large whichever is bent; but each tile
     // only as wide as what's on it: one much too wide for its word looks as if it could give you away.
-    const long = both.map((p): Part => (p.bit ? { text: p.text, bit: true, em: Math.max(lineWidth(p.text), lineWidth(p.fib!)) } : p));
+    const long = both.map((p, i): Part => (p.bit ? { text: p.text, bit: true, em: Math.max(...[p.text, p.fib!, ...(only ? [] : [parts[i]!.fib!, p.plain ?? ""])].map(lineWidth)) } : p));
     const size = fibSize(long, width, room - 2 * pad, l.small ? SIZES.small : SIZES.large);
     const rows = laidOut(asTold(both, bit === null ? null : { bit, text: both[bit]!.fib! }), width, size, false);
     return { size, rows, h: Math.max(rows.length, laidOut(long, width, size, true).length) * TILE.lead * size + 2 * pad };
-  }, [both, bit, paneW, pad, room, l.small]);
+  }, [both, bit, parts, only, paneW, pad, room, l.small]);
   const paneTop = roomTop + Math.max(0, (room - fits.h) * 0.4);
 
   if (writing !== null)
@@ -140,27 +142,33 @@ export function Bending({ l, still, hat, them, turn, nth, count, onTold, onLeave
 
   const tap = (i: number) => {
     feel.tap();
-    if (only) return setWriting(i);
-    setChoice(bit === i ? null : i);
+    if (only && bit !== i) return setWriting(i);
+    const again = bit === i && !plain && own[i] === undefined && parts[i]!.plain !== undefined;
+    const back = bit === i && !again;
+    setPlain(again);
+    setChoice(back ? null : i);
     if (still) return;
-    glide(lookY, bit === i ? 0.8 : 1, 200).start();
+    glide(lookY, back ? 0.8 : 1, 200).start();
     // The words dim for a blink as the line makes room for what's on the tile now.
     words.setValue(0.15);
     glide(words, 1, 380, Easing.out(Easing.quad), 40).start();
   };
   const written = bit !== null && own[bit] !== undefined;
+  /** It's one of Oo's jokes, and there's a better lie behind it. */
+  const joke = bit !== null && !written && !plain && parts[bit]!.plain !== undefined;
+  const lap = Math.floor(nth / 2);
   const head =
     choice === "none"
-      ? { text: "NOT ONE LIE", under: GUILTY[Math.floor(nth / 2) % 2]!, color: TROO }
+      ? { text: "NOT ONE LIE", under: GUILTY[lap % GUILTY.length]!, color: TROO }
       : bit !== null
-        ? { text: written ? "NICE ONE" : parts[bit]!.slip ? "SNEAKY" : "BOLD MOVE", under: turn.coach, color: LIE }
+        ? { text: written ? NICE[lap % NICE.length]! : joke ? "BOLD MOVE" : "SNEAKY", under: joke ? "Tap it again for a sneakier one." : turn.coach, color: LIE }
         : only
-          ? { text: "YOUR OWN WORDS", under: "Tap a bit and write a lie.", color: COLOR }
-          : { text: "IT’S ALL TRUE", under: stays ? "Bend one bit. Or don’t." : "Tap one bit to bend it.", color: COLOR };
+          ? { text: "YOUR OWN WORDS", under: "Tap a bit and write a lie. Or don’t.", color: COLOR }
+          : { text: "IT’S ALL TRUE", under: "Bend one bit. Or don’t.", color: COLOR };
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Close l={l} label="Leave the round" onPress={onLeave} />
-      <Count l={l} count={count} double={doubled(turn)} />
+      <Count l={l} count={count} double={turn.own && nth < TURNS} />
       <View pointerEvents="none" style={{ position: "absolute", left: l.cx - ooWidth(eye) / 2, top: ooY }}>
         <Oo size={eye} still={still} wear={hat.id} mood={choice === null ? "calm" : "wink"} look={{ x: lookX, y: lookY }} />
       </View>
@@ -175,11 +183,11 @@ export function Bending({ l, still, hat, them, turn, nth, count, onTold, onLeave
           dim={words}
           tile={(b) => {
             const [is, { text, fib }] = [b.bit === bit, both[b.bit]!];
-            return <FibTile key={`bit${b.bit}${b.split ?? ""}`} bite={b} whole={is ? fib! : text} size={fits.size} state={is ? "bent" : "wait"} nth={parts.slice(0, b.bit).filter((p) => p.bit).length} still={still} dim={words} late={false} disabled={false} hint={only ? "Writes a lie in its place" : is ? `Puts back ${text}` : `Bends it into ${fib}`} onPress={() => tap(b.bit)} onTouch={(x) => (still ? undefined : glide(lookX, x, 160).start())} l={{ cx: l.cx, cw: l.cw }} />;
+            return <FibTile key={`bit${b.bit}${b.split ?? ""}`} bite={b} whole={is ? fib! : text} size={fits.size} state={is ? "bent" : "wait"} nth={parts.slice(0, b.bit).filter((p) => p.bit).length} still={still} dim={words} late={false} disabled={false} hint={is ? (joke ? `Bends it into ${parts[b.bit]!.plain} instead` : `Puts back ${text}`) : only ? "Writes a lie in its place" : `Bends it into ${fib}`} onPress={() => tap(b.bit)} onTouch={(x) => (still ? undefined : glide(lookX, x, 160).start())} l={{ cx: l.cx, cw: l.cw }} />;
           }}
         />
       </View>
-      {!stays ? null : bit !== null ? (
+      {bit !== null ? (
         <Pill key="write" l={l} still={still} emoji="✏️" title={written ? "Change my lie" : "Write my own lie"} color={COLOR} top={paneTop + fits.h + PILL.gap} onPress={() => setWriting(bit)} />
       ) : (
         <Pill key="stay" l={l} still={still} delay={choice === null ? 620 : 0} emoji="😇" title="Leave it all true" color={TROO} on={choice === "none"} hint="And see whether they look for a lie" top={paneTop + fits.h + PILL.gap} onPress={() => setChoice(choice === "none" ? null : "none")} />
@@ -241,7 +249,7 @@ function Writing({ l, still, parts, bit, was, onDone, onBack }: { l: Layout; sti
   const ok = text !== "" && !truth;
   const so = parts[bit]!.text;
   const title = `Instead of “${so.replace(/^“|[.”]+$/g, "")}”`;
-  const note = truth ? "That’s the truth! Make something up." : !left ? "That’s as long as it gets." : left < 8 ? `${left} ${left === 1 ? "letter" : "letters"} left` : " ";
+  const note = truth ? "That’s still true! Make something up." : !left ? "That’s as long as it gets." : left < 8 ? `${left} ${left === 1 ? "letter" : "letters"} left` : " ";
   const grown = useGrown(1.1);
   const pad = l.small ? 11 : 16;
   const paneW = l.cw - (l.small ? 24 : 30);
@@ -258,12 +266,13 @@ function Writing({ l, still, parts, bit, was, onDone, onBack }: { l: Layout; sti
     // (As tall as the longest lie makes it, so the field stays where it is.)
     return [n, now, Math.max(laidOut(long, width, n, true).length, now.length) * TILE.lead * n + 2 * pad] as const;
   }, [parts, bit, text, paneW, pad, most]);
-  const done = () => {
-    if (ok) onDone(typed);
+  // (With Return, the iPhone may still correct the last word: what counts is what's in the field by then.)
+  const done = (now = typed) => {
+    if (neat(parts, bit, now) !== "" && !isTrue(parts, bit, now)) onDone(now);
   };
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: come, transform: [{ translateY: from01(come, 40, 0) }] }]} pointerEvents="box-none">
-      <Close l={l} label="Back to the sentence" onPress={onBack} />
+      <Close l={l} label="Back to the sentence" back onPress={onBack} />
       <View pointerEvents="none" style={{ position: "absolute", left: l.left + 62, width: l.cw - 124, top: l.hud.y, height: l.hud.h, justifyContent: "center" }}>
         <Text allowFontScaling={false} accessibilityRole="header" numberOfLines={1} style={[styles.title, { fontSize: lineSize(title, l.cw - 124, 18, 12) }]}>
           {title}
@@ -294,7 +303,7 @@ function Writing({ l, still, parts, bit, was, onDone, onBack }: { l: Layout; sti
           returnKeyType="done"
           enablesReturnKeyAutomatically
           submitBehavior="submit"
-          onSubmitEditing={done}
+          onSubmitEditing={(e) => done(trimmed(e.nativeEvent.text))}
           keyboardAppearance="dark"
           selectionColor={LIE}
           placeholder="Your very own lie"
@@ -303,7 +312,7 @@ function Writing({ l, still, parts, bit, was, onDone, onBack }: { l: Layout; sti
           accessibilityLabel={`A lie to go in place of ${so}`}
           style={[styles.input, { borderColor: withAlpha(truth ? GOLD : LIE, 0.9) }]}
         />
-        <Pressable onPress={done} disabled={!ok} accessibilityRole="button" accessibilityLabel="Done" style={({ pressed }) => [styles.done, { opacity: ok ? 1 : 0.4, transform: [{ scale: pressed ? 0.95 : 1 }] }]}>
+        <Pressable onPress={() => done()} disabled={!ok} accessibilityRole="button" accessibilityLabel="Done" style={({ pressed }) => [styles.done, { opacity: ok ? 1 : 0.4, transform: [{ scale: pressed ? 0.95 : 1 }] }]}>
           <Text allowFontScaling={false} style={styles.doneWord}>
             Done
           </Text>
@@ -323,10 +332,10 @@ type Beat = "look" | "burn" | "caught";
 /**
  * The other one: the same sentence, with somebody's lie in it. They may ask whatever they want (Oo has an
  * idea or two), pick a bit, and have Oo burn it. If that's the lie, it bursts, and what's so drops into
- * its place; if it isn't, the lie gives itself away. After the first lap there may be none at all: then
- * they're right to say that they believe it, and whatever they burn was true.
+ * its place; if it isn't, the lie gives itself away. And there may be none at all: then they're right to
+ * say that they believe it, and whatever they burn was true.
  */
-export function Finding({ l, still, hat, liar, turn, lie, count, onBurned, onDone, onShake, onLeave }: { l: Layout; still: boolean; hat: Hat; liar: Hat; turn: PassTurn; /** None: it was left all true. */ lie: Lie | null; count: string; /** There's no taking it back from here. */ onBurned(found: boolean): void; onDone(): void; onShake(): void; onLeave(): void }) {
+export function Finding({ l, still, hat, liar, turn, nth, lie, count, onBurned, onDone, onShake, onLeave }: { l: Layout; still: boolean; hat: Hat; liar: Hat; turn: PassTurn; /** Which turn it is, from 0, and as it's said (`count`). */ nth: number; /** None: it was left all true. */ lie: Lie | null; count: string; /** There's no taking it back from here. */ onBurned(found: boolean): void; onDone(): void; onShake(): void; onLeave(): void }) {
   const later = useLater();
   const { parts } = turn.story;
   const [picked, setPicked] = useState<Pick | null>(null);
@@ -341,17 +350,19 @@ export function Finding({ l, still, hat, liar, turn, lie, count, onBurned, onDon
   const lookX = useRef(new Animated.Value(0)).current;
   const lookY = useRef(new Animated.Value(0.6)).current;
   const words = useRef(new Animated.Value(1)).current;
-  const open = mayStay(turn);
-  const { eye, ooY, headTop, headH, pad, paneW, roomTop, room } = placesFor(l, hat, l.next.y - (l.small ? 12 : 22) - (open ? PILL.h + PILL.gap : 0));
+  const { eye, ooY, headTop, headH, pad, paneW, roomTop, room } = placesFor(l, hat, l.next.y - (l.small ? 12 : 22) - PILL.h - PILL.gap);
   const fits = useMemo(() => {
     const width = paneW - 2 * pad;
     const told = asTold(parts, lie);
     const size = fibSize(told, width, room - 2 * pad, l.small ? SIZES.small : SIZES.large);
     const [before, after] = [laidOut(told, width, size, false), laidOut(parts, width, size, true)];
-    return { told, size, before, after, h: Math.max(before.length, after.length) * TILE.lead * size + 2 * pad };
+    const tall = (rows: number) => rows * TILE.lead * size + 2 * pad;
+    return { told, size, before, after, h: tall(before.length), grown: tall(Math.max(before.length, after.length)) };
   }, [parts, lie, paneW, pad, room, l.small]);
   const paneTop = roomTop + Math.max(0, (room - fits.h) * 0.4);
   const middle = { x: l.cx, y: paneTop + fits.h / 2 };
+  // (A line more for what's so only once it's out: until then an empty one would say that there's a lie.)
+  const paneH = found && lie ? fits.grown : fits.h;
   const eyes = { x: l.cx - ooWidth(eye) / 2 + eye / 2, y: ooY + eye / 2, apart: eye * OO_SHAPE.apart };
 
   const pick = (bit: number, at: RefObject<ComponentRef<typeof View> | null>) => {
@@ -426,8 +437,8 @@ export function Finding({ l, still, hat, liar, turn, lie, count, onBurned, onDon
   const head =
     found === null
       ? picked === null
-        ? { text: open ? "ONE LIE, OR NONE" : "ONE BIT IS A LIE", under: grilled(turn.grill, liar), color: COLOR }
-        : { text: "YOU SURE?", under: `One try. Look at ${called(liar)}.`, color: picked === "none" ? TROO : LIE }
+        ? { text: "ONE LIE, OR NONE", under: grilled(turn.grill, liar), color: COLOR }
+        : { text: "YOU SURE?", under: grilled(SURE[nth % SURE.length]!, liar), color: picked === "none" ? TROO : LIE }
       : !lie
         ? { text: found ? "ALL TRUE" : "IT WAS ALL TRUE", under: found ? "Every word of it." : "Not one lie in there.", color: found ? GOLD : TROO }
         : found
@@ -450,7 +461,7 @@ export function Finding({ l, still, hat, liar, turn, lie, count, onBurned, onDon
         <Oo size={eye} still={still} wear={hat.id} mood={mood} look={{ x: lookX, y: lookY }} />
       </View>
       <Head key={head.text} {...head} still={still} style={{ left: l.left + 16, width: l.cw - 32, top: headTop, height: headH }} small={l.small} />
-      <View style={{ position: "absolute", left: l.cx - paneW / 2, top: paneTop, width: paneW, height: fits.h }} pointerEvents="box-none">
+      <View style={{ position: "absolute", left: l.cx - paneW / 2, top: paneTop, width: paneW, height: paneH }} pointerEvents="box-none">
         <Pane color={COLOR} pad={0} radius={22} solid={0.8} style={StyleSheet.absoluteFill} />
         <View accessible accessibilityLabel={burned ? mended(parts) : bent(fits.told)} pointerEvents="none" style={StyleSheet.absoluteFill} />
         <Sentence
@@ -466,13 +477,13 @@ export function Finding({ l, still, hat, liar, turn, lie, count, onBurned, onDon
           }}
         />
       </View>
-      {open && found === null ? <Pill l={l} still={still} delay={620} emoji="😇" title="It’s all true" color={TROO} on={picked === "none"} hint="Says there’s no lie in it" disabled={beat !== "look"} top={paneTop + fits.h + PILL.gap} onPress={() => setPicked(picked === "none" ? null : "none")} /> : null}
+      {found === null ? <Pill l={l} still={still} delay={620} emoji="😇" title="It’s all true" color={TROO} on={picked === "none"} hint="Says there’s no lie in it" disabled={beat !== "look"} top={paneTop + fits.h + PILL.gap} onPress={() => setPicked(picked === "none" ? null : "none")} /> : null}
       {found === null ? <Button key={picked === "none" ? "believe" : "burn"} l={l} still={still || picked !== null} title={picked === "none" ? "I BELIEVE YOU" : "BURN IT"} color={picked === "none" ? TROO : LIE} hint={picked === null ? "Pick the bit you don’t believe first" : picked === "none" ? "Says there’s no lie in it" : "Says that bit is the lie"} disabled={picked === null || !armed || beat !== "look"} onPress={burn} /> : null}
       {spot && beat !== "look" && picked !== "none" ? <Beams from={eyes} to={spot} color={found === false ? TROO : N.accent} still={still} /> : null}
       {found !== null ? <Pressable accessible={false} onPress={() => (Date.now() - hitAt.current > SHOWN.touch ? go() : undefined)} style={StyleSheet.absoluteFill} /> : null}
       {found !== null && spot ? <Burst x={spot.x} y={spot.y} reach={found ? 200 : 74} color={burned ? LIE : TROO} count={found ? 28 : 8} rings={found ? 3 : 1} still={still} seed={seedOfId(turn.story.id)} ms={found ? 1050 : 700} /> : null}
       <Close l={l} label="Leave the round" onPress={onLeave} />
-      <Count l={l} count={count} double={doubled(turn)} />
+      <Count l={l} count={count} double={turn.own && nth < TURNS} />
     </View>
   );
 }

@@ -57,7 +57,7 @@ export interface Claim extends Told {
   /** This is that telling, of this story. */
   flipped?: Claim;
   /** The same story as a Fix the Fib (`asFib`, fib.ts): one sentence, its bits in brackets, and in the bent one what's said and what's so: "In 1987, [sea lions|killer whales] near [Seattle]…"; and a punch line of its own where the story's wouldn't follow. `bend`: the same sentence for Your Turn to Lie (`asBend`, bend.ts), all of it true, with a lie for each of three bits and what Oo says to it: "…near [San Diego|Seattle|map: I was there.] took up wearing dead salmon as [pants|hats|And the legs go where?]." */
-  fib?: { say: string; punch?: string; bend?: string };
+  fib?: { say: string; punch?: string; bend?: string; same?: readonly (readonly string[])[] };
 }
 
 /** What nobody checks when a lie gets by Oo: where, when, how many, how much, who, or some other small thing. */
@@ -74,6 +74,9 @@ export interface Part {
   /** Your Turn to Lie: what Oo says when it's told that; and only on the one that gets by, what nobody checks. */
   oo?: string;
   slip?: Slip;
+  /** Pass the Lie: where `fib` is one of Oo's jokes, a lie one can tell with a straight face; and other words for `text`, which would be no lie at all. */
+  plain?: string;
+  same?: readonly string[];
 }
 
 /** Fix the Fib: a true sentence with one bit of it bent. It's a Troo or Lie's story told another way, and one star with it. */

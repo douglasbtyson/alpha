@@ -64,6 +64,9 @@ export function LastLap({ l, still, hats, all, onLap, onCrown, onLeave }: { l: L
   );
 }
 
+/** Why it's not everybody with that many points who has the crown. */
+const LEVEL = ["Level on points. The better liar gets it.", "Level on points. The better liars get it."] as const;
+
 /** How far up a crown goes on somebody's hat (in shares of an eye): it hangs over a propeller, or that couldn't be seen. */
 const perch = (id: Hat["id"]) => upOf(id) + (id === "beanie" ? 0.17 : 0);
 
@@ -124,16 +127,20 @@ export function Crowned({ l, still, hats, all, foot, onAgain, onHome }: { l: Lay
   const nameY = ooY + eye * 1.34;
   const nameSize = Math.min(s ? 34 : 44, (l.cw - 40) / wordWidth(names));
   const best = all[kings[0]!]!;
+  // (Somebody else has as many points and no crown: that takes a word, or it looks rigged.)
+  const level = all.filter((x) => x.points === best.points).length > many ? LEVEL[many > 1 ? 1 : 0] : null;
   // (For two of you, one's the better liar and the other isn't: that's the crown.)
   const words = [
     liar === null ? null : { what: "Biggest liar", who: called(hats[liar]!), how: `fooled ${all[liar]!.fooled}` },
     trusting === null ? null : { what: "Most trusting", who: called(hats[trusting]!), how: `fell for ${all[trusting]!.fell}` },
   ].filter((x) => x !== null);
   const wordSize = Math.min(15.5, ...words.map((x) => (l.cw - 30) / lineWidth(`${x.what}: ${x.who}, ${x.how}`)));
-  const list = nameY + nameSize * 1.3 + 32 + words.length * 22 + (s ? 10 : 24);
+  const list = nameY + nameSize * 1.3 + 32 + (words.length + (level ? 1 : 0)) * 22 + (s ? 10 : 24);
   const w = (l.cw - 32 - 10) / 2;
   const rows = Math.ceil(hats.length / 2);
   const rowH = Math.min(s ? 46 : 66, (l.next.y - (s ? 12 : 24) - list) / rows - 8);
+  // (As large as the longest name lets all of them be: nobody's is smaller for being longer.)
+  const nameIn = Math.min(14, ...hats.map((h) => (w - 68 - ooWidth(l.cw < 350 ? 0 : rowH * 0.36)) / lineWidth(h.name)));
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Close l={l} label="Back to the start" onPress={onHome} />
@@ -176,6 +183,11 @@ export function Crowned({ l, still, hats, all, foot, onAgain, onHome }: { l: Lay
           <Text allowFontScaling={false} style={[sciFi(loaded, 0.6), { color: "#ffffff", fontSize: 15, lineHeight: 21, marginTop: 6, marginBottom: 5 }]}>
             {`${best.points} ${best.points === 1 ? "POINT" : "POINTS"}${many > 1 ? " EACH" : ""}`}
           </Text>
+          {level ? (
+            <Text allowFontScaling={false} numberOfLines={1} style={[styles.quiet, { color: "#ffffff", fontSize: Math.min(15.5, (l.cw - 30) / lineWidth(level)), lineHeight: 22 }]}>
+              {level}
+            </Text>
+          ) : null}
           {words.map((x) => (
             <Text key={x.what} allowFontScaling={false} numberOfLines={1} style={[styles.quiet, { fontSize: wordSize, lineHeight: 22 }]}>
               {x.what}: <Text style={{ color: x.what === "Biggest liar" ? LIE : N.accent, fontWeight: "800" }}>{x.who}</Text>, {x.how}
@@ -201,7 +213,7 @@ export function Crowned({ l, still, hats, all, foot, onAgain, onHome }: { l: Lay
                 </View>
               ) : null}
               <View style={{ flex: 1 }}>
-                <Text allowFontScaling={false} numberOfLines={1} style={{ color: "#ffffff", fontSize: Math.min(14, (w - 68 - ooWidth(oo)) / lineWidth(hat.name)), lineHeight: 18, fontWeight: "800" }}>
+                <Text allowFontScaling={false} numberOfLines={1} style={{ color: "#ffffff", fontSize: nameIn, lineHeight: 18, fontWeight: "800" }}>
                   {hat.name}
                 </Text>
                 <Text allowFontScaling={false} numberOfLines={1} style={{ color: N.text2, fontSize: 12, fontWeight: "600" }}>

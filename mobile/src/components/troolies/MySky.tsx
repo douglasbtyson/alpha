@@ -63,7 +63,7 @@ export function cornersOf(stories: readonly Story[], met: Progress["met"]): { to
  * Tap a star for its true story, or a constellation's name to fly there. Each corner is a flat patch laid on the sphere with our own math
  * (`cornerPose`), so the whole globe turns on the phone's animation thread.
  */
-export function MySky({ l, still, stories, progress, to, whose, onHome, onFly, onFlyThere }: { l: Layout; still: boolean; stories: Story[]; progress: Progress; /** The corner it opens on; the one of the story uncovered last, unless it's said. */ to?: Topic; /** Whose flight a hidden story is on this week ("today's", "Saturday's"); null when it's on none of them. */ whose(story: Story): string | null; onHome(): void; /** Off to find a hidden story: on today's flight if it's there, else on one to its corner of the sky. */ onFly(story: Story): void; /** Off to one corner of the sky: a flight all about it. */ onFlyThere(topic: Topic): void }) {
+export function MySky({ l, still, stories, progress, to, whose, onHome, onFly, onFlyThere }: { l: Layout; still: boolean; stories: Story[]; progress: Progress; /** The corner it opens on; the one of the story uncovered last, unless it's said. */ to?: Topic; /** What a hidden story's star says if a flight has it coming up ("It's on Saturday's flight."), and whether that's today's; null when none has. */ whose(story: Story): { says: string; today: boolean } | null; onHome(): void; /** Off to find a hidden story: on today's flight if it's there, else on one to its corner of the sky. */ onFly(story: Story): void; /** Off to one corner of the sky: a flight all about it. */ onFlyThere(topic: Topic): void }) {
   const loaded = useSciFi();
   const corners = useMemo(() => cornersOf(stories, progress.met), [stories, progress.met]);
   const all = useMemo(() => corners.flatMap((c) => c.stars), [corners]);
@@ -445,7 +445,7 @@ function Shut({ onClose, label }: { onClose(): void; label: string }) {
 }
 
 /** The star tapped: its true story, or, while it's still hidden, only what it's about and how to get to it. */
-function Picked({ star, l, still, whose, onClose, onFly }: { star: Star; l: Layout; still: boolean; whose: string | null; onClose(): void; onFly(): void }) {
+function Picked({ star, l, still, whose, onClose, onFly }: { star: Star; l: Layout; still: boolean; whose: { says: string; today: boolean } | null; onClose(): void; onFly(): void }) {
   const v = useArrive(still, 60, 420);
   const { story } = star;
   const verdict = verdictOf(story);
@@ -480,11 +480,11 @@ function Picked({ star, l, still, whose, onClose, onFly }: { star: Star; l: Layo
           <View style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingRight: 26 }}>
             <Oo size={30} still={still} mood="wow" />
             <Text maxFontSizeMultiplier={MAX_TEXT} style={{ flex: 1, color: "#ffffff", fontSize: 16.5, lineHeight: 22, fontWeight: "700" }}>
-              Still hidden: {story.kind === "boss" ? "a Big One" : "a story"} about {TOPICS[story.topic].name.toLowerCase() === "ai" ? "AI" : TOPICS[story.topic].name.toLowerCase()}.{whose ? ` It’s on ${whose} flight.` : ""}{story.kind === "boss" ? " Crack it, and it’s a planet." : ""}
+              Still hidden: {story.kind === "boss" ? "a Big One" : "a story"} about {TOPICS[story.topic].name.toLowerCase() === "ai" ? "AI" : TOPICS[story.topic].name.toLowerCase()}.{whose ? ` ${whose.says}` : ""}{story.kind === "boss" ? " Crack it, and it’s a planet." : ""}
             </Text>
           </View>
         )}
-        {star.met || (whose && whose !== "today’s") ? null : <GlassButton title={whose ? "FLY TODAY’S FLIGHT" : "FLY TO FIND IT"} onPress={onFly} style={{ marginTop: 14 }} />}
+        {star.met || (whose && !whose.today) ? null : <GlassButton title={whose ? "FLY TODAY’S FLIGHT" : "FLY TO FIND IT"} onPress={onFly} style={{ marginTop: 14 }} />}
       </Pane>
       <Shut onClose={onClose} label="Close this story" />
     </Animated.View>

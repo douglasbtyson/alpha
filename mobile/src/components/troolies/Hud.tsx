@@ -22,7 +22,7 @@ export interface Note {
 }
 
 /** The ✕ at the top left: a small glass button. */
-export function Close({ l, label, onPress }: { l: Layout; label: string; onPress(): void }) {
+export function Close({ l, label, back, onPress }: { l: Layout; label: string; /** Only a page back, not out of the round. */ back?: boolean; onPress(): void }) {
   return (
     <Pressable
       onPress={onPress}
@@ -31,8 +31,8 @@ export function Close({ l, label, onPress }: { l: Layout; label: string; onPress
       hitSlop={12}
       style={({ pressed }) => [styles.close, { left: l.left + 14, top: l.hud.y + 4, opacity: pressed ? 0.6 : 1 }]}
     >
-      <Text allowFontScaling={false} style={styles.x}>
-        ✕
+      <Text allowFontScaling={false} style={[styles.x, back ? styles.back : null]}>
+        {back ? "‹" : "✕"}
       </Text>
     </Pressable>
   );
@@ -266,6 +266,7 @@ function Route({ l, run, still }: { l: Layout; run: Run; still: boolean }) {
 const styles = StyleSheet.create({
   close: { position: "absolute", width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 1.2, borderColor: withAlpha("#ffffff", 0.4), backgroundColor: withAlpha("#0b1220", 0.6) },
   x: { color: N.text, fontSize: 15, fontWeight: "800" },
+  back: { fontSize: 25, lineHeight: 28, marginTop: -4, marginLeft: -2 },
   note: { textAlign: "center", lineHeight: 21, fontWeight: "800" },
   spheres: { ...StyleSheet.absoluteFill, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 13 },
   points: { color: "#ffffff", fontSize: 21, lineHeight: 24, fontWeight: "800", letterSpacing: 0.3, fontVariant: ["tabular-nums"] },

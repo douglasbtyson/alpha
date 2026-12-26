@@ -8,8 +8,10 @@ export function curly(text: string): string {
     .replace(/'/g, "’");
 }
 
+/** What stands in quotes itself: single ones, where it has any of its own. */
+export const within = (text: string): string => text.replace(/“/g, "‘").replace(/”/g, "’");
 /** In quotes, with single ones inside where it has quotes of its own. */
-export const quoted = (text: string): string => `“${text.replace(/“/g, "‘").replace(/”/g, "’")}”`;
+export const quoted = (text: string): string => `“${within(text)}”`;
 
 /**
  * The last word of a line of text kept beside the one before it, so it never ends up alone on a line of

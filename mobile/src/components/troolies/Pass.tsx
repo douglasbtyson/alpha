@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSciFi } from "../../lib/fonts";
-import { linesSize, wordWidth, type Layout } from "../../lib/troolies/layout";
+import { linesAt, linesSize, wordWidth, type Layout } from "../../lib/troolies/layout";
 import { Called, type Hat, type Score } from "../../lib/troolies/table";
 import { BigType } from "./BigType";
 import { feel } from "./feel";
@@ -44,7 +44,6 @@ export function Pass({ l, still, hats, all, who, first, news, says, dark, turn, 
   const armed = useArmed("pass", 700);
   // Starting over takes a second tap: it's right over the button everybody's thumb is after.
   const [sure, setSure] = useState(false);
-  const eye = s ? 70 : 92;
   const board = first || dark ? 0 : s ? 62 : 72;
   const link = onOver || onFix ? 34 : 0;
   const quiet = news ?? says?.under ?? "Everybody else, no peeking.";
@@ -52,10 +51,15 @@ export function Pass({ l, still, hats, all, who, first, news, says, dark, turn, 
   const name = Called(hat).toUpperCase();
   const size = Math.min(s ? 38 : 46, (l.cw - 44) / wordWidth(name));
   // All of it in the middle of the room there is, however tall the hat: from the line over it to the ones under the name.
-  const over = eye * (0.62 + upOf(hat.id)) + (s ? 46 : 62);
-  const under = eye * (0.86 + hangOf(hat.id)) + (s ? 15 : 28) + size * 1.25 + (news ? 42 : 21);
+  // (Oo makes itself small for a rule that takes three lines on a small iPhone.)
   const from = l.hud.y + 42;
-  const mid = from + over + Math.max(0, l.next.y - link - board - (board ? (s ? 8 : 18) : 0) - from - over - under) * 0.45;
+  const room = l.next.y - link - board - (board ? (s ? 8 : 18) : 0) - from;
+  const lines = quiet.split("\n").reduce((n, line) => n + linesAt(line, (l.cw - 40) / grown, letters), 0);
+  const [up, down] = [0.62 + upOf(hat.id), 0.86 + hangOf(hat.id)];
+  const words = { over: s ? 46 : 62, under: (s ? 15 : 28) + size * 1.25 + lines * 21 * grown };
+  const eye = Math.max(46, Math.min(s ? 70 : 92, (room - words.over - words.under) / (up + down)));
+  const over = eye * up + words.over;
+  const mid = from + over + Math.max(0, room - over - eye * down - words.under) * 0.45;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       <Close l={l} label={says ? "Leave the round" : "Leave the table"} onPress={onLeave} />

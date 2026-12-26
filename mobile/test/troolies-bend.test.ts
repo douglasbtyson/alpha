@@ -8,6 +8,7 @@ import { answer, canAsk, canStar, fibPoints, lockIn, startRun, stopDone } from "
 import { LANDINGS, landingLine } from "../src/lib/troolies/landings";
 import { LIGHTER, layoutFor, lineWidth, wordWidth } from "../src/lib/troolies/layout";
 import { LINES } from "../src/lib/troolies/lines";
+import { asTold } from "../src/lib/troolies/pass";
 import { EMPTY, afterStop, gridOf, readProgress, resumed, withOpen } from "../src/lib/troolies/progress";
 import { quoted } from "../src/lib/troolies/quotes";
 import { answerText, askText, asYours, dareOf } from "../src/lib/troolies/share";
@@ -31,6 +32,8 @@ describe("a sentence to bend", () => {
     // On its answer card only the one that was told is struck out.
     expect(bentAt(parts, 3).filter((p) => p.fib)).toEqual([{ text: "Paris", bit: true, fib: "Rome" }]);
     expect(mended(bentAt(parts, 1))).toBe("A blue dog in Paris.");
+    // A joke has a plainer lie behind it, and a bit may go by other names: that's for Pass the Lie.
+    expect(bendsOf("A [red|blue|Red? Never.|gray] dog.", [["navy"]])[1]).toEqual({ text: "blue", bit: true, fib: "red", oo: "Red? Never.", plain: "gray", same: ["navy"] });
   });
   it("has what Oo would have said to the lies you didn't tell, one tap away", () => {
     for (const b of bends) {
@@ -176,6 +179,23 @@ describe("the sentences", () => {
         expect(said, b.id).toMatch(/^[A-Z0-9“].*[.!?”]$/);
         expect(said, b.id).not.toMatch(/ {2}|["']| [.,]|—|–/);
       });
+    }
+  });
+  it("have a plainer lie behind each of their two jokes, for telling to a person: as short, dressed like what's so, and like none of the others", () => {
+    const bare = (x: string) => x.toLowerCase().replace(/[“”.]/g, "").replace(/^(a|an|the) /, "");
+    for (const b of bends) {
+      for (const p of bits(b)) {
+        expect(p.plain !== undefined, `${b.id}: ${p.text}`).toBe(!p.slip);
+        if (p.plain === undefined) continue;
+        expect(p.plain.length, `${b.id}: ${p.plain}`).toBeLessThanOrEqual(18);
+        expect(p.plain, b.id).not.toMatch(/ {2}|["']|—|–|\|/);
+        expect(/[.?!]”?$/.test(p.plain), `${b.id}: ${p.plain}`).toBe(/[.?!]”?$/.test(p.text));
+        const said = bent(asTold(b.parts, { bit: b.parts.indexOf(p), text: p.plain }));
+        expect(said, b.id).toMatch(/^[A-Z0-9“].*[.!?”]$/);
+        expect(said, b.id).not.toMatch(/ [.,]|\.\.|a a/);
+      }
+      const all = bits(b).flatMap((p) => [p.text, p.fib!, ...(p.plain ? [p.plain] : [])]).map(bare);
+      expect(new Set(all).size, b.id).toBe(8);
     }
   });
   it("have the one that gets by first, second and third, not the same way each time (the odd part does like to come last)", () => {

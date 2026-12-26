@@ -2,40 +2,33 @@
  * Pass the Lie: Troolies for two people and one phone (docs/troolies.md). One of them gets a sentence,
  * all of it true, bends one bit of it into a lie, and passes the phone. The other may ask them anything,
  * and then has one try to burn the bit that's bent. The true story is told, and the lying changes hands.
- * On the first lap Oo has a lie ready for every bit; from the second on they can write their own, or leave
- * it all true and let the other one look for a lie that isn't there; and on the last one Oo has none left
- * and everything counts double. Dead even after that, they each tell one more. The sentences are the ones
- * of Fix the Fib and Your Turn to Lie. No React Native imports, so it is unit-tested.
+ * Oo has a lie or two ready for every bit, or they write their own, or leave it all true and let the
+ * other one look for a lie that isn't there; and on the last lap Oo has none left and everything counts
+ * double. Dead even after that, one last lie decides it. The sentences are the ones of Fix the Fib and
+ * Your Turn to Lie. No React Native imports, so it is unit-tested.
  */
 import { SLIPS, asBend, slipOf } from "./bend";
 import { inPlayOrder, inSeason, shuffled, spoils, type Picking } from "./flight";
 import { mended } from "./fib";
 import { lineWidth } from "./layout";
 import { asYours } from "./share";
-import { Called, called, crowned, scores, type Hat, type Told } from "./table";
+import { Called, called, scores, type Hat, type Told } from "./table";
 import type { Bend, Deck, Part, Story } from "./types";
 
 /** One of the two of them. */
 export type Seat = 0 | 1;
 export const other = (seat: Seat): Seat => (seat ? 0 : 1);
 
-/** Whose lies there are to tell on a lap: Oo's; Oo's or their own; only their own. */
-export type Lies = "oo" | "either" | "own";
-/** Lap by lap, the first time two people play; and from the second game on, when they know how it goes. */
-export const LAPS: readonly Lies[] = ["oo", "either", "own"];
-export const AGAIN: readonly Lies[] = ["either", "either", "own"];
-/** Both of them lie once a lap; and once more after the last one when they're dead even. */
-export const TURNS = LAPS.length * 2;
-export const MORE = 2;
+/** Three laps, and both of them lie once on each. Dead even after that, there's one more turn: whoever that goes to has won, so it can't end in a tie. */
+export const TURNS = 6;
+export const MORE = 1;
 
-/** Whether the sentence may be left as it is, every bit of it true. Not on the first lap: there you find out how it goes. */
-export const mayStay = (t: Pick<PassTurn, "lies">): boolean => t.lies !== "oo";
-
-/** One turn: a true sentence, who bends it, with whose lies, what the other one does in the meantime, how to keep a straight face, and what the other one may try before they tap. */
+/** One turn: a true sentence, who bends it, what the other one does in the meantime, how to keep a straight face, and what the other one may try before they tap. */
 export interface PassTurn {
   story: Bend;
   liar: Seat;
-  lies: Lies;
+  /** On the last lap: only a lie of their own will do, or none, and it counts double. */
+  own: boolean;
   away: string;
   coach: string;
   grill: string;
@@ -51,18 +44,19 @@ export interface Lie {
 /** Whether they were found out: the bit that's bent was burned (`guess`), or it was all true and so said the other one (`null`). */
 export const foundOut = (lie: Lie | null, guess: number | null): boolean => guess === (lie ? lie.bit : null);
 
-/** Whether a turn counts double. */
-export const doubled = (t: Pick<PassTurn, "lies">): boolean => t.lies === "own";
 /** What there is in a turn for whoever sees through it, or for whoever gets away with it: that's the harder of the two, and it's what everybody's here for. */
-export const worthOf = (t: Pick<PassTurn, "lies">, found: boolean): number => (found ? 1 : 2) * (doubled(t) ? 2 : 1);
+export const worthOf = (t: Pick<PassTurn, "own">, found: boolean): number => (found ? 1 : 2) * (t.own ? 2 : 1);
 
 /** How a turn went, for the points (`scores` in table.ts). */
-export const wentAs = (t: PassTurn, found: boolean): Told => ({ liar: t.liar, fell: found ? [] : [other(t.liar)], sly: true, ...(doubled(t) ? { twice: true } : {}) });
+export const wentAs = (t: PassTurn, found: boolean): Told => ({ liar: t.liar, fell: found ? [] : [other(t.liar)], sly: true, ...(t.own ? { twice: true } : {}) });
 
-/** Whether they're dead even: as many points each, and as many lies that got by. */
-export const even = (told: readonly Told[]): boolean => crowned(scores(2, told)).length > 1;
-/** Whether there's another turn after this one (counted from 0): until the last lap is over, and for one lap more when they're dead even then. */
-export const goesOn = (at: number, told: readonly Told[]): boolean => (at + 1 === TURNS ? even(told) : at + 1 < TURNS + MORE);
+/** Whether they have as many points each. (How many lies got by doesn't come into it: a crown for that looks rigged.) */
+export function even(told: readonly Told[]): boolean {
+  const [a, b] = scores(2, told);
+  return a!.points === b!.points;
+}
+/** Whether there's another turn after this one (counted from 0): until the last lap is over, and then only the one that settles a tie. */
+export const goesOn = (at: number, told: readonly Told[]): boolean => at + 1 < TURNS || (at + 1 === TURNS && even(told));
 
 /**
  * What there is to try before you tap: a lie is told by a person, and this one's sitting right there.
@@ -91,6 +85,17 @@ export const GRILLS: readonly string[] = [
   "Ask {} what Mom would say.",
 ];
 export const grilled = (grill: string, liar: Hat): string => grill.replace("{}", called(liar));
+
+/** And once they've picked a bit: there's no second try. */
+export const SURE: readonly string[] = [
+  "One try. Look at {}.",
+  "One try. Is {} blinking?",
+  "One try. Smile at {} first.",
+  "One try. Ask {} “Really?”",
+  "One try. Listen to {} breathe.",
+  "One try. Is {} smiling?",
+  "One try. Look at {} again.",
+];
 
 /** And what whoever lied can do about that: how to look while the other one looks at you. */
 export const COACH: readonly string[] = [
@@ -130,24 +135,30 @@ function lines(all: readonly string[], had: readonly string[], rand: () => numbe
   return [...now.filter((x) => !had.includes(x)), ...now.filter((x) => had.includes(x))];
 }
 
+/** How many sentences of other subjects there are between two of the same. */
+const APART = 3;
+/** Whether two stories have an animal, or a thing, in common. */
+const alike = (a: Pick<Story, "emoji">, b: Pick<Story, "emoji">) => a.emoji === b.emoji;
+
 /**
- * What the two of them get, with a lap to spare for a tie: sentences neither has heard here before
- * (`told`), the ones the phone's owner hasn't met on a flight first, or it wouldn't be fair, but for those
- * a flight has coming up. Never two about the same thing in a row. `before`: the game they've just had;
- * now they know how it goes, and may write their own from the start.
+ * What the two of them get, with one to spare for a tie (Oo tosses a coin for who tells it): sentences
+ * neither has heard here before (`told`), the ones the phone's owner hasn't met on a flight first, or it
+ * wouldn't be fair, but for those a flight has coming up. Never two with the same picture, or two dogs
+ * run two races, nor two of the same subject close together. `before`: the game they've just had, whose
+ * lines they've heard.
  */
 export function dealPass(deck: Deck, how: Picking, told: ReadonlySet<string> = new Set(), before: readonly PassTurn[] = []): PassTurn[] {
   const all = deck.claims.filter((s) => s.fib?.bend && inSeason(s, how.month));
   const pools = [all.filter((s) => !told.has(s.id) && !how.met[s.id] && !spoils(s, how.soon)), all.filter((s) => !told.has(s.id) && !spoils(s, how.soon)), all.filter((s) => !told.has(s.id)), all];
   const left = inPlayOrder(pools.find((p) => p.length >= TURNS + MORE) ?? all, how);
   const [away, coach, grill] = ([[AWAY, "away"], [COACH, "coach"], [GRILLS, "grill"]] as const).map(([all, key]) => lines(all, before.map((t) => t[key]), how.rand)) as [string[], string[], string[]];
-  const laps = before.length ? AGAIN : LAPS;
   const turns: PassTurn[] = [];
   while (turns.length < TURNS + MORE && left.length) {
     const n = turns.length;
-    const last = turns[n - 1]?.story.topic;
-    const [s] = left.splice(Math.max(0, left.findIndex((x) => x.topic !== last)), 1);
-    turns.push({ story: asBend(s!)!, liar: (n % 2) as Seat, lies: laps[Math.floor(n / 2)] ?? "own", away: away[n]!, coach: coach[n]!, grill: grill[n]! });
+    const near = turns.slice(-APART).map((t) => t.story.topic);
+    const next = left.findIndex((x) => !near.includes(x.topic) && !turns.some((t) => alike(t.story, x)));
+    const [s] = left.splice(Math.max(0, next >= 0 ? next : left.findIndex((x) => x.topic !== near[near.length - 1])), 1);
+    turns.push({ story: asBend(s!)!, liar: n < TURNS ? ((n % 2) as Seat) : how.rand() < 0.5 ? 0 : 1, own: n >= TURNS - 2, away: away[n]!, coach: coach[n]!, grill: grill[n]! });
   }
   return turns;
 }
@@ -166,8 +177,22 @@ export const roomLeft = (typed: string): number => Math.max(0, Math.min(LONGEST 
 
 /** How a bit is written, where that has nothing to do with what it says: in quotes, and with the period that ends a sentence. A lie without them would stand out. */
 const dress = (so: string) => ({ open: so.startsWith("“") ? "“" : "", close: /[.?!]?”?$/.exec(so)![0] });
-/** Only the words of it, to tell whether two say the same. */
-const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/^(a|an|the) /, "");
+const ARTICLE = /^(a|an|the)$/i;
+/** After these an "a" is one too many: there's one already, or it says whose, how many, or what kind. */
+const TAKEN = /^(a|an|the|his|her|its|their|own|one|two|some|pet|tall|peeled|banned|bad|olympic|\d[\d,]*\d|.+’s)$/i;
+const NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(" ");
+/** What's left of a text to tell whether two say the same, however they're spelled: "Haagen Dazs" and "Häagen-Dazs", "wolf dog" and "wolfdog", "10" and "ten". */
+const bare = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f’'.,]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/^(a|an|the) /, "")
+    .split(" ")
+    .map((w) => (NUMBERS.includes(w) ? String(NUMBERS.indexOf(w)) : w))
+    .join("");
 
 /** A lie in somebody's own words, as it stands in the sentence: neat, in the quotes and with the period, the dollar sign and the capital that what's so has there. "" when there's nothing to tell. */
 export function neat(parts: readonly Part[], bit: number, typed: string): string {
@@ -175,19 +200,27 @@ export function neat(parts: readonly Part[], bit: number, typed: string): string
   const { open, close } = dress(so);
   let s = typed
     .replace(/\s+/g, " ")
+    .trim()
+    .replace(/(^| )"/g, "$1“")
     .replace(/"/g, "”")
-    .replace(/'/g, "’")
-    // (Two taps on the space bar put a period there, too.)
-    .replace(/[\s.]+$/, "")
-    .trim();
+    .replace(/'/g, "’");
+  // (Where it's in quotes as it is, it needs none of its own.)
   if (open) s = s.replace(/[“”]/g, "");
+  // (Two taps on the space bar put a period there, too.)
+  s = s.replace(/[\s.]+(”?)$/, "$1").trim();
+  // ("An an Italian", "his a hat": there's no room for a second one. And one that was dictated comes with a capital.)
+  const [there, first = "", rest] = [/(\S+) $/.exec(before(parts, bit))?.[1] ?? "", ...(/^(\S+) (.+)$/.exec(s)?.slice(1) ?? [])];
+  if (rest && (first.toLowerCase() === there.toLowerCase() || (ARTICLE.test(first) && TAKEN.test(there)))) s = rest;
+  else if (rest && !open && ARTICLE.test(first)) s = `${first.toLowerCase()} ${rest}`;
   // (A picture says something, too.)
-  if (!words(s) && !/[^ -~]/.test(s.replace(/[“”‘’]/g, ""))) return "";
-  if (close && !close.startsWith("”")) s = s.replace(/[?!]+$/, "");
+  if (!bare(s) && !/[^ -~]/.test(s.replace(/[“”‘’]/g, ""))) return "";
+  if (close && !close.startsWith("”")) s = s.replace(/[?!]+(”?)$/, "$1");
   if (so.startsWith("$") && /^\d/.test(s)) s = `$${s}`;
   if (/^\$?\d{4,}$/.test(s) && /\d,\d{3}/.test(so)) s = s.replace(/\B(?=(\d{3})+$)/g, ",");
   // (A capital, where a sentence starts with it.)
   if (/(^|[.?!]”? )$/.test(before(parts, bit))) s = s.charAt(0).toUpperCase() + s.slice(1);
+  // (The period that ends the sentence goes inside of quotes.)
+  if (close === "." && s.endsWith("”")) return `${s.slice(0, -1)}.”`;
   return `${open}${s}${close}`;
 }
 
@@ -198,13 +231,23 @@ const before = (parts: readonly Part[], bit: number) =>
     .map((p) => p.text)
     .join("");
 
-/** Whether it's no lie at all: what's so, said over again. */
-export const isTrue = (parts: readonly Part[], bit: number, typed: string): boolean => words(typed) !== "" && words(neat(parts, bit, typed)) === words(parts[bit]!.text);
+/** Whether it's no lie at all: what's so, said over again, or called something else. */
+export function isTrue(parts: readonly Part[], bit: number, typed: string): boolean {
+  const told = bare(typed) && bare(neat(parts, bit, typed));
+  const { text, same = [] } = parts[bit]!;
+  return told !== "" && [text, ...same].some((so) => bare(so) === told);
+}
 
+/** Said letter by letter, from one that starts like "eff" or "ex": "an FBI agent", "an Xbox", "an M&M". */
+const SPELLED = /^(x|xl|xbox|x-?rays?|rv|mp3|m&m|mvp|mri|suv|sos|snl|fbi|fda|hbo|lcd|lsd|mlb|nba|nbc|nfl|nhl|nypd|lapd)s?\b/i;
+const CAPITALS = /^[FHLMNRSX][B-DF-HJ-NP-TV-XZ\d]*\b/;
+/** And the other way around: they start with a vowel, but nobody says it: "a unicorn", "a USB stick", "a one-eyed cat", "a Ouija board". */
+const SILENT = /^(uni(?![dmnr])|unanim|us[eu]|us\b|usa\b|usb|uk\b|u[kr][aeiru]|ups\b|url|uv\b|ufo|u\b|ut[aeio]|eu|ewe|one\b|once|oui)/;
 /** Whether a word is said with an "an" in front of it. */
 const sung = (lie: string): boolean => {
-  const w = lie.toLowerCase().replace(/^[^\p{L}\p{N}]+/u, "");
-  return /^(hour|honest|honor|heir|x-|(8\d*|11|18)(\D|$))/.test(w) || (/^[aeiou]/.test(w) && !/^(uni[^nm]|use|usu|eu|one\b|once|ufo|u[sk]\b|ukr|ut[ai])/.test(w));
+  const first = lie.replace(/^[^\p{L}\p{N}]+/u, "");
+  const w = first.toLowerCase();
+  return SPELLED.test(w) || CAPITALS.test(first) || /^(hour|honest|honor|heir|herb(s|al)?\b|18\d\d|(8\d*|11|18)(\D|$))/.test(w) || (/^[aeiou]/.test(w) && !SILENT.test(w));
 };
 
 /** The sentence as it's told: with the lie in it, if there is one, and nothing to show which of its bits that is. An "a" in front of it goes by what was written: "a octopus" would give it away. */
@@ -220,8 +263,10 @@ export function asTold(parts: readonly Part[], lie: Pick<Lie, "bit" | "text"> | 
 /** For its answer card: what was said, struck out, with what's so next to it. */
 export const asCaught = (parts: readonly Part[], lie: Pick<Lie, "bit" | "text"> | null): Part[] => parts.map((p, i) => (p.bit ? { text: p.text, bit: true, ...(i === lie?.bit ? { fib: lie.text } : {}) } : p));
 
-/** What Oo makes of a lie in your own words, one that got by and one that didn't; and of the plain truth, believed or burned. */
+/** What Oo makes of a lie in your own words, one that got by and one that didn't; of a plain one, the same; and of the truth, believed or burned. */
 export const REMARKS = {
+  plain: ["So dull, it had to be true.", "Boring lies work best.", "I’d have bought that, too.", "My jokes never work. Sigh."],
+  dull: ["Good lie. Wrong face.", "Dull, but not dull enough.", "They blinked. I saw it.", "My joke was better, anyway."],
   sold: ["I almost fell for it, too.", "Hire them. I need help.", "Sleep with one eye open.", "I’m taking notes.", "They’re better than me."],
   caught: ["Nice try. I’ve told worse.", "I would’ve bought it.", "Their ears gave it away.", "Points for imagination.", "Even I had doubts."],
   honest: ["The truth? In MY game?", "Boring. I would’ve lied.", "Honest people. Gross.", "You trust people? Cute.", "I had nothing to do."],
@@ -237,21 +282,27 @@ function instead(parts: readonly Part[], bit: number): string | null {
 /** The most letters its bubble on the answer card has room for. */
 const OO_SAYS = 28;
 
-/** What Oo has to say about how a turn went: what it always says to its own odd lies; on a dull one, what nobody checks, or that somebody did; and on your own words, or none, what it makes of those, or what it would have told. */
+/** What Oo has to say about how a turn went: what it always says to its own odd lies; on a dull one, what nobody checks, or that somebody did; and on your own words, or none, what it makes of those, or what it would have told: on the last lap neither of them has seen that. */
 export function remark(t: PassTurn, lie: Lie | null, found: boolean, nth: number): string {
   if (!lie) return REMARKS[found ? "honest" : "doubted"][nth % REMARKS.honest.length]!;
   const p = t.story.parts[lie.bit]!;
-  if (lie.own) return (found ? instead(t.story.parts, lie.bit) : null) ?? REMARKS[found ? "caught" : "sold"][nth % REMARKS.sold.length]!;
+  if (lie.own) return (found || t.own ? instead(t.story.parts, lie.bit) : null) ?? REMARKS[found ? "caught" : "sold"][nth % REMARKS.sold.length]!;
+  if (lie.text === p.plain) return REMARKS[found ? "dull" : "plain"][nth % REMARKS.plain.length]!;
   if (!p.slip) return p.oo!;
   const { nobody } = SLIPS[p.slip];
   return found ? nobody.replace("Nobody checks", "Somebody checked").replace(".", "!") : nobody;
 }
 
-/** How a turn went, in so many words, to whoever tapped; and early on, that there's somebody who'd like to see it, too. */
-export function howItWent(liar: Hat, lie: Lie | null, found: boolean, nth: number): string {
+/** How a turn went, in so many words, to whoever tapped, with the points when they aren't theirs; and early on, that there's somebody who'd like to see it, too. */
+export function howItWent(t: PassTurn, liar: Hat, lie: Lie | null, found: boolean, nth: number): string {
   const who = called(liar);
-  if (!lie) return found ? `${Called(liar)} didn’t lie. You knew.` : `${Called(liar)} never touched it.`;
-  const went = found ? (lie.own ? `You saw right through ${who}.` : `You caught ${who}.`) : lie.own ? `You fell for ${who}’s very own lie.` : `That’s 2 points for ${who}.`;
+  const went = !found
+    ? `That’s ${worthOf(t, false)} points for ${who}${!lie ? ", for doing nothing" : lie.own ? "’s very own lie" : ""}.`
+    : !lie
+      ? `${Called(liar)} didn’t lie. You knew.`
+      : lie.own
+        ? `You saw right through ${who}.`
+        : `You caught ${who}.`;
   return nth < 2 ? `${went} Show them!` : went;
 }
 
@@ -288,7 +339,7 @@ export function signed({ turn, lie, sold }: Framed, hats: readonly [Hat, Hat]): 
 }
 
 /** For a friend to try: the same sentence, with the same lie in it; or, where there was none, whether they'd have believed it. */
-export const tryIt = ({ turn: { story }, lie }: Framed): Story => (lie ? asYours({ ...story, parts: asTold(story.parts, lie) }, lie.bit) : { ...story.of, say: mended(story.parts), troo: true });
+export const tryIt = ({ turn: { story }, lie }: Framed): Story => (lie ? asYours({ ...story, parts: asTold(story.parts, lie) }, lie.bit) : { ...story.of, say: mended(story.parts), troo: true, punch: story.punch });
 
 /** Two hats to start with: the ones they had, or any two. */
 export function twoHats(all: readonly Hat[], had: readonly Hat[], rand: () => number): [Hat, Hat] {

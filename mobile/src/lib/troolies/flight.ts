@@ -436,6 +436,9 @@ export function fliesOn(deck: Deck, id: string, today: string, met: Record<strin
   return null;
 }
 
+/** Whether a story is kept for a day of its own (calendar.ts), up to two weeks from now, as `comingUp` has it (`soon`): it has to be new to you by then, so there's no flying out to find it. */
+export const waitsForItsDay = (id: string, today: string, soon: ReadonlyMap<string, number>): boolean => (soon.get(id) ?? KEEP) < AHEAD && ahead(today, LATELY - 1).some(({ ids }) => ids.includes(id));
+
 /** The day whose flight comes after the one of `flown`: the next, or today's when that one was landed later. */
 export const nextFlight = (flown: string, today: string) => (dayAfter(flown) < today ? today : dayAfter(flown));
 

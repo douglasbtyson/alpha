@@ -429,9 +429,18 @@ async function table(people) {
 }
 
 /**
- * Pass the Lie: six turns, each with a bit bent and passed on. In the second lap one of the two lies is
- * written, and in the last both are; every other one gets by.
+ * Pass the Lie: every kind of lie there is, and every way to take it. After six turns they're dead even,
+ * which is one last lie's to settle.
  */
+const PASSED = [
+  ["joke", "finds it", "THAT’S THE LIE"],
+  ["plain", "burns another bit", "THAT BIT WAS TRUE"],
+  ["own", "finds it", "THAT’S THE LIE"],
+  ["none", "burns a bit", "IT WAS ALL TRUE"],
+  ["own", "believes it", "THERE WAS A LIE"],
+  ["own", "finds it", "THAT’S THE LIE"],
+  ["none", "believes it", "ALL TRUE"],
+];
 async function passTheLie() {
   await tap(/^Play together/);
   await until((t) => /One phone is enough/.test(t));
@@ -449,24 +458,30 @@ async function passTheLie() {
   // The three bits, by what they say.
   const bits = async (but) => (await page.getByRole("button").evaluateAll((all) => all.map((x) => x.getAttribute("aria-label")).filter(Boolean))).filter((x) => !but.test(x)).slice(-3);
   const OTHERS = /^(Leave|PASS IT ON|BURN IT|Play Troolies|Look ahead)/;
-  for (let turn = 0; turn < 6; turn++) {
+  for (const [turn, [lie, guess, came]] of PASSED.entries()) {
+    if (turn === 6 && !(await until((t) => /NOBODY WON\. YET\./.test(t)))) throw new Error("nothing settles a tie");
     await go("NOBODY’S LOOKING");
-    await until((t) => /IT’S ALL TRUE|OUT OF LIES/.test(t));
+    await until((t) => /IT’S ALL TRUE|YOUR OWN WORDS/.test(t));
     await wait(1200);
     await shot("pass-bend");
     const at = turn % 3;
     const so = (await bits(OTHERS))[at];
-    // (Once it's left all true, and the other one burns a bit of it; and once a lie is believed.)
-    const stays = turn === 3;
-    await (stays ? press("Leave it all true") : tap(so));
+    await (lie === "none" ? press("Leave it all true") : tap(so));
     await wait(600);
-    if (turn === 2) await press("Write my own lie");
-    if (turn === 2 || turn > 3) {
+    // (A second tap, for the plainer lie behind the joke; where there's none, it's the truth again.)
+    if (lie === "plain") {
+      await tap(/, bent$/);
+      await wait(600);
+      if (!/SNEAKY/.test(await words())) await tap(so);
+      await wait(600);
+    }
+    if (lie === "own") {
+      if (turn < 4) await press("Write my own lie");
       const field = page.getByPlaceholder("Your very own lie");
       // (What's so is no lie, and it says so.)
       await field.fill(so);
       await wait(300);
-      if (!/That’s the truth/.test(await words())) problem("the truth passes for a lie:", so);
+      if (!/That’s still true/.test(await words())) problem("the truth passes for a lie:", so);
       await field.fill(["a goat named Kevin", "my grandma’s basement", "seventeen angry ducks"][turn % 3]);
       await wait(300);
       await shot("pass-write");
@@ -476,13 +491,12 @@ async function passTheLie() {
     await shot("pass-bent");
     await go("PASS IT ON");
     await go("THAT’S ME");
-    await until((t) => (turn < 2 ? /ONE BIT IS A LIE/ : /ONE LIE, OR NONE/).test(t));
+    await until((t) => /ONE LIE, OR NONE/.test(t));
     await wait(1200);
     await shot("pass-find");
-    if (turn === 4) await press("It’s all true");
-    else await tap((await bits(OTHERS))[turn % 2 ? (at + 1) % 3 : at]);
-    await go(turn === 4 ? "I BELIEVE YOU" : "BURN IT");
-    const came = ["THAT’S THE LIE", "THAT BIT WAS TRUE", "THAT’S THE LIE", "IT WAS ALL TRUE", "THERE WAS A LIE", "THAT BIT WAS TRUE"][turn];
+    if (guess === "believes it") await press("It’s all true");
+    else await tap((await bits(OTHERS))[guess === "finds it" ? at : (at + 1) % 3]);
+    await go(guess === "believes it" ? "I BELIEVE YOU" : "BURN IT");
     if (!(await until((t) => t.includes(came)))) throw new Error(`${came} never came`);
     await wait(700);
     await shot("pass-burned");

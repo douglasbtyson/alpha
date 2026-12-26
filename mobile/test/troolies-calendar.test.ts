@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ahead, easter, occasionOn, tagOn } from "../src/lib/troolies/calendar";
 import { seeded } from "../src/lib/stars";
 import { BUILT_IN, storiesOf, storyOf } from "../src/lib/troolies/deck";
-import { FIRST_DAY, comingUp, dailyFlight, dayAfter, daysBetween, freeFlight, inSeason, known, monthOf, numberTold, spoils, withRematch, type Met } from "../src/lib/troolies/flight";
+import { FIRST_DAY, comingUp, dailyFlight, dayAfter, daysBetween, freeFlight, inSeason, known, monthOf, numberTold, spoils, waitsForItsDay, withRematch, type Met } from "../src/lib/troolies/flight";
 import type { Run } from "../src/lib/troolies/game";
 import { landingLine } from "../src/lib/troolies/landings";
 import { billing } from "../src/lib/troolies/lines";
@@ -11,6 +11,7 @@ import type { Boss, Claim, Story, Trio } from "../src/lib/troolies/types";
 
 const days = Array.from({ length: 3 * 365 }).reduce<string[]>((all) => [...all, dayAfter(all.at(-1)!)], [FIRST_DAY]);
 const special = days.filter((d) => occasionOn(d));
+const dayBefore = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
 describe("the days with a story of their own", () => {
   it("fall on the right date, the ones that move too", () => {
@@ -153,5 +154,16 @@ describe("a flight on a day with a story of its own", () => {
     const met = { "white-house-raccoon": { n: 1, ok: 0, last: "2027-11-08" } };
     const on = (day: string) => withRematch(dailyFlight(BUILT_IN, day, null, met), BUILT_IN, { met, day, flights: 20 }).filter((s) => s.id === "white-house-raccoon").length;
     expect(["2027-11-15", "2027-11-22", "2027-11-24", "2027-11-25"].map(on)).toEqual([0, 0, 0, 1]);
+  });
+  it("keeps its story for it for two weeks: its star in My Sky won't have you fly out and find it", () => {
+    for (const day of special.slice(0, 13)) {
+      const own = dailyFlight(BUILT_IN, day).find((x) => tagOn(day, x.id))!;
+      for (let back = 1, on = dayBefore(day); back <= 20; back += 1, on = dayBefore(on)) {
+        const soon = comingUp(BUILT_IN, on);
+        expect(waitsForItsDay(own.id, on, soon), `${own.id}, ${back} days before ${day}`).toBe(back < 14);
+        // (Any other isn't kept for anything.)
+        expect(storiesOf(BUILT_IN).filter((x) => waitsForItsDay(x.id, on, soon)).every((x) => special.some((d) => tagOn(d, x.id)))).toBe(true);
+      }
+    }
   });
 });

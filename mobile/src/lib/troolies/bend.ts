@@ -22,16 +22,23 @@ export const SLIPS: Readonly<Record<Slip, { nobody: string; how: string }>> = {
 /** What Oo went by, whether your lie got past it or not. */
 export const howItWorks = (slip: Slip): string => `Oo remembers the odd part and lets the rest slide. So do people. ${SLIPS[slip].how}`;
 
-/** A sentence as it's written, in its pieces: "[a lie|what's so|what Oo says to it]", and the words between. What gets by has what nobody checks, and a colon, before what Oo says. */
-export function bendsOf(say: string): Part[] {
+/**
+ * A sentence as it's written, in its pieces: "[a lie|what's so|what Oo says to it]", and the words
+ * between. What gets by has what nobody checks, and a colon, before what Oo says. The others have a
+ * fourth thing, for Pass the Lie: a lie to a person, who isn't fooled by a joke. `same`: for each bit
+ * in turn, what else it could be called.
+ */
+export function bendsOf(say: string, same: readonly (readonly string[])[] = []): Part[] {
+  let nth = 0;
   return say
     .split(/(\[[^\]]*\])/)
     .filter(Boolean)
     .map((t) => {
       if (!t.startsWith("[")) return { text: t };
-      const [fib = "", text = "", said = ""] = t.slice(1, -1).split("|");
+      const [fib = "", text = "", said = "", plain] = t.slice(1, -1).split("|");
       const [, slip, line] = /^([a-z]+): (.*)$/.exec(said) ?? [];
-      return { text, bit: true, fib, oo: line ?? said, ...(slip ? { slip: slip as Slip } : {}) };
+      const also = same[nth++];
+      return { text, bit: true, fib, oo: line ?? said, ...(slip ? { slip: slip as Slip } : {}), ...(plain ? { plain } : {}), ...(also?.length ? { same: also } : {}) };
     });
 }
 
@@ -39,7 +46,7 @@ export function bendsOf(say: string): Part[] {
 export function asBend(s: Claim): Bend | null {
   if (!s.fib?.bend) return null;
   const { say: _say, troo: _troo, trick: _trick, ours: _ours, year: _year, sounds: _sounds, fun: _fun, flip: _flip, flipped: _flipped, fib, ...told } = s;
-  const parts = bendsOf(fib.bend!);
+  const parts = bendsOf(fib.bend!, fib.same);
   return { ...told, kind: "bend", say: parts.map((p) => p.text).join(""), parts, punch: fib.punch ?? s.punch, of: s.flipped ?? s };
 }
 

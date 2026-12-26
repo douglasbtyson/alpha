@@ -217,7 +217,7 @@ export function FibTile({ bite, whole, size, state, nth, still, dim, late, disab
     }
     // Once it's settled, the ones it wasn't about sink back into the page.
     if (state === "rest") glide(flat, 1, still ? 1 : 360).start();
-  }, [state, jolt, flat, still]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [state, whole, jolt, flat, still]); // eslint-disable-line react-hooks/exhaustive-deps
   const color = state === "true" ? TROO : state === "caught" || state === "bent" ? LIE : state === "fixed" ? GOLD : COLOR;
   const gold = state === "fixed";
   const picked = state === "picked";
